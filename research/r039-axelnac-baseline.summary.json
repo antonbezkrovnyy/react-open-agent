@@ -1,0 +1,20 @@
+{
+  "file": "fixtures\\axelnac\\raw.log",
+  "target": "research",
+  "database": "research\\r039-axelnac-baseline.db",
+  "total_lines": 4,
+  "source_start_line": 1,
+  "source_end_line": 4,
+  "covered_without_model": 1,
+  "researched_with_model": 3,
+  "uncovered_lines": [],
+  "families": 2,
+  "parser_revisions": 4,
+  "grok_patterns": 15,
+  "research_results": 3,
+  "feedback": 5,
+  "open_feedback": 2,
+  "blocking_feedback": 0,
+  "duration_seconds": 507.869,
+  "completed_at": "2026-11-30T14:37:58.213061+00:00"
+}

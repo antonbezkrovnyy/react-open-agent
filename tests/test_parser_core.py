@@ -3,7 +3,9 @@ import pytest
 import corpus
 import grok
 import pipeline
+import runtime
 import storage
+import tools
 import validation
 from schemas import (
     GrokLayer,
@@ -176,3 +178,17 @@ def test_parser_contract_exposes_only_grok_and_pipeline():
     kinds = ParserDefinition.model_json_schema()["properties"]["kind"]["enum"]
 
     assert set(kinds) == {"grok", "pipeline"}
+
+
+def test_research_toolset_excludes_archived_contours():
+    names = {item.name for item in tools.TOOLS}
+    archived = ("mp_", "normalization", "mapping", "taxonomy")
+
+    assert not any(fragment in name for name in names for fragment in archived)
+
+
+def test_runtime_rejects_archived_parser_target():
+    family = {"target": "mp_text", "stages": [], "layers": [], "patterns": []}
+
+    with pytest.raises(ValueError, match="unsupported_parser_target"):
+        runtime.execute_family(family, "raw")
