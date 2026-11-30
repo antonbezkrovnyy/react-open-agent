@@ -206,6 +206,8 @@ def matching_bundles(registry, raw: str) -> list[dict]:
         if not result["ok"] or bundle_quality_issues(registry, bundle, result):
             continue
         signature = tuple((node.node_id, node.revision_id) for node in bundle.nodes)
+        if signature in matches and matches[signature]["revision"] >= bundle.revision:
+            continue
         matches[signature] = {
             "family_id": bundle.semantic_family,
             "revision": bundle.revision,

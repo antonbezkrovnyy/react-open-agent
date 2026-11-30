@@ -108,6 +108,25 @@ def test_axelnac_r040_compatibility_preserves_captures_and_source_maps(monkeypat
         ]
 
 
+def test_matching_bundles_prefers_newest_identical_path():
+    registry = DAGRegistry()
+    word = add_grok(registry, "WORD", r"[A-Za-z]+")
+    leaf = add_revision(
+        registry,
+        "message",
+        "message",
+        "%{WORD:value}",
+        {"WORD": word.revision_id},
+        ["alpha"],
+    )
+    assert add_bundle(registry, "example@2", [leaf], [], ["alpha"], revision=2) == []
+    assert add_bundle(registry, "example@1", [leaf], [], ["alpha"], revision=1) == []
+
+    matches = dag_runner.matching_bundles(registry, "alpha")
+
+    assert [(item["bundle_id"], item["revision"]) for item in matches] == [("example@2", 2)]
+
+
 def test_two_envelope_roots_share_one_leaf_without_new_revision():
     registry = DAGRegistry()
     payload = add_grok(registry, "PAYLOAD", r".+", ["alpha"], [])
