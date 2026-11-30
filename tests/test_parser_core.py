@@ -404,3 +404,23 @@ def test_save_grok_resolves_dependencies_from_registry():
     result = grok.run_grok("%{WRAPPED_WORD:value}", "alpha-beta", definitions)
     assert result["ok"] is True
     assert result["captures"] == {"value": "alpha-beta"}
+
+
+def test_execute_grok_uses_saved_dependencies():
+    storage.save_grok("BASE_WORD", r"[A-Za-z]+", "base word", ["alpha"], ["123"])
+    storage.save_grok(
+        "WRAPPED_WORD",
+        "%{BASE_WORD}(?:-%{BASE_WORD})?",
+        "one or two words",
+        ["alpha-beta"],
+        ["123"],
+    )
+
+    result = tools.execute_grok.invoke({
+        "pattern": "%{WRAPPED_WORD:value}",
+        "input": "alpha-beta",
+        "patterns": {},
+    })
+
+    assert result["ok"] is True
+    assert result["captures"] == {"value": "alpha-beta"}

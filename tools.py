@@ -34,6 +34,12 @@ from schemas import (
 import storage
 
 
+def registry_pattern_definitions(patterns: PatternMap = {}) -> dict[str, str]:
+    definitions = {item["name"]: item["definition"] for item in storage.list_grok()}
+    definitions.update(patterns)
+    return definitions
+
+
 def error_response(code: str, message: str, **details) -> str:
     return json.dumps(
         {"ok": False, "error": code, "message": message, **details},
@@ -186,8 +192,8 @@ def execute_grok(
     input: RawInput,
     patterns: PatternMap = {},
 ) -> dict:
-    """Исполняет одну Grok-конструкцию на всём input и возвращает ok/captures/matched/residual/error."""
-    return grok.execute_pattern(pattern, input, patterns)
+    """Исполняет Grok на всём input, разрешая dependencies из сохранённого Registry и явных patterns."""
+    return grok.execute_pattern(pattern, input, registry_pattern_definitions(patterns))
 
 
 @tool
@@ -197,7 +203,7 @@ def execute_grok_parser(
     raw: RawInput,
 ) -> dict:
     """Последовательно исполняет все слои Grok-парсера и возвращает captures, trace и failed_layer."""
-    return grok.execute_parser(layers, patterns, raw)
+    return grok.execute_parser(layers, registry_pattern_definitions(patterns), raw)
 
 
 @tool
@@ -226,7 +232,14 @@ def evaluate_candidate(
     constraints: ConstraintsInput = [],
 ) -> dict:
     """Независимо проверяет candidate и baseline со всеми ограничениями; ok=true только при успехе всех наблюдений."""
-    return grok.evaluate_candidate(layers, patterns, record_schema, observations, baseline, constraints)
+    return grok.evaluate_candidate(
+        layers,
+        registry_pattern_definitions(patterns),
+        record_schema,
+        observations,
+        baseline,
+        constraints,
+    )
 
 
 @tool
