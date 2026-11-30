@@ -50,7 +50,10 @@ def adapt_family(registry: DAGRegistry, family: dict) -> list[dict]:
     evidence = family["evidence"]
     bundle_id = f"{family_id}@{revision}"
 
-    if not family["layers"]:
+    if not family["layers"] or any(
+        not pattern["positive_examples"] or not pattern["negative_examples"]
+        for pattern in family["patterns"]
+    ):
         node = ParserNode(node_id=f"compat:{family_id}@{revision}", role="message", semantic_family=family_id)
         parser_revision = registry.add_revision(ParserRevision(
             node=node,

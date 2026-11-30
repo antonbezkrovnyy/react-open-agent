@@ -248,6 +248,32 @@ def test_new_grok_revision_does_not_mutate_published_bundle():
     assert dag_runner.execute_node(registry, registry.revisions[new_leaf.revision_id], "wlan-1")["ok"] is True
 
 
+def test_legacy_family_without_examples_uses_compatibility_bundle():
+    registry = DAGRegistry()
+    family = {
+        "family_id": "legacy",
+        "revision": 1,
+        "patterns": [{
+            "name": "WORD",
+            "definition": r"[A-Za-z]+",
+            "description": "legacy pattern",
+            "positive_examples": [],
+            "negative_examples": [],
+        }],
+        "layers": [{"name": "message", "source": "raw", "pattern": "%{WORD:value}"}],
+        "stages": [],
+        "record_schema": [],
+        "constraints": [],
+        "evidence": ["alpha"],
+    }
+
+    assert dag_adapter.adapt_family(registry, family) == []
+    bundle = registry.bundles["legacy@1"]
+
+    assert bundle.compatibility["family"] == family
+    assert dag_runner.execute_bundle(registry, bundle, "alpha")["captures"] == {"value": "alpha"}
+
+
 def test_unknown_and_cyclic_dependencies_are_rejected():
     registry = DAGRegistry()
     with pytest.raises(ValueError, match="unknown_grok_dependency"):
