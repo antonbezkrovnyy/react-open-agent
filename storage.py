@@ -130,13 +130,16 @@ def save_grok(
     import grok
     from schemas import GrokPattern
 
-    issues = grok.validate_patterns([GrokPattern(
-        name=name,
-        definition=definition,
-        description=description,
-        positive_examples=positive_examples,
-        negative_examples=negative_examples,
-    )])
+    issues = grok.validate_patterns(
+        [GrokPattern(
+            name=name,
+            definition=definition,
+            description=description,
+            positive_examples=positive_examples,
+            negative_examples=negative_examples,
+        )],
+        definitions={item["name"]: item["definition"] for item in list_grok()},
+    )
     if issues:
         return {
             "ok": False,

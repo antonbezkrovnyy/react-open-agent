@@ -64,8 +64,9 @@ def execute_pattern(pattern: str, input_value: str, patterns: dict[str, str]) ->
     return run_grok(pattern, input_value, patterns)
 
 
-def validate_patterns(patterns: list[GrokPattern]) -> list[str]:
-    definitions = {pattern.name: pattern.definition for pattern in patterns}
+def validate_patterns(patterns: list[GrokPattern], definitions: dict[str, str] | None = None) -> list[str]:
+    definitions = dict(definitions or {})
+    definitions.update({pattern.name: pattern.definition for pattern in patterns})
     issues = []
     for pattern in patterns:
         try:

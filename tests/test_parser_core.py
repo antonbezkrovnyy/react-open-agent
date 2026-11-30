@@ -386,3 +386,21 @@ def test_corpus_rejects_open_blocking_feedback(monkeypatch, tmp_path):
 
     with pytest.raises(RuntimeError, match="open blocking feedback"):
         run_corpus_with_matches(monkeypatch, tmp_path, [covered, covered])
+
+
+def test_save_grok_resolves_dependencies_from_registry():
+    base = storage.save_grok("BASE_WORD", r"[A-Za-z]+", "base word", ["alpha"], ["123"])
+    composite = storage.save_grok(
+        "WRAPPED_WORD",
+        "%{BASE_WORD}(?:-%{BASE_WORD})?",
+        "one or two words",
+        ["alpha-beta"],
+        ["123"],
+    )
+
+    assert base["ok"] is True
+    assert composite["ok"] is True
+    definitions = {item["name"]: item["definition"] for item in storage.list_grok()}
+    result = grok.run_grok("%{WRAPPED_WORD:value}", "alpha-beta", definitions)
+    assert result["ok"] is True
+    assert result["captures"] == {"value": "alpha-beta"}
