@@ -217,7 +217,7 @@ revision, старый bundle неизменен. Если критерий не
 
 ## 11. Фактическая реализация
 
-Коммиты `50ab29b Add hierarchical parser DAG prototype`, `94261bd Add legacy compatibility bundles`, `5f4e328 Reuse compatible envelopes in DAG adapter`, `226fec3 Honor bundle constraints in sibling checks` и `7d9b281 Add failed-layer diagnosis to ReAct`.
+Коммиты `50ab29b Add hierarchical parser DAG prototype`, `94261bd Add legacy compatibility bundles`, `5f4e328 Reuse compatible envelopes in DAG adapter`, `226fec3 Honor bundle constraints in sibling checks`, `7d9b281 Add failed-layer diagnosis to ReAct` и `b25b26d Add Grok revision diagnosis`.
 
 Добавлены:
 
@@ -233,7 +233,7 @@ revision, старый bundle неизменен. Если критерий не
 
 ## 12. Unit/integration эксперименты A–E
 
-Полный набор после добавления DAG: **61 passed**.
+Полный набор после добавления DAG: **66 passed**.
 
 Подтверждено:
 
@@ -455,3 +455,31 @@ Clean-3 также оказался лучше R040: model calls -16%, tokens -1
 - универсальная минимальность Families/revisions/Grok для других источников.
 
 Следующий приоритет — не новые абстракции, а анализ стоимости каждого исследования: где возникают лишние revisions, повторные tool calls и repair cycles, и как `NodeDiagnosis` позволяет сократить их без потери captures.
+
+## 20. GrokRevision diagnosis и synthetic fixtures
+
+Коммит `b25b26d Add Grok revision diagnosis`.
+
+Добавлен последний уровень диагностики:
+
+```text
+Family diagnosis
+→ NodeDiagnosis
+→ GrokRevision diagnosis
+```
+
+`diagnose_grok` и связанный `grok` block в `NodeDiagnosis` возвращают:
+
+- `failing_path` от составной GrokRevision к атому;
+- input и residual конкретной ревизии;
+- `confidence=confirmed` для exact atomic failure;
+- `confidence=candidate`, если можно предположить только composition mismatch, но нельзя честно изолировать атом.
+
+Специально ограничен false-positive режим: если нет matched prefix, сложный составной node не обвиняет все свои атомы. На реальном R040 `Login incorrect` после исправления `grok_failures=0`, тогда как exact single-Grok node продолжает возвращать `confirmed`.
+
+Добавлены независимые synthetic fixtures:
+
+- `fixtures/dag/grok_cases.json` — matched/failed atomic IPv4, matched/failed composite `COMPOSITE_ACTION_IP → IPV4`;
+- `fixtures/dag/composition_cases.json` — два envelope с общим leaf и payload suffix mismatch.
+
+Полный regression suite после добавления этих fixtures и atom diagnosis: **66 passed**.

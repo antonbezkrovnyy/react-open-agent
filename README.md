@@ -16,7 +16,7 @@ RAW
 → повторный разбор без модели
 ```
 
-Дополнительно реализован opt-in иерархический dispatch (`--dispatch dag`): `envelope → payload owner → message` с pinned GrokRevisions, immutable bundles и compatibility adapter для flat Registry. Semantic search возвращает не только совпадение, но и structural neighborhood — parents, descendants, siblings, variants и связанные bundles. Подробности и эксперименты: [R041](research/041-hierarchical-parser-dag-research.md).
+Дополнительно реализован opt-in иерархический dispatch (`--dispatch dag`): `envelope → payload owner → message` с pinned GrokRevisions, immutable bundles и compatibility adapter для flat Registry. Semantic search возвращает не только совпадение, но и structural neighborhood — parents, descendants, siblings, variants и связанные bundles. `NodeDiagnosis` и `diagnose_grok` показывают failed node, parent context, matched prefix/residual и подтверждённые GrokRevision failures. Подробности и эксперименты: [R041](research/041-hierarchical-parser-dag-research.md).
 
 Исследование выполняет **один связный ReAct-цикл**: модель получает наблюдение, использует инструменты, проверяет гипотезы и исправляет собственный результат в том же диалоге. Его не следует разделять на независимые LLM-этапы interpretation, research, construction и repair.
 
