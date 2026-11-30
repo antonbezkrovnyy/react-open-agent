@@ -268,6 +268,28 @@ def matching_parsers(raw: str) -> list[dict]:
     return matching_bundles(registry, raw)
 
 
+def diagnose_grok_revision(name: str, input_value: str, revision_id: str | None = None) -> dict:
+    registry, issues = cached_dag_registry()
+    if issues:
+        return {"status": "adapter_error", "error": "dag_adapter_failed", "details": issues}
+    from dag_runner import diagnose_grok
+
+    revision_ids = (
+        [revision_id]
+        if revision_id is not None
+        else [item.revision_id for item in registry.grok.values() if item.name == name]
+    )
+    if not revision_ids:
+        return {"status": "not_found", "name": name}
+    return {
+        "status": "ok",
+        "matches": [
+            diagnose_grok(registry, item, input_value)
+            for item in revision_ids
+        ],
+    }
+
+
 def diagnose(raw: str, family_id: str | None = None, revision: int | None = None) -> dict:
     registry, issues = cached_dag_registry()
     if issues:

@@ -471,6 +471,18 @@ def get_grok_neighborhood(
 
 
 @tool
+def diagnose_grok(
+    name: PatternName,
+    input: RawInput,
+    revision_id: Annotated[str | None, Field(description="Точная GrokRevision; null — все версии с этим именем.")] = None,
+) -> dict:
+    """Диагностирует pinned GrokRevision на input и возвращает dependency failures с residual."""
+    import dag_adapter
+
+    return dag_adapter.diagnose_grok_revision(name, input, revision_id=revision_id)
+
+
+@tool
 def diagnose_parser(
     raw: RawInput,
     family_id: Annotated[str | None, Field(description="Ограничить диагностику одной Family; null — все published bundles.")] = None,
@@ -643,6 +655,7 @@ TOOLS = [
     semantic_search_parsers,
     get_parser_neighborhood,
     get_grok_neighborhood,
+    diagnose_grok,
     diagnose_parser,
     save_parser_family,
     list_parser_families,

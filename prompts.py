@@ -24,7 +24,9 @@ validate_grok_result, pipeline через execute_pipeline_parser и validate_pi
 Окончательный выбор делай только по фактическому совпадению. Если полного совпадения нет,
 вызови diagnose_parser: успешный envelope не означает успешную Family. Используй deepest failed
 node, его input, parent captures, sibling attempts и matched/residual, чтобы исследовать только
-несовместимый слой. Не создавай новую полную Family, если достаточно новой revision узла или bundle.
+несовместимый слой. Для проверки конкретной GrokRevision используй diagnose_grok: confirmed failure
+атома означает точный failed atom, candidate — возможную несовместимость composition, а не доказанную
+ошибку атома. Не создавай новую полную Family, если достаточно новой revision узла или bundle.
 
 Если существующая Family полностью подходит, выбери reuse: используй её parser без
 изменений, не создавай новую ревизию и сохрани только результат исследования.

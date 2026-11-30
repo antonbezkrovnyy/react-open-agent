@@ -1,0 +1,53 @@
+{
+  "patterns": [
+    {
+      "name": "WORD",
+      "definition": "[A-Za-z]+",
+      "description": "ASCII letters",
+      "positive_examples": ["allow"],
+      "negative_examples": ["123"]
+    },
+    {
+      "name": "IPV4",
+      "definition": "(?:\\d{1,3}\\.){3}\\d{1,3}",
+      "description": "IPv4 address",
+      "positive_examples": ["192.0.2.1"],
+      "negative_examples": ["not-ip"]
+    }
+  ],
+  "cases": [
+    {
+      "name": "matched_atomic_ipv4",
+      "revision_name": "IPV4",
+      "pattern": "%{IPV4:src_ip}",
+      "input": "192.0.2.1",
+      "expected_status": "matched"
+    },
+    {
+      "name": "failed_atomic_ipv4",
+      "revision_name": "IPV4",
+      "pattern": "%{IPV4:src_ip}",
+      "input": "not-ip",
+      "expected_status": "failed",
+      "expected_failing_path": ["IPV4"],
+      "expected_confidence": "confirmed",
+      "expected_residual": "not-ip"
+    },
+    {
+      "name": "matched_composite_action_ip",
+      "revision_name": "COMPOSITE_ACTION_IP",
+      "pattern": "%{WORD:action} %{IPV4:src_ip}",
+      "input": "allow 192.0.2.1",
+      "expected_status": "matched"
+    },
+    {
+      "name": "failed_composite_action_ip",
+      "revision_name": "COMPOSITE_ACTION_IP",
+      "pattern": "%{WORD:action} %{IPV4:src_ip}",
+      "input": "allow not-ip",
+      "expected_status": "failed",
+      "expected_failing_path": ["COMPOSITE_ACTION_IP", "IPV4"],
+      "expected_confidence": "candidate"
+    }
+  ]
+}

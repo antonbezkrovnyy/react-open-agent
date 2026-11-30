@@ -101,6 +101,30 @@ class ValidationResult(SchemaModel):
     issues: list[str] = Field(default_factory=list)
 
 
+class GrokAttempt(SchemaModel):
+    name: str
+    revision_id: str
+    input: str
+    status: str
+    error: str | None = None
+    confidence: Literal["confirmed", "candidate"] = "candidate"
+    captures: dict[str, str] = Field(default_factory=dict)
+    matched: str = ""
+    residual: str = ""
+    partial: bool = False
+    span: list[int] | None = None
+    issues: list[str] = Field(default_factory=list)
+
+
+class GrokDiagnosis(SchemaModel):
+    status: Literal["matched", "failed"]
+    name: str
+    revision_id: str
+    input: str
+    attempts: list[GrokAttempt] = Field(default_factory=list)
+    failing_path: list[str] = Field(default_factory=list)
+
+
 class NodeAttempt(SchemaModel):
     bundle_id: str
     node_id: str
@@ -126,6 +150,7 @@ class NodeDiagnosis(SchemaModel):
     input_value: str
     parent_captures: dict[str, str] = Field(default_factory=dict)
     attempts: list[NodeAttempt] = Field(default_factory=list)
+    grok: list[GrokDiagnosis] = Field(default_factory=list)
     result: dict[str, Any] | None = None
 
 

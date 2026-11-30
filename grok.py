@@ -99,6 +99,44 @@ def diagnose_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict
     }
 
 
+def diagnose_dependencies(pattern: str, value: str, patterns: dict[str, str]) -> dict:
+    references = list(GROK_REFERENCE.finditer(pattern))
+    for reference in references:
+        result = diagnose_pattern(pattern[:reference.end()], value, patterns)
+        if not result["ok"]:
+            return {
+                "ok": False,
+                "name": reference.group(1),
+                "capture": reference.group(2),
+                "input": value,
+                "matched": result["matched"],
+                "residual": result["residual"],
+                "partial": result["partial"],
+                "span": result["span"],
+                "captures": result["captures"],
+                "error": result["error"],
+            }
+    if not references:
+        result = diagnose_pattern(pattern, value, patterns)
+        return {"ok": result["ok"], **result}
+    result = diagnose_pattern(pattern, value, patterns)
+    if result["residual"]:
+        reference = references[-1]
+        return {
+            "ok": False,
+            "name": reference.group(1),
+            "capture": reference.group(2),
+            "input": value,
+            "matched": result["matched"],
+            "residual": result["residual"],
+            "partial": result["partial"],
+            "span": result["span"],
+            "captures": result["captures"],
+            "error": "unmatched_suffix",
+        }
+    return {"ok": True, **result}
+
+
 def validate_patterns(patterns: list[GrokPattern], definitions: dict[str, str] | None = None) -> list[str]:
     definitions = dict(definitions or {})
     definitions.update({pattern.name: pattern.definition for pattern in patterns})

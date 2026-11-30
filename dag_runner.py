@@ -1,6 +1,6 @@
 import grok
 import runtime
-from dag_schemas import NodeAttempt, NodeDiagnosis, NodeRef, ParserBundle, ParserRevision
+from dag_schemas import GrokAttempt, GrokDiagnosis, NodeAttempt, NodeDiagnosis, NodeRef, ParserBundle, ParserRevision
 from schemas import ParserResult
 
 
@@ -195,6 +195,100 @@ def matching_bundles(registry, raw: str) -> list[dict]:
     return latest or list(matches.values())
 
 
+def diagnose_grok(registry, revision_id: str, input_value: str) -> dict:
+    revision = registry.grok[revision_id]
+    definitions = registry.grok_definitions(
+        registry.grok_closure({revision.name: revision_id})
+    )
+    result = grok.diagnose_dependencies(revision.definition, input_value, definitions)
+    if result["ok"]:
+        return GrokDiagnosis(
+            status="matched",
+            name=revision.name,
+            revision_id=revision_id,
+            input=input_value,
+        ).model_dump()
+
+    attempt = GrokAttempt(
+        name=revision.name,
+        revision_id=revision_id,
+        input=input_value,
+        status="failed",
+        error=result["error"],
+        captures=result["captures"],
+        matched=result["matched"],
+        residual=result["residual"],
+        partial=result["partial"],
+        span=result["span"],
+    )
+    if not grok.GROK_REFERENCE.search(revision.definition):
+        attempt.confidence = "confirmed"
+    attempts = [attempt]
+    failing_path = [revision.name]
+    dependency_name = result.get("name")
+    if not dependency_name or dependency_name not in revision.dependencies:
+        return GrokDiagnosis(
+            status="failed",
+            name=revision.name,
+            revision_id=revision_id,
+            input=input_value,
+            attempts=attempts,
+            failing_path=failing_path,
+        ).model_dump()
+
+    exact_reference = revision.definition in {
+        f"%{{{dependency_name}}}",
+        f"%{{{dependency_name}:{result.get('capture')}}}",
+    }
+    if exact_reference:
+        attempt.confidence = "confirmed"
+        return GrokDiagnosis(
+            status="failed",
+            name=revision.name,
+            revision_id=revision_id,
+            input=input_value,
+            attempts=attempts,
+            failing_path=failing_path,
+        ).model_dump()
+
+    candidate_inputs = []
+    capture = result.get("capture")
+    if capture and result["captures"].get(capture):
+        candidate_inputs.append(result["captures"][capture])
+    if result["residual"]:
+        candidate_inputs.extend([result["residual"], result["residual"].lstrip()])
+    if not candidate_inputs:
+        candidate_inputs.append(input_value)
+    candidate_inputs = list(dict.fromkeys(candidate_inputs))
+
+    for candidate in candidate_inputs:
+        if grok.run_grok(f"%{{{dependency_name}}}", candidate, definitions)["ok"]:
+            return GrokDiagnosis(
+                status="failed",
+                name=revision.name,
+                revision_id=revision_id,
+                input=input_value,
+                attempts=attempts,
+                failing_path=failing_path,
+            ).model_dump()
+
+    child = diagnose_grok(
+        registry,
+        revision.dependencies[dependency_name],
+        candidate_inputs[0],
+    )
+    attempts.extend(child["attempts"])
+    failing_path.extend(child["failing_path"])
+    return GrokDiagnosis(
+        status="failed",
+        name=revision.name,
+        revision_id=revision_id,
+        input=input_value,
+        attempts=attempts,
+        failing_path=failing_path,
+    ).model_dump()
+
+
 def failed_bundle_diagnosis(registry, bundle: ParserBundle, raw: str) -> NodeDiagnosis:
     result = execute_bundle(registry, bundle, raw)
     trace = result["trace"]
@@ -236,12 +330,31 @@ def failed_bundle_diagnosis(registry, bundle: ParserBundle, raw: str) -> NodeDia
 
     revision = registry.revisions[failed_node.revision_id]
     prefix = None
+    grok_diagnostics = []
     if revision.pattern is not None and bundle.compatibility is None:
         prefix = grok.diagnose_pattern(
             revision.pattern,
             input_value,
             registry.grok_definitions(registry.grok_closure(revision.grok)),
         )
+        references = list(grok.GROK_REFERENCE.finditer(revision.pattern))
+        exact_single_reference = (
+            len(references) == 1
+            and references[0].span() == (0, len(revision.pattern))
+        )
+        can_isolate_atom = exact_single_reference or (
+            prefix is not None
+            and prefix["ok"]
+            and bool(prefix["residual"])
+        )
+        if can_isolate_atom:
+            for reference in references:
+                name = reference.group(1)
+                if name not in revision.grok:
+                    continue
+                diagnosis = diagnose_grok(registry, revision.grok[name], input_value)
+                if diagnosis["status"] == "failed":
+                    grok_diagnostics.append(diagnosis)
     attempt = NodeAttempt(
         bundle_id=bundle.bundle_id,
         node_id=failed_node.node_id,
@@ -266,6 +379,7 @@ def failed_bundle_diagnosis(registry, bundle: ParserBundle, raw: str) -> NodeDia
         input_value=input_value,
         parent_captures=parent_captures,
         attempts=[attempt],
+        grok=grok_diagnostics,
     )
 
 

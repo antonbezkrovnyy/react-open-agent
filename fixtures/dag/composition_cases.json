@@ -1,0 +1,67 @@
+{
+  "patterns": [
+    {
+      "name": "PAYLOAD",
+      "definition": ".+",
+      "description": "non-empty payload",
+      "positive_examples": ["alpha"],
+      "negative_examples": [""]
+    },
+    {
+      "name": "ENVELOPE_A",
+      "definition": "A:%{PAYLOAD:message}",
+      "description": "synthetic envelope A",
+      "positive_examples": ["A:alpha"],
+      "negative_examples": ["B:alpha"]
+    },
+    {
+      "name": "ENVELOPE_B",
+      "definition": "B:%{PAYLOAD:message}",
+      "description": "synthetic envelope B",
+      "positive_examples": ["B:alpha"],
+      "negative_examples": ["A:alpha"]
+    },
+    {
+      "name": "ACTION",
+      "definition": "[A-Za-z]+",
+      "description": "login action",
+      "positive_examples": ["alpha"],
+      "negative_examples": ["123"]
+    }
+  ],
+  "cases": [
+    {
+      "name": "envelope_a_matches",
+      "bundle_id": "bundle_a",
+      "input": "A:alpha",
+      "expected_status": "matched",
+      "expected_captures": {
+        "message": "alpha",
+        "action": "alpha"
+      }
+    },
+    {
+      "name": "envelope_b_reuses_leaf",
+      "bundle_id": "bundle_b",
+      "input": "B:alpha",
+      "expected_status": "matched",
+      "expected_shared_leaf": true,
+      "expected_captures": {
+        "message": "alpha",
+        "action": "alpha"
+      }
+    },
+    {
+      "name": "payload_suffix_mismatch",
+      "bundle_id": "bundle_a",
+      "input": "A:alpha-beta",
+      "expected_status": "failed",
+      "expected_failed_node": "login_result",
+      "expected_parent_node": "freeradius_auth",
+      "expected_input_path": "message",
+      "expected_input_value": "alpha-beta",
+      "expected_matched_prefix": "alpha",
+      "expected_residual": "-beta"
+    }
+  ]
+}

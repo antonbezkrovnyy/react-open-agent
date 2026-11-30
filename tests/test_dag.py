@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import shutil
 
@@ -343,6 +344,108 @@ def test_cisco_r040_scoped_message_captures_match_flat_execution(monkeypatch, tm
     assert mismatches == []
 
 
+def load_fixture(name: str) -> dict:
+    return json.loads(Path(f"fixtures/dag/{name}").read_text(encoding="utf-8"))
+
+
+def test_grok_revision_diagnosis_fixtures():
+    fixture = load_fixture("grok_cases.json")
+    registry = DAGRegistry()
+    pattern_ids = {}
+    for item in fixture["patterns"]:
+        pattern_ids[item["name"]] = add_grok(
+            registry,
+            item["name"],
+            item["definition"],
+            item["positive_examples"],
+            item["negative_examples"],
+        ).revision_id
+
+    for case in fixture["cases"]:
+        if case.get("revision_name") == "IPV4":
+            revision = registry.grok[pattern_ids["IPV4"]]
+        else:
+            revision = registry.add_grok(GrokRevision(
+                name=case["revision_name"],
+                revision=1,
+                definition=case["pattern"] if case.get("revision_name") != "IPV4" else "(?:\\d{1,3}\\.){3}\\d{1,3}",
+                description=case["name"],
+                positive_examples=[case["input"]],
+                negative_examples=["__no_match__"],
+                dependencies={
+                    name: pattern_ids[name]
+                    for name in storage.grok_dependencies(case["pattern"])
+                },
+            ))
+
+        result = dag_runner.diagnose_grok(registry, revision.revision_id, case["input"])
+
+        assert result["status"] == case["expected_status"], case["name"]
+        if case["expected_status"] == "failed":
+            assert result["failing_path"] == case["expected_failing_path"], case["name"]
+            assert result["attempts"][0]["confidence"] == case["expected_confidence"], case["name"]
+            if "expected_residual" in case:
+                assert result["attempts"][0]["residual"] == case["expected_residual"], case["name"]
+
+
+def test_composition_diagnosis_fixtures():
+    fixture = load_fixture("composition_cases.json")
+    registry = DAGRegistry()
+    patterns = {}
+    for item in fixture["patterns"]:
+        patterns[item["name"]] = add_grok(
+            registry,
+            item["name"],
+            item["definition"],
+            item["positive_examples"],
+            item["negative_examples"],
+            {"PAYLOAD": patterns["PAYLOAD"]} if item["name"] in {"ENVELOPE_A", "ENVELOPE_B"} else {},
+        ).revision_id
+    root_a = add_revision(
+        registry,
+        "syslog_rfc3164",
+        "envelope",
+        "%{ENVELOPE_A}",
+        {"ENVELOPE_A": patterns["ENVELOPE_A"]},
+        ["A:alpha"],
+    )
+    root_b = add_revision(
+        registry,
+        "syslog_rfc5424",
+        "envelope",
+        "%{ENVELOPE_B}",
+        {"ENVELOPE_B": patterns["ENVELOPE_B"]},
+        ["B:alpha"],
+    )
+    owner = add_revision(registry, "freeradius_auth", "payload", None, evidence=["alpha"])
+    leaf = add_revision(
+        registry,
+        "login_result",
+        "message",
+        "%{ACTION:action}",
+        {"ACTION": patterns["ACTION"]},
+        ["alpha"],
+    )
+    assert add_bundle(registry, "bundle_a", [root_a, owner, leaf], ["message", "$input"], ["A:alpha"]) == []
+    assert add_bundle(registry, "bundle_b", [root_b, owner, leaf], ["message", "$input"], ["B:alpha"]) == []
+
+    for case in fixture["cases"]:
+        result = dag_runner.diagnose(registry, case["input"], bundle_ids=[case["bundle_id"]])
+
+        assert result["status"] == case["expected_status"], case["name"]
+        if case["expected_status"] == "matched":
+            assert result["result"]["captures"] == case["expected_captures"], case["name"]
+        else:
+            assert result["failed_node"]["node_id"] == case["expected_failed_node"]
+            assert result["parent"]["node_id"] == case["expected_parent_node"]
+            assert result["input_path"] == case["expected_input_path"]
+            assert result["input_value"] == case["expected_input_value"]
+            assert result["attempts"][0]["matched"] == case["expected_matched_prefix"]
+            assert result["attempts"][0]["residual"] == case["expected_residual"]
+        if case.get("expected_shared_leaf"):
+            assert registry.bundles["bundle_a"].nodes[-1] == registry.bundles["bundle_b"].nodes[-1]
+
+
 def test_grok_prefix_diagnosis_returns_unmatched_suffix():
     result = dag_runner.grok.diagnose_pattern("alpha", "alpha-beta", {})
 
@@ -406,6 +509,72 @@ def test_node_diagnosis_includes_sibling_attempts():
     assert diagnosis["status"] == "failed"
     assert {item["bundle_id"] for item in diagnosis["attempts"]} == {"first", "second"}
     assert {item["residual"] for item in diagnosis["attempts"]} == {"-beta"}
+
+
+def test_node_diagnosis_includes_atomic_grok_failure():
+    registry = DAGRegistry()
+    ip = add_grok(
+        registry,
+        "IPV4",
+        r"(?:\d{1,3}\.){3}\d{1,3}",
+        ["192.0.2.1"],
+        ["not-ip"],
+    )
+    leaf = add_revision(
+        registry,
+        "login_result",
+        "message",
+        "%{IPV4:src_ip}",
+        {"IPV4": ip.revision_id},
+        ["192.0.2.1"],
+    )
+    assert add_bundle(registry, "login_result@1", [leaf], [], ["192.0.2.1"]) == []
+
+    diagnosis = dag_runner.diagnose(registry, "not-ip")
+
+    assert diagnosis["status"] == "failed"
+    assert diagnosis["grok"][0]["failing_path"] == ["IPV4"]
+    assert diagnosis["grok"][0]["attempts"][0]["confidence"] == "confirmed"
+    assert diagnosis["grok"][0]["attempts"][0]["residual"] == "not-ip"
+
+
+def test_composite_failure_without_prefix_does_not_blame_atoms():
+    registry = DAGRegistry()
+    word = add_grok(registry, "WORD", r"[A-Za-z]+", ["allow"], ["123"])
+    ip = add_grok(registry, "IPV4", r"(?:\d{1,3}\.){3}\d{1,3}", ["192.0.2.1"], ["not-ip"])
+    leaf = add_revision(
+        registry,
+        "login_result",
+        "message",
+        "%{WORD:action} %{IPV4:src_ip}",
+        {"WORD": word.revision_id, "IPV4": ip.revision_id},
+        ["allow 192.0.2.1"],
+    )
+    assert add_bundle(registry, "login_result@1", [leaf], [], ["allow 192.0.2.1"]) == []
+
+    diagnosis = dag_runner.diagnose(registry, "not-ip")
+
+    assert diagnosis["status"] == "failed"
+    assert diagnosis["grok"] == []
+
+
+def test_diagnose_grok_tool_returns_atomic_failure(monkeypatch):
+    registry = DAGRegistry()
+    add_grok(
+        registry,
+        "IPV4",
+        r"(?:\d{1,3}\.){3}\d{1,3}",
+        ["192.0.2.1"],
+        ["not-ip"],
+    )
+    monkeypatch.setattr(dag_adapter, "cached_dag_registry", lambda: (registry, []))
+
+    result = tools.diagnose_grok.invoke({"name": "IPV4", "input": "not-ip"})
+
+    assert result["status"] == "ok"
+    assert result["matches"][0]["status"] == "failed"
+    assert result["matches"][0]["failing_path"] == ["IPV4"]
+    assert result["matches"][0]["attempts"][0]["confidence"] == "confirmed"
 
 
 def test_diagnose_parser_tool_returns_parent_context(monkeypatch):
