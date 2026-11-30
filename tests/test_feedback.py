@@ -192,7 +192,7 @@ def test_unexpected_research_failure_remains_open_and_blocking(monkeypatch):
 def test_feedback_tools_and_instructions_are_available_to_parser_agent():
     names = {item.name for item in tools.TOOLS}
 
-    assert {"report_feedback", "list_open_feedback", "get_feedback"} <= names
+    assert {"report_feedback", "list_open_feedback", "get_feedback", "resolve_feedback"} <= names
     assert "agent=parser" in prompts.SYSTEM_PROMPT
 
 

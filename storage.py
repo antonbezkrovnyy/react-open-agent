@@ -127,6 +127,25 @@ def save_grok(
     positive_examples: list[str],
     negative_examples: list[str],
 ) -> dict:
+    import grok
+    from schemas import GrokPattern
+
+    issues = grok.validate_patterns([GrokPattern(
+        name=name,
+        definition=definition,
+        description=description,
+        positive_examples=positive_examples,
+        negative_examples=negative_examples,
+    )])
+    if issues:
+        return {
+            "ok": False,
+            "error": "grok_pattern_validation_failed",
+            "message": "Grok не сохранён: исправьте dependencies и positive/negative examples.",
+            "name": name,
+            "issues": issues,
+        }
+
     with db_connect() as connection:
         existing = connection.execute(
             "SELECT definition, description, positive_examples_json, negative_examples_json "
@@ -139,15 +158,22 @@ def save_grok(
             json.dumps(positive_examples, ensure_ascii=False),
             json.dumps(negative_examples, ensure_ascii=False),
         )
-        if existing and existing != payload:
+        if existing and existing[0] != definition:
             return {
                 "ok": False,
                 "error": "pattern_exists_with_different_definition",
                 "message": "Выберите новое имя или получите существующее определение через get_grok_pattern.",
                 "name": name,
             }
-        if existing:
+        if existing == payload:
             return {"ok": True, "name": name, "status": "unchanged"}
+        if existing:
+            connection.execute(
+                "UPDATE grok_patterns SET description = ?, positive_examples_json = ?, "
+                "negative_examples_json = ? WHERE name = ? AND definition = ?",
+                (description, payload[2], payload[3], name, definition),
+            )
+            return {"ok": True, "name": name, "status": "updated"}
         connection.execute(
             "INSERT INTO grok_patterns ("
             "name, definition, description, positive_examples_json, negative_examples_json, created_at"
@@ -207,6 +233,25 @@ def search_grok(query: str) -> dict:
             for row in rows
         ],
     }
+
+
+def list_grok() -> list[dict]:
+    with db_connect() as connection:
+        rows = connection.execute(
+            "SELECT name, definition, description, positive_examples_json, negative_examples_json "
+            "FROM grok_patterns ORDER BY name"
+        ).fetchall()
+    return [
+        {
+            "name": row[0],
+            "definition": row[1],
+            "description": row[2],
+            "positive_examples": json.loads(row[3]),
+            "negative_examples": json.loads(row[4]),
+            "dependencies": grok_dependencies(row[1]),
+        }
+        for row in rows
+    ]
 
 
 def save_family(

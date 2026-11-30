@@ -3,13 +3,17 @@ import pytest
 import corpus
 import grok
 import pipeline
+import registry_quality
 import runtime
 import storage
 import tools
 import validation
 from schemas import (
+    FieldConstraint,
     GrokLayer,
     GrokPattern,
+    Observation,
+    ParserBaseline,
     ParserDefinition,
     ParserResult,
     RecordField,
@@ -21,6 +25,8 @@ from schemas import (
 @pytest.fixture(autouse=True)
 def research_database(tmp_path, monkeypatch):
     monkeypatch.setenv("RESEARCH_DB", str(tmp_path / "parser-core.db"))
+    monkeypatch.setattr(tools.semantic, "index_family", lambda *args: None)
+    monkeypatch.setattr(tools.semantic, "index_grok", lambda *args: None)
 
 
 def make_response(
@@ -192,3 +198,191 @@ def test_runtime_rejects_archived_parser_target():
 
     with pytest.raises(ValueError, match="unsupported_parser_target"):
         runtime.execute_family(family, "raw")
+
+
+def family_arguments(response: Response, family_id: str, evidence: list[str]) -> dict:
+    return {
+        "family_id": family_id,
+        "revision": 1,
+        "patterns": [pattern.model_dump(mode="json") for pattern in response.parser.patterns],
+        "layers": [layer.model_dump(mode="json") for layer in response.parser.layers],
+        "record_schema": [field.model_dump(mode="json") for field in response.record_schema],
+        "evidence": evidence,
+        "family_description": {
+            "summary": "example family",
+            "event_semantics": "example event",
+            "envelope_and_payload": "raw payload",
+            "dispatch": "value",
+            "applicability": "matching RAW",
+            "exclusions": "non-matching RAW",
+        },
+        "parser_description": {
+            "summary": "example parser",
+            "input_contract": "raw input",
+            "layering": "single layer",
+            "output_contract": "value capture",
+            "revision_reason": "baseline test",
+            "regression_and_limitations": "test evidence",
+        },
+        "constraints": [rule.model_dump(mode="json") for rule in response.parser.constraints],
+    }
+
+
+def test_save_grok_rejects_invalid_examples_before_persistence():
+    result = storage.save_grok("BROKEN", r"[A-Za-z]+", "letters", ["123"], ["alpha"])
+
+    assert result["ok"] is False
+    assert result["error"] == "grok_pattern_validation_failed"
+    assert storage.get_grok("BROKEN")["ok"] is False
+
+
+def test_save_grok_allows_valid_metadata_repair_with_same_definition():
+    first = storage.save_grok("LETTERS", r"[A-Za-z]+", "initial", ["alpha"], ["123"])
+    repaired = storage.save_grok(
+        "LETTERS",
+        r"[A-Za-z]+",
+        "repaired",
+        ["alpha", "beta"],
+        ["123", "456"],
+    )
+
+    assert first["status"] == "saved"
+    assert repaired["status"] == "updated"
+    stored = storage.get_grok("LETTERS")["pattern"]
+    assert stored["description"] == "repaired"
+    assert stored["positive_examples"] == ["alpha", "beta"]
+
+
+def test_save_parser_family_rejects_failed_evidence_before_persistence():
+    result = tools.save_parser_family.invoke(family_arguments(make_response(), "new_family", ["123"]))
+
+    assert result["ok"] is False
+    assert result["error"] == "grok_evidence_validation_failed"
+    assert storage.get_family("new_family")["ok"] is False
+
+
+def test_save_parser_family_enforces_supplied_baseline():
+    response = make_response()
+    arguments = family_arguments(response, "new_family", ["alpha"])
+    arguments["baseline"] = ParserBaseline(
+        kind="grok",
+        layers=response.parser.layers,
+        patterns={pattern.name: pattern.definition for pattern in response.parser.patterns},
+        observations=[Observation(raw="123")],
+    ).model_dump(mode="json")
+
+    result = tools.save_parser_family.invoke(arguments)
+
+    assert result["ok"] is False
+    assert result["error"] == "grok_evidence_validation_failed"
+    assert result["details"]["baseline"]["ok"] is False
+
+
+def test_save_parser_family_rejects_cross_family_overlap_in_both_directions():
+    assert save_response(make_response())["ok"] is True
+    candidate = make_response(
+        token="OTHER_ALPHA",
+        layer_pattern="%{OTHER_ALPHA:value}",
+    )
+
+    result = tools.save_parser_family.invoke(family_arguments(candidate, "other_family", ["beta"]))
+
+    assert result["ok"] is False
+    assert result["error"] == "cross_family_overlap"
+    directions = {item["direction"] for item in result["details"]["overlaps"]}
+    assert directions == {"candidate_matches_existing_evidence", "existing_matches_candidate_evidence"}
+    assert storage.get_family("other_family")["ok"] is False
+
+
+def test_dispatch_constraints_allow_disjoint_families():
+    existing = make_response()
+    existing.parser.constraints = [FieldConstraint(field="value", equals="alpha", description="alpha only")]
+    assert save_response(existing)["ok"] is True
+    candidate = make_response(
+        token="OTHER_ALPHA",
+        layer_pattern="%{OTHER_ALPHA:value}",
+        positive="beta",
+    )
+    candidate.parser.constraints = [FieldConstraint(field="value", equals="beta", description="beta only")]
+
+    result = tools.save_parser_family.invoke(family_arguments(candidate, "other_family", ["beta"]))
+
+    assert result["ok"] is True
+    assert result["status"] == "saved"
+
+
+def test_registry_audit_finds_legacy_invalid_pattern():
+    with storage.db_connect() as connection:
+        connection.execute(
+            "INSERT INTO grok_patterns (name, definition, description, positive_examples_json, "
+            "negative_examples_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("LEGACY_BROKEN", r"[A-Za-z]+", "legacy", '["123"]', '["alpha"]', "now"),
+        )
+
+    issues = registry_quality.grok_registry_issues()
+
+    assert any(issue.startswith("positive_example_failed:LEGACY_BROKEN") for issue in issues)
+    assert any(issue.startswith("negative_example_matched:LEGACY_BROKEN") for issue in issues)
+
+
+def test_ambiguous_family_matches_requires_two_distinct_families():
+    assert corpus.ambiguous_family_matches([
+        {"family_id": "one", "revision": 2},
+        {"family_id": "one", "revision": 1},
+    ]) is False
+    assert corpus.ambiguous_family_matches([
+        {"family_id": "one", "revision": 1},
+        {"family_id": "two", "revision": 1},
+    ]) is True
+
+
+def run_corpus_with_matches(monkeypatch, tmp_path, matches):
+    source = tmp_path / "raw.log"
+    source.write_text("alpha\n", encoding="utf-8")
+    results = iter(matches)
+    monkeypatch.setattr(corpus, "make_agent", lambda: object())
+    monkeypatch.setattr(corpus, "matching_parsers", lambda raw: next(results))
+    monkeypatch.setattr("sys.argv", ["corpus.py", str(source)])
+    corpus.main()
+
+
+def test_corpus_verify_rejects_ambiguous_dispatch(monkeypatch, tmp_path):
+    covered = [{"family_id": "one", "revision": 1, "captures": 1}]
+    ambiguous = [
+        {"family_id": "one", "revision": 1, "captures": 1},
+        {"family_id": "two", "revision": 1, "captures": 1},
+    ]
+
+    with pytest.raises(RuntimeError, match="ambiguous"):
+        run_corpus_with_matches(monkeypatch, tmp_path, [covered, ambiguous])
+
+    assert storage.list_feedback()["feedback"][0]["category"] == "ambiguous_family_match"
+
+
+def test_corpus_rejects_invalid_grok_registry(monkeypatch, tmp_path):
+    with storage.db_connect() as connection:
+        connection.execute(
+            "INSERT INTO grok_patterns (name, definition, description, positive_examples_json, "
+            "negative_examples_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            ("LEGACY_BROKEN", r"[A-Za-z]+", "legacy", '["123"]', '["456"]', "now"),
+        )
+    covered = [{"family_id": "one", "revision": 1, "captures": 1}]
+
+    with pytest.raises(RuntimeError, match="Grok Registry validation failed"):
+        run_corpus_with_matches(monkeypatch, tmp_path, [covered, covered])
+
+    assert storage.list_feedback()["feedback"][0]["category"] == "grok_registry_validation_failed"
+
+
+def test_corpus_rejects_open_blocking_feedback(monkeypatch, tmp_path):
+    storage.report_feedback(
+        source="model",
+        agent="parser",
+        category="unresolved_parser_issue",
+        summary="unsafe parser",
+        blocking=True,
+    )
+    covered = [{"family_id": "one", "revision": 1, "captures": 1}]
+
+    with pytest.raises(RuntimeError, match="open blocking feedback"):
+        run_corpus_with_matches(monkeypatch, tmp_path, [covered, covered])

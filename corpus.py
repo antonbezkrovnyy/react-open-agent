@@ -8,6 +8,7 @@ import time
 from agent import make_agent, make_model_metrics, run_observation
 import feedback
 import grok
+import registry_quality
 import runtime
 from schemas import FieldConstraint, ParserResult, RecordField
 import storage
@@ -50,6 +51,10 @@ def matching_parsers(raw: str, target: str = "research") -> list[dict]:
         if (item["family_id"], item["revision"]) not in latest_ids
     ]
     return matching_revisions(raw, history, target)
+
+
+def ambiguous_family_matches(matches: list[dict]) -> bool:
+    return len({match["family_id"] for match in matches}) > 1
 
 
 def append_progress(path: Path, event: dict) -> None:
@@ -108,7 +113,7 @@ def main() -> None:
         index = start_line + offset
         prefix = f"[{index}/{source_total}]"
         matches = matching_parsers(raw)
-        if len({match["family_id"] for match in matches}) > 1:
+        if ambiguous_family_matches(matches):
             feedback.runner_problem(
                 agent="parser",
                 category="ambiguous_family_match",
@@ -184,9 +189,21 @@ def main() -> None:
 
     print(f"VERIFY selected corpus range {start_line}..{end_line}", flush=True)
     uncovered = []
+    ambiguous = []
     for offset, raw in enumerate(lines):
         index = start_line + offset
-        if not matching_parsers(raw):
+        matches = matching_parsers(raw)
+        if ambiguous_family_matches(matches):
+            ambiguous.append({"line": index, "matches": matches})
+            feedback.runner_problem(
+                agent="parser",
+                category="ambiguous_family_match",
+                message="RAW одновременно совпадает с несколькими parser Families.",
+                evidence=[raw],
+                details={"line": index, "matches": matches},
+            )
+            continue
+        if not matches:
             uncovered.append(index)
             feedback.runner_problem(
                 agent="parser",
@@ -196,9 +213,23 @@ def main() -> None:
                 details={"line": index},
             )
         if index % 100 == 0 or index == total:
-            print(f"VERIFY {index}/{total} uncovered={len(uncovered)}", flush=True)
-    if uncovered:
-        raise RuntimeError(f"Corpus remains uncovered: {uncovered}")
+            print(
+                f"VERIFY {index}/{total} uncovered={len(uncovered)} ambiguous={len(ambiguous)}",
+                flush=True,
+            )
+    if uncovered or ambiguous:
+        raise RuntimeError(f"Corpus dispatch failed: uncovered={uncovered}, ambiguous={ambiguous}")
+
+    registry_issues = registry_quality.grok_registry_issues()
+    if registry_issues:
+        feedback.runner_problem(
+            agent="parser",
+            category="grok_registry_validation_failed",
+            message="Сохранённый Grok Registry не прошёл независимый аудит examples и dependencies.",
+            recovery="Исправьте metadata через save_grok_pattern при неизменном definition и повторите corpus.",
+            details={"issues": registry_issues},
+        )
+        raise RuntimeError(f"Grok Registry validation failed: {registry_issues}")
 
     revisions = storage.list_parser_revisions()
     with storage.db_connect() as connection:
@@ -211,6 +242,8 @@ def main() -> None:
         blocking_feedback_count = connection.execute(
             "SELECT COUNT(*) FROM feedback WHERE status = 'open' AND blocking = 1"
         ).fetchone()[0]
+    if blocking_feedback_count:
+        raise RuntimeError(f"Corpus has {blocking_feedback_count} open blocking feedback entries")
     summary = {
         "file": str(args.file),
         "target": "research",
@@ -228,6 +261,7 @@ def main() -> None:
         "parser_revisions": len(revisions),
         "grok_patterns": grok_count,
         "research_results": research_count,
+        "grok_registry_issues": [],
         "feedback": feedback_count,
         "open_feedback": open_feedback_count,
         "blocking_feedback": blocking_feedback_count,

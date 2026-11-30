@@ -12,6 +12,7 @@ from pydantic import Field, ValidationError
 
 import grok
 import pipeline
+import registry_quality
 import semantic
 from schemas import (
     ConstraintsInput,
@@ -132,6 +133,16 @@ def get_feedback(
 ) -> dict:
     """Возвращает одну запись feedback со статусом, evidence и разрешением."""
     return storage.get_feedback(feedback_id)
+
+
+@tool
+def resolve_feedback(
+    feedback_id: Annotated[int, Field(ge=1, description="Точный идентификатор устранённой или принятой проблемы.")],
+    resolution: Annotated[str, Field(min_length=1, description="Фактическое исправление и проверка либо основание accepted_uncertainty.")],
+    status: Literal["resolved", "accepted_uncertainty"] = "resolved",
+) -> dict:
+    """Закрывает feedback после устранения проблемы или фиксирует обоснованную неопределённость."""
+    return storage.resolve_feedback(feedback_id, resolution, status=status)
 
 
 @tool
@@ -289,10 +300,11 @@ def save_pipeline_family(
     family_description: FamilyDescription,
     parser_description: ParserDescription,
     constraints: ConstraintsInput = [],
+    baseline: ParserBaseline | None = None,
 ) -> dict:
-    """Проверяет pipeline на всех evidence, сохраняет revision и индексирует Family/parser для поиска."""
+    """Проверяет evidence, baseline и cross-family границы перед сохранением pipeline."""
     observations = [Observation(raw=raw) for raw in evidence]
-    evaluation = pipeline.evaluate_observations(stages, record_schema, observations, constraints)
+    evaluation = pipeline.evaluate_candidate(stages, record_schema, observations, baseline, constraints)
     if not evaluation["ok"]:
         return {
             "ok": False,
@@ -300,6 +312,24 @@ def save_pipeline_family(
             "message": "Family не сохранена: pipeline обязан успешно разобрать каждую evidence-строку.",
             "recovery": "Исправьте stages/record_schema/constraints или удалите нерелевантную evidence, затем повторите проверку.",
             "details": evaluation,
+        }
+    candidate = {
+        "family_id": family_id,
+        "target": "research",
+        "patterns": [],
+        "layers": [],
+        "stages": [stage.model_dump(mode="json") for stage in stages],
+        "record_schema": [field.model_dump(mode="json") for field in record_schema],
+        "constraints": [constraint.model_dump(mode="json") for constraint in constraints],
+    }
+    overlaps = registry_quality.cross_family_issues(candidate, evidence)
+    if overlaps:
+        return {
+            "ok": False,
+            "error": "cross_family_overlap",
+            "message": "Family не сохранена: pipeline пересекается с другими parser Families.",
+            "recovery": "Добавьте dispatch constraints или используйте/расширьте существующую Family вместо пересекающегося candidate.",
+            "details": {"overlaps": overlaps},
         }
     saved = storage.save_family(
         family_id,
@@ -380,7 +410,7 @@ def semantic_search_parsers(
 @tool
 def save_parser_family(
     family_id: Annotated[str, Field(min_length=1, description="Стабильный идентификатор грамматики, например syslog_acl_verdict.")],
-    revision: Annotated[int, Field(ge=1, description="Положительный номер ревизии; для другого содержимого используйте новый номер.")],
+    revision: Annotated[int, Field(ge=1, description="Положительный номер новой ревизии.")],
     patterns: Annotated[
         list[GrokPattern],
         Field(description="Список объектов name/definition/description, а не объект ИМЯ → regex."),
@@ -400,8 +430,9 @@ def save_parser_family(
         Field(description="Развёрнутое описание конкретной parser revision, регрессии и ограничений."),
     ],
     constraints: ConstraintsInput = [],
+    baseline: ParserBaseline | None = None,
 ) -> dict:
-    """Проверяет примеры, сохраняет ревизию и индексирует Family и parser для семантического поиска."""
+    """Проверяет examples, evidence, baseline и cross-family границы перед сохранением Grok."""
     pattern_issues = grok.validate_patterns(patterns)
     if pattern_issues:
         return {
@@ -424,6 +455,51 @@ def save_parser_family(
                 "stored_definition": stored["definition"],
                 "received_definition": pattern.definition,
             }
+    observations = [Observation(raw=raw) for raw in evidence]
+    evaluation = grok.evaluate_candidate(
+        layers,
+        {pattern.name: pattern.definition for pattern in patterns},
+        record_schema,
+        observations,
+        baseline,
+        constraints,
+    )
+    if not evaluation["ok"]:
+        return {
+            "ok": False,
+            "error": "grok_evidence_validation_failed",
+            "message": "Family не сохранена: Grok candidate или baseline не прошёл evidence.",
+            "recovery": "Исправьте captures/layers/record_schema/constraints, повторите evaluate_candidate и только затем сохраните.",
+            "details": evaluation,
+        }
+    candidate = {
+        "family_id": family_id,
+        "target": "research",
+        "patterns": [pattern.model_dump(mode="json") for pattern in patterns],
+        "layers": [layer.model_dump(mode="json") for layer in layers],
+        "stages": [],
+        "record_schema": [field.model_dump(mode="json") for field in record_schema],
+        "constraints": [constraint.model_dump(mode="json") for constraint in constraints],
+    }
+    overlaps = registry_quality.cross_family_issues(candidate, evidence)
+    if overlaps:
+        return {
+            "ok": False,
+            "error": "cross_family_overlap",
+            "message": "Family не сохранена: Grok candidate пересекается с другими parser Families.",
+            "recovery": "Добавьте dispatch constraints или используйте/расширьте существующую Family вместо пересекающегося candidate.",
+            "details": {"overlaps": overlaps},
+        }
+    for pattern in patterns:
+        saved_pattern = storage.save_grok(
+            pattern.name,
+            pattern.definition,
+            pattern.description,
+            pattern.positive_examples,
+            pattern.negative_examples,
+        )
+        if not saved_pattern["ok"]:
+            return saved_pattern
     saved = storage.save_family(
         family_id,
         revision,
@@ -472,6 +548,7 @@ TOOLS = [
     report_feedback,
     list_open_feedback,
     get_feedback,
+    resolve_feedback,
     duckduckgo_search,
     execute_grok,
     execute_grok_parser,

@@ -113,6 +113,15 @@ evaluate_pipeline_candidate для pipeline:
 - проверь captures, обязательные поля и residual;
 - не сохраняй кандидата, если регрессия не прошла.
 
+Сохранение само повторяет эти проверки. Невалидные positive/negative examples не попадут в
+Registry. При неизменном definition можно исправить description/examples через save_grok_pattern;
+изменение definition требует нового имени. В save_parser_family и save_pipeline_family передай
+тот же baseline, который использовался в evaluate, если он был нужен. Save отклонит candidate,
+если он совпадает с evidence другой Family или чужой parser совпадает с его evidence. В таком
+случае уточни stable dispatch через equals/constraints либо выбери reuse/extend существующей
+Family; не создавай пересекающиеся Families. Открой blocking feedback только для неустранённой
+проблемы, а после исправления закрой его через resolve_feedback.
+
 После успешной проверки сохрани новые пользовательские конструкции через
 save_grok_pattern, Grok-Family через save_parser_family, а pipeline-Family через
 save_pipeline_family. Для Grok
@@ -187,7 +196,9 @@ def feedback_instructions(agent: str) -> str:
         "только если результат нельзя безопасно применить. Если Family известна, проверь "
         "list_open_feedback и не дублируй уже открытую проблему. Не сообщай о временных "
         "ошибках, которые удалось исправить: runner фиксирует их сам. Feedback не заменяет "
-        "исправление и проверку результата и не входит в финальный JSON. "
+        "исправление и проверку результата и не входит в финальный JSON. После фактического "
+        "устранения проблемы вызови resolve_feedback с resolution и проверкой; для внешней "
+        "неопределённости используй accepted_uncertainty только с явным основанием. "
     )
 
 
