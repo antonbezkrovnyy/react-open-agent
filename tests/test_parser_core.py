@@ -292,10 +292,10 @@ def test_extraction_quality_rejects_opaque_terminal_values():
 
     issues = registry_quality.extraction_quality_issues(
         family,
-        {"message": "192.0.2.1"},
+        {"message": "192.0.2.1:443"},
     )
     assert issues[0]["error"] == "structured_terminal_bypass"
-    assert issues[0]["candidates"][0]["format"] == "ipv4"
+    assert issues[0]["candidates"][0]["format"] == "ip_port"
     assert registry_quality.extraction_quality_issues(
         family,
         {"message": "alpha via TLS tunnel"},
@@ -307,11 +307,11 @@ def test_validation_rejects_opaque_ip_terminal():
     response = make_response(definition=".+", negative="")
     assert save_response(response)["ok"] is True
 
-    problem = validation.check_response(response, "192.0.2.1")
+    problem = validation.check_response(response, "192.0.2.1:443")
 
     assert problem is not None
     assert problem["error"] == "structured_terminal_bypass"
-    assert problem["details"]["issues"][0]["candidates"][0]["format"] == "ipv4"
+    assert problem["details"]["issues"][0]["candidates"][0]["format"] == "ip_port"
 
 
 def test_validation_allows_explicit_ipv4_and_unstructured_text():
@@ -372,7 +372,7 @@ def test_validation_rejects_transport_suffix_bypass():
 def test_save_parser_family_rejects_opaque_ip_terminal():
     response = make_response(definition=".+", negative="")
 
-    result = tools.save_parser_family.invoke(family_arguments(response, "new_family", ["192.0.2.1"]))
+    result = tools.save_parser_family.invoke(family_arguments(response, "new_family", ["192.0.2.1:443"]))
 
     assert result["ok"] is False
     assert result["error"] == "structured_terminal_bypass"

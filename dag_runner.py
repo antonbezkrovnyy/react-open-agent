@@ -1,4 +1,5 @@
 import grok
+import registry_quality
 import runtime
 from dag_schemas import GrokAttempt, GrokDiagnosis, NodeAttempt, NodeDiagnosis, NodeRef, ParserBundle, ParserRevision
 from schemas import ParserResult
@@ -167,11 +168,42 @@ def sibling_overlap_issues(registry, candidate: ParserBundle) -> list[dict]:
     return issues
 
 
+def bundle_quality_issues(registry, bundle: ParserBundle, result: dict) -> list[dict]:
+    patterns = []
+    for node in bundle.nodes:
+        revision = registry.revisions[node.revision_id]
+        patterns.extend(
+            {"name": name, "definition": definition}
+            for name, definition in registry.grok_definitions(revision.grok).items()
+        )
+    layers = [{
+        "source": "$raw",
+        "pattern": registry.revisions[bundle.nodes[0].revision_id].pattern,
+    }]
+    layers.extend(
+        {
+            "source": link.source,
+            "pattern": registry.revisions[link.child.revision_id].pattern,
+        }
+        for link in bundle.links
+    )
+    family = {
+        "record_schema": [
+            field.model_dump(mode="json")
+            for field in bundle.record_schema
+        ],
+        "patterns": patterns,
+        "layers": layers,
+        "stages": [],
+    }
+    return registry_quality.extraction_quality_issues(family, result["captures"])
+
+
 def matching_bundles(registry, raw: str) -> list[dict]:
     matches = {}
     for bundle in registry.published_bundles():
         result = execute_bundle(registry, bundle, raw)
-        if not result["ok"]:
+        if not result["ok"] or bundle_quality_issues(registry, bundle, result):
             continue
         signature = tuple((node.node_id, node.revision_id) for node in bundle.nodes)
         matches[signature] = {

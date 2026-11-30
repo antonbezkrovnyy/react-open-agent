@@ -538,6 +538,67 @@ def test_node_diagnosis_includes_atomic_grok_failure():
     assert diagnosis["grok"][0]["attempts"][0]["residual"] == "not-ip"
 
 
+def test_dag_dispatch_rejects_opaque_ip_but_allows_explicit_ipv4():
+    opaque = DAGRegistry()
+    ip = add_grok(opaque, "IP_PORT", r"(?:\d{1,3}\.){3}\d{1,3}:\d+", ["192.0.2.1:443"], ["not-ip"])
+    schema = [RecordField(
+        name="message",
+        category="dynamic",
+        type="string",
+        required=True,
+        source="$.message",
+    )]
+    leaf = add_revision(
+        opaque,
+        "login_result",
+        "message",
+        "%{IP_PORT:message}",
+        {"IP_PORT": ip.revision_id},
+        ["192.0.2.1:443"],
+        schema,
+    )
+    issues = add_bundle(
+        opaque,
+        "login_result@1",
+        [leaf],
+        [],
+        ["192.0.2.1:443"],
+        record_schema=schema,
+    )
+
+    assert issues[0]["error"] == "structured_terminal_bypass"
+    assert opaque.bundles["login_result@1"].status == "draft"
+    assert dag_runner.matching_bundles(opaque, "192.0.2.1:443") == []
+
+    explicit = DAGRegistry()
+    ip = add_grok(explicit, "IPV4", r"(?:\d{1,3}\.){3}\d{1,3}", ["192.0.2.1"], ["not-ip"])
+    schema = [RecordField(
+        name="src_ip",
+        category="dynamic",
+        type="ipv4",
+        required=True,
+        source="$.src_ip",
+    )]
+    leaf = add_revision(
+        explicit,
+        "login_result",
+        "message",
+        "%{IPV4:src_ip}",
+        {"IPV4": ip.revision_id},
+        ["192.0.2.1"],
+        schema,
+    )
+    assert add_bundle(
+        explicit,
+        "login_result@1",
+        [leaf],
+        [],
+        ["192.0.2.1"],
+        record_schema=schema,
+    ) == []
+    assert len(dag_runner.matching_bundles(explicit, "192.0.2.1")) == 1
+
+
 def test_composite_failure_without_prefix_does_not_blame_atoms():
     registry = DAGRegistry()
     word = add_grok(registry, "WORD", r"[A-Za-z]+", ["allow"], ["123"])

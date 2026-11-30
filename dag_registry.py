@@ -113,7 +113,7 @@ class DAGRegistry:
         return self.bundles[bundle.bundle_id]
 
     def publish_bundle(self, bundle_id: str) -> list[dict]:
-        from dag_runner import execute_bundle, sibling_overlap_issues
+        from dag_runner import bundle_quality_issues, execute_bundle, sibling_overlap_issues
 
         bundle = self.bundles[bundle_id]
         if bundle.status == "published":
@@ -128,6 +128,14 @@ class DAGRegistry:
                     "raw": raw,
                     "parser_error": result["error"],
                     "issues": result.get("issues", []),
+                })
+            quality_issues = bundle_quality_issues(self, bundle, result)
+            if quality_issues:
+                issues.append({
+                    "error": "structured_terminal_bypass",
+                    "bundle_id": bundle_id,
+                    "raw": raw,
+                    "details": quality_issues,
                 })
         issues.extend(sibling_overlap_issues(self, bundle))
         if issues:

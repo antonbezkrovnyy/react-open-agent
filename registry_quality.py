@@ -6,12 +6,13 @@ from schemas import FieldConstraint, GrokPattern, Observation, ParserResult, Rec
 
 
 GENERIC_VALUE_TYPES = {"string", "text", "free_text", "unknown", "opaque", "message"}
+STRUCTURED_TERMINAL_FORMATS = {"json", "cef", "csv", "kv", "ip_port", "via_suffix"}
 BROAD_DEFINITIONS = {".*", ".+"}
 
 
 def broad_capture_issues(family: dict, captures: dict[str, str]) -> list[dict]:
     layers = family.get("layers", [])
-    if len(layers) != 1:
+    if len(layers) != 1 or layers[0].get("pattern") is None:
         return []
     definitions = {
         pattern["name"]: pattern["definition"]
@@ -64,7 +65,11 @@ def extraction_quality_issues(family: dict, captures: dict[str, str]) -> list[di
         value = captures.get(name)
         if not value:
             continue
-        candidates = pipeline.probe_format(value)["candidates"]
+        candidates = [
+            candidate
+            for candidate in pipeline.probe_format(value)["candidates"]
+            if candidate["format"] in STRUCTURED_TERMINAL_FORMATS
+        ]
         if candidates:
             issues.append({
                 "error": "structured_terminal_bypass",
