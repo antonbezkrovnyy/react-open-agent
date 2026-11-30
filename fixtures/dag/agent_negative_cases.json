@@ -1,0 +1,16 @@
+[
+  {
+    "name": "invalid_ipv4",
+    "input": "not-ip",
+    "grok": "IPV4",
+    "expected_status": "failed",
+    "expected_confidence": "confirmed"
+  },
+  {
+    "name": "invalid_composite_ipv4",
+    "input": "allow not-ip",
+    "grok": "COMPOSITE_ACTION_IP",
+    "expected_status": "failed",
+    "expected_confidence": "candidate"
+  }
+]

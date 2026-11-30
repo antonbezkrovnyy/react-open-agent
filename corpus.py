@@ -31,7 +31,11 @@ def matching_revisions(raw: str, revisions: list[dict], target: str = "research"
             record_schema,
             constraints,
         )
-        if validation["ok"]:
+        quality_issues = registry_quality.extraction_quality_issues(
+            family,
+            parser_result["captures"],
+        )
+        if validation["ok"] and not quality_issues:
             matches.append({
                 "family_id": item["family_id"],
                 "revision": item["revision"],

@@ -49,7 +49,7 @@ RAW
 | `feedback.py` | Журнал ограничений и проблем исследования |
 | `fixtures/` | Реальные входные примеры и synthetic DAG lifecycle fixtures |
 | `data/` | Входные corpus-файлы, включая Cisco |
-| `research/` | Индекс и материалы исследований R001–R041 |
+| `research/` | Индекс и материалы исследований R001–R042 |
 | `tests/` | Pytest-набор parser core, batching и feedback |
 
 ## Связь с другими репозиториями
@@ -98,7 +98,7 @@ RESEARCH_DB=research/local-corpus.db uv run python corpus.py fixtures/axelnac/ra
 uv run pytest
 ```
 
-Индекс экспериментов находится в [research/README.md](research/README.md). Ближайший ориентир развития — [R038](research/038-separated-agent-retrospective.md): сохранить единый ReAct-цикл, подключать независимые проверки снаружи и после каждого этапа повторять реальные корпусные прогоны. Фактический parser-only baseline после архивирования зафиксирован в [R039](research/039-react-core-baseline.md), save-time и acceptance gates — в [R040](research/040-parser-quality-gates.md). Реализация и эксперименты иерархических Parser DAG и versioned Grok DAG — [R041](research/041-hierarchical-parser-dag-research.md).
+Индекс экспериментов находится в [research/README.md](research/README.md). Ближайший ориентир развития — [R038](research/038-separated-agent-retrospective.md): сохранить единый ReAct-цикл, подключать независимые проверки снаружи и после каждого этапа повторять реальные корпусные прогоны. Фактический parser-only baseline после архивирования зафиксирован в [R039](research/039-react-core-baseline.md), save-time и acceptance gates — в [R040](research/040-parser-quality-gates.md). Реализация и эксперименты иерархических Parser DAG и versioned Grok DAG — [R041](research/041-hierarchical-parser-dag-research.md). Фактический lifecycle ReAct на конкретных строках и extraction-quality — [R042](research/042-agent-lifecycle-validation.md).
 
 ## Лицензия
 

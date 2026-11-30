@@ -116,6 +116,10 @@ def check_response(response: Response, raw: str | list[str]) -> dict | None:
                     field.model_dump(mode="json")
                     for field in response.record_schema
                 ],
+                "patterns": [
+                    pattern.model_dump(mode="json")
+                    for pattern in response.parser.patterns
+                ],
                 "layers": [
                     layer.model_dump(mode="json")
                     for layer in response.parser.layers
@@ -224,6 +228,10 @@ def check_pipeline_response(response: Response, raw: str | list[str]) -> dict | 
                 "record_schema": [
                     field.model_dump(mode="json")
                     for field in response.record_schema
+                ],
+                "patterns": [
+                    pattern.model_dump(mode="json")
+                    for pattern in response.parser.patterns
                 ],
                 "layers": [
                     layer.model_dump(mode="json")

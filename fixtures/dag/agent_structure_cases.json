@@ -1,0 +1,51 @@
+[
+  {
+    "raw": "<34>alpha",
+    "structure": "pri_message",
+    "expected": {
+      "pri": "34",
+      "message": "alpha"
+    }
+  },
+  {
+    "raw": "<34>alpha via TLS tunnel",
+    "structure": "pri_message_via_suffix",
+    "expected": {
+      "pri": "34",
+      "message": "alpha",
+      "via": "TLS tunnel"
+    }
+  },
+  {
+    "raw": "<34>192.0.2.1",
+    "structure": "pri_ipv4",
+    "expected": {
+      "pri": "34",
+      "ip": "192.0.2.1"
+    }
+  },
+  {
+    "raw": "A:alpha",
+    "structure": "label_value",
+    "expected": {
+      "label": "A",
+      "value": "alpha"
+    }
+  },
+  {
+    "raw": "B:alpha",
+    "structure": "label_value",
+    "expected": {
+      "label": "B",
+      "value": "alpha"
+    }
+  },
+  {
+    "raw": "A:alpha-beta",
+    "structure": "label_value_with_suffix",
+    "expected": {
+      "label": "A",
+      "value": "alpha-beta"
+    }
+  }
+]
