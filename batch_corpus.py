@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import time
 
-from agent import make_batch_agent, run_research_batch
+from agent import make_batch_agent, make_model_metrics, run_research_batch
 from corpus import append_progress, matching_parsers
 from log_batching_drain3 import IndexedClusterBatch, prepare_indexed_log_batches
 from schemas import LogSample, ResearchBatch
@@ -85,6 +85,7 @@ def main() -> None:
 
     agent = make_batch_agent()
 
+    model_metrics = make_model_metrics()
     started = time.monotonic()
     initially_covered = 0
     uncovered = []
@@ -138,6 +139,7 @@ def main() -> None:
                 show_response=False,
                 show_tools=True,
                 compact_tools=True,
+                model_metrics=model_metrics,
             )
         except Exception as error:
             append_progress(progress_path, {
@@ -185,6 +187,8 @@ def main() -> None:
         "researched_groups": researched_groups,
         "skipped_batches": skipped_batches,
         "uncovered_lines": uncovered_lines,
+        "metrics_scope": "current_run",
+        **model_metrics,
         "duration_seconds": round(time.monotonic() - started, 3),
         "completed_at": datetime.now(timezone.utc).isoformat(),
     }

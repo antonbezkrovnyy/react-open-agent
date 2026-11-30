@@ -34,6 +34,30 @@ def make_model() -> ChatDeepSeek:
     )
 
 
+def make_model_metrics() -> dict:
+    return {
+        "model_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "token_usage_status": "unavailable",
+    }
+
+
+def record_model_metrics(metrics: dict | None, message: BaseMessage) -> None:
+    if metrics is None or not isinstance(message, AIMessage):
+        return
+    metrics["model_calls"] += 1
+    usage = message.usage_metadata or {}
+    if not usage:
+        return
+    for key in ("input_tokens", "output_tokens", "total_tokens"):
+        value = usage.get(key)
+        if isinstance(value, int):
+            metrics[key] += value
+    metrics["token_usage_status"] = "available" if usage.get("total_tokens") is not None else "partial"
+
+
 def run_step(
     agent,
     history: list[BaseMessage],
@@ -41,6 +65,7 @@ def run_step(
     show_response: bool = True,
     show_tools: bool = True,
     compact_tools: bool = False,
+    model_metrics: dict | None = None,
 ) -> Response:
     messages = history
     runner_feedback_ids = []
@@ -58,6 +83,7 @@ def run_step(
                 if source not in ("model", "tools"):
                     continue
                 message = update["messages"][-1]
+                record_model_metrics(model_metrics, message)
                 if isinstance(message, AIMessage) and show_tools:
                     for call in message.tool_calls:
                         details = "" if compact_tools else f" {call['args']}"
@@ -132,6 +158,7 @@ def run_observation(
     show_response: bool = True,
     show_tools: bool = True,
     compact_tools: bool = False,
+    model_metrics: dict | None = None,
 ) -> tuple[Response, int]:
     try:
         response = run_step(
@@ -141,6 +168,7 @@ def run_observation(
             show_response=show_response,
             show_tools=show_tools,
             compact_tools=compact_tools,
+            model_metrics=model_metrics,
         )
         saved = storage.save_research(response.model_dump(mode="json"))
     except Exception as error:
@@ -163,6 +191,7 @@ def run_batch_step(
     show_response: bool = True,
     show_tools: bool = True,
     compact_tools: bool = False,
+    model_metrics: dict | None = None,
 ) -> ResearchBatchResponse:
     messages = history
     while True:
@@ -179,6 +208,7 @@ def run_batch_step(
                 if source not in ("model", "tools"):
                     continue
                 message = update["messages"][-1]
+                record_model_metrics(model_metrics, message)
                 if isinstance(message, AIMessage) and show_tools:
                     for call in message.tool_calls:
                         details = "" if compact_tools else f" {call['args']}"
@@ -230,6 +260,7 @@ def run_research_batch(
     show_response: bool = True,
     show_tools: bool = True,
     compact_tools: bool = False,
+    model_metrics: dict | None = None,
 ) -> tuple[ResearchBatchResponse, list[int]]:
     response = run_batch_step(
         agent,
@@ -238,6 +269,7 @@ def run_research_batch(
         show_response=show_response,
         show_tools=show_tools,
         compact_tools=compact_tools,
+        model_metrics=model_metrics,
     )
     research_ids = []
     for group in response.groups:

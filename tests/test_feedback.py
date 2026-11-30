@@ -194,3 +194,37 @@ def test_feedback_tools_and_instructions_are_available_to_parser_agent():
 
     assert {"report_feedback", "list_open_feedback", "get_feedback"} <= names
     assert "agent=parser" in prompts.SYSTEM_PROMPT
+
+
+def test_parser_runner_collects_model_usage(monkeypatch):
+    expected = parser_response()
+    message = AIMessage(
+        content=expected.model_dump_json(),
+        usage_metadata={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+    )
+
+    class UsageAgent:
+        def stream(self, *args, **kwargs):
+            yield {"type": "updates", "data": {"model": {"messages": [message]}}}
+            yield {"type": "values", "data": {"messages": [message]}}
+
+    monkeypatch.setattr(agent_module, "check_response", lambda response, raw: None)
+    metrics = agent_module.make_model_metrics()
+
+    actual = agent_module.run_step(
+        UsageAgent(),
+        [],
+        "alpha",
+        show_response=False,
+        show_tools=False,
+        model_metrics=metrics,
+    )
+
+    assert actual == expected
+    assert metrics == {
+        "model_calls": 1,
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "total_tokens": 15,
+        "token_usage_status": "available",
+    }

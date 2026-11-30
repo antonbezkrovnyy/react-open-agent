@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import time
 
-from agent import make_agent, run_observation
+from agent import make_agent, make_model_metrics, run_observation
 import feedback
 import grok
 import runtime
@@ -99,6 +99,7 @@ def main() -> None:
             for line in progress_path.read_text(encoding="utf-8").splitlines()
         )
     agent = make_agent()
+    model_metrics = make_model_metrics()
     started = time.monotonic()
     covered = 0
     researched = 0
@@ -151,6 +152,7 @@ def main() -> None:
                 show_response=False,
                 show_tools=True,
                 compact_tools=True,
+                model_metrics=model_metrics,
             )
         except Exception as error:
             append_progress(progress_path, {
@@ -218,6 +220,9 @@ def main() -> None:
         "source_end_line": end_line,
         "covered_without_model": total - prior_researched - researched,
         "researched_with_model": prior_researched + researched,
+        "covered_this_run": covered,
+        "researched_this_run": researched,
+        "metrics_scope": "current_run",
         "uncovered_lines": uncovered,
         "families": len({item["family_id"] for item in revisions}),
         "parser_revisions": len(revisions),
@@ -226,6 +231,7 @@ def main() -> None:
         "feedback": feedback_count,
         "open_feedback": open_feedback_count,
         "blocking_feedback": blocking_feedback_count,
+        **model_metrics,
         "duration_seconds": round(time.monotonic() - started, 3),
         "completed_at": datetime.now(timezone.utc).isoformat(),
     }
