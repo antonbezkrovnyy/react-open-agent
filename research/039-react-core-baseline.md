@@ -163,4 +163,4 @@ ambiguous_family_match:
 | Токены канонического повтора | 0 |
 | Preflight AxelNAC | 4/4, но повтор остановился на `ambiguous_family_match` |
 
-Parser-only baseline воспроизводим на каноническом instrumented Registry. Одновременно preflight доказывает, что другой модельный запуск может создать пересекающиеся Families и сделать повтор невозможным. Поэтому baseline принят, а cross-family negative checks и payload/action constraints остаются обязательным следующим gate против nondeterminism, а не уже решённой гарантией.
+Parser-only baseline воспроизводим на каноническом instrumented Registry. Одновременно preflight доказывает, что другой модельный запуск может создать пересекающиеся Families и сделать повтор невозможным. Независимый аудит дополнительно нашёл невалидный positive example `NAS_CLIENT_TYPE` даже в каноническом Registry. Поэтому успешный повтор является свойством конкретного Registry, а не подтверждением корректности алгоритма. Недостающие save-time, cross-family и registry acceptance gates перенесены отдельно в R040.
