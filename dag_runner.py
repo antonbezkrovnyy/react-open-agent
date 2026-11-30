@@ -148,16 +148,16 @@ def sibling_overlap_issues(registry, candidate: ParserBundle) -> list[dict]:
             existing_revision = registry.revisions[existing_node.revision_id]
             if candidate_revision.pattern is None or existing_revision.pattern is None:
                 continue
-            for raw in existing_revision.evidence:
-                if execute_node(registry, candidate_revision, raw)["ok"]:
+            for raw in existing.evidence:
+                if execute_bundle(registry, candidate, raw)["ok"]:
                     issues.append({
                         "direction": "candidate_matches_sibling_evidence",
                         "bundle_id": existing.bundle_id,
                         "node_id": existing_node.node_id,
                         "raw": raw,
                     })
-            for raw in candidate_revision.evidence:
-                if execute_node(registry, existing_revision, raw)["ok"]:
+            for raw in candidate.evidence:
+                if execute_bundle(registry, existing, raw)["ok"]:
                     issues.append({
                         "direction": "sibling_matches_candidate_evidence",
                         "bundle_id": existing.bundle_id,
