@@ -47,7 +47,7 @@ RAW
 | `validation.py`, `tools.py`, `prompts.py` | Research tools, независимое исполнение и проверки Response |
 | `corpus.py`, `batch_corpus.py`, `log_batching*.py` | Построчное и пакетное покрытие RAW corpus |
 | `feedback.py` | Журнал ограничений и проблем исследования |
-| `fixtures/` | Реальные входные примеры, включая AxelNAC |
+| `fixtures/` | Реальные входные примеры и synthetic DAG lifecycle fixtures |
 | `data/` | Входные corpus-файлы, включая Cisco |
 | `research/` | Индекс и материалы исследований R001–R041 |
 | `tests/` | Pytest-набор parser core, batching и feedback |

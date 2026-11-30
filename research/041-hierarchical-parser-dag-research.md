@@ -217,7 +217,7 @@ revision, старый bundle неизменен. Если критерий не
 
 ## 11. Фактическая реализация
 
-Коммиты `50ab29b Add hierarchical parser DAG prototype`, `94261bd Add legacy compatibility bundles`, `5f4e328 Reuse compatible envelopes in DAG adapter`, `226fec3 Honor bundle constraints in sibling checks`, `7d9b281 Add failed-layer diagnosis to ReAct` и `b25b26d Add Grok revision diagnosis`.
+Коммиты `50ab29b Add hierarchical parser DAG prototype`, `94261bd Add legacy compatibility bundles`, `5f4e328 Reuse compatible envelopes in DAG adapter`, `226fec3 Honor bundle constraints in sibling checks`, `7d9b281 Add failed-layer diagnosis to ReAct`, `b25b26d Add Grok revision diagnosis` и `4af5852 Add parser lifecycle fixtures and tests`.
 
 Добавлены:
 
@@ -233,7 +233,7 @@ revision, старый bundle неизменен. Если критерий не
 
 ## 12. Unit/integration эксперименты A–E
 
-Полный набор после добавления DAG: **66 passed**.
+Полный набор после добавления DAG: **72 passed**.
 
 Подтверждено:
 
@@ -483,3 +483,21 @@ Family diagnosis
 - `fixtures/dag/composition_cases.json` — два envelope с общим leaf и payload suffix mismatch.
 
 Полный regression suite после добавления этих fixtures и atom diagnosis: **66 passed**.
+
+## 21. Lifecycle fixtures: поиск, сохранение, проверка и расширение
+
+Коммит `4af5852 Add parser lifecycle fixtures and tests`.
+
+Добавлен `fixtures/dag/lifecycle_cases.json` и `tests/test_lifecycle.py`. Они проверяют механики одной связной цепочкой:
+
+1. Сохранение Grok и Family с исполняемыми examples и evidence.
+2. Поиск Grok/Family и получение structural neighborhood.
+3. Отклонение invalid positive examples, failed evidence и failed baseline.
+4. Отклонение cross-family overlap и разрешение disjoint Families.
+5. Диагностика matched prefix и residual перед расширением.
+6. Создание новой revision с optional `transport` вместо изменения старой.
+7. Latest dispatch для нового варианта и historical fallback для прежнего.
+8. Atomic `confirmed` failure для невалидного IPv4.
+9. Полный corpus acceptance без модели: 3 RAW, 2 Families, 3 revisions, 0 ambiguous, 0 Registry issues и 0 blocking feedback.
+
+Полный regression suite после добавления lifecycle: **72 passed**.
