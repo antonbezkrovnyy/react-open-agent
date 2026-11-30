@@ -6,6 +6,43 @@ from schemas import FieldConstraint, GrokPattern, Observation, ParserResult, Rec
 
 
 GENERIC_VALUE_TYPES = {"string", "text", "free_text", "unknown", "opaque", "message"}
+BROAD_DEFINITIONS = {".*", ".+"}
+
+
+def broad_capture_issues(family: dict, captures: dict[str, str]) -> list[dict]:
+    layers = family.get("layers", [])
+    if len(layers) != 1:
+        return []
+    definitions = {
+        pattern["name"]: pattern["definition"]
+        for pattern in family.get("patterns", [])
+    }
+    generic_fields = {
+        field["name"]
+        for field in family["record_schema"]
+        if field["type"].lower() in GENERIC_VALUE_TYPES
+    }
+    issues = []
+    for reference in grok.GROK_REFERENCE.finditer(layers[0]["pattern"]):
+        capture = reference.group(2)
+        name = reference.group(1)
+        if capture not in generic_fields:
+            continue
+        definition = definitions.get(name)
+        broad = (
+            definition is not None
+            and definition.strip("^$") in BROAD_DEFINITIONS
+        ) or name == "GREEDYDATA"
+        if broad:
+            issues.append({
+                "error": "structured_terminal_bypass",
+                "reason": "broad_terminal_capture",
+                "field": capture,
+                "pattern": name,
+                "definition": definition or name,
+                "candidates": pipeline.probe_format(captures.get(capture, ""))["candidates"],
+            })
+    return issues
 
 
 def extraction_quality_issues(family: dict, captures: dict[str, str]) -> list[dict]:
@@ -17,7 +54,7 @@ def extraction_quality_issues(family: dict, captures: dict[str, str]) -> list[di
         stage["source"].rsplit(".", 1)[-1]
         for stage in family.get("stages", [])[1:]
     )
-    issues = []
+    issues = broad_capture_issues(family, captures)
     for field in family["record_schema"]:
         name = field["name"]
         if name in intermediate_sources:

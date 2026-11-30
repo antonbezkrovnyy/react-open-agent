@@ -320,9 +320,42 @@ def test_validation_allows_explicit_ipv4_and_unstructured_text():
     assert save_response(explicit)["ok"] is True
     assert validation.check_response(explicit, "192.0.2.1") is None
 
-    unstructured = make_response(definition=".+", negative="")
+    unstructured = make_response(definition="[A-Za-z]+", negative="123")
     assert save_response(unstructured, revision=2)["ok"] is True
     assert validation.check_response(unstructured, "alpha") is None
+
+
+def test_validation_rejects_broad_terminal_capture():
+    response = make_response(definition=".+", negative="")
+    assert save_response(response)["ok"] is True
+
+    problem = validation.check_response(response, "alpha")
+
+    assert problem is not None
+    assert problem["error"] == "structured_terminal_bypass"
+    assert problem["details"]["issues"][0]["reason"] == "broad_terminal_capture"
+
+
+def test_broad_capture_is_allowed_for_intermediate_payload():
+    family = {
+        "patterns": [
+            {"name": "BARE", "definition": ".+"},
+            {"name": "ACTION", "definition": "[A-Za-z]+"},
+        ],
+        "layers": [
+            {"name": "envelope", "source": "raw", "pattern": "%{BARE:message}"},
+            {"name": "message", "source": "message", "pattern": "%{ACTION:action}"},
+        ],
+        "record_schema": [
+            {"name": "message", "category": "dynamic", "type": "string", "required": True, "source": "$.message"},
+            {"name": "action", "category": "dynamic", "type": "string", "required": True, "source": "$.action"},
+        ],
+    }
+
+    assert registry_quality.extraction_quality_issues(
+        family,
+        {"message": "alpha", "action": "alpha"},
+    ) == []
 
 
 def test_validation_rejects_transport_suffix_bypass():
