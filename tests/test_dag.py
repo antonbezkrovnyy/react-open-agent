@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 
 import pytest
 
@@ -320,8 +321,10 @@ def test_legacy_family_without_examples_uses_compatibility_bundle():
     assert dag_runner.execute_bundle(registry, bundle, "alpha")["captures"] == {"value": "alpha"}
 
 
-def test_cisco_r040_scoped_message_captures_match_flat_execution(monkeypatch):
-    monkeypatch.setenv("RESEARCH_DB", "research/r020-corpus.db")
+def test_cisco_r040_scoped_message_captures_match_flat_execution(monkeypatch, tmp_path):
+    database = tmp_path / "cisco-r020.db"
+    shutil.copy("research/r020-corpus.db", database)
+    monkeypatch.setenv("RESEARCH_DB", str(database))
     registry, issues = dag_adapter.build_dag_registry()
     assert issues == []
     mismatches = []

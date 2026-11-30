@@ -16,9 +16,13 @@ RAW
 → повторный разбор без модели
 ```
 
+Дополнительно реализован opt-in иерархический dispatch (`--dispatch dag`): `envelope → payload owner → message` с pinned GrokRevisions, immutable bundles и compatibility adapter для flat Registry. Semantic search возвращает не только совпадение, но и structural neighborhood — parents, descendants, siblings, variants и связанные bundles. Подробности и эксперименты: [R041](research/041-hierarchical-parser-dag-research.md).
+
 Исследование выполняет **один связный ReAct-цикл**: модель получает наблюдение, использует инструменты, проверяет гипотезы и исправляет собственный результат в том же диалоге. Его не следует разделять на независимые LLM-этапы interpretation, research, construction и repair.
 
-Дополнительные production-гарантии развиваются **снаружи исследовательского цикла**: independent verification/review, regression, capture provenance, content-addressed revisions, cross-family negative checks и extraction-quality gates. Это направление описано в [R038](research/038-separated-agent-retrospective.md); перечисленные механизмы переносятся постепенно и не считаются уже полностью реализованными.
+Дополнительные production-гарантии развиваются **снаружи исследовательского цикла**. Уже реализованы save-time validation Grok examples, обязательная проверка evidence/baseline перед сохранением Family, двусторонние cross-family negative checks, проверка единственности dispatch, независимый аудит всего Grok Registry и запрет acceptance с open blocking feedback.
+
+Следующие механизмы из [R038](research/038-separated-agent-retrospective.md) остаются в плане: extraction-quality для broad captures, capture provenance, content-addressed revisions и independent review. Они не считаются уже реализованными.
 
 ## Что заархивировано
 
@@ -38,13 +42,14 @@ RAW
 |---|---|
 | `agent.py` | Единый ReAct-агент для одиночных и пакетных исследований |
 | `grok.py`, `pipeline.py`, `runtime.py` | Исполнение Grok и structured pipeline |
+| `dag_*.py` | Versioned Grok DAG, composition runner, compatibility adapter и structural neighborhood |
 | `storage.py`, `semantic.py` | Parser/Grok Registry и семантический поиск |
 | `validation.py`, `tools.py`, `prompts.py` | Research tools, независимое исполнение и проверки Response |
 | `corpus.py`, `batch_corpus.py`, `log_batching*.py` | Построчное и пакетное покрытие RAW corpus |
 | `feedback.py` | Журнал ограничений и проблем исследования |
 | `fixtures/` | Реальные входные примеры, включая AxelNAC |
 | `data/` | Входные corpus-файлы, включая Cisco |
-| `research/` | Индекс и материалы исследований R001–R039 |
+| `research/` | Индекс и материалы исследований R001–R041 |
 | `tests/` | Pytest-набор parser core, batching и feedback |
 
 ## Связь с другими репозиториями
@@ -93,7 +98,7 @@ RESEARCH_DB=research/local-corpus.db uv run python corpus.py fixtures/axelnac/ra
 uv run pytest
 ```
 
-Индекс экспериментов находится в [research/README.md](research/README.md). Ближайший ориентир развития — [R038](research/038-separated-agent-retrospective.md): сохранить единый ReAct-цикл, подключать независимые проверки снаружи и после каждого этапа повторять реальные корпусные прогоны. Фактический parser-only baseline после архивирования зафиксирован в [R039](research/039-react-core-baseline.md).
+Индекс экспериментов находится в [research/README.md](research/README.md). Ближайший ориентир развития — [R038](research/038-separated-agent-retrospective.md): сохранить единый ReAct-цикл, подключать независимые проверки снаружи и после каждого этапа повторять реальные корпусные прогоны. Фактический parser-only baseline после архивирования зафиксирован в [R039](research/039-react-core-baseline.md), save-time и acceptance gates — в [R040](research/040-parser-quality-gates.md). Реализация и эксперименты иерархических Parser DAG и versioned Grok DAG — [R041](research/041-hierarchical-parser-dag-research.md).
 
 ## Лицензия
 
