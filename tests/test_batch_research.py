@@ -166,3 +166,27 @@ def test_indexed_batches_preserve_duplicate_lineage_and_original_raw():
     assert indexed.member_indices == [0, 1]
     assert indexed.sample_indices == [0]
     assert research_batch.samples == [LogSample(sample_id="line:4", raw="same raw")]
+
+
+def test_batch_runner_accepts_fenced_json_response():
+    expected = ResearchBatchResponse(
+        groups=[],
+        unresolved_sample_ids=["s0", "s1", "s2"],
+    )
+
+    class FakeAgent:
+        def stream(self, *args, **kwargs):
+            yield {
+                "type": "values",
+                "data": {"messages": [AIMessage(content=f"```json\n{expected.model_dump_json()}\n```")]},
+            }
+
+    actual, research_ids = run_research_batch(
+        FakeAgent(),
+        make_batch(),
+        show_response=False,
+        show_tools=False,
+    )
+
+    assert actual == expected
+    assert research_ids == []

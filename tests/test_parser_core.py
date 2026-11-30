@@ -228,6 +228,41 @@ def family_arguments(response: Response, family_id: str, evidence: list[str]) ->
     }
 
 
+def test_validation_accepts_historical_revision():
+    alpha = make_response()
+    digits = make_response(
+        token="NUMBER_VALUE",
+        definition=r"\d+",
+        layer_pattern="%{NUMBER_VALUE:value}",
+        positive="123",
+        negative="alpha",
+    )
+    assert save_response(alpha, revision=1)["ok"] is True
+    assert save_response(digits, revision=2, evidence=["123"])["ok"] is True
+
+    assert validation.check_response(alpha, "alpha") is None
+
+
+def test_persistence_error_contains_closest_family_and_diff():
+    assert save_response(make_response())["ok"] is True
+    candidate = make_response(
+        definition=r"[A-Za-z][A-Za-z0-9]*",
+        negative="!!!",
+    )
+
+    problem = validation.check_response(candidate, "alpha")
+
+    assert problem is not None
+    assert problem["error"] == "parser_not_persisted"
+    assert problem["details"]["comparison_scope"] == "all_revisions"
+    closest = problem["details"]["closest_matches"][0]
+    assert closest["family_id"] == "example_family"
+    assert closest["revision"] == 1
+    assert closest["differences"][0]["field"] == "patterns"
+    assert "[A-Za-z]+" in closest["differences"][0]["stored"]
+    assert "[A-Za-z][A-Za-z0-9]*" in closest["differences"][0]["received"]
+
+
 def test_save_grok_rejects_invalid_examples_before_persistence():
     result = storage.save_grok("BROKEN", r"[A-Za-z]+", "letters", ["123"], ["alpha"])
 

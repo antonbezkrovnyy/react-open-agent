@@ -1,3 +1,5 @@
+import json
+
 import grok
 import pipeline
 from schemas import (
@@ -10,6 +12,27 @@ from schemas import (
     Response,
 )
 import storage
+
+
+def bounded(value: object) -> str:
+    serialized = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return serialized if len(serialized) <= 4000 else serialized[:4000] + "…"
+
+
+def difference(field: str, stored: object, received: object) -> dict:
+    return {
+        "field": field,
+        "stored": bounded(stored),
+        "received": bounded(received),
+    }
+
+
+def persistence_details(candidates: list[dict]) -> dict:
+    candidates.sort(key=lambda item: (len(item["differences"]), -item["revision"]))
+    return {
+        "comparison_scope": "all_revisions",
+        "closest_matches": candidates[:3],
+    }
 
 
 def check_response(response: Response, raw: str | list[str]) -> dict | None:
@@ -93,22 +116,40 @@ def check_response(response: Response, raw: str | list[str]) -> dict | None:
     layers = [layer.model_dump(mode="json") for layer in response.parser.layers]
     record_schema = [field.model_dump(mode="json") for field in response.record_schema]
     constraints = [constraint.model_dump(mode="json") for constraint in response.parser.constraints]
-    for item in storage.list_families()["families"]:
-        family = storage.get_family(item["family_id"])["family"]
+    candidates = []
+    for item in storage.list_parser_revisions():
+        if item.get("target", "research") != "research":
+            continue
+        family = storage.get_family(item["family_id"], item["revision"])["family"]
         family_patterns = {
             pattern["name"]: GrokPattern.model_validate(pattern).model_dump(mode="json")
             for pattern in family["patterns"]
         }
+        family_constraints = [
+            FieldConstraint.model_validate(rule).model_dump(mode="json")
+            for rule in family["constraints"]
+        ]
         if (
             family["layers"] == layers
             and family_patterns == pattern_objects
             and family["record_schema"] == record_schema
-            and [
-                FieldConstraint.model_validate(rule).model_dump(mode="json")
-                for rule in family["constraints"]
-            ] == constraints
+            and family_constraints == constraints
         ):
             return None
+        differences = []
+        if family_patterns != pattern_objects:
+            differences.append(difference("patterns", family_patterns, pattern_objects))
+        if family["layers"] != layers:
+            differences.append(difference("layers", family["layers"], layers))
+        if family["record_schema"] != record_schema:
+            differences.append(difference("record_schema", family["record_schema"], record_schema))
+        if family_constraints != constraints:
+            differences.append(difference("constraints", family_constraints, constraints))
+        candidates.append({
+            "family_id": item["family_id"],
+            "revision": item["revision"],
+            "differences": differences,
+        })
     return {
         "error": "parser_not_persisted",
         "message": "Исполненный Response.parser не совпадает ни с одной сохранённой Family.",
@@ -117,7 +158,10 @@ def check_response(response: Response, raw: str | list[str]) -> dict | None:
             "save_grok_pattern/save_parser_family и проверь через get_parser_family. "
             "Для reuse верни parser и record_schema существующей Family без изменений."
         ),
-        "details": {"expected": "patterns, layers и record_schema должны совпасть с содержимым SQLite."},
+        "details": {
+            "expected": "patterns, layers, record_schema и constraints должны совпасть с содержимым SQLite.",
+            **persistence_details(candidates),
+        },
     }
 
 
@@ -150,19 +194,41 @@ def check_pipeline_response(response: Response, raw: str | list[str]) -> dict | 
     stages = [stage.model_dump(mode="json") for stage in response.parser.stages]
     record_schema = [field.model_dump(mode="json") for field in response.record_schema]
     constraints = [constraint.model_dump(mode="json") for constraint in response.parser.constraints]
-    for item in storage.list_families()["families"]:
-        family = storage.get_family(item["family_id"])["family"]
+    candidates = []
+    for item in storage.list_parser_revisions():
+        if item.get("target", "research") != "research":
+            continue
+        family = storage.get_family(item["family_id"], item["revision"])["family"]
+        family_constraints = [
+            FieldConstraint.model_validate(rule).model_dump(mode="json")
+            for rule in family["constraints"]
+        ]
         if (
             family["stages"] == stages
             and family["patterns"] == []
             and family["layers"] == []
             and family["record_schema"] == record_schema
-            and [
-                FieldConstraint.model_validate(rule).model_dump(mode="json")
-                for rule in family["constraints"]
-            ] == constraints
+            and family_constraints == constraints
         ):
             return None
+        differences = []
+        if family["stages"] != stages:
+            differences.append(difference("stages", family["stages"], stages))
+        if family["patterns"] or family["layers"]:
+            differences.append(difference(
+                "compatibility",
+                {"patterns": family["patterns"], "layers": family["layers"]},
+                {"patterns": [], "layers": []},
+            ))
+        if family["record_schema"] != record_schema:
+            differences.append(difference("record_schema", family["record_schema"], record_schema))
+        if family_constraints != constraints:
+            differences.append(difference("constraints", family_constraints, constraints))
+        candidates.append({
+            "family_id": item["family_id"],
+            "revision": item["revision"],
+            "differences": differences,
+        })
     return {
         "error": "parser_not_persisted",
         "message": "Исполненный Response.parser не совпадает ни с одной сохранённой pipeline Family.",
@@ -170,7 +236,10 @@ def check_pipeline_response(response: Response, raw: str | list[str]) -> dict | 
             "Для новой или изменённой грамматики сохрани pipeline через save_pipeline_family "
             "и проверь через get_parser_family. Для reuse верни существующие stages без изменений."
         ),
-        "details": {"expected": "stages, record_schema и constraints должны совпасть с содержимым SQLite."},
+        "details": {
+            "expected": "stages, record_schema и constraints должны совпасть с содержимым SQLite.",
+            **persistence_details(candidates),
+        },
     }
 
 

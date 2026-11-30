@@ -228,3 +228,14 @@ def test_parser_runner_collects_model_usage(monkeypatch):
         "total_tokens": 15,
         "token_usage_status": "available",
     }
+
+
+def test_parser_runner_accepts_fenced_json_response(monkeypatch):
+    expected = parser_response()
+    fake_agent = FakeAgent(f"```json\n{expected.model_dump_json(indent=2)}\n```")
+    monkeypatch.setattr(agent_module, "check_response", lambda response, raw: None)
+
+    actual = agent_module.run_step(fake_agent, [], "alpha", show_response=False, show_tools=False)
+
+    assert actual == expected
+    assert fake_agent.calls == 1

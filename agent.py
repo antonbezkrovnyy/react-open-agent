@@ -34,6 +34,18 @@ def make_model() -> ChatDeepSeek:
     )
 
 
+def unwrap_json_fence(content: str) -> str:
+    stripped = content.strip()
+    lines = stripped.splitlines()
+    if (
+        len(lines) >= 2
+        and lines[0].strip().lower() in {"```", "```json"}
+        and lines[-1].strip() == "```"
+    ):
+        return "\n".join(lines[1:-1]).strip()
+    return stripped
+
+
 def make_model_metrics() -> dict:
     return {
         "model_calls": 0,
@@ -102,7 +114,7 @@ def run_step(
             None,
         )
         try:
-            response = Response.model_validate_json(content or "")
+            response = Response.model_validate_json(unwrap_json_fence(content or ""))
         except ValidationError as error:
             recovery = (
                 "Не повторяй исследование и не вызывай инструменты. Исправь только финальный "
@@ -227,7 +239,7 @@ def run_batch_step(
             None,
         )
         try:
-            response = ResearchBatchResponse.model_validate_json(content or "")
+            response = ResearchBatchResponse.model_validate_json(unwrap_json_fence(content or ""))
         except ValidationError as error:
             messages = list(final_state["messages"])
             messages.append(HumanMessage(content=validation_error_response(
