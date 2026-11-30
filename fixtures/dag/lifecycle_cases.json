@@ -1,0 +1,220 @@
+{
+  "patterns": [
+    {
+      "name": "PRI",
+      "definition": "\\d+",
+      "description": "numeric syslog priority",
+      "positive_examples": ["34"],
+      "negative_examples": ["abc"]
+    },
+    {
+      "name": "PAYLOAD",
+      "definition": ".+",
+      "description": "non-empty payload",
+      "positive_examples": ["alpha"],
+      "negative_examples": [""]
+    },
+    {
+      "name": "ACTION",
+      "definition": "[A-Za-z]+",
+      "description": "alphabetic login action",
+      "positive_examples": ["alpha"],
+      "negative_examples": ["123"]
+    },
+    {
+      "name": "TRANSPORT",
+      "definition": "TLS tunnel",
+      "description": "TLS transport suffix",
+      "positive_examples": ["TLS tunnel"],
+      "negative_examples": ["plain TCP"]
+    },
+    {
+      "name": "IPV4",
+      "definition": "(?:\\d{1,3}\\.){3}\\d{1,3}",
+      "description": "IPv4 address",
+      "positive_examples": ["192.0.2.1"],
+      "negative_examples": ["not-ip"]
+    }
+  ],
+  "families": {
+    "base": {
+      "family_id": "login_result",
+      "revision": 1,
+      "layers": [
+        {
+          "name": "envelope",
+          "source": "raw",
+          "pattern": "<%{PRI:pri}>%{PAYLOAD:message}"
+        },
+        {
+          "name": "login_result",
+          "source": "message",
+          "pattern": "%{ACTION:action}"
+        }
+      ],
+      "record_schema": [
+        {
+          "name": "pri",
+          "category": "dynamic",
+          "type": "integer",
+          "required": true,
+          "source": "$.envelope.pri"
+        },
+        {
+          "name": "message",
+          "category": "dynamic",
+          "type": "string",
+          "required": true,
+          "source": "$.envelope.message"
+        },
+        {
+          "name": "action",
+          "category": "dynamic",
+          "type": "string",
+          "required": true,
+          "source": "$.login_result.action"
+        }
+      ],
+      "constraints": [],
+      "evidence": ["<34>alpha"]
+    },
+    "extended": {
+      "family_id": "login_result",
+      "revision": 2,
+      "layers": [
+        {
+          "name": "envelope",
+          "source": "raw",
+          "pattern": "<%{PRI:pri}>%{PAYLOAD:message}"
+        },
+        {
+          "name": "login_result",
+          "source": "message",
+          "pattern": "%{ACTION:action}(?: via %{TRANSPORT:transport})?"
+        }
+      ],
+      "record_schema": [
+        {
+          "name": "pri",
+          "category": "dynamic",
+          "type": "integer",
+          "required": true,
+          "source": "$.envelope.pri"
+        },
+        {
+          "name": "message",
+          "category": "dynamic",
+          "type": "string",
+          "required": true,
+          "source": "$.envelope.message"
+        },
+        {
+          "name": "action",
+          "category": "dynamic",
+          "type": "string",
+          "required": true,
+          "source": "$.login_result.action"
+        },
+        {
+          "name": "transport",
+          "category": "dynamic",
+          "type": "string",
+          "required": false,
+          "source": "$.login_result.transport"
+        }
+      ],
+      "constraints": [],
+      "evidence": ["<34>alpha", "<34>alpha via TLS tunnel"]
+    },
+    "disjoint_ip": {
+      "family_id": "ip_event",
+      "revision": 1,
+      "layers": [
+        {
+          "name": "envelope",
+          "source": "raw",
+          "pattern": "<%{PRI:pri}>%{PAYLOAD:message}"
+        },
+        {
+          "name": "ip_event",
+          "source": "message",
+          "pattern": "%{IPV4:src_ip}"
+        }
+      ],
+      "record_schema": [
+        {
+          "name": "pri",
+          "category": "dynamic",
+          "type": "integer",
+          "required": true,
+          "source": "$.envelope.pri"
+        },
+        {
+          "name": "message",
+          "category": "dynamic",
+          "type": "string",
+          "required": true,
+          "source": "$.envelope.message"
+        },
+        {
+          "name": "src_ip",
+          "category": "dynamic",
+          "type": "ipv4",
+          "required": true,
+          "source": "$.ip_event.src_ip"
+        }
+      ],
+      "constraints": [],
+      "evidence": ["<34>192.0.2.1"]
+    },
+    "overlap": {
+      "family_id": "login_incorrect",
+      "revision": 1,
+      "layers": [
+        {
+          "name": "envelope",
+          "source": "raw",
+          "pattern": "<%{PRI:pri}>%{PAYLOAD:message}"
+        },
+        {
+          "name": "login_incorrect",
+          "source": "message",
+          "pattern": "%{ACTION:action}"
+        }
+      ],
+      "record_schema": [
+        {
+          "name": "pri",
+          "category": "dynamic",
+          "type": "integer",
+          "required": true,
+          "source": "$.envelope.pri"
+        },
+        {
+          "name": "message",
+          "category": "dynamic",
+          "type": "string",
+          "required": true,
+          "source": "$.envelope.message"
+        },
+        {
+          "name": "action",
+          "category": "dynamic",
+          "type": "string",
+          "required": true,
+          "source": "$.login_incorrect.action"
+        }
+      ],
+      "constraints": [],
+      "evidence": ["<34>alpha"]
+    }
+  },
+  "diagnosis": {
+    "suffix_input": "<34>alpha via TLS tunnel",
+    "expected_failed_node": "login_result/login_result",
+    "expected_input_path": "message",
+    "expected_input_value": "alpha via TLS tunnel",
+    "expected_matched_prefix": "alpha",
+    "expected_residual": " via TLS tunnel"
+  }
+}
