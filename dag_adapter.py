@@ -1,5 +1,6 @@
 import os
 
+import grok
 import storage
 from dag_registry import DAGRegistry
 from dag_runner import execute_node, matching_bundles
@@ -42,6 +43,24 @@ def register_family_grok(registry: DAGRegistry, patterns: list[dict]) -> dict[st
     return registered
 
 
+def reuse_envelope(registry: DAGRegistry, evidence: list[str], source: str) -> ParserRevision | None:
+    candidates = []
+    for revision in registry.revisions.values():
+        if revision.node.role != "envelope":
+            continue
+        results = [execute_node(registry, revision, raw) for raw in evidence]
+        if all(
+            result["ok"] and source in result["captures"]
+            for result in results
+        ):
+            candidates.append(revision)
+    if len(candidates) != 1:
+        return None
+    revision = candidates[0]
+    revision.evidence = list(dict.fromkeys([*revision.evidence, *evidence]))
+    return revision
+
+
 def adapt_family(registry: DAGRegistry, family: dict) -> list[dict]:
     family_id = family["family_id"]
     revision = family["revision"]
@@ -75,7 +94,14 @@ def adapt_family(registry: DAGRegistry, family: dict) -> list[dict]:
         return registry.publish_bundle(bundle_id)
 
     pattern_ids = register_family_grok(registry, family["patterns"])
+    definitions = {
+        pattern["name"]: pattern["definition"]
+        for pattern in family["patterns"]
+    }
+    capture_fields = set()
     layers = family["layers"]
+    for layer in layers:
+        capture_fields.update(grok.compile_grok(layer["pattern"], definitions).groupindex)
     nodes = []
     links = []
     revisions = []
@@ -98,17 +124,28 @@ def adapt_family(registry: DAGRegistry, family: dict) -> list[dict]:
             for name in storage.grok_dependencies(layer["pattern"])
         }
         grok_ids = registry.grok_closure(direct_ids)
-        parser_revision = registry.add_revision(ParserRevision(
-            node=node,
-            revision=revision,
-            pattern=layer["pattern"],
-            grok=grok_ids,
-            record_schema=record_schema if is_last else [],
-            constraints=constraints if is_last else [],
-            evidence=current_inputs,
-        ))
+        parser_revision = None
+        if index == 0 and len(layers) > 1:
+            parser_revision = reuse_envelope(
+                registry,
+                current_inputs,
+                layers[1]["source"],
+            )
+        if parser_revision is None:
+            parser_revision = registry.add_revision(ParserRevision(
+                node=node,
+                revision=revision,
+                pattern=layer["pattern"],
+                grok=grok_ids,
+                record_schema=record_schema if is_last else [],
+                constraints=constraints if is_last else [],
+                evidence=current_inputs,
+            ))
         revisions.append(parser_revision)
-        nodes.append(NodeRef(node_id=node.node_id, revision_id=parser_revision.revision_id))
+        nodes.append(NodeRef(
+            node_id=parser_revision.node.node_id,
+            revision_id=parser_revision.revision_id,
+        ))
 
         if not is_last:
             next_source = layers[index + 1]["source"]
@@ -177,6 +214,7 @@ def adapt_family(registry: DAGRegistry, family: dict) -> list[dict]:
         evidence=evidence,
         record_schema=record_schema,
         constraints=constraints,
+        capture_fields=sorted(capture_fields),
     )
     registry.add_bundle(bundle)
     return registry.publish_bundle(bundle_id)

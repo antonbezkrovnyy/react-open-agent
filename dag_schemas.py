@@ -63,6 +63,7 @@ class ParserBundle(SchemaModel):
     evidence: list[str] = Field(default_factory=list)
     record_schema: list[RecordField] = Field(default_factory=list)
     constraints: list[FieldConstraint] = Field(default_factory=list)
+    capture_fields: list[str] = Field(default_factory=list)
     status: Literal["draft", "validated", "published", "deprecated"] = "draft"
     compatibility: dict[str, Any] | None = None
 

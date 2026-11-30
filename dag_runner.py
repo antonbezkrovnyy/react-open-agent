@@ -97,6 +97,17 @@ def execute_bundle(registry, bundle: ParserBundle, raw: str) -> dict:
                 }
         current_input = next_input
 
+    if bundle.capture_fields or bundle.record_schema:
+        output_fields = set(bundle.capture_fields) | {
+            field.name
+            for field in bundle.record_schema
+            if field.name not in {"raw", "residual"}
+        }
+        captures = {
+            name: value
+            for name, value in captures.items()
+            if name in output_fields
+        }
     parser_result = ParserResult(ok=True, captures=captures, residual="", trace=trace)
     validation = grok.validate_result(
         parser_result,
@@ -135,6 +146,8 @@ def sibling_overlap_issues(registry, candidate: ParserBundle) -> list[dict]:
                 continue
             candidate_revision = registry.revisions[candidate_node.revision_id]
             existing_revision = registry.revisions[existing_node.revision_id]
+            if candidate_revision.pattern is None or existing_revision.pattern is None:
+                continue
             for raw in existing_revision.evidence:
                 if execute_node(registry, candidate_revision, raw)["ok"]:
                     issues.append({

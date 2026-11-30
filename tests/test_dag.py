@@ -248,6 +248,52 @@ def test_new_grok_revision_does_not_mutate_published_bundle():
     assert dag_runner.execute_node(registry, registry.revisions[new_leaf.revision_id], "wlan-1")["ok"] is True
 
 
+def test_adapter_reuses_matching_envelope_before_publishing_new_family():
+    registry = DAGRegistry()
+
+    def family(family_id, payload_name, leaf_pattern, evidence):
+        return {
+            "family_id": family_id,
+            "revision": 1,
+            "patterns": [
+                {
+                    "name": "PRI",
+                    "definition": r"\d+",
+                    "description": "priority",
+                    "positive_examples": ["34"],
+                    "negative_examples": ["abc"],
+                },
+                {
+                    "name": payload_name,
+                    "definition": ".+",
+                    "description": "payload",
+                    "positive_examples": ["alpha"],
+                    "negative_examples": [""],
+                },
+            ],
+            "layers": [
+                {
+                    "name": "syslog_envelope",
+                    "source": "raw",
+                    "pattern": f"<%{{PRI:pri}}>%{{{payload_name}:message}}",
+                },
+                {"name": "message", "source": "message", "pattern": leaf_pattern},
+            ],
+            "stages": [],
+            "record_schema": [],
+            "constraints": [],
+            "evidence": evidence,
+        }
+
+    first = family("first", "PAYLOAD", "alpha", ["<34>alpha"])
+    second = family("second", "OTHER_PAYLOAD", "beta", ["<34>beta"])
+
+    assert dag_adapter.adapt_family(registry, first) == []
+    assert dag_adapter.adapt_family(registry, second) == []
+    assert registry.bundles["first@1"].nodes[0] == registry.bundles["second@1"].nodes[0]
+    assert registry.bundles["first@1"].nodes[-1] != registry.bundles["second@1"].nodes[-1]
+
+
 def test_legacy_family_without_examples_uses_compatibility_bundle():
     registry = DAGRegistry()
     family = {
