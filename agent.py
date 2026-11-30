@@ -171,11 +171,20 @@ def run_observation(
     show_tools: bool = True,
     compact_tools: bool = False,
     model_metrics: dict | None = None,
+    diagnosis: dict | None = None,
 ) -> tuple[Response, int]:
+    prompt = RESEARCH_PROMPT.format(log=raw)
+    if diagnosis is not None:
+        prompt += (
+            "\n\nДетерминированная NodeDiagnosis для непокрытой RAW. Используй её для исследования "
+            "только failed layer: parent captures, input_path/input_value, sibling attempts и "
+            "matched/residual. Не переписывай опубликованные узлы, которые уже совпали.\n"
+            + json.dumps(diagnosis, ensure_ascii=False)
+        )
     try:
         response = run_step(
             agent,
-            [HumanMessage(content=RESEARCH_PROMPT.format(log=raw))],
+            [HumanMessage(content=prompt)],
             raw,
             show_response=show_response,
             show_tools=show_tools,

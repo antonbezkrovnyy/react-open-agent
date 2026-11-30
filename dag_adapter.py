@@ -268,6 +268,24 @@ def matching_parsers(raw: str) -> list[dict]:
     return matching_bundles(registry, raw)
 
 
+def diagnose(raw: str, family_id: str | None = None, revision: int | None = None) -> dict:
+    registry, issues = cached_dag_registry()
+    if issues:
+        return {"status": "adapter_error", "error": "dag_adapter_failed", "details": issues}
+    bundle_ids = None
+    if family_id is not None:
+        if revision is None:
+            revision = max(
+                bundle.revision
+                for bundle in registry.bundles.values()
+                if bundle.semantic_family == family_id
+            )
+        bundle_ids = [f"{family_id}@{revision}"]
+    from dag_runner import diagnose as diagnose_bundles
+
+    return diagnose_bundles(registry, raw, bundle_ids=bundle_ids)
+
+
 def parser_neighborhood(family_id: str, revision: int, depth: int = 1) -> dict:
     registry, issues = cached_dag_registry()
     if issues:

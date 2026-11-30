@@ -64,6 +64,41 @@ def execute_pattern(pattern: str, input_value: str, patterns: dict[str, str]) ->
     return run_grok(pattern, input_value, patterns)
 
 
+def diagnose_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
+    try:
+        compiled = compile_grok(pattern, patterns)
+        match = compiled.match(value, partial=True, timeout=1)
+    except Exception as error:
+        return {
+            "ok": False,
+            "captures": {},
+            "matched": "",
+            "residual": value,
+            "partial": False,
+            "span": None,
+            "error": str(error),
+        }
+    if not match:
+        return {
+            "ok": False,
+            "captures": {},
+            "matched": "",
+            "residual": value,
+            "partial": False,
+            "span": None,
+            "error": "no_match",
+        }
+    return {
+        "ok": True,
+        "captures": {key: item for key, item in match.groupdict().items() if item is not None},
+        "matched": match.group(0),
+        "residual": value[match.end():],
+        "partial": match.partial,
+        "span": [match.start(), match.end()],
+        "error": None,
+    }
+
+
 def validate_patterns(patterns: list[GrokPattern], definitions: dict[str, str] | None = None) -> list[str]:
     definitions = dict(definitions or {})
     definitions.update({pattern.name: pattern.definition for pattern in patterns})

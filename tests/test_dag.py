@@ -340,6 +340,88 @@ def test_cisco_r040_scoped_message_captures_match_flat_execution(monkeypatch):
     assert mismatches == []
 
 
+def test_grok_prefix_diagnosis_returns_unmatched_suffix():
+    result = dag_runner.grok.diagnose_pattern("alpha", "alpha-beta", {})
+
+    assert result["ok"] is True
+    assert result["matched"] == "alpha"
+    assert result["residual"] == "-beta"
+    assert result["span"] == [0, 5]
+
+
+def test_node_diagnosis_returns_failed_node_parent_and_residual():
+    registry = DAGRegistry()
+    pri = add_grok(registry, "PRI", r"\d+", ["34"], ["abc"])
+    payload = add_grok(registry, "PAYLOAD", ".+", ["alpha"], [])
+    root = add_revision(
+        registry,
+        "syslog",
+        "envelope",
+        "<%{PRI:pri}>%{PAYLOAD:message}",
+        {"PRI": pri.revision_id, "PAYLOAD": payload.revision_id},
+        ["<34>alpha"],
+    )
+    owner = add_revision(registry, "auth", "payload", None, evidence=["alpha"])
+    leaf = add_revision(registry, "login_result", "message", "alpha", evidence=["alpha"])
+    assert add_bundle(registry, "login_result@1", [root, owner, leaf], ["message", "$input"], ["<34>alpha"]) == []
+
+    diagnosis = dag_runner.diagnose(registry, "<34>alpha-beta")
+
+    assert diagnosis["status"] == "failed"
+    assert diagnosis["depth"] == 2
+    assert diagnosis["failed_node"]["node_id"] == "login_result"
+    assert diagnosis["parent"]["node_id"] == "auth"
+    assert diagnosis["input_path"] == "message"
+    assert diagnosis["input_value"] == "alpha-beta"
+    assert diagnosis["parent_captures"]["pri"] == "34"
+    assert diagnosis["parent_captures"]["message"] == "alpha-beta"
+    assert diagnosis["attempts"][0]["matched"] == "alpha"
+    assert diagnosis["attempts"][0]["residual"] == "-beta"
+    assert diagnosis["attempts"][0]["span"] == [0, 5]
+
+
+def test_node_diagnosis_includes_sibling_attempts():
+    registry = DAGRegistry()
+    pri = add_grok(registry, "PRI", r"\d+", ["34"], ["abc"])
+    payload = add_grok(registry, "PAYLOAD", ".+", ["alpha"], [])
+    root = add_revision(
+        registry,
+        "syslog",
+        "envelope",
+        "<%{PRI:pri}>%{PAYLOAD:message}",
+        {"PRI": pri.revision_id, "PAYLOAD": payload.revision_id},
+        ["<34>alpha"],
+    )
+    owner = add_revision(registry, "auth", "payload", None, evidence=["alpha"])
+    first = add_revision(registry, "login_ok", "message", "alpha", evidence=["alpha"])
+    second = add_revision(registry, "login_incorrect", "message", "alpha", evidence=["alpha"])
+    assert add_bundle(registry, "first", [root, owner, first], ["message", "$input"], ["<34>alpha"]) == []
+    assert add_bundle(registry, "second", [root, owner, second], ["message", "$input"], ["<34>alpha"]) == []
+
+    diagnosis = dag_runner.diagnose(registry, "<34>alpha-beta")
+
+    assert diagnosis["status"] == "failed"
+    assert {item["bundle_id"] for item in diagnosis["attempts"]} == {"first", "second"}
+    assert {item["residual"] for item in diagnosis["attempts"]} == {"-beta"}
+
+
+def test_diagnose_parser_tool_returns_parent_context(monkeypatch):
+    monkeypatch.setenv("RESEARCH_DB", "research/r040-axelnac-clean-1-retry-2.db")
+    raw = "<34>Oct 27 2024 12:00:01 nas01 auth[123]: (457) Login incorrect (bad password): [alice] (from client nas01 port 2)"
+
+    result = tools.diagnose_parser.invoke({
+        "raw": raw,
+        "family_id": "freeradius_auth_login_result",
+        "revision": 1,
+    })
+
+    assert result["status"] == "failed"
+    assert result["failed_node"]["node_id"] == "freeradius_auth_login_result/radius_auth_payload"
+    assert "Login incorrect" in result["input_value"]
+    assert result["attempts"]
+    assert result["parent"]["node_id"] == "freeradius_auth_login_result"
+
+
 def test_unknown_and_cyclic_dependencies_are_rejected():
     registry = DAGRegistry()
     with pytest.raises(ValueError, match="unknown_grok_dependency"):

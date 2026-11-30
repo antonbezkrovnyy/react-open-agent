@@ -471,6 +471,18 @@ def get_grok_neighborhood(
 
 
 @tool
+def diagnose_parser(
+    raw: RawInput,
+    family_id: Annotated[str | None, Field(description="Ограничить диагностику одной Family; null — все published bundles.")] = None,
+    revision: Annotated[int | None, Field(ge=1, description="Конкретная revision; null — последняя или все bundles.")] = None,
+) -> dict:
+    """Показывает deepest failed node, input, parent captures, sibling attempts и matched prefix/residual."""
+    import dag_adapter
+
+    return dag_adapter.diagnose(raw, family_id=family_id, revision=revision)
+
+
+@tool
 def save_parser_family(
     family_id: Annotated[str, Field(min_length=1, description="Стабильный идентификатор грамматики, например syslog_acl_verdict.")],
     revision: Annotated[int, Field(ge=1, description="Положительный номер новой ревизии.")],
@@ -631,6 +643,7 @@ TOOLS = [
     semantic_search_parsers,
     get_parser_neighborhood,
     get_grok_neighborhood,
+    diagnose_parser,
     save_parser_family,
     list_parser_families,
     get_parser_family,

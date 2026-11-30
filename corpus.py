@@ -155,6 +155,11 @@ def main() -> None:
             (item["family_id"], item["revision"])
             for item in storage.list_parser_revisions()
         }
+        diagnosis = None
+        if args.dispatch == "dag":
+            import dag_adapter
+
+            diagnosis = dag_adapter.diagnose(raw)
         try:
             response, research_id = run_observation(
                 agent,
@@ -163,6 +168,7 @@ def main() -> None:
                 show_tools=True,
                 compact_tools=True,
                 model_metrics=model_metrics,
+                diagnosis=diagnosis,
             )
         except Exception as error:
             append_progress(progress_path, {

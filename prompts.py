@@ -21,7 +21,10 @@ get_grok_neighborhood; не создавай дубль узла, который
 Для каждой потенциально подходящей Family получи её через get_parser_family с нужной
 revision и без изменений исполни на RAW: Grok через execute_grok_parser и
 validate_grok_result, pipeline через execute_pipeline_parser и validate_pipeline_result.
-Окончательный выбор делай только по фактическому совпадению.
+Окончательный выбор делай только по фактическому совпадению. Если полного совпадения нет,
+вызови diagnose_parser: успешный envelope не означает успешную Family. Используй deepest failed
+node, его input, parent captures, sibling attempts и matched/residual, чтобы исследовать только
+несовместимый слой. Не создавай новую полную Family, если достаточно новой revision узла или bundle.
 
 Если существующая Family полностью подходит, выбери reuse: используй её parser без
 изменений, не создавай новую ревизию и сохрани только результат исследования.

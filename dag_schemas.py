@@ -101,6 +101,34 @@ class ValidationResult(SchemaModel):
     issues: list[str] = Field(default_factory=list)
 
 
+class NodeAttempt(SchemaModel):
+    bundle_id: str
+    node_id: str
+    revision_id: str
+    status: str
+    error: str | None = None
+    captures: dict[str, str] = Field(default_factory=dict)
+    matched: str = ""
+    residual: str = ""
+    partial: bool = False
+    span: list[int] | None = None
+    issues: list[str] = Field(default_factory=list)
+
+
+class NodeDiagnosis(SchemaModel):
+    status: Literal["matched", "failed"]
+    raw: str
+    bundle_id: str
+    depth: int = Field(ge=0)
+    parent: NodeRef | None = None
+    failed_node: NodeRef
+    input_path: str
+    input_value: str
+    parent_captures: dict[str, str] = Field(default_factory=dict)
+    attempts: list[NodeAttempt] = Field(default_factory=list)
+    result: dict[str, Any] | None = None
+
+
 class ResearchReport(SchemaModel):
     response: Response
     decision: Literal["reuse", "extend_layer", "new_variant", "new_family", "unknown"]

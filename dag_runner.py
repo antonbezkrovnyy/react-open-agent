@@ -1,6 +1,6 @@
 import grok
 import runtime
-from dag_schemas import ParserBundle, ParserRevision
+from dag_schemas import NodeAttempt, NodeDiagnosis, NodeRef, ParserBundle, ParserRevision
 from schemas import ParserResult
 
 
@@ -193,3 +193,130 @@ def matching_bundles(registry, raw: str) -> list[dict]:
         if item["revision"] == latest_revisions[item["family_id"]]
     ]
     return latest or list(matches.values())
+
+
+def failed_bundle_diagnosis(registry, bundle: ParserBundle, raw: str) -> NodeDiagnosis:
+    result = execute_bundle(registry, bundle, raw)
+    trace = result["trace"]
+    failed_index = next(
+        (
+            index
+            for index, node in enumerate(bundle.nodes)
+            if node.node_id == result["failed_layer"]
+        ),
+        len(trace) - 1,
+    )
+    failed_index = max(0, min(failed_index, len(bundle.nodes) - 1))
+    failed_node = bundle.nodes[failed_index]
+    failed_trace = trace[failed_index] if failed_index < len(trace) else None
+    parent = bundle.nodes[failed_index - 1] if failed_index > 0 else None
+    if failed_trace is not None:
+        input_path = failed_trace["source"]
+        input_value = failed_trace["input"]
+        if input_path == "$input":
+            for link_index in range(failed_index - 2, -1, -1):
+                candidate_source = bundle.links[link_index].source
+                if candidate_source != "$input":
+                    input_path = candidate_source
+                    break
+    elif failed_index == 0:
+        input_path = "$raw"
+        input_value = raw
+    else:
+        link = bundle.links[failed_index - 1]
+        input_path = link.source
+        previous = trace[failed_index - 1]
+        if link.source == "$input":
+            input_value = previous["input"]
+        else:
+            input_value = previous["captures"].get(link.source, "")
+    parent_captures = {}
+    for item in trace[:failed_index]:
+        parent_captures.update(item["captures"])
+
+    revision = registry.revisions[failed_node.revision_id]
+    prefix = None
+    if revision.pattern is not None and bundle.compatibility is None:
+        prefix = grok.diagnose_pattern(
+            revision.pattern,
+            input_value,
+            registry.grok_definitions(registry.grok_closure(revision.grok)),
+        )
+    attempt = NodeAttempt(
+        bundle_id=bundle.bundle_id,
+        node_id=failed_node.node_id,
+        revision_id=failed_node.revision_id,
+        status="failed",
+        error=result["error"],
+        captures=result["captures"],
+        matched=prefix["matched"] if prefix else "",
+        residual=prefix["residual"] if prefix else result["residual"],
+        partial=prefix["partial"] if prefix else False,
+        span=prefix["span"] if prefix else None,
+        issues=result["issues"],
+    )
+    return NodeDiagnosis(
+        status="failed",
+        raw=raw,
+        bundle_id=bundle.bundle_id,
+        depth=failed_index,
+        parent=parent,
+        failed_node=failed_node,
+        input_path=input_path,
+        input_value=input_value,
+        parent_captures=parent_captures,
+        attempts=[attempt],
+    )
+
+
+def diagnose(registry, raw: str, bundle_ids: list[str] | None = None) -> dict:
+    candidates = (
+        [registry.bundles[bundle_id] for bundle_id in bundle_ids]
+        if bundle_ids is not None
+        else registry.published_bundles()
+    )
+    for bundle in candidates:
+        result = execute_bundle(registry, bundle, raw)
+        if result["ok"]:
+            failed_node = bundle.nodes[-1]
+            parent = bundle.nodes[-2] if len(bundle.nodes) > 1 else None
+            return NodeDiagnosis(
+                status="matched",
+                raw=raw,
+                bundle_id=bundle.bundle_id,
+                depth=len(bundle.nodes) - 1,
+                parent=parent,
+                failed_node=failed_node,
+                input_path="$raw",
+                input_value=raw,
+                parent_captures=result["captures"],
+                result=result,
+            ).model_dump()
+
+    failures = [failed_bundle_diagnosis(registry, bundle, raw) for bundle in candidates]
+    if not failures:
+        return NodeDiagnosis(
+            status="failed",
+            raw=raw,
+            bundle_id="unmatched",
+            depth=0,
+            parent=None,
+            failed_node=NodeRef(node_id="unknown", revision_id="unknown"),
+            input_path="$raw",
+            input_value=raw,
+        ).model_dump()
+    best = max(failures, key=lambda item: item.depth)
+    attempts = []
+    for bundle in candidates:
+        for index, node in enumerate(bundle.nodes):
+            if index != best.depth:
+                continue
+            if best.parent is None and index == 0:
+                attempts.extend(failed_bundle_diagnosis(registry, bundle, raw).attempts)
+            elif index > 0 and bundle.nodes[index - 1] == best.parent:
+                attempts.extend(failed_bundle_diagnosis(registry, bundle, raw).attempts)
+    unique = {}
+    for attempt in attempts:
+        unique[(attempt.bundle_id, attempt.revision_id)] = attempt
+    best.attempts = list(unique.values())
+    return best.model_dump()

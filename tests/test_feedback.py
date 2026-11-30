@@ -230,6 +230,34 @@ def test_parser_runner_collects_model_usage(monkeypatch):
     }
 
 
+def test_observation_includes_diagnosis_in_same_human_message(monkeypatch):
+    expected = parser_response()
+    captured = []
+
+    class CaptureAgent:
+        def stream(self, *args, **kwargs):
+            captured.append(args[0]["messages"][0].content)
+            yield {
+                "type": "values",
+                "data": {"messages": [AIMessage(content=expected.model_dump_json())]},
+            }
+
+    monkeypatch.setattr(agent_module, "check_response", lambda response, raw: None)
+
+    actual, _ = agent_module.run_observation(
+        CaptureAgent(),
+        "alpha",
+        show_response=False,
+        show_tools=False,
+        diagnosis={"depth": 1, "input_value": "payload"},
+    )
+
+    assert actual == expected
+    assert len(captured) == 1
+    assert "NodeDiagnosis" in captured[0]
+    assert '"input_value": "payload"' in captured[0]
+
+
 def test_parser_runner_accepts_fenced_json_response(monkeypatch):
     expected = parser_response()
     fake_agent = FakeAgent(f"```json\n{expected.model_dump_json(indent=2)}\n```")
