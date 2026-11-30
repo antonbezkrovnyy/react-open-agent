@@ -1,55 +1,70 @@
 # React Open Agent
 
-Единый ReAct-агент для исследования сырых логов, построения Grok-парсеров и развития Parser Registry. Проект также содержит нормализацию и семантический маппинг событий MP SIEM, выпуск правил `mp_normalizer`, native-исполнение на Rust и WebUI.
+Единый ReAct-агент для исследования сырых логов, построения Grok-парсеров и развития Parser Registry. Активный контур включает только исследование RAW, Grok и универсальные structured pipelines, captures, evidence и версии parser Families.
 
 Это исследовательский проект. Покрытие корпуса и успешное сохранение parser candidate не означают production-готовность или эталонную точность всех captures.
 
-## Основной принцип
+## Активный контур
+
+```text
+RAW
+→ latest + historical parser dispatch
+→ единый ReAct-исследователь для непокрытой записи
+→ Grok или structured pipeline
+→ captures + validation
+→ Parser Registry
+→ повторный разбор без модели
+```
 
 Исследование выполняет **один связный ReAct-цикл**: модель получает наблюдение, использует инструменты, проверяет гипотезы и исправляет собственный результат в том же диалоге. Его не следует разделять на независимые LLM-этапы interpretation, research, construction и repair.
 
-Дополнительные production-гарантии развиваются **снаружи исследовательского цикла**:
+Дополнительные production-гарантии развиваются **снаружи исследовательского цикла**: independent verification/review, regression, capture provenance, content-addressed revisions, cross-family negative checks и extraction-quality gates. Это направление описано в [R038](research/038-separated-agent-retrospective.md); перечисленные механизмы переносятся постепенно и не считаются уже полностью реализованными.
 
-- независимые verification и review;
-- regression с учётом `extend_layer` и `new_variant`;
-- capture provenance и source maps;
-- content-addressed revisions и evidence ledger;
-- cross-family negative checks;
-- extraction-quality и payload anchor checks.
+## Что заархивировано
 
-Это направление описано в [R038](research/038-separated-agent-retrospective.md). Перечисленные механизмы переносятся постепенно; их наличие в плане не означает, что все они уже реализованы в этом репозитории.
+Полный стек сохранён в ветке **`archive/full-stack`**. В `main` больше не развиваются:
+
+- WebUI и его запускатели;
+- MP SIEM-specific parsing, normalization, mapping и taxonomy;
+- `mp_text`, MP export, profiles и native-валидация;
+- Rust data plane и Family Bundle export;
+- связанные fixtures, output-артефакты и тесты.
+
+Универсальные `pipeline.py`, CEF/KV/CSV codecs и `probe_format` **не заархивированы**: они нужны ReAct-агенту для вложенного structured parsing. Отчёты в `research/` сохранены, включая исследования архивированных контуров.
 
 ## Состав проекта
 
 | Путь | Назначение |
 |---|---|
-| `agent.py` | Единый ReAct-агент для одиночных и пакетных исследований, включая режим `mp_text` |
-| `pipeline.py`, `grok.py`, `storage.py`, `validation.py` | Исполнение парсеров, Grok, Parser Registry и проверки результатов |
-| `batch_corpus.py`, `log_batching*.py` | Обработка корпусов и эксперименты с пакетированием |
-| `normalization.py`, `mapping.py`, `taxonomy.py` | Нормализация и семантический маппинг событий |
-| `mp_*.py`, `profiles/`, `native/` | Правила и профили MP SIEM, экспорт и native-валидация |
-| `rust/log-data-plane/` | Native-исполнение versioned Family Bundles и dispatch |
-| `webui/` | Web workbench для работы с проектом |
+| `agent.py` | Единый ReAct-агент для одиночных и пакетных исследований |
+| `grok.py`, `pipeline.py`, `runtime.py` | Исполнение Grok и structured pipeline |
+| `storage.py`, `semantic.py` | Parser/Grok Registry и семантический поиск |
+| `validation.py`, `tools.py`, `prompts.py` | Research tools, независимое исполнение и проверки Response |
+| `corpus.py`, `batch_corpus.py`, `log_batching*.py` | Построчное и пакетное покрытие RAW corpus |
+| `feedback.py` | Журнал ограничений и проблем исследования |
+| `fixtures/` | Реальные входные примеры, включая AxelNAC |
+| `data/` | Входные corpus-файлы, включая Cisco |
 | `research/` | Индекс и материалы исследований R001–R038 |
-| `tests/` | Pytest-набор проекта |
+| `tests/` | Pytest-набор parser core, batching и feedback |
 
 ## Связь с другими репозиториями
 
 | Репозиторий | Ветки и содержимое | Роль для этого проекта |
 |---|---|---|
-| [**react-open-agent**](https://github.com/antonbezkrovnyy/react-open-agent) | `main` — текущая разработка; `baseline` — контрольный снимок | **Основной репозиторий единого ReAct-агента** |
-| [**telemetry-parser-agent**](https://github.com/antonbezkrovnyy/telemetry-parser-agent) | `master` — разделённый parser-агент с Temporal, typed contracts и независимыми проверками | Источник production-гарантий для переноса снаружи ReAct-цикла; источник текущей лицензии. Не является основой дальнейшей разработки |
-| [**agent**](https://github.com/antonbezkrovnyy/agent) | `baseline` — исходный parser/MP SIEM-проект; `main` — отдельный LogiCore Investigator для многоагентных расследований | `baseline` — исторический источник этого репозитория. `main` к parser-агенту не относится |
-| [**log-research-agent**](https://github.com/antonbezkrovnyy/log-research-agent) | `main` — нейтральная карта исследований; `hypothesis/*` — реализации и отчёты; `legacy/*` — ранние прототипы | Архив гипотез, экспериментов и отрицательных результатов. Не является текущим baseline |
+| [**react-open-agent**](https://github.com/antonbezkrovnyy/react-open-agent) | `main` — текущая разработка; `baseline` — исходная контрольная точка; `archive/full-stack` — полный стек до сокращения контура | **Основной репозиторий единого ReAct-агента** |
+| [**telemetry-parser-agent**](https://github.com/antonbezkrovnyy/telemetry-parser-agent) | `master` — разделённый parser-агент с Temporal, typed contracts и независимыми проверками | Источник production-гарантий для переноса снаружи ReAct-цикла; источник текущей лицензии |
+| [**agent**](https://github.com/antonbezkrovnyy/agent) | `baseline` — исходный parser/MP SIEM-проект; `main` — отдельный LogiCore Investigator | `baseline` — исторический источник этого репозитория. `main` к parser-агенту не относится |
+| [**log-research-agent**](https://github.com/antonbezkrovnyy/log-research-agent) | `main` — карта исследований; `hypothesis/*` — реализации и отчёты; `legacy/*` — ранние прототипы | Архив гипотез, экспериментов и отрицательных результатов |
 
-Основной исследовательский код в `log-research-agent` сохранён в ветке `hypothesis/agentic-parser-registry`. Отчёты являются первичным источником условий и выводов экспериментов: наследование ветки не доказывает, что сохранённый код является точной исторической ревизией каждого старого прогона.
+Основной исследовательский код в `log-research-agent` сохранён в `hypothesis/agentic-parser-registry`. Отчёты являются первичным источником условий и выводов экспериментов: наследование ветки не доказывает, что сохранённый код является точной исторической ревизией каждого старого прогона.
 
 ## Ветки
 
-- **`main`** — рабочая ветка. Все новые изменения единого ReAct-агента выполняются здесь.
-- **`baseline`** — зафиксированная отправная точка для сравнений и воспроизведения результатов. Не использовать для повседневной разработки.
+- **`main`** — рабочая ветка единого ReAct parser-агента.
+- **`baseline`** — исходная контрольная точка для сравнений.
+- **`archive/full-stack`** — полный снимок WebUI, MP SIEM и Rust до их вывода из активной разработки.
 
-Локальная `main` настроена на `origin/main`, где `origin` указывает на `react-open-agent`. Старый репозиторий `agent` может быть подключён как `agent-legacy` для просмотра истории.
+Локальная `main` настроена на `origin/main`, где `origin` указывает на `react-open-agent`. Старый репозиторий `agent` подключён как `agent-legacy` для просмотра истории.
 
 ## Запуск
 
@@ -63,14 +78,14 @@ uv run python agent.py "<RAW-строка лога>"
 
 Без RAW-аргумента `agent.py` запускает диалог, в котором каждая введённая строка обрабатывается как независимое наблюдение. Команда `/exit` завершает диалог.
 
-На Windows WebUI устанавливается и запускается через:
+Построчное покрытие corpus с сохранением Registry и summary:
 
-```bat
-setup-webui.bat
-start-webui.bat
+```bash
+RESEARCH_DB=research/local-corpus.db uv run python corpus.py fixtures/axelnac/raw.log
+RESEARCH_DB=research/local-corpus.db uv run python corpus.py fixtures/axelnac/raw.log
 ```
 
-WebUI открывается по адресу `http://127.0.0.1:8765`.
+Второй запуск проверяет повторное покрытие сохранёнными parser Families без новых исследований. Для другого corpus замените входной файл и путь к БД. На Windows `RESEARCH_DB=...` задаётся через окружение текущей shell-сессии.
 
 ## Проверки и исследования
 
@@ -78,7 +93,7 @@ WebUI открывается по адресу `http://127.0.0.1:8765`.
 uv run pytest
 ```
 
-Индекс экспериментов находится в [research/README.md](research/README.md). Ближайший ориентир развития — план из [R038](research/038-separated-agent-retrospective.md): сохранить единый ReAct-цикл, подключать независимые проверки снаружи и после каждого этапа повторять реальные корпусные прогоны.
+Индекс экспериментов находится в [research/README.md](research/README.md). Ближайший ориентир развития — [R038](research/038-separated-agent-retrospective.md): сохранить единый ReAct-цикл, подключать независимые проверки снаружи и после каждого этапа повторять реальные корпусные прогоны.
 
 ## Лицензия
 

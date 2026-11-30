@@ -14,12 +14,11 @@ from prompts import (
     RESEARCH_BATCH_PROMPT,
     RESEARCH_BATCH_SYSTEM_PROMPT,
     RESEARCH_PROMPT,
-    MP_TEXT_TARGET_PROMPT,
     SYSTEM_PROMPT,
 )
 from schemas import ResearchBatch, ResearchBatchResponse, Response
 import storage
-from tools import MP_TEXT_TOOLS, TOOLS, error_response, handle_tool_errors, validation_error_response
+from tools import TOOLS, error_response, handle_tool_errors, validation_error_response
 from validation import check_batch_response, check_response
 
 
@@ -248,23 +247,21 @@ def run_research_batch(
     return response, research_ids
 
 
-def make_agent(target: str = "research"):
-    target_prompt = MP_TEXT_TARGET_PROMPT if target == "mp_text" else ""
+def make_agent():
     return create_agent(
         make_model(),
-        tools=TOOLS + (MP_TEXT_TOOLS if target == "mp_text" else []),
+        tools=TOOLS,
         middleware=[handle_tool_errors],
-        system_prompt=SYSTEM_PROMPT + target_prompt + json.dumps(Response.model_json_schema(), ensure_ascii=False),
+        system_prompt=SYSTEM_PROMPT + json.dumps(Response.model_json_schema(), ensure_ascii=False),
     )
 
 
-def make_batch_agent(target: str = "research"):
-    target_prompt = MP_TEXT_TARGET_PROMPT if target == "mp_text" else ""
+def make_batch_agent():
     return create_agent(
         make_model(),
-        tools=TOOLS + (MP_TEXT_TOOLS if target == "mp_text" else []),
+        tools=TOOLS,
         middleware=[handle_tool_errors],
-        system_prompt=RESEARCH_BATCH_SYSTEM_PROMPT + target_prompt + json.dumps(
+        system_prompt=RESEARCH_BATCH_SYSTEM_PROMPT + json.dumps(
             ResearchBatchResponse.model_json_schema(),
             ensure_ascii=False,
         ),
@@ -274,10 +271,9 @@ def make_batch_agent(target: str = "research"):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Исследование одной RAW-строки лога.")
     parser.add_argument("raw", nargs="?", help="RAW-строка; без аргумента запускается диалог.")
-    parser.add_argument("--target", choices=["research", "mp_text"], default="research")
     args = parser.parse_args()
 
-    agent = make_agent(args.target)
+    agent = make_agent()
     if args.raw is not None:
         run_observation(agent, args.raw)
 

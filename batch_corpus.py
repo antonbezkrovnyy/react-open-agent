@@ -8,7 +8,7 @@ from pathlib import Path
 import time
 
 from agent import make_batch_agent, run_research_batch
-from corpus import append_progress, apply_mapping, apply_normalization, matching_parsers
+from corpus import append_progress, matching_parsers
 from log_batching_drain3 import IndexedClusterBatch, prepare_indexed_log_batches
 from schemas import LogSample, ResearchBatch
 
@@ -59,56 +59,14 @@ def completed_batch_fingerprints(progress_path: Path) -> set[str]:
     }
 
 
-def apply_downstream(
-    normalization_agent,
-    mapping_agent,
-    match: dict,
-    source: SourceLog,
-    source_default_year: int | None,
-    source_timezone: str | None,
-    progress_path: Path,
-) -> None:
-    normalization_event = apply_normalization(
-        normalization_agent,
-        match["family_id"],
-        match["revision"],
-        source.raw,
-        source_default_year,
-    )
-    if normalization_event:
-        append_progress(progress_path, {
-            "line": source.line,
-            "status": "normalization",
-            **normalization_event,
-        })
-        mapping_event = apply_mapping(
-            mapping_agent,
-            match["family_id"],
-            match["revision"],
-            source.raw,
-            source_timezone,
-        )
-        if mapping_event:
-            append_progress(progress_path, {
-                "line": source.line,
-                "status": "mapping",
-                **mapping_event,
-            })
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Пакетное исследование непокрытых RAW через Drain3 и batch agent.")
     parser.add_argument("file", type=Path, help="UTF-8 файл с одной RAW-строкой на строку.")
-    parser.add_argument("--target", choices=["research", "mp_text"], default="research")
     parser.add_argument("--samples-per-cluster", type=int, default=5)
     parser.add_argument("--similarity-threshold", type=float, default=0.4)
     parser.add_argument("--depth", type=int, default=4)
     parser.add_argument("--start-line", type=int)
     parser.add_argument("--end-line", type=int)
-    parser.add_argument("--normalize", action="store_true")
-    parser.add_argument("--map-taxonomy", choices=["mp_siem_8.0"])
-    parser.add_argument("--source-timezone")
-    parser.add_argument("--source-default-year", type=int)
     args = parser.parse_args()
 
     database = Path(os.getenv("RESEARCH_DB", "research/log_research.db"))
@@ -125,23 +83,13 @@ def main() -> None:
         for index in range(start_line, end_line + 1)
     ]
 
-    agent = make_batch_agent(args.target)
-    normalization_agent = None
-    mapping_agent = None
-    if args.map_taxonomy:
-        args.normalize = True
-    if args.normalize:
-        from normalization_agent import make_normalization_agent
-        normalization_agent = make_normalization_agent()
-    if args.map_taxonomy:
-        from mapping_agent import make_mapping_agent
-        mapping_agent = make_mapping_agent()
+    agent = make_batch_agent()
 
     started = time.monotonic()
     initially_covered = 0
     uncovered = []
     for source in lines:
-        if matching_parser(source.raw, args.target):
+        if matching_parser(source.raw, "research"):
             initially_covered += 1
         else:
             uncovered.append(source)
@@ -167,7 +115,7 @@ def main() -> None:
         if fingerprint in completed:
             skipped_batches += 1
             continue
-        if all(matching_parser(source.raw, args.target) for source in member_sources):
+        if all(matching_parser(source.raw, "research") for source in member_sources):
             skipped_batches += 1
             append_progress(progress_path, {
                 "status": "batch_covered",
@@ -214,7 +162,7 @@ def main() -> None:
 
     uncovered_lines = []
     for source in lines:
-        match = matching_parser(source.raw, args.target)
+        match = matching_parser(source.raw, "research")
         if not match:
             uncovered_lines.append(source.line)
             continue
@@ -224,20 +172,11 @@ def main() -> None:
             "family_id": match["family_id"],
             "revision": match["revision"],
         })
-        apply_downstream(
-            normalization_agent,
-            mapping_agent,
-            match,
-            source,
-            args.source_default_year,
-            args.source_timezone,
-            progress_path,
-        )
 
     summary = {
         "file": str(args.file),
         "database": str(database),
-        "target": args.target,
+        "target": "research",
         "total_lines": len(lines),
         "initially_covered": initially_covered,
         "input_uncovered": len(uncovered),

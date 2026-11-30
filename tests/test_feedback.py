@@ -2,16 +2,11 @@ from langchain_core.messages import AIMessage
 import pytest
 
 import agent as agent_module
-import corpus
-import mapping_agent
-import normalization_agent
 import prompts
 import storage
 import tools
 from schemas import (
     GrokLayer,
-    MappingRevision,
-    NormalizationRevision,
     ParserDefinition,
     RecordField,
     Response,
@@ -67,13 +62,11 @@ def parser_response() -> Response:
 
 def test_model_tool_reports_deduplicates_and_resolves_feedback():
     arguments = {
-        "agent": "mapping",
+        "agent": "parser",
         "category": "ambiguous_semantics",
         "summary": "Не подтверждён смысл поля protocol.",
         "family_id": "example_family",
         "parser_revision": 2,
-        "normalization_revision": 3,
-        "mapping_revision": 4,
         "field": "protocol",
         "evidence": ["raw one"],
         "details": {"observed_values": ["IP", "UDP"]},
@@ -116,7 +109,7 @@ def test_model_tool_reports_deduplicates_and_resolves_feedback():
 def test_feedback_can_remain_accepted_uncertainty():
     reported = storage.report_feedback(
         source="model",
-        agent="normalization",
+        agent="parser",
         category="missing_configuration",
         summary="В timestamp отсутствует год.",
         evidence=["Feb 12 13:00:00 host message"],
@@ -178,61 +171,6 @@ def test_parser_runner_closes_validation_problem_after_successful_retry(monkeypa
     assert resolved["feedback"][0]["details"] == {"failed_layer": "raw"}
 
 
-def test_normalization_runner_closes_invalid_response_after_successful_retry(monkeypatch):
-    expected = NormalizationRevision(
-        family_id="example_family",
-        revision=1,
-        parser_revision=2,
-        fields=[],
-        evidence=["raw"],
-        description="test",
-    )
-    monkeypatch.setattr(normalization_agent, "check_revision", lambda response: None)
-    monkeypatch.setattr(normalization_agent.storage, "save_research", lambda payload: {"id": 10})
-
-    actual, research_id = normalization_agent.run_normalization(
-        FakeAgent("not json", expected.model_dump_json()),
-        "example_family",
-        2,
-    )
-
-    assert actual == expected
-    assert research_id == 10
-    resolved = storage.list_feedback(status="resolved")
-    assert resolved["count"] == 1
-    assert resolved["feedback"][0]["agent"] == "normalization"
-    assert resolved["feedback"][0]["category"] == "invalid_response"
-
-
-def test_mapping_runner_closes_invalid_response_after_successful_retry(monkeypatch):
-    expected = MappingRevision(
-        family_id="example_family",
-        revision=4,
-        parser_revision=2,
-        normalization_revision=3,
-        taxonomy="mp_siem_8.0",
-        mappings=[],
-        evidence=["raw"],
-        description="test",
-    )
-    monkeypatch.setattr(mapping_agent, "check_revision", lambda response: None)
-    monkeypatch.setattr(mapping_agent.storage, "save_research", lambda payload: {"id": 11})
-
-    actual, research_id = mapping_agent.run_mapping(
-        FakeAgent("not json", expected.model_dump_json()),
-        "example_family",
-        2,
-        3,
-    )
-
-    assert actual == expected
-    assert research_id == 11
-    resolved = storage.list_feedback(status="resolved")
-    assert resolved["count"] == 1
-    assert resolved["feedback"][0]["agent"] == "mapping"
-    assert resolved["feedback"][0]["category"] == "invalid_response"
-
-
 def test_unexpected_research_failure_remains_open_and_blocking(monkeypatch):
     def fail(*args, **kwargs):
         raise RuntimeError("model unavailable")
@@ -251,70 +189,8 @@ def test_unexpected_research_failure_remains_open_and_blocking(monkeypatch):
     assert entry["evidence"] == ["raw evidence"]
 
 
-def test_corpus_records_normalization_failure(monkeypatch):
-    monkeypatch.setattr(
-        corpus.storage,
-        "get_normalization",
-        lambda *args, **kwargs: {"ok": True, "normalization": {"revision": 3}},
-    )
-    monkeypatch.setattr(
-        corpus.normalization,
-        "normalize_with_latest",
-        lambda *args: {
-            "status": "normalization_failed",
-            "normalization_revision": 3,
-            "errors": [{"source": "protocol", "error": "unknown value"}],
-        },
-    )
+def test_feedback_tools_and_instructions_are_available_to_parser_agent():
+    names = {item.name for item in tools.TOOLS}
 
-    result = corpus.apply_normalization(object(), "example_family", 2, "raw evidence")
-
-    assert result["status"] == "normalization_failed"
-    entry = storage.list_feedback()["feedback"][0]
-    assert entry["agent"] == "normalization"
-    assert entry["category"] == "normalization_failed"
-    assert entry["normalization_revision"] == 3
-    assert entry["field"] == "protocol"
-    assert entry["blocking"] is True
-
-
-def test_corpus_records_mapping_failure(monkeypatch):
-    monkeypatch.setattr(
-        corpus.storage,
-        "get_normalization",
-        lambda *args, **kwargs: {"ok": True, "normalization": {"revision": 3}},
-    )
-    monkeypatch.setattr(corpus.storage, "get_mapping", lambda *args, **kwargs: {"ok": True})
-    monkeypatch.setattr(
-        corpus.mapping,
-        "map_with_latest",
-        lambda *args: {
-            "status": "mapping_failed",
-            "mapping_revision": 4,
-            "taxonomy": "mp_siem_8.0",
-            "errors": [{"source": "protocol", "error": "unmapped_source_value:UDP"}],
-        },
-    )
-
-    result = corpus.apply_mapping(object(), "example_family", 2, "raw evidence", "UTC")
-
-    assert result["status"] == "mapping_failed"
-    entry = storage.list_feedback()["feedback"][0]
-    assert entry["agent"] == "mapping"
-    assert entry["category"] == "mapping_failed"
-    assert entry["normalization_revision"] == 3
-    assert entry["mapping_revision"] == 4
-    assert entry["field"] == "protocol"
-    assert entry["details"] == {
-        "errors": [{"source": "protocol", "error": "unmapped_source_value:UDP"}]
-    }
-
-
-def test_feedback_tools_and_instructions_are_available_to_all_single_agents():
-    for toolset in (tools.TOOLS, tools.NORMALIZATION_TOOLS, tools.MAPPING_TOOLS):
-        names = {item.name for item in toolset}
-        assert {"report_feedback", "list_open_feedback", "get_feedback"} <= names
-
+    assert {"report_feedback", "list_open_feedback", "get_feedback"} <= names
     assert "agent=parser" in prompts.SYSTEM_PROMPT
-    assert "agent=normalization" in prompts.NORMALIZATION_SYSTEM_PROMPT
-    assert "agent=mapping" in prompts.MAPPING_SYSTEM_PROMPT

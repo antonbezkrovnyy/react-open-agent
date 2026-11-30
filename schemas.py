@@ -121,11 +121,11 @@ class PipelineStage(SchemaModel):
 
 
 class ParserDefinition(SchemaModel):
-    """Grok-слои, детерминированный pipeline либо native MP TEXT и ограничения одной revision."""
+    """Grok-слои либо детерминированный pipeline и ограничения одной revision."""
 
-    kind: Literal["grok", "pipeline", "mp_text"] = Field(
+    kind: Literal["grok", "pipeline"] = Field(
         default="grok",
-        description="grok — patterns/layers; pipeline — stages; mp_text — native MP TEXT text_pattern. Режимы нельзя смешивать.",
+        description="grok — patterns/layers; pipeline — stages. Режимы нельзя смешивать.",
     )
     patterns: list[GrokPattern] = Field(
         default_factory=list,
@@ -139,14 +139,6 @@ class ParserDefinition(SchemaModel):
         default_factory=list,
         description="Упорядоченные детерминированные стадии; обязательны и только для kind=pipeline.",
     )
-    text_pattern: str | None = Field(
-        default=None,
-        description="Полный native MP TEXT pattern с temporary $captures; обязателен и только для kind=mp_text.",
-    )
-    negative_evidence: list[str] = Field(
-        default_factory=list,
-        description="RAW, которые MP TEXT pattern обязан отклонить; сохраняются вместе с Family.",
-    )
     constraints: list[FieldConstraint] = Field(
         default_factory=list,
         description="Межполевые ограничения, которые невозможно выразить одной конструкцией без ложных комбинаций.",
@@ -155,20 +147,15 @@ class ParserDefinition(SchemaModel):
     @model_validator(mode="after")
     def check_parser_mode(self):
         if self.kind == "grok":
-            if self.stages or self.text_pattern is not None:
-                raise ValueError("Для kind=grok stages/text_pattern должны быть пустыми.")
+            if self.stages:
+                raise ValueError("Для kind=grok stages должны быть пустыми.")
             if not self.layers:
                 raise ValueError("Для kind=grok layers не должен быть пустым.")
-        elif self.kind == "pipeline":
-            if not self.stages:
-                raise ValueError("Для kind=pipeline stages не должен быть пустым.")
-            if self.patterns or self.layers or self.text_pattern is not None:
-                raise ValueError("Для kind=pipeline patterns/layers/text_pattern должны быть пустыми.")
         else:
-            if not self.text_pattern:
-                raise ValueError("Для kind=mp_text text_pattern обязателен.")
-            if self.patterns or self.layers or self.stages:
-                raise ValueError("Для kind=mp_text patterns/layers/stages должны быть пустыми.")
+            if not self.stages:
+                raise ValueError("Для kind=pipeline stages не должны быть пустыми.")
+            if self.patterns or self.layers:
+                raise ValueError("Для kind=pipeline patterns/layers должны быть пустыми.")
         return self
 
 
@@ -256,8 +243,7 @@ class Observation(SchemaModel):
 class ParserBaseline(SchemaModel):
     """Прежняя Grok- или pipeline-ревизия и её наблюдения для независимой регрессии."""
 
-    kind: Literal["grok", "pipeline", "mp_text"] = Field(default="grok", description="Тип прежнего parser; должен совпадать с candidate.")
-    text_pattern: str | None = Field(default=None, description="Прежний native MP TEXT pattern для kind=mp_text.")
+    kind: Literal["grok", "pipeline"] = Field(default="grok", description="Тип прежнего parser; должен совпадать с candidate.")
     layers: list[GrokLayer] = Field(default_factory=list, description="Слои прежнего Grok-парсера без изменений.")
     patterns: dict[str, str] = Field(
         default_factory=dict,
@@ -269,7 +255,6 @@ class ParserBaseline(SchemaModel):
         description="Схема прежнего парсера; пустой список означает использование схемы кандидата.",
     )
     observations: list[Observation] = Field(description="Строки, на которых прежний парсер обязан сохранить результат.")
-    negative_evidence: list[str] = Field(default_factory=list, description="Negative RAW прежнего MP TEXT parser.")
     constraints: list[FieldConstraint] = Field(
         default_factory=list,
         description="Межполевые ограничения прежнего parser; пустой список означает отсутствие дополнительных правил.",
@@ -298,107 +283,6 @@ class ParserDescription(SchemaModel):
     regression_and_limitations: str = Field(
         description="Evidence, регрессионный результат, отрицательные примеры и известные ограничения."
     )
-
-
-class TransformOperation(SchemaModel):
-    """Одна детерминированная операция над значением без переименования поля."""
-
-    op: Literal["trim", "null_if", "to_integer", "lowercase", "normalize_ip", "validate_range", "parse_timestamp"] = Field(
-        description="Имя поддерживаемой операции; параметры зависят от операции."
-    )
-    params: dict[str, Any] = Field(default_factory=dict, description="Параметры операции; неизвестные параметры отклоняются.")
-
-
-class NormalizationField(SchemaModel):
-    """Описание и последовательные преобразования одного исходного capture."""
-
-    source: str = Field(description="Точное имя capture, обычно совпадает с полем record_schema; имя результата сохраняется.")
-    description: str = Field(
-        min_length=1,
-        description="Развёрнутый смысл поля, единицы, направление, null/zero, допустимые значения и неопределённости для будущего маппинга.",
-    )
-    operations: list[TransformOperation] = Field(
-        default_factory=list,
-        description="Упорядоченные операции над значением; пустой список сохраняет исходное значение.",
-    )
-    required: bool = Field(description="True, если отсутствие или null после преобразований является ошибкой.")
-
-
-class NormalizationRevision(SchemaModel):
-    """Проверенная нормализация полей конкретной parser revision."""
-
-    family_id: str = Field(description="Существующая parser Family.")
-    revision: int = Field(ge=1, description="Независимый номер normalization revision.")
-    parser_revision: int = Field(ge=1, description="Точная parser revision, к которой применяются правила.")
-    fields: list[NormalizationField] = Field(
-        description="Описания всех выходных полей Family, включая поля без преобразований."
-    )
-    evidence: list[str] = Field(description="RAW-строки, на которых parser и normalization обязаны успешно исполниться.")
-    description: str = Field(description="Общее описание решений, допущений и ограничений этой normalization revision.")
-
-
-class MappingField(SchemaModel):
-    """Одно выбранное моделью соответствие normalized source и поля MP SIEM."""
-
-    source: str | None = Field(
-        default=None,
-        description="Имя normalized capture; null только для константы, выбранной по смыслу Family.",
-    )
-    target: str = Field(description="Точное плоское имя поля MP SIEM, например src.ip или category.low.")
-    constant: Any | None = Field(
-        default=None,
-        description="Константа, выбранная моделью по документации; нельзя использовать для скрытия неизвестного source.",
-    )
-    value_map: dict[str, Any] | None = Field(
-        default=None,
-        description="Явное соответствие исходных значений целевым; неизвестные значения дают ошибку, а не default.",
-    )
-    condition: dict[str, Any] | None = Field(
-        default=None,
-        description="Опциональное условие применения: {format: ip|ipv4|ipv6|hostname}; применимо только к source.",
-    )
-    description: str = Field(description="Семантическое обоснование соответствия по описаниям source и таксономии.")
-
-    @model_validator(mode="after")
-    def check_mapping_source(self):
-        if self.source is None and self.constant is None:
-            raise ValueError("MappingField требует source или non-null constant.")
-        if self.source is not None and self.constant is not None:
-            raise ValueError("MappingField не может одновременно содержать source и constant.")
-        if self.value_map is not None and self.source is None:
-            raise ValueError("value_map требует source.")
-        if self.condition is not None and self.source is None:
-            raise ValueError("condition требует source.")
-        return self
-
-
-class MappingRevision(SchemaModel):
-    """Проверенный маппинг normalization revision в MP SIEM 8.0."""
-
-    family_id: str = Field(description="Существующая parser Family.")
-    revision: int = Field(ge=1, description="Независимый номер mapping revision.")
-    parser_revision: int = Field(ge=1, description="Точная parser revision.")
-    normalization_revision: int = Field(ge=1, description="Точная normalization revision, чьи значения маппятся.")
-    taxonomy: str = Field(description="Идентификатор таксономии, например mp_siem_8.0.")
-    source_timezone: str | None = Field(
-        default=None,
-        description="Внешняя настройка timezone для naive timestamp; не выводится моделью из RAW.",
-    )
-    mappings: list[MappingField] = Field(description="Выбранные моделью соответствия и константы события MP SIEM.")
-    evidence: list[str] = Field(description="RAW-строки, на которых parser, normalization и mapping проверены.")
-    description: str = Field(description="Решения, допущения и ограничения mapping revision.")
-
-
-MappingFieldsInput = Annotated[
-    list[MappingField],
-    Field(description="Модельные соответствия normalized source → MP SIEM target или обоснованные константы."),
-]
-
-
-NormalizationFieldsInput = Annotated[
-    list[NormalizationField],
-    Field(description="Полный список описаний и operations для полей Family; target не используется."),
-]
 
 
 PatternName = Annotated[

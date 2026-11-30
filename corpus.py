@@ -8,8 +8,6 @@ import time
 from agent import make_agent, run_observation
 import feedback
 import grok
-import mapping
-import normalization
 import runtime
 from schemas import FieldConstraint, ParserResult, RecordField
 import storage
@@ -63,129 +61,12 @@ def append_progress(path: Path, event: dict) -> None:
         stream.flush()
 
 
-def apply_normalization(
-    agent,
-    family_id: str,
-    revision: int,
-    raw: str,
-    source_default_year: int | None = None,
-) -> dict | None:
-    if agent is None:
-        return None
-    saved = storage.get_normalization(family_id, parser_revision=revision)
-    if not saved["ok"]:
-        from normalization_agent import run_normalization
-        run_normalization(agent, family_id, revision, source_default_year)
-    try:
-        result = normalization.normalize_with_latest(family_id, revision, raw)
-    except Exception as error:
-        feedback.runner_problem(
-            agent="normalization",
-            category="normalization_execution_failed",
-            message=f"Исполнение normalization завершилось ошибкой: {type(error).__name__}: {error}",
-            family_id=family_id,
-            parser_revision=revision,
-            evidence=[raw],
-            details={"exception_type": type(error).__name__},
-        )
-        raise
-    status = result.get("status", result.get("error", "normalization_failed"))
-    errors = result.get("errors", [result.get("message", status)])
-    if status != "normalized":
-        field = next(
-            (item["source"] for item in errors if isinstance(item, dict) and item.get("source")),
-            None,
-        )
-        feedback.runner_problem(
-            agent="normalization",
-            category=status,
-            message=f"Normalization не выполнена: {status}.",
-            family_id=family_id,
-            parser_revision=revision,
-            normalization_revision=result.get("normalization_revision"),
-            field=field,
-            evidence=[raw],
-            details={"errors": errors},
-        )
-    return {
-        "status": status,
-        "normalization_revision": result.get("normalization_revision"),
-        "errors": errors,
-    }
-
-
-def apply_mapping(agent, family_id: str, revision: int, raw: str, source_timezone: str | None) -> dict | None:
-    if agent is None:
-        return None
-    normalization_saved = storage.get_normalization(family_id, parser_revision=revision)
-    if not normalization_saved["ok"]:
-        feedback.runner_problem(
-            agent="mapping",
-            category="normalization_not_found",
-            message="Mapping недоступен: normalization revision не найдена.",
-            family_id=family_id,
-            parser_revision=revision,
-            evidence=[raw],
-            details=normalization_saved,
-        )
-        return {"status": "mapping_unavailable", "errors": ["normalization_not_found"]}
-    normalization_revision = normalization_saved["normalization"]["revision"]
-    saved = storage.get_mapping(family_id, normalization_revision=normalization_revision)
-    if not saved["ok"]:
-        from mapping_agent import run_mapping
-        run_mapping(agent, family_id, revision, normalization_revision, source_timezone)
-    try:
-        result = mapping.map_with_latest(family_id, revision, raw)
-    except Exception as error:
-        feedback.runner_problem(
-            agent="mapping",
-            category="mapping_execution_failed",
-            message=f"Исполнение mapping завершилось ошибкой: {type(error).__name__}: {error}",
-            family_id=family_id,
-            parser_revision=revision,
-            normalization_revision=normalization_revision,
-            evidence=[raw],
-            details={"exception_type": type(error).__name__},
-        )
-        raise
-    status = result.get("status", result.get("error", "mapping_failed"))
-    errors = result.get("errors", [result.get("message", status)])
-    if status != "mapped":
-        field = next(
-            (item["source"] for item in errors if isinstance(item, dict) and item.get("source")),
-            None,
-        )
-        feedback.runner_problem(
-            agent="mapping",
-            category=status,
-            message=f"Mapping не выполнен: {status}.",
-            family_id=family_id,
-            parser_revision=revision,
-            normalization_revision=normalization_revision,
-            mapping_revision=result.get("mapping_revision"),
-            field=field,
-            evidence=[raw],
-            details={"errors": errors},
-        )
-    return {
-        "status": status,
-        "mapping_revision": result.get("mapping_revision"),
-        "taxonomy": result.get("taxonomy"),
-        "errors": errors,
-    }
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Построчное покрытие RAW corpus сохранёнными parser families.")
     parser.add_argument("file", type=Path, help="UTF-8 файл с одной RAW-строкой на строку.")
-    parser.add_argument("--target", choices=["research", "mp_text"], default="research")
     parser.add_argument("--reset", action="store_true", help="Удалить текущую RESEARCH_DB и журналы перед запуском.")
     parser.add_argument("--start-line", type=int, help="Начать с указанной исходной строки; предыдущий progress сохраняется.")
     parser.add_argument("--end-line", type=int, help="Обработать только строки с первой по указанную включительно.")
-    parser.add_argument("--normalize", action="store_true", help="Создавать и применять normalization revisions после parser dispatch.")
-    parser.add_argument("--map-taxonomy", choices=["mp_siem_8.0"], help="После normalization создавать и применять mapping в указанную таксономию.")
-    parser.add_argument("--source-timezone", help="Внешняя timezone для naive timestamp при маппинге.")
-    parser.add_argument("--source-default-year", type=int, help="Внешний год для timestamp без года при нормализации.")
     args = parser.parse_args()
 
     database = Path(os.getenv("RESEARCH_DB", "research/log_research.db"))
@@ -217,17 +98,7 @@ def main() -> None:
             and json.loads(line).get("line") in selected_lines
             for line in progress_path.read_text(encoding="utf-8").splitlines()
         )
-    agent = make_agent(args.target)
-    normalization_agent = None
-    mapping_agent = None
-    if args.map_taxonomy:
-        args.normalize = True
-    if args.normalize:
-        from normalization_agent import make_normalization_agent
-        normalization_agent = make_normalization_agent()
-    if args.map_taxonomy:
-        from mapping_agent import make_mapping_agent
-        mapping_agent = make_mapping_agent()
+    agent = make_agent()
     started = time.monotonic()
     covered = 0
     researched = 0
@@ -235,7 +106,7 @@ def main() -> None:
     for offset, raw in enumerate(lines):
         index = start_line + offset
         prefix = f"[{index}/{source_total}]"
-        matches = matching_parsers(raw, args.target)
+        matches = matching_parsers(raw)
         if len({match["family_id"] for match in matches}) > 1:
             feedback.runner_problem(
                 agent="parser",
@@ -266,22 +137,6 @@ def main() -> None:
                 "matches": matches,
                 "raw": raw,
             })
-            normalization_event = apply_normalization(
-                normalization_agent,
-                match["family_id"],
-                match["revision"],
-                raw,
-                args.source_default_year,
-            )
-            if normalization_event:
-                print(f"{prefix} NORMALIZATION {normalization_event['status']}", flush=True)
-                append_progress(progress_path, {"line": index, "status": "normalization", **normalization_event})
-                mapping_event = apply_mapping(
-                    mapping_agent, match["family_id"], match["revision"], raw, args.source_timezone
-                )
-                if mapping_event:
-                    print(f"{prefix} MAPPING {mapping_event['status']}", flush=True)
-                    append_progress(progress_path, {"line": index, "status": "mapping", **mapping_event})
             continue
 
         print(f"{prefix} UNCOVERED raw={raw[:180]!r}", flush=True)
@@ -324,25 +179,12 @@ def main() -> None:
             "new_revisions": new_revisions,
             "raw": raw,
         })
-        for family_id, revision in new_revisions:
-            normalization_event = apply_normalization(
-                normalization_agent, family_id, revision, raw, args.source_default_year
-            )
-            if normalization_event:
-                print(f"{prefix} NORMALIZATION {normalization_event['status']}", flush=True)
-                append_progress(progress_path, {"line": index, "status": "normalization", **normalization_event})
-                mapping_event = apply_mapping(
-                    mapping_agent, family_id, revision, raw, args.source_timezone
-                )
-                if mapping_event:
-                    print(f"{prefix} MAPPING {mapping_event['status']}", flush=True)
-                    append_progress(progress_path, {"line": index, "status": "mapping", **mapping_event})
 
     print(f"VERIFY selected corpus range {start_line}..{end_line}", flush=True)
     uncovered = []
     for offset, raw in enumerate(lines):
         index = start_line + offset
-        if not matching_parsers(raw, args.target):
+        if not matching_parsers(raw):
             uncovered.append(index)
             feedback.runner_problem(
                 agent="parser",
@@ -360,8 +202,6 @@ def main() -> None:
     with storage.db_connect() as connection:
         grok_count = connection.execute("SELECT COUNT(*) FROM grok_patterns").fetchone()[0]
         research_count = connection.execute("SELECT COUNT(*) FROM research_results").fetchone()[0]
-        normalization_count = connection.execute("SELECT COUNT(*) FROM normalization_revisions").fetchone()[0]
-        mapping_count = connection.execute("SELECT COUNT(*) FROM mapping_revisions").fetchone()[0]
         feedback_count = connection.execute("SELECT COUNT(*) FROM feedback").fetchone()[0]
         open_feedback_count = connection.execute(
             "SELECT COUNT(*) FROM feedback WHERE status = 'open'"
@@ -371,7 +211,7 @@ def main() -> None:
         ).fetchone()[0]
     summary = {
         "file": str(args.file),
-        "target": args.target,
+        "target": "research",
         "database": str(database),
         "total_lines": total,
         "source_start_line": start_line,
@@ -383,8 +223,6 @@ def main() -> None:
         "parser_revisions": len(revisions),
         "grok_patterns": grok_count,
         "research_results": research_count,
-        "normalization_revisions": normalization_count,
-        "mapping_revisions": mapping_count,
         "feedback": feedback_count,
         "open_feedback": open_feedback_count,
         "blocking_feedback": blocking_feedback_count,
