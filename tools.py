@@ -354,6 +354,15 @@ def save_pipeline_family(
         "record_schema": [field.model_dump(mode="json") for field in record_schema],
         "constraints": [constraint.model_dump(mode="json") for constraint in constraints],
     }
+    quality = registry_quality.evaluate_family(candidate, observations)
+    if not quality["ok"]:
+        return {
+            "ok": False,
+            "error": "structured_terminal_bypass",
+            "message": "Family не сохранена: structured terminal values скрыты в generic string captures.",
+            "recovery": "Добавьте отдельный слой и явный тип/поле для structured value вместо opaque message.",
+            "details": quality,
+        }
     overlaps = registry_quality.cross_family_issues(candidate, evidence)
     if overlaps:
         return {
@@ -568,6 +577,15 @@ def save_parser_family(
         "record_schema": [field.model_dump(mode="json") for field in record_schema],
         "constraints": [constraint.model_dump(mode="json") for constraint in constraints],
     }
+    quality = registry_quality.evaluate_family(candidate, observations)
+    if not quality["ok"]:
+        return {
+            "ok": False,
+            "error": "structured_terminal_bypass",
+            "message": "Family не сохранена: structured terminal values скрыты в generic string captures.",
+            "recovery": "Добавьте отдельный слой и явный тип/поле для structured value вместо opaque message.",
+            "details": quality,
+        }
     overlaps = registry_quality.cross_family_issues(candidate, evidence)
     if overlaps:
         return {

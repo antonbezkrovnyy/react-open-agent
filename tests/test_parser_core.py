@@ -263,6 +263,89 @@ def test_persistence_error_contains_closest_family_and_diff():
     assert "[A-Za-z][A-Za-z0-9]*" in closest["differences"][0]["received"]
 
 
+def test_probe_atomic_value_types():
+    cases = {
+        "192.0.2.1": "ipv4",
+        "192.0.2.1:443": "ip_port",
+        "aa:bb:cc:dd:ee:ff": "mac",
+        "alpha via TLS tunnel": "via_suffix",
+        '{"a":1}': "json",
+    }
+    for value, expected_format in cases.items():
+        formats = {
+            candidate["format"]
+            for candidate in pipeline.probe_format(value)["candidates"]
+        }
+        assert expected_format in formats, value
+
+
+def test_extraction_quality_rejects_opaque_terminal_values():
+    family = {
+        "record_schema": [{
+            "name": "message",
+            "category": "dynamic",
+            "type": "string",
+            "required": True,
+            "source": "$.message",
+        }]
+    }
+
+    issues = registry_quality.extraction_quality_issues(
+        family,
+        {"message": "192.0.2.1"},
+    )
+    assert issues[0]["error"] == "structured_terminal_bypass"
+    assert issues[0]["candidates"][0]["format"] == "ipv4"
+    assert registry_quality.extraction_quality_issues(
+        family,
+        {"message": "alpha via TLS tunnel"},
+    )[0]["candidates"][0]["format"] == "via_suffix"
+    assert registry_quality.extraction_quality_issues(family, {"message": "alpha"}) == []
+
+
+def test_validation_rejects_opaque_ip_terminal():
+    response = make_response(definition=".+", negative="")
+    assert save_response(response)["ok"] is True
+
+    problem = validation.check_response(response, "192.0.2.1")
+
+    assert problem is not None
+    assert problem["error"] == "structured_terminal_bypass"
+    assert problem["details"]["issues"][0]["candidates"][0]["format"] == "ipv4"
+
+
+def test_validation_allows_explicit_ipv4_and_unstructured_text():
+    explicit = make_response(definition=".+", negative="")
+    explicit.record_schema[0].type = "ipv4"
+    assert save_response(explicit)["ok"] is True
+    assert validation.check_response(explicit, "192.0.2.1") is None
+
+    unstructured = make_response(definition=".+", negative="")
+    assert save_response(unstructured, revision=2)["ok"] is True
+    assert validation.check_response(unstructured, "alpha") is None
+
+
+def test_validation_rejects_transport_suffix_bypass():
+    response = make_response(definition=".+", negative="")
+    assert save_response(response)["ok"] is True
+
+    problem = validation.check_response(response, "alpha via TLS tunnel")
+
+    assert problem is not None
+    assert problem["error"] == "structured_terminal_bypass"
+    assert problem["details"]["issues"][0]["candidates"][0]["format"] == "via_suffix"
+
+
+def test_save_parser_family_rejects_opaque_ip_terminal():
+    response = make_response(definition=".+", negative="")
+
+    result = tools.save_parser_family.invoke(family_arguments(response, "new_family", ["192.0.2.1"]))
+
+    assert result["ok"] is False
+    assert result["error"] == "structured_terminal_bypass"
+    assert storage.get_family("new_family")["ok"] is False
+
+
 def test_save_grok_rejects_invalid_examples_before_persistence():
     result = storage.save_grok("BROKEN", r"[A-Za-z]+", "letters", ["123"], ["alpha"])
 

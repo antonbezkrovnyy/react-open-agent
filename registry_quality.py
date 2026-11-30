@@ -1,7 +1,41 @@
 import grok
+import pipeline
 import runtime
 import storage
 from schemas import FieldConstraint, GrokPattern, Observation, ParserResult, RecordField
+
+
+GENERIC_VALUE_TYPES = {"string", "text", "free_text", "unknown", "opaque", "message"}
+
+
+def extraction_quality_issues(family: dict, captures: dict[str, str]) -> list[dict]:
+    intermediate_sources = {
+        layer["source"]
+        for layer in family.get("layers", [])[1:]
+    }
+    intermediate_sources.update(
+        stage["source"].rsplit(".", 1)[-1]
+        for stage in family.get("stages", [])[1:]
+    )
+    issues = []
+    for field in family["record_schema"]:
+        name = field["name"]
+        if name in intermediate_sources:
+            continue
+        if name in {"raw", "residual"} or field["type"].lower() not in GENERIC_VALUE_TYPES:
+            continue
+        value = captures.get(name)
+        if not value:
+            continue
+        candidates = pipeline.probe_format(value)["candidates"]
+        if candidates:
+            issues.append({
+                "error": "structured_terminal_bypass",
+                "field": name,
+                "value": value,
+                "candidates": candidates,
+            })
+    return issues
 
 
 def evaluate_family(family: dict, observations: list[Observation]) -> dict:
@@ -32,6 +66,7 @@ def evaluate_family(family: dict, observations: list[Observation]) -> dict:
             actual = parser_result.captures.get(name)
             if actual != str(expected):
                 issues.append(f"capture_mismatch:{name}:expected={expected}:actual={actual}")
+        issues.extend(extraction_quality_issues(family, parser_result.captures))
         results.append({
             "observation": index,
             "ok": not issues,

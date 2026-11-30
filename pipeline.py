@@ -1,4 +1,6 @@
 import csv
+import ipaddress
+import json
 import re
 from typing import Any
 
@@ -529,8 +531,61 @@ def evaluate_candidate(
     return result
 
 
-def probe_format(raw: str) -> dict:
+MAC_RE = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
+VIA_SUFFIX_RE = re.compile(
+    r"(?P<prefix>.+?) via (?P<transport>[A-Za-z][A-Za-z0-9._-]*(?: [A-Za-z][A-Za-z0-9._-]*){0,2})$"
+)
+
+
+def probe_atomic(raw: str) -> list[dict]:
+    value = raw.strip()
     candidates = []
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        address = None
+    if address is not None:
+        candidates.append({
+            "format": f"ipv{address.version}",
+            "evidence": {"address": str(address)},
+        })
+    if ":" in value:
+        host, port = value.rsplit(":", 1)
+        try:
+            address = ipaddress.ip_address(host)
+            port_number = int(port)
+        except (ValueError, TypeError):
+            address = None
+        if address is not None and 0 <= port_number <= 65535:
+            candidates.append({
+                "format": "ip_port",
+                "evidence": {"address": str(address), "port": port_number},
+            })
+    if MAC_RE.fullmatch(value):
+        candidates.append({"format": "mac", "evidence": {"address": value.lower()}})
+    match = VIA_SUFFIX_RE.fullmatch(value)
+    if match:
+        candidates.append({
+            "format": "via_suffix",
+            "evidence": {
+                "prefix": match.group("prefix"),
+                "transport": match.group("transport"),
+            },
+        })
+    try:
+        document = json.loads(value)
+    except (json.JSONDecodeError, TypeError):
+        document = None
+    if isinstance(document, (dict, list)) and document:
+        candidates.append({
+            "format": "json",
+            "evidence": {"root_type": type(document).__name__},
+        })
+    return candidates
+
+
+def probe_format(raw: str) -> dict:
+    candidates = probe_atomic(raw)
     errors = {}
     cef = parse_cef(raw)
     if cef["ok"]:

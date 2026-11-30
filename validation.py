@@ -2,6 +2,7 @@ import json
 
 import grok
 import pipeline
+import registry_quality
 from schemas import (
     FieldConstraint,
     GrokPattern,
@@ -109,6 +110,34 @@ def check_response(response: Response, raw: str | list[str]) -> dict | None:
                     "residual": parser_result.get("residual"),
                 },
             }
+        quality_issues = registry_quality.extraction_quality_issues(
+            {
+                "record_schema": [
+                    field.model_dump(mode="json")
+                    for field in response.record_schema
+                ],
+                "layers": [
+                    layer.model_dump(mode="json")
+                    for layer in response.parser.layers
+                ],
+                "stages": [
+                    stage.model_dump(mode="json")
+                    for stage in response.parser.stages
+                ],
+            },
+            parser_result["captures"],
+        )
+        if quality_issues:
+            return {
+                "error": "structured_terminal_bypass",
+                "message": "Structured terminal values не должны скрываться в generic string captures.",
+                "recovery": "Добавь отдельный слой и явный тип/поле для structured value вместо opaque message.",
+                "details": {
+                    "sample_index": sample_index,
+                    "raw": sample_raw,
+                    "issues": quality_issues,
+                },
+            }
 
     pattern_objects = {
         pattern.name: pattern.model_dump(mode="json") for pattern in response.parser.patterns
@@ -188,6 +217,34 @@ def check_pipeline_response(response: Response, raw: str | list[str]) -> dict | 
                     "issues": validation["issues"],
                     "failed_layer": parser_result.get("failed_layer"),
                     "residual": parser_result.get("residual"),
+                },
+            }
+        quality_issues = registry_quality.extraction_quality_issues(
+            {
+                "record_schema": [
+                    field.model_dump(mode="json")
+                    for field in response.record_schema
+                ],
+                "layers": [
+                    layer.model_dump(mode="json")
+                    for layer in response.parser.layers
+                ],
+                "stages": [
+                    stage.model_dump(mode="json")
+                    for stage in response.parser.stages
+                ],
+            },
+            parser_result["captures"],
+        )
+        if quality_issues:
+            return {
+                "error": "structured_terminal_bypass",
+                "message": "Structured terminal values не должны скрываться в generic string captures.",
+                "recovery": "Добавь отдельный слой и явный тип/поле для structured value вместо opaque message.",
+                "details": {
+                    "sample_index": sample_index,
+                    "raw": sample_raw,
+                    "issues": quality_issues,
                 },
             }
 
