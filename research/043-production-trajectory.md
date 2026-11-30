@@ -98,7 +98,9 @@ Registry: `research/r043-axelnac-clean-2-retry.db`. Pre-fix Registry не исп
 
 Первый post-fix Cisco run на `research/r043-cisco-clean-1-fixed.db` остановился на строке 104 с `OpenAIConnectionError` во время model call. До сбоя было 4 исследования, 2 Families / 4 revisions; первые 103 строки дали `flat/DAG mismatch=0`. Это внешний сбой соединения, а не доказанный parser/tool дефект: prompt/tools не менялись. Failed Registry и `research_failed` feedback сохранены и не выдаются за acceptance.
 
-Для полного Cisco acceptance с непрерывными метриками запущен новый clean run `research/r043-cisco-clean-2.db` с пустого Registry. Его initial summary/progress и повтор будут сохранены отдельно.
+Для полного Cisco acceptance с непрерывными метриками выполнен новый clean run `research/r043-cisco-clean-2.db` с пустого Registry. Initial summary/progress и отдельный повтор сохранены; результаты приведены в разделе 8.
+
+На копии failed Registry дополнительно проверен `NodeDiagnosis` для ICMP-строки: он правильно определяет failed message-layer, parent envelope captures и `input_path=payload`, но возвращает пустой `matched`, полный payload как `residual` и `grok=[]`. Обязательный `/port` из TCP/UDP grammar отсутствует в ICMP, однако diagnosis не локализует этот атом. Это ограничение точности подсказки, а не причина `OpenAIConnectionError`; оно учитывается при оценке стоимости траектории.
 
 ## 6. Контрольный replay R042
 
@@ -121,3 +123,67 @@ Registry: `research/r043-axelnac-clean-2-retry.db`. Pre-fix Registry не исп
 Относительно R040 clean-2 сократил model calls на **22,0%**, tokens на **13,1%**, duration на **19,7%**. Clean-1 дал **-16,0% calls**, **-2,2% tokens**, **-12,1% duration**. При этом оба R043 runs дороже R041 clean-4 по calls и tokens: variance остаётся, стабильное улучшение относительно всех предыдущих runs не доказано.
 
 R042 стоил 50 calls / 1 848 186 tokens на другом lifecycle corpus из шести строк. Его replay подтверждает совместимость, но прямое сравнение стоимости исследования разных corpus некорректно.
+
+## 8. Полный Cisco clean и повтор
+
+Registry: `research/r043-cisco-clean-2.db`. Initial summary/progress сохранены с суффиксом `-initial`, текущие summary/progress относятся к отдельному повтору.
+
+| Метрика | Initial run | Повтор |
+|---|---:|---:|
+| Покрыто | 1763/1763 | 1763/1763 |
+| Research текущего запуска | 12 | 0 |
+| Families | 4 | 4 |
+| Parser revisions | 12 | 12 |
+| Grok constructions | 35 | 35 |
+| Model calls | 180 | 0 |
+| Input tokens | 15 548 812 | 0 |
+| Output tokens | 599 849 | 0 |
+| Total tokens | 16 148 661 | 0 |
+| Длительность | 2567,470 с | 18,299 с |
+| Ambiguous / Registry issues | 0 / 0 | 0 / 0 |
+| Open / blocking feedback | 0 / 0 | 0 / 0 |
+
+Итоговые Families: `cisco_asa_106100_acl_verdict` (3 revisions), `cisco_asa_106100_acl_interval_hits` (1), `cisco_asa_106023_acl_deny` (7) и `cisco_ftd_ipssi_connection_event` (1). Последний формат использует KV pipeline и даёт 33 captures, а не скрывает поля в opaque message.
+
+Независимая проверка всех **1763 RAW** на копии Registry:
+
+- `capture_mismatch_count=0`, `ok_mismatch_count=0`, `selection_mismatch_count=0`;
+- `flat_uncovered=[]`, `dag_uncovered=[]`, `ambiguous=[]`;
+- `quality_issue_lines=[]`, `adapter_issues=[]`, `registry_issues=[]`;
+- open blocking feedback = 0;
+- `src_ip="131.9.85.43"` и `dst_ip="191.189.210.52"` сохранены в полях типа `ipv4`.
+
+Таким образом, полный flat/DAG parity и сохранение lexical IP подтверждены фактическим execution, а не только числом captures.
+
+## 9. Gates и feedback
+
+Финальный `uv run pytest -q`: **82 passed**. Среди них есть отдельные проверки `structured_terminal_bypass` на Response/save, `broad_terminal_capture` и запрет opaque terminal на DAG publication/dispatch. Полный Cisco execution дополнительно дал ноль extraction-quality issues.
+
+В accepted Registries весь feedback создан runner и разрешён после независимой проверки Response:
+
+- AxelNAC clean-1: 3 resolved `parser_not_persisted`;
+- AxelNAC clean-2: 2 resolved `parser_not_persisted`;
+- Cisco: 13 resolved — 10 `parser_not_persisted`, по одному `contract_source_mismatch`, `grok_pattern_validation_failed` и `invalid_response`.
+
+Открытого и blocking feedback в accepted Registries нет. Pre-fix/failed Registries и их ошибки сохранены отдельно и не смешаны с acceptance.
+
+## 10. Эффективность и решение
+
+| Метрика | Cisco R020 | Cisco R041 | Cisco R043 clean-2 |
+|---|---:|---:|---:|
+| Families | 3 | 3 | 4 |
+| Parser revisions | 12 | 11 | 12 |
+| Grok constructions | 49 | 31 | 35 |
+| Research с моделью | 10 | 11 | 12 |
+| Model calls | недоступно | 157 | 180 |
+| Total tokens | недоступно | 9 028 850 | 16 148 661 |
+| Длительность | 2321,440 с | 1974,171 с | 2567,470 с |
+| Replay без модели | отдельно не сравнивался | 13,454 с | 18,299 с |
+
+Против R020 сохраняется выигрыш по Grok: **35 вместо 49 (-28,6%)**, при одинаковом числе revisions, но на одну Family и два исследования больше; duration выше на **10,6%**. Сравнение tokens недоступно.
+
+Против R041 структура не стала минимальнее: +1 Family, +1 revision, +4 Grok. Дополнительная `cisco_asa_106100_acl_interval_hits` отделена от `106100_acl_verdict`. Model calls выросли на **14,6%**, tokens на **78,9%**, duration на **30,1%**, replay на **36,0%**.
+
+**Решение: correctness acceptance на текущих AxelNAC, lifecycle и Cisco corpus пройден. Эффективность и универсальная минимальность структуры не доказаны.** Это воспроизводимый parser baseline, но не оптимизированная замена R041.
+
+Следующий приоритет — уменьшать стоимость исследований и лишние repair cycles, локализовать отсутствующие атомы вроде `/port` в NodeDiagnosis и проверять, когда interval-вариант должен быть revision существующей Family, а не новой Family. Эти улучшения требуют отдельных фактических runs и не выдаются за выполненные в R043.

@@ -47,6 +47,7 @@
 | [R040](040-parser-quality-gates.md) | Закрывают ли save-time, cross-family и registry acceptance gates найденные дефекты R039? | 43 tests; AxelNAC clean-1 4/4 и повтор без модели; Cisco 1763/1763 без модели и Registry issues; legacy invalid Registry отклонён | Gates подтверждены; остальные запланированные clean runs не завершены |
 | [R041](041-hierarchical-parser-dag-research.md) | Устраняют ли Parser DAG и versioned Grok DAG структурные причины ambiguity и дублирования? | 81 tests; AxelNAC clean-1–4 и повторы без модели; ASA 1763/1763 и повтор без модели, 0 mismatches; Grok 31 против 49 в R020, время -15%, H4 tokens -15,4% | Структура принята; эффективность доработать: token baseline R020 недоступен, research 11 против 10 |
 | [R042](042-agent-lifecycle-validation.md) | Может ли ReAct сам строить атомы, составные Grok и bundles на конкретных lifecycle-строках? | 6/6 и повтор за 0,066 с без модели; 2 Families, 3 revisions, 5 Grok; `via … suffix` и `label/value` разобраны без catch-all | Траектория принята; стоимость оптимизировать: 50 calls и 1 848 186 tokens за 6 строк |
+| [R043](043-production-trajectory.md) | Подтверждаются ли correctness, capture parity и replay единого ReAct на боевых AxelNAC и Cisco? | 82 tests; два AxelNAC 4/4 и Cisco 1763/1763 с повторами без модели; flat/DAG mismatches=0; исправлен newest-wins для одинаковых DAG-путей | Correctness acceptance пройден; эффективность не доказана: Cisco 180 calls и 16 148 661 tokens против 157 и 9 028 850 в R041 |
 
 ## Общие условия ранних экспериментов
 
