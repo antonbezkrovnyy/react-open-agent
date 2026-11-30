@@ -40,7 +40,11 @@ def matching_revisions(raw: str, revisions: list[dict], target: str = "research"
     return matches
 
 
-def matching_parsers(raw: str, target: str = "research") -> list[dict]:
+def matching_parsers(raw: str, target: str = "research", dispatch: str = "flat") -> list[dict]:
+    if dispatch == "dag":
+        import dag_adapter
+
+        return dag_adapter.matching_parsers(raw)
     latest = storage.list_families()["families"]
     matches = matching_revisions(raw, latest, target)
     if matches:
@@ -54,7 +58,7 @@ def matching_parsers(raw: str, target: str = "research") -> list[dict]:
 
 
 def ambiguous_family_matches(matches: list[dict]) -> bool:
-    return len({match["family_id"] for match in matches}) > 1
+    return len({match.get("bundle_id", match["family_id"]) for match in matches}) > 1
 
 
 def append_progress(path: Path, event: dict) -> None:
@@ -69,6 +73,7 @@ def append_progress(path: Path, event: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Построчное покрытие RAW corpus сохранёнными parser families.")
     parser.add_argument("file", type=Path, help="UTF-8 файл с одной RAW-строкой на строку.")
+    parser.add_argument("--dispatch", choices=["flat", "dag"], default="flat")
     parser.add_argument("--reset", action="store_true", help="Удалить текущую RESEARCH_DB и журналы перед запуском.")
     parser.add_argument("--start-line", type=int, help="Начать с указанной исходной строки; предыдущий progress сохраняется.")
     parser.add_argument("--end-line", type=int, help="Обработать только строки с первой по указанную включительно.")
@@ -112,7 +117,7 @@ def main() -> None:
     for offset, raw in enumerate(lines):
         index = start_line + offset
         prefix = f"[{index}/{source_total}]"
-        matches = matching_parsers(raw)
+        matches = matching_parsers(raw, dispatch=args.dispatch)
         if ambiguous_family_matches(matches):
             feedback.runner_problem(
                 agent="parser",
@@ -192,7 +197,7 @@ def main() -> None:
     ambiguous = []
     for offset, raw in enumerate(lines):
         index = start_line + offset
-        matches = matching_parsers(raw)
+        matches = matching_parsers(raw, dispatch=args.dispatch)
         if ambiguous_family_matches(matches):
             ambiguous.append({"line": index, "matches": matches})
             feedback.runner_problem(
@@ -247,6 +252,7 @@ def main() -> None:
     summary = {
         "file": str(args.file),
         "target": "research",
+        "dispatch": args.dispatch,
         "database": str(database),
         "total_lines": total,
         "source_start_line": start_line,

@@ -1,0 +1,347 @@
+from pathlib import Path
+
+import pytest
+
+import dag_adapter
+import dag_registry
+import dag_runner
+import runtime
+import storage
+import tools
+from dag_registry import DAGRegistry, validate_grok_dag
+from dag_schemas import CompositionEdge, GrokRevision, NodeRef, ParserBundle, ParserNode, ParserRevision
+from schemas import RecordField
+
+
+def add_grok(
+    registry: DAGRegistry,
+    name: str,
+    definition: str,
+    positive: list[str] | None = None,
+    negative: list[str] | None = None,
+    dependencies: dict[str, str] | None = None,
+    revision: int = 1,
+) -> GrokRevision:
+    return registry.add_grok(GrokRevision(
+        name=name,
+        revision=revision,
+        definition=definition,
+        description=f"{name} test pattern",
+        positive_examples=positive or ["alpha"],
+        negative_examples=negative or ["123"],
+        dependencies=dependencies or {},
+    ))
+
+
+def add_revision(
+    registry: DAGRegistry,
+    node_id: str,
+    role: str,
+    pattern: str | None,
+    grok: dict[str, str] | None = None,
+    evidence: list[str] | None = None,
+    record_schema: list[RecordField] | None = None,
+    family: str = "example",
+    revision: int = 1,
+) -> NodeRef:
+    parser_revision = registry.add_revision(ParserRevision(
+        node=ParserNode(node_id=node_id, role=role, semantic_family=family),
+        revision=revision,
+        pattern=pattern,
+        grok=grok or {},
+        record_schema=record_schema or [],
+        evidence=evidence or [],
+    ))
+    return NodeRef(node_id=node_id, revision_id=parser_revision.revision_id)
+
+
+def add_bundle(
+    registry: DAGRegistry,
+    bundle_id: str,
+    nodes: list[NodeRef],
+    sources: list[str],
+    evidence: list[str],
+    record_schema: list[RecordField] | None = None,
+    family: str = "example",
+    revision: int = 1,
+) -> list[dict]:
+    links = [
+        CompositionEdge(parent=nodes[index], child=nodes[index + 1], source=sources[index])
+        for index in range(len(sources))
+    ]
+    registry.add_bundle(ParserBundle(
+        bundle_id=bundle_id,
+        semantic_family=family,
+        revision=revision,
+        nodes=nodes,
+        links=links,
+        evidence=evidence,
+        record_schema=record_schema or [],
+    ))
+    return registry.publish_bundle(bundle_id)
+
+
+def test_axelnac_r040_compatibility_preserves_captures_and_source_maps(monkeypatch):
+    monkeypatch.setenv("RESEARCH_DB", "research/r040-axelnac-clean-1-retry-2.db")
+    registry, issues = dag_adapter.build_dag_registry()
+    assert issues == []
+    family = storage.get_family("freeradius_auth_login_result", 3)["family"]
+    raws = Path("fixtures/axelnac/raw.log").read_text(encoding="utf-8").splitlines()
+
+    for raw in raws:
+        matches = dag_runner.matching_bundles(registry, raw)
+        assert len(matches) == 1
+        assert matches[0]["bundle_id"] == "freeradius_auth_login_result@3"
+        expected = runtime.execute_family(family, raw)
+        assert matches[0]["result"]["captures"] == expected["captures"]
+        assert [item["role"] for item in matches[0]["result"]["trace"]] == [
+            "envelope",
+            "payload",
+            "message",
+        ]
+        assert [item["source"] for item in matches[0]["result"]["trace"]] == [
+            "$raw",
+            family["layers"][1]["source"],
+            "$input",
+        ]
+
+
+def test_two_envelope_roots_share_one_leaf_without_new_revision():
+    registry = DAGRegistry()
+    payload = add_grok(registry, "PAYLOAD", r".+", ["alpha"], [])
+    envelope_a = add_grok(
+        registry,
+        "ENVELOPE_A",
+        "A:%{PAYLOAD:payload}",
+        ["A:alpha"],
+        ["B:alpha"],
+        {"PAYLOAD": payload.revision_id},
+    )
+    envelope_b = add_grok(
+        registry,
+        "ENVELOPE_B",
+        "B:%{PAYLOAD:payload}",
+        ["B:alpha"],
+        ["A:alpha"],
+        {"PAYLOAD": payload.revision_id},
+    )
+    action = add_grok(registry, "ACTION", r"[A-Za-z]+", ["alpha"], ["123"])
+    failure_action = add_grok(registry, "FAILURE_ACTION", "beta", ["beta"], ["alpha"])
+    root_a = add_revision(
+        registry,
+        "syslog_rfc3164",
+        "envelope",
+        "%{ENVELOPE_A}",
+        {"ENVELOPE_A": envelope_a.revision_id},
+        ["A:alpha"],
+    )
+    root_b = add_revision(
+        registry,
+        "syslog_rfc5424",
+        "envelope",
+        "%{ENVELOPE_B}",
+        {"ENVELOPE_B": envelope_b.revision_id},
+        ["B:alpha"],
+    )
+    owner = add_revision(registry, "freeradius_auth", "payload", None, evidence=["alpha"])
+    leaf = add_revision(
+        registry,
+        "login_result",
+        "message",
+        "%{ACTION:action}",
+        {"ACTION": action.revision_id},
+        ["alpha"],
+    )
+
+    assert add_bundle(registry, "bundle_a", [root_a, owner, leaf], ["payload", "$input"], ["A:alpha"]) == []
+    assert add_bundle(registry, "bundle_b", [root_b, owner, leaf], ["payload", "$input"], ["B:alpha"]) == []
+
+    assert root_a.revision_id != root_b.revision_id
+    assert registry.bundles["bundle_a"].nodes[-1] == registry.bundles["bundle_b"].nodes[-1]
+    assert dag_runner.execute_bundle(registry, registry.bundles["bundle_a"], "A:alpha")["captures"] == {
+        "payload": "alpha",
+        "action": "alpha",
+    }
+    assert dag_runner.execute_bundle(registry, registry.bundles["bundle_b"], "B:alpha")["captures"] == {
+        "payload": "alpha",
+        "action": "alpha",
+    }
+
+    other_leaf = add_revision(
+        registry,
+        "login_failure",
+        "message",
+        "%{FAILURE_ACTION:action}",
+        {"FAILURE_ACTION": failure_action.revision_id},
+        ["beta"],
+    )
+    assert add_bundle(
+        registry,
+        "bundle_failure",
+        [root_a, owner, other_leaf],
+        ["payload", "$input"],
+        ["A:beta"],
+    ) == []
+
+    owner_neighborhood = registry.node_neighborhood(owner)
+    assert {item["node_id"] for item in owner_neighborhood["parents"]} == {
+        "syslog_rfc3164",
+        "syslog_rfc5424",
+    }
+    assert {item["node_id"] for item in owner_neighborhood["children"]} == {
+        "login_result",
+        "login_failure",
+    }
+    leaf_neighborhood = registry.node_neighborhood(leaf)
+    assert {item["node_id"] for item in leaf_neighborhood["siblings"]} == {"login_failure"}
+    assert set(leaf_neighborhood["bundles"]) == {"bundle_a", "bundle_b"}
+    grok_neighborhood = registry.grok_neighborhood(payload.revision_id)
+    assert {item["name"] for item in grok_neighborhood["parents"]} == {"ENVELOPE_A", "ENVELOPE_B"}
+    assert set(grok_neighborhood["bundles"]) == {"bundle_a", "bundle_b", "bundle_failure"}
+
+
+def test_new_grok_revision_does_not_mutate_published_bundle():
+    registry = DAGRegistry()
+    old_grok = add_grok(registry, "NAS_CLIENT_TYPE", r"[A-Za-z._-]*", ["wlan"], ["123"], revision=1)
+    old_leaf = add_revision(
+        registry,
+        "login_result",
+        "message",
+        "%{NAS_CLIENT_TYPE:client_type}",
+        {"NAS_CLIENT_TYPE": old_grok.revision_id},
+        ["wlan"],
+    )
+    assert add_bundle(registry, "old_bundle", [old_leaf], [], ["wlan"]) == []
+    old_revision_id = registry.bundles["old_bundle"].nodes[0].revision_id
+    old_definition = registry.grok[old_grok.revision_id].definition
+
+    new_grok = add_grok(
+        registry,
+        "NAS_CLIENT_TYPE",
+        r"[A-Za-z0-9._-]*",
+        ["wlan-1"],
+        ["123"],
+        revision=2,
+    )
+    new_leaf = add_revision(
+        registry,
+        "login_result",
+        "message",
+        "%{NAS_CLIENT_TYPE:client_type}",
+        {"NAS_CLIENT_TYPE": new_grok.revision_id},
+        ["wlan-1"],
+        revision=2,
+    )
+    registry.add_bundle(ParserBundle(
+        bundle_id="new_bundle",
+        semantic_family="example",
+        revision=2,
+        nodes=[new_leaf],
+        evidence=["wlan-1"],
+    ))
+
+    assert registry.bundles["old_bundle"].status == "published"
+    assert registry.bundles["old_bundle"].nodes[0].revision_id == old_revision_id
+    assert registry.grok[old_grok.revision_id].definition == old_definition
+    assert dag_runner.execute_bundle(registry, registry.bundles["old_bundle"], "wlan")["ok"] is True
+    assert dag_runner.execute_bundle(registry, registry.bundles["old_bundle"], "wlan-1")["ok"] is False
+    assert dag_runner.execute_node(registry, registry.revisions[new_leaf.revision_id], "wlan-1")["ok"] is True
+
+
+def test_unknown_and_cyclic_dependencies_are_rejected():
+    registry = DAGRegistry()
+    with pytest.raises(ValueError, match="unknown_grok_dependency"):
+        registry.add_grok(GrokRevision(
+            name="A",
+            revision=1,
+            definition="%{B}",
+            description="unknown dependency",
+            positive_examples=["alpha"],
+            negative_examples=["123"],
+            dependencies={"B": "missing"},
+        ))
+
+    first = GrokRevision(
+        name="A",
+        revision=1,
+        definition="%{B}",
+        description="cycle A",
+        positive_examples=["alpha"],
+        negative_examples=["123"],
+        dependencies={"B": "b"},
+        revision_id="a",
+    )
+    second = GrokRevision(
+        name="B",
+        revision=1,
+        definition="%{A}",
+        description="cycle B",
+        positive_examples=["alpha"],
+        negative_examples=["123"],
+        dependencies={"A": "a"},
+        revision_id="b",
+    )
+    with pytest.raises(ValueError, match="grok_dependency_cycle"):
+        validate_grok_dag([first, second])
+
+
+def test_cross_sibling_overlap_is_rejected_and_disjoint_dispatch_is_allowed():
+    registry = DAGRegistry()
+    word = add_grok(registry, "WORD", r"[A-Za-z]+", ["alpha"], ["123"])
+    first = add_revision(
+        registry,
+        "login_ok",
+        "message",
+        "%{WORD:action}",
+        {"WORD": word.revision_id},
+        ["alpha"],
+    )
+    second = add_revision(
+        registry,
+        "login_incorrect",
+        "message",
+        "%{WORD:action}",
+        {"WORD": word.revision_id},
+        ["alpha"],
+    )
+    assert add_bundle(registry, "first", [first], [], ["alpha"], family="one") == []
+
+    overlaps = add_bundle(registry, "second", [second], [], ["alpha"], family="two")
+
+    assert {item["direction"] for item in overlaps} == {
+        "candidate_matches_sibling_evidence",
+        "sibling_matches_candidate_evidence",
+    }
+    assert registry.bundles["second"].status == "draft"
+
+    disjoint = DAGRegistry()
+    first = add_revision(disjoint, "login_ok", "message", "alpha", evidence=["alpha"])
+    second = add_revision(disjoint, "login_incorrect", "message", "beta", evidence=["beta"])
+    assert add_bundle(disjoint, "first", [first], [], ["alpha"]) == []
+    assert add_bundle(disjoint, "second", [second], [], ["beta"]) == []
+
+
+def test_search_tools_include_structural_neighborhood(monkeypatch):
+    monkeypatch.setenv("RESEARCH_DB", "research/r040-axelnac-clean-1-retry-2.db")
+
+    grok_result = tools.search_grok_patterns.invoke({"query": "SYSLOG_PRI"})
+    assert grok_result["patterns"]
+    neighborhood = grok_result["patterns"][0]["neighborhood"]
+    assert neighborhood["ok"] is True
+    assert neighborhood["matches"][0]["center"]["name"] == grok_result["patterns"][0]["name"]
+
+    parser_result = tools.get_parser_neighborhood.invoke({
+        "family_id": "freeradius_auth_login_result",
+        "revision": 3,
+    })
+    assert parser_result["ok"] is True
+    assert [item["role"] for item in parser_result["bundle_path"]] == [
+        "envelope",
+        "payload",
+        "message",
+    ]
+    assert set(parser_result["related_bundles"]) == {
+        "freeradius_auth_login_result@1",
+        "freeradius_auth_login_result@2",
+        "freeradius_auth_login_result@3",
+    }

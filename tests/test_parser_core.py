@@ -341,7 +341,7 @@ def run_corpus_with_matches(monkeypatch, tmp_path, matches):
     source.write_text("alpha\n", encoding="utf-8")
     results = iter(matches)
     monkeypatch.setattr(corpus, "make_agent", lambda: object())
-    monkeypatch.setattr(corpus, "matching_parsers", lambda raw: next(results))
+    monkeypatch.setattr(corpus, "matching_parsers", lambda raw, dispatch="flat": next(results))
     monkeypatch.setattr("sys.argv", ["corpus.py", str(source)])
     corpus.main()
 

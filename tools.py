@@ -40,6 +40,25 @@ def registry_pattern_definitions(patterns: PatternMap = {}) -> dict[str, str]:
     return definitions
 
 
+def attach_parser_neighborhood(result: dict, key: str) -> dict:
+    import dag_adapter
+
+    for item in result.get(key, []):
+        item["neighborhood"] = dag_adapter.parser_neighborhood(
+            item["family_id"],
+            item["revision"],
+        )
+    return result
+
+
+def attach_grok_neighborhood(result: dict) -> dict:
+    import dag_adapter
+
+    for item in result.get("patterns", []):
+        item["neighborhood"] = dag_adapter.grok_neighborhood(item["name"])
+    return result
+
+
 def error_response(code: str, message: str, **details) -> str:
     return json.dumps(
         {"ok": False, "error": code, "message": message, **details},
@@ -391,33 +410,64 @@ def get_grok_pattern(name: PatternName) -> dict:
 @tool
 def search_grok_patterns(
     query: Annotated[str, Field(min_length=1, description="Подстрока для поиска по имени, определению и описанию.")],
+    include_neighborhood: Annotated[bool, Field(description="Добавить parents/children/siblings/bundles из DAG.")] = True,
 ) -> dict:
-    """Ищет сохранённые Grok-конструкции и возвращает список name/definition/description."""
-    return storage.search_grok(query)
+    """Ищет Grok и возвращает совпадения вместе с компактной DAG-окрестностью."""
+    return attach_grok_neighborhood(storage.search_grok(query)) if include_neighborhood else storage.search_grok(query)
 
 
 @tool
 def semantic_search_grok_patterns(
     query: Annotated[str, Field(min_length=1, description="Назначение нужного атома, ожидаемые значения и границы; не обязательно точное имя.")],
+    include_neighborhood: Annotated[bool, Field(description="Добавить parents/children/siblings/bundles из DAG.")] = True,
 ) -> dict:
-    """Ищет Grok по смыслу через настроенный embedding API; возвращает все кандидаты с cosine score."""
-    return semantic.search_grok_semantic(query)
+    """Ищет Grok по смыслу и показывает кандидатов вместе с их DAG-окрестностью."""
+    result = semantic.search_grok_semantic(query)
+    return attach_grok_neighborhood(result) if include_neighborhood else result
 
 
 @tool
 def semantic_search_parser_families(
     query: Annotated[str, Field(min_length=1, description="Смысл события, конверт, payload и наблюдённые идентификаторы искомой Family.")],
+    include_neighborhood: Annotated[bool, Field(description="Добавить bundle path и parents/children/siblings leaf.")] = True,
 ) -> dict:
-    """Ищет последние ревизии Family по смыслу; score только ранжирует кандидатов и не заменяет исполнение."""
-    return semantic.search_families_semantic(query)
+    """Ищет Families по смыслу и показывает их structural neighborhood."""
+    result = semantic.search_families_semantic(query)
+    return attach_parser_neighborhood(result, "families") if include_neighborhood else result
 
 
 @tool
 def semantic_search_parsers(
     query: Annotated[str, Field(min_length=1, description="Входные данные, слои, выходные поля и особенности нужной parser revision.")],
+    include_neighborhood: Annotated[bool, Field(description="Добавить bundle path и parents/children/siblings leaf.")] = True,
 ) -> dict:
-    """Ищет последние parser revisions по смыслу через embedding API; история не участвует в обычном поиске."""
-    return semantic.search_parsers_semantic(query)
+    """Ищет parser revisions по смыслу и показывает их structural neighborhood."""
+    result = semantic.search_parsers_semantic(query)
+    return attach_parser_neighborhood(result, "parsers") if include_neighborhood else result
+
+
+@tool
+def get_parser_neighborhood(
+    family_id: Annotated[str, Field(min_length=1)],
+    revision: Annotated[int, Field(ge=1)],
+    depth: Annotated[int, Field(ge=1, le=3)] = 1,
+) -> dict:
+    """Возвращает bundle path, parents, descendants, siblings, variants и related bundles Family."""
+    import dag_adapter
+
+    return dag_adapter.parser_neighborhood(family_id, revision, depth=depth)
+
+
+@tool
+def get_grok_neighborhood(
+    name: PatternName,
+    revision_id: Annotated[str | None, Field(description="Точная Grok revision; null — все версии с этим именем.")] = None,
+    depth: Annotated[int, Field(ge=1, le=3)] = 1,
+) -> dict:
+    """Возвращает parents, descendants, siblings, variants и bundles для GrokRevision."""
+    import dag_adapter
+
+    return dag_adapter.grok_neighborhood(name, revision_id=revision_id, depth=depth)
 
 
 @tool
@@ -579,6 +629,8 @@ TOOLS = [
     semantic_search_grok_patterns,
     semantic_search_parser_families,
     semantic_search_parsers,
+    get_parser_neighborhood,
+    get_grok_neighborhood,
     save_parser_family,
     list_parser_families,
     get_parser_family,

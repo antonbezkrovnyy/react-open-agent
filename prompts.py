@@ -11,6 +11,13 @@ RESEARCH_PROMPT = """Проанализируй одну строку лога �
 поиск пуст или не даёт уверенности, сделай fallback на list_parser_families и
 search_grok_patterns; отсутствие похожих описаний само по себе не доказывает new_family.
 
+Каждое попадание рассматривай как центр structural neighborhood: parents и входящие edges,
+children/descendants, siblings под общим parent, variants и bundles, куда узел входит. Не
+оценивай кандидата только по имени или score. Используй bundle path и окрестность, чтобы
+отличить reuse общего leaf от новой node revision, нового envelope/bundle или действительно
+новой Family. При необходимости углубись через get_parser_neighborhood и
+get_grok_neighborhood; не создавай дубль узла, который уже переиспользуется соседней веткой.
+
 Для каждой потенциально подходящей Family получи её через get_parser_family с нужной
 revision и без изменений исполни на RAW: Grok через execute_grok_parser и
 validate_grok_result, pipeline через execute_pipeline_parser и validate_pipeline_result.
