@@ -274,6 +274,26 @@ def test_legacy_family_without_examples_uses_compatibility_bundle():
     assert dag_runner.execute_bundle(registry, bundle, "alpha")["captures"] == {"value": "alpha"}
 
 
+def test_cisco_r040_scoped_message_captures_match_flat_execution(monkeypatch):
+    monkeypatch.setenv("RESEARCH_DB", "research/r020-corpus.db")
+    registry, issues = dag_adapter.build_dag_registry()
+    assert issues == []
+    mismatches = []
+    checked = 0
+
+    for bundle in registry.bundles.values():
+        family = storage.get_family(bundle.semantic_family, bundle.revision)["family"]
+        for raw in bundle.evidence:
+            checked += 1
+            expected = runtime.execute_family(family, raw)
+            actual = dag_runner.execute_bundle(registry, bundle, raw)
+            if expected["captures"] != actual["captures"] or expected["ok"] != actual["ok"]:
+                mismatches.append(bundle.bundle_id)
+
+    assert checked == 34
+    assert mismatches == []
+
+
 def test_unknown_and_cyclic_dependencies_are_rejected():
     registry = DAGRegistry()
     with pytest.raises(ValueError, match="unknown_grok_dependency"):
