@@ -96,7 +96,9 @@ Registry: `research/r043-axelnac-clean-2-retry.db`. Pre-fix Registry не исп
 
 Повтор использует `nas_radius_login_result_syslog@3` для всех строк. В TLS-строке получен отдельный `transport="TLS tunnel"`. Flat/DAG сверка фактических captures на копии Registry: **4/4, mismatches=0**, adapter issues отсутствуют.
 
-Полный Cisco acceptance run выполняется на `research/r043-cisco-clean-1-fixed.db` с пустого Registry; его initial summary/progress и повтор будут сохранены отдельно.
+Первый post-fix Cisco run на `research/r043-cisco-clean-1-fixed.db` остановился на строке 104 с `OpenAIConnectionError` во время model call. До сбоя было 4 исследования, 2 Families / 4 revisions; первые 103 строки дали `flat/DAG mismatch=0`. Это внешний сбой соединения, а не доказанный parser/tool дефект: prompt/tools не менялись. Failed Registry и `research_failed` feedback сохранены и не выдаются за acceptance.
+
+Для полного Cisco acceptance с непрерывными метриками запущен новый clean run `research/r043-cisco-clean-2.db` с пустого Registry. Его initial summary/progress и повтор будут сохранены отдельно.
 
 ## 6. Контрольный replay R042
 
