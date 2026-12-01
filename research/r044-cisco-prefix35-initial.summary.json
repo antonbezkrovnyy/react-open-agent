@@ -1,0 +1,72 @@
+{
+  "file": "data\\artifact_cisco_firewall.log",
+  "target": "research",
+  "dispatch": "dag",
+  "database": "research\\r044-cisco-prefix35.db",
+  "total_lines": 35,
+  "source_start_line": 1,
+  "source_end_line": 35,
+  "covered_without_model": 31,
+  "researched_with_model": 4,
+  "covered_this_run": 31,
+  "researched_this_run": 4,
+  "metrics_scope": "current_run",
+  "uncovered_lines": [],
+  "families": 2,
+  "parser_revisions": 4,
+  "grok_patterns": 23,
+  "research_results": 4,
+  "observation_metrics": [
+    {
+      "line": 1,
+      "research_id": 1,
+      "metrics": {
+        "model_calls": 17,
+        "input_tokens": 764286,
+        "output_tokens": 40915,
+        "total_tokens": 805201
+      }
+    },
+    {
+      "line": 21,
+      "research_id": 2,
+      "metrics": {
+        "model_calls": 11,
+        "input_tokens": 493221,
+        "output_tokens": 28829,
+        "total_tokens": 522050
+      }
+    },
+    {
+      "line": 25,
+      "research_id": 3,
+      "metrics": {
+        "model_calls": 15,
+        "input_tokens": 872163,
+        "output_tokens": 46711,
+        "total_tokens": 918874
+      }
+    },
+    {
+      "line": 31,
+      "research_id": 4,
+      "metrics": {
+        "model_calls": 14,
+        "input_tokens": 703303,
+        "output_tokens": 34719,
+        "total_tokens": 738022
+      }
+    }
+  ],
+  "grok_registry_issues": [],
+  "feedback": 4,
+  "open_feedback": 0,
+  "blocking_feedback": 0,
+  "model_calls": 57,
+  "input_tokens": 2832973,
+  "output_tokens": 151174,
+  "total_tokens": 2984147,
+  "token_usage_status": "available",
+  "duration_seconds": 764.387,
+  "completed_at": "2026-12-01T07:11:03.127153+00:00"
+}
