@@ -1,0 +1,320 @@
+{
+  "group_id": "3da552704c054509",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "envelope:envelope",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS WNWN-W/W : %ASA-5-106100: W W W W W/IPV4(N) -> W/IPV4(N) W N W W [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 31,
+      "raw": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]"
+    },
+    {
+      "line": 32,
+      "raw": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/62.43.223.228(43637) -> outside/164.69.85.20(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]"
+    },
+    {
+      "line": 33,
+      "raw": "<133>Mar 13 2023 18:14:39 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/142.157.33.100(58064) -> outside/133.38.79.168(460) hit-cnt 1 first hit [0x373e5141, 0x00000000]"
+    },
+    {
+      "line": 34,
+      "raw": "<133>Mar 13 2023 18:14:39 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/158.104.211.126(58064) -> outside/226.243.129.166(460) hit-cnt 1 first hit [0x373e5141, 0x00000000]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+    "bundle_id": "asa_acl_hit_106100@1",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "envelope:envelope",
+      "revision_id": "de1b83d1d1eed8ead0cc016956b9547f7ae40f2560b4ec465e0db71476906639"
+    },
+    "input_path": "$raw",
+    "input_value": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+    "parent_captures": {},
+    "attempts": [
+      {
+        "bundle_id": "asa_acl_hit_106100@1",
+        "node_id": "envelope:envelope",
+        "revision_id": "de1b83d1d1eed8ead0cc016956b9547f7ae40f2560b4ec465e0db71476906639",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {},
+        "matched": "",
+        "residual": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      },
+      {
+        "bundle_id": "asa_traffic_denied_by_acl@1",
+        "node_id": "envelope:envelope",
+        "revision_id": "8e816c30814647317d92bd28632add4dff4b97b46d532f037e85c8cfe2a93f24",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {},
+        "matched": "",
+        "residual": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      },
+      {
+        "bundle_id": "cisco_asa_106023_deny@1",
+        "node_id": "envelope:envelope",
+        "revision_id": "822792990e0e20b34d3b59e40a8387675cf255a802323ed16fa24b404390d6fc",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {},
+        "matched": "",
+        "residual": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      },
+      {
+        "bundle_id": "cisco_asa_acl_106023_deny@1",
+        "node_id": "envelope:envelope",
+        "revision_id": "696d0ee900985ec240dff80b1ed85cb9ed65a3fb85af1853fe254c4c083dc35a",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {},
+        "matched": "",
+        "residual": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      },
+      {
+        "bundle_id": "cisco_fw_acl_deny_by_access_group@1",
+        "node_id": "envelope:syslog_envelope",
+        "revision_id": "6a8411941d4e4c0508a628296b0c0e8552b709ab14091965872f2949093b78b9",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {},
+        "matched": "",
+        "residual": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      },
+      {
+        "bundle_id": "pix_asa_acl_deny_106023@1",
+        "node_id": "envelope:envelope",
+        "revision_id": "de1b83d1d1eed8ead0cc016956b9547f7ae40f2560b4ec465e0db71476906639",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {},
+        "matched": "",
+        "residual": "<133>Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -> outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      }
+    ],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    31,
+    32,
+    33,
+    34
+  ],
+  "attempt": 2,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 40,
+    "input_tokens": 2140090,
+    "output_tokens": 86992,
+    "total_tokens": 2227082
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\3da552704c054509.db",
+  "progress": "research\\r045-cisco-p2.jobs\\3da552704c054509.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\3da552704c054509.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\3da552704c054509.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\3da552704c054509.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\3da552704c054509.log",
+  "heartbeat_at": "2026-12-01T11:24:04.921870+00:00",
+  "_metrics_attempts": [
+    1,
+    2
+  ],
+  "merge": {
+    "grok": {
+      "saved": [
+        "TIME__93fd582f",
+        "ASATIMESTAMP__d1327d2b",
+        "HOSTNAME__457dc20c",
+        "LOGPAYLOAD",
+        "NOTSPACE"
+      ],
+      "reused": [
+        "ACL",
+        "ACLNAME",
+        "ACL_NAME",
+        "ACTION",
+        "ACTIONWORD",
+        "ASABODY",
+        "ASAPAYLOAD",
+        "MONTH",
+        "MONTHDAY",
+        "TIMEOFDAY",
+        "YEAR",
+        "ASATIMESTAMP",
+        "INT",
+        "HEXCODE",
+        "ASA_ACL_FLAG_BLOCK",
+        "ASA_HEXVAL",
+        "ASA_ACL_VERDICT_TAIL",
+        "ASA_ACTION__e6ecf94a",
+        "ASA_ACTION",
+        "ASA_ACTION__7eb32a22",
+        "ASA_BODY",
+        "IFACE__e704b2eb",
+        "IPV4__d53fb50a",
+        "ASA_DST_IFACE_IPV4",
+        "ASA_HITCOUNT",
+        "ASA_IFACE",
+        "ASA_IFACE__3e566c75",
+        "DEC0TO255",
+        "ASA_IPV4",
+        "ASA_LEVEL",
+        "NONNEGINT",
+        "ASA_MESSAGE_ID",
+        "ASA_MSG_CODE",
+        "SEVERITY",
+        "ASA_MSGID",
+        "ASA_PRI",
+        "ASA_PROTO",
+        "ASA_PROTOCOL",
+        "ASA_SRC_IFACE_IPV4",
+        "ASA_SYSLOG_TIMESTAMP",
+        "CLOCK",
+        "DAYNUM",
+        "YEAR__1ada16e2",
+        "ASA_TIMESTAMP",
+        "MONTH__4467a386",
+        "ASA_TIMESTAMP__4bc15955",
+        "ASA_TIMESTAMP__6cebee39",
+        "BODY",
+        "CISCO_MONTHDAY",
+        "CISCO_TIMESTAMP",
+        "CLOCK_TIME",
+        "GREEDYDATA",
+        "GREEDYDATA__77911761",
+        "HEXCODES",
+        "HOSTNAME",
+        "HOSTNAME__a32affd1",
+        "IFACE",
+        "IFACE__ad363f43",
+        "IFACE__fd0a6e50",
+        "IFACE__ff1b18bf",
+        "INAME",
+        "IPV4__e18014ad",
+        "IPV4__0ecdd84e",
+        "IPV4__42c8bed1",
+        "IPV4__bb3d8d67",
+        "OCTET",
+        "IPV4",
+        "MSG_ID",
+        "NETPROTO",
+        "PIXACLACTION",
+        "PIXACLDENYMSGID",
+        "PIXDATE",
+        "PIXHOST",
+        "PIXVENDOR",
+        "PLATFORM",
+        "PORT__6ff38b3f",
+        "ASA_PORT",
+        "PORT",
+        "PORT__c2c06a0b",
+        "PRI",
+        "PROTO",
+        "PROTOCOL",
+        "PROTO__ed0b1b62",
+        "SYSLOGBODY",
+        "SYSLOGPRI",
+        "SYSLOGTIMESTAMP_WITH_YEAR",
+        "SYSLOG_HOST",
+        "SYSLOG_PRI",
+        "SYSLOG_PRI__f41afb09",
+        "SYSLPRI",
+        "TAGAPP"
+      ],
+      "renamed": {
+        "ASA_ACTION": "ASA_ACTION__e6ecf94a",
+        "IPV4": "IPV4__e18014ad",
+        "PORT": "PORT__6ff38b3f"
+      }
+    },
+    "revisions": [
+      {
+        "family_id": "asa_acl_hit_106100",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "asa_acl_hit_106100",
+        "worker_revision": 2,
+        "revision": 2,
+        "status": "saved"
+      },
+      {
+        "family_id": "asa_traffic_denied_by_acl",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_106023_deny",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_acl_106023_deny",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_fw_acl_deny_by_access_group",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "pix_asa_acl_deny_106023",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      }
+    ],
+    "feedback": 0
+  }
+}

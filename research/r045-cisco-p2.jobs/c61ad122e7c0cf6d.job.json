@@ -1,0 +1,103 @@
+{
+  "group_id": "c61ad122e7c0cf6d",
+  "key": {
+    "family": "asa_traffic_denied_by_acl",
+    "failed_node": "asa_traffic_denied_by_acl/deny_access_group",
+    "input_path": "body",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "W W W W:IPV4 W W-N:IPV4 (W N, W N) W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 142,
+      "raw": "<164>Aug 20 2022 01:23:55: %ASA-4-106023: Deny icmp src outside:180.192.185.175 dst dmz-1:252.48.8.127 (type 8, code 0) by access-group \"outside_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 143,
+      "raw": "<164>Aug 20 2022 01:23:55: %ASA-4-106023: Deny icmp src outside:67.11.245.188 dst dmz-1:37.245.48.39 (type 8, code 0) by access-group \"outside_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 549,
+      "raw": "<164>Mar 03 2023 05:09:10: %ASA-4-106023: Deny icmp src outside:138.51.131.39 dst dmz-1:87.187.14.178 (type 3, code 13) by access-group \"outside_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 550,
+      "raw": "<164>Mar 03 2023 05:09:10: %ASA-4-106023: Deny icmp src outside:142.50.26.177 dst dmz-1:137.158.115.100 (type 3, code 13) by access-group \"outside_access_in\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<164>Aug 20 2022 01:23:55: %ASA-4-106023: Deny icmp src outside:180.192.185.175 dst dmz-1:252.48.8.127 (type 8, code 0) by access-group \"outside_access_in\" [0x0, 0x0]",
+    "bundle_id": "asa_traffic_denied_by_acl@1",
+    "depth": 1,
+    "parent": {
+      "node_id": "envelope:envelope",
+      "revision_id": "8e816c30814647317d92bd28632add4dff4b97b46d532f037e85c8cfe2a93f24"
+    },
+    "failed_node": {
+      "node_id": "asa_traffic_denied_by_acl/deny_access_group",
+      "revision_id": "020c72a3ab2e70b20c0ea67c036ac3e2bbf611049c34a5c70aeb640637217913"
+    },
+    "input_path": "body",
+    "input_value": "Deny icmp src outside:180.192.185.175 dst dmz-1:252.48.8.127 (type 8, code 0) by access-group \"outside_access_in\" [0x0, 0x0]",
+    "parent_captures": {
+      "pri": "164",
+      "timestamp": "Aug 20 2022 01:23:55",
+      "app": "ASA",
+      "severity": "4",
+      "msg_id": "106023",
+      "body": "Deny icmp src outside:180.192.185.175 dst dmz-1:252.48.8.127 (type 8, code 0) by access-group \"outside_access_in\" [0x0, 0x0]"
+    },
+    "attempts": [
+      {
+        "bundle_id": "asa_traffic_denied_by_acl@1",
+        "node_id": "asa_traffic_denied_by_acl/deny_access_group",
+        "revision_id": "020c72a3ab2e70b20c0ea67c036ac3e2bbf611049c34a5c70aeb640637217913",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {
+          "pri": "164",
+          "timestamp": "Aug 20 2022 01:23:55",
+          "app": "ASA",
+          "severity": "4",
+          "msg_id": "106023",
+          "body": "Deny icmp src outside:180.192.185.175 dst dmz-1:252.48.8.127 (type 8, code 0) by access-group \"outside_access_in\" [0x0, 0x0]"
+        },
+        "matched": "",
+        "residual": "Deny icmp src outside:180.192.185.175 dst dmz-1:252.48.8.127 (type 8, code 0) by access-group \"outside_access_in\" [0x0, 0x0]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      }
+    ],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    142,
+    143,
+    549,
+    550
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\c61ad122e7c0cf6d.db",
+  "progress": "research\\r045-cisco-p2.jobs\\c61ad122e7c0cf6d.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\c61ad122e7c0cf6d.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\c61ad122e7c0cf6d.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\c61ad122e7c0cf6d.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\c61ad122e7c0cf6d.log"
+}

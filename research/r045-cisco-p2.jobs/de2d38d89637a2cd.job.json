@@ -1,0 +1,103 @@
+{
+  "group_id": "de2d38d89637a2cd",
+  "key": {
+    "family": "asa_traffic_denied_by_acl",
+    "failed_node": "asa_traffic_denied_by_acl/deny_access_group",
+    "input_path": "body",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "W W W W#N-W:IPV4/N W W:IPV4/N W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 21,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 22,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:189.189.140.254/55896 dst outside:14.93.99.183/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 23,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:2.23.119.60/55896 dst outside:155.101.53.98/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 24,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:46.128.33.16/55896 dst outside:106.72.121.32/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]",
+    "bundle_id": "asa_traffic_denied_by_acl@1",
+    "depth": 1,
+    "parent": {
+      "node_id": "envelope:envelope",
+      "revision_id": "8e816c30814647317d92bd28632add4dff4b97b46d532f037e85c8cfe2a93f24"
+    },
+    "failed_node": {
+      "node_id": "asa_traffic_denied_by_acl/deny_access_group",
+      "revision_id": "020c72a3ab2e70b20c0ea67c036ac3e2bbf611049c34a5c70aeb640637217913"
+    },
+    "input_path": "body",
+    "input_value": "Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]",
+    "parent_captures": {
+      "pri": "132",
+      "timestamp": "Feb 12 2023 13:21:55",
+      "app": "ASA",
+      "severity": "4",
+      "msg_id": "106023",
+      "body": "Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    "attempts": [
+      {
+        "bundle_id": "asa_traffic_denied_by_acl@1",
+        "node_id": "asa_traffic_denied_by_acl/deny_access_group",
+        "revision_id": "020c72a3ab2e70b20c0ea67c036ac3e2bbf611049c34a5c70aeb640637217913",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {
+          "pri": "132",
+          "timestamp": "Feb 12 2023 13:21:55",
+          "app": "ASA",
+          "severity": "4",
+          "msg_id": "106023",
+          "body": "Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+        },
+        "matched": "",
+        "residual": "Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      }
+    ],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    21,
+    22,
+    23,
+    24
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\de2d38d89637a2cd.db",
+  "progress": "research\\r045-cisco-p2.jobs\\de2d38d89637a2cd.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\de2d38d89637a2cd.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\de2d38d89637a2cd.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\de2d38d89637a2cd.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\de2d38d89637a2cd.log"
+}

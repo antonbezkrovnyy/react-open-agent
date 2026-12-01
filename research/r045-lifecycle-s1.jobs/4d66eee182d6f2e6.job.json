@@ -1,0 +1,80 @@
+{
+  "group_id": "4d66eee182d6f2e6",
+  "key": {
+    "family": "drain:2",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "via_suffix"
+    ]
+  },
+  "lines": [
+    {
+      "line": 2,
+      "raw": "<34>alpha via TLS tunnel"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<34>alpha via TLS tunnel",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<34>alpha via TLS tunnel",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    2
+  ],
+  "attempt": 1,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 24,
+    "input_tokens": 747442,
+    "output_tokens": 29764,
+    "total_tokens": 777206
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.db",
+  "progress": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.progress.jsonl",
+  "job_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.job.json",
+  "status_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.status.json",
+  "candidate_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.candidate.json",
+  "log_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.log",
+  "pid": 7836,
+  "heartbeat_at": "2026-12-01T10:05:32.400982+00:00",
+  "error": "KeyError: 'EMBED_API_MODEL'",
+  "merge": {
+    "grok": {
+      "saved": [
+        "SUBJECT_TOKEN",
+        "SYSLOG_PRI",
+        "TRANSPORT_WORD",
+        "TRANSPORT_PHRASE"
+      ],
+      "reused": [
+        "LINE_BODY"
+      ],
+      "renamed": {}
+    },
+    "revisions": [
+      {
+        "family_id": "syslog_pri_via_transport_notice",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "saved"
+      }
+    ],
+    "feedback": 1
+  },
+  "_candidate_metrics_added": false
+}

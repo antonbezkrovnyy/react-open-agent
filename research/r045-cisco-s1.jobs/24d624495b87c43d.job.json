@@ -1,0 +1,89 @@
+{
+  "group_id": "24d624495b87c43d",
+  "key": {
+    "family": "cisco_pix_asa_acl_deny_106023_icmp",
+    "failed_node": "cisco_pix_asa_acl_deny_106023_icmp/pix_acl_deny_icmp",
+    "input_path": "payload",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "%ASA-6-106100: W W W W W/IPV4(N) -> W/IPV4(N) W N N-W W [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 1631,
+      "raw": "<174>Mar 13 2023 18:14:07 10.18.255.1 : %ASA-6-106100: access-list inside denied tcp inside/123.73.110.229(57898) -> outside/9.203.37.80(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]"
+    },
+    {
+      "line": 1632,
+      "raw": "<174>Mar 13 2023 18:14:07 10.18.255.1 : %ASA-6-106100: access-list inside denied tcp inside/236.78.82.183(57898) -> outside/120.62.31.17(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<174>Mar 13 2023 18:14:07 10.18.255.1 : %ASA-6-106100: access-list inside denied tcp inside/123.73.110.229(57898) -> outside/9.203.37.80(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]",
+    "bundle_id": "cisco_pix_asa_acl_deny_106023_icmp@1",
+    "depth": 2,
+    "parent": {
+      "node_id": "cisco_pix_asa_acl_deny_106023_icmp",
+      "revision_id": "88243fa2c28c12f7f664e3550d17315e5ada477ed14fce9de0eec5720a750821"
+    },
+    "failed_node": {
+      "node_id": "cisco_pix_asa_acl_deny_106023_icmp/pix_acl_deny_icmp",
+      "revision_id": "a1d8ff118e5ca3d8670edfb67967d8e381fa8362a6471969eb0eefa4514bf33f"
+    },
+    "input_path": "payload",
+    "input_value": "%ASA-6-106100: access-list inside denied tcp inside/123.73.110.229(57898) -> outside/9.203.37.80(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]",
+    "parent_captures": {
+      "pri": "174",
+      "timestamp": "Mar 13 2023 18:14:07",
+      "host": "10.18.255.1",
+      "payload": "%ASA-6-106100: access-list inside denied tcp inside/123.73.110.229(57898) -> outside/9.203.37.80(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]"
+    },
+    "attempts": [
+      {
+        "bundle_id": "cisco_pix_asa_acl_deny_106023_icmp@1",
+        "node_id": "cisco_pix_asa_acl_deny_106023_icmp/pix_acl_deny_icmp",
+        "revision_id": "a1d8ff118e5ca3d8670edfb67967d8e381fa8362a6471969eb0eefa4514bf33f",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {
+          "pri": "174",
+          "timestamp": "Mar 13 2023 18:14:07",
+          "host": "10.18.255.1",
+          "payload": "%ASA-6-106100: access-list inside denied tcp inside/123.73.110.229(57898) -> outside/9.203.37.80(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]"
+        },
+        "matched": "",
+        "residual": "%ASA-6-106100: access-list inside denied tcp inside/123.73.110.229(57898) -> outside/9.203.37.80(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      }
+    ],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    1631,
+    1632
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\24d624495b87c43d.db",
+  "progress": "research\\r045-cisco-s1.jobs\\24d624495b87c43d.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\24d624495b87c43d.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\24d624495b87c43d.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\24d624495b87c43d.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\24d624495b87c43d.log"
+}

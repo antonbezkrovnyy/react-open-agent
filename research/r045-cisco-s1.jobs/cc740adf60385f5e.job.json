@@ -1,0 +1,70 @@
+{
+  "group_id": "cc740adf60385f5e",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS WNWN-N W: W: W, W: IPV4, W: ::, W: IPV4, W: N, W: N, W: HEX, W: WNWN, W: WN_W, W: W W W (NWNWN-NWN-NWN-WNWNWNWN), W: W W W W, W: W, W: W, W: W, W: W W, W W: W, W: N, W: N, W: N, W: N, W: W W, W: W, W: W, W: W, W: W, W: W W"
+  },
+  "lines": [
+    {
+      "line": 1760,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 139.49.191.241, OriginalClientIP: ::, DstIP: 159.134.77.244, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: oscorp Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    },
+    {
+      "line": 1761,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 217.47.166.139, OriginalClientIP: ::, DstIP: 52.58.196.26, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: oscorp Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    },
+    {
+      "line": 1762,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 73.242.64.180, OriginalClientIP: ::, DstIP: 59.10.148.233, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: acme Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    },
+    {
+      "line": 1763,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 89.192.127.144, OriginalClientIP: ::, DstIP: 168.102.97.82, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: umbrella Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 139.49.191.241, OriginalClientIP: ::, DstIP: 159.134.77.244, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: oscorp Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 139.49.191.241, OriginalClientIP: ::, DstIP: 159.134.77.244, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: oscorp Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    1760,
+    1761,
+    1762,
+    1763
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\cc740adf60385f5e.db",
+  "progress": "research\\r045-cisco-s1.jobs\\cc740adf60385f5e.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\cc740adf60385f5e.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\cc740adf60385f5e.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\cc740adf60385f5e.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\cc740adf60385f5e.log"
+}

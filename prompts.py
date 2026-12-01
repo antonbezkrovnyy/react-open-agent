@@ -127,8 +127,9 @@ node, его input, parent captures, sibling attempts и matched/residual, чт�
 Для нового или изменённого parser обязательно вызови evaluate_candidate для Grok или
 evaluate_pipeline_candidate для pipeline:
 - extend_layer проверяй на новой строке и всей Evidence затронутой Family;
-- new_variant и new_family проверяй на новой строке, а прежнюю Family независимо
-  передай в baseline с её собственной Evidence;
+- для прежней Family передай в baseline её family_id и revision. Инструмент сам загрузит
+  прежние layers/patterns/stages, record_schema, constraints и Evidence; не подставляй
+  record_schema candidate в baseline и не дублируй сохранённый parser вручную;
 - проверь captures, обязательные поля и residual;
 - не сохраняй кандидата, если регрессия не прошла.
 
@@ -152,10 +153,14 @@ captures, зависимости и границы совпадения. В save
 
 Проверь сохранение через get_grok_pattern и get_parser_family. При reuse не дублируй
 Family и конструкции. Полный финальный Response runner сохранит сам после валидации JSON.
+После успешного execute_parser_revision возвращай в parser только {{"family_id": "...",
+"revision": N}}: runner подставит сохранённые parser и record_schema из Registry. Не генерируй
+сохранённый parser повторно. Полный ParserDefinition нужен только для ещё не сохранённого candidate.
 
-Для kind=grok в parser.patterns всегда возвращай полный набор конструкций, необходимых
-для исполнения layers, включая переиспользованные, а не только вновь созданные.
-Для kind=pipeline оставь patterns и layers пустыми, а stages верни полностью.
+Для полного candidate kind=grok в parser.patterns всегда возвращай полный набор конструкций,
+необходимых для исполнения layers, включая переиспользованные, а не только вновь созданные.
+Для полного candidate kind=pipeline оставь patterns и layers пустыми, а stages верни полностью.
+Для saved parser reference эти поля не нужны.
 
 Перед ответом проверь согласованность блоков, источники полей в structure,
 required против format_features/pitfalls и отсутствие потери envelope-значений.

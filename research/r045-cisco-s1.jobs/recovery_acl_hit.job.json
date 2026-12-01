@@ -1,0 +1,94 @@
+{
+  "group_id": "recovery_acl_hit",
+  "key": {
+    "family": "cisco_asa_acl_hit_106100",
+    "reason": "resolve_overlap_and_cover_5_20"
+  },
+  "lines": [
+    {
+      "line": 5,
+      "raw": "<132>Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/1.10.231.61(46594) -> entportal-qa-vip/99.19.59.214(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 6,
+      "raw": "<132>Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/142.125.142.132(46594) -> entportal-qa-vip/157.234.146.212(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 7,
+      "raw": "<132>Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/23.105.236.44(46594) -> entportal-qa-vip/40.6.225.227(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 8,
+      "raw": "<132>Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/230.236.81.203(46594) -> entportal-qa-vip/38.35.225.129(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 9,
+      "raw": "<132>Feb 12 2023 13:21:10 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/103.87.209.116(56693) -> portal-vip/213.172.45.200(5774) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 10,
+      "raw": "<132>Feb 12 2023 13:21:10 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/15.60.84.221(56693) -> portal-vip/75.219.98.71(5774) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 11,
+      "raw": "<132>Feb 12 2023 13:21:10 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/3.107.64.235(56693) -> portal-vip/86.22.169.16(5774) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 12,
+      "raw": "<132>Feb 12 2023 13:21:10 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/71.38.109.212(56693) -> portal-vip/185.216.80.42(5774) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 13,
+      "raw": "<132>Feb 12 2023 13:21:16 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/150.185.153.79(43803) -> entportal-qa-vip/68.207.46.65(23) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 14,
+      "raw": "<132>Feb 12 2023 13:21:16 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/157.239.33.38(43803) -> entportal-qa-vip/101.2.68.87(23) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 15,
+      "raw": "<132>Feb 12 2023 13:21:16 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/165.199.230.220(43803) -> entportal-qa-vip/244.115.24.190(23) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 16,
+      "raw": "<132>Feb 12 2023 13:21:16 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/78.72.254.137(43803) -> entportal-qa-vip/254.110.129.80(23) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 17,
+      "raw": "<132>Feb 12 2023 13:21:47 10.121.224.132 : %ASA-4-106100: access-list acl-global denied tcp inside/194.132.15.94(32158) -> outside/81.48.153.176(443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 18,
+      "raw": "<132>Feb 12 2023 13:21:47 10.121.224.132 : %ASA-4-106100: access-list acl-global denied tcp inside/37.146.208.234(32158) -> outside/48.230.236.66(443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 19,
+      "raw": "<132>Feb 12 2023 13:21:47 10.121.224.132 : %ASA-4-106100: access-list acl-global denied tcp inside/67.186.169.156(32158) -> outside/69.173.51.136(443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    },
+    {
+      "line": 20,
+      "raw": "<132>Feb 12 2023 13:21:47 10.121.224.132 : %ASA-4-106100: access-list acl-global denied tcp inside/92.3.49.16(32158) -> outside/9.52.217.156(443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]"
+    }
+  ],
+  "representative_lines": [
+    5,
+    20
+  ],
+  "status": "pending",
+  "refresh_registry": true,
+  "attempt": 0,
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\recovery_acl_hit.db",
+  "progress": "research\\r045-cisco-s1.jobs\\recovery_acl_hit.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\recovery_acl_hit.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\recovery_acl_hit.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\recovery_acl_hit.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\recovery_acl_hit.log"
+}

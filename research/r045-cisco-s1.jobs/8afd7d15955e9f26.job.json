@@ -1,0 +1,218 @@
+{
+  "group_id": "8afd7d15955e9f26",
+  "key": {
+    "family": "cisco_pix_asa_106023_acl_deny",
+    "failed_node": "cisco_pix_asa_106023_acl_deny/acl_deny_body",
+    "input_path": "message",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "W W W W:IPV4 W W:IPV4 (W N, W N) W W Q"
+  },
+  "lines": [
+    {
+      "line": 867,
+      "raw": "<172>Apr 02 2023 13:06:22 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 868,
+      "raw": "<172>Apr 02 2023 13:06:22 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:29.91.11.228 dst signal:211.59.38.196 (type 8, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1021,
+      "raw": "<172>Feb 06 2023 13:33:01 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:16.200.121.237 dst inside:212.95.58.70 (type 11, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1022,
+      "raw": "<172>Feb 06 2023 13:33:01 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:70.8.189.65 dst inside:217.172.156.67 (type 11, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1177,
+      "raw": "<172>Feb 12 2023 14:07:02 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:108.223.199.97 dst inside:66.54.39.15 (type 11, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1178,
+      "raw": "<172>Feb 12 2023 14:07:02 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:150.97.212.10 dst inside:120.36.48.73 (type 11, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1237,
+      "raw": "<172>Feb 14 2023 18:57:03 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:186.192.187.4 dst inside:99.87.201.129 (type 11, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1238,
+      "raw": "<172>Feb 14 2023 18:57:03 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:189.47.42.98 dst inside:216.145.44.108 (type 11, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1368,
+      "raw": "<172>Feb 26 2023 13:02:53 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:127.79.92.230 dst inside:242.87.137.84 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1602,
+      "raw": "<172>Mar 30 2023 12:02:20 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:125.60.35.80 dst inside:197.32.194.233 (type 11, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1603,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:148.4.207.104 dst inside:157.78.113.152 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1604,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:154.103.154.154 dst inside:167.81.108.235 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1605,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:16.12.60.176 dst inside:109.31.5.217 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1606,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:16.141.224.120 dst inside:148.9.34.67 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1607,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:175.96.185.47 dst inside:92.39.207.15 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1608,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:235.202.19.101 dst inside:86.48.71.254 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1609,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:236.247.216.204 dst inside:128.6.145.233 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1610,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:237.111.140.117 dst inside:105.21.254.160 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1611,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:37.214.68.30 dst inside:251.207.8.16 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1612,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:8.100.155.85 dst inside:221.169.96.199 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1613,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:8.54.67.97 dst inside:79.229.230.244 (type 0, code 0) by access-group \"outside\""
+    },
+    {
+      "line": 1614,
+      "raw": "<172>Mar 30 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:95.234.194.192 dst inside:36.38.39.48 (type 0, code 0) by access-group \"outside\""
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<172>Apr 02 2023 13:06:22 10.52.255.1 : %PIX-4-106023: Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\"",
+    "bundle_id": "cisco_pix_asa_106023_acl_deny@1",
+    "depth": 2,
+    "parent": {
+      "node_id": "cisco_pix_asa_106023_acl_deny/pix_header",
+      "revision_id": "64672e4b3be86542d1f1e4cb2bc09cc77c73c1c61fd0543999790b1a48226e7f"
+    },
+    "failed_node": {
+      "node_id": "cisco_pix_asa_106023_acl_deny/acl_deny_body",
+      "revision_id": "556bc626082b088c433a09a3700fc24fe112992059ba0a3576bcbb960dab3dbf"
+    },
+    "input_path": "message",
+    "input_value": "Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\"",
+    "parent_captures": {
+      "pri": "172",
+      "timestamp": "Apr 02 2023 13:06:22",
+      "host": "10.52.255.1",
+      "payload": "%PIX-4-106023: Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\"",
+      "severity": "4",
+      "msg_id": "106023",
+      "message": "Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\""
+    },
+    "attempts": [
+      {
+        "bundle_id": "cisco_pix_asa_106023_acl_deny@1",
+        "node_id": "cisco_pix_asa_106023_acl_deny/acl_deny_body",
+        "revision_id": "556bc626082b088c433a09a3700fc24fe112992059ba0a3576bcbb960dab3dbf",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {
+          "pri": "172",
+          "timestamp": "Apr 02 2023 13:06:22",
+          "host": "10.52.255.1",
+          "payload": "%PIX-4-106023: Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\"",
+          "severity": "4",
+          "msg_id": "106023",
+          "message": "Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\""
+        },
+        "matched": "",
+        "residual": "Deny icmp src outside:101.77.108.9 dst signal:209.244.189.148 (type 8, code 0) by access-group \"outside\"",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      }
+    ],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    867,
+    1178,
+    1603,
+    1609,
+    1614
+  ],
+  "attempt": 1,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 19,
+    "input_tokens": 737788,
+    "output_tokens": 34498,
+    "total_tokens": 772286
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\8afd7d15955e9f26.db",
+  "progress": "research\\r045-cisco-s1.jobs\\8afd7d15955e9f26.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\8afd7d15955e9f26.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\8afd7d15955e9f26.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\8afd7d15955e9f26.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\8afd7d15955e9f26.log",
+  "heartbeat_at": "2026-12-01T10:50:25.634090+00:00",
+  "_metrics_attempts": [
+    1
+  ],
+  "merge": {
+    "grok": {
+      "saved": [
+        "ACTION_VERDICT_DENY",
+        "FACILITY_TOKEN",
+        "GREEDYDATA",
+        "ICMP_NUM",
+        "ICMP_TYPE_CODE_BLOCK",
+        "IFACE_NAME",
+        "IPV4__0ecdd84e",
+        "MSG_ID_6DIGIT",
+        "PROTOCOL_ICMP"
+      ],
+      "reused": [
+        "ASA_DAY",
+        "ASA_MONTH",
+        "ASA_TIME",
+        "ASA_YEAR",
+        "ASA_TIMESTAMP",
+        "ASA_SEVERITY",
+        "ASA_PRI"
+      ],
+      "renamed": {
+        "IPV4": "IPV4__0ecdd84e"
+      }
+    },
+    "revisions": [
+      {
+        "family_id": "cisco_pix_asa_acl_deny_106023_icmp",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "saved"
+      }
+    ],
+    "feedback": 0
+  }
+}

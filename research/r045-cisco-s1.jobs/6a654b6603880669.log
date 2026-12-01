@@ -1,0 +1,127 @@
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: list_parser_families
+Tool: search_grok_patterns
+Tool: probe_format
+Tool: probe_format
+Tool: try_parse
+Tool: try_parse
+Tool: execute_grok_parser
+Tool: execute_grok_parser
+Tool: execute_grok_parser
+Tool: validate_grok_result
+Tool: execute_grok_parser
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: evaluate_candidate
+Tool: save_parser_family
+Tool: save_parser_family
+Tool: save_parser_family
+Tool: get_parser_family
+Tool: execute_parser_revision
+Research result saved: id=1
+Trace saved: id=a16256bc561141c68d7f71fa36d87f59 path=research\r045-cisco-s1.jobs\6a654b6603880669.traces.jsonl
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: execute_parser_revision
+Tool: execute_parser_revision
+Tool: execute_parser_revision
+Tool: diagnose_parser
+Tool: get_parser_family
+Tool: get_parser_family
+Tool: get_parser_family
+Tool: get_grok_pattern
+Tool: get_grok_pattern
+Tool: execute_grok_parser
+Tool: validate_grok_result
+Tool: evaluate_candidate
+Tool: save_parser_family
+Tool: execute_parser_revision
+Tool: get_parser_family
+Tool: list_open_feedback
+Research result saved: id=1
+Trace saved: id=698c44fb0ebf4b87b6a9fe99484d8111 path=research\r045-cisco-s1.jobs\6a654b6603880669.traces.jsonl
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: execute_parser_revision
+Tool: execute_parser_revision
+Tool: list_parser_families
+Tool: get_parser_family
+Tool: get_parser_family
+Tool: diagnose_parser
+Tool: get_grok_pattern
+Tool: probe_format
+Tool: execute_grok_parser
+Tool: validate_grok_result
+Tool: evaluate_candidate
+Tool: save_parser_family
+Tool: execute_parser_revision
+Tool: get_parser_family
+Research result saved: id=1
+Trace saved: id=498834555e06470e97c1ec1181ebf544 path=research\r045-cisco-s1.jobs\6a654b6603880669.traces.jsonl
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: execute_parser_revision
+Tool: execute_parser_revision
+Tool: list_open_feedback
+Tool: get_parser_family
+Tool: get_parser_neighborhood
+Tool: list_open_feedback
+Tool: report_feedback
+Research result saved: id=2
+Trace saved: id=69be8c5a0a8d4b4d8eb0b9e60c212b7b path=research\r045-cisco-s1.jobs\6a654b6603880669.traces.jsonl
+Traceback (most recent call last):
+  File "C:\Users\aa.bezkrovnyy\Downloads\test_agent\group_worker.py", line 159, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\aa.bezkrovnyy\Downloads\test_agent\group_worker.py", line 137, in main
+    raise RuntimeError(f"worker acceptance failed: uncovered={uncovered}, ambiguous={ambiguous}")
+RuntimeError: worker acceptance failed: uncovered=[1756, 1757], ambiguous=[]
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: list_parser_families
+Tool: execute_parser_revision
+Tool: execute_parser_revision
+Tool: execute_parser_revision
+Tool: diagnose_parser
+Tool: get_parser_family
+Tool: probe_format
+Tool: execute_parser_revision
+Tool: execute_grok_parser
+Tool: validate_grok_result
+Tool: evaluate_candidate
+Tool: save_grok_pattern
+Tool: get_grok_pattern
+Tool: search_grok_patterns
+Tool: get_grok_pattern
+Tool: save_grok_pattern
+Tool: save_parser_family
+Tool: save_parser_family
+Tool: get_parser_family
+Tool: get_grok_pattern
+Tool: execute_parser_revision
+Research result saved: id=1
+Trace saved: id=6d3bc240c6be4dc397737b2d22eb00a8 path=research\r045-cisco-s1.jobs\6a654b6603880669.traces.jsonl

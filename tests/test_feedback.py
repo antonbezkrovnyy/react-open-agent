@@ -1,4 +1,6 @@
-from langchain_core.messages import AIMessage
+import json
+
+from langchain_core.messages import AIMessage, ToolMessage
 import pytest
 
 import agent as agent_module
@@ -267,3 +269,68 @@ def test_parser_runner_accepts_fenced_json_response(monkeypatch):
 
     assert actual == expected
     assert fake_agent.calls == 1
+
+
+def test_observation_trace_records_full_tool_arguments_results_and_duplicates(monkeypatch, tmp_path):
+    expected = parser_response()
+    calls = [{
+        "name": "execute_grok",
+        "args": {"pattern": "alpha", "input": "alpha"},
+        "id": "call-1",
+        "type": "tool_call",
+    }, {
+        "name": "execute_grok",
+        "args": {"pattern": "alpha", "input": "alpha"},
+        "id": "call-2",
+        "type": "tool_call",
+    }]
+
+    class ToolAgent:
+        def stream(self, *args, **kwargs):
+            yield {
+                "type": "updates",
+                "data": {"model": {"messages": [AIMessage(content="", tool_calls=calls)]}},
+            }
+            for call in calls:
+                yield {
+                    "type": "updates",
+                    "data": {"tools": {"messages": [ToolMessage(
+                        content='{"ok": false, "residual": "alpha"}',
+                        name="execute_grok",
+                        tool_call_id=call["id"],
+                    )]}},
+                }
+            final = AIMessage(content=expected.model_dump_json())
+            yield {"type": "updates", "data": {"model": {"messages": [final]}}}
+            yield {"type": "values", "data": {"messages": [final]}}
+
+    monkeypatch.setattr(agent_module, "check_response", lambda response, raw: None)
+    trace_metrics = {}
+
+    actual, research_id = agent_module.run_observation(
+        ToolAgent(),
+        "alpha",
+        show_response=False,
+        show_tools=False,
+        trace_context={"line": 13},
+        trace_metrics=trace_metrics,
+    )
+
+    assert actual == expected
+    assert research_id == 1
+    assert trace_metrics["tools"]["execute_grok"]["calls"] == 2
+    assert trace_metrics["tools"]["execute_grok"]["duplicate_calls"] == 1
+    assert trace_metrics["duplicate_tool_calls"] == 1
+    events = [
+        json.loads(line)
+        for line in tmp_path.joinpath("feedback.traces.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    tool_calls = [event for event in events if event["event"] == "tool_call"]
+    messages = [event for event in events if event["event"] == "message"]
+    assert tool_calls[0]["arguments"] == {"pattern": "alpha", "input": "alpha"}
+    assert tool_calls[1]["duplicate"] is True
+    assert any(event["source"] == "tools" and "residual" in event["content"] for event in messages)
+    assert events[0]["event"] == "trace_start"
+    assert events[0]["line"] == 13
+    assert events[-1]["event"] == "research_saved"
+    assert any(event["event"] == "response_accepted" for event in events)

@@ -1,0 +1,70 @@
+{
+  "group_id": "c8c46beec4549ee6",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS: %ASA-4-106023: W W W WN:IPV4/N W W:IPV4/N W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 359,
+      "raw": "<164>Feb 17 2023 18:21:21: %ASA-4-106023: Deny tcp src Inside_Vlan1:156.229.74.26/54128 dst Outside:176.23.164.58/80 by access-group \"Inside_Vlan1_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 360,
+      "raw": "<164>Feb 17 2023 18:21:21: %ASA-4-106023: Deny tcp src Inside_Vlan1:191.156.253.69/54128 dst Outside:222.32.215.104/80 by access-group \"Inside_Vlan1_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 361,
+      "raw": "<164>Feb 17 2023 18:21:21: %ASA-4-106023: Deny tcp src Inside_Vlan1:2.52.240.220/54128 dst Outside:126.204.41.228/80 by access-group \"Inside_Vlan1_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 362,
+      "raw": "<164>Feb 17 2023 18:21:21: %ASA-4-106023: Deny tcp src Inside_Vlan1:78.246.222.143/54128 dst Outside:30.39.223.175/80 by access-group \"Inside_Vlan1_access_in\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<164>Feb 17 2023 18:21:21: %ASA-4-106023: Deny tcp src Inside_Vlan1:156.229.74.26/54128 dst Outside:176.23.164.58/80 by access-group \"Inside_Vlan1_access_in\" [0x0, 0x0]",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<164>Feb 17 2023 18:21:21: %ASA-4-106023: Deny tcp src Inside_Vlan1:156.229.74.26/54128 dst Outside:176.23.164.58/80 by access-group \"Inside_Vlan1_access_in\" [0x0, 0x0]",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    359,
+    360,
+    361,
+    362
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\c8c46beec4549ee6.db",
+  "progress": "research\\r045-cisco-s1.jobs\\c8c46beec4549ee6.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\c8c46beec4549ee6.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\c8c46beec4549ee6.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\c8c46beec4549ee6.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\c8c46beec4549ee6.log"
+}

@@ -1,0 +1,56 @@
+{
+  "group_id": "ac3b9e2d55301249",
+  "key": {
+    "family": "drain:6",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": []
+  },
+  "lines": [
+    {
+      "line": 6,
+      "raw": "A:alpha-beta"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "A:alpha-beta",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "A:alpha-beta",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    6
+  ],
+  "attempt": 2,
+  "status": "researching",
+  "metrics": {
+    "model_calls": 15,
+    "input_tokens": 466398,
+    "output_tokens": 16037,
+    "total_tokens": 482435
+  },
+  "base_registry_hash": "cf9b6e6b21976dc4077ab561538e051e2e4f8be77603b98a81a69615e3db0fcb",
+  "feedback_after_id": 2,
+  "database": "research\\r045-lifecycle-p2.jobs\\ac3b9e2d55301249.db",
+  "progress": "research\\r045-lifecycle-p2.jobs\\ac3b9e2d55301249.progress.jsonl",
+  "job_path": "research\\r045-lifecycle-p2.jobs\\ac3b9e2d55301249.job.json",
+  "status_path": "research\\r045-lifecycle-p2.jobs\\ac3b9e2d55301249.status.json",
+  "candidate_path": "research\\r045-lifecycle-p2.jobs\\ac3b9e2d55301249.candidate.json",
+  "log_path": "research\\r045-lifecycle-p2.jobs\\ac3b9e2d55301249.log",
+  "pid": null,
+  "heartbeat_at": "2026-12-01T10:26:26.095217+00:00",
+  "_metrics_attempts": [
+    1
+  ]
+}

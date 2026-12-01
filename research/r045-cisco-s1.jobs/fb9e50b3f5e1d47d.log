@@ -1,0 +1,16 @@
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: list_parser_families
+Tool: search_grok_patterns
+Tool: probe_format
+Tool: probe_format
+Tool: try_parse
+Tool: execute_pipeline_parser
+Tool: validate_pipeline_result
+Tool: validate_pipeline_result
+Tool: evaluate_pipeline_candidate
+Tool: save_pipeline_family
+Tool: get_parser_family
+Tool: execute_parser_revision
+Research result saved: id=1
+Trace saved: id=835f92992e684481a5116d6d49e22178 path=research\r045-cisco-s1.jobs\fb9e50b3f5e1d47d.traces.jsonl

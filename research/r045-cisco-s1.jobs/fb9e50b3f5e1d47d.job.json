@@ -1,0 +1,88 @@
+{
+  "group_id": "fb9e50b3f5e1d47d",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "adapter_error",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS WNWN-N W: W: W, W: IPV4, W: ::, W: IPV4, W: N, W: N, W: HEX, W: WNWN, W: WN_W, W: W W W (NWNWN-NWN-NWN-WNWNWNWN), W: W W W W, W: W, W: W, W: W, W: W W, W W: W, W: N, W: N, W: N, W: N, W: W W, W: W, W: W, W: W, W: W, W: W W"
+  },
+  "lines": [
+    {
+      "line": 1760,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 139.49.191.241, OriginalClientIP: ::, DstIP: 159.134.77.244, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: oscorp Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    },
+    {
+      "line": 1761,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 217.47.166.139, OriginalClientIP: ::, DstIP: 52.58.196.26, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: oscorp Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    },
+    {
+      "line": 1762,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 73.242.64.180, OriginalClientIP: ::, DstIP: 59.10.148.233, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: acme Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    },
+    {
+      "line": 1763,
+      "raw": "<45>Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 89.192.127.144, OriginalClientIP: ::, DstIP: 168.102.97.82, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: umbrella Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown"
+    }
+  ],
+  "diagnosis": {
+    "status": "adapter_error",
+    "error": "dag_adapter_failed",
+    "details": [
+      {
+        "error": "bundle_evidence_failed",
+        "bundle_id": "cisco_asa_106100_acl_hit_count@1",
+        "raw": "<132>Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/1.10.231.61(46594) -> entportal-qa-vip/99.19.59.214(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]",
+        "parser_error": "bundle_validation_failed",
+        "issues": [
+          "missing_required_field:host"
+        ]
+      }
+    ]
+  },
+  "representative_lines": [
+    1760,
+    1761,
+    1762,
+    1763
+  ],
+  "attempt": 1,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 12,
+    "input_tokens": 403515,
+    "output_tokens": 21460,
+    "total_tokens": 424975
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\fb9e50b3f5e1d47d.db",
+  "progress": "research\\r045-cisco-s1.jobs\\fb9e50b3f5e1d47d.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\fb9e50b3f5e1d47d.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\fb9e50b3f5e1d47d.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\fb9e50b3f5e1d47d.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\fb9e50b3f5e1d47d.log",
+  "heartbeat_at": "2026-12-01T11:20:06.002700+00:00",
+  "_metrics_attempts": [
+    1
+  ],
+  "merge": {
+    "grok": {
+      "saved": [],
+      "reused": [],
+      "renamed": {}
+    },
+    "revisions": [
+      {
+        "family_id": "cisco_firepower_ipssi_access_control_connection",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "saved"
+      }
+    ],
+    "feedback": 1
+  }
+}

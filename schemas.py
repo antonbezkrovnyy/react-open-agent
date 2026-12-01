@@ -159,6 +159,13 @@ class ParserDefinition(SchemaModel):
         return self
 
 
+class ParserReference(SchemaModel):
+    """Сохранённая parser revision; runner подставляет её точное содержимое из Registry."""
+
+    family_id: str = Field(min_length=1)
+    revision: int = Field(ge=1)
+
+
 class Response(SchemaModel):
     """Полный результат исследования одной parser Family: смысл, контракт и исполняемый parser."""
 
@@ -168,7 +175,9 @@ class Response(SchemaModel):
     record_schema: list[RecordField] = Field(description="Минимально полный контракт выходных полей одной Family.")
     format_features: list[FormatFeature] = Field(description="Свойства формата и обязательные следствия для разбора.")
     pitfalls: list[Pitfall] = Field(description="Только неоднозначности формата, их механизм и разрешение.")
-    parser: ParserDefinition = Field(description="Исполненный Grok-парсер или детерминированный pipeline на исходной строке.")
+    parser: ParserDefinition | ParserReference = Field(
+        description="Полный candidate либо ссылка family_id+revision после сохранения и execution."
+    )
 
 
 class LogSample(SchemaModel):
@@ -243,6 +252,15 @@ class Observation(SchemaModel):
 class ParserBaseline(SchemaModel):
     """Прежняя Grok- или pipeline-ревизия и её наблюдения для независимой регрессии."""
 
+    family_id: str | None = Field(
+        default=None,
+        description="Сохранённая Family; вместе с revision загружает прежний parser и его контракт из Registry.",
+    )
+    revision: int | None = Field(
+        default=None,
+        ge=1,
+        description="Сохранённая parser revision для автоматической загрузки baseline.",
+    )
     kind: Literal["grok", "pipeline"] = Field(default="grok", description="Тип прежнего parser; должен совпадать с candidate.")
     layers: list[GrokLayer] = Field(default_factory=list, description="Слои прежнего Grok-парсера без изменений.")
     patterns: dict[str, str] = Field(
@@ -254,7 +272,10 @@ class ParserBaseline(SchemaModel):
         default_factory=list,
         description="Схема прежнего парсера; пустой список означает использование схемы кандидата.",
     )
-    observations: list[Observation] = Field(description="Строки, на которых прежний парсер обязан сохранить результат.")
+    observations: list[Observation] = Field(
+        default_factory=list,
+        description="Строки regression; при family_id+revision пустой список загружается из сохранённой Evidence.",
+    )
     constraints: list[FieldConstraint] = Field(
         default_factory=list,
         description="Межполевые ограничения прежнего parser; пустой список означает отсутствие дополнительных правил.",

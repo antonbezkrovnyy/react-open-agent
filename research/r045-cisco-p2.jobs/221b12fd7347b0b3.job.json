@@ -1,0 +1,199 @@
+{
+  "group_id": "221b12fd7347b0b3",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS: %ASA-4-106023: W W W W-N:IPV4 W W:IPV4 (W N, W N) W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 104,
+      "raw": "<164>Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:236.160.249.1 dst outside:234.65.116.28 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 105,
+      "raw": "<164>Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:239.74.227.112 dst outside:229.41.255.44 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 106,
+      "raw": "<164>Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:55.61.90.88 dst outside:252.168.159.162 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 107,
+      "raw": "<164>Aug 15 2023 14:27:32: %ASA-4-106023: Deny icmp src dmz-1:119.81.139.93 dst outside:89.4.125.19 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 108,
+      "raw": "<164>Aug 15 2023 14:27:32: %ASA-4-106023: Deny icmp src dmz-1:178.195.47.74 dst outside:111.173.219.190 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 109,
+      "raw": "<164>Aug 15 2023 14:27:32: %ASA-4-106023: Deny icmp src dmz-1:20.143.232.152 dst outside:218.197.28.246 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 110,
+      "raw": "<164>Aug 15 2023 14:27:34: %ASA-4-106023: Deny icmp src dmz-1:14.57.64.78 dst outside:83.76.182.104 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 111,
+      "raw": "<164>Aug 15 2023 14:27:34: %ASA-4-106023: Deny icmp src dmz-1:156.167.136.56 dst outside:86.12.159.85 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 112,
+      "raw": "<164>Aug 15 2023 14:27:37: %ASA-4-106023: Deny icmp src dmz-1:0.244.34.212 dst outside:183.222.110.192 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 113,
+      "raw": "<164>Aug 15 2023 14:27:37: %ASA-4-106023: Deny icmp src dmz-1:12.167.195.5 dst outside:226.170.69.118 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 114,
+      "raw": "<164>Aug 15 2023 14:27:37: %ASA-4-106023: Deny icmp src dmz-1:134.223.129.108 dst outside:253.181.31.57 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 115,
+      "raw": "<164>Aug 15 2023 14:27:37: %ASA-4-106023: Deny icmp src dmz-1:155.44.115.197 dst outside:236.118.217.108 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 116,
+      "raw": "<164>Aug 15 2023 14:27:37: %ASA-4-106023: Deny icmp src dmz-1:60.134.110.145 dst outside:150.119.108.185 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 117,
+      "raw": "<164>Aug 15 2023 14:27:37: %ASA-4-106023: Deny icmp src dmz-1:66.206.138.156 dst outside:237.243.45.215 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 118,
+      "raw": "<164>Aug 15 2023 14:27:38: %ASA-4-106023: Deny icmp src dmz-1:125.171.121.144 dst outside:211.44.181.90 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 119,
+      "raw": "<164>Aug 15 2023 14:27:38: %ASA-4-106023: Deny icmp src dmz-1:129.245.234.148 dst outside:57.185.85.89 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 120,
+      "raw": "<164>Aug 15 2023 14:27:39: %ASA-4-106023: Deny icmp src dmz-1:145.23.56.66 dst outside:224.229.7.147 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 121,
+      "raw": "<164>Aug 15 2023 14:27:39: %ASA-4-106023: Deny icmp src dmz-1:169.175.184.235 dst outside:124.86.72.121 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 122,
+      "raw": "<164>Aug 15 2023 14:27:39: %ASA-4-106023: Deny icmp src dmz-1:189.152.183.192 dst outside:80.120.180.168 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 123,
+      "raw": "<164>Aug 15 2023 14:27:39: %ASA-4-106023: Deny icmp src dmz-1:211.106.106.46 dst outside:148.205.90.63 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 124,
+      "raw": "<164>Aug 15 2023 14:27:41: %ASA-4-106023: Deny icmp src dmz-1:164.110.67.23 dst outside:56.53.4.156 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 125,
+      "raw": "<164>Aug 15 2023 14:27:41: %ASA-4-106023: Deny icmp src dmz-1:66.233.94.220 dst outside:94.91.156.222 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 126,
+      "raw": "<164>Aug 15 2023 14:43:54: %ASA-4-106023: Deny icmp src dmz-1:102.172.61.44 dst outside:27.40.21.61 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 127,
+      "raw": "<164>Aug 15 2023 14:43:54: %ASA-4-106023: Deny icmp src dmz-1:169.72.170.12 dst outside:0.96.170.163 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 128,
+      "raw": "<164>Aug 15 2023 14:43:54: %ASA-4-106023: Deny icmp src dmz-1:63.233.165.197 dst outside:21.188.237.2 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 129,
+      "raw": "<164>Aug 15 2023 14:43:55: %ASA-4-106023: Deny icmp src dmz-1:119.214.65.148 dst outside:22.163.177.70 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 130,
+      "raw": "<164>Aug 15 2023 14:43:55: %ASA-4-106023: Deny icmp src dmz-1:174.149.225.12 dst outside:163.26.222.248 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 131,
+      "raw": "<164>Aug 15 2023 14:43:55: %ASA-4-106023: Deny icmp src dmz-1:51.78.127.191 dst outside:187.187.45.72 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 132,
+      "raw": "<164>Aug 15 2023 14:43:57: %ASA-4-106023: Deny icmp src dmz-1:137.59.203.117 dst outside:8.227.171.214 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 133,
+      "raw": "<164>Aug 15 2023 14:43:57: %ASA-4-106023: Deny icmp src dmz-1:182.65.122.3 dst outside:182.175.163.178 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 134,
+      "raw": "<164>Aug 15 2023 14:43:57: %ASA-4-106023: Deny icmp src dmz-1:67.185.156.49 dst outside:246.226.126.14 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 135,
+      "raw": "<164>Aug 15 2023 14:43:57: %ASA-4-106023: Deny icmp src dmz-1:77.211.18.104 dst outside:244.249.119.244 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 136,
+      "raw": "<164>Aug 15 2023 14:44:09: %ASA-4-106023: Deny icmp src dmz-1:25.26.238.99 dst outside:206.253.1.132 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 137,
+      "raw": "<164>Aug 15 2023 14:44:09: %ASA-4-106023: Deny icmp src dmz-1:4.144.84.200 dst outside:55.55.44.99 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 138,
+      "raw": "<164>Aug 15 2023 14:44:09: %ASA-4-106023: Deny icmp src dmz-1:49.19.111.77 dst outside:71.147.45.123 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    },
+    {
+      "line": 139,
+      "raw": "<164>Aug 15 2023 14:44:09: %ASA-4-106023: Deny icmp src dmz-1:98.147.93.105 dst outside:46.57.245.25 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<164>Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:236.160.249.1 dst outside:234.65.116.28 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<164>Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:236.160.249.1 dst outside:234.65.116.28 (type 3, code 3) by access-group \"dmz_access_in\" [0x0, 0x0]",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    104,
+    113,
+    122,
+    130,
+    139
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\221b12fd7347b0b3.db",
+  "progress": "research\\r045-cisco-p2.jobs\\221b12fd7347b0b3.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\221b12fd7347b0b3.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\221b12fd7347b0b3.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\221b12fd7347b0b3.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\221b12fd7347b0b3.log"
+}

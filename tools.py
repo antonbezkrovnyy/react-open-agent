@@ -249,6 +249,30 @@ def validate_grok_result(
     return grok.validate_result(parser_result, record_schema, constraints)
 
 
+def resolve_baseline(baseline: ParserBaseline | None) -> ParserBaseline | None:
+    if baseline is None or baseline.family_id is None:
+        return baseline
+    saved = storage.get_family(baseline.family_id, baseline.revision)
+    if not saved["ok"]:
+        raise ValueError(f"baseline_not_found:{baseline.family_id}@{baseline.revision}")
+    family = saved["family"]
+    observations = baseline.observations or [Observation(raw=raw) for raw in family["evidence"]]
+    return ParserBaseline.model_validate({
+        "family_id": family["family_id"],
+        "revision": family["revision"],
+        "kind": "pipeline" if family["stages"] else "grok",
+        "layers": family["layers"],
+        "patterns": {
+            pattern["name"]: pattern["definition"]
+            for pattern in family["patterns"]
+        },
+        "stages": family["stages"],
+        "record_schema": family["record_schema"],
+        "observations": [observation.model_dump(mode="json") for observation in observations],
+        "constraints": family["constraints"],
+    })
+
+
 @tool
 def evaluate_candidate(
     layers: LayersInput,
@@ -264,7 +288,8 @@ def evaluate_candidate(
     ] = None,
     constraints: ConstraintsInput = [],
 ) -> dict:
-    """Независимо проверяет candidate и baseline со всеми ограничениями; ok=true только при успехе всех наблюдений."""
+    """Независимо проверяет candidate и baseline; saved baseline загружается с собственной schema."""
+    baseline = resolve_baseline(baseline)
     return grok.evaluate_candidate(
         layers,
         registry_pattern_definitions(patterns),
@@ -329,7 +354,8 @@ def evaluate_pipeline_candidate(
     ] = None,
     constraints: ConstraintsInput = [],
 ) -> dict:
-    """Независимо проверяет candidate и baseline pipeline; ok=true только при успехе всех наблюдений."""
+    """Независимо проверяет candidate и baseline pipeline; saved baseline имеет собственную schema."""
+    baseline = resolve_baseline(baseline)
     return pipeline.evaluate_candidate(stages, record_schema, observations, baseline, constraints)
 
 
@@ -349,6 +375,7 @@ def save_pipeline_family(
     baseline: ParserBaseline | None = None,
 ) -> dict:
     """Проверяет evidence, baseline и cross-family границы перед сохранением pipeline."""
+    baseline = resolve_baseline(baseline)
     observations = [Observation(raw=raw) for raw in evidence]
     evaluation = pipeline.evaluate_candidate(stages, record_schema, observations, baseline, constraints)
     if not evaluation["ok"]:
@@ -565,6 +592,7 @@ def save_parser_family(
                 "stored_definition": stored["definition"],
                 "received_definition": pattern.definition,
             }
+    baseline = resolve_baseline(baseline)
     observations = [Observation(raw=raw) for raw in evidence]
     evaluation = grok.evaluate_candidate(
         layers,

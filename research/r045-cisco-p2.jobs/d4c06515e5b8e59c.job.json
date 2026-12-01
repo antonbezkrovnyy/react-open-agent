@@ -1,0 +1,87 @@
+{
+  "group_id": "d4c06515e5b8e59c",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS WN : %ASA-4-106023: W W W W:IPV4 W W:IPV4 (W N, W N) W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 1748,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:0.33.18.22 dst INSIDE:170.217.223.242 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1749,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:16.223.196.122 dst INSIDE:25.207.206.155 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1750,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:170.112.161.76 dst INSIDE:158.253.216.139 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1751,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:181.29.119.158 dst INSIDE:42.72.109.75 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1752,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:210.121.176.234 dst INSIDE:231.40.54.6 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1753,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:52.162.231.12 dst INSIDE:81.172.66.76 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1754,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:86.168.64.136 dst INSIDE:15.126.225.152 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1755,
+      "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:97.36.74.207 dst INSIDE:38.193.212.188 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:0.33.18.22 dst INSIDE:170.217.223.242 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:0.33.18.22 dst INSIDE:170.217.223.242 (type 11, code 0) by access-group \"OUTSIDE_ACL\" [0x0, 0x0]",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    1748,
+    1750,
+    1752,
+    1753,
+    1755
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\d4c06515e5b8e59c.db",
+  "progress": "research\\r045-cisco-p2.jobs\\d4c06515e5b8e59c.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\d4c06515e5b8e59c.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\d4c06515e5b8e59c.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\d4c06515e5b8e59c.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\d4c06515e5b8e59c.log"
+}

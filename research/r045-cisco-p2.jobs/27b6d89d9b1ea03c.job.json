@@ -1,0 +1,70 @@
+{
+  "group_id": "27b6d89d9b1ea03c",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS: %ASA-4-106023: W W W W#N-W:IPV4/N W W:IPV4/N W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 21,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 22,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:189.189.140.254/55896 dst outside:14.93.99.183/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 23,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:2.23.119.60/55896 dst outside:155.101.53.98/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 24,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:46.128.33.16/55896 dst outside:106.72.121.32/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    21,
+    22,
+    23,
+    24
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\27b6d89d9b1ea03c.db",
+  "progress": "research\\r045-cisco-p2.jobs\\27b6d89d9b1ea03c.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\27b6d89d9b1ea03c.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\27b6d89d9b1ea03c.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\27b6d89d9b1ea03c.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\27b6d89d9b1ea03c.log"
+}

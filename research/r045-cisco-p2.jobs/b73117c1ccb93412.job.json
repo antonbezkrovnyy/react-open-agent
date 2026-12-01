@@ -1,0 +1,178 @@
+{
+  "group_id": "b73117c1ccb93412",
+  "key": {
+    "family": "asa_acl_hit_106100",
+    "failed_node": "asa_acl_hit_106100/asa_body",
+    "input_path": "body",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "W W W W:IPV4/N W W:IPV4/N W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 1756,
+      "raw": "<188>Mar 13 2023 18:14:02 tismtlinternetfw1 : %ASA-4-106023: Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1757,
+      "raw": "<188>Mar 13 2023 18:14:02 tismtlinternetfw1 : %ASA-4-106023: Deny tcp src INSIDE:95.186.46.134/58283 dst OUTSIDE:189.201.40.113/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1758,
+      "raw": "<188>Mar 13 2023 18:14:35 TOR-IOC-ASA : %ASA-4-106023: Deny tcp src INSIDE:5.148.105.246/50889 dst OUTSIDE:159.40.77.231/443 by access-group \"INSIDE_ACL\" [0x0, 0x0]"
+    },
+    {
+      "line": 1759,
+      "raw": "<188>Mar 13 2023 18:14:35 TOR-IOC-ASA : %ASA-4-106023: Deny tcp src INSIDE:56.49.17.196/50889 dst OUTSIDE:13.189.253.28/443 by access-group \"INSIDE_ACL\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<188>Mar 13 2023 18:14:02 tismtlinternetfw1 : %ASA-4-106023: Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]",
+    "bundle_id": "asa_acl_hit_106100@2",
+    "depth": 2,
+    "parent": {
+      "node_id": "asa_acl_hit_106100/asa_tag",
+      "revision_id": "53e30b90027e8c28bd7955cd56f2d4861c99a94612c3e72a0f36ff518bdff302"
+    },
+    "failed_node": {
+      "node_id": "asa_acl_hit_106100/asa_body",
+      "revision_id": "2e6eafe95623cf7f9f5dc151c3679ad5e30b2a00ea2fba5dfb4f40f73fd6a8be"
+    },
+    "input_path": "body",
+    "input_value": "Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]",
+    "parent_captures": {
+      "pri": "188",
+      "timestamp": "Mar 13 2023 18:14:02",
+      "host": "tismtlinternetfw1",
+      "message": "%ASA-4-106023: Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]",
+      "severity": "4",
+      "msg_id": "106023",
+      "body": "Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]"
+    },
+    "attempts": [
+      {
+        "bundle_id": "asa_acl_hit_106100@2",
+        "node_id": "asa_acl_hit_106100/asa_body",
+        "revision_id": "2e6eafe95623cf7f9f5dc151c3679ad5e30b2a00ea2fba5dfb4f40f73fd6a8be",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {
+          "pri": "188",
+          "timestamp": "Mar 13 2023 18:14:02",
+          "host": "tismtlinternetfw1",
+          "message": "%ASA-4-106023: Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]",
+          "severity": "4",
+          "msg_id": "106023",
+          "body": "Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]"
+        },
+        "matched": "",
+        "residual": "Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      },
+      {
+        "bundle_id": "asa_acl_hit_106100@1",
+        "node_id": "asa_acl_hit_106100/asa_body",
+        "revision_id": "7d243e2d2661f971a34e7dcaf8e359f7017a69d8abd96d3eb7b921056bccd107",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {
+          "pri": "188",
+          "timestamp": "Mar 13 2023 18:14:02",
+          "host": "tismtlinternetfw1",
+          "message": "%ASA-4-106023: Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]",
+          "severity": "4",
+          "msg_id": "106023",
+          "body": "Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]"
+        },
+        "matched": "",
+        "residual": "Deny tcp src INSIDE:26.176.59.111/58283 dst OUTSIDE:122.200.130.94/9997 by access-group \"INSIDE_ACL\" [0x0, 0x0]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      }
+    ],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    1756,
+    1757,
+    1758,
+    1759
+  ],
+  "attempt": 1,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 14,
+    "input_tokens": 586158,
+    "output_tokens": 24189,
+    "total_tokens": 610347
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\b73117c1ccb93412.db",
+  "progress": "research\\r045-cisco-p2.jobs\\b73117c1ccb93412.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\b73117c1ccb93412.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\b73117c1ccb93412.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\b73117c1ccb93412.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\b73117c1ccb93412.log",
+  "heartbeat_at": "2026-12-01T11:33:06.811069+00:00",
+  "_metrics_attempts": [
+    1
+  ],
+  "merge": {
+    "grok": {
+      "saved": [],
+      "reused": [
+        "ACL",
+        "ASA_BODY",
+        "ASA_HOSTNAME",
+        "IPV4__bb3d8d67",
+        "ASA_HOST",
+        "ASA_IFACE__3e566c75",
+        "ASA_MSG_CODE",
+        "SEVERITY",
+        "ASA_MSGID",
+        "ASA_PROTO",
+        "CLOCK_TIME",
+        "ASA_HEXVAL",
+        "MONTH",
+        "PORT__c2c06a0b",
+        "SYSLOGTIMESTAMP_WITH_YEAR",
+        "SYSLOG_PRI__f41afb09",
+        "ACTIONWORD"
+      ],
+      "renamed": {
+        "ACL_NAME": "ACL_NAME__a9993f49",
+        "IPV4": "IPV4__bb3d8d67",
+        "ASA_IFACE": "ASA_IFACE__3e566c75",
+        "PORT": "PORT__c2c06a0b",
+        "SYSLOG_PRI": "SYSLOG_PRI__f41afb09"
+      }
+    },
+    "revisions": [
+      {
+        "family_id": "cisco_asa_acl_106023_deny",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_acl_106023_deny",
+        "worker_revision": 2,
+        "revision": 2,
+        "status": "reused"
+      }
+    ],
+    "feedback": 0
+  }
+}

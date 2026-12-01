@@ -1,0 +1,127 @@
+{
+  "group_id": "10f7f59e492e6944",
+  "attempt": 1,
+  "status": "candidate",
+  "database": "research\\r045-cisco-s1.jobs\\10f7f59e492e6944.db",
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "observations": [
+    {
+      "group_id": "10f7f59e492e6944",
+      "line": 853,
+      "status": "researched",
+      "research_id": 1,
+      "metrics": {
+        "model_calls": 17,
+        "input_tokens": 662960,
+        "output_tokens": 30896,
+        "total_tokens": 693856
+      },
+      "trace": {
+        "trace_id": "ab6cbed7935f445fb62c269dc2deca53",
+        "trace_path": "research\\r045-cisco-s1.jobs\\10f7f59e492e6944.traces.jsonl",
+        "events": 78,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 117,
+            "result_chars": 50
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 113,
+            "result_chars": 50
+          },
+          "list_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2,
+            "result_chars": 28
+          },
+          "search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 19,
+            "result_chars": 28
+          },
+          "execute_grok": {
+            "calls": 3,
+            "duplicate_calls": 0,
+            "input_chars": 1692,
+            "result_chars": 1130
+          },
+          "probe_format": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 162,
+            "result_chars": 141
+          },
+          "execute_grok_parser": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 2834,
+            "result_chars": 4498
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2545,
+            "result_chars": 596
+          },
+          "save_grok_pattern": {
+            "calls": 9,
+            "duplicate_calls": 0,
+            "input_chars": 4690,
+            "result_chars": 474
+          },
+          "evaluate_candidate": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 8749,
+            "result_chars": 2776
+          },
+          "save_parser_family": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 20439,
+            "result_chars": 280
+          },
+          "get_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 25,
+            "result_chars": 680
+          },
+          "execute_parser_revision": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 223,
+            "result_chars": 902
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 61,
+            "result_chars": 10999
+          }
+        },
+        "duplicate_tool_calls": 0
+      },
+      "raw": "<172>Apr 02 2023 12:35:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.31.220.11/61449 dst outside:13.220.35.77/7680 by access-group \"inside\""
+    }
+  ],
+  "uncovered_lines": [],
+  "ambiguous_lines": [],
+  "families": 1,
+  "parser_revisions": 1,
+  "metrics": {
+    "model_calls": 17,
+    "input_tokens": 662960,
+    "output_tokens": 30896,
+    "total_tokens": 693856,
+    "token_usage_status": "available"
+  },
+  "duration_seconds": 178.138,
+  "completed_at": "2026-12-01T10:46:15.454086+00:00"
+}

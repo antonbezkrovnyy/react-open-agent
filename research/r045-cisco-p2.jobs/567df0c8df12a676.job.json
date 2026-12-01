@@ -1,0 +1,70 @@
+{
+  "group_id": "567df0c8df12a676",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS IPV4 : %ASA-4-106100: W W_ W W W/IPV4(N) -> W/IPV4(N) W N W W [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 1,
+      "raw": "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/131.9.85.43(14015) -> PUB_DMZ/191.189.210.52(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+    },
+    {
+      "line": 2,
+      "raw": "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+    },
+    {
+      "line": 3,
+      "raw": "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/68.48.233.178(14015) -> PUB_DMZ/157.172.24.53(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+    },
+    {
+      "line": 4,
+      "raw": "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/71.90.84.226(14015) -> PUB_DMZ/138.21.207.208(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/131.9.85.43(14015) -> PUB_DMZ/191.189.210.52(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/131.9.85.43(14015) -> PUB_DMZ/191.189.210.52(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\567df0c8df12a676.db",
+  "progress": "research\\r045-cisco-p2.jobs\\567df0c8df12a676.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\567df0c8df12a676.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\567df0c8df12a676.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\567df0c8df12a676.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\567df0c8df12a676.log"
+}

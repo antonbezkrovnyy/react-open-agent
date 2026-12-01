@@ -1,0 +1,3028 @@
+{
+  "group_id": "816116746242ff62",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [],
+    "signature": "<N>TS IPV4 : %PIX-4-106023: W W W W:IPV4/N W W:IPV4/N W W Q"
+  },
+  "lines": [
+    {
+      "line": 853,
+      "raw": "<172>Apr 02 2023 12:35:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.31.220.11/61449 dst outside:13.220.35.77/7680 by access-group \"inside\""
+    },
+    {
+      "line": 854,
+      "raw": "<172>Apr 02 2023 12:35:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:67.24.239.14/61449 dst outside:0.31.139.207/7680 by access-group \"inside\""
+    },
+    {
+      "line": 855,
+      "raw": "<172>Apr 02 2023 12:35:52 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:146.116.113.107/55625 dst outside:10.229.83.90/7680 by access-group \"inside\""
+    },
+    {
+      "line": 856,
+      "raw": "<172>Apr 02 2023 12:35:52 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:6.10.200.58/55625 dst outside:93.140.133.92/7680 by access-group \"inside\""
+    },
+    {
+      "line": 857,
+      "raw": "<172>Apr 02 2023 12:42:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:184.250.0.115/53629 dst outside:214.6.65.10/7680 by access-group \"inside\""
+    },
+    {
+      "line": 858,
+      "raw": "<172>Apr 02 2023 12:42:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:253.216.20.27/53629 dst outside:163.213.217.50/7680 by access-group \"inside\""
+    },
+    {
+      "line": 859,
+      "raw": "<172>Apr 02 2023 12:46:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:109.252.141.251/29003 dst inside:39.25.174.60/7680 by access-group \"outside\""
+    },
+    {
+      "line": 860,
+      "raw": "<172>Apr 02 2023 12:46:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:27.234.225.129/29003 dst inside:121.153.168.124/7680 by access-group \"outside\""
+    },
+    {
+      "line": 861,
+      "raw": "<172>Apr 02 2023 12:50:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:120.130.27.218/51986 dst outside:116.235.200.51/7680 by access-group \"inside\""
+    },
+    {
+      "line": 862,
+      "raw": "<172>Apr 02 2023 12:50:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:44.132.62.134/51986 dst outside:158.202.7.48/7680 by access-group \"inside\""
+    },
+    {
+      "line": 863,
+      "raw": "<172>Apr 02 2023 12:55:36 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:16.210.19.163/57239 dst signal:86.253.243.211/4433 by access-group \"outside\""
+    },
+    {
+      "line": 864,
+      "raw": "<172>Apr 02 2023 12:55:36 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:22.17.98.2/57239 dst signal:168.52.110.224/4433 by access-group \"outside\""
+    },
+    {
+      "line": 865,
+      "raw": "<172>Apr 02 2023 12:57:04 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:151.228.19.67/56330 dst outside:33.0.170.150/54443 by access-group \"inside\""
+    },
+    {
+      "line": 866,
+      "raw": "<172>Apr 02 2023 12:57:04 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:21.131.132.234/56330 dst outside:165.122.33.226/54443 by access-group \"inside\""
+    },
+    {
+      "line": 869,
+      "raw": "<172>Apr 02 2023 13:07:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:178.32.205.65/52375 dst outside:206.98.86.247/7680 by access-group \"inside\""
+    },
+    {
+      "line": 870,
+      "raw": "<172>Apr 02 2023 13:07:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:60.145.207.84/52375 dst outside:126.72.25.19/7680 by access-group \"inside\""
+    },
+    {
+      "line": 871,
+      "raw": "<172>Apr 02 2023 13:07:58 10.52.255.1 : %PIX-4-106023: Deny udp src outside:168.222.174.87/5843 dst sghosts:245.240.49.201/18031 by access-group \"outside\""
+    },
+    {
+      "line": 872,
+      "raw": "<172>Apr 02 2023 13:07:58 10.52.255.1 : %PIX-4-106023: Deny udp src outside:230.164.98.58/5843 dst sghosts:181.87.218.88/18031 by access-group \"outside\""
+    },
+    {
+      "line": 873,
+      "raw": "<172>Apr 02 2023 13:21:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:236.205.212.250/49388 dst outside:96.185.120.255/54443 by access-group \"inside\""
+    },
+    {
+      "line": 874,
+      "raw": "<172>Apr 02 2023 13:21:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:4.9.250.200/49388 dst outside:87.223.118.92/54443 by access-group \"inside\""
+    },
+    {
+      "line": 875,
+      "raw": "<172>Apr 02 2023 13:21:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:115.16.19.107/54548 dst outside:69.197.228.240/54443 by access-group \"inside\""
+    },
+    {
+      "line": 876,
+      "raw": "<172>Apr 02 2023 13:21:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:188.157.234.165/54548 dst outside:247.187.224.129/54443 by access-group \"inside\""
+    },
+    {
+      "line": 877,
+      "raw": "<172>Apr 02 2023 13:22:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:149.113.211.60/51086 dst outside:114.139.119.163/54443 by access-group \"inside\""
+    },
+    {
+      "line": 878,
+      "raw": "<172>Apr 02 2023 13:22:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:248.14.113.222/51086 dst outside:28.153.48.131/54443 by access-group \"inside\""
+    },
+    {
+      "line": 879,
+      "raw": "<172>Apr 02 2023 13:26:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:120.132.5.90/55790 dst outside:94.175.49.99/80 by access-group \"inside\""
+    },
+    {
+      "line": 880,
+      "raw": "<172>Apr 02 2023 13:26:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:34.32.199.83/55790 dst outside:193.185.104.57/80 by access-group \"inside\""
+    },
+    {
+      "line": 881,
+      "raw": "<172>Apr 02 2023 13:26:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:101.115.237.21/61744 dst outside:228.7.81.161/7680 by access-group \"inside\""
+    },
+    {
+      "line": 882,
+      "raw": "<172>Apr 02 2023 13:26:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:189.201.109.226/61744 dst outside:140.28.181.214/7680 by access-group \"inside\""
+    },
+    {
+      "line": 883,
+      "raw": "<172>Apr 02 2023 13:30:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:120.72.182.87/49954 dst outside:31.231.149.12/7680 by access-group \"inside\""
+    },
+    {
+      "line": 884,
+      "raw": "<172>Apr 02 2023 13:30:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:219.187.214.44/49954 dst outside:159.170.211.101/7680 by access-group \"inside\""
+    },
+    {
+      "line": 885,
+      "raw": "<172>Apr 02 2023 13:40:33 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:131.33.41.19/37654 dst hosts:73.69.210.145/9200 by access-group \"outside\""
+    },
+    {
+      "line": 886,
+      "raw": "<172>Apr 02 2023 13:40:33 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:236.136.125.122/37654 dst hosts:172.175.196.52/9200 by access-group \"outside\""
+    },
+    {
+      "line": 887,
+      "raw": "<172>Apr 02 2023 13:40:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:149.53.64.4/64095 dst outside:228.154.34.1/7680 by access-group \"inside\""
+    },
+    {
+      "line": 888,
+      "raw": "<172>Apr 02 2023 13:40:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:187.204.74.133/64095 dst outside:168.167.34.68/7680 by access-group \"inside\""
+    },
+    {
+      "line": 889,
+      "raw": "<172>Apr 02 2023 13:42:08 10.52.255.1 : %PIX-4-106023: Deny udp src outside:5.183.94.187/43885 dst hosts:23.88.190.203/2562 by access-group \"outside\""
+    },
+    {
+      "line": 890,
+      "raw": "<172>Apr 02 2023 13:42:08 10.52.255.1 : %PIX-4-106023: Deny udp src outside:80.238.147.123/43885 dst hosts:180.2.90.78/2562 by access-group \"outside\""
+    },
+    {
+      "line": 891,
+      "raw": "<172>Apr 02 2023 13:42:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:108.186.199.133/50498 dst outside:69.30.149.88/54443 by access-group \"inside\""
+    },
+    {
+      "line": 892,
+      "raw": "<172>Apr 02 2023 13:42:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:252.34.37.3/50498 dst outside:117.113.137.204/54443 by access-group \"inside\""
+    },
+    {
+      "line": 893,
+      "raw": "<172>Apr 02 2023 13:42:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:49.149.205.248/61671 dst outside:147.35.167.138/7680 by access-group \"inside\""
+    },
+    {
+      "line": 894,
+      "raw": "<172>Apr 02 2023 13:42:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:68.94.39.46/61671 dst outside:222.10.120.127/7680 by access-group \"inside\""
+    },
+    {
+      "line": 895,
+      "raw": "<172>Apr 02 2023 14:02:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:165.242.200.104/61383 dst outside:22.190.233.124/54443 by access-group \"inside\""
+    },
+    {
+      "line": 896,
+      "raw": "<172>Apr 02 2023 14:02:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:187.104.5.193/61383 dst outside:191.35.114.193/54443 by access-group \"inside\""
+    },
+    {
+      "line": 897,
+      "raw": "<172>Apr 02 2023 14:02:48 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:11.231.64.95/61394 dst outside:108.54.52.138/54443 by access-group \"inside\""
+    },
+    {
+      "line": 898,
+      "raw": "<172>Apr 02 2023 14:02:48 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:240.222.182.169/61394 dst outside:201.86.7.185/54443 by access-group \"inside\""
+    },
+    {
+      "line": 899,
+      "raw": "<172>Apr 02 2023 14:17:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:177.50.172.144/50571 dst outside:244.84.43.223/7680 by access-group \"inside\""
+    },
+    {
+      "line": 900,
+      "raw": "<172>Apr 02 2023 14:17:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:218.41.234.224/50571 dst outside:31.174.198.1/7680 by access-group \"inside\""
+    },
+    {
+      "line": 901,
+      "raw": "<172>Apr 02 2023 14:26:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:173.47.120.42/62642 dst outside:215.122.50.212/7680 by access-group \"inside\""
+    },
+    {
+      "line": 902,
+      "raw": "<172>Apr 02 2023 14:26:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:178.251.106.80/62643 dst outside:224.87.35.121/7680 by access-group \"inside\""
+    },
+    {
+      "line": 903,
+      "raw": "<172>Apr 02 2023 14:26:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:206.188.168.227/62643 dst outside:214.172.189.115/7680 by access-group \"inside\""
+    },
+    {
+      "line": 904,
+      "raw": "<172>Apr 02 2023 14:26:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:93.251.144.84/62642 dst outside:216.100.108.168/7680 by access-group \"inside\""
+    },
+    {
+      "line": 905,
+      "raw": "<172>Apr 02 2023 14:31:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:254.105.163.101/12317 dst signal:60.13.108.18/50995 by access-group \"outside\""
+    },
+    {
+      "line": 906,
+      "raw": "<172>Apr 02 2023 14:31:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:40.208.242.232/12317 dst signal:113.248.243.72/50995 by access-group \"outside\""
+    },
+    {
+      "line": 907,
+      "raw": "<172>Apr 02 2023 14:37:41 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:171.35.4.19/50876 dst hosts:78.69.235.18/10015 by access-group \"outside\""
+    },
+    {
+      "line": 908,
+      "raw": "<172>Apr 02 2023 14:37:41 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:202.221.25.33/50876 dst hosts:209.205.145.247/10015 by access-group \"outside\""
+    },
+    {
+      "line": 909,
+      "raw": "<172>Apr 02 2023 14:40:18 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:20.204.85.114/61482 dst outside:43.143.236.94/54443 by access-group \"inside\""
+    },
+    {
+      "line": 910,
+      "raw": "<172>Apr 02 2023 14:40:18 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:36.108.160.50/61482 dst outside:250.124.168.221/54443 by access-group \"inside\""
+    },
+    {
+      "line": 911,
+      "raw": "<172>Apr 02 2023 14:46:25 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:172.212.45.34/32902 dst hosts:10.124.97.177/8443 by access-group \"outside\""
+    },
+    {
+      "line": 912,
+      "raw": "<172>Apr 02 2023 14:46:25 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:247.137.128.40/32902 dst hosts:69.30.99.63/8443 by access-group \"outside\""
+    },
+    {
+      "line": 913,
+      "raw": "<172>Apr 04 2023 22:07:02 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:104.92.62.225/50503 dst signal:189.90.93.143/25789 by access-group \"outside\""
+    },
+    {
+      "line": 914,
+      "raw": "<172>Apr 04 2023 22:07:02 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:207.66.163.217/50503 dst signal:107.129.244.251/25789 by access-group \"outside\""
+    },
+    {
+      "line": 915,
+      "raw": "<172>Apr 08 2023 22:31:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:102.12.128.180/58352 dst outside:226.4.106.191/7680 by access-group \"inside\""
+    },
+    {
+      "line": 916,
+      "raw": "<172>Apr 08 2023 22:31:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:130.42.144.140/58351 dst outside:153.42.248.127/7680 by access-group \"inside\""
+    },
+    {
+      "line": 917,
+      "raw": "<172>Apr 08 2023 22:31:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:244.216.253.29/58352 dst outside:53.125.188.206/7680 by access-group \"inside\""
+    },
+    {
+      "line": 918,
+      "raw": "<172>Apr 08 2023 22:31:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:4.17.11.70/58351 dst outside:28.217.107.115/7680 by access-group \"inside\""
+    },
+    {
+      "line": 919,
+      "raw": "<172>Apr 08 2023 22:37:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:20.100.28.247/57081 dst outside:55.103.103.154/80 by access-group \"inside\""
+    },
+    {
+      "line": 920,
+      "raw": "<172>Apr 08 2023 22:37:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:244.47.6.145/57081 dst outside:152.46.161.1/80 by access-group \"inside\""
+    },
+    {
+      "line": 921,
+      "raw": "<172>Apr 08 2023 22:37:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:18.157.189.16/54614 dst outside:106.167.186.7/7680 by access-group \"inside\""
+    },
+    {
+      "line": 922,
+      "raw": "<172>Apr 08 2023 22:37:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:87.186.0.182/54614 dst outside:97.162.236.74/7680 by access-group \"inside\""
+    },
+    {
+      "line": 923,
+      "raw": "<172>Apr 08 2023 23:11:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:35.101.235.228/59486 dst outside:106.171.130.24/7680 by access-group \"inside\""
+    },
+    {
+      "line": 924,
+      "raw": "<172>Apr 08 2023 23:11:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:93.1.81.70/59486 dst outside:192.42.113.61/7680 by access-group \"inside\""
+    },
+    {
+      "line": 925,
+      "raw": "<172>Apr 08 2023 23:11:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:114.170.155.229/62146 dst outside:31.189.213.210/7680 by access-group \"inside\""
+    },
+    {
+      "line": 926,
+      "raw": "<172>Apr 08 2023 23:11:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:149.130.109.64/62146 dst outside:57.30.14.106/7680 by access-group \"inside\""
+    },
+    {
+      "line": 927,
+      "raw": "<172>Apr 11 2023 14:42:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:218.50.106.183/59937 dst outside:13.251.24.228/80 by access-group \"inside\""
+    },
+    {
+      "line": 928,
+      "raw": "<172>Apr 11 2023 14:42:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:75.194.48.188/59937 dst outside:16.145.187.122/80 by access-group \"inside\""
+    },
+    {
+      "line": 929,
+      "raw": "<172>Apr 11 2023 15:07:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:207.176.65.143/62462 dst outside:77.194.156.183/7680 by access-group \"inside\""
+    },
+    {
+      "line": 930,
+      "raw": "<172>Apr 11 2023 15:07:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:232.179.241.216/62462 dst outside:50.87.212.158/7680 by access-group \"inside\""
+    },
+    {
+      "line": 931,
+      "raw": "<172>Apr 11 2023 15:07:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:191.80.7.240/54222 dst outside:216.7.65.180/80 by access-group \"inside\""
+    },
+    {
+      "line": 932,
+      "raw": "<172>Apr 11 2023 15:07:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:28.196.94.51/54222 dst outside:216.131.59.129/80 by access-group \"inside\""
+    },
+    {
+      "line": 933,
+      "raw": "<172>Apr 11 2023 15:08:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:248.159.224.125/62474 dst outside:203.104.219.149/80 by access-group \"inside\""
+    },
+    {
+      "line": 934,
+      "raw": "<172>Apr 11 2023 15:08:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:38.19.5.59/62474 dst outside:89.104.14.124/80 by access-group \"inside\""
+    },
+    {
+      "line": 935,
+      "raw": "<172>Apr 11 2023 15:08:06 10.52.255.1 : %PIX-4-106023: Deny udp src outside:13.121.164.134/3065 dst sghosts:41.126.62.249/18031 by access-group \"outside\""
+    },
+    {
+      "line": 936,
+      "raw": "<172>Apr 11 2023 15:08:06 10.52.255.1 : %PIX-4-106023: Deny udp src outside:209.155.163.163/3065 dst sghosts:120.246.49.160/18031 by access-group \"outside\""
+    },
+    {
+      "line": 937,
+      "raw": "<172>Apr 11 2023 15:42:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:21.36.211.192/62631 dst outside:236.109.133.182/7680 by access-group \"inside\""
+    },
+    {
+      "line": 938,
+      "raw": "<172>Apr 11 2023 15:42:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:43.55.149.186/62631 dst outside:245.85.118.195/7680 by access-group \"inside\""
+    },
+    {
+      "line": 939,
+      "raw": "<172>Apr 11 2023 15:42:23 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:124.132.77.58/59534 dst hosts:131.19.26.74/17 by access-group \"outside\""
+    },
+    {
+      "line": 940,
+      "raw": "<172>Apr 11 2023 15:42:23 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:221.62.124.170/59534 dst hosts:44.121.96.129/17 by access-group \"outside\""
+    },
+    {
+      "line": 941,
+      "raw": "<172>Apr 15 2023 21:28:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:113.234.208.51/55300 dst outside:220.245.179.152/54443 by access-group \"inside\""
+    },
+    {
+      "line": 942,
+      "raw": "<172>Apr 15 2023 21:28:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:76.191.87.114/55300 dst outside:12.200.101.35/54443 by access-group \"inside\""
+    },
+    {
+      "line": 943,
+      "raw": "<172>Apr 15 2023 22:01:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:39.6.94.214/56866 dst outside:151.232.82.15/80 by access-group \"inside\""
+    },
+    {
+      "line": 944,
+      "raw": "<172>Apr 15 2023 22:01:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:88.92.12.2/56866 dst outside:15.146.97.110/80 by access-group \"inside\""
+    },
+    {
+      "line": 945,
+      "raw": "<172>Apr 18 2023 12:02:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:10.102.110.221/50078 dst outside:95.229.189.8/80 by access-group \"inside\""
+    },
+    {
+      "line": 946,
+      "raw": "<172>Apr 18 2023 12:02:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:62.119.6.166/50078 dst outside:180.109.173.10/80 by access-group \"inside\""
+    },
+    {
+      "line": 947,
+      "raw": "<172>Apr 18 2023 12:11:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:155.102.22.122/62335 dst outside:121.110.217.68/7680 by access-group \"inside\""
+    },
+    {
+      "line": 948,
+      "raw": "<172>Apr 18 2023 12:11:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:25.90.119.109/62335 dst outside:105.141.51.244/7680 by access-group \"inside\""
+    },
+    {
+      "line": 949,
+      "raw": "<172>Feb 01 2023 16:39:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:211.40.181.83/55260 dst outside:79.150.55.19/54443 by access-group \"inside\""
+    },
+    {
+      "line": 950,
+      "raw": "<172>Feb 01 2023 16:39:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:214.108.156.235/55260 dst outside:128.12.92.202/54443 by access-group \"inside\""
+    },
+    {
+      "line": 951,
+      "raw": "<172>Feb 01 2023 16:49:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:179.182.131.176/57568 dst outside:208.124.156.61/80 by access-group \"inside\""
+    },
+    {
+      "line": 952,
+      "raw": "<172>Feb 01 2023 16:49:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:184.30.175.178/57568 dst outside:120.36.231.173/80 by access-group \"inside\""
+    },
+    {
+      "line": 953,
+      "raw": "<172>Feb 01 2023 17:09:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:155.199.137.21/59631 dst outside:80.21.132.144/54443 by access-group \"inside\""
+    },
+    {
+      "line": 954,
+      "raw": "<172>Feb 01 2023 17:09:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:254.98.95.77/59631 dst outside:166.23.158.223/54443 by access-group \"inside\""
+    },
+    {
+      "line": 955,
+      "raw": "<172>Feb 01 2023 17:09:20 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:160.0.176.229/43503 dst hosts:86.109.189.29/3128 by access-group \"outside\""
+    },
+    {
+      "line": 956,
+      "raw": "<172>Feb 01 2023 17:09:20 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:227.217.173.107/43503 dst hosts:42.170.100.237/3128 by access-group \"outside\""
+    },
+    {
+      "line": 957,
+      "raw": "<172>Feb 01 2023 17:24:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:167.39.55.88/49647 dst outside:151.111.12.128/7680 by access-group \"inside\""
+    },
+    {
+      "line": 958,
+      "raw": "<172>Feb 01 2023 17:24:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:212.172.16.196/49647 dst outside:58.83.225.217/7680 by access-group \"inside\""
+    },
+    {
+      "line": 959,
+      "raw": "<172>Feb 01 2023 17:29:28 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:216.187.57.163/55275 dst outside:92.154.108.71/7680 by access-group \"inside\""
+    },
+    {
+      "line": 960,
+      "raw": "<172>Feb 01 2023 17:29:28 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:46.199.164.157/55275 dst outside:188.8.91.199/7680 by access-group \"inside\""
+    },
+    {
+      "line": 961,
+      "raw": "<172>Feb 01 2023 17:39:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:130.184.18.85/55326 dst outside:234.93.61.206/54443 by access-group \"inside\""
+    },
+    {
+      "line": 962,
+      "raw": "<172>Feb 01 2023 17:39:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:18.5.57.60/55326 dst outside:75.17.117.65/54443 by access-group \"inside\""
+    },
+    {
+      "line": 963,
+      "raw": "<172>Feb 03 2023 18:19:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:140.5.88.111/65331 dst outside:179.140.8.39/7680 by access-group \"inside\""
+    },
+    {
+      "line": 964,
+      "raw": "<172>Feb 03 2023 18:19:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:209.169.144.78/65331 dst outside:242.63.180.74/7680 by access-group \"inside\""
+    },
+    {
+      "line": 965,
+      "raw": "<172>Feb 03 2023 18:25:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:20.19.206.111/58992 dst outside:21.241.87.63/54443 by access-group \"inside\""
+    },
+    {
+      "line": 966,
+      "raw": "<172>Feb 03 2023 18:25:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:48.140.12.187/58992 dst outside:239.17.115.28/54443 by access-group \"inside\""
+    },
+    {
+      "line": 967,
+      "raw": "<172>Feb 03 2023 18:50:16 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.23.154.81/60809 dst outside:29.9.38.19/54443 by access-group \"inside\""
+    },
+    {
+      "line": 968,
+      "raw": "<172>Feb 03 2023 18:50:16 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:220.237.162.185/60809 dst outside:112.16.230.1/54443 by access-group \"inside\""
+    },
+    {
+      "line": 969,
+      "raw": "<172>Feb 03 2023 18:54:28 10.52.255.1 : %PIX-4-106023: Deny udp src inside:241.34.35.70/59752 dst outside:208.185.91.156/443 by access-group \"inside\""
+    },
+    {
+      "line": 970,
+      "raw": "<172>Feb 03 2023 18:54:28 10.52.255.1 : %PIX-4-106023: Deny udp src inside:41.101.228.162/59752 dst outside:97.87.46.132/443 by access-group \"inside\""
+    },
+    {
+      "line": 971,
+      "raw": "<172>Feb 03 2023 18:54:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:159.212.191.73/58272 dst outside:253.187.193.151/80 by access-group \"inside\""
+    },
+    {
+      "line": 972,
+      "raw": "<172>Feb 03 2023 18:54:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:93.154.83.147/58272 dst outside:163.20.233.200/80 by access-group \"inside\""
+    },
+    {
+      "line": 973,
+      "raw": "<172>Feb 03 2023 18:54:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:175.104.146.17/61741 dst outside:197.11.29.68/54443 by access-group \"inside\""
+    },
+    {
+      "line": 974,
+      "raw": "<172>Feb 03 2023 18:54:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:211.210.83.165/61741 dst outside:152.184.114.213/54443 by access-group \"inside\""
+    },
+    {
+      "line": 975,
+      "raw": "<172>Feb 03 2023 18:54:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:216.112.116.248/61742 dst outside:147.62.16.4/54443 by access-group \"inside\""
+    },
+    {
+      "line": 976,
+      "raw": "<172>Feb 03 2023 18:54:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:34.200.171.147/61742 dst outside:151.82.59.50/54443 by access-group \"inside\""
+    },
+    {
+      "line": 977,
+      "raw": "<172>Feb 03 2023 18:54:47 10.52.255.1 : %PIX-4-106023: Deny udp src inside:124.88.184.65/64993 dst outside:244.43.53.12/443 by access-group \"inside\""
+    },
+    {
+      "line": 978,
+      "raw": "<172>Feb 03 2023 18:54:47 10.52.255.1 : %PIX-4-106023: Deny udp src inside:234.50.54.99/64993 dst outside:47.188.70.71/443 by access-group \"inside\""
+    },
+    {
+      "line": 979,
+      "raw": "<172>Feb 03 2023 18:54:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:117.182.248.108/60902 dst outside:92.127.97.0/54443 by access-group \"inside\""
+    },
+    {
+      "line": 980,
+      "raw": "<172>Feb 03 2023 18:54:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:179.210.162.145/60902 dst outside:66.189.155.17/54443 by access-group \"inside\""
+    },
+    {
+      "line": 981,
+      "raw": "<172>Feb 03 2023 18:59:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:15.121.163.237/61297 dst outside:66.140.107.74/54443 by access-group \"inside\""
+    },
+    {
+      "line": 982,
+      "raw": "<172>Feb 03 2023 18:59:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:248.232.40.172/61297 dst outside:210.47.233.51/54443 by access-group \"inside\""
+    },
+    {
+      "line": 983,
+      "raw": "<172>Feb 03 2023 18:59:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:121.51.199.69/46747 dst hosts:8.75.228.127/4505 by access-group \"outside\""
+    },
+    {
+      "line": 984,
+      "raw": "<172>Feb 03 2023 18:59:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:142.19.224.28/46747 dst hosts:90.114.205.250/4505 by access-group \"outside\""
+    },
+    {
+      "line": 985,
+      "raw": "<172>Feb 03 2023 19:05:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:214.123.141.242/56220 dst outside:139.151.228.215/80 by access-group \"inside\""
+    },
+    {
+      "line": 986,
+      "raw": "<172>Feb 03 2023 19:05:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:38.165.225.22/56220 dst outside:52.31.163.160/80 by access-group \"inside\""
+    },
+    {
+      "line": 987,
+      "raw": "<172>Feb 03 2023 19:05:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:31.41.174.29/56226 dst outside:228.241.82.91/80 by access-group \"inside\""
+    },
+    {
+      "line": 988,
+      "raw": "<172>Feb 03 2023 19:05:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:49.167.196.44/56226 dst outside:31.38.21.106/80 by access-group \"inside\""
+    },
+    {
+      "line": 989,
+      "raw": "<172>Feb 03 2023 19:09:55 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:252.243.132.179/45968 dst hosts:54.251.140.228/1108 by access-group \"outside\""
+    },
+    {
+      "line": 990,
+      "raw": "<172>Feb 03 2023 19:09:55 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:36.253.39.245/45968 dst hosts:11.186.147.160/1108 by access-group \"outside\""
+    },
+    {
+      "line": 991,
+      "raw": "<172>Feb 03 2023 19:10:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:122.111.1.102/64314 dst outside:38.81.175.71/80 by access-group \"inside\""
+    },
+    {
+      "line": 992,
+      "raw": "<172>Feb 03 2023 19:10:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:183.14.182.108/64314 dst outside:57.108.87.29/80 by access-group \"inside\""
+    },
+    {
+      "line": 993,
+      "raw": "<172>Feb 03 2023 19:15:02 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:247.238.226.141/48563 dst hosts:229.169.200.45/81 by access-group \"outside\""
+    },
+    {
+      "line": 994,
+      "raw": "<172>Feb 03 2023 19:15:02 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:32.220.135.36/48563 dst hosts:254.21.202.206/81 by access-group \"outside\""
+    },
+    {
+      "line": 995,
+      "raw": "<172>Feb 03 2023 19:15:04 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:215.69.92.83/53123 dst outside:172.138.151.140/7680 by access-group \"inside\""
+    },
+    {
+      "line": 996,
+      "raw": "<172>Feb 03 2023 19:15:04 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:72.255.218.42/53123 dst outside:246.55.83.72/7680 by access-group \"inside\""
+    },
+    {
+      "line": 997,
+      "raw": "<172>Feb 03 2023 19:29:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:4.128.35.117/56919 dst outside:83.197.204.28/7680 by access-group \"inside\""
+    },
+    {
+      "line": 998,
+      "raw": "<172>Feb 03 2023 19:29:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:43.106.236.209/56919 dst outside:134.15.21.98/7680 by access-group \"inside\""
+    },
+    {
+      "line": 999,
+      "raw": "<172>Feb 03 2023 19:29:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:198.115.64.192/50137 dst outside:52.103.33.67/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1000,
+      "raw": "<172>Feb 03 2023 19:29:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:64.201.231.59/50137 dst outside:178.37.157.194/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1001,
+      "raw": "<172>Feb 03 2023 19:39:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:142.209.158.77/56973 dst outside:11.118.192.119/80 by access-group \"inside\""
+    },
+    {
+      "line": 1002,
+      "raw": "<172>Feb 03 2023 19:39:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:223.80.169.223/56973 dst outside:96.7.48.217/80 by access-group \"inside\""
+    },
+    {
+      "line": 1003,
+      "raw": "<172>Feb 03 2023 19:44:42 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:41.126.42.180/53360 dst hosts:190.76.91.235/2375 by access-group \"outside\""
+    },
+    {
+      "line": 1004,
+      "raw": "<172>Feb 03 2023 19:44:42 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:55.128.211.8/53360 dst hosts:143.129.51.86/2375 by access-group \"outside\""
+    },
+    {
+      "line": 1005,
+      "raw": "<172>Feb 03 2023 19:44:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:152.162.41.101/50840 dst outside:187.10.119.117/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1006,
+      "raw": "<172>Feb 03 2023 19:44:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:38.52.47.69/50840 dst outside:237.228.183.124/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1007,
+      "raw": "<172>Feb 03 2023 19:44:51 10.52.255.1 : %PIX-4-106023: Deny udp src inside:140.207.143.18/137 dst outside:137.59.217.159/137 by access-group \"inside\""
+    },
+    {
+      "line": 1008,
+      "raw": "<172>Feb 03 2023 19:44:51 10.52.255.1 : %PIX-4-106023: Deny udp src inside:199.65.27.24/137 dst outside:122.63.132.26/137 by access-group \"inside\""
+    },
+    {
+      "line": 1009,
+      "raw": "<172>Feb 03 2023 19:55:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:163.227.1.185/61996 dst outside:244.228.229.148/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1010,
+      "raw": "<172>Feb 03 2023 19:55:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:230.2.86.15/59886 dst outside:194.52.140.18/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1011,
+      "raw": "<172>Feb 03 2023 19:55:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:50.92.98.234/61996 dst outside:21.17.244.57/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1012,
+      "raw": "<172>Feb 03 2023 19:55:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:94.133.152.205/59886 dst outside:83.92.227.199/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1013,
+      "raw": "<172>Feb 03 2023 19:55:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:11.233.171.90/52938 dst outside:83.157.242.30/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1014,
+      "raw": "<172>Feb 03 2023 19:55:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:114.29.16.223/52938 dst outside:142.23.30.119/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1015,
+      "raw": "<172>Feb 03 2023 19:55:27 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:183.203.236.23/63854 dst outside:176.118.46.164/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1016,
+      "raw": "<172>Feb 03 2023 19:55:27 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:232.31.240.226/63854 dst outside:27.240.65.87/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1017,
+      "raw": "<172>Feb 03 2023 19:59:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:150.245.76.169/63776 dst outside:44.39.174.199/80 by access-group \"inside\""
+    },
+    {
+      "line": 1018,
+      "raw": "<172>Feb 03 2023 19:59:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:2.217.133.65/63776 dst outside:4.131.129.230/80 by access-group \"inside\""
+    },
+    {
+      "line": 1019,
+      "raw": "<172>Feb 03 2023 20:04:57 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:228.193.252.159/1154 dst inside:213.252.18.198/7680 by access-group \"outside\""
+    },
+    {
+      "line": 1020,
+      "raw": "<172>Feb 03 2023 20:04:57 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:8.109.202.27/1154 dst inside:107.123.183.82/7680 by access-group \"outside\""
+    },
+    {
+      "line": 1023,
+      "raw": "<172>Feb 06 2023 13:35:38 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:252.49.166.248/60629 dst outside:89.193.128.61/9997 by access-group \"inside\""
+    },
+    {
+      "line": 1024,
+      "raw": "<172>Feb 06 2023 13:35:38 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:53.235.208.218/60629 dst outside:69.208.154.107/9997 by access-group \"inside\""
+    },
+    {
+      "line": 1025,
+      "raw": "<172>Feb 06 2023 13:36:04 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:169.232.219.191/57828 dst outside:11.227.55.222/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1026,
+      "raw": "<172>Feb 06 2023 13:39:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:141.240.58.235/58483 dst outside:65.69.184.67/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1027,
+      "raw": "<172>Feb 06 2023 13:39:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:170.34.111.222/58483 dst outside:250.22.228.231/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1028,
+      "raw": "<172>Feb 06 2023 13:39:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:203.1.65.62/64195 dst outside:213.242.31.27/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1029,
+      "raw": "<172>Feb 06 2023 13:39:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:50.253.68.115/64195 dst outside:132.145.133.45/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1030,
+      "raw": "<172>Feb 06 2023 13:39:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:140.37.117.78/59488 dst outside:234.118.99.221/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1031,
+      "raw": "<172>Feb 06 2023 13:39:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:170.29.57.8/59488 dst outside:250.19.228.122/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1032,
+      "raw": "<172>Feb 06 2023 13:39:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:237.73.69.192/53348 dst outside:27.224.189.141/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1033,
+      "raw": "<172>Feb 06 2023 13:39:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:238.74.9.254/53348 dst outside:128.108.68.175/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1034,
+      "raw": "<172>Feb 06 2023 13:46:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:113.198.133.127/61043 dst outside:63.39.194.127/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1035,
+      "raw": "<172>Feb 06 2023 13:46:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:204.247.30.5/61043 dst outside:68.115.112.215/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1036,
+      "raw": "<172>Feb 06 2023 13:48:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:235.0.167.163/65424 dst outside:6.159.164.71/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1037,
+      "raw": "<172>Feb 06 2023 13:48:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:87.191.209.19/65424 dst outside:216.124.175.135/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1038,
+      "raw": "<172>Feb 06 2023 13:49:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:140.158.130.115/59355 dst outside:167.4.9.35/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1039,
+      "raw": "<172>Feb 06 2023 13:49:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:251.149.15.252/59355 dst outside:247.92.243.40/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1040,
+      "raw": "<172>Feb 06 2023 13:49:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:247.207.230.203/65389 dst outside:192.136.151.64/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1041,
+      "raw": "<172>Feb 06 2023 13:49:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:80.76.116.201/65389 dst outside:68.100.100.78/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1042,
+      "raw": "<172>Feb 06 2023 13:55:25 10.52.255.1 : %PIX-4-106023: Deny udp src inside:127.205.248.93/51643 dst outside:144.180.139.211/443 by access-group \"inside\""
+    },
+    {
+      "line": 1043,
+      "raw": "<172>Feb 06 2023 13:55:25 10.52.255.1 : %PIX-4-106023: Deny udp src inside:250.125.53.228/51643 dst outside:9.18.165.81/443 by access-group \"inside\""
+    },
+    {
+      "line": 1044,
+      "raw": "<172>Feb 06 2023 13:55:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:198.33.147.205/54549 dst outside:226.154.24.92/80 by access-group \"inside\""
+    },
+    {
+      "line": 1045,
+      "raw": "<172>Feb 06 2023 13:55:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:38.31.216.233/54549 dst outside:33.227.99.108/80 by access-group \"inside\""
+    },
+    {
+      "line": 1046,
+      "raw": "<172>Feb 06 2023 13:55:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:175.52.108.58/53932 dst outside:87.15.211.24/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1047,
+      "raw": "<172>Feb 06 2023 13:55:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:56.79.177.65/53932 dst outside:249.84.44.54/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1048,
+      "raw": "<172>Feb 06 2023 13:55:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:122.179.106.125/54745 dst outside:195.102.117.234/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1049,
+      "raw": "<172>Feb 06 2023 13:55:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:179.150.230.110/54745 dst outside:172.66.200.213/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1050,
+      "raw": "<172>Feb 06 2023 13:55:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:100.7.201.252/53677 dst outside:228.102.66.99/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1051,
+      "raw": "<172>Feb 06 2023 13:55:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:210.46.96.147/53677 dst outside:40.102.76.8/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1052,
+      "raw": "<172>Feb 06 2023 13:55:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:114.120.205.222/54980 dst outside:203.131.205.147/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1053,
+      "raw": "<172>Feb 06 2023 13:55:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:167.10.219.92/54980 dst outside:106.76.90.184/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1054,
+      "raw": "<172>Feb 06 2023 13:55:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:135.58.175.31/54981 dst outside:36.156.129.101/80 by access-group \"inside\""
+    },
+    {
+      "line": 1055,
+      "raw": "<172>Feb 06 2023 13:55:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:237.74.53.15/54981 dst outside:57.134.18.106/80 by access-group \"inside\""
+    },
+    {
+      "line": 1056,
+      "raw": "<172>Feb 06 2023 13:55:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:14.213.243.199/58223 dst outside:105.190.173.156/80 by access-group \"inside\""
+    },
+    {
+      "line": 1057,
+      "raw": "<172>Feb 06 2023 13:55:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:22.143.73.84/58223 dst outside:166.250.173.113/80 by access-group \"inside\""
+    },
+    {
+      "line": 1058,
+      "raw": "<172>Feb 06 2023 13:59:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:129.234.83.63/62969 dst outside:34.187.223.142/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1059,
+      "raw": "<172>Feb 06 2023 13:59:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:76.170.98.160/62969 dst outside:226.247.223.111/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1060,
+      "raw": "<172>Feb 06 2023 14:05:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:51.109.88.123/8080 dst hosts:115.228.190.205/8260 by access-group \"outside\""
+    },
+    {
+      "line": 1061,
+      "raw": "<172>Feb 06 2023 14:05:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:99.163.173.121/8080 dst hosts:30.91.40.28/8260 by access-group \"outside\""
+    },
+    {
+      "line": 1062,
+      "raw": "<172>Feb 06 2023 14:05:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:39.34.216.45/55411 dst outside:120.85.241.201/80 by access-group \"inside\""
+    },
+    {
+      "line": 1063,
+      "raw": "<172>Feb 06 2023 14:05:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:53.164.169.9/55411 dst outside:236.83.108.37/80 by access-group \"inside\""
+    },
+    {
+      "line": 1064,
+      "raw": "<172>Feb 06 2023 14:09:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:151.79.216.53/64052 dst outside:153.123.238.111/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1065,
+      "raw": "<172>Feb 06 2023 14:09:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:48.145.0.33/64052 dst outside:144.8.86.199/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1066,
+      "raw": "<172>Feb 06 2023 14:15:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:153.54.211.53/50250 dst outside:198.3.162.188/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1067,
+      "raw": "<172>Feb 06 2023 14:15:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:161.21.227.148/50250 dst outside:140.153.181.40/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1068,
+      "raw": "<172>Feb 06 2023 14:41:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:159.236.87.115/52965 dst outside:121.133.89.24/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1069,
+      "raw": "<172>Feb 06 2023 14:41:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:17.2.158.126/52965 dst outside:154.25.136.123/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1070,
+      "raw": "<172>Feb 06 2023 14:45:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:185.160.22.88/56742 dst outside:129.68.31.103/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1071,
+      "raw": "<172>Feb 06 2023 14:45:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:63.60.231.50/56742 dst outside:76.227.26.94/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1072,
+      "raw": "<172>Feb 06 2023 14:46:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:30.23.228.150/62075 dst outside:119.178.190.26/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1073,
+      "raw": "<172>Feb 06 2023 14:46:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:32.184.96.135/62075 dst outside:49.148.126.240/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1074,
+      "raw": "<172>Feb 06 2023 14:50:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:16.150.193.186/61561 dst outside:229.215.200.139/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1075,
+      "raw": "<172>Feb 06 2023 14:50:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:166.244.118.39/61561 dst outside:103.146.85.20/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1076,
+      "raw": "<172>Feb 06 2023 14:51:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:1.142.209.189/63207 dst outside:149.220.165.207/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1077,
+      "raw": "<172>Feb 06 2023 14:51:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:83.45.10.124/63207 dst outside:95.15.70.204/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1078,
+      "raw": "<172>Feb 06 2023 15:02:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:109.110.219.1/64928 dst outside:2.11.86.117/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1079,
+      "raw": "<172>Feb 06 2023 15:02:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:133.194.133.101/64928 dst outside:103.185.98.70/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1080,
+      "raw": "<172>Feb 06 2023 15:02:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:162.100.193.240/64930 dst outside:220.108.155.156/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1081,
+      "raw": "<172>Feb 06 2023 15:02:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:211.160.157.0/64930 dst outside:165.242.137.75/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1082,
+      "raw": "<172>Feb 06 2023 15:27:35 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:150.93.74.166/35763 dst sghosts:119.225.123.124/9115 by access-group \"outside\""
+    },
+    {
+      "line": 1083,
+      "raw": "<172>Feb 06 2023 15:27:35 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:213.246.185.231/35763 dst sghosts:218.101.210.96/9115 by access-group \"outside\""
+    },
+    {
+      "line": 1084,
+      "raw": "<172>Feb 10 2023 00:07:52 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:229.14.234.32/53922 dst outside:125.16.202.46/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1085,
+      "raw": "<172>Feb 10 2023 00:07:52 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:54.219.218.84/53922 dst outside:64.47.136.155/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1086,
+      "raw": "<172>Feb 10 2023 00:16:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:157.11.137.223/60019 dst outside:218.173.45.111/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1087,
+      "raw": "<172>Feb 10 2023 00:16:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:80.89.28.213/60019 dst outside:9.201.83.40/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1088,
+      "raw": "<172>Feb 10 2023 00:26:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:180.129.24.213/57841 dst outside:62.15.210.176/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1089,
+      "raw": "<172>Feb 10 2023 00:26:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:80.16.122.1/57841 dst outside:142.220.234.254/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1090,
+      "raw": "<172>Feb 10 2023 00:26:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:48.204.25.116/57682 dst outside:96.50.102.232/80 by access-group \"inside\""
+    },
+    {
+      "line": 1091,
+      "raw": "<172>Feb 10 2023 00:26:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:91.42.105.118/57682 dst outside:92.138.176.254/80 by access-group \"inside\""
+    },
+    {
+      "line": 1092,
+      "raw": "<172>Feb 10 2023 00:27:22 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:60.172.97.203/33797 dst sghosts:225.95.60.173/1774 by access-group \"outside\""
+    },
+    {
+      "line": 1093,
+      "raw": "<172>Feb 10 2023 00:27:22 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:60.20.233.54/33797 dst sghosts:184.203.6.111/1774 by access-group \"outside\""
+    },
+    {
+      "line": 1094,
+      "raw": "<172>Feb 10 2023 00:31:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:159.72.100.242/46854 dst inside:245.134.137.88/65001 by access-group \"outside\""
+    },
+    {
+      "line": 1095,
+      "raw": "<172>Feb 10 2023 00:31:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:201.108.66.197/46854 dst inside:44.13.129.183/65001 by access-group \"outside\""
+    },
+    {
+      "line": 1096,
+      "raw": "<172>Feb 10 2023 00:31:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:51.119.169.36/62297 dst outside:178.249.248.153/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1097,
+      "raw": "<172>Feb 10 2023 00:31:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:70.63.170.26/62297 dst outside:76.5.131.11/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1098,
+      "raw": "<172>Feb 10 2023 00:56:05 10.52.255.1 : %PIX-4-106023: Deny udp src outside:111.40.231.130/58914 dst inside:128.28.200.34/50777 by access-group \"outside\""
+    },
+    {
+      "line": 1099,
+      "raw": "<172>Feb 10 2023 00:56:05 10.52.255.1 : %PIX-4-106023: Deny udp src outside:204.114.144.243/58914 dst inside:92.48.221.63/50777 by access-group \"outside\""
+    },
+    {
+      "line": 1100,
+      "raw": "<172>Feb 10 2023 01:01:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:243.199.121.236/50304 dst outside:223.0.0.120/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1101,
+      "raw": "<172>Feb 10 2023 01:01:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:45.210.138.76/50304 dst outside:208.12.182.131/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1102,
+      "raw": "<172>Feb 10 2023 01:02:10 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:155.221.241.168/50864 dst hosts:217.57.127.16/81 by access-group \"outside\""
+    },
+    {
+      "line": 1103,
+      "raw": "<172>Feb 10 2023 01:02:10 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:87.87.170.156/50864 dst hosts:123.126.216.36/81 by access-group \"outside\""
+    },
+    {
+      "line": 1104,
+      "raw": "<172>Feb 10 2023 01:11:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:149.39.248.67/56047 dst outside:152.119.117.110/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1105,
+      "raw": "<172>Feb 10 2023 01:11:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:168.10.202.175/56047 dst outside:70.97.88.115/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1106,
+      "raw": "<172>Feb 10 2023 01:12:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:203.229.203.91/63865 dst outside:10.112.1.87/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1107,
+      "raw": "<172>Feb 10 2023 01:12:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:49.219.134.73/63865 dst outside:111.120.167.179/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1108,
+      "raw": "<172>Feb 10 2023 01:20:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:230.205.131.134/50551 dst outside:83.139.50.58/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1109,
+      "raw": "<172>Feb 10 2023 01:20:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:250.209.237.77/50551 dst outside:165.236.60.198/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1110,
+      "raw": "<172>Feb 12 2023 13:07:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:153.250.120.51/52741 dst outside:246.163.189.92/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1111,
+      "raw": "<172>Feb 12 2023 13:07:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:43.117.6.125/52741 dst outside:64.251.79.109/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1112,
+      "raw": "<172>Feb 12 2023 13:12:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:17.250.249.242/54247 dst outside:93.110.65.9/80 by access-group \"inside\""
+    },
+    {
+      "line": 1113,
+      "raw": "<172>Feb 12 2023 13:12:09 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:64.145.55.186/54247 dst outside:143.163.116.48/80 by access-group \"inside\""
+    },
+    {
+      "line": 1114,
+      "raw": "<172>Feb 12 2023 13:16:24 10.52.255.1 : %PIX-4-106023: Deny udp src outside:16.216.35.238/21031 dst sghosts:179.56.65.11/18030 by access-group \"outside\""
+    },
+    {
+      "line": 1115,
+      "raw": "<172>Feb 12 2023 13:16:24 10.52.255.1 : %PIX-4-106023: Deny udp src outside:223.187.187.205/21031 dst sghosts:115.108.39.225/18030 by access-group \"outside\""
+    },
+    {
+      "line": 1116,
+      "raw": "<172>Feb 12 2023 13:16:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:147.129.201.170/53944 dst outside:214.58.104.180/80 by access-group \"inside\""
+    },
+    {
+      "line": 1117,
+      "raw": "<172>Feb 12 2023 13:16:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:48.21.181.120/53944 dst outside:81.30.175.81/80 by access-group \"inside\""
+    },
+    {
+      "line": 1118,
+      "raw": "<172>Feb 12 2023 13:16:31 10.52.255.1 : %PIX-4-106023: Deny udp src outside:143.250.232.146/5843 dst sghosts:89.63.34.133/18031 by access-group \"outside\""
+    },
+    {
+      "line": 1119,
+      "raw": "<172>Feb 12 2023 13:16:31 10.52.255.1 : %PIX-4-106023: Deny udp src outside:93.84.113.70/5843 dst sghosts:44.69.148.145/18031 by access-group \"outside\""
+    },
+    {
+      "line": 1120,
+      "raw": "<172>Feb 12 2023 13:16:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:129.222.194.126/51748 dst outside:219.131.176.253/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1121,
+      "raw": "<172>Feb 12 2023 13:16:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:187.70.58.156/52230 dst outside:100.52.21.79/80 by access-group \"inside\""
+    },
+    {
+      "line": 1122,
+      "raw": "<172>Feb 12 2023 13:16:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:222.133.94.205/52230 dst outside:25.145.122.251/80 by access-group \"inside\""
+    },
+    {
+      "line": 1123,
+      "raw": "<172>Feb 12 2023 13:16:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:65.158.182.153/51748 dst outside:96.56.233.121/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1124,
+      "raw": "<172>Feb 12 2023 13:16:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:111.206.17.229/52231 dst outside:186.47.66.185/80 by access-group \"inside\""
+    },
+    {
+      "line": 1125,
+      "raw": "<172>Feb 12 2023 13:16:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:9.219.65.215/52231 dst outside:213.124.118.129/80 by access-group \"inside\""
+    },
+    {
+      "line": 1126,
+      "raw": "<172>Feb 12 2023 13:16:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:159.1.39.191/58264 dst outside:132.168.219.223/80 by access-group \"inside\""
+    },
+    {
+      "line": 1127,
+      "raw": "<172>Feb 12 2023 13:16:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:200.137.47.251/52053 dst outside:214.172.123.88/80 by access-group \"inside\""
+    },
+    {
+      "line": 1128,
+      "raw": "<172>Feb 12 2023 13:16:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:218.33.15.153/52053 dst outside:7.105.119.76/80 by access-group \"inside\""
+    },
+    {
+      "line": 1129,
+      "raw": "<172>Feb 12 2023 13:16:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:85.248.31.233/58264 dst outside:74.65.112.30/80 by access-group \"inside\""
+    },
+    {
+      "line": 1130,
+      "raw": "<172>Feb 12 2023 13:16:48 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:117.74.253.112/63680 dst outside:144.102.188.6/80 by access-group \"inside\""
+    },
+    {
+      "line": 1131,
+      "raw": "<172>Feb 12 2023 13:16:48 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:223.36.128.73/63680 dst outside:206.78.237.219/80 by access-group \"inside\""
+    },
+    {
+      "line": 1132,
+      "raw": "<172>Feb 12 2023 13:21:08 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:130.229.2.178/56870 dst outside:171.66.50.36/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1133,
+      "raw": "<172>Feb 12 2023 13:21:08 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:95.198.231.236/56870 dst outside:213.127.149.48/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1134,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:0.41.150.188/56981 dst outside:181.69.126.249/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1135,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:136.234.250.46/56832 dst outside:205.169.133.72/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1136,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:137.188.246.64/56875 dst outside:131.31.215.19/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1137,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:188.172.213.188/56868 dst outside:202.148.215.163/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1138,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:211.4.47.61/56875 dst outside:178.67.61.22/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1139,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:220.185.125.134/63861 dst outside:233.31.119.211/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1140,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:244.78.238.182/56832 dst outside:67.144.122.134/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1141,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:34.38.204.170/63861 dst outside:172.24.182.85/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1142,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:69.199.90.214/56981 dst outside:255.254.175.225/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1143,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:73.14.0.209/56854 dst outside:207.17.198.9/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1144,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:8.31.162.63/56868 dst outside:199.6.77.116/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1145,
+      "raw": "<172>Feb 12 2023 13:21:10 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:84.144.128.211/56854 dst outside:104.166.193.59/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1146,
+      "raw": "<172>Feb 12 2023 13:21:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:162.129.92.178/57025 dst outside:93.94.21.73/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1147,
+      "raw": "<172>Feb 12 2023 13:21:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:85.89.155.255/57025 dst outside:34.226.85.208/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1148,
+      "raw": "<172>Feb 12 2023 13:31:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:111.214.173.205/64156 dst outside:125.199.216.233/80 by access-group \"inside\""
+    },
+    {
+      "line": 1149,
+      "raw": "<172>Feb 12 2023 13:31:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:230.242.150.250/64156 dst outside:178.100.200.119/80 by access-group \"inside\""
+    },
+    {
+      "line": 1150,
+      "raw": "<172>Feb 12 2023 13:36:24 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:223.195.172.168/4106 dst inside:95.175.176.36/2222 by access-group \"outside\""
+    },
+    {
+      "line": 1151,
+      "raw": "<172>Feb 12 2023 13:36:24 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:225.137.148.17/4106 dst inside:161.205.172.145/2222 by access-group \"outside\""
+    },
+    {
+      "line": 1152,
+      "raw": "<172>Feb 12 2023 13:36:29 10.52.255.1 : %PIX-4-106023: Deny udp src inside:165.149.223.183/58758 dst outside:197.136.207.57/3544 by access-group \"inside\""
+    },
+    {
+      "line": 1153,
+      "raw": "<172>Feb 12 2023 13:36:29 10.52.255.1 : %PIX-4-106023: Deny udp src inside:208.37.155.183/58758 dst outside:60.166.30.139/3544 by access-group \"inside\""
+    },
+    {
+      "line": 1154,
+      "raw": "<172>Feb 12 2023 13:37:04 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:103.97.149.68/59620 dst hosts:243.114.2.176/80 by access-group \"outside\""
+    },
+    {
+      "line": 1155,
+      "raw": "<172>Feb 12 2023 13:37:04 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:64.202.80.165/59620 dst hosts:78.194.56.195/80 by access-group \"outside\""
+    },
+    {
+      "line": 1156,
+      "raw": "<172>Feb 12 2023 13:41:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:101.161.222.55/51336 dst outside:137.85.72.232/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1157,
+      "raw": "<172>Feb 12 2023 13:41:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:226.193.68.6/51336 dst outside:98.251.23.123/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1158,
+      "raw": "<172>Feb 12 2023 13:41:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:151.11.246.244/61408 dst outside:129.35.35.141/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1159,
+      "raw": "<172>Feb 12 2023 13:41:46 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:210.83.183.3/61408 dst outside:251.60.4.39/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1160,
+      "raw": "<172>Feb 12 2023 13:41:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:0.237.98.249/51609 dst outside:137.55.255.236/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1161,
+      "raw": "<172>Feb 12 2023 13:41:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:231.47.165.188/51609 dst outside:78.83.51.211/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1162,
+      "raw": "<172>Feb 12 2023 14:01:03 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:198.65.215.15/50427 dst hosts:73.105.82.169/57291 by access-group \"outside\""
+    },
+    {
+      "line": 1163,
+      "raw": "<172>Feb 12 2023 14:01:03 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:38.144.186.168/50427 dst hosts:27.133.170.13/57291 by access-group \"outside\""
+    },
+    {
+      "line": 1164,
+      "raw": "<172>Feb 12 2023 14:01:28 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:40.39.0.164/50427 dst hosts:96.36.53.59/39169 by access-group \"outside\""
+    },
+    {
+      "line": 1165,
+      "raw": "<172>Feb 12 2023 14:01:28 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:71.72.255.4/50427 dst hosts:76.32.221.245/39169 by access-group \"outside\""
+    },
+    {
+      "line": 1166,
+      "raw": "<172>Feb 12 2023 14:01:32 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:61.77.40.218/50427 dst hosts:151.77.238.165/41900 by access-group \"outside\""
+    },
+    {
+      "line": 1167,
+      "raw": "<172>Feb 12 2023 14:01:38 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:106.147.83.115/50427 dst hosts:57.90.179.238/34558 by access-group \"outside\""
+    },
+    {
+      "line": 1168,
+      "raw": "<172>Feb 12 2023 14:01:38 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:106.230.199.23/50427 dst hosts:250.253.248.36/34558 by access-group \"outside\""
+    },
+    {
+      "line": 1169,
+      "raw": "<172>Feb 12 2023 14:01:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:183.191.15.144/50427 dst hosts:82.25.121.40/58516 by access-group \"outside\""
+    },
+    {
+      "line": 1170,
+      "raw": "<172>Feb 12 2023 14:01:39 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:29.211.153.221/50427 dst hosts:79.50.136.143/58516 by access-group \"outside\""
+    },
+    {
+      "line": 1171,
+      "raw": "<172>Feb 12 2023 14:01:47 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:206.128.58.80/50427 dst signal:246.15.245.231/43931 by access-group \"outside\""
+    },
+    {
+      "line": 1172,
+      "raw": "<172>Feb 12 2023 14:01:47 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:69.144.94.241/50427 dst signal:191.158.66.148/43931 by access-group \"outside\""
+    },
+    {
+      "line": 1173,
+      "raw": "<172>Feb 12 2023 14:02:00 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:139.64.157.11/50427 dst signal:137.143.37.194/55596 by access-group \"outside\""
+    },
+    {
+      "line": 1174,
+      "raw": "<172>Feb 12 2023 14:02:00 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:227.128.118.232/50427 dst signal:66.190.197.3/55596 by access-group \"outside\""
+    },
+    {
+      "line": 1175,
+      "raw": "<172>Feb 12 2023 14:02:03 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:237.188.34.186/50427 dst signal:77.57.237.176/2728 by access-group \"outside\""
+    },
+    {
+      "line": 1176,
+      "raw": "<172>Feb 12 2023 14:02:03 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:5.121.195.137/50427 dst signal:187.199.164.220/2728 by access-group \"outside\""
+    },
+    {
+      "line": 1179,
+      "raw": "<172>Feb 12 2023 14:07:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:146.225.241.123/54183 dst outside:46.16.209.249/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1180,
+      "raw": "<172>Feb 12 2023 14:07:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:91.195.154.213/54183 dst outside:33.56.204.210/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1181,
+      "raw": "<172>Feb 12 2023 14:12:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:166.94.33.39/56272 dst outside:121.221.115.123/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1182,
+      "raw": "<172>Feb 12 2023 14:12:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:210.81.168.227/56272 dst outside:153.221.213.66/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1183,
+      "raw": "<172>Feb 12 2023 14:15:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:117.52.40.87/54060 dst outside:90.80.24.230/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1184,
+      "raw": "<172>Feb 12 2023 14:15:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:207.8.254.182/54060 dst outside:2.46.129.13/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1185,
+      "raw": "<172>Feb 12 2023 14:21:58 10.52.255.1 : %PIX-4-106023: Deny udp src inside:114.192.225.136/64843 dst outside:1.13.15.221/50745 by access-group \"inside\""
+    },
+    {
+      "line": 1186,
+      "raw": "<172>Feb 12 2023 14:21:58 10.52.255.1 : %PIX-4-106023: Deny udp src inside:206.220.42.158/64843 dst outside:68.63.121.132/50745 by access-group \"inside\""
+    },
+    {
+      "line": 1187,
+      "raw": "<172>Feb 12 2023 14:32:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:183.207.192.142/51306 dst outside:186.131.215.72/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1188,
+      "raw": "<172>Feb 12 2023 14:32:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:47.121.114.130/51306 dst outside:226.158.180.191/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1197,
+      "raw": "<172>Feb 14 2023 18:11:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:0.169.103.213/53630 dst outside:102.149.184.220/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1198,
+      "raw": "<172>Feb 14 2023 18:11:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:241.178.171.149/53630 dst outside:18.236.63.112/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1199,
+      "raw": "<172>Feb 14 2023 18:11:54 10.52.255.1 : %PIX-4-106023: Deny udp src inside:228.179.234.98/54209 dst outside:79.162.93.47/443 by access-group \"inside\""
+    },
+    {
+      "line": 1200,
+      "raw": "<172>Feb 14 2023 18:11:54 10.52.255.1 : %PIX-4-106023: Deny udp src inside:59.115.236.29/54209 dst outside:65.170.104.68/443 by access-group \"inside\""
+    },
+    {
+      "line": 1201,
+      "raw": "<172>Feb 14 2023 18:12:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:117.30.134.11/60467 dst outside:41.63.14.230/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1202,
+      "raw": "<172>Feb 14 2023 18:12:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:29.246.1.48/60467 dst outside:71.253.98.212/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1203,
+      "raw": "<172>Feb 14 2023 18:16:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:249.107.164.97/57877 dst outside:122.219.72.159/80 by access-group \"inside\""
+    },
+    {
+      "line": 1204,
+      "raw": "<172>Feb 14 2023 18:16:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:33.77.147.17/57877 dst outside:119.200.156.65/80 by access-group \"inside\""
+    },
+    {
+      "line": 1205,
+      "raw": "<172>Feb 14 2023 18:17:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:13.82.200.27/62244 dst outside:126.189.60.113/80 by access-group \"inside\""
+    },
+    {
+      "line": 1206,
+      "raw": "<172>Feb 14 2023 18:17:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:54.33.155.187/62244 dst outside:160.53.51.73/80 by access-group \"inside\""
+    },
+    {
+      "line": 1207,
+      "raw": "<172>Feb 14 2023 18:17:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:14.144.187.79/62288 dst outside:236.166.205.230/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1208,
+      "raw": "<172>Feb 14 2023 18:17:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:64.114.153.178/62288 dst outside:16.228.74.229/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1209,
+      "raw": "<172>Feb 14 2023 18:21:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:100.195.22.153/58872 dst outside:103.226.179.167/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1210,
+      "raw": "<172>Feb 14 2023 18:21:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:57.134.37.125/58872 dst outside:158.67.33.206/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1211,
+      "raw": "<172>Feb 14 2023 18:22:08 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:21.207.13.165/53857 dst outside:207.53.12.235/80 by access-group \"inside\""
+    },
+    {
+      "line": 1212,
+      "raw": "<172>Feb 14 2023 18:22:08 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:93.87.77.102/53857 dst outside:172.139.95.129/80 by access-group \"inside\""
+    },
+    {
+      "line": 1213,
+      "raw": "<172>Feb 14 2023 18:27:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:146.189.182.34/50303 dst outside:25.86.95.219/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1214,
+      "raw": "<172>Feb 14 2023 18:27:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:53.97.171.172/50303 dst outside:43.36.126.232/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1215,
+      "raw": "<172>Feb 14 2023 18:27:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:138.132.126.96/54112 dst outside:44.98.187.46/80 by access-group \"inside\""
+    },
+    {
+      "line": 1216,
+      "raw": "<172>Feb 14 2023 18:27:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:96.180.158.235/54112 dst outside:127.177.199.164/80 by access-group \"inside\""
+    },
+    {
+      "line": 1217,
+      "raw": "<172>Feb 14 2023 18:27:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:238.156.114.174/63596 dst outside:183.99.191.54/80 by access-group \"inside\""
+    },
+    {
+      "line": 1218,
+      "raw": "<172>Feb 14 2023 18:27:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:8.13.92.104/63596 dst outside:101.129.73.85/80 by access-group \"inside\""
+    },
+    {
+      "line": 1219,
+      "raw": "<172>Feb 14 2023 18:27:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:226.195.107.3/64718 dst outside:186.116.83.154/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1220,
+      "raw": "<172>Feb 14 2023 18:27:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:254.63.15.13/64718 dst outside:186.133.63.112/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1221,
+      "raw": "<172>Feb 14 2023 18:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:136.96.119.146/63295 dst outside:161.92.87.9/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1222,
+      "raw": "<172>Feb 14 2023 18:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:212.104.164.151/63296 dst outside:224.64.232.224/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1223,
+      "raw": "<172>Feb 14 2023 18:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:5.35.94.94/63295 dst outside:167.137.185.84/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1224,
+      "raw": "<172>Feb 14 2023 18:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:58.242.67.177/63296 dst outside:188.250.142.235/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1225,
+      "raw": "<172>Feb 14 2023 18:37:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:110.170.29.169/55075 dst outside:39.228.212.196/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1226,
+      "raw": "<172>Feb 14 2023 18:37:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:21.54.201.236/55075 dst outside:199.102.202.179/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1227,
+      "raw": "<172>Feb 14 2023 18:42:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:163.82.39.49/52344 dst outside:251.197.209.83/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1228,
+      "raw": "<172>Feb 14 2023 18:42:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:82.119.237.240/52344 dst outside:173.92.184.174/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1229,
+      "raw": "<172>Feb 14 2023 18:47:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:122.235.129.34/63628 dst outside:145.239.33.146/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1230,
+      "raw": "<172>Feb 14 2023 18:47:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:131.71.63.240/63628 dst outside:3.46.56.250/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1231,
+      "raw": "<172>Feb 14 2023 18:47:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:164.75.170.120/52544 dst outside:134.168.163.191/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1232,
+      "raw": "<172>Feb 14 2023 18:47:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:212.25.86.204/52544 dst outside:198.36.147.184/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1233,
+      "raw": "<172>Feb 14 2023 18:47:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:111.103.13.150/51238 dst outside:19.192.65.36/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1234,
+      "raw": "<172>Feb 14 2023 18:47:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:123.12.40.209/51238 dst outside:161.58.220.146/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1235,
+      "raw": "<172>Feb 14 2023 18:56:52 10.52.255.1 : %PIX-4-106023: Deny udp src inside:181.1.6.45/52740 dst outside:144.55.186.50/3544 by access-group \"inside\""
+    },
+    {
+      "line": 1236,
+      "raw": "<172>Feb 14 2023 18:56:52 10.52.255.1 : %PIX-4-106023: Deny udp src inside:248.26.75.130/52740 dst outside:114.34.25.66/3544 by access-group \"inside\""
+    },
+    {
+      "line": 1239,
+      "raw": "<172>Feb 14 2023 18:57:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:2.125.110.148/64574 dst outside:239.3.135.72/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1240,
+      "raw": "<172>Feb 14 2023 18:57:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:30.63.248.120/64574 dst outside:133.4.150.233/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1241,
+      "raw": "<172>Feb 14 2023 18:57:21 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:123.33.229.211/51530 dst inside:190.196.133.188/12039 by access-group \"outside\""
+    },
+    {
+      "line": 1242,
+      "raw": "<172>Feb 14 2023 19:02:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:158.165.253.55/60402 dst outside:90.231.26.93/80 by access-group \"inside\""
+    },
+    {
+      "line": 1243,
+      "raw": "<172>Feb 14 2023 19:02:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:222.89.230.5/60402 dst outside:179.190.28.216/80 by access-group \"inside\""
+    },
+    {
+      "line": 1244,
+      "raw": "<172>Feb 14 2023 19:07:31 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:233.252.194.237/60652 dst outside:65.142.47.52/80 by access-group \"inside\""
+    },
+    {
+      "line": 1245,
+      "raw": "<172>Feb 14 2023 19:07:31 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:238.176.151.202/60652 dst outside:94.28.55.76/80 by access-group \"inside\""
+    },
+    {
+      "line": 1246,
+      "raw": "<172>Feb 14 2023 19:12:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:33.7.37.229/65143 dst outside:252.241.213.34/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1247,
+      "raw": "<172>Feb 14 2023 19:12:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:6.15.246.48/65143 dst outside:115.48.12.75/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1248,
+      "raw": "<172>Feb 14 2023 19:22:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:119.37.136.55/63338 dst outside:124.114.75.84/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1249,
+      "raw": "<172>Feb 14 2023 19:22:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:41.146.172.246/63338 dst outside:104.0.98.186/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1250,
+      "raw": "<172>Feb 14 2023 19:31:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:183.25.175.251/63642 dst outside:194.147.184.169/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1251,
+      "raw": "<172>Feb 14 2023 19:31:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:194.206.90.74/63642 dst outside:167.167.102.87/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1252,
+      "raw": "<172>Feb 18 2023 11:33:08 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.49.139.71/55181 dst outside:189.95.117.244/80 by access-group \"inside\""
+    },
+    {
+      "line": 1253,
+      "raw": "<172>Feb 18 2023 11:33:08 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:127.9.80.189/55181 dst outside:247.121.54.188/80 by access-group \"inside\""
+    },
+    {
+      "line": 1254,
+      "raw": "<172>Feb 18 2023 11:46:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:13.35.96.107/53536 dst outside:79.27.235.102/80 by access-group \"inside\""
+    },
+    {
+      "line": 1255,
+      "raw": "<172>Feb 18 2023 11:46:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:170.175.187.133/53536 dst outside:80.231.30.199/80 by access-group \"inside\""
+    },
+    {
+      "line": 1256,
+      "raw": "<172>Feb 18 2023 11:47:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:108.131.140.54/65298 dst outside:220.214.73.30/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1257,
+      "raw": "<172>Feb 18 2023 11:47:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:219.168.178.238/65299 dst outside:251.15.62.179/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1258,
+      "raw": "<172>Feb 18 2023 11:47:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:50.212.20.28/65298 dst outside:128.115.160.213/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1259,
+      "raw": "<172>Feb 18 2023 11:47:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:86.54.79.103/65299 dst outside:118.72.246.40/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1260,
+      "raw": "<172>Feb 18 2023 11:47:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:178.15.126.86/56105 dst outside:81.150.219.80/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1261,
+      "raw": "<172>Feb 18 2023 11:47:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:204.5.130.208/56105 dst outside:3.30.56.184/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1262,
+      "raw": "<172>Feb 18 2023 11:57:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:103.100.191.241/51610 dst outside:241.190.192.171/80 by access-group \"inside\""
+    },
+    {
+      "line": 1263,
+      "raw": "<172>Feb 18 2023 11:57:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:195.200.178.86/51610 dst outside:130.177.142.230/80 by access-group \"inside\""
+    },
+    {
+      "line": 1264,
+      "raw": "<172>Feb 18 2023 12:02:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:136.74.173.195/56919 dst outside:181.199.46.69/80 by access-group \"inside\""
+    },
+    {
+      "line": 1265,
+      "raw": "<172>Feb 18 2023 12:02:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:144.105.54.238/56919 dst outside:121.232.36.17/80 by access-group \"inside\""
+    },
+    {
+      "line": 1266,
+      "raw": "<172>Feb 18 2023 12:02:06 10.52.255.1 : %PIX-4-106023: Deny udp src inside:198.183.30.162/137 dst outside:67.127.160.52/137 by access-group \"inside\""
+    },
+    {
+      "line": 1267,
+      "raw": "<172>Feb 18 2023 12:02:06 10.52.255.1 : %PIX-4-106023: Deny udp src inside:201.247.200.115/137 dst outside:252.235.155.171/137 by access-group \"inside\""
+    },
+    {
+      "line": 1268,
+      "raw": "<172>Feb 18 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:130.98.131.1/55398 dst outside:200.1.94.89/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1269,
+      "raw": "<172>Feb 18 2023 12:02:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:245.72.214.134/55398 dst outside:15.114.112.244/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1270,
+      "raw": "<172>Feb 18 2023 12:10:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:126.212.176.36/57427 dst outside:84.107.243.106/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1271,
+      "raw": "<172>Feb 18 2023 12:10:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:254.125.106.210/57427 dst outside:178.55.98.121/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1272,
+      "raw": "<172>Feb 18 2023 12:11:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:19.11.172.119/56070 dst outside:58.213.82.144/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1273,
+      "raw": "<172>Feb 18 2023 12:11:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:204.176.3.152/56070 dst outside:17.174.101.188/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1274,
+      "raw": "<172>Feb 18 2023 12:12:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:150.14.31.13/49801 dst outside:113.153.201.40/80 by access-group \"inside\""
+    },
+    {
+      "line": 1275,
+      "raw": "<172>Feb 18 2023 12:12:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:214.139.171.109/49801 dst outside:144.251.128.36/80 by access-group \"inside\""
+    },
+    {
+      "line": 1276,
+      "raw": "<172>Feb 18 2023 12:12:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:119.128.149.157/58913 dst outside:94.99.15.16/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1277,
+      "raw": "<172>Feb 18 2023 12:12:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:150.159.248.53/58913 dst outside:204.81.59.201/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1278,
+      "raw": "<172>Feb 18 2023 12:12:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:118.241.21.68/53662 dst outside:78.84.96.237/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1279,
+      "raw": "<172>Feb 18 2023 12:12:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:23.211.159.216/53662 dst outside:20.238.146.22/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1280,
+      "raw": "<172>Feb 18 2023 12:18:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:134.245.55.211/62489 dst outside:21.67.72.66/80 by access-group \"inside\""
+    },
+    {
+      "line": 1281,
+      "raw": "<172>Feb 18 2023 12:18:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:214.216.106.182/62489 dst outside:46.6.115.68/80 by access-group \"inside\""
+    },
+    {
+      "line": 1282,
+      "raw": "<172>Feb 18 2023 12:37:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:39.115.27.129/63902 dst outside:121.151.115.21/80 by access-group \"inside\""
+    },
+    {
+      "line": 1283,
+      "raw": "<172>Feb 18 2023 12:37:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:50.155.232.160/63902 dst outside:22.244.69.172/80 by access-group \"inside\""
+    },
+    {
+      "line": 1284,
+      "raw": "<172>Feb 18 2023 12:38:03 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:168.245.156.126/64224 dst outside:42.223.212.226/80 by access-group \"inside\""
+    },
+    {
+      "line": 1285,
+      "raw": "<172>Feb 18 2023 12:38:03 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:213.140.56.4/64224 dst outside:228.212.53.77/80 by access-group \"inside\""
+    },
+    {
+      "line": 1286,
+      "raw": "<172>Feb 18 2023 12:52:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:102.175.5.136/59658 dst outside:163.214.172.83/80 by access-group \"inside\""
+    },
+    {
+      "line": 1287,
+      "raw": "<172>Feb 18 2023 12:52:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:240.189.131.217/59658 dst outside:167.62.151.64/80 by access-group \"inside\""
+    },
+    {
+      "line": 1288,
+      "raw": "<172>Feb 18 2023 12:56:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:170.96.11.37/62367 dst outside:214.181.89.110/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1289,
+      "raw": "<172>Feb 18 2023 12:56:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:37.245.124.17/62367 dst outside:254.130.57.191/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1290,
+      "raw": "<172>Feb 18 2023 12:57:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:166.133.122.51/54643 dst outside:141.97.249.143/80 by access-group \"inside\""
+    },
+    {
+      "line": 1291,
+      "raw": "<172>Feb 18 2023 12:57:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:74.185.159.189/54643 dst outside:204.115.171.158/80 by access-group \"inside\""
+    },
+    {
+      "line": 1292,
+      "raw": "<172>Feb 20 2023 22:12:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:100.52.90.96/56819 dst outside:34.180.191.99/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1293,
+      "raw": "<172>Feb 20 2023 22:12:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:75.48.79.25/56819 dst outside:195.90.147.209/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1294,
+      "raw": "<172>Feb 20 2023 22:17:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:18.76.161.198/65086 dst outside:222.6.115.18/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1295,
+      "raw": "<172>Feb 20 2023 22:17:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:209.102.147.16/65086 dst outside:59.97.139.126/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1296,
+      "raw": "<172>Feb 20 2023 22:37:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:5.191.175.108/61336 dst outside:33.49.21.226/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1297,
+      "raw": "<172>Feb 20 2023 22:37:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:94.238.254.92/61336 dst outside:141.19.211.96/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1298,
+      "raw": "<172>Feb 20 2023 22:42:03 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:70.142.243.253/62542 dst outside:16.11.106.13/80 by access-group \"inside\""
+    },
+    {
+      "line": 1299,
+      "raw": "<172>Feb 20 2023 22:42:03 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:88.157.151.146/62542 dst outside:253.31.50.53/80 by access-group \"inside\""
+    },
+    {
+      "line": 1300,
+      "raw": "<172>Feb 20 2023 22:46:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:115.237.138.35/63080 dst outside:159.8.11.133/80 by access-group \"inside\""
+    },
+    {
+      "line": 1301,
+      "raw": "<172>Feb 20 2023 22:46:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:194.36.178.121/63080 dst outside:9.34.179.216/80 by access-group \"inside\""
+    },
+    {
+      "line": 1302,
+      "raw": "<172>Feb 20 2023 22:47:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:107.117.0.87/58492 dst outside:201.82.100.64/80 by access-group \"inside\""
+    },
+    {
+      "line": 1303,
+      "raw": "<172>Feb 20 2023 22:47:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:30.89.34.199/58492 dst outside:94.150.18.207/80 by access-group \"inside\""
+    },
+    {
+      "line": 1304,
+      "raw": "<172>Feb 20 2023 22:47:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:123.40.36.94/60368 dst outside:228.219.110.209/80 by access-group \"inside\""
+    },
+    {
+      "line": 1305,
+      "raw": "<172>Feb 20 2023 22:47:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:126.205.219.53/60368 dst outside:0.46.208.186/80 by access-group \"inside\""
+    },
+    {
+      "line": 1306,
+      "raw": "<172>Feb 20 2023 22:47:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:219.19.10.112/51151 dst outside:182.110.97.59/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1307,
+      "raw": "<172>Feb 20 2023 22:47:06 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:43.59.245.215/51151 dst outside:17.64.136.104/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1308,
+      "raw": "<172>Feb 20 2023 22:47:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:206.17.210.54/58643 dst outside:34.31.182.167/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1309,
+      "raw": "<172>Feb 20 2023 22:47:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:235.91.249.213/58643 dst outside:25.229.244.65/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1310,
+      "raw": "<172>Feb 20 2023 22:53:21 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:15.55.44.100/48272 dst hosts:140.72.137.147/5606 by access-group \"outside\""
+    },
+    {
+      "line": 1311,
+      "raw": "<172>Feb 20 2023 22:53:21 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:61.53.189.86/48272 dst hosts:4.191.218.13/5606 by access-group \"outside\""
+    },
+    {
+      "line": 1312,
+      "raw": "<172>Feb 20 2023 23:07:52 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:142.16.232.109/40694 dst signal:254.212.70.241/999 by access-group \"outside\""
+    },
+    {
+      "line": 1313,
+      "raw": "<172>Feb 20 2023 23:07:52 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:63.243.101.90/40694 dst signal:144.231.177.49/999 by access-group \"outside\""
+    },
+    {
+      "line": 1314,
+      "raw": "<172>Feb 20 2023 23:12:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:113.139.182.174/61790 dst outside:196.157.53.67/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1315,
+      "raw": "<172>Feb 20 2023 23:12:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:2.52.102.129/61790 dst outside:220.211.167.148/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1316,
+      "raw": "<172>Feb 20 2023 23:17:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:23.17.176.89/58030 dst outside:217.54.121.94/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1317,
+      "raw": "<172>Feb 20 2023 23:17:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:52.203.183.248/58030 dst outside:254.173.46.8/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1318,
+      "raw": "<172>Feb 20 2023 23:17:28 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:61.28.104.186/61345 dst outside:37.186.156.255/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1319,
+      "raw": "<172>Feb 20 2023 23:17:28 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:7.235.142.148/61345 dst outside:191.26.66.91/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1320,
+      "raw": "<172>Feb 20 2023 23:22:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:127.242.18.224/64902 dst outside:136.43.41.194/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1321,
+      "raw": "<172>Feb 20 2023 23:22:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:127.60.193.122/64899 dst outside:200.228.79.197/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1322,
+      "raw": "<172>Feb 20 2023 23:22:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:187.11.213.203/64902 dst outside:109.151.104.33/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1323,
+      "raw": "<172>Feb 20 2023 23:22:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:219.167.47.103/64899 dst outside:42.116.76.9/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1324,
+      "raw": "<172>Feb 20 2023 23:47:38 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:112.81.93.130/59417 dst outside:166.63.162.212/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1325,
+      "raw": "<172>Feb 20 2023 23:47:38 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:208.188.119.191/59417 dst outside:69.186.80.235/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1326,
+      "raw": "<172>Feb 20 2023 23:52:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:190.45.117.99/59814 dst outside:152.245.106.63/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1327,
+      "raw": "<172>Feb 20 2023 23:52:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:194.87.70.191/59814 dst outside:165.138.30.39/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1328,
+      "raw": "<172>Feb 20 2023 23:53:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:104.184.138.73/59831 dst outside:205.2.163.11/80 by access-group \"inside\""
+    },
+    {
+      "line": 1329,
+      "raw": "<172>Feb 20 2023 23:53:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:161.80.220.108/59831 dst outside:19.42.29.170/80 by access-group \"inside\""
+    },
+    {
+      "line": 1330,
+      "raw": "<172>Feb 20 2023 23:53:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:180.138.122.133/59830 dst outside:196.159.217.82/80 by access-group \"inside\""
+    },
+    {
+      "line": 1331,
+      "raw": "<172>Feb 20 2023 23:53:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:74.112.132.102/59830 dst outside:105.242.145.8/80 by access-group \"inside\""
+    },
+    {
+      "line": 1332,
+      "raw": "<172>Feb 21 2023 00:02:38 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:202.5.73.119/57921 dst outside:200.40.166.193/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1333,
+      "raw": "<172>Feb 21 2023 00:02:38 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:73.73.7.144/57921 dst outside:38.93.80.227/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1334,
+      "raw": "<172>Feb 21 2023 00:17:41 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:154.245.169.12/57149 dst hosts:167.58.224.251/3020 by access-group \"outside\""
+    },
+    {
+      "line": 1335,
+      "raw": "<172>Feb 21 2023 00:17:41 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:30.244.157.7/57149 dst hosts:54.209.78.19/3020 by access-group \"outside\""
+    },
+    {
+      "line": 1336,
+      "raw": "<172>Feb 21 2023 00:27:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:143.214.42.73/62659 dst outside:229.134.151.29/80 by access-group \"inside\""
+    },
+    {
+      "line": 1337,
+      "raw": "<172>Feb 21 2023 00:27:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:61.222.134.226/62659 dst outside:26.57.92.160/80 by access-group \"inside\""
+    },
+    {
+      "line": 1338,
+      "raw": "<172>Feb 21 2023 00:36:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:115.166.64.7/52257 dst outside:218.28.54.42/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1339,
+      "raw": "<172>Feb 21 2023 00:36:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:138.100.77.14/52257 dst outside:141.176.107.70/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1340,
+      "raw": "<172>Feb 23 2023 12:22:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:16.64.249.51/61461 dst outside:150.236.92.87/80 by access-group \"inside\""
+    },
+    {
+      "line": 1341,
+      "raw": "<172>Feb 23 2023 12:22:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:79.134.12.190/61461 dst outside:225.92.25.229/80 by access-group \"inside\""
+    },
+    {
+      "line": 1342,
+      "raw": "<172>Feb 23 2023 12:23:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:111.87.195.171/56488 dst outside:26.173.163.243/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1343,
+      "raw": "<172>Feb 23 2023 12:23:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:89.195.240.54/56488 dst outside:84.127.126.9/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1344,
+      "raw": "<172>Feb 23 2023 12:32:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:100.138.77.227/55400 dst outside:96.89.34.161/80 by access-group \"inside\""
+    },
+    {
+      "line": 1345,
+      "raw": "<172>Feb 23 2023 12:32:57 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:80.89.172.9/55400 dst outside:87.174.136.191/80 by access-group \"inside\""
+    },
+    {
+      "line": 1346,
+      "raw": "<172>Feb 23 2023 12:33:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:165.159.208.128/62531 dst outside:192.241.50.91/80 by access-group \"inside\""
+    },
+    {
+      "line": 1347,
+      "raw": "<172>Feb 23 2023 12:33:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:38.59.46.143/62531 dst outside:19.17.63.127/80 by access-group \"inside\""
+    },
+    {
+      "line": 1348,
+      "raw": "<172>Feb 23 2023 12:37:22 10.52.255.1 : %PIX-4-106023: Deny udp src inside:253.230.58.157/137 dst outside:33.143.131.27/137 by access-group \"inside\""
+    },
+    {
+      "line": 1349,
+      "raw": "<172>Feb 23 2023 12:37:22 10.52.255.1 : %PIX-4-106023: Deny udp src inside:36.193.128.207/137 dst outside:143.49.156.117/137 by access-group \"inside\""
+    },
+    {
+      "line": 1350,
+      "raw": "<172>Feb 23 2023 12:43:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:41.139.138.101/55063 dst outside:252.40.160.171/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1351,
+      "raw": "<172>Feb 23 2023 12:43:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:6.249.168.147/55063 dst outside:233.229.192.245/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1352,
+      "raw": "<172>Feb 23 2023 12:51:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:124.36.127.139/63965 dst outside:159.7.33.15/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1353,
+      "raw": "<172>Feb 23 2023 12:51:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:25.115.121.34/63965 dst outside:173.86.144.237/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1354,
+      "raw": "<172>Feb 23 2023 13:33:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:187.135.240.112/61179 dst outside:169.111.172.109/80 by access-group \"inside\""
+    },
+    {
+      "line": 1355,
+      "raw": "<172>Feb 23 2023 13:33:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:217.29.147.226/50990 dst outside:193.9.13.114/80 by access-group \"inside\""
+    },
+    {
+      "line": 1356,
+      "raw": "<172>Feb 23 2023 13:33:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:30.105.160.190/50990 dst outside:88.113.170.227/80 by access-group \"inside\""
+    },
+    {
+      "line": 1357,
+      "raw": "<172>Feb 23 2023 13:33:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:40.149.151.232/61179 dst outside:70.213.248.134/80 by access-group \"inside\""
+    },
+    {
+      "line": 1358,
+      "raw": "<172>Feb 23 2023 13:42:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:218.11.95.229/62050 dst outside:126.96.142.114/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1359,
+      "raw": "<172>Feb 23 2023 13:42:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:61.101.208.152/62050 dst outside:0.169.75.25/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1360,
+      "raw": "<172>Feb 23 2023 13:42:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:246.208.40.225/65237 dst outside:1.218.161.187/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1361,
+      "raw": "<172>Feb 23 2023 13:42:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:251.98.9.59/65237 dst outside:87.213.87.228/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1362,
+      "raw": "<172>Feb 26 2023 12:43:48 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:178.21.183.24/58193 dst sghosts:215.228.28.56/21 by access-group \"outside\""
+    },
+    {
+      "line": 1363,
+      "raw": "<172>Feb 26 2023 12:43:48 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:246.122.55.65/58193 dst sghosts:41.33.224.111/21 by access-group \"outside\""
+    },
+    {
+      "line": 1364,
+      "raw": "<172>Feb 26 2023 12:48:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:11.122.27.50/54019 dst outside:40.0.38.28/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1365,
+      "raw": "<172>Feb 26 2023 12:48:05 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:78.2.18.200/54019 dst outside:82.24.81.73/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1366,
+      "raw": "<172>Feb 26 2023 12:48:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:101.112.126.51/63741 dst outside:253.136.230.210/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1367,
+      "raw": "<172>Feb 26 2023 12:48:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:225.250.23.134/63741 dst outside:218.203.67.140/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1369,
+      "raw": "<172>Feb 26 2023 13:48:19 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:191.253.19.72/64457 dst outside:113.237.3.245/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1370,
+      "raw": "<172>Feb 26 2023 13:48:19 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:98.89.100.143/64457 dst outside:69.97.103.114/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1371,
+      "raw": "<172>Feb 26 2023 14:12:20 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:134.197.50.7/62415 dst signal:49.245.178.131/60023 by access-group \"outside\""
+    },
+    {
+      "line": 1372,
+      "raw": "<172>Feb 26 2023 14:12:20 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:30.168.187.140/62415 dst signal:217.105.142.93/60023 by access-group \"outside\""
+    },
+    {
+      "line": 1373,
+      "raw": "<172>Feb 28 2023 21:37:18 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:110.246.62.233/62418 dst outside:65.140.55.57/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1374,
+      "raw": "<172>Feb 28 2023 21:37:18 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:46.244.230.82/62418 dst outside:239.242.117.172/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1375,
+      "raw": "<172>Feb 28 2023 21:37:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:140.102.255.126/62643 dst outside:83.86.179.34/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1376,
+      "raw": "<172>Feb 28 2023 21:37:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:224.127.132.152/62643 dst outside:249.220.28.182/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1377,
+      "raw": "<172>Feb 28 2023 21:37:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:79.207.161.54/62641 dst outside:59.213.217.139/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1378,
+      "raw": "<172>Feb 28 2023 21:37:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:87.20.200.102/62641 dst outside:163.239.182.60/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1379,
+      "raw": "<172>Feb 28 2023 21:37:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:198.96.139.25/62933 dst outside:48.50.207.196/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1380,
+      "raw": "<172>Feb 28 2023 21:37:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:41.12.249.182/62933 dst outside:24.27.243.163/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1381,
+      "raw": "<172>Feb 28 2023 21:37:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:153.93.70.101/62979 dst outside:79.129.79.77/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1382,
+      "raw": "<172>Feb 28 2023 21:37:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:27.225.248.231/62979 dst outside:236.235.119.162/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1383,
+      "raw": "<172>Feb 28 2023 21:37:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:0.81.105.81/63063 dst outside:186.15.40.250/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1384,
+      "raw": "<172>Feb 28 2023 21:37:30 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:105.126.145.213/63063 dst outside:218.107.0.84/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1385,
+      "raw": "<172>Feb 28 2023 21:37:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:144.106.204.171/63308 dst outside:244.177.86.165/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1386,
+      "raw": "<172>Feb 28 2023 21:37:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:19.214.225.2/63308 dst outside:64.104.79.53/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1387,
+      "raw": "<172>Feb 28 2023 21:37:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:152.28.232.168/59686 dst outside:17.204.149.35/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1388,
+      "raw": "<172>Feb 28 2023 21:37:33 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:220.90.59.198/59686 dst outside:27.17.61.108/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1389,
+      "raw": "<172>Feb 28 2023 21:37:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:28.16.178.22/62442 dst outside:53.220.149.133/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1390,
+      "raw": "<172>Feb 28 2023 21:37:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:56.29.183.252/62442 dst outside:127.246.167.2/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1391,
+      "raw": "<172>Feb 28 2023 21:37:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:141.230.136.143/62781 dst outside:149.168.56.162/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1392,
+      "raw": "<172>Feb 28 2023 21:37:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:238.190.11.135/62781 dst outside:78.245.48.30/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1393,
+      "raw": "<172>Feb 28 2023 21:37:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:238.91.89.213/62772 dst outside:14.173.177.208/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1394,
+      "raw": "<172>Feb 28 2023 21:37:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:30.85.0.89/62772 dst outside:183.238.142.53/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1395,
+      "raw": "<172>Feb 28 2023 21:37:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:20.235.60.83/62090 dst outside:112.72.168.129/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1396,
+      "raw": "<172>Feb 28 2023 21:37:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:242.78.231.175/62090 dst outside:35.12.62.191/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1397,
+      "raw": "<172>Feb 28 2023 21:38:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:148.112.252.8/63878 dst outside:16.27.209.9/80 by access-group \"inside\""
+    },
+    {
+      "line": 1398,
+      "raw": "<172>Feb 28 2023 21:38:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:170.191.4.186/63878 dst outside:83.219.205.164/80 by access-group \"inside\""
+    },
+    {
+      "line": 1399,
+      "raw": "<172>Feb 28 2023 21:38:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:127.135.74.68/63895 dst outside:133.216.40.21/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1400,
+      "raw": "<172>Feb 28 2023 21:38:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:33.229.172.24/63895 dst outside:99.224.148.150/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1401,
+      "raw": "<172>Feb 28 2023 21:57:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:174.236.64.103/63421 dst outside:228.103.241.6/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1402,
+      "raw": "<172>Feb 28 2023 21:57:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:33.104.9.193/63421 dst outside:165.102.213.156/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1403,
+      "raw": "<172>Feb 28 2023 21:58:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:134.187.228.41/61289 dst outside:215.108.251.214/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1404,
+      "raw": "<172>Feb 28 2023 21:58:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:210.47.134.94/61289 dst outside:75.84.172.247/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1405,
+      "raw": "<172>Feb 28 2023 21:59:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:55.210.168.17/55101 dst outside:197.240.16.168/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1406,
+      "raw": "<172>Feb 28 2023 21:59:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:67.82.234.238/55101 dst outside:134.32.232.201/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1407,
+      "raw": "<172>Feb 28 2023 22:18:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:107.119.70.3/51834 dst outside:4.153.63.76/80 by access-group \"inside\""
+    },
+    {
+      "line": 1408,
+      "raw": "<172>Feb 28 2023 22:18:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:95.104.224.171/51834 dst outside:177.61.211.109/80 by access-group \"inside\""
+    },
+    {
+      "line": 1409,
+      "raw": "<172>Feb 28 2023 22:22:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:109.144.117.164/50370 dst outside:131.50.109.45/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1410,
+      "raw": "<172>Feb 28 2023 22:22:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:214.209.230.164/50370 dst outside:116.58.181.219/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1411,
+      "raw": "<172>Feb 28 2023 22:32:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:162.16.6.244/43100 dst sghosts:68.18.18.122/8443 by access-group \"outside\""
+    },
+    {
+      "line": 1412,
+      "raw": "<172>Feb 28 2023 22:32:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:168.100.11.90/43100 dst sghosts:104.136.246.160/8443 by access-group \"outside\""
+    },
+    {
+      "line": 1413,
+      "raw": "<172>Mar 21 2023 20:09:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:108.99.201.9/58386 dst outside:8.84.238.226/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1414,
+      "raw": "<172>Mar 21 2023 20:09:34 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:83.194.40.125/58386 dst outside:239.26.99.62/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1415,
+      "raw": "<172>Mar 21 2023 20:19:22 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:105.139.209.85/51566 dst outside:149.176.147.163/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1416,
+      "raw": "<172>Mar 21 2023 20:19:22 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:212.180.7.191/51566 dst outside:128.180.201.56/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1417,
+      "raw": "<172>Mar 21 2023 20:38:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:150.88.161.124/64190 dst outside:179.130.76.30/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1418,
+      "raw": "<172>Mar 21 2023 20:38:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:198.89.35.30/64190 dst outside:15.242.158.108/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1419,
+      "raw": "<172>Mar 21 2023 20:48:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:228.82.154.43/59173 dst outside:87.131.113.99/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1420,
+      "raw": "<172>Mar 21 2023 20:48:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:239.7.19.19/59173 dst outside:219.51.253.181/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1421,
+      "raw": "<172>Mar 21 2023 20:48:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:185.93.7.241/51265 dst outside:134.79.36.139/80 by access-group \"inside\""
+    },
+    {
+      "line": 1422,
+      "raw": "<172>Mar 21 2023 20:48:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:79.113.204.238/51265 dst outside:76.216.187.130/80 by access-group \"inside\""
+    },
+    {
+      "line": 1423,
+      "raw": "<172>Mar 22 2023 14:39:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:172.63.245.166/64346 dst outside:10.176.59.164/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1424,
+      "raw": "<172>Mar 22 2023 14:39:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:42.111.63.96/64346 dst outside:226.244.138.229/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1425,
+      "raw": "<172>Mar 22 2023 14:39:42 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:113.121.159.46/55840 dst hosts:162.91.202.160/4433 by access-group \"outside\""
+    },
+    {
+      "line": 1426,
+      "raw": "<172>Mar 22 2023 14:39:42 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:128.46.249.174/55840 dst hosts:58.67.111.27/4433 by access-group \"outside\""
+    },
+    {
+      "line": 1427,
+      "raw": "<172>Mar 22 2023 14:44:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:108.165.132.45/51133 dst outside:187.121.43.221/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1428,
+      "raw": "<172>Mar 22 2023 14:44:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:2.140.54.161/51133 dst outside:227.191.60.20/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1429,
+      "raw": "<172>Mar 22 2023 14:44:26 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:158.113.141.40/54023 dst signal:104.102.25.193/9160 by access-group \"outside\""
+    },
+    {
+      "line": 1430,
+      "raw": "<172>Mar 22 2023 14:44:26 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:197.34.220.181/54023 dst signal:28.218.83.21/9160 by access-group \"outside\""
+    },
+    {
+      "line": 1431,
+      "raw": "<172>Mar 22 2023 14:44:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:242.100.63.105/58643 dst outside:52.65.250.245/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1432,
+      "raw": "<172>Mar 22 2023 14:44:40 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:71.84.88.176/58643 dst outside:88.179.1.46/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1433,
+      "raw": "<172>Mar 22 2023 14:45:02 10.52.255.1 : %PIX-4-106023: Deny udp src inside:42.33.151.47/63721 dst outside:33.40.15.244/54930 by access-group \"inside\""
+    },
+    {
+      "line": 1434,
+      "raw": "<172>Mar 22 2023 14:45:02 10.52.255.1 : %PIX-4-106023: Deny udp src inside:96.176.220.232/63721 dst outside:212.180.27.108/54930 by access-group \"inside\""
+    },
+    {
+      "line": 1435,
+      "raw": "<172>Mar 22 2023 14:49:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:134.171.218.38/65488 dst outside:56.157.118.134/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1436,
+      "raw": "<172>Mar 22 2023 14:49:07 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:16.226.36.42/65488 dst outside:113.111.121.157/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1437,
+      "raw": "<172>Mar 22 2023 14:49:17 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:122.144.145.22/33670 dst hosts:233.26.154.35/21 by access-group \"outside\""
+    },
+    {
+      "line": 1438,
+      "raw": "<172>Mar 22 2023 14:49:17 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:13.105.65.104/33670 dst hosts:252.4.117.63/21 by access-group \"outside\""
+    },
+    {
+      "line": 1439,
+      "raw": "<172>Mar 22 2023 14:49:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:173.213.88.216/52512 dst outside:36.244.213.234/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1440,
+      "raw": "<172>Mar 22 2023 14:49:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:25.136.95.9/52512 dst outside:207.26.39.197/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1441,
+      "raw": "<172>Mar 22 2023 14:58:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:105.43.95.106/63657 dst outside:163.41.236.71/80 by access-group \"inside\""
+    },
+    {
+      "line": 1442,
+      "raw": "<172>Mar 22 2023 14:58:21 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:136.240.231.86/63657 dst outside:149.43.65.49/80 by access-group \"inside\""
+    },
+    {
+      "line": 1443,
+      "raw": "<172>Mar 22 2023 14:59:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:110.67.134.234/53091 dst outside:101.206.234.133/80 by access-group \"inside\""
+    },
+    {
+      "line": 1444,
+      "raw": "<172>Mar 22 2023 14:59:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:254.91.136.54/53091 dst outside:173.249.193.209/80 by access-group \"inside\""
+    },
+    {
+      "line": 1445,
+      "raw": "<172>Mar 22 2023 15:04:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:16.69.227.150/50416 dst outside:44.67.10.184/80 by access-group \"inside\""
+    },
+    {
+      "line": 1446,
+      "raw": "<172>Mar 22 2023 15:04:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:229.38.151.64/50416 dst outside:47.109.167.45/80 by access-group \"inside\""
+    },
+    {
+      "line": 1447,
+      "raw": "<172>Mar 22 2023 15:13:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:192.128.149.65/50401 dst outside:10.139.88.141/80 by access-group \"inside\""
+    },
+    {
+      "line": 1448,
+      "raw": "<172>Mar 22 2023 15:13:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:235.153.196.23/50402 dst outside:59.41.180.15/80 by access-group \"inside\""
+    },
+    {
+      "line": 1449,
+      "raw": "<172>Mar 22 2023 15:13:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:86.158.143.160/50401 dst outside:145.241.206.5/80 by access-group \"inside\""
+    },
+    {
+      "line": 1450,
+      "raw": "<172>Mar 22 2023 15:29:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:12.109.188.118/50063 dst outside:162.166.179.156/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1451,
+      "raw": "<172>Mar 22 2023 15:29:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:54.17.54.226/50063 dst outside:124.61.35.207/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1452,
+      "raw": "<172>Mar 22 2023 15:32:55 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:102.124.61.194/60157 dst inside:136.202.197.72/9091 by access-group \"outside\""
+    },
+    {
+      "line": 1453,
+      "raw": "<172>Mar 22 2023 15:32:55 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:155.149.87.39/60157 dst inside:237.131.88.21/9091 by access-group \"outside\""
+    },
+    {
+      "line": 1454,
+      "raw": "<172>Mar 22 2023 15:38:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:179.22.98.247/64011 dst outside:22.103.199.89/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1455,
+      "raw": "<172>Mar 22 2023 15:38:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:80.74.218.87/64011 dst outside:13.253.152.3/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1456,
+      "raw": "<172>Mar 22 2023 15:39:55 10.52.255.1 : %PIX-4-106023: Deny udp src inside:106.3.174.69/52269 dst outside:26.123.138.195/443 by access-group \"inside\""
+    },
+    {
+      "line": 1457,
+      "raw": "<172>Mar 22 2023 15:39:55 10.52.255.1 : %PIX-4-106023: Deny udp src inside:81.201.224.252/52269 dst outside:113.171.209.38/443 by access-group \"inside\""
+    },
+    {
+      "line": 1458,
+      "raw": "<172>Mar 26 2023 01:56:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:232.248.88.147/52742 dst outside:229.100.110.238/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1459,
+      "raw": "<172>Mar 26 2023 01:56:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:82.55.62.253/52742 dst outside:214.233.127.198/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1460,
+      "raw": "<172>Mar 26 2023 01:57:09 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:108.116.19.86/38526 dst inside:173.117.230.183/20326 by access-group \"outside\""
+    },
+    {
+      "line": 1461,
+      "raw": "<172>Mar 26 2023 01:57:09 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:221.57.186.147/38526 dst inside:183.246.238.92/20326 by access-group \"outside\""
+    },
+    {
+      "line": 1462,
+      "raw": "<172>Mar 26 2023 01:57:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:161.154.32.55/53166 dst outside:231.238.41.133/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1463,
+      "raw": "<172>Mar 26 2023 01:57:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:76.47.216.21/53166 dst outside:171.20.117.183/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1464,
+      "raw": "<172>Mar 26 2023 02:15:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:100.221.163.246/62310 dst outside:220.13.115.208/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1465,
+      "raw": "<172>Mar 26 2023 02:15:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:174.135.127.95/62310 dst outside:64.202.57.53/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1466,
+      "raw": "<172>Mar 26 2023 02:15:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:225.105.46.200/62311 dst outside:221.22.43.96/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1467,
+      "raw": "<172>Mar 26 2023 02:15:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:94.103.76.159/62311 dst outside:58.250.43.53/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1468,
+      "raw": "<172>Mar 26 2023 02:15:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:60.148.43.205/64401 dst outside:176.137.119.118/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1469,
+      "raw": "<172>Mar 26 2023 02:15:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:80.252.229.220/64401 dst outside:211.189.221.7/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1470,
+      "raw": "<172>Mar 26 2023 02:21:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:213.185.196.66/58091 dst outside:149.58.156.164/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1471,
+      "raw": "<172>Mar 26 2023 02:21:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:94.253.63.118/58091 dst outside:67.186.168.152/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1472,
+      "raw": "<172>Mar 26 2023 02:21:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:16.90.56.69/58282 dst outside:194.92.211.184/80 by access-group \"inside\""
+    },
+    {
+      "line": 1473,
+      "raw": "<172>Mar 26 2023 02:21:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:72.182.73.37/58282 dst outside:77.213.21.45/80 by access-group \"inside\""
+    },
+    {
+      "line": 1474,
+      "raw": "<172>Mar 26 2023 02:33:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:89.189.107.44/57712 dst outside:12.235.114.116/80 by access-group \"inside\""
+    },
+    {
+      "line": 1475,
+      "raw": "<172>Mar 26 2023 02:33:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:91.149.126.215/57712 dst outside:22.170.124.72/80 by access-group \"inside\""
+    },
+    {
+      "line": 1476,
+      "raw": "<172>Mar 26 2023 02:35:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:198.88.216.24/63384 dst outside:123.142.46.186/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1477,
+      "raw": "<172>Mar 26 2023 02:35:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:97.164.123.149/63384 dst outside:163.69.126.169/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1478,
+      "raw": "<172>Mar 26 2023 02:36:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:205.39.129.113/60876 dst outside:168.238.62.7/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1479,
+      "raw": "<172>Mar 26 2023 02:36:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:209.82.86.214/60876 dst outside:136.158.76.236/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1480,
+      "raw": "<172>Mar 26 2023 02:46:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:136.240.252.137/52463 dst outside:9.231.124.131/80 by access-group \"inside\""
+    },
+    {
+      "line": 1481,
+      "raw": "<172>Mar 26 2023 02:46:55 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:254.160.38.51/52463 dst outside:86.153.101.199/80 by access-group \"inside\""
+    },
+    {
+      "line": 1482,
+      "raw": "<172>Mar 26 2023 02:51:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:125.149.163.76/51136 dst outside:149.16.96.14/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1483,
+      "raw": "<172>Mar 26 2023 02:51:51 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:229.85.96.86/51136 dst outside:198.150.141.57/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1484,
+      "raw": "<172>Mar 26 2023 02:54:48 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:129.97.4.161/59805 dst outside:151.82.70.133/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1485,
+      "raw": "<172>Mar 26 2023 02:54:48 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:93.111.193.98/59805 dst outside:148.161.241.205/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1486,
+      "raw": "<172>Mar 26 2023 02:55:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:175.226.146.240/59807 dst outside:202.230.246.118/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1487,
+      "raw": "<172>Mar 26 2023 02:55:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:216.214.36.242/59807 dst outside:15.80.129.225/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1488,
+      "raw": "<172>Mar 26 2023 03:17:12 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:171.212.190.46/43267 dst hosts:223.187.121.246/13130 by access-group \"outside\""
+    },
+    {
+      "line": 1489,
+      "raw": "<172>Mar 26 2023 03:17:12 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:200.12.142.59/43267 dst hosts:189.192.108.167/13130 by access-group \"outside\""
+    },
+    {
+      "line": 1490,
+      "raw": "<172>Mar 26 2023 03:17:16 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:14.155.64.244/61158 dst outside:171.20.135.189/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1491,
+      "raw": "<172>Mar 26 2023 03:17:16 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:203.236.182.25/61158 dst outside:250.85.254.162/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1492,
+      "raw": "<172>Mar 26 2023 03:17:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:110.105.22.223/57885 dst outside:154.53.191.236/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1493,
+      "raw": "<172>Mar 26 2023 03:17:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:67.33.139.87/57885 dst outside:243.111.93.177/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1494,
+      "raw": "<172>Mar 26 2023 03:20:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:195.139.101.181/60414 dst outside:151.29.94.125/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1495,
+      "raw": "<172>Mar 26 2023 03:20:47 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:234.65.101.81/60414 dst outside:131.253.140.230/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1496,
+      "raw": "<172>Mar 26 2023 03:21:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:160.164.237.116/55327 dst outside:140.33.95.20/80 by access-group \"inside\""
+    },
+    {
+      "line": 1497,
+      "raw": "<172>Mar 26 2023 03:21:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:181.194.129.6/55328 dst outside:91.122.67.7/80 by access-group \"inside\""
+    },
+    {
+      "line": 1498,
+      "raw": "<172>Mar 26 2023 03:21:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:210.131.109.93/55327 dst outside:161.94.85.38/80 by access-group \"inside\""
+    },
+    {
+      "line": 1499,
+      "raw": "<172>Mar 26 2023 03:21:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:99.232.216.229/55328 dst outside:134.233.99.2/80 by access-group \"inside\""
+    },
+    {
+      "line": 1500,
+      "raw": "<172>Mar 26 2023 03:30:37 10.52.255.1 : %PIX-4-106023: Deny udp src outside:193.249.18.84/36007 dst hosts:34.165.214.215/523 by access-group \"outside\""
+    },
+    {
+      "line": 1501,
+      "raw": "<172>Mar 26 2023 03:30:37 10.52.255.1 : %PIX-4-106023: Deny udp src outside:9.44.170.161/36007 dst hosts:198.180.171.147/523 by access-group \"outside\""
+    },
+    {
+      "line": 1502,
+      "raw": "<172>Mar 26 2023 03:39:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:126.111.94.14/53459 dst signal:71.186.218.59/8519 by access-group \"outside\""
+    },
+    {
+      "line": 1503,
+      "raw": "<172>Mar 26 2023 03:39:46 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:53.8.80.51/53459 dst signal:28.236.173.213/8519 by access-group \"outside\""
+    },
+    {
+      "line": 1504,
+      "raw": "<172>Mar 26 2023 03:39:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:133.90.169.23/50768 dst outside:90.215.239.44/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1505,
+      "raw": "<172>Mar 26 2023 03:39:54 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:31.39.110.216/50768 dst outside:75.229.5.74/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1506,
+      "raw": "<172>Mar 26 2023 03:40:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:138.101.181.240/50777 dst outside:57.124.174.36/80 by access-group \"inside\""
+    },
+    {
+      "line": 1507,
+      "raw": "<172>Mar 26 2023 03:40:41 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:21.83.150.170/50777 dst outside:199.113.225.159/80 by access-group \"inside\""
+    },
+    {
+      "line": 1508,
+      "raw": "<172>Mar 26 2023 03:50:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.83.158.132/51159 dst outside:53.211.208.203/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1509,
+      "raw": "<172>Mar 26 2023 03:50:49 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:97.242.184.234/51159 dst outside:175.158.94.119/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1510,
+      "raw": "<172>Mar 26 2023 03:51:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:62.180.229.28/57358 dst outside:209.30.234.163/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1511,
+      "raw": "<172>Mar 26 2023 03:51:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:83.147.66.77/57358 dst outside:207.239.31.193/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1512,
+      "raw": "<172>Mar 26 2023 04:01:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:110.165.159.232/61190 dst outside:224.125.58.208/80 by access-group \"inside\""
+    },
+    {
+      "line": 1513,
+      "raw": "<172>Mar 26 2023 04:01:43 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:46.186.129.151/61190 dst outside:179.113.243.184/80 by access-group \"inside\""
+    },
+    {
+      "line": 1514,
+      "raw": "<172>Mar 26 2023 04:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:126.122.100.211/58523 dst outside:102.209.70.218/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1515,
+      "raw": "<172>Mar 26 2023 04:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:137.151.196.14/58523 dst outside:98.109.118.109/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1516,
+      "raw": "<172>Mar 26 2023 04:45:51 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:40.90.93.247/59350 dst signal:31.30.96.82/9001 by access-group \"outside\""
+    },
+    {
+      "line": 1517,
+      "raw": "<172>Mar 26 2023 04:45:51 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:85.39.235.161/59350 dst signal:11.246.46.51/9001 by access-group \"outside\""
+    },
+    {
+      "line": 1518,
+      "raw": "<172>Mar 27 2023 13:00:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:10.228.153.111/59430 dst outside:142.202.7.127/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1519,
+      "raw": "<172>Mar 27 2023 13:00:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:139.132.70.65/59430 dst outside:217.223.150.42/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1520,
+      "raw": "<172>Mar 27 2023 13:01:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:170.13.228.208/50404 dst outside:254.79.154.217/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1521,
+      "raw": "<172>Mar 27 2023 13:01:36 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:195.20.194.100/50404 dst outside:222.204.76.40/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1522,
+      "raw": "<172>Mar 27 2023 13:02:16 10.52.255.1 : %PIX-4-106023: Deny udp src inside:214.116.198.170/137 dst outside:65.180.179.245/137 by access-group \"inside\""
+    },
+    {
+      "line": 1523,
+      "raw": "<172>Mar 27 2023 13:02:16 10.52.255.1 : %PIX-4-106023: Deny udp src inside:226.141.49.82/137 dst outside:34.245.145.13/137 by access-group \"inside\""
+    },
+    {
+      "line": 1524,
+      "raw": "<172>Mar 27 2023 13:05:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:152.175.18.28/57369 dst outside:120.12.72.42/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1525,
+      "raw": "<172>Mar 27 2023 13:05:58 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:92.36.220.158/57369 dst outside:239.109.143.85/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1526,
+      "raw": "<172>Mar 27 2023 13:06:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:121.234.205.61/64165 dst outside:231.208.156.231/80 by access-group \"inside\""
+    },
+    {
+      "line": 1527,
+      "raw": "<172>Mar 27 2023 13:06:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:181.152.253.26/64165 dst outside:136.182.193.136/80 by access-group \"inside\""
+    },
+    {
+      "line": 1528,
+      "raw": "<172>Mar 27 2023 13:06:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:126.13.30.138/57203 dst outside:11.192.13.236/80 by access-group \"inside\""
+    },
+    {
+      "line": 1529,
+      "raw": "<172>Mar 27 2023 13:06:42 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:29.178.61.150/57203 dst outside:144.49.182.217/80 by access-group \"inside\""
+    },
+    {
+      "line": 1530,
+      "raw": "<172>Mar 27 2023 13:06:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:122.151.173.125/63782 dst outside:61.152.46.41/80 by access-group \"inside\""
+    },
+    {
+      "line": 1531,
+      "raw": "<172>Mar 27 2023 13:06:56 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:75.64.51.62/63782 dst outside:136.59.80.93/80 by access-group \"inside\""
+    },
+    {
+      "line": 1532,
+      "raw": "<172>Mar 27 2023 13:15:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:17.130.158.112/63383 dst outside:21.97.44.119/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1533,
+      "raw": "<172>Mar 27 2023 13:15:59 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:23.115.57.254/63383 dst outside:31.87.166.60/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1534,
+      "raw": "<172>Mar 27 2023 13:17:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:166.82.101.20/50155 dst outside:85.230.234.75/80 by access-group \"inside\""
+    },
+    {
+      "line": 1535,
+      "raw": "<172>Mar 27 2023 13:17:15 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:240.121.77.177/50155 dst outside:212.132.111.245/80 by access-group \"inside\""
+    },
+    {
+      "line": 1536,
+      "raw": "<172>Mar 27 2023 13:20:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:125.44.94.91/64498 dst outside:255.140.162.38/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1537,
+      "raw": "<172>Mar 27 2023 13:20:17 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:90.191.115.182/64498 dst outside:109.16.167.231/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1538,
+      "raw": "<172>Mar 27 2023 13:21:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:139.9.109.70/50282 dst outside:236.72.106.42/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1539,
+      "raw": "<172>Mar 27 2023 13:21:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:252.84.247.118/50282 dst outside:100.34.113.237/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1540,
+      "raw": "<172>Mar 27 2023 13:31:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:42.56.164.187/50792 dst outside:244.58.165.30/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1541,
+      "raw": "<172>Mar 27 2023 13:31:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:68.4.173.51/50792 dst outside:83.32.143.157/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1542,
+      "raw": "<172>Mar 27 2023 13:31:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:182.4.198.194/59085 dst outside:111.125.205.189/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1543,
+      "raw": "<172>Mar 27 2023 13:31:25 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:51.157.18.180/59085 dst outside:121.124.159.99/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1544,
+      "raw": "<172>Mar 27 2023 13:35:42 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:170.71.243.230/43312 dst inside:133.171.31.27/9952 by access-group \"outside\""
+    },
+    {
+      "line": 1545,
+      "raw": "<172>Mar 27 2023 13:35:42 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:224.41.7.214/43312 dst inside:193.51.185.136/9952 by access-group \"outside\""
+    },
+    {
+      "line": 1546,
+      "raw": "<172>Mar 27 2023 13:40:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:234.71.241.87/64058 dst outside:229.140.47.135/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1547,
+      "raw": "<172>Mar 27 2023 13:40:24 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:81.95.111.167/64058 dst outside:252.0.131.166/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1548,
+      "raw": "<172>Mar 27 2023 13:41:45 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:114.189.64.149/43312 dst hosts:164.138.80.201/5507 by access-group \"outside\""
+    },
+    {
+      "line": 1549,
+      "raw": "<172>Mar 27 2023 13:41:45 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:115.161.186.231/43312 dst hosts:83.249.194.175/5507 by access-group \"outside\""
+    },
+    {
+      "line": 1550,
+      "raw": "<172>Mar 27 2023 13:42:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:21.65.215.7/50338 dst outside:147.181.249.210/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1551,
+      "raw": "<172>Mar 27 2023 13:42:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:212.105.148.0/50338 dst outside:128.36.179.82/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1552,
+      "raw": "<172>Mar 27 2023 13:56:51 10.52.255.1 : %PIX-4-106023: Deny udp src inside:239.202.82.127/53262 dst outside:83.142.242.208/443 by access-group \"inside\""
+    },
+    {
+      "line": 1553,
+      "raw": "<172>Mar 27 2023 13:56:51 10.52.255.1 : %PIX-4-106023: Deny udp src inside:40.132.206.191/53262 dst outside:143.75.139.72/443 by access-group \"inside\""
+    },
+    {
+      "line": 1554,
+      "raw": "<172>Mar 27 2023 14:10:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:26.32.196.144/60195 dst outside:110.89.135.69/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1555,
+      "raw": "<172>Mar 27 2023 14:10:53 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:87.3.37.103/60195 dst outside:203.184.129.149/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1556,
+      "raw": "<172>Mar 27 2023 14:14:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:16.130.75.10/53349 dst outside:79.34.136.74/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1557,
+      "raw": "<172>Mar 27 2023 14:14:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:186.208.163.91/53349 dst outside:168.108.106.73/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1558,
+      "raw": "<172>Mar 27 2023 14:16:57 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:196.70.101.228/53380 dst signal:145.43.227.28/5007 by access-group \"outside\""
+    },
+    {
+      "line": 1559,
+      "raw": "<172>Mar 27 2023 14:16:57 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:240.110.111.104/53380 dst signal:242.124.138.106/5007 by access-group \"outside\""
+    },
+    {
+      "line": 1560,
+      "raw": "<172>Mar 27 2023 14:50:37 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:63.133.246.193/62799 dst outside:206.157.255.174/80 by access-group \"inside\""
+    },
+    {
+      "line": 1561,
+      "raw": "<172>Mar 27 2023 14:50:37 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:74.216.82.9/62799 dst outside:233.226.130.46/80 by access-group \"inside\""
+    },
+    {
+      "line": 1562,
+      "raw": "<172>Mar 27 2023 14:57:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:122.185.51.183/57533 dst outside:21.116.83.216/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1563,
+      "raw": "<172>Mar 27 2023 14:57:02 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:214.65.176.148/57533 dst outside:240.237.130.4/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1564,
+      "raw": "<172>Mar 27 2023 15:01:21 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:154.144.20.149/43312 dst hosts:80.48.216.240/8602 by access-group \"outside\""
+    },
+    {
+      "line": 1565,
+      "raw": "<172>Mar 27 2023 15:01:21 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:174.110.36.7/43312 dst hosts:80.213.2.116/8602 by access-group \"outside\""
+    },
+    {
+      "line": 1566,
+      "raw": "<172>Mar 27 2023 15:06:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:58.242.203.102/50644 dst outside:138.111.114.76/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1567,
+      "raw": "<172>Mar 27 2023 15:06:01 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:75.208.202.22/50644 dst outside:188.245.145.3/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1568,
+      "raw": "<172>Mar 27 2023 15:06:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:208.80.164.216/64082 dst outside:43.82.201.226/80 by access-group \"inside\""
+    },
+    {
+      "line": 1569,
+      "raw": "<172>Mar 27 2023 15:06:12 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:219.112.31.163/64082 dst outside:125.156.173.194/80 by access-group \"inside\""
+    },
+    {
+      "line": 1570,
+      "raw": "<172>Mar 27 2023 15:06:52 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:12.188.32.110/64107 dst outside:61.202.106.79/80 by access-group \"inside\""
+    },
+    {
+      "line": 1571,
+      "raw": "<172>Mar 27 2023 15:06:52 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:130.254.223.62/64107 dst outside:254.51.110.207/80 by access-group \"inside\""
+    },
+    {
+      "line": 1572,
+      "raw": "<172>Mar 27 2023 15:16:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:146.242.200.232/51076 dst outside:249.255.17.41/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1573,
+      "raw": "<172>Mar 27 2023 15:16:26 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:57.170.141.77/51076 dst outside:178.49.168.200/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1574,
+      "raw": "<172>Mar 27 2023 15:31:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:109.222.0.2/51307 dst outside:87.192.160.255/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1575,
+      "raw": "<172>Mar 27 2023 15:31:13 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:200.243.57.98/51307 dst outside:245.215.52.129/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1576,
+      "raw": "<172>Mar 27 2023 15:31:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:118.59.139.155/61146 dst outside:57.220.206.82/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1577,
+      "raw": "<172>Mar 27 2023 15:31:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:220.52.198.147/52486 dst outside:71.100.241.57/80 by access-group \"inside\""
+    },
+    {
+      "line": 1578,
+      "raw": "<172>Mar 27 2023 15:31:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:27.137.206.19/61146 dst outside:131.12.83.100/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1579,
+      "raw": "<172>Mar 27 2023 15:31:20 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:5.54.238.185/52486 dst outside:250.203.126.110/80 by access-group \"inside\""
+    },
+    {
+      "line": 1580,
+      "raw": "<172>Mar 27 2023 15:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:207.202.249.204/52672 dst outside:144.222.123.216/80 by access-group \"inside\""
+    },
+    {
+      "line": 1581,
+      "raw": "<172>Mar 27 2023 15:36:29 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:237.35.136.168/52672 dst outside:88.127.34.60/80 by access-group \"inside\""
+    },
+    {
+      "line": 1582,
+      "raw": "<172>Mar 27 2023 15:36:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:212.64.3.91/64488 dst outside:97.142.19.91/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1583,
+      "raw": "<172>Mar 27 2023 15:36:32 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:46.254.174.171/64488 dst outside:180.102.220.40/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1584,
+      "raw": "<172>Mar 27 2023 15:41:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:242.147.213.188/54578 dst outside:113.2.69.31/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1585,
+      "raw": "<172>Mar 27 2023 15:41:23 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:46.11.105.31/54578 dst outside:247.199.206.86/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1586,
+      "raw": "<172>Mar 27 2023 15:50:56 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:163.156.21.169/41833 dst hosts:110.227.118.52/873 by access-group \"outside\""
+    },
+    {
+      "line": 1587,
+      "raw": "<172>Mar 27 2023 15:50:56 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:26.139.55.138/41833 dst hosts:93.169.132.178/873 by access-group \"outside\""
+    },
+    {
+      "line": 1588,
+      "raw": "<172>Mar 27 2023 15:52:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:105.219.64.42/55032 dst outside:190.112.118.151/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1589,
+      "raw": "<172>Mar 27 2023 15:52:11 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:245.111.141.16/55032 dst outside:253.58.71.202/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1590,
+      "raw": "<172>Mar 27 2023 16:11:03 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:169.103.33.15/54082 dst outside:193.190.223.111/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1591,
+      "raw": "<172>Mar 27 2023 16:11:03 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:98.135.177.78/54082 dst outside:103.64.196.243/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1592,
+      "raw": "<172>Mar 27 2023 16:11:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:183.175.64.97/63192 dst outside:140.198.192.45/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1593,
+      "raw": "<172>Mar 27 2023 16:11:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:5.130.118.66/63192 dst outside:154.238.115.229/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1594,
+      "raw": "<172>Mar 30 2023 11:25:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:104.136.20.160/50459 dst outside:173.42.215.27/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1595,
+      "raw": "<172>Mar 30 2023 11:25:35 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:191.9.135.153/50459 dst outside:44.96.44.112/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1596,
+      "raw": "<172>Mar 30 2023 11:25:37 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:165.178.133.181/50460 dst outside:82.47.215.244/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1597,
+      "raw": "<172>Mar 30 2023 11:25:37 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:231.164.237.159/50460 dst outside:55.80.148.157/54443 by access-group \"inside\""
+    },
+    {
+      "line": 1598,
+      "raw": "<172>Mar 30 2023 11:26:04 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:113.7.55.150/53506 dst outside:138.190.242.97/80 by access-group \"inside\""
+    },
+    {
+      "line": 1599,
+      "raw": "<172>Mar 30 2023 11:26:04 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:201.231.188.110/53506 dst outside:17.45.10.41/80 by access-group \"inside\""
+    },
+    {
+      "line": 1600,
+      "raw": "<172>Mar 30 2023 11:36:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:12.244.201.159/59846 dst outside:136.230.110.81/80 by access-group \"inside\""
+    },
+    {
+      "line": 1601,
+      "raw": "<172>Mar 30 2023 11:36:14 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:174.237.106.68/59846 dst outside:241.32.25.216/80 by access-group \"inside\""
+    },
+    {
+      "line": 1615,
+      "raw": "<172>Mar 30 2023 12:06:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:16.201.54.198/63323 dst outside:79.192.30.30/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1616,
+      "raw": "<172>Mar 30 2023 12:06:50 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:33.86.3.252/63323 dst outside:58.89.220.113/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1617,
+      "raw": "<172>Mar 30 2023 12:11:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:171.245.144.105/55945 dst outside:59.183.97.101/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1618,
+      "raw": "<172>Mar 30 2023 12:11:00 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:66.59.31.90/55945 dst outside:74.142.71.49/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1619,
+      "raw": "<172>Mar 30 2023 12:27:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:245.226.133.228/60466 dst outside:82.94.218.112/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1620,
+      "raw": "<172>Mar 30 2023 12:27:39 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:99.191.28.55/60466 dst outside:80.29.89.71/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1621,
+      "raw": "<172>Mar 30 2023 12:37:18 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:190.231.2.107/51314 dst outside:25.33.79.199/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1622,
+      "raw": "<172>Mar 30 2023 12:37:18 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:67.183.88.42/51314 dst outside:38.211.160.36/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1623,
+      "raw": "<172>Mar 30 2023 12:46:14 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:101.192.127.79/21345 dst inside:137.228.254.85/13000 by access-group \"outside\""
+    },
+    {
+      "line": 1624,
+      "raw": "<172>Mar 30 2023 12:46:14 10.52.255.1 : %PIX-4-106023: Deny tcp src outside:85.198.255.215/21345 dst inside:231.69.45.0/13000 by access-group \"outside\""
+    },
+    {
+      "line": 1625,
+      "raw": "<172>Mar 30 2023 12:50:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:255.146.8.6/57128 dst outside:119.117.253.89/7680 by access-group \"inside\""
+    },
+    {
+      "line": 1626,
+      "raw": "<172>Mar 30 2023 12:50:45 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:67.101.40.216/57128 dst outside:59.50.131.200/7680 by access-group \"inside\""
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<172>Apr 02 2023 12:35:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.31.220.11/61449 dst outside:13.220.35.77/7680 by access-group \"inside\"",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<172>Apr 02 2023 12:35:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.31.220.11/61449 dst outside:13.220.35.77/7680 by access-group \"inside\"",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    853,
+    1043,
+    1241,
+    1427,
+    1626
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\816116746242ff62.db",
+  "progress": "research\\r045-cisco-s1.jobs\\816116746242ff62.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\816116746242ff62.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\816116746242ff62.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\816116746242ff62.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\816116746242ff62.log"
+}

@@ -1,0 +1,109 @@
+{
+  "group_id": "b6a897ff8040ba45",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "adapter_error",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS IPV4 : %ASA-6-106100: W W W W W/IPV4(N) -> W/IPV4(N) W N N-W W [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 1631,
+      "raw": "<174>Mar 13 2023 18:14:07 10.18.255.1 : %ASA-6-106100: access-list inside denied tcp inside/123.73.110.229(57898) -> outside/9.203.37.80(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]"
+    },
+    {
+      "line": 1632,
+      "raw": "<174>Mar 13 2023 18:14:07 10.18.255.1 : %ASA-6-106100: access-list inside denied tcp inside/236.78.82.183(57898) -> outside/120.62.31.17(9997) hit-cnt 1 300-second interval [0xd820e56a, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "adapter_error",
+    "error": "dag_adapter_failed",
+    "details": [
+      {
+        "error": "bundle_evidence_failed",
+        "bundle_id": "cisco_asa_106100_acl_hit_count@1",
+        "raw": "<132>Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/1.10.231.61(46594) -> entportal-qa-vip/99.19.59.214(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]",
+        "parser_error": "bundle_validation_failed",
+        "issues": [
+          "missing_required_field:host"
+        ]
+      }
+    ]
+  },
+  "representative_lines": [
+    1631,
+    1632
+  ],
+  "attempt": 2,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 18,
+    "input_tokens": 680553,
+    "output_tokens": 37536,
+    "total_tokens": 718089
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\b6a897ff8040ba45.db",
+  "progress": "research\\r045-cisco-s1.jobs\\b6a897ff8040ba45.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\b6a897ff8040ba45.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\b6a897ff8040ba45.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\b6a897ff8040ba45.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\b6a897ff8040ba45.log",
+  "heartbeat_at": "2026-12-01T11:29:41.193792+00:00",
+  "_metrics_attempts": [
+    1,
+    2
+  ],
+  "merge": {
+    "grok": {
+      "saved": [
+        "ASA_MARK",
+        "ASA_PAYLOAD__0e5c5d25",
+        "CISCO_ASA_ACCESS_LIST_HITCNT",
+        "CISCO_ASA_SEVERITY_MSGID",
+        "CISCO_ASA_TIMESTAMP_WITH_YEAR",
+        "DAY__e5636f34",
+        "HOSTNAME",
+        "HOST",
+        "PROTO__40b7538c",
+        "YEAR",
+        "TIMESTAMP_ASA"
+      ],
+      "reused": [
+        "ASA_106100_ACTION",
+        "ASA_PAYLOAD__0e5c5d25",
+        "ASA_HEX_WORD",
+        "ASA_TIME",
+        "IPV4ADDR",
+        "IFACE_NAME",
+        "INT",
+        "ASA_MONTH",
+        "PIXPORT",
+        "ASA_PRI",
+        "ASA_SEVERITY",
+        "ASA_PRI"
+      ],
+      "renamed": {
+        "ASA_PAYLOAD": "ASA_PAYLOAD__0e5c5d25",
+        "DAY": "DAY__e5636f34",
+        "IPV4": "IPV4__d53fb50a",
+        "PROTO": "PROTO__40b7538c"
+      }
+    },
+    "revisions": [
+      {
+        "family_id": "cisco_asa_acl_hitcnt_106100",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "saved"
+      }
+    ],
+    "feedback": 1
+  }
+}

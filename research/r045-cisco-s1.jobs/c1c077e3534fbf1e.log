@@ -1,0 +1,36 @@
+Tool: semantic_search_parser_families
+Tool: semantic_search_grok_patterns
+Tool: list_parser_families
+Tool: search_grok_patterns
+Tool: probe_format
+Tool: probe_format
+Tool: try_parse
+Tool: try_parse
+Tool: execute_grok
+Tool: execute_grok
+Tool: execute_grok
+Tool: execute_grok_parser
+Tool: validate_grok_result
+Tool: execute_grok_parser
+Tool: evaluate_candidate
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_grok_pattern
+Tool: save_parser_family
+Tool: save_parser_family
+Tool: execute_parser_revision
+Tool: get_parser_family
+Research result saved: id=1
+Trace saved: id=1592a39fd8fe43b8b7488bb30caf75e1 path=research\r045-cisco-s1.jobs\c1c077e3534fbf1e.traces.jsonl

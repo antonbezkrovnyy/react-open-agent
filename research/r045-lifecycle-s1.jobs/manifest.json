@@ -1,0 +1,447 @@
+{
+  "file": "fixtures\\dag\\agent_lifecycle_corpus.log",
+  "database": "research\\r045-lifecycle-s1.db",
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "workers": 1,
+  "status": "completed",
+  "created_at": "2026-12-01T10:05:32.375795+00:00",
+  "groups": [
+    {
+      "group_id": "4d66eee182d6f2e6",
+      "key": {
+        "family": "drain:2",
+        "failed_node": "unknown",
+        "input_path": "$raw",
+        "codecs": [
+          "via_suffix"
+        ]
+      },
+      "lines": [
+        {
+          "line": 2,
+          "raw": "<34>alpha via TLS tunnel"
+        }
+      ],
+      "diagnosis": {
+        "status": "failed",
+        "raw": "<34>alpha via TLS tunnel",
+        "bundle_id": "unmatched",
+        "depth": 0,
+        "parent": null,
+        "failed_node": {
+          "node_id": "unknown",
+          "revision_id": "unknown"
+        },
+        "input_path": "$raw",
+        "input_value": "<34>alpha via TLS tunnel",
+        "parent_captures": {},
+        "attempts": [],
+        "grok": [],
+        "result": null
+      },
+      "representative_lines": [
+        2
+      ],
+      "attempt": 1,
+      "status": "merged",
+      "metrics": {
+        "model_calls": 24,
+        "input_tokens": 747442,
+        "output_tokens": 29764,
+        "total_tokens": 777206
+      },
+      "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+      "feedback_after_id": 0,
+      "database": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.db",
+      "progress": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.progress.jsonl",
+      "job_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.job.json",
+      "status_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.status.json",
+      "candidate_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.candidate.json",
+      "log_path": "research\\r045-lifecycle-s1.jobs\\4d66eee182d6f2e6.log",
+      "pid": 7836,
+      "heartbeat_at": "2026-12-01T10:05:32.400982+00:00",
+      "error": "KeyError: 'EMBED_API_MODEL'",
+      "merge": {
+        "grok": {
+          "saved": [
+            "SUBJECT_TOKEN",
+            "SYSLOG_PRI",
+            "TRANSPORT_WORD",
+            "TRANSPORT_PHRASE"
+          ],
+          "reused": [
+            "LINE_BODY"
+          ],
+          "renamed": {}
+        },
+        "revisions": [
+          {
+            "family_id": "syslog_pri_via_transport_notice",
+            "worker_revision": 1,
+            "revision": 1,
+            "status": "saved"
+          }
+        ],
+        "feedback": 1
+      },
+      "_candidate_metrics_added": false
+    },
+    {
+      "group_id": "54f2d944a45a3dcb",
+      "key": {
+        "family": "drain:5",
+        "failed_node": "unknown",
+        "input_path": "$raw",
+        "codecs": []
+      },
+      "lines": [
+        {
+          "line": 5,
+          "raw": "B:alpha"
+        }
+      ],
+      "diagnosis": {
+        "status": "failed",
+        "raw": "B:alpha",
+        "bundle_id": "unmatched",
+        "depth": 0,
+        "parent": null,
+        "failed_node": {
+          "node_id": "unknown",
+          "revision_id": "unknown"
+        },
+        "input_path": "$raw",
+        "input_value": "B:alpha",
+        "parent_captures": {},
+        "attempts": [],
+        "grok": [],
+        "result": null
+      },
+      "representative_lines": [
+        5
+      ],
+      "attempt": 2,
+      "status": "merged",
+      "metrics": {
+        "model_calls": 11,
+        "input_tokens": 305199,
+        "output_tokens": 5930,
+        "total_tokens": 311129
+      },
+      "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+      "feedback_after_id": 0,
+      "database": "research\\r045-lifecycle-s1.jobs\\54f2d944a45a3dcb.db",
+      "progress": "research\\r045-lifecycle-s1.jobs\\54f2d944a45a3dcb.progress.jsonl",
+      "job_path": "research\\r045-lifecycle-s1.jobs\\54f2d944a45a3dcb.job.json",
+      "status_path": "research\\r045-lifecycle-s1.jobs\\54f2d944a45a3dcb.status.json",
+      "candidate_path": "research\\r045-lifecycle-s1.jobs\\54f2d944a45a3dcb.candidate.json",
+      "log_path": "research\\r045-lifecycle-s1.jobs\\54f2d944a45a3dcb.log",
+      "_candidate_metrics_added": false,
+      "pid": 27688,
+      "heartbeat_at": "2026-12-01T10:10:09.378250+00:00",
+      "merge": {
+        "grok": {
+          "saved": [
+            "COLON_FREE_VALUE",
+            "SINGLE_LETTER_TAG"
+          ],
+          "reused": [],
+          "renamed": {}
+        },
+        "revisions": [
+          {
+            "family_id": "single_letter_tag_value",
+            "worker_revision": 1,
+            "revision": 1,
+            "status": "saved"
+          }
+        ],
+        "feedback": 0
+      }
+    },
+    {
+      "group_id": "974c5bb9989d5d3c",
+      "key": {
+        "family": "drain:3",
+        "failed_node": "unknown",
+        "input_path": "$raw",
+        "codecs": []
+      },
+      "lines": [
+        {
+          "line": 3,
+          "raw": "<34>192.0.2.1"
+        }
+      ],
+      "diagnosis": {
+        "status": "failed",
+        "raw": "<34>192.0.2.1",
+        "bundle_id": "unmatched",
+        "depth": 0,
+        "parent": null,
+        "failed_node": {
+          "node_id": "unknown",
+          "revision_id": "unknown"
+        },
+        "input_path": "$raw",
+        "input_value": "<34>192.0.2.1",
+        "parent_captures": {},
+        "attempts": [],
+        "grok": [],
+        "result": null
+      },
+      "representative_lines": [
+        3
+      ],
+      "attempt": 1,
+      "status": "merged",
+      "metrics": {
+        "model_calls": 14,
+        "input_tokens": 427450,
+        "output_tokens": 11114,
+        "total_tokens": 438564
+      },
+      "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+      "feedback_after_id": 0,
+      "database": "research\\r045-lifecycle-s1.jobs\\974c5bb9989d5d3c.db",
+      "progress": "research\\r045-lifecycle-s1.jobs\\974c5bb9989d5d3c.progress.jsonl",
+      "job_path": "research\\r045-lifecycle-s1.jobs\\974c5bb9989d5d3c.job.json",
+      "status_path": "research\\r045-lifecycle-s1.jobs\\974c5bb9989d5d3c.status.json",
+      "candidate_path": "research\\r045-lifecycle-s1.jobs\\974c5bb9989d5d3c.candidate.json",
+      "log_path": "research\\r045-lifecycle-s1.jobs\\974c5bb9989d5d3c.log",
+      "_candidate_metrics_added": false,
+      "pid": 18572,
+      "heartbeat_at": "2026-12-01T10:11:07.185031+00:00",
+      "merge": {
+        "grok": {
+          "saved": [
+            "IPV4ADDR",
+            "SYSLOGPRI"
+          ],
+          "reused": [],
+          "renamed": {}
+        },
+        "revisions": [
+          {
+            "family_id": "syslog_pri_bare_ipv4",
+            "worker_revision": 1,
+            "revision": 1,
+            "status": "saved"
+          }
+        ],
+        "feedback": 1
+      }
+    },
+    {
+      "group_id": "ac3b9e2d55301249",
+      "key": {
+        "family": "drain:6",
+        "failed_node": "unknown",
+        "input_path": "$raw",
+        "codecs": []
+      },
+      "lines": [
+        {
+          "line": 6,
+          "raw": "A:alpha-beta"
+        }
+      ],
+      "diagnosis": {
+        "status": "failed",
+        "raw": "A:alpha-beta",
+        "bundle_id": "unmatched",
+        "depth": 0,
+        "parent": null,
+        "failed_node": {
+          "node_id": "unknown",
+          "revision_id": "unknown"
+        },
+        "input_path": "$raw",
+        "input_value": "A:alpha-beta",
+        "parent_captures": {},
+        "attempts": [],
+        "grok": [],
+        "result": null
+      },
+      "representative_lines": [
+        6
+      ],
+      "attempt": 0,
+      "status": "skipped",
+      "metrics": {
+        "model_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+      "feedback_after_id": 0,
+      "database": "research\\r045-lifecycle-s1.jobs\\ac3b9e2d55301249.db",
+      "progress": "research\\r045-lifecycle-s1.jobs\\ac3b9e2d55301249.progress.jsonl",
+      "job_path": "research\\r045-lifecycle-s1.jobs\\ac3b9e2d55301249.job.json",
+      "status_path": "research\\r045-lifecycle-s1.jobs\\ac3b9e2d55301249.status.json",
+      "candidate_path": "research\\r045-lifecycle-s1.jobs\\ac3b9e2d55301249.candidate.json",
+      "log_path": "research\\r045-lifecycle-s1.jobs\\ac3b9e2d55301249.log"
+    },
+    {
+      "group_id": "acb0b32fc66aa849",
+      "key": {
+        "family": "drain:4",
+        "failed_node": "unknown",
+        "input_path": "$raw",
+        "codecs": []
+      },
+      "lines": [
+        {
+          "line": 4,
+          "raw": "A:alpha"
+        }
+      ],
+      "diagnosis": {
+        "status": "failed",
+        "raw": "A:alpha",
+        "bundle_id": "unmatched",
+        "depth": 0,
+        "parent": null,
+        "failed_node": {
+          "node_id": "unknown",
+          "revision_id": "unknown"
+        },
+        "input_path": "$raw",
+        "input_value": "A:alpha",
+        "parent_captures": {},
+        "attempts": [],
+        "grok": [],
+        "result": null
+      },
+      "representative_lines": [
+        4
+      ],
+      "attempt": 0,
+      "status": "skipped",
+      "metrics": {
+        "model_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+      "feedback_after_id": 0,
+      "database": "research\\r045-lifecycle-s1.jobs\\acb0b32fc66aa849.db",
+      "progress": "research\\r045-lifecycle-s1.jobs\\acb0b32fc66aa849.progress.jsonl",
+      "job_path": "research\\r045-lifecycle-s1.jobs\\acb0b32fc66aa849.job.json",
+      "status_path": "research\\r045-lifecycle-s1.jobs\\acb0b32fc66aa849.status.json",
+      "candidate_path": "research\\r045-lifecycle-s1.jobs\\acb0b32fc66aa849.candidate.json",
+      "log_path": "research\\r045-lifecycle-s1.jobs\\acb0b32fc66aa849.log"
+    },
+    {
+      "group_id": "d0874a2b04ca3a42",
+      "key": {
+        "family": "drain:1",
+        "failed_node": "unknown",
+        "input_path": "$raw",
+        "codecs": []
+      },
+      "lines": [
+        {
+          "line": 1,
+          "raw": "<34>alpha"
+        }
+      ],
+      "diagnosis": {
+        "status": "failed",
+        "raw": "<34>alpha",
+        "bundle_id": "unmatched",
+        "depth": 0,
+        "parent": null,
+        "failed_node": {
+          "node_id": "unknown",
+          "revision_id": "unknown"
+        },
+        "input_path": "$raw",
+        "input_value": "<34>alpha",
+        "parent_captures": {},
+        "attempts": [],
+        "grok": [],
+        "result": null
+      },
+      "representative_lines": [
+        1
+      ],
+      "attempt": 2,
+      "status": "merged",
+      "metrics": {
+        "model_calls": 29,
+        "input_tokens": 1031220,
+        "output_tokens": 31964,
+        "total_tokens": 1063184
+      },
+      "base_registry_hash": "578b41c2fe36d5cf3257ead1420b23c463ffa4da05cf02da6e503f0606b0ce90",
+      "feedback_after_id": 2,
+      "database": "research\\r045-lifecycle-s1.jobs\\d0874a2b04ca3a42.db",
+      "progress": "research\\r045-lifecycle-s1.jobs\\d0874a2b04ca3a42.progress.jsonl",
+      "job_path": "research\\r045-lifecycle-s1.jobs\\d0874a2b04ca3a42.job.json",
+      "status_path": "research\\r045-lifecycle-s1.jobs\\d0874a2b04ca3a42.status.json",
+      "candidate_path": "research\\r045-lifecycle-s1.jobs\\d0874a2b04ca3a42.candidate.json",
+      "log_path": "research\\r045-lifecycle-s1.jobs\\d0874a2b04ca3a42.log",
+      "_candidate_metrics_added": false,
+      "pid": 1976,
+      "heartbeat_at": "2026-12-01T10:18:58.690435+00:00",
+      "_metrics_attempts": [
+        2
+      ],
+      "merge": {
+        "grok": {
+          "saved": [
+            "NONSPACE_TOKEN",
+            "SYMBOLIC_NAME"
+          ],
+          "reused": [
+            "COLON_FREE_VALUE",
+            "IPV4ADDR",
+            "LINE_BODY",
+            "SINGLE_LETTER_TAG",
+            "SUBJECT_TOKEN",
+            "SYSLOGPRI3164TIME",
+            "SYSLOGPRI5424HEAD",
+            "SYSLOGHEADERLESSMSG",
+            "SYSLOGPRI",
+            "SYSLOG_PRI",
+            "TRANSPORT_WORD",
+            "TRANSPORT_PHRASE"
+          ],
+          "renamed": {}
+        },
+        "revisions": [
+          {
+            "family_id": "single_letter_tag_value",
+            "worker_revision": 1,
+            "revision": 1,
+            "status": "reused"
+          },
+          {
+            "family_id": "syslog_pri_bare_ipv4",
+            "worker_revision": 1,
+            "revision": 1,
+            "status": "reused"
+          },
+          {
+            "family_id": "syslog_pri_bare_symbolic_token",
+            "worker_revision": 1,
+            "revision": 1,
+            "status": "saved"
+          },
+          {
+            "family_id": "syslog_pri_via_transport_notice",
+            "worker_revision": 1,
+            "revision": 1,
+            "status": "reused"
+          }
+        ],
+        "feedback": 0
+      }
+    }
+  ],
+  "heartbeat_at": "2026-12-01T10:20:33.367511+00:00",
+  "summary": "research\\r045-lifecycle-s1.coordinator-summary.json"
+}

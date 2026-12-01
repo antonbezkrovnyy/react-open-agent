@@ -7,7 +7,10 @@ from schemas import (
     FieldConstraint,
     GrokPattern,
     Observation,
+    ParserDefinition,
+    ParserReference,
     ParserResult,
+    RecordField,
     ResearchBatch,
     ResearchBatchResponse,
     Response,
@@ -34,6 +37,35 @@ def persistence_details(candidates: list[dict]) -> dict:
         "comparison_scope": "all_revisions",
         "closest_matches": candidates[:3],
     }
+
+
+def resolve_response_parser(response: Response) -> tuple[Response, dict | None]:
+    if not isinstance(response.parser, ParserReference):
+        return response, None
+    reference = response.parser
+    saved = storage.get_family(reference.family_id, reference.revision)
+    if not saved["ok"]:
+        return response, {
+            "error": "parser_reference_not_found",
+            "message": "Response.parser ссылается на несуществующую Family revision.",
+            "recovery": "Сохрани candidate и проверь execute_parser_revision либо верни существующие family_id/revision.",
+            "details": saved,
+        }
+    family = saved["family"]
+    parser = ParserDefinition(
+        kind="pipeline" if family["stages"] else "grok",
+        patterns=family["patterns"],
+        layers=family["layers"],
+        stages=family["stages"],
+        constraints=family["constraints"],
+    )
+    return response.model_copy(update={
+        "parser": parser,
+        "record_schema": [
+            RecordField.model_validate(field)
+            for field in family["record_schema"]
+        ],
+    }), None
 
 
 def check_response(response: Response, raw: str | list[str]) -> dict | None:

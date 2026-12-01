@@ -1,0 +1,70 @@
+{
+  "group_id": "ab9d2290d20829fd",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "unknown",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS: %ASA-6-106100: W W W W W/IPV4(N) -> W/IPV4(N) W N N-W W [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 1627,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    },
+    {
+      "line": 1628,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.137.188.170(57367) -> inside/121.44.54.105(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    },
+    {
+      "line": 1629,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/30.143.211.147(57367) -> inside/17.48.19.215(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    },
+    {
+      "line": 1630,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/94.161.144.165(57367) -> inside/81.79.229.136(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]",
+    "bundle_id": "unmatched",
+    "depth": 0,
+    "parent": null,
+    "failed_node": {
+      "node_id": "unknown",
+      "revision_id": "unknown"
+    },
+    "input_path": "$raw",
+    "input_value": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]",
+    "parent_captures": {},
+    "attempts": [],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    1627,
+    1628,
+    1629,
+    1630
+  ],
+  "attempt": 0,
+  "status": "pending",
+  "metrics": {
+    "model_calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\ab9d2290d20829fd.db",
+  "progress": "research\\r045-cisco-p2.jobs\\ab9d2290d20829fd.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\ab9d2290d20829fd.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\ab9d2290d20829fd.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\ab9d2290d20829fd.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\ab9d2290d20829fd.log"
+}

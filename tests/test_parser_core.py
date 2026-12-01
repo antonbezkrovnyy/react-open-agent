@@ -19,6 +19,7 @@ from schemas import (
     Observation,
     ParserBaseline,
     ParserDefinition,
+    ParserReference,
     ParserResult,
     RecordField,
     Response,
@@ -697,6 +698,51 @@ def test_execute_parser_revision_validates_saved_parser_by_id():
         "revision": 1,
         "raw": "alpha",
     })["error"] == "not_found"
+
+
+def test_saved_parser_reference_hydrates_exact_parser_and_schema():
+    expected = make_response()
+    assert save_response(expected)["status"] == "saved"
+    referenced = expected.model_copy(update={
+        "parser": ParserReference(family_id="example_family", revision=1),
+        "record_schema": [],
+    })
+
+    resolved, problem = validation.resolve_response_parser(referenced)
+
+    assert problem is None
+    assert resolved.parser == expected.parser
+    assert resolved.record_schema == expected.record_schema
+    assert validation.check_response(resolved, "alpha") is None
+
+
+def test_saved_parser_reference_rejects_missing_revision():
+    referenced = make_response().model_copy(update={
+        "parser": ParserReference(family_id="missing", revision=9),
+    })
+
+    _, problem = validation.resolve_response_parser(referenced)
+
+    assert problem["error"] == "parser_reference_not_found"
+
+
+def test_saved_baseline_uses_its_own_schema_not_candidate_schema():
+    assert save_response(make_response())["status"] == "saved"
+    candidate = make_response(layer_pattern="%{WORD_ALPHA:service}")
+    candidate.record_schema[0].name = "service"
+
+    result = tools.evaluate_candidate.invoke({
+        "layers": [layer.model_dump(mode="json") for layer in candidate.parser.layers],
+        "patterns": {"WORD_ALPHA": r"[A-Za-z]+"},
+        "record_schema": [field.model_dump(mode="json") for field in candidate.record_schema],
+        "observations": [{"raw": "alpha", "expected": {"service": "alpha"}}],
+        "baseline": {"family_id": "example_family", "revision": 1},
+    })
+
+    assert result["ok"] is True
+    assert result["candidate"]["ok"] is True
+    assert result["baseline"]["results"][0]["captures"] == {"value": "alpha"}
+    assert result["baseline"]["results"][0]["issues"] == []
 
 
 def test_semantic_grok_search_limits_results_and_keeps_total(monkeypatch):

@@ -1,8 +1,10 @@
 import argparse
 import json
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
+from checkpoint import trajectory_checkpoint
 import httpx2
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -18,8 +20,9 @@ from prompts import (
 )
 from schemas import ResearchBatch, ResearchBatchResponse, Response
 import storage
+from trajectory import TrajectoryRecorder
 from tools import TOOLS, error_response, handle_tool_errors, validation_error_response
-from validation import check_batch_response, check_response
+from validation import check_batch_response, check_response, resolve_response_parser
 
 
 def make_model() -> ChatDeepSeek:
@@ -78,16 +81,23 @@ def run_step(
     show_tools: bool = True,
     compact_tools: bool = False,
     model_metrics: dict | None = None,
+    trajectory: TrajectoryRecorder | None = None,
 ) -> Response:
+    if trajectory is not None:
+        trajectory.record("step_start", raw=raw)
     messages = history
     runner_feedback_ids = []
     while True:
         final_state = None
         for chunk in agent.stream(
             {"messages": messages},
-            stream_mode=["updates", "values"],
+            stream_mode=["updates", "values", "custom"],
             version="v2",
         ):
+            if chunk["type"] == "custom":
+                if trajectory is not None:
+                    trajectory.record("trajectory_checkpoint", **chunk["data"])
+                continue
             if chunk["type"] == "values":
                 final_state = chunk["data"]
                 continue
@@ -95,6 +105,8 @@ def run_step(
                 if source not in ("model", "tools"):
                     continue
                 message = update["messages"][-1]
+                if trajectory is not None:
+                    trajectory.record_message(source, message)
                 record_model_metrics(model_metrics, message)
                 if isinstance(message, AIMessage) and show_tools:
                     for call in message.tool_calls:
@@ -129,13 +141,22 @@ def run_step(
                 details={"validation_errors": error.errors()},
             )
             runner_feedback_ids.append(reported["id"])
+            if trajectory is not None:
+                trajectory.record(
+                    "runner_feedback",
+                    category="invalid_response",
+                    feedback_id=reported["id"],
+                    validation_errors=error.errors(),
+                )
             messages = list(final_state["messages"])
             messages.append(HumanMessage(content=validation_error_response(
                 error,
                 recovery=recovery,
             )))
             continue
-        problem = check_response(response, raw)
+        response, problem = resolve_response_parser(response)
+        if problem is None:
+            problem = check_response(response, raw)
         if problem:
             reported = feedback.runner_problem(
                 agent="parser",
@@ -146,6 +167,13 @@ def run_step(
                 details=problem["details"],
             )
             runner_feedback_ids.append(reported["id"])
+            if trajectory is not None:
+                trajectory.record(
+                    "runner_feedback",
+                    category=problem["error"],
+                    feedback_id=reported["id"],
+                    details=problem["details"],
+                )
             messages = list(final_state["messages"])
             messages.append(HumanMessage(content=error_response(
                 problem["error"],
@@ -158,6 +186,8 @@ def run_step(
             runner_feedback_ids,
             "Финальный Response прошёл независимую проверку схемы, RAW и сохранения.",
         )
+        if trajectory is not None:
+            trajectory.record("response_accepted", response=response.model_dump(mode="json"))
         history.append(AIMessage(content=response.model_dump_json()))
         if show_response:
             print(f"Агент: {response.model_dump_json(indent=2)}")
@@ -172,7 +202,13 @@ def run_observation(
     compact_tools: bool = False,
     model_metrics: dict | None = None,
     diagnosis: dict | None = None,
+    trace_path: Path | None = None,
+    trace_context: dict | None = None,
+    trace_metrics: dict | None = None,
 ) -> tuple[Response, int]:
+    if trace_path is None:
+        trace_path = Path(os.getenv("RESEARCH_DB", "research/log_research.db")).with_suffix(".traces.jsonl")
+    trajectory = TrajectoryRecorder(trace_path, trace_context)
     prompt = RESEARCH_PROMPT.format(log=raw)
     if diagnosis is not None:
         prompt += (
@@ -181,6 +217,7 @@ def run_observation(
             "matched/residual. Не переписывай опубликованные узлы, которые уже совпали.\n"
             + json.dumps(diagnosis, ensure_ascii=False)
         )
+    trajectory.record("observation_start", raw=raw, prompt=prompt, diagnosis=diagnosis)
     try:
         response = run_step(
             agent,
@@ -190,9 +227,15 @@ def run_observation(
             show_tools=show_tools,
             compact_tools=compact_tools,
             model_metrics=model_metrics,
+            trajectory=trajectory,
         )
         saved = storage.save_research(response.model_dump(mode="json"))
+        trajectory.record("research_saved", research_id=saved["id"])
     except Exception as error:
+        trajectory.record("trace_error", error=f"{type(error).__name__}: {error}")
+        if trace_metrics is not None:
+            trace_metrics.clear()
+            trace_metrics.update(trajectory.summary())
         feedback.runner_problem(
             agent="parser",
             category="research_failed",
@@ -201,7 +244,11 @@ def run_observation(
             details={"exception_type": type(error).__name__},
         )
         raise
+    if trace_metrics is not None:
+        trace_metrics.clear()
+        trace_metrics.update(trajectory.summary())
     print(f"Research result saved: id={saved['id']}")
+    print(f"Trace saved: id={trajectory.trace_id} path={trace_path}")
     return response, saved["id"]
 
 
@@ -213,15 +260,20 @@ def run_batch_step(
     show_tools: bool = True,
     compact_tools: bool = False,
     model_metrics: dict | None = None,
+    trajectory: TrajectoryRecorder | None = None,
 ) -> ResearchBatchResponse:
     messages = history
     while True:
         final_state = None
         for chunk in agent.stream(
             {"messages": messages},
-            stream_mode=["updates", "values"],
+            stream_mode=["updates", "values", "custom"],
             version="v2",
         ):
+            if chunk["type"] == "custom":
+                if trajectory is not None:
+                    trajectory.record("trajectory_checkpoint", **chunk["data"])
+                continue
             if chunk["type"] == "values":
                 final_state = chunk["data"]
                 continue
@@ -229,6 +281,8 @@ def run_batch_step(
                 if source not in ("model", "tools"):
                     continue
                 message = update["messages"][-1]
+                if trajectory is not None:
+                    trajectory.record_message(source, message)
                 record_model_metrics(model_metrics, message)
                 if isinstance(message, AIMessage) and show_tools:
                     for call in message.tool_calls:
@@ -304,7 +358,7 @@ def make_agent():
     return create_agent(
         make_model(),
         tools=TOOLS,
-        middleware=[handle_tool_errors],
+        middleware=[handle_tool_errors, trajectory_checkpoint],
         system_prompt=SYSTEM_PROMPT + json.dumps(Response.model_json_schema(), ensure_ascii=False),
     )
 
@@ -313,7 +367,7 @@ def make_batch_agent():
     return create_agent(
         make_model(),
         tools=TOOLS,
-        middleware=[handle_tool_errors],
+        middleware=[handle_tool_errors, trajectory_checkpoint],
         system_prompt=RESEARCH_BATCH_SYSTEM_PROMPT + json.dumps(
             ResearchBatchResponse.model_json_schema(),
             ensure_ascii=False,

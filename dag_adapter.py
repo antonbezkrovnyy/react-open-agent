@@ -43,15 +43,23 @@ def register_family_grok(registry: DAGRegistry, patterns: list[dict]) -> dict[st
     return registered
 
 
-def reuse_envelope(registry: DAGRegistry, evidence: list[str], source: str) -> ParserRevision | None:
+def reuse_envelope(
+    registry: DAGRegistry,
+    evidence: list[str],
+    source: str,
+    required_captures: set[str],
+    expected_values: list[str],
+) -> ParserRevision | None:
     candidates = []
     for revision in registry.revisions.values():
         if revision.node.role != "envelope":
             continue
         results = [execute_node(registry, revision, raw) for raw in evidence]
         if all(
-            result["ok"] and source in result["captures"]
-            for result in results
+            result["ok"]
+            and required_captures <= result["captures"].keys()
+            and result["captures"][source] == expected
+            for result, expected in zip(results, expected_values, strict=True)
         ):
             candidates.append(revision)
     if len(candidates) != 1:
@@ -130,6 +138,11 @@ def adapt_family(registry: DAGRegistry, family: dict) -> list[dict]:
                 registry,
                 current_inputs,
                 layers[1]["source"],
+                set(grok.compile_grok(layers[0]["pattern"], definitions).groupindex),
+                [
+                    grok.run_grok(layers[0]["pattern"], raw, definitions)["captures"][layers[1]["source"]]
+                    for raw in current_inputs
+                ],
             )
         if parser_revision is None:
             parser_revision = registry.add_revision(ParserRevision(

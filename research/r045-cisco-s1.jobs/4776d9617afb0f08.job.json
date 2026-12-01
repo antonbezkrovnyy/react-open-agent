@@ -1,0 +1,290 @@
+{
+  "group_id": "4776d9617afb0f08",
+  "key": {
+    "family": "unmatched",
+    "failed_node": "adapter_error",
+    "input_path": "$raw",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "<N>TS: %ASA-4-106023: W W W W#N-W:IPV4/N W W:IPV4/N W W Q [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 21,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 22,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:189.189.140.254/55896 dst outside:14.93.99.183/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 23,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:2.23.119.60/55896 dst outside:155.101.53.98/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    },
+    {
+      "line": 24,
+      "raw": "<132>Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:46.128.33.16/55896 dst outside:106.72.121.32/25000 by access-group \"VQE#2-Lab\" [0x0, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "adapter_error",
+    "error": "dag_adapter_failed",
+    "details": [
+      {
+        "error": "bundle_evidence_failed",
+        "bundle_id": "cisco_asa_106100_acl_hit_count@1",
+        "raw": "<132>Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/1.10.231.61(46594) -> entportal-qa-vip/99.19.59.214(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]",
+        "parser_error": "bundle_validation_failed",
+        "issues": [
+          "missing_required_field:host"
+        ]
+      },
+      {
+        "error": "bundle_evidence_failed",
+        "bundle_id": "cisco_asa_acl_verdict_106023@1",
+        "raw": "<132>Mar 13 2023 18:13:23 10.10.124.188 : %ASA-4-106023: Deny tcp src inside:162.124.242.221/62391 dst outside:237.54.9.164/7680 by access-group \"inside\" [0xb9ad77a1, 0x0]",
+        "parser_error": "bundle_validation_failed",
+        "issues": [
+          "missing_required_field:host"
+        ]
+      }
+    ]
+  },
+  "representative_lines": [
+    21,
+    22,
+    23,
+    24
+  ],
+  "attempt": 3,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 38,
+    "input_tokens": 1549780,
+    "output_tokens": 64981,
+    "total_tokens": 1614761
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-s1.jobs\\4776d9617afb0f08.db",
+  "progress": "research\\r045-cisco-s1.jobs\\4776d9617afb0f08.progress.jsonl",
+  "job_path": "research\\r045-cisco-s1.jobs\\4776d9617afb0f08.job.json",
+  "status_path": "research\\r045-cisco-s1.jobs\\4776d9617afb0f08.status.json",
+  "candidate_path": "research\\r045-cisco-s1.jobs\\4776d9617afb0f08.candidate.json",
+  "log_path": "research\\r045-cisco-s1.jobs\\4776d9617afb0f08.log",
+  "heartbeat_at": "2026-12-01T11:47:39.476370+00:00",
+  "_metrics_attempts": [
+    1,
+    2,
+    3
+  ],
+  "pid": 1184,
+  "merge": {
+    "grok": {
+      "saved": [
+        "ASA_IFNAME_EXT"
+      ],
+      "reused": [
+        "ACLNAME",
+        "ACL_NAME",
+        "ACTION_VERDICT_DENY",
+        "ALPHAWORD",
+        "ASADEVICE",
+        "ASAIFACE",
+        "ASATIMESTAMP",
+        "ASA_106100_ACL_NAME",
+        "ASA_106100_ACTION",
+        "ASA_106100_BODY",
+        "ASA_HEX",
+        "ASA_INTERVAL_UNIT",
+        "ASA_IPV4__0ae19b3f",
+        "ASA_NAME",
+        "ASA_PROTO__ded0bd16",
+        "ASA_VERDICT",
+        "INT__7e2d2dce",
+        "PIXPORT",
+        "ASA_106100_BODY__2106325f",
+        "ASA_106100_HIT_COUNT",
+        "ASA_106100_HIT_WINDOW",
+        "ASA_106100_PROTO",
+        "ASA_ACL_ID",
+        "ASA_ACL_NAME",
+        "ASA_ACL_QUOTED",
+        "ASA_ACTION",
+        "ASA_ACTION__7786852d",
+        "ASA_BODY_TEXT",
+        "ASA_COUNT",
+        "ASA_DAY",
+        "ASA_MSGID",
+        "ASA_SEVERITY",
+        "ASA_HEAD",
+        "ASA_HEADERMSG",
+        "ASA_HEX_WORD",
+        "ASA_HIT_TIME",
+        "ASCII_HOST",
+        "IPV4__6269002d",
+        "ASA_HOST",
+        "ASA_IFACE",
+        "ASA_IFACE__c8ab0c37",
+        "ASA_IFNAME",
+        "ASA_OCTET",
+        "ASA_IPV4",
+        "ASA_IPV4OCTET",
+        "ASA_IPV4__a390940e",
+        "ASA_MARK",
+        "ASA_MONTH",
+        "ASA_MSGID_106023",
+        "ASA_PROTO",
+        "ASA_PAYLOAD",
+        "ASA_PAYLOAD__0e5c5d25",
+        "ASA_PAYLOAD__3ce82ba8",
+        "ASA_PAYLOAD__c560ab56",
+        "ASA_PORT",
+        "ASA_PORT__c2c06a0b",
+        "ASA_PRI",
+        "ASA_PRI__73b09add",
+        "ASA_PRI__84d555aa",
+        "ASA_PRI__f41afb09",
+        "ASA_PROTOCOL",
+        "ASA_PROTOCOL__85ca4264",
+        "ASA_PROTOCOL__eb3138f8",
+        "ASA_TIME",
+        "ASA_YEAR",
+        "ASA_TIMESTAMP",
+        "MONTHDAY",
+        "ASA_TIMESTAMP__4354d6e4",
+        "ASA_TIMESTAMP__77f6fa40",
+        "ASA_TIMESTAMP__d599485a",
+        "ASA_USERDATA",
+        "CISCOTIMESTAMP",
+        "CISCO_ASA_ACCESS_LIST_HITCNT",
+        "CISCO_ASA_SEVERITY_MSGID",
+        "CISCO_ASA_TIMESTAMP_WITH_YEAR",
+        "DAY",
+        "DAY__d6b227f9",
+        "DAY__e5636f34",
+        "FACILITY_TOKEN",
+        "GREEDYDATA",
+        "GREEDY_ASA",
+        "HEXWORD_ASA",
+        "HITSTATUS_ASA",
+        "HOSTNAME",
+        "IPV4ADDR",
+        "HOST",
+        "HOSTLABEL",
+        "HOSTPATH_ASA",
+        "ICMPPROTO",
+        "ICMP_NUM",
+        "ICMP_TYPE_CODE_BLOCK",
+        "IFACE_NAME",
+        "IFACE_NAME__b9b5be1a",
+        "INT",
+        "IPV4",
+        "IPV4__0ecdd84e",
+        "IPV4__340fd8a3",
+        "MSG_ID_6DIGIT",
+        "PAYLOAD_LINE",
+        "PIXACLACTION",
+        "PIXACLNAME",
+        "PIXIFACE",
+        "PORT_ASA",
+        "PRI_ASA",
+        "PROTO",
+        "PROTOCOL_ICMP",
+        "PROTO_ASA",
+        "PROTO__40b7538c",
+        "SYSLOGHOST",
+        "SYSLOGPRI",
+        "SYSLOG_PRI",
+        "SYSLOG_TS_YEAR",
+        "SYSLOG_TS_YEAR__17ef63eb",
+        "YEAR",
+        "TIMESTAMP_ASA"
+      ],
+      "renamed": {}
+    },
+    "revisions": [
+      {
+        "family_id": "cisco_asa_106023_acl_deny_icmp",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_106023_deny_access_group",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_106023_deny_access_group",
+        "worker_revision": 2,
+        "revision": 2,
+        "status": "saved"
+      },
+      {
+        "family_id": "cisco_asa_106023_deny_acl",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_106100_acl_deny",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_106100_acl_hit_count",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_acl_deny",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_acl_hit_106100",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_acl_hitcnt_106100",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_asa_acl_verdict_106023",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_firepower_ipssi_access_control_connection",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_pix_asa_106023_acl_deny",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      },
+      {
+        "family_id": "cisco_pix_asa_acl_deny_106023_icmp",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused"
+      }
+    ],
+    "feedback": 0
+  }
+}

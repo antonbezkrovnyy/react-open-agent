@@ -1,0 +1,143 @@
+{
+  "group_id": "a96fbd39b29628ae",
+  "key": {
+    "family": "cisco_asa_106023_deny",
+    "failed_node": "cisco_asa_106023_deny/asa_106023_deny",
+    "input_path": "payload",
+    "codecs": [
+      "csv",
+      "kv"
+    ],
+    "signature": "W W W W W/IPV4(N) -> W/IPV4(N) W N N-W W [HEX, HEX]"
+  },
+  "lines": [
+    {
+      "line": 1627,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    },
+    {
+      "line": 1628,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.137.188.170(57367) -> inside/121.44.54.105(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    },
+    {
+      "line": 1629,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/30.143.211.147(57367) -> inside/17.48.19.215(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    },
+    {
+      "line": 1630,
+      "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/94.161.144.165(57367) -> inside/81.79.229.136(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    }
+  ],
+  "diagnosis": {
+    "status": "failed",
+    "raw": "<174>Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]",
+    "bundle_id": "cisco_asa_106023_deny@1",
+    "depth": 2,
+    "parent": {
+      "node_id": "cisco_asa_106023_deny",
+      "revision_id": "33b6af2ed78b7fa575a7d8c7a04943480e48e7fa659c80a423dec163aa3a1e13"
+    },
+    "failed_node": {
+      "node_id": "cisco_asa_106023_deny/asa_106023_deny",
+      "revision_id": "ce2733371234eb0657cc9a9cb2089010d7a417a7e5b280e8fa32368e6cb643af"
+    },
+    "input_path": "payload",
+    "input_value": "access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]",
+    "parent_captures": {
+      "pri": "174",
+      "timestamp": "Feb 12 2023 06:03:31",
+      "severity": "6",
+      "msg_id": "106100",
+      "payload": "access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+    },
+    "attempts": [
+      {
+        "bundle_id": "cisco_asa_106023_deny@1",
+        "node_id": "cisco_asa_106023_deny/asa_106023_deny",
+        "revision_id": "ce2733371234eb0657cc9a9cb2089010d7a417a7e5b280e8fa32368e6cb643af",
+        "status": "failed",
+        "error": "no_match; pattern должен совпасть со всем входом слоя",
+        "captures": {
+          "pri": "174",
+          "timestamp": "Feb 12 2023 06:03:31",
+          "severity": "6",
+          "msg_id": "106100",
+          "payload": "access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]"
+        },
+        "matched": "",
+        "residual": "access-list signallb denied udp signallb/215.13.22.79(57367) -> inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]",
+        "partial": false,
+        "span": null,
+        "issues": [
+          "no_match; pattern должен совпасть со всем входом слоя"
+        ]
+      }
+    ],
+    "grok": [],
+    "result": null
+  },
+  "representative_lines": [
+    1627,
+    1628,
+    1629,
+    1630
+  ],
+  "attempt": 2,
+  "status": "merged",
+  "metrics": {
+    "model_calls": 27,
+    "input_tokens": 1036199,
+    "output_tokens": 53265,
+    "total_tokens": 1089464
+  },
+  "base_registry_hash": "678d29c86dba231de738a2b62221e239f00fb2ffcddf1626ec4ef875810d2d88",
+  "feedback_after_id": 0,
+  "database": "research\\r045-cisco-p2.jobs\\a96fbd39b29628ae.db",
+  "progress": "research\\r045-cisco-p2.jobs\\a96fbd39b29628ae.progress.jsonl",
+  "job_path": "research\\r045-cisco-p2.jobs\\a96fbd39b29628ae.job.json",
+  "status_path": "research\\r045-cisco-p2.jobs\\a96fbd39b29628ae.status.json",
+  "candidate_path": "research\\r045-cisco-p2.jobs\\a96fbd39b29628ae.candidate.json",
+  "log_path": "research\\r045-cisco-p2.jobs\\a96fbd39b29628ae.log",
+  "heartbeat_at": "2026-12-01T11:29:41.132149+00:00",
+  "_metrics_attempts": [
+    1,
+    2
+  ],
+  "merge": {
+    "grok": {
+      "saved": [
+        "ASA_IFNAME",
+        "ASA_PAYLOAD",
+        "MONTHDAY__64ea3ad4",
+        "TIME",
+        "YEAR__f0ffd5ec",
+        "ASA_TIMESTAMP__9590c824",
+        "INT__6a322cbb"
+      ],
+      "reused": [
+        "MONTH",
+        "IPV4__d53fb50a",
+        "ASA_PORT",
+        "SYSLPRI"
+      ],
+      "renamed": {
+        "MONTHDAY": "MONTHDAY__64ea3ad4",
+        "YEAR": "YEAR__f0ffd5ec",
+        "ASA_TIMESTAMP": "ASA_TIMESTAMP__9590c824",
+        "INT": "INT__6a322cbb",
+        "IPV4": "IPV4__d53fb50a",
+        "PORT": "PORT__45f9eebf",
+        "PRI": "PRI__2fcb99ae"
+      }
+    },
+    "revisions": [
+      {
+        "family_id": "cisco_asa_acl_hitcnt",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "saved"
+      }
+    ],
+    "feedback": 2
+  }
+}

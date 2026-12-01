@@ -92,6 +92,7 @@ def fail_observation(
     observation_metrics: list[dict],
     matches: list[dict] | None = None,
     model_metric: dict | None = None,
+    trace_metrics: dict | None = None,
 ) -> dict:
     saved = feedback.runner_problem(
         agent="parser",
@@ -112,11 +113,15 @@ def fail_observation(
         event["matches"] = matches
     if model_metric is not None:
         event["model_metrics"] = model_metric
-        observation_metrics.append({
+        observation_event = {
             "line": index,
             "status": "failed",
             "metrics": model_metric,
-        })
+        }
+        if trace_metrics:
+            event["trace"] = trace_metrics
+            observation_event["trace"] = trace_metrics
+        observation_metrics.append(observation_event)
     failure = {
         "line": index,
         "category": category,
@@ -257,6 +262,7 @@ def main() -> None:
                 print(f"{prefix} FAILED {message}", flush=True)
                 continue
         model_before = dict(model_metrics)
+        trace_metrics = {}
         try:
             response, research_id = run_observation(
                 agent,
@@ -266,6 +272,8 @@ def main() -> None:
                 compact_tools=True,
                 model_metrics=model_metrics,
                 diagnosis=diagnosis,
+                trace_context={"line": index, "dispatch": args.dispatch},
+                trace_metrics=trace_metrics,
             )
         except Exception as error:
             message = f"{type(error).__name__}: {error}"
@@ -274,6 +282,7 @@ def main() -> None:
                 "Исследование строки завершилось ошибкой.", message,
                 failures, observation_metrics,
                 model_metric=metrics_delta(model_before, model_metrics),
+                trace_metrics=trace_metrics,
             )
             print(f"{prefix} FAILED {message}", flush=True)
             continue
@@ -289,17 +298,21 @@ def main() -> None:
             flush=True,
         )
         observation_metric = metrics_delta(model_before, model_metrics)
-        observation_metrics.append({
+        observation_event = {
             "line": index,
             "research_id": research_id,
             "metrics": observation_metric,
-        })
+        }
+        if trace_metrics:
+            observation_event["trace"] = trace_metrics
+        observation_metrics.append(observation_event)
         append_progress(progress_path, {
             "line": index,
             "status": "researched",
             "research_id": research_id,
             "new_revisions": new_revisions,
             "model_metrics": observation_metric,
+            "trace": trace_metrics,
             "raw": raw,
         })
 

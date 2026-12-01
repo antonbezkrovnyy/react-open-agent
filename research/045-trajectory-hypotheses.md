@@ -200,3 +200,144 @@
 `search → execute closest → inspect exact failure → diagnose if needed → minimal revision → validate old+new evidence → save → execute saved revision → return saved reference`
 
 Эта последовательность сохраняет простые блоки и композицию. Какие связи между блоками нужно сделать детерминированными, а какие оставить модели, следует решить по чистой trace, а не по количеству tool names в compact log.
+
+
+## 12. Подтверждённые результаты реализации
+
+Этот раздел содержит фактические результаты после гипотез и не отменяет необходимость полного S0/S1/P2 comparison.
+
+### Causal trace и baseline
+
+Чистая pre-line-13 trace `9b7735540d38477d8c371c3f6cfcce3d` показала:
+
+- правильный parser был построен с первого `execute_grok_parser`;
+- `evaluate_candidate` затем проверил прежнюю `account_login` Family по schema новой IMAP failure Family;
+- пустой `baseline.record_schema` молча подставил candidate schema и вызвал ложные `missing_required_field: service/session_id/domain`;
+- финальный Response дополнительно отличился от сохранённых pattern descriptions и вызвал `parser_not_persisted`.
+
+Исправления:
+
+- `ParserBaseline.family_id + revision` загружает прежние parser, schema, constraints и Evidence из Registry;
+- `Response.parser = {family_id, revision}` после saved execution подставляет точные parser и record_schema вместо повторной генерации;
+- полная JSONL trace сохраняет model/tool messages, arguments/results, repairs, response и per-tool metrics.
+
+Regression tests подтверждают разные schemas у candidate и saved baseline, hydration saved parser и отсутствие missing-reference acceptance.
+
+### Fixed CommuniGate 13
+
+Run после fixes: `6f560e003ba244df931b078c01185aba`.
+
+- `runner_feedback=[]`;
+- `evaluate_candidate`: 1 вместо 2;
+- `save_parser_family`: 2 вместо 3;
+- ложного baseline regression и `parser_not_persisted` нет;
+- исследование завершено и сохранено.
+
+Стоимость не улучшилась: 21 model call / 1 594 535 tokens против исходных 18 / 1 470 103. Модель сделала 14 `execute_grok`. Исправление repairs доказано, снижение tokens на этом run не доказано.
+
+### Checkpoint
+
+После каждых 10 tool calls `before_model` middleware добавляет attempt ledger и требует блок `MEMORY`: текущий parser, failed layer, отклонённые attempts, новая информация и следующее минимальное действие. Отдельный model call не создаётся. Событие записывается в trace. На lifecycle P2 модель действительно записала MEMORY после `TRAJECTORY_CHECKPOINT:10`.
+
+### Coordinator и dispatch-driven grouping
+
+Реализованы isolated worker DB, candidates, durable manifest, attempts/resume, coordinator-only merge, Grok dedup/remap, global revisions, scoped feedback, semantic indexing и global replay.
+
+Drain3 удалён после подтверждённой фрагментации. Холодный старт использует structural fingerprint с нормализацией timestamp/values и сохранением message IDs. После каждого merge pending lines заново проходят global dispatch и regroup; started groups и их metrics не перетасовываются.
+
+Smoke runs S1 и P2 на lifecycle завершились с `ok=true`, но выявили и подтвердили стоимость плохой статической группировки. Эти runs не используются как cost baseline.
+
+### Текущий Cisco S1 — промежуточно
+
+Первые две large groups завершились:
+
+| Метрика | Group 1 | Group 2 |
+|---|---:|---:|
+| Строк | 772 | 744 |
+| Model calls | 17 | 17 |
+| Tokens | 702 140 | 693 856 |
+| Research per group | 1 | 1 |
+
+После merges очередь сократилась от 19 до 15 groups. На том же начальном участке sequential S0 уже использовал 43 calls / 1 839 189 tokens на 3 исследования. S1 на этих двух groups использовал 34 calls / 1 395 996 tokens. Это промежуточные данные, не acceptance и не доказательство итоговой экономии.
+
+
+## 13. Cisco S0 — завершённый baseline R045
+
+Sequential R045 (`research/r045-cisco-s0.db`) завершён и проверен:
+
+- 1763/1763, `ok=true`, replay 1763/1763 без model calls;
+- 3 Families, 9 revisions, 19 Grok, 9 research;
+- 119 model calls, 5 758 747 tokens, 1325,529 с initial;
+- replay 29,673 с;
+- flat/DAG captures and residual mismatch=0;
+- quality/adapter/Registry issues=0, open/blocking feedback=0.
+
+Против R044 clean-2: tokens −29,7%, revisions 10 → 9, Grok 24 → 19, research 10 → 9. Это новый сильный baseline для оценки S1/P2, а не R043.
+
+Initial summary/progress сохранены с суффиксом `-initial`; текущие summary/progress относятся к replay. Полные observation traces находятся в `research/r045-cisco-s0.traces.jsonl`.
+
+S1 и P2 продолжаются, их итоговые acceptance и cost comparison ещё не готовы.
+
+
+## 14. Verified merge и envelope recovery
+
+Последующие acceptance checks выявили два независимых дефекта:
+
+1. Coordinator сначала не выполнял global ambiguity gate после каждого merge. Добавлены backup, полный dispatch и rollback при `ambiguous_global_dispatch`; regression test подтверждает восстановление Registry.
+2. `reuse_envelope` проверял только payload capture и мог заменить envelope с полем `host` на envelope с `hostname`. В результате DAG publication получал `missing_required_field:host`. Теперь reuse требует сохранения **всех captures исходного envelope**. Regression test запрещает reuse с потерей любого capture.
+
+Дополнительно:
+
+- transient merge errors повторяются до 3 раз с backoff без нового model research;
+- resume различает transient merge error и cross-family/contract error;
+- `research_failed` закрывается только после фактического global coverage;
+- suite: **110 passed**.
+
+### P2 после recovery
+
+- 1763/1763, `ok=true`, ambiguous=0, uncovered=0;
+- replay 1763/1763 без модели, 29,372 с;
+- flat/DAG captures and residual mismatch=0;
+- quality/adapter/Registry issues=0, open/blocking feedback=0.
+
+При этом структура не минимальна: 10 Families, 14 revisions, 131 Grok и 16 531 549 tokens против R044 3 / 10 / 24 и 8 195 811 tokens. Поэтому P2 проходит correctness acceptance, но не acceptance минимальной структуры/стоимости.
+
+S1 требует дополнительной revision для overlap и последних uncovered variants и ещё не завершён.
+
+
+## 15. Финальное сравнение S0 / S1 / P2 и статус acceptance
+
+| Метрика | R044 | S0 sequential R045 | S1 coordinator 1 worker | P2 coordinator 2 workers |
+|---|---:|---:|---:|---:|
+| Coverage | 1763/1763 | 1763/1763 | 1763/1763 | 1763/1763 |
+| Families | 3 | 3 | 11 | 10 |
+| Parser revisions | 10 | 9 | 14 | 14 |
+| Grok constructions | 24 | 19 | 116 | 131 |
+| Model calls | 141 | 119 | 362 | 364 |
+| Total tokens | 8 195 811 | 5 758 747 | 16 409 817 | 16 531 549 |
+| Replay без модели | 60,321 с | 29,673 с | 28,452 с | 29,372 с |
+| Flat/DAG mismatch | 0 | 0 | 0 | 0 |
+| Quality/adapter issues | 0 | 0 | 0 | 0 |
+| Open/blocking feedback | 0 | 0 | 0 | 0 |
+
+### Что подтверждено
+
+- S0 — лучший результат: минимальная структура и минимальная стоимость исследования.
+- S1 и P2 прошли correctness acceptance: coverage, replay, parity, Registry/quality/feedback checks.
+- P2 против S1: **+0,74% tokens**, то есть ограничение P2 <= S1 +20% выполнено.
+- Полный тестовый suite: **110 passed**.
+- CommuniGate 13 покрывается без ложного baseline regression и `parser_not_persisted`.
+- Полная trace, per-tool metrics и checkpoint MEMORY реализованы.
+- Coordinator, isolated DB, durable manifest, merge, recovery и global ambiguity rollback реализованы.
+
+### Что не выполнено
+
+Acceptance «без роста Families/Grok относительно R044» не выполнен. S1 даёт 11 Families / 116 Grok, P2 — 10 / 131 вместо 3 / 24. Tokens S1/P2 также примерно в два раза выше R044 и почти в три раза выше S0.
+
+Set cover по фактическому execution показал, что удаление candidates не решает проблему: для полного coverage нужно около десяти разных Families. Все 116/131 Grok definitions уникальны, поэтому точная дедупликация имён тоже не помогает. Основная причина — создание новых Families для вариантов одного message ID вместо минимальных revisions и слишком специфичные атомы.
+
+Длительности runs нельзя честно сравнивать как wall-time speedup: S1/P2 проходили остановки, retries и verified recovery. Поэтому параллельное ускорение не доказано, хотя P2 действительно выполнял независимые groups одновременно.
+
+### Итог
+
+Correctness и восстановление после ошибок работают. Минимальная структура и стоимость — нет. Следующий этап должен менять саму модель формирования Families: canonical dispatch по stable message ID, revisions вместо новых Families и объединение близких атомов, а не дальнейший retry существующих candidates.

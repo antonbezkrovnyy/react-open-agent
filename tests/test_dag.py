@@ -453,6 +453,24 @@ def test_matching_parsers_can_use_valid_bundles_despite_invalid_drafts(monkeypat
     assert [match["bundle_id"] for match in matches] == ["example@1"]
 
 
+def test_envelope_reuse_requires_all_original_captures():
+    registry = DAGRegistry()
+    pri = add_grok(registry, "PRI", r"[0-9]+", positive=["34"], negative=["alpha"])
+    word = add_grok(registry, "WORD", r"[A-Za-z]+")
+    revision = add_revision(
+        registry,
+        "envelope:syslog",
+        "envelope",
+        "<%{PRI:hostname}>%{WORD:body}",
+        grok={"PRI": pri.revision_id, "WORD": word.revision_id},
+        evidence=["<34>alpha"],
+    )
+
+    assert dag_adapter.reuse_envelope(registry, ["<34>alpha"], "body", {"hostname", "body"}, ["alpha"]) is registry.revisions[revision.revision_id]
+    assert dag_adapter.reuse_envelope(registry, ["<34>alpha"], "body", {"host", "body"}, ["alpha"]) is None
+    assert dag_adapter.reuse_envelope(registry, ["<34>alpha"], "body", {"hostname", "body"}, ["beta"]) is None
+
+
 def test_cisco_r040_scoped_message_captures_match_flat_execution(monkeypatch, tmp_path):
     database = tmp_path / "cisco-r020.db"
     shutil.copy("research/r020-corpus.db", database)
