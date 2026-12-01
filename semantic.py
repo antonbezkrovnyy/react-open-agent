@@ -172,7 +172,7 @@ def search_embeddings(entity_type: str, query: str) -> list[dict]:
     return sorted(results, key=lambda item: item["score"], reverse=True)
 
 
-def search_grok_semantic(query: str) -> dict:
+def search_grok_semantic(query: str, limit: int = 5) -> dict:
     with storage.db_connect() as connection:
         rows = connection.execute(
             "SELECT name, definition, description FROM grok_patterns"
@@ -193,10 +193,15 @@ def search_grok_semantic(query: str) -> dict:
         for row in rows
     ]
     patterns.sort(key=lambda item: item["score"], reverse=True)
-    return {"ok": True, "model": model_name(), "patterns": patterns}
+    return {
+        "ok": True,
+        "model": model_name(),
+        "patterns": patterns[:limit],
+        "total_candidates": len(patterns),
+    }
 
 
-def search_families_semantic(query: str) -> dict:
+def search_families_semantic(query: str, limit: int = 3) -> dict:
     with storage.db_connect() as connection:
         rows = connection.execute(
             "SELECT family_id, revision, evidence_json, family_description_json, layers_json, "
@@ -221,10 +226,15 @@ def search_families_semantic(query: str) -> dict:
         for row in rows
     ]
     families.sort(key=lambda item: item["score"], reverse=True)
-    return {"ok": True, "model": model_name(), "families": families}
+    return {
+        "ok": True,
+        "model": model_name(),
+        "families": families[:limit],
+        "total_candidates": len(families),
+    }
 
 
-def search_parsers_semantic(query: str) -> dict:
+def search_parsers_semantic(query: str, limit: int = 3) -> dict:
     with storage.db_connect() as connection:
         rows = connection.execute(
             "SELECT family_id, revision, evidence_json, family_description_json, layers_json, "
@@ -249,4 +259,9 @@ def search_parsers_semantic(query: str) -> dict:
         for row in rows
     ]
     parsers.sort(key=lambda item: item["score"], reverse=True)
-    return {"ok": True, "model": model_name(), "parsers": parsers}
+    return {
+        "ok": True,
+        "model": model_name(),
+        "parsers": parsers[:limit],
+        "total_candidates": len(parsers),
+    }

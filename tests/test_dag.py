@@ -341,6 +341,118 @@ def test_legacy_family_without_examples_uses_compatibility_bundle():
     assert dag_runner.execute_bundle(registry, bundle, "alpha")["captures"] == {"value": "alpha"}
 
 
+def test_pipeline_compatibility_diagnosis_uses_raw_context():
+    registry = DAGRegistry()
+    family = {
+        "family_id": "pipeline_legacy",
+        "revision": 1,
+        "patterns": [],
+        "layers": [],
+        "stages": [{
+            "name": "message",
+            "codec": "grok",
+            "source": "raw",
+            "params": {"pattern": "%{WORD:value}", "patterns": {"WORD": "[A-Za-z]+"}},
+        }],
+        "record_schema": [{
+            "name": "value",
+            "category": "dynamic",
+            "type": "string",
+            "required": True,
+            "source": "$.message.value",
+        }],
+        "constraints": [],
+        "evidence": ["alpha"],
+    }
+    assert dag_adapter.adapt_family(registry, family) == []
+
+    diagnosis = dag_runner.diagnose(registry, "123")
+
+    assert diagnosis["status"] == "failed"
+    assert diagnosis["bundle_id"] == "pipeline_legacy@1"
+    assert diagnosis["failed_node"]["node_id"] == "compat:pipeline_legacy@1"
+    assert diagnosis["input_path"] == "$raw"
+    assert diagnosis["input_value"] == "123"
+
+
+def pipeline_text_family() -> dict:
+    return {
+        "family_id": "quoted_text",
+        "revision": 1,
+        "patterns": [],
+        "layers": [],
+        "stages": [
+            {
+                "name": "envelope",
+                "codec": "grok",
+                "source": "raw",
+                "params": {"pattern": "%{PAYLOAD:payload}", "patterns": {"PAYLOAD": ".+"}},
+            },
+            {
+                "name": "payload",
+                "codec": "csv",
+                "source": "stages.envelope.fields.payload",
+                "params": {
+                    "delimiter": ",",
+                    "label_separator": ":",
+                    "quotechar": "\"",
+                    "strip_values": True,
+                },
+            },
+        ],
+        "record_schema": [{
+            "name": "B",
+            "category": "dynamic",
+            "type": "string",
+            "required": True,
+            "source": "$.payload.B",
+        }],
+        "constraints": [],
+        "evidence": ['A:alpha,B:"beta,gamma"'],
+    }
+
+
+def test_pipeline_compatibility_allows_delimiters_in_text_values():
+    registry = DAGRegistry()
+
+    assert dag_adapter.adapt_family(registry, pipeline_text_family()) == []
+
+
+def test_pipeline_codec_quality_still_rejects_nested_json():
+    issues = dag_runner.registry_quality.extraction_quality_issues(
+        pipeline_text_family(),
+        {"B": '{"nested":true}'},
+    )
+
+    assert issues[0]["error"] == "structured_terminal_bypass"
+    assert issues[0]["candidates"][0]["format"] == "json"
+
+
+def test_matching_parsers_can_use_valid_bundles_despite_invalid_drafts(monkeypatch):
+    registry = DAGRegistry()
+    grok = add_grok(registry, "WORD", r"[A-Za-z]+")
+    node = add_revision(
+        registry,
+        "message",
+        "message",
+        "%{WORD:value}",
+        grok={grok.name: grok.revision_id},
+        evidence=["alpha"],
+    )
+    assert add_bundle(registry, "example@1", [node], [], ["alpha"]) == []
+    monkeypatch.setattr(
+        dag_adapter,
+        "cached_dag_registry",
+        lambda: (registry, [{"error": "invalid_draft", "bundle_id": "broken@1"}]),
+    )
+
+    with pytest.raises(RuntimeError, match="DAG adapter issues"):
+        dag_adapter.matching_parsers("alpha")
+
+    matches = dag_adapter.matching_parsers("alpha", allow_partial=True)
+    assert [match["bundle_id"] for match in matches] == ["example@1"]
+
+
 def test_cisco_r040_scoped_message_captures_match_flat_execution(monkeypatch, tmp_path):
     database = tmp_path / "cisco-r020.db"
     shutil.copy("research/r020-corpus.db", database)

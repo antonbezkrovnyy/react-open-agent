@@ -169,6 +169,11 @@ def sibling_overlap_issues(registry, candidate: ParserBundle) -> list[dict]:
 
 
 def bundle_quality_issues(registry, bundle: ParserBundle, result: dict) -> list[dict]:
+    if bundle.compatibility is not None:
+        return registry_quality.extraction_quality_issues(
+            bundle.compatibility["family"],
+            result["captures"],
+        )
     patterns = []
     for node in bundle.nodes:
         revision = registry.revisions[node.revision_id]
@@ -338,7 +343,7 @@ def failed_bundle_diagnosis(registry, bundle: ParserBundle, raw: str) -> NodeDia
     failed_node = bundle.nodes[failed_index]
     failed_trace = trace[failed_index] if failed_index < len(trace) else None
     parent = bundle.nodes[failed_index - 1] if failed_index > 0 else None
-    if failed_trace is not None:
+    if failed_trace is not None and "source" in failed_trace and "input" in failed_trace:
         input_path = failed_trace["source"]
         input_value = failed_trace["input"]
         if input_path == "$input":

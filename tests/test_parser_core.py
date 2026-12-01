@@ -1,3 +1,6 @@
+import json
+import sys
+
 import pytest
 
 import corpus
@@ -5,6 +8,7 @@ import grok
 import pipeline
 import registry_quality
 import runtime
+import semantic
 import storage
 import tools
 import validation
@@ -508,6 +512,9 @@ def test_corpus_verify_rejects_ambiguous_dispatch(monkeypatch, tmp_path):
         run_corpus_with_matches(monkeypatch, tmp_path, [covered, ambiguous])
 
     assert storage.list_feedback()["feedback"][0]["category"] == "ambiguous_family_match"
+    summary = json.loads((tmp_path / "parser-core.summary.json").read_text(encoding="utf-8"))
+    assert summary["ok"] is False
+    assert summary["ambiguous_lines"][0]["line"] == 1
 
 
 def test_corpus_rejects_invalid_grok_registry(monkeypatch, tmp_path):
@@ -523,6 +530,98 @@ def test_corpus_rejects_invalid_grok_registry(monkeypatch, tmp_path):
         run_corpus_with_matches(monkeypatch, tmp_path, [covered, covered])
 
     assert storage.list_feedback()["feedback"][0]["category"] == "grok_registry_validation_failed"
+
+
+def test_corpus_continues_after_observation_dispatch_error(monkeypatch, tmp_path):
+    source = tmp_path / "resilient.log"
+    source.write_text("alpha\nbeta\n", encoding="utf-8")
+    covered = [{"family_id": "example_family", "revision": 1, "captures": 1}]
+    monkeypatch.setattr(corpus, "make_agent", lambda: object())
+
+    def dispatch(raw, dispatch="flat"):
+        if raw == "alpha":
+            raise RuntimeError("temporary model failure")
+        return covered
+
+    monkeypatch.setattr(corpus, "matching_parsers", dispatch)
+    monkeypatch.setattr(sys, "argv", ["corpus.py", str(source)])
+
+    with pytest.raises(RuntimeError, match="temporary model failure"):
+        corpus.main()
+
+    summary = json.loads((tmp_path / "parser-core.summary.json").read_text(encoding="utf-8"))
+    progress = [
+        json.loads(line)
+        for line in (tmp_path / "parser-core.progress.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert summary["ok"] is False
+    assert summary["total_lines"] == 2
+    assert summary["uncovered_lines"] == []
+    assert {failure["line"] for failure in summary["failures"]} == {1}
+    assert any(event.get("line") == 2 and event["status"] == "covered" for event in progress)
+    assert storage.list_feedback()["feedback"][0]["blocking"] is True
+
+
+def test_corpus_continues_after_model_observation_error(monkeypatch, tmp_path):
+    source = tmp_path / "model-error.log"
+    source.write_text("alpha\nbeta\n", encoding="utf-8")
+    covered = [{"family_id": "example_family", "revision": 1, "captures": 1}]
+    matches = iter([[], [], [], covered])
+    monkeypatch.setattr(corpus, "matching_parsers", lambda *args, **kwargs: next(matches))
+    monkeypatch.setattr(corpus, "make_agent", lambda: object())
+
+    def observe(agent, raw, model_metrics, **kwargs):
+        model_metrics["model_calls"] += 1
+        model_metrics["input_tokens"] += 100
+        model_metrics["output_tokens"] += 20
+        model_metrics["total_tokens"] += 120
+        if raw == "alpha":
+            raise RuntimeError("temporary model failure")
+        return make_response(), 42
+
+    monkeypatch.setattr(corpus, "run_observation", observe)
+    monkeypatch.setattr(sys, "argv", ["corpus.py", str(source)])
+
+    with pytest.raises(RuntimeError, match="temporary model failure"):
+        corpus.main()
+
+    summary = json.loads((tmp_path / "parser-core.summary.json").read_text(encoding="utf-8"))
+    progress = [
+        json.loads(line)
+        for line in (tmp_path / "parser-core.progress.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert summary["ok"] is False
+    assert summary["researched_this_run"] == 1
+    assert summary["uncovered_lines"] == [1]
+    assert summary["total_tokens"] == 240
+    assert [item["metrics"]["total_tokens"] for item in summary["observation_metrics"]] == [120, 120]
+    assert any(event.get("line") == 2 and event["status"] == "researched" for event in progress)
+
+
+def test_corpus_recovers_feedback_when_later_dispatch_covers_raw(monkeypatch, tmp_path):
+    source = tmp_path / "recovered.log"
+    source.write_text("alpha\n", encoding="utf-8")
+    covered = [{"family_id": "example_family", "revision": 1, "captures": 1}]
+    matches = iter([RuntimeError("temporary dispatch failure"), covered])
+    monkeypatch.setattr(corpus, "make_agent", lambda: object())
+
+    def dispatch(raw, dispatch="flat"):
+        result = next(matches)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(corpus, "matching_parsers", dispatch)
+    monkeypatch.setattr(sys, "argv", ["corpus.py", str(source)])
+
+    corpus.main()
+
+    summary = json.loads((tmp_path / "parser-core.summary.json").read_text(encoding="utf-8"))
+    feedback_id = summary["failures"][0]["feedback_id"]
+    assert summary["ok"] is True
+    assert summary["failures"][0]["recovered"] is True
+    assert summary["blocking_feedback"] == 0
+    assert storage.get_feedback(feedback_id)["feedback"]["status"] == "resolved"
 
 
 def test_corpus_rejects_open_blocking_feedback(monkeypatch, tmp_path):
@@ -575,3 +674,81 @@ def test_execute_grok_uses_saved_dependencies():
 
     assert result["ok"] is True
     assert result["captures"] == {"value": "alpha-beta"}
+
+
+def test_execute_parser_revision_validates_saved_parser_by_id():
+    assert save_response(make_response())["ok"] is True
+
+    result = tools.execute_parser_revision.invoke({
+        "family_id": "example_family",
+        "revision": 1,
+        "raw": "alpha",
+    })
+
+    assert result["ok"] is True
+    assert result["results"][0]["captures"] == {"value": "alpha"}
+    assert tools.execute_parser_revision.invoke({
+        "family_id": "example_family",
+        "revision": 1,
+        "raw": "123",
+    })["ok"] is False
+    assert tools.execute_parser_revision.invoke({
+        "family_id": "missing",
+        "revision": 1,
+        "raw": "alpha",
+    })["error"] == "not_found"
+
+
+def test_semantic_grok_search_limits_results_and_keeps_total(monkeypatch):
+    for name in ("ALPHA", "BETA", "GAMMA"):
+        assert storage.save_grok(name, r"[A-Za-z]+", "letters", ["alpha"], ["123"])["ok"] is True
+    monkeypatch.setattr(semantic, "ensure_embedding", lambda *args: None)
+    monkeypatch.setattr(semantic, "model_name", lambda: "fake-embedding")
+    monkeypatch.setattr(semantic, "search_embeddings", lambda *args: [
+        {"entity_id": "ALPHA", "score": 0.2},
+        {"entity_id": "BETA", "score": 0.9},
+        {"entity_id": "GAMMA", "score": 0.5},
+    ])
+
+    result = semantic.search_grok_semantic("letters", limit=2)
+
+    assert [item["name"] for item in result["patterns"]] == ["BETA", "GAMMA"]
+    assert result["total_candidates"] == 3
+
+
+def test_corpus_records_observation_model_metrics(monkeypatch, tmp_path):
+    source = tmp_path / "metrics.log"
+    source.write_text("alpha\n", encoding="utf-8")
+    covered = [{"family_id": "example_family", "revision": 1, "captures": 1}]
+    matches = iter([[], covered])
+    monkeypatch.setattr(corpus, "matching_parsers", lambda *args, **kwargs: next(matches))
+    monkeypatch.setattr(corpus, "make_agent", lambda: object())
+
+    def fake_observation(agent, raw, model_metrics, **kwargs):
+        for key, value in {
+            "model_calls": 2,
+            "input_tokens": 100,
+            "output_tokens": 20,
+            "total_tokens": 120,
+        }.items():
+            model_metrics[key] += value
+        return make_response(), 41
+
+    monkeypatch.setattr(corpus, "run_observation", fake_observation)
+    monkeypatch.setattr(sys, "argv", ["corpus.py", str(source)])
+
+    corpus.main()
+
+    summary = json.loads((tmp_path / "parser-core.summary.json").read_text(encoding="utf-8"))
+    assert summary["observation_metrics"] == [{
+        "line": 1,
+        "research_id": 41,
+        "metrics": {
+            "model_calls": 2,
+            "input_tokens": 100,
+            "output_tokens": 20,
+            "total_tokens": 120,
+        },
+    }]
+    progress = (tmp_path / "parser-core.progress.jsonl").read_text(encoding="utf-8")
+    assert '"model_metrics": {"model_calls": 2' in progress

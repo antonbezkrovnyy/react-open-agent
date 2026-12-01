@@ -48,7 +48,7 @@ def matching_parsers(raw: str, target: str = "research", dispatch: str = "flat")
     if dispatch == "dag":
         import dag_adapter
 
-        return dag_adapter.matching_parsers(raw)
+        return dag_adapter.matching_parsers(raw, allow_partial=True)
     latest = storage.list_families()["families"]
     matches = matching_revisions(raw, latest, target)
     if matches:
@@ -72,6 +72,61 @@ def append_progress(path: Path, event: dict) -> None:
             **event,
         }, ensure_ascii=False) + "\n")
         stream.flush()
+
+
+def metrics_delta(before: dict, after: dict) -> dict:
+    return {
+        key: after[key] - before[key]
+        for key in ("model_calls", "input_tokens", "output_tokens", "total_tokens")
+    }
+
+
+def fail_observation(
+    progress_path: Path,
+    index: int,
+    raw: str,
+    category: str,
+    message: str,
+    error: str,
+    failures: list[dict],
+    observation_metrics: list[dict],
+    matches: list[dict] | None = None,
+    model_metric: dict | None = None,
+) -> dict:
+    saved = feedback.runner_problem(
+        agent="parser",
+        category=category,
+        message=f"{message} Строка {index}.",
+        evidence=[raw],
+        details={"line": index, "error": error, "matches": matches},
+    )
+    event = {
+        "line": index,
+        "status": "failed",
+        "category": category,
+        "error": error,
+        "feedback_id": saved["id"],
+        "raw": raw,
+    }
+    if matches is not None:
+        event["matches"] = matches
+    if model_metric is not None:
+        event["model_metrics"] = model_metric
+        observation_metrics.append({
+            "line": index,
+            "status": "failed",
+            "metrics": model_metric,
+        })
+    failure = {
+        "line": index,
+        "category": category,
+        "error": error,
+        "feedback_id": saved["id"],
+    }
+    failures.append(failure)
+    event["failure"] = failure
+    append_progress(progress_path, event)
+    return event
 
 
 def main() -> None:
@@ -105,41 +160,68 @@ def main() -> None:
         flush=True,
     )
     prior_researched = 0
+    failed_feedback = {}
     if progress_path.exists():
         selected_lines = set(range(start_line, end_line + 1))
-        prior_researched = sum(
-            json.loads(line).get("status") == "researched"
-            and json.loads(line).get("line") in selected_lines
-            for line in progress_path.read_text(encoding="utf-8").splitlines()
-        )
+        for line in progress_path.read_text(encoding="utf-8").splitlines():
+            event = json.loads(line)
+            index = event.get("line")
+            if index not in selected_lines:
+                continue
+            prior_researched += event.get("status") == "researched"
+            if event.get("status") == "failed" and event.get("feedback_id"):
+                failed_feedback.setdefault(index, []).append(event["feedback_id"])
     agent = make_agent()
     model_metrics = make_model_metrics()
     started = time.monotonic()
     covered = 0
     researched = 0
+    observation_metrics = []
+    failures = []
+
+    def resolve_line_failures(index: int) -> None:
+        feedback_ids = failed_feedback.pop(index, [])
+        feedback_ids.extend(
+            failure["feedback_id"]
+            for failure in failures
+            if failure["line"] == index and not failure.get("recovered")
+        )
+        feedback_ids = list(dict.fromkeys(feedback_ids))
+        if not feedback_ids:
+            return
+        feedback.resolve_recovered(
+            feedback_ids,
+            f"RAW строки {index} успешно покрывается сохранённым parser при повторной проверке.",
+        )
+        for failure in failures:
+            if failure["line"] == index and failure["feedback_id"] in feedback_ids:
+                failure["recovered"] = True
 
     for offset, raw in enumerate(lines):
         index = start_line + offset
         prefix = f"[{index}/{source_total}]"
-        matches = matching_parsers(raw, dispatch=args.dispatch)
-        if ambiguous_family_matches(matches):
-            feedback.runner_problem(
-                agent="parser",
-                category="ambiguous_family_match",
-                message="RAW одновременно совпадает с несколькими parser Families.",
-                evidence=[raw],
-                details={"line": index, "matches": matches},
+        try:
+            matches = matching_parsers(raw, dispatch=args.dispatch)
+        except Exception as error:
+            message = f"{type(error).__name__}: {error}"
+            fail_observation(
+                progress_path, index, raw, "corpus_dispatch_failed",
+                "Не удалось выполнить parser dispatch.", message,
+                failures, observation_metrics,
             )
-            append_progress(progress_path, {
-                "line": index,
-                "status": "failed",
-                "error": "ambiguous_family_match",
-                "matches": matches,
-                "raw": raw,
-            })
-            raise RuntimeError(f"ambiguous_family_match at line {index}: {matches}")
+            print(f"{prefix} FAILED {message}", flush=True)
+            continue
+        if ambiguous_family_matches(matches):
+            fail_observation(
+                progress_path, index, raw, "ambiguous_family_match",
+                "RAW одновременно совпадает с несколькими parser Families.",
+                "ambiguous_family_match", failures, observation_metrics, matches=matches,
+            )
+            print(f"{prefix} FAILED ambiguous_family_match", flush=True)
+            continue
         if matches:
             covered += 1
+            resolve_line_failures(index)
             match = matches[0]
             print(
                 f"{prefix} COVERED {match['family_id']}@{match['revision']} "
@@ -163,7 +245,18 @@ def main() -> None:
         if args.dispatch == "dag":
             import dag_adapter
 
-            diagnosis = dag_adapter.diagnose(raw)
+            try:
+                diagnosis = dag_adapter.diagnose(raw)
+            except Exception as error:
+                message = f"{type(error).__name__}: {error}"
+                fail_observation(
+                    progress_path, index, raw, "parser_diagnosis_failed",
+                    "Не удалось диагностировать parser DAG.", message,
+                    failures, observation_metrics,
+                )
+                print(f"{prefix} FAILED {message}", flush=True)
+                continue
+        model_before = dict(model_metrics)
         try:
             response, research_id = run_observation(
                 agent,
@@ -175,14 +268,15 @@ def main() -> None:
                 diagnosis=diagnosis,
             )
         except Exception as error:
-            append_progress(progress_path, {
-                "line": index,
-                "status": "failed",
-                "error": f"{type(error).__name__}: {error}",
-                "raw": raw,
-            })
-            print(f"{prefix} FAILED {type(error).__name__}: {error}", flush=True)
-            raise
+            message = f"{type(error).__name__}: {error}"
+            fail_observation(
+                progress_path, index, raw, "model_observation_failed",
+                "Исследование строки завершилось ошибкой.", message,
+                failures, observation_metrics,
+                model_metric=metrics_delta(model_before, model_metrics),
+            )
+            print(f"{prefix} FAILED {message}", flush=True)
+            continue
         researched += 1
         after = {
             (item["family_id"], item["revision"])
@@ -194,11 +288,18 @@ def main() -> None:
             f"essence={response.essence[:220]!r}",
             flush=True,
         )
+        observation_metric = metrics_delta(model_before, model_metrics)
+        observation_metrics.append({
+            "line": index,
+            "research_id": research_id,
+            "metrics": observation_metric,
+        })
         append_progress(progress_path, {
             "line": index,
             "status": "researched",
             "research_id": research_id,
             "new_revisions": new_revisions,
+            "model_metrics": observation_metric,
             "raw": raw,
         })
 
@@ -207,33 +308,37 @@ def main() -> None:
     ambiguous = []
     for offset, raw in enumerate(lines):
         index = start_line + offset
-        matches = matching_parsers(raw, dispatch=args.dispatch)
+        try:
+            matches = matching_parsers(raw, dispatch=args.dispatch)
+        except Exception as error:
+            fail_observation(
+                progress_path, index, raw, "corpus_verification_failed",
+                "Не удалось проверить parser dispatch после исследования.",
+                f"{type(error).__name__}: {error}", failures, observation_metrics,
+            )
+            continue
         if ambiguous_family_matches(matches):
             ambiguous.append({"line": index, "matches": matches})
-            feedback.runner_problem(
-                agent="parser",
-                category="ambiguous_family_match",
-                message="RAW одновременно совпадает с несколькими parser Families.",
-                evidence=[raw],
-                details={"line": index, "matches": matches},
+            fail_observation(
+                progress_path, index, raw, "ambiguous_family_match",
+                "RAW одновременно совпадает с несколькими parser Families.",
+                "ambiguous_family_match", failures, observation_metrics, matches=matches,
             )
             continue
         if not matches:
             uncovered.append(index)
-            feedback.runner_problem(
-                agent="parser",
-                category="uncovered_raw",
-                message="После исследования RAW всё ещё не покрывается ни одной parser Family.",
-                evidence=[raw],
-                details={"line": index},
+            fail_observation(
+                progress_path, index, raw, "uncovered_raw",
+                "После исследования RAW всё ещё не покрывается ни одной parser Family.",
+                "uncovered_raw", failures, observation_metrics,
             )
-        if index % 100 == 0 or index == total:
+        else:
+            resolve_line_failures(index)
+        if index % 100 == 0 or index == end_line:
             print(
-                f"VERIFY {index}/{total} uncovered={len(uncovered)} ambiguous={len(ambiguous)}",
+                f"VERIFY {index}/{end_line} uncovered={len(uncovered)} ambiguous={len(ambiguous)}",
                 flush=True,
             )
-    if uncovered or ambiguous:
-        raise RuntimeError(f"Corpus dispatch failed: uncovered={uncovered}, ambiguous={ambiguous}")
 
     registry_issues = registry_quality.grok_registry_issues()
     if registry_issues:
@@ -244,7 +349,22 @@ def main() -> None:
             recovery="Исправьте metadata через save_grok_pattern при неизменном definition и повторите corpus.",
             details={"issues": registry_issues},
         )
-        raise RuntimeError(f"Grok Registry validation failed: {registry_issues}")
+    adapter_issues = []
+    if args.dispatch == "dag":
+        import dag_adapter
+
+        try:
+            _, adapter_issues = dag_adapter.cached_dag_registry()
+        except Exception as error:
+            adapter_issues = [{"error": f"{type(error).__name__}: {error}"}]
+        if adapter_issues:
+            feedback.runner_problem(
+                agent="parser",
+                category="dag_adapter_validation_failed",
+                message="Один или несколько parser bundles не прошли DAG adapter validation.",
+                recovery="Исправьте указанные bundles; остальные valid bundles были проверены независимо.",
+                details={"issues": adapter_issues},
+            )
 
     revisions = storage.list_parser_revisions()
     with storage.db_connect() as connection:
@@ -257,8 +377,7 @@ def main() -> None:
         blocking_feedback_count = connection.execute(
             "SELECT COUNT(*) FROM feedback WHERE status = 'open' AND blocking = 1"
         ).fetchone()[0]
-    if blocking_feedback_count:
-        raise RuntimeError(f"Corpus has {blocking_feedback_count} open blocking feedback entries")
+    unresolved_failures = [failure for failure in failures if not failure.get("recovered")]
     summary = {
         "file": str(args.file),
         "target": "research",
@@ -272,12 +391,24 @@ def main() -> None:
         "covered_this_run": covered,
         "researched_this_run": researched,
         "metrics_scope": "current_run",
+        "ok": not (
+            uncovered
+            or ambiguous
+            or unresolved_failures
+            or registry_issues
+            or adapter_issues
+            or blocking_feedback_count
+        ),
         "uncovered_lines": uncovered,
+        "ambiguous_lines": ambiguous,
+        "failures": failures,
         "families": len({item["family_id"] for item in revisions}),
         "parser_revisions": len(revisions),
         "grok_patterns": grok_count,
         "research_results": research_count,
-        "grok_registry_issues": [],
+        "observation_metrics": observation_metrics,
+        "grok_registry_issues": registry_issues,
+        "dag_adapter_issues": adapter_issues,
         "feedback": feedback_count,
         "open_feedback": open_feedback_count,
         "blocking_feedback": blocking_feedback_count,
@@ -288,6 +419,20 @@ def main() -> None:
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     append_progress(progress_path, {"status": "completed", "summary": summary})
     print(f"COMPLETE {json.dumps(summary, ensure_ascii=False)}", flush=True)
+    errors = []
+    if uncovered or ambiguous or unresolved_failures:
+        errors.append(
+            f"Corpus dispatch failed: uncovered={uncovered}, ambiguous={ambiguous}, "
+            f"failures={unresolved_failures}"
+        )
+    if registry_issues:
+        errors.append(f"Grok Registry validation failed: {registry_issues}")
+    if adapter_issues:
+        errors.append(f"DAG adapter issues: {adapter_issues}")
+    if blocking_feedback_count:
+        errors.append(f"Corpus has {blocking_feedback_count} open blocking feedback entries")
+    if errors:
+        raise RuntimeError("; ".join(errors))
 
 
 if __name__ == "__main__":

@@ -226,6 +226,20 @@ def execute_grok_parser(
 
 
 @tool
+def execute_parser_revision(
+    family_id: Annotated[str, Field(min_length=1, description="Точный идентификатор сохранённой Family.")],
+    revision: Annotated[int, Field(ge=1, description="Номер сохранённой parser revision.")],
+    raw: RawInput,
+) -> dict:
+    """Исполняет сохранённый parser по ID и проверяет schema/constraints/quality без повторной передачи patterns/layers."""
+    saved = storage.get_family(family_id, revision)
+    if not saved["ok"]:
+        return saved
+    evaluation = registry_quality.evaluate_family(saved["family"], [Observation(raw=raw)])
+    return {"family_id": family_id, "revision": revision, **evaluation}
+
+
+@tool
 def validate_grok_result(
     parser_result: ParserResult,
     record_schema: RecordSchemaInput,
@@ -430,7 +444,7 @@ def semantic_search_grok_patterns(
     query: Annotated[str, Field(min_length=1, description="Назначение нужного атома, ожидаемые значения и границы; не обязательно точное имя.")],
     include_neighborhood: Annotated[bool, Field(description="Добавить parents/children/siblings/bundles из DAG.")] = True,
 ) -> dict:
-    """Ищет Grok по смыслу и показывает кандидатов вместе с их DAG-окрестностью."""
+    """Возвращает до пяти лучших Grok-кандидатов с DAG-окрестностью и total_candidates; для точного имени используй get_grok_pattern."""
     result = semantic.search_grok_semantic(query)
     return attach_grok_neighborhood(result) if include_neighborhood else result
 
@@ -440,7 +454,7 @@ def semantic_search_parser_families(
     query: Annotated[str, Field(min_length=1, description="Смысл события, конверт, payload и наблюдённые идентификаторы искомой Family.")],
     include_neighborhood: Annotated[bool, Field(description="Добавить bundle path и parents/children/siblings leaf.")] = True,
 ) -> dict:
-    """Ищет Families по смыслу и показывает их structural neighborhood."""
+    """Возвращает до трёх лучших Families с neighborhood и total_candidates; исполняй кандидата через execute_parser_revision."""
     result = semantic.search_families_semantic(query)
     return attach_parser_neighborhood(result, "families") if include_neighborhood else result
 
@@ -450,7 +464,7 @@ def semantic_search_parsers(
     query: Annotated[str, Field(min_length=1, description="Входные данные, слои, выходные поля и особенности нужной parser revision.")],
     include_neighborhood: Annotated[bool, Field(description="Добавить bundle path и parents/children/siblings leaf.")] = True,
 ) -> dict:
-    """Ищет parser revisions по смыслу и показывает их structural neighborhood."""
+    """Возвращает до трёх parser revisions с neighborhood и total_candidates; исполняй кандидата через execute_parser_revision."""
     result = semantic.search_parsers_semantic(query)
     return attach_parser_neighborhood(result, "parsers") if include_neighborhood else result
 
@@ -657,6 +671,7 @@ TOOLS = [
     duckduckgo_search,
     execute_grok,
     execute_grok_parser,
+    execute_parser_revision,
     validate_grok_result,
     evaluate_candidate,
     probe_format,

@@ -56,6 +56,12 @@ def extraction_quality_issues(family: dict, captures: dict[str, str]) -> list[di
         for stage in family.get("stages", [])[1:]
     )
     issues = broad_capture_issues(family, captures)
+    structured_codecs = {"cef", "csv", "kv"}
+    codec_extracted = any(
+        stage.get("codec") in structured_codecs
+        for stage in family.get("stages", [])
+    )
+    terminal_formats = STRUCTURED_TERMINAL_FORMATS - structured_codecs if codec_extracted else STRUCTURED_TERMINAL_FORMATS
     for field in family["record_schema"]:
         name = field["name"]
         if name in intermediate_sources:
@@ -68,7 +74,7 @@ def extraction_quality_issues(family: dict, captures: dict[str, str]) -> list[di
         candidates = [
             candidate
             for candidate in pipeline.probe_format(value)["candidates"]
-            if candidate["format"] in STRUCTURED_TERMINAL_FORMATS
+            if candidate["format"] in terminal_formats
         ]
         if candidates:
             issues.append({

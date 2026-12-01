@@ -261,9 +261,9 @@ def cached_dag_registry() -> tuple[DAGRegistry, list[dict]]:
     return _CACHE_REGISTRY, _CACHE_ISSUES
 
 
-def matching_parsers(raw: str) -> list[dict]:
+def matching_parsers(raw: str, allow_partial: bool = False) -> list[dict]:
     registry, issues = cached_dag_registry()
-    if issues:
+    if issues and not allow_partial:
         raise RuntimeError(f"DAG adapter issues: {issues}")
     return matching_bundles(registry, raw)
 

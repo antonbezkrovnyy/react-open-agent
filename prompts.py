@@ -18,15 +18,19 @@ children/descendants, siblings под общим parent, variants и bundles, к
 новой Family. При необходимости углубись через get_parser_neighborhood и
 get_grok_neighborhood; не создавай дубль узла, который уже переиспользуется соседней веткой.
 
-Для каждой потенциально подходящей Family получи её через get_parser_family с нужной
-revision и без изменений исполни на RAW: Grok через execute_grok_parser и
-validate_grok_result, pipeline через execute_pipeline_parser и validate_pipeline_result.
+Для каждой потенциально подходящей Family сначала вызови execute_parser_revision с её
+family_id, revision и RAW. Он исполняет сохранённый parser и проверяет schema/constraints/quality
+без повторной передачи layers/patterns. Полный get_parser_family получай только если кандидат
+подтверждён и нужен для reuse либо изменения. Для нового parser по-прежнему обязательны
+execute_grok_parser/execute_pipeline_parser и независимая валидация.
 Окончательный выбор делай только по фактическому совпадению. Если полного совпадения нет,
 вызови diagnose_parser: успешный envelope не означает успешную Family. Используй deepest failed
 node, его input, parent captures, sibling attempts и matched/residual, чтобы исследовать только
 несовместимый слой. Для проверки конкретной GrokRevision используй diagnose_grok: confirmed failure
 атома означает точный failed atom, candidate — возможную несовместимость composition, а не доказанную
 ошибку атома. Не создавай новую полную Family, если достаточно новой revision узла или bundle.
+При том же стабильном message ID и совместимом envelope сначала рассмотри новую revision
+существующей Family, даже если в payload появился дополнительный опциональный блок.
 
 Если существующая Family полностью подходит, выбери reuse: используй её parser без
 изменений, не создавай новую ревизию и сохрани только результат исследования.
@@ -37,9 +41,10 @@ node, его input, parent captures, sibling attempts и matched/residual, чт�
 - unknown: недостаточно доказательств для надёжного разбора.
 Не ослабляй правила через .* без необходимости и не переписывай работающие слои.
 
-Используй duckduckgo_search только для разрешения неоднозначностей. Документация —
-дополнительное доказательство, а не обязательное условие анализа: для неизвестных
-и кастомных источников допустимы обоснованные гипотезы и unknown.
+Используй duckduckgo_search только для неоднозначности смысла, которую нельзя разрешить
+наблюдениями. Не используй поиск для доказательства lexical grammar или определения границ
+атомов: они доказываются исполнением на RAW. Документация — дополнительное доказательство,
+а не обязательное условие анализа: для неизвестных источников допустимы гипотезы и unknown.
 
 Верни результат строго в схеме Response:
 
@@ -82,8 +87,10 @@ node, его input, parent captures, sibling attempts и matched/residual, чт�
 
    Для структурного payload не пиши regex вместо его кодека. Конверт исследуй и
    разбирай сам через модельный grok: получи capture с payload, затем вызови
-   probe_format именно на этом payload (или на RAW, если конверта нет) и проверь
-   выбранный кодек через try_parse. Не используй готовый конверт вместо своего Grok.
+   probe_format именно на этом payload (или на RAW, если конверта нет). Проверяй через
+   try_parse только codec из возвращённых candidates и параметрами из probe. Не перебирай
+   codecs вслепую: если candidates нет, сохраняй Grok или расширяй failed layer. Не используй
+   готовый конверт вместо своего Grok.
    В parser.kind=pipeline задай stages: первый grok source=raw с params
    {{pattern, patterns}}, следующие кодеки получают source
    stages.<имя_предыдущей>.fields.<capture>. Для cef params пустые, для csv/kv задай
