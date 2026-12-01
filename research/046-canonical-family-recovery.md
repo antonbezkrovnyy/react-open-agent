@@ -1,17 +1,18 @@
-# R046 — Canonical Family recovery: текущее состояние и точка остановки
+# R046 — Canonical Family recovery и merge-time minimization
 
-> Остановлено по требованию пользователя. Активных background tasks и процессов coordinator/worker/dedup нет. Новые прогоны не запускаются.
+> Активных research/coordinator/dedup processes нет. Post-hoc pairwise minimization остановлена как основное направление: она сокращает Registry, но не уменьшает уже потраченные research tokens.
 
 ## 1. Короткий итог
 
-Есть две разные части результата:
+Есть три разных результата, которые нельзя смешивать:
 
-- **Correctness доказана:** S1 и P2 покрывают Cisco 1763/1763, replay без модели, flat/DAG parity, отсутствие ambiguity/quality/adapter/blocking issues.
-- **Минимальность пока не доказана:** исходные S1/P2 используют слишком много Families/Grok и tokens. Canonical merge позволяет получить 3 Families, но dedup атомов ещё не доведён до acceptance.
+- **Correctness исходных S1/P2 доказана:** Cisco 1763/1763, replay без модели, flat/DAG parity, отсутствие ambiguity/quality/adapter/blocking issues.
+- **Post-hoc recovery:** S1 сокращён до 3 Families / 11 revisions / 22 Grok, P2 — до 3 / 10 / 19. Оба compact snapshots сохраняют execution и replay и проходят порог R044=24 Grok, но это не экономия исследования.
+- **Merge-time prevention:** coordinator теперь не импортирует Grok из невыбранных или переиспользованных revisions и проверяет execution-equivalence до создания новой revision. На холодном replay сохранённых candidates это даёт S1 92 Grok и P2 106 вместо 116/131, но не решает стоимость research.
 
-Последний suite: **111 passed**.
+Последний полный suite: **125 passed**.
 
-## 2. Лучший baseline — S0
+## 2. Лучший исследовательский baseline — S0
 
 - 1763/1763 и replay без модели за 29,673 с;
 - 3 Families, 9 revisions, 19 Grok;
@@ -19,35 +20,18 @@
 - **5 758 747 tokens**;
 - flat/DAG mismatch=0, quality/adapter/Registry issues=0, open/blocking feedback=0.
 
-Это лучший результат по структуре и стоимости на текущий момент.
+S0 остаётся лучшим результатом по структуре и стоимости. Coordinator S1/P2 не доказал экономию исследования.
 
-## 3. Что было исправлено по фактическим traces
+## 3. Подтверждённые исправления траектории
 
-### Baseline и Response
+- `ParserBaseline.family_id + revision` загружает собственные schema/constraints/Evidence прежнего parser; ложный baseline regression CommuniGate 13 устранён.
+- `Response.parser={family_id,revision}` устраняет повторную генерацию сохранённого parser и `parser_not_persisted` repairs.
+- Envelope reuse требует все captures и точное значение payload; исправлены потери `host` и подмена `%ASA...` на `Deny...`.
+- Полная JSONL trace сохраняет messages, tool args/results, repairs, response и per-tool metrics.
+- `MEMORY` checkpoint каждые 10 tool calls не создаёт отдельный model call.
+- Compact sibling diff остаётся экспериментальным opt-in. Полный Cisco S0 с diff: 6 924 054 tokens против 5 758 747 (+20,2%), 11 revisions против 9 при тех же 3 Families/19 Grok. Coverage/replay/parity корректны, но research cost и minimality хуже. Wrong-family guard по `msg_id` добавлен после run и отдельно не оценён.
 
-- `evaluate_candidate` мог проверять прежнюю Family по schema нового candidate. Добавлен saved baseline reference с собственными schema/constraints/Evidence.
-- `Response.parser={family_id,revision}` устраняет повторную генерацию сохранённого parser и связанные `parser_not_persisted` repairs.
-- CommuniGate 13 после fixes: `runner_feedback=[]`, `evaluate_candidate` 1 вместо 2, `save_parser_family` 2 вместо 3. Стоимость при этом не снизилась.
-
-### Envelope reuse
-
-Были найдены два независимых дефекта:
-
-- reuse терял captures (`host` против `hostname`);
-- reuse совпадал по имени payload, но не по его значению (`%ASA...` против `Deny...`).
-
-Теперь reuse требует и все captures, и точное значение payload. Regression tests это фиксируют.
-
-### Coordinator и errors
-
-- Полная JSONL trace с model/tool messages, arguments/results, repairs и per-tool metrics.
-- `MEMORY` checkpoint каждые 10 tool calls без отдельного model call.
-- Isolated worker DB, durable manifest, attempts/resume, coordinator-only merge.
-- Transient merge errors повторяются с backoff без нового research.
-- Global ambiguity rollback восстанавливает Registry после неудачного merge.
-- `research_failed` закрывается только после фактического global coverage.
-
-## 4. Исходные S1/P2 — correctness есть, минимальности нет
+## 4. Исходные S0/S1/P2
 
 | Метрика | R044 | S0 | S1 | P2 |
 |---|---:|---:|---:|---:|
@@ -56,54 +40,78 @@
 | Revisions | 10 | 9 | 14 | 14 |
 | Grok | 24 | 19 | 116 | 131 |
 | Model calls | 141 | 119 | 362 | 364 |
-| Tokens | 8 195 811 | 5 758 747 | 16 409 817 | 16 531 549 |
+| Research tokens | 8 195 811 | 5 758 747 | 16 409 817 | 16 531 549 |
 | Replay | 60,321 с | 29,673 с | 28,452 с | 29,372 с |
 
-P2 против S1: **+0,74% tokens**, поэтому лимит P2 <= S1 +20% выполнен. Acceptance «без роста Families/Grok» не выполнен.
+P2 против S1: **+0,74% tokens**, лимит P2 <= S1 +20% выполнен. Acceptance «без роста Families/Grok» у исходных coordinator runs не выполнен.
 
-## 5. Canonical merge — подтверждённый шаг вперёд
+## 5. Canonical merge
 
 Реализованы:
 
-- `dispatch_identity` по `msg_id/program`; `%ASA-4-106023` нормализуется к `106023`;
-- canonical `msg_id` mapping вместо новых Families для каждой вариации;
-- exact **disjoint set cover**: минимальный набор revisions без пересекающегося coverage;
-- rollback, если global dispatch обнаруживает ambiguity.
+- `dispatch_identity` по `msg_id/program`;
+- canonical Family для stable message ID, варианты грамматики — revisions;
+- exact disjoint set cover по фактическому execution;
+- isolated worker DB, durable manifest, coordinator-only global writer;
+- transient merge retry и global ambiguity rollback;
+- повторный dispatch/regroup pending lines после merge.
 
-На временных Registries `.tmp_logicore/r045-canonical-s1.db` и `.tmp_logicore/r045-canonical-p2.db` после исправлений получено:
+Canonical-base snapshots имеют 3 Families и полное покрытие, но 116/131 Grok. Причина части раздувания: merge сначала импортировал весь worker Grok Registry, включая constructions из невыбранных revisions.
 
-- **3 Families**: `106023`, `106100`, `IPSSI`;
-- **uncovered=[]**;
-- **ambiguous=[]**.
+## 6. Merge-time prevention
 
-Это доказывает принцип: stable message ID можно использовать как Family, а варианты хранить как revisions. Но это ещё не полный acceptance, потому что минимизация Grok не завершена.
+Новый порядок merge:
 
-## 6. Dedup атомов — эксперимент остановлен
+```text
+выбрать preferred revisions
+→ для candidate проверить существующие global revisions
+→ reuse при совпадающих schema/constraints и identical captures/residual на candidate evidence
+→ только для действительно новой revision импортировать её Grok closure
+→ сохранить parser и выполнить global verification
+```
 
-Поведенческая проверка показала потенциал:
+Это предотвращает две первопричины:
 
-- S1: 60 из 116 atoms совпадают с R044 по accept/reject на examples;
-- P2: 78 из 131.
+- Grok из отклонённых revisions больше не попадают в global Registry;
+- эквивалентный уже сохранённый parser не создаёт новую revision и не тащит новые атомы.
 
-Применение dedup выявило реальные ошибки реализации:
+Offline merge исходных worker candidates без модели:
 
-- внутренние `%{...}` dependencies составных patterns сначала не обновлялись;
-- baseline definition подставлялся даже когда candidate не был выбран для замены;
-- baseline atoms добавлялись все, а не только выбранные;
-- backup `.pre-dedup.db` перезаписывался повторными вызовами;
-- массовая замена ломала coverage, поэтому начата acceptance-driven версия: **одна замена → полный dispatch → rollback только этой замены**.
+| Snapshot | Families | Revisions | Grok | Coverage | Reused revisions |
+|---|---:|---:|---:|---:|---:|
+| mergefix S1 cold | 3 | 11 | 92 | 1763/1763 | 0 |
+| mergefix P2 cold | 3 | 10 | 106 | 1763/1763 | 0 |
 
-Обе dedup-задачи остановлены пользователем до завершения. Их итоговые accepted/rejected mappings и итоговая минимизация **не проверены и не выдаются за готовые**.
+Сравнение с canonical-base: удалено 24/25 недостижимых constructions. Эти offline merges не являются новыми research runs и не изменяют исходные token metrics.
 
-## 7. Внешние ошибки
+## 7. Post-hoc recovery — ограниченный результат
 
-`InternalServerError: 503 ERROR_05003` несколько раз возникал на semantic indexing. Это не parser failure. Candidates и global dispatch можно проверять без embeddings, но semantic index нужно обновлять отдельно после восстановления provider. Нельзя считать indexing завершённым там, где он был отключён для offline-проверки.
+Исправлены ошибки старого dedup:
 
-## 8. Что остаётся сделать
+- dependencies обновляются и во внутренних Family patterns, и в global `grok_patterns`;
+- явный `RESEARCH_DB`, свежий DAG для каждого verdict;
+- сравнение не только coverage, но и captures/residual всех строк;
+- backup не перезаписывается, незавершённый шаг восстанавливается при resume;
+- accepted означает реально применённую замену, а не no-op при конфликте имени;
+- одна замена → полный dispatch → rollback только этой замены.
 
-1. Завершить acceptance-driven dedup атомов и проверить итоговые counts. Не запускать массовую замену без rollback.
-2. Проверить final S1/P2: coverage, replay, parity, ambiguity, Registry/quality/feedback, semantic index.
-3. Только после этого сравнивать Grok/tokens с R044 и S0.
-4. Закоммитить изменения отдельными понятными частями: tracing/fixes, coordinator, canonical merge, dedup — после соответствующих проверок.
+Итоговые snapshots:
 
-Главная оставшаяся задача — **не новые модели и не новые runs, а аккуратное завершение безопасной минимизации Registry**.
+| Snapshot | Families | Revisions | Grok | Replay без модели | Flat/DAG mismatch |
+|---|---:|---:|---:|---:|---:|
+| S1 compact | 3 | 11 | **22** | 1763/1763, 12,526 с | 0 |
+| P2 compact | 3 | 10 | **19** | 1763/1763, 13,476 с | 0 |
+
+У обоих: uncovered=[], ambiguous=[], Registry/adapter issues=[], open/blocking feedback=0.
+
+Оба проходят структурный порог R044: 3 Families и не более 24 Grok. Эти результаты показывают только возможность recovery. Pairwise relaxed/composite search не следует считать решением research cost или переносить в минимальную agent trajectory.
+
+## 8. Что остаётся
+
+1. Не продолжать pairwise regex-перебор ради скрытия структурной проблемы.
+2. Не продолжать corpus-wide sibling runs без отдельной гипотезы; wrong-family guard оценивать сначала на сохранённых traces. Основной baseline для research cost — исходный S0.
+3. Оценивать новые coordinator runs по S0: в первую очередь research tokens/calls, затем Families/revisions/Grok и wall time.
+4. Перед promotion compact snapshots обновить semantic index; offline acceptance его намеренно не вызывал.
+5. Сохранять в отчётах различие между исходными runs, mergefix replay и post-hoc recovery.
+
+Главный вывод: **S0 пока лучше координатора; merge-time fixes устраняют конкретные утечки Registry, но не доказывают снижение стоимости параллельного исследования.**

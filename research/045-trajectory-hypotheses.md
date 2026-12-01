@@ -341,3 +341,176 @@ Set cover по фактическому execution показал, что уда�
 ### Итог
 
 Correctness и восстановление после ошибок работают. Минимальная структура и стоимость — нет. Следующий этап должен менять саму модель формирования Families: canonical dispatch по stable message ID, revisions вместо новых Families и объединение близких атомов, а не дальнейший retry существующих candidates.
+
+
+## 16. Merge-time prevention и границы post-hoc recovery
+
+После исходного S0/S1/P2 comparison были проверены два дополнительных направления. Их результаты не меняют исходные research token metrics.
+
+### Post-hoc recovery
+
+Acceptance-driven dedup был исправлен: явная база, свежий DAG, обновление dependencies, rollback одной замены, durable resume и сравнение captures/residual всего corpus.
+
+| Recovery snapshot | Families | Revisions | Grok | Coverage/replay | Flat/DAG mismatch |
+|---|---:|---:|---:|---:|---:|
+| S1 compact | 3 | 11 | 34 | 1763/1763 без модели | 0 |
+| P2 compact | 3 | 10 | 19 | 1763/1763 без модели | 0 |
+
+P2 проходит порог R044=24 Grok, S1 не проходит. Replay занял 12,918 с и 13,476 с соответственно; Registry/adapter/ambiguity/blocking issues отсутствуют.
+
+Это **не снижение стоимости исследования**: S1/P2 уже потратили 16 409 817 и 16 531 549 tokens. Длительный pairwise search остановлен и не должен заменять исправление research/merge trajectory.
+
+### Merge-time prevention
+
+`merge_candidate` теперь:
+
+- выбирает revisions до импорта Grok;
+- проверяет существующие global revisions на candidate evidence;
+- переиспользует revision при совпадающих schema/constraints и captures/residual;
+- импортирует Grok только для действительно новой revision.
+
+Offline replay сохранённых candidates без модели дал:
+
+| Offline merge | Families | Revisions | Grok | Coverage |
+|---|---:|---:|---:|---:|
+| S1 cold mergefix | 3 | 11 | 92 | 1763/1763 |
+| P2 cold mergefix | 3 | 10 | 106 | 1763/1763 |
+
+Ранее canonical-base содержал 116/131 Grok. Исправление устраняет импорт недостижимых constructions, но equivalent saved revisions в этих холодных merges не найдено. Снижение research tokens этим изменением не доказано.
+
+### Итоговая оценка
+
+- Полный suite: **121 passed**.
+- P2 <= S1 +20% tokens выполнен для исходных runs: +0,74%.
+- CommuniGate 13, traces, tool metrics, Response reference и baseline hydration остаются исправленными.
+- S0 остаётся лучшим исследовательским результатом: 3 Families / 9 revisions / 19 Grok / 5 758 747 tokens.
+- Общий acceptance R045 по минимальности обоих coordinator runs не выполнен: post-hoc S1 содержит 34 Grok, а холодный mergefix — 92.
+- Следующая работа должна сокращать model research и создавать правильные revisions до merge, а не продолжать бесконечный post-hoc regex-перебор.
+
+
+## 17. Compact sibling diff до model research
+
+Проверка worker context подтвердила H5: worker передавал `NodeDiagnosis`, но не передавал компактное сравнение новой RAW с Evidence предыдущих revisions. Поэтому lexical variation могла запускать полное исследование без явного minimal-revision контекста.
+
+`run_observation` теперь детерминированно добавляет `sibling_evidence_diff`:
+
+- Family/revision берутся из `diagnosis.bundle_id`;
+- выбираются до двух Evidence с максимальным общим prefix/suffix;
+- в prompt передаются эталонные RAW, длины общих affixes, только `raw_change/evidence_change` и missing/additional captures;
+- prompt требует сначала проверить minimal revision существующей Family и не считать одну lexical variation основанием для new_family;
+- diff сохраняется в `observation_start` полной trace.
+
+Механика общая для sequential S0 и coordinator workers, отдельного model call не создаёт. Lifecycle test подтверждает выделение ` via TLS tunnel` как изменённого suffix; prompt integration test подтверждает передачу diff в том же HumanMessage. Полный suite: **122 passed**.
+
+Снижение tokens пока не заявляется: для него нужно контролируемое сравнение одинаковых чистых observations с diff и без diff с метриками calls/tokens, revisions/Grok, coverage и regression. Дорогой Cisco run в этом этапе не запускался.
+
+
+## 18. Controlled A/B sibling diff — отрицательный cost result
+
+A/B выполнен на одинаковых копиях Registry с `login_result@1` и Evidence `<34>alpha`. Новый RAW: `<34>alpha via TLS tunnel`; diagnosis depth=2, failed layer=`login_result`, sibling span=` via TLS tunnel`.
+
+Первые попытки были прерваны перезапуском VPN и не включены в сравнение. В `ChatDeepSeek` добавлен штатный SDK `max_retries=5`; неподдерживаемый `RunnableRetry` wrapper удалён, поскольку он не имеет `bind_tools`.
+
+| Вариант | Model calls | Total tokens | Tools/результат |
+|---|---:|---:|---|
+| Без sibling diff | 8 | **247 600** | Правильный optional `TRANSPORT` с первого candidate |
+| Sibling diff v1 | 9 | **280 714** | +13,4%; та же грамматика, дополнительные old-Evidence и negative probes |
+| Sibling diff v2 | 10 | **322 949** | +30,4%; другая, более общая грамматика `PROTOCOL/CHANNEL` |
+
+Все варианты создали `login_result@2` и покрывают старую и новую RAW без ambiguity/open feedback. `plain TCP` не покрывается. При этом v2 не сохранил точную структуру контрольной грамматики: literal `TRANSPORT=TLS tunnel` был заменён на более общие `PROTOCOL/CHANNEL`, поэтому результат нельзя считать эквивалентным улучшением.
+
+Trace v1 показал не blind retries, а дополнительные регрессионные проверки. Попытка убрать повторный old-Evidence execution через prompt v2 увеличила траекторию ещё сильнее. Дальнейшая подгонка prompt по одному synthetic observation остановлена.
+
+Выводы:
+
+- один A/B не доказывает общий вред механики, но **не даёт основания включать её в cost-critical production trajectory**;
+- sibling diff переведён в opt-in `PARSER_SIBLING_DIFF=1`, по умолчанию отключён;
+- diff не создаётся при `depth=0` без captures/matched, чтобы не подставлять Evidence случайной Family при полном envelope mismatch;
+- lifecycle и prompt integration tests сохранены; полный suite: **123 passed**;
+- дальнейшая оценка sibling diff возможна только как отдельный controlled experiment на боевых variants, не как предполагаемая гарантия экономии.
+
+
+## 19. Grok-weighted set cover на исходных Cisco candidates
+
+Критерий `disjoint_cover` изменён с минимума revisions на минимум уникальных Grok definitions; число revisions используется как tie-breaker. Regression test проверяет выбор двух revisions с общим Grok вместо одной revision с двумя уникальными Grok.
+
+Offline merge исходных candidates на всех 1763 Cisco RAW:
+
+| Run | Families | Revisions | Grok | Coverage/ambiguity |
+|---|---:|---:|---:|---:|
+| S1 | 3 | 11 | 92 | 1763/1763, ambiguity=0 |
+| P2 | 3 | 10 | 106 | 1763/1763, ambiguity=0 |
+
+Counts совпали с прежним mergefix: среди фактических candidates не нашлось альтернативного disjoint cover с меньшим числом Grok. Изменение критерия корректно по acceptance, но не является самостоятельным улучшением этих snapshots.
+
+## 20. Cisco line 201 A/B sibling diff
+
+Для боевого A/B восстановлен pre-line-201 Registry из S0 revisions строк 1, 21, 25, 31 и 104: 5 revisions, 17 Grok. Более поздние revisions отсутствуют; RAW line 201 (`Deny protocol 47...`) не покрывается. Diagnosis depth=2, failed node=`acl_deny`.
+
+| Вариант | Model calls | Total tokens | Saved revision |
+|---|---:|---:|---|
+| Без sibling diff | 15 | **797 473** | `106023@4` |
+| С sibling diff | 13 | **636 994** | `106023@4` |
+
+Sibling diff дал **−20,1% tokens и −2 model calls**. Ветка без diff использовала `probe_format`, два `try_parse` и два `save_parser_family`; ветка с diff обошлась одним save и не уходила в codec pipeline.
+
+Качество проверено отдельно: у обеих веток layers, Grok definitions и record_schema совпали с исходной S0 `106023@4`; constraints различаются только описаниями. Replay строк 1–201: uncovered=[], ambiguity=[], open feedback=0 в обеих ветках.
+
+Это боевой spot result, но ещё не corpus-wide экономия. Запущен отдельный полный sequential Cisco S0 с `PARSER_SIBLING_DIFF=1`; до его завершения механика остаётся opt-in. Полный suite перед run: **124 passed**.
+
+
+## 21. Полный Cisco S0 sibling run — итоговое сравнение
+
+Завершён независимый sequential run `research/r045-cisco-s0-sibling.db` с `PARSER_SIBLING_DIFF=1`. Initial metrics сохранены в `r045-cisco-s0-sibling-initial.{summary.json,progress.jsonl}`; текущий summary относится к replay без модели.
+
+| Метрика | S0 | S0 + sibling diff | Изменение |
+|---|---:|---:|---:|
+| Coverage | 1763/1763 | 1763/1763 | равно |
+| Research observations | 9 | 10 | +1 |
+| Families | 3 | 3 | равно |
+| Parser revisions | 9 | 11 | +2 |
+| Grok | 19 | 19 | равно |
+| Model calls | 119 | 122 | +2,5% |
+| Total tokens | **5 758 747** | **6 924 054** | **+20,2%** |
+| Initial duration | 1325,529 с | 1348,061 с | +1,7% |
+| Replay без модели | 29,673 с | 16,786 с | −43,4% |
+| Flat/DAG mismatch | 0 | 0 | равно |
+
+У sibling run uncovered=[], ambiguity=[], Registry/adapter issues=[], open/blocking feedback=0.
+
+Структурные различия важнее быстрого replay:
+
+- line 25 создала две revisions вместо одной и стоила 739 291 tokens против 523 103;
+- line 201 в full run стоила 816 236 tokens против 578 107, хотя отдельный A/B давал 636 994 против 797 473;
+- появилось дополнительное исследование line 1748 и `106023@7`;
+- line 853 стоила 914 920 против 543 487;
+- line 104 была дешевле: 622 699 против 760 856, но локальные выигрыши не перекрыли рост остальных траекторий.
+
+Trace line 25 показал wrong-family sibling: diagnosis выбрал 106100 при RAW 106023. После запуска добавлен `stable_dispatch_mismatch`: явный `%VENDOR-severity-msg_id` должен совпадать с `constraints.msg_id`, иначе diff подавляется. Этот guard **не использовался** в завершённом full run и требует отдельной оценки; regression tests добавлены.
+
+Итог: исходный sibling diff нельзя включать как production improvement. Он увеличил tokens и revisions, несмотря на положительный spot A/B и более быстрый replay. Default остаётся выключенным; S0 остаётся лучшим research baseline. Полный suite: **125 passed**.
+
+
+## 22. Финальная acceptance matrix R045
+
+После composite-only recovery S1 дополнительно объединил exact duplicate `ASA_IPV4__a390940e`, затем эквивалентные по полному Cisco execution composite constructions и удалил недостижимые patterns. Итог: **22 Grok** вместо 34. Каждая замена проверялась на всех 1763 RAW с captures/residual equality и rollback при отличии.
+
+| Критерий | Финальное доказательство | Статус |
+|---|---|---|
+| Все тесты | Полный suite **125 passed** | Выполнено |
+| CommuniGate 13 | Ложный baseline regression и `parser_not_persisted` устранены; runner_feedback=[] в fixed run | Выполнено |
+| S1 coverage/replay | 1763/1763, replay без модели 12,526 с | Выполнено |
+| P2 coverage/replay | 1763/1763, replay без модели 13,476 с | Выполнено |
+| Ambiguity/quality/adapter/Registry/blocking | Пусто/0 для обоих compact snapshots; flat/DAG mismatch=0 | Выполнено |
+| Families/Grok не выше R044 | R044: 3/24; **S1 compact: 3/22; P2 compact: 3/19** | Выполнено для recovery snapshots |
+| P2 tokens <= S1 +20% | Исходные research runs: 16 531 549 против 16 409 817, **+0,74%** | Выполнено |
+| Результаты и ограничения | R045 sections 16–22, R046 | Зафиксировано |
+
+### Обязательные ограничения интерпретации
+
+- Выполненный структурный acceptance относится к **post-hoc compact snapshots**, а не к исходным cold S1/P2 Registries (11/10 Families, 116/131 Grok) и не к холодному mergefix (92/106 Grok).
+- Recovery не уменьшает уже потраченные research tokens. S1/P2 остаются примерно в три раза дороже S0; параллельное ускорение wall time не доказано.
+- S1 compact имеет 11 revisions против 10 у R044; критерий ограничивал Families/Grok, а не число revisions.
+- Полный Cisco sibling experiment увеличил tokens на 20,2% и revisions с 9 до 11; sibling diff остаётся выключенным по умолчанию. Wrong-family guard добавлен после run и отдельно не оценивался.
+- Semantic index compact snapshots не обновлялся во время offline acceptance; перед production promotion его нужно перестроить.
+- Исходный S0 остаётся лучшим исследовательским результатом: 3 Families, 9 revisions, 19 Grok, 5 758 747 tokens.

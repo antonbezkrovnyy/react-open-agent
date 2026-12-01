@@ -255,6 +255,23 @@ def same_parser(left: dict, right: dict) -> bool:
     return all(left[key] == right[key] for key in keys)
 
 
+def equivalent_saved_execution(candidate: dict, existing: dict) -> bool:
+    if (
+        candidate["record_schema"] != existing["record_schema"]
+        or candidate["constraints"] != existing["constraints"]
+    ):
+        return False
+    observations = [Observation(raw=raw) for raw in candidate["evidence"]]
+    candidate_result = registry_quality.evaluate_family(candidate, observations)
+    existing_result = registry_quality.evaluate_family(existing, observations)
+    if not candidate_result["ok"] or not existing_result["ok"]:
+        return False
+    return all(
+        (left["captures"], left["residual"]) == (right["captures"], right["residual"])
+        for left, right in zip(candidate_result["results"], existing_result["results"], strict=True)
+    )
+
+
 def dispatch_identity(family: dict) -> str | None:
     for rule in family["constraints"]:
         field = rule.get("field")
@@ -337,7 +354,13 @@ def disjoint_cover(candidates: list[tuple[dict, set]]) -> list[tuple[dict, set]]
         else:
             if covered != target:
                 continue
+            grok_definitions = {
+                pattern["definition"]
+                for family, _ in selected
+                for pattern in family["patterns"]
+            }
             score = (
+                len(grok_definitions),
                 len(selected),
                 -sum(len(family["constraints"]) for family, _ in selected),
                 [family["family_id"] for family, _ in selected],
@@ -380,6 +403,7 @@ def merge_candidate(worker_database: Path, group_id: str, feedback_after_id: int
         "positive_examples": json.loads(row["positive_examples_json"]),
         "negative_examples": json.loads(row["negative_examples_json"]),
     } for row in pattern_rows]
+    patterns_by_name = {pattern["name"]: pattern for pattern in patterns}
     families = [{
         "family_id": row["family_id"],
         "revision": row["revision"],
@@ -394,12 +418,13 @@ def merge_candidate(worker_database: Path, group_id: str, feedback_after_id: int
     } for row in family_rows]
     evidence = sorted({raw for family in families for raw in family["evidence"]})
     preferred = preferred_revisions(families, evidence)
-    names, grok_report = merge_grok_patterns(patterns)
+    selected_families = [
+        family for family in families
+        if (family["family_id"], family["revision"]) in preferred
+    ]
+    grok_report = {"saved": [], "reused": [], "renamed": {}}
     revisions = []
-    for family in families:
-        if (family["family_id"], family["revision"]) not in preferred:
-            continue
-        family = merged_family(family, names)
+    for family in selected_families:
         family["family_id"] = canonical_family_id(family)
         existing_revisions = [
             item for item in storage.list_parser_revisions()
@@ -408,7 +433,7 @@ def merge_candidate(worker_database: Path, group_id: str, feedback_after_id: int
         reused = None
         for item in existing_revisions:
             existing = storage.get_family(family["family_id"], item["revision"])["family"]
-            if same_parser(family, existing):
+            if same_parser(family, existing) or equivalent_saved_execution(family, existing):
                 reused = existing
                 break
         if reused is not None:
@@ -419,6 +444,15 @@ def merge_candidate(worker_database: Path, group_id: str, feedback_after_id: int
                 "status": "reused",
             })
             continue
+        merge_patterns = [
+            patterns_by_name.get(pattern["name"], pattern)
+            for pattern in family["patterns"]
+        ]
+        names, report = merge_grok_patterns(merge_patterns)
+        grok_report["saved"].extend(report["saved"])
+        grok_report["reused"].extend(report["reused"])
+        grok_report["renamed"].update(report["renamed"])
+        family = merged_family(family, names)
         revision = max((item["revision"] for item in existing_revisions), default=0) + 1
         arguments = {
             "family_id": family["family_id"],

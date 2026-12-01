@@ -1,0 +1,984 @@
+{
+  "file": "data\\artifact_cisco_firewall.log",
+  "target": "research",
+  "dispatch": "dag",
+  "database": "research\\r045-cisco-s0-sibling.db",
+  "total_lines": 1763,
+  "source_start_line": 1,
+  "source_end_line": 1763,
+  "covered_without_model": 1753,
+  "researched_with_model": 10,
+  "covered_this_run": 1753,
+  "researched_this_run": 10,
+  "metrics_scope": "current_run",
+  "ok": true,
+  "uncovered_lines": [],
+  "ambiguous_lines": [],
+  "failures": [],
+  "families": 3,
+  "parser_revisions": 11,
+  "grok_patterns": 19,
+  "research_results": 10,
+  "observation_metrics": [
+    {
+      "line": 1,
+      "research_id": 1,
+      "metrics": {
+        "model_calls": 20,
+        "input_tokens": 798758,
+        "output_tokens": 39584,
+        "total_tokens": 838342
+      },
+      "trace": {
+        "trace_id": "cd546b7a40cc41b99d2adc5108819bec",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 93,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 112,
+            "result_chars": 50
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 110,
+            "result_chars": 50
+          },
+          "list_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2,
+            "result_chars": 28
+          },
+          "search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 19,
+            "result_chars": 28
+          },
+          "probe_format": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 365,
+            "result_chars": 860
+          },
+          "try_parse": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 308,
+            "result_chars": 276
+          },
+          "duckduckgo_search": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 107,
+            "result_chars": 188
+          },
+          "execute_grok": {
+            "calls": 3,
+            "duplicate_calls": 0,
+            "input_chars": 1970,
+            "result_chars": 1292
+          },
+          "execute_grok_parser": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 1806,
+            "result_chars": 4336
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 3008,
+            "result_chars": 621
+          },
+          "evaluate_candidate": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 6778,
+            "result_chars": 1462
+          },
+          "save_grok_pattern": {
+            "calls": 12,
+            "duplicate_calls": 0,
+            "input_chars": 6595,
+            "result_chars": 1466
+          },
+          "save_parser_family": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 19223,
+            "result_chars": 1453
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 61,
+            "result_chars": 12013
+          },
+          "execute_parser_revision": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 264,
+            "result_chars": 968
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 21,
+      "research_id": 2,
+      "metrics": {
+        "model_calls": 10,
+        "input_tokens": 404912,
+        "output_tokens": 15776,
+        "total_tokens": 420688
+      },
+      "trace": {
+        "trace_id": "2a18bb3062a246ad8f1c3da34dead0ab",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 44,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 110,
+            "result_chars": 3514
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 96,
+            "result_chars": 11475
+          },
+          "list_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2,
+            "result_chars": 2291
+          },
+          "get_parser_neighborhood": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 73,
+            "result_chars": 1163
+          },
+          "execute_parser_revision": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 462,
+            "result_chars": 2080
+          },
+          "probe_format": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 168,
+            "result_chars": 430
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 46,
+            "result_chars": 12013
+          },
+          "try_parse": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 279,
+            "result_chars": 306
+          },
+          "execute_grok_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 1217,
+            "result_chars": 1914
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2727,
+            "result_chars": 546
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 3740,
+            "result_chars": 656
+          },
+          "save_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 12033,
+            "result_chars": 96
+          },
+          "get_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 22,
+            "result_chars": 1833
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 25,
+      "research_id": 3,
+      "metrics": {
+        "model_calls": 13,
+        "input_tokens": 712248,
+        "output_tokens": 27043,
+        "total_tokens": 739291
+      },
+      "trace": {
+        "trace_id": "1f629cc66d0a40e98737292a9c847e41",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 61,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 100,
+            "result_chars": 7076
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 120,
+            "result_chars": 19437
+          },
+          "execute_parser_revision": {
+            "calls": 6,
+            "duplicate_calls": 0,
+            "input_chars": 1457,
+            "result_chars": 6066
+          },
+          "get_parser_neighborhood": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 77,
+            "result_chars": 1208
+          },
+          "diagnose_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 234,
+            "result_chars": 1299
+          },
+          "get_parser_family": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 130,
+            "result_chars": 25226
+          },
+          "execute_grok": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 169,
+            "result_chars": 514
+          },
+          "execute_grok_parser": {
+            "calls": 4,
+            "duplicate_calls": 0,
+            "input_chars": 5046,
+            "result_chars": 7347
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2850,
+            "result_chars": 573
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 4371,
+            "result_chars": 1930
+          },
+          "save_parser_family": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 26180,
+            "result_chars": 192
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 31,
+      "research_id": 4,
+      "metrics": {
+        "model_calls": 9,
+        "input_tokens": 420400,
+        "output_tokens": 17842,
+        "total_tokens": 438242
+      },
+      "trace": {
+        "trace_id": "a80d580d3aa64b23af2549c8793ec945",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 49,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 123,
+            "result_chars": 8541
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 133,
+            "result_chars": 18419
+          },
+          "execute_parser_revision": {
+            "calls": 3,
+            "duplicate_calls": 0,
+            "input_chars": 799,
+            "result_chars": 3494
+          },
+          "get_parser_neighborhood": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 73,
+            "result_chars": 1177
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 46,
+            "result_chars": 12013
+          },
+          "search_grok_patterns": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 93,
+            "result_chars": 56
+          },
+          "list_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2,
+            "result_chars": 5060
+          },
+          "list_open_feedback": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2,
+            "result_chars": 40
+          },
+          "execute_grok_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 1354,
+            "result_chars": 2144
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2712,
+            "result_chars": 615
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 4865,
+            "result_chars": 2122
+          },
+          "save_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 841,
+            "result_chars": 53
+          },
+          "save_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 13524,
+            "result_chars": 92
+          },
+          "get_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 22,
+            "result_chars": 870
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 104,
+      "research_id": 5,
+      "metrics": {
+        "model_calls": 11,
+        "input_tokens": 595711,
+        "output_tokens": 26988,
+        "total_tokens": 622699
+      },
+      "trace": {
+        "trace_id": "5649111d96a44cc7b963c3466295cb37",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 53,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 118,
+            "result_chars": 9533
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 113,
+            "result_chars": 22881
+          },
+          "list_open_feedback": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 50,
+            "result_chars": 40
+          },
+          "execute_parser_revision": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 478,
+            "result_chars": 2144
+          },
+          "get_parser_family": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 130,
+            "result_chars": 28013
+          },
+          "execute_grok": {
+            "calls": 4,
+            "duplicate_calls": 0,
+            "input_chars": 2318,
+            "result_chars": 1509
+          },
+          "execute_grok_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 841,
+            "result_chars": 1947
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 3477,
+            "result_chars": 547
+          },
+          "save_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2262,
+            "result_chars": 65
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 5248,
+            "result_chars": 3166
+          },
+          "save_parser_family": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 27348,
+            "result_chars": 1008
+          },
+          "get_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 34,
+            "result_chars": 1856
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 201,
+      "research_id": 6,
+      "metrics": {
+        "model_calls": 13,
+        "input_tokens": 783557,
+        "output_tokens": 32679,
+        "total_tokens": 816236
+      },
+      "trace": {
+        "trace_id": "11305e42de294fda99380f967ea4b33c",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 60,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 130,
+            "result_chars": 10540
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 127,
+            "result_chars": 28034
+          },
+          "execute_parser_revision": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 472,
+            "result_chars": 2028
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 65,
+            "result_chars": 14968
+          },
+          "list_open_feedback": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 50,
+            "result_chars": 40
+          },
+          "duckduckgo_search": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 167,
+            "result_chars": 687
+          },
+          "execute_grok": {
+            "calls": 4,
+            "duplicate_calls": 0,
+            "input_chars": 3760,
+            "result_chars": 1723
+          },
+          "execute_grok_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 1415,
+            "result_chars": 1867
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 3704,
+            "result_chars": 513
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 5558,
+            "result_chars": 4342
+          },
+          "save_grok_pattern": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 2810,
+            "result_chars": 123
+          },
+          "save_parser_family": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 30648,
+            "result_chars": 1098
+          },
+          "get_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 37,
+            "result_chars": 2253
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 853,
+      "research_id": 7,
+      "metrics": {
+        "model_calls": 13,
+        "input_tokens": 879291,
+        "output_tokens": 35629,
+        "total_tokens": 914920
+      },
+      "trace": {
+        "trace_id": "f1b4495deabb417a924cd44fa2446d04",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 51,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 170,
+            "result_chars": 11481
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 124,
+            "result_chars": 34979
+          },
+          "execute_parser_revision": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 454,
+            "result_chars": 1961
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 50,
+            "result_chars": 16389
+          },
+          "execute_grok_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 1419,
+            "result_chars": 1749
+          },
+          "diagnose_grok": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 161,
+            "result_chars": 1377
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 3394,
+            "result_chars": 485
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 5423,
+            "result_chars": 5456
+          },
+          "save_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2881,
+            "result_chars": 68
+          },
+          "save_parser_family": {
+            "calls": 4,
+            "duplicate_calls": 0,
+            "input_chars": 59735,
+            "result_chars": 16376
+          },
+          "get_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 37,
+            "result_chars": 3041
+          },
+          "list_open_feedback": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 50,
+            "result_chars": 40
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 1627,
+      "research_id": 8,
+      "metrics": {
+        "model_calls": 13,
+        "input_tokens": 781308,
+        "output_tokens": 22768,
+        "total_tokens": 804076
+      },
+      "trace": {
+        "trace_id": "7d5d3c4a28b941888cc2adf1baf3659b",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 57,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 135,
+            "result_chars": 12655
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 120,
+            "result_chars": 34831
+          },
+          "execute_parser_revision": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 506,
+            "result_chars": 2222
+          },
+          "list_open_feedback": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 46,
+            "result_chars": 40
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 46,
+            "result_chars": 13581
+          },
+          "diagnose_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 253,
+            "result_chars": 1301
+          },
+          "get_grok_pattern": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 75,
+            "result_chars": 2209
+          },
+          "get_parser_neighborhood": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 73,
+            "result_chars": 1646
+          },
+          "search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 64,
+            "result_chars": 28
+          },
+          "execute_grok_parser": {
+            "calls": 4,
+            "duplicate_calls": 0,
+            "input_chars": 5617,
+            "result_chars": 8165
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 3163,
+            "result_chars": 620
+          },
+          "save_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2121,
+            "result_chars": 56
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 4350,
+            "result_chars": 2121
+          },
+          "save_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 14125,
+            "result_chars": 92
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 1748,
+      "research_id": 9,
+      "metrics": {
+        "model_calls": 8,
+        "input_tokens": 480424,
+        "output_tokens": 19385,
+        "total_tokens": 499809
+      },
+      "trace": {
+        "trace_id": "c857c978f5cb4961b6686a81277f4e38",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 40,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 146,
+            "result_chars": 13572
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 136,
+            "result_chars": 33778
+          },
+          "execute_parser_revision": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 514,
+            "result_chars": 1972
+          },
+          "get_parser_family": {
+            "calls": 3,
+            "duplicate_calls": 0,
+            "input_chars": 191,
+            "result_chars": 50257
+          },
+          "search_grok_patterns": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 42,
+            "result_chars": 28
+          },
+          "list_open_feedback": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 50,
+            "result_chars": 40
+          },
+          "execute_grok_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 1520,
+            "result_chars": 2043
+          },
+          "validate_grok_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 3870,
+            "result_chars": 574
+          },
+          "evaluate_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 4957,
+            "result_chars": 3677
+          },
+          "save_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 18896,
+            "result_chars": 96
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    },
+    {
+      "line": 1760,
+      "research_id": 10,
+      "metrics": {
+        "model_calls": 12,
+        "input_tokens": 807665,
+        "output_tokens": 22086,
+        "total_tokens": 829751
+      },
+      "trace": {
+        "trace_id": "7ff47f92f8ef4d33aea6424e675eee24",
+        "trace_path": "research\\r045-cisco-s0-sibling.traces.jsonl",
+        "events": 54,
+        "tools": {
+          "semantic_search_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 211,
+            "result_chars": 14545
+          },
+          "semantic_search_grok_patterns": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 253,
+            "result_chars": 40034
+          },
+          "list_parser_families": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 2,
+            "result_chars": 8064
+          },
+          "execute_parser_revision": {
+            "calls": 3,
+            "duplicate_calls": 0,
+            "input_chars": 2357,
+            "result_chars": 6892
+          },
+          "get_parser_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 65,
+            "result_chars": 18940
+          },
+          "execute_grok": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 1299,
+            "result_chars": 1562
+          },
+          "probe_format": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 685,
+            "result_chars": 433
+          },
+          "try_parse": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 862,
+            "result_chars": 886
+          },
+          "execute_pipeline_parser": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 1618,
+            "result_chars": 1893
+          },
+          "validate_pipeline_result": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 6018,
+            "result_chars": 1597
+          },
+          "evaluate_pipeline_candidate": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 6269,
+            "result_chars": 1707
+          },
+          "save_grok_pattern": {
+            "calls": 2,
+            "duplicate_calls": 0,
+            "input_chars": 1495,
+            "result_chars": 117
+          },
+          "save_pipeline_family": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 13080,
+            "result_chars": 90
+          },
+          "get_grok_pattern": {
+            "calls": 1,
+            "duplicate_calls": 0,
+            "input_chars": 21,
+            "result_chars": 781
+          }
+        },
+        "duplicate_tool_calls": 0
+      }
+    }
+  ],
+  "grok_registry_issues": [],
+  "dag_adapter_issues": [],
+  "feedback": 2,
+  "open_feedback": 0,
+  "blocking_feedback": 0,
+  "model_calls": 122,
+  "input_tokens": 6664274,
+  "output_tokens": 259780,
+  "total_tokens": 6924054,
+  "token_usage_status": "available",
+  "duration_seconds": 1348.061,
+  "completed_at": "2026-12-01T17:52:39.356267+00:00"
+}

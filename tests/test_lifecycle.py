@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+import agent as agent_module
 import corpus
 import dag_adapter
 import dag_runner
@@ -204,3 +205,36 @@ def test_atomic_grok_diagnosis():
     assert result["matches"][0]["failing_path"] == ["IPV4"]
     assert result["matches"][0]["attempts"][0]["confidence"] == "confirmed"
     assert result["matches"][0]["attempts"][0]["residual"] == "not-ip"
+
+
+def test_sibling_evidence_diff_exposes_only_variant_span(monkeypatch):
+    assert save_family("base")["status"] == "saved"
+    raw = "<34>alpha via TLS tunnel"
+    diagnosis = {"bundle_id": "login_result@1", "depth": 1}
+    monkeypatch.delenv("PARSER_SIBLING_DIFF", raising=False)
+    assert agent_module.sibling_evidence_diff(raw, diagnosis) is None
+    monkeypatch.setenv("PARSER_SIBLING_DIFF", "1")
+
+    diff = agent_module.sibling_evidence_diff(raw, diagnosis)
+
+    assert diff["family_id"] == "login_result"
+    assert diff["revision"] == 1
+    sibling = diff["siblings"][0]
+    assert sibling["evidence"] == "<34>alpha"
+    assert sibling["common_prefix_length"] == len("<34>alpha")
+    assert sibling["common_suffix_length"] == 0
+    assert sibling["raw_change"] == " via TLS tunnel"
+    assert sibling["evidence_change"] == ""
+    assert agent_module.sibling_evidence_diff(raw, {"bundle_id": "missing@1", "depth": 1}) is None
+    assert agent_module.sibling_evidence_diff(raw, {"bundle_id": "login_result@1", "depth": 0}) is None
+
+
+def test_sibling_diff_rejects_explicitly_different_stable_message_id():
+    family = {
+        "constraints": [{"field": "msg_id", "equals": 106100}],
+    }
+
+    assert agent_module.stable_dispatch_mismatch("<132>Mar 13 2023 18:13:23 host : %ASA-4-106023: Deny", family) is True
+    assert agent_module.stable_dispatch_mismatch("<132>Mar 13 2023 18:13:23 host : %ASA-4-106100: access-list", family) is False
+    assert agent_module.stable_dispatch_mismatch("<132>Mar 13 2023 18:13:23 host : %PIX-4-106023: Deny", family) is True
+    assert agent_module.stable_dispatch_mismatch("raw without a stable tag", family) is False

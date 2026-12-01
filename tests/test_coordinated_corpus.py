@@ -296,3 +296,68 @@ def test_coordinator_without_uncovered_writes_acceptance_and_manifest(tmp_path, 
     assert summary["model_calls"] == 0
     assert summary["groups"] == []
     assert manifest["status"] == "completed"
+
+
+def test_merge_imports_only_patterns_from_preferred_revisions(tmp_path, monkeypatch):
+    worker = tmp_path / "worker.db"
+    monkeypatch.setenv("RESEARCH_DB", str(worker))
+    save_family(worker)
+    assert storage.save_grok("UNUSED", r"[0-9]+", "unused", ["123"], ["alpha"])["ok"]
+    monkeypatch.setenv("RESEARCH_DB", str(tmp_path / "global.db"))
+
+    coordinated_corpus.merge_candidate(worker, "group-prune")
+
+    assert [item["name"] for item in storage.list_grok()] == ["WORD"]
+
+
+def test_merge_reuses_existing_revision_with_equivalent_execution(tmp_path, monkeypatch):
+    constraints = [{"field": "msg_id", "equals": "106023", "description": "stable message id"}]
+    global_database = tmp_path / "global.db"
+    monkeypatch.setenv("RESEARCH_DB", str(global_database))
+    save_family(global_database, family_id="asa_original", constraints=constraints)
+    worker = tmp_path / "worker.db"
+    monkeypatch.setenv("RESEARCH_DB", str(worker))
+    save_family(worker, family_id="asa_variant", constraints=constraints)
+    worker_family = storage.get_family("asa_variant", 1)["family"]
+    worker_family["patterns"][0]["definition"] = r"(?:[A-Za-z]+)"
+    with storage.db_connect() as connection:
+        connection.execute("UPDATE grok_patterns SET definition = ? WHERE name = 'WORD'", (r"(?:[A-Za-z]+)",))
+        connection.execute(
+            "UPDATE parser_families SET patterns_json = ? WHERE family_id = ? AND revision = 1",
+            (json.dumps(worker_family["patterns"]), "asa_variant"),
+        )
+    monkeypatch.setenv("RESEARCH_DB", str(global_database))
+
+    report = coordinated_corpus.merge_candidate(worker, "group-equivalent")
+
+    assert report["revisions"] == [{
+        "family_id": "asa_original",
+        "worker_revision": 1,
+        "revision": 1,
+        "status": "reused",
+    }]
+    assert storage.list_parser_revisions() == [{
+        "family_id": "asa_original",
+        "revision": 1,
+        "target": "research",
+    }]
+    assert [item["name"] for item in storage.list_grok()] == ["WORD"]
+
+
+def test_disjoint_cover_minimizes_shared_grok_before_revision_count():
+    shared = {"name": "WORD", "definition": r"[A-Za-z]+"}
+    broad = {
+        "family_id": "broad",
+        "patterns": [shared, {"name": "TAIL", "definition": r".+"}],
+        "constraints": [],
+    }
+    first = {"family_id": "first", "patterns": [shared], "constraints": []}
+    second = {"family_id": "second", "patterns": [shared], "constraints": []}
+
+    selected = coordinated_corpus.disjoint_cover([
+        (broad, {1, 2}),
+        (first, {1}),
+        (second, {2}),
+    ])
+
+    assert [family["family_id"] for family, _ in selected] == ["first", "second"]

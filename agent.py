@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 
 from dotenv import load_dotenv
 from checkpoint import trajectory_checkpoint
@@ -12,6 +13,7 @@ from langchain_deepseek import ChatDeepSeek
 from pydantic import ValidationError
 
 import feedback
+import runtime
 from prompts import (
     RESEARCH_BATCH_PROMPT,
     RESEARCH_BATCH_SYSTEM_PROMPT,
@@ -33,6 +35,7 @@ def make_model() -> ChatDeepSeek:
         api_key=os.getenv("PARSER_AI_API_KEY"),
         temperature=0,
         timeout=httpx2.Timeout(None),
+        max_retries=5,
         streaming=True,
     )
 
@@ -194,6 +197,92 @@ def run_step(
         return response
 
 
+def common_affix_lengths(left: str, right: str) -> tuple[int, int]:
+    prefix = 0
+    for left_char, right_char in zip(left, right):
+        if left_char != right_char:
+            break
+        prefix += 1
+    suffix = 0
+    max_suffix = min(len(left), len(right)) - prefix
+    while suffix < max_suffix and left[-1 - suffix] == right[-1 - suffix]:
+        suffix += 1
+    return prefix, suffix
+
+
+def changed_span(value: str, prefix: int, suffix: int) -> str:
+    end = len(value) - suffix if suffix else len(value)
+    return value[prefix:end]
+
+
+def stable_dispatch_mismatch(raw: str, family: dict) -> bool:
+    observed = re.findall(r"%[A-Za-z]+-\d+-(\d+)", raw)
+    if not observed:
+        return False
+    for rule in family["constraints"]:
+        if rule.get("field") != "msg_id" or rule.get("equals") is None:
+            continue
+        expected = re.findall(r"\d+", str(rule["equals"]))
+        if expected and expected[-1] not in observed:
+            return True
+    return False
+
+
+def sibling_evidence_diff(raw: str, diagnosis: dict | None) -> dict | None:
+    if os.getenv("PARSER_SIBLING_DIFF", "0").lower() not in {"1", "true", "yes"}:
+        return None
+    diagnosis = diagnosis or {}
+    attempts = diagnosis.get("attempts", [])
+    informative = diagnosis.get("depth", 0) > 0 or any(
+        attempt.get("captures") or attempt.get("matched")
+        for attempt in attempts
+    )
+    if not informative:
+        return None
+    bundle_id = diagnosis.get("bundle_id", "")
+    if not bundle_id or "@" not in bundle_id:
+        return None
+    family_id, revision_text = bundle_id.rsplit("@", 1)
+    try:
+        revision = int(revision_text)
+    except ValueError:
+        return None
+    saved = storage.get_family(family_id, revision)
+    if not saved["ok"] or not saved["family"]["evidence"]:
+        return None
+    family = saved["family"]
+    if stable_dispatch_mismatch(raw, family):
+        return None
+    try:
+        raw_result = runtime.execute_family(family, raw)
+    except Exception:
+        return None
+    ranked = []
+    for evidence in dict.fromkeys(family["evidence"]):
+        prefix, suffix = common_affix_lengths(raw, evidence)
+        ranked.append((-(prefix + suffix), evidence, prefix, suffix))
+    siblings = []
+    for _, evidence, prefix, suffix in sorted(ranked)[:2]:
+        try:
+            evidence_result = runtime.execute_family(family, evidence)
+        except Exception:
+            continue
+        raw_captures = raw_result["captures"].keys()
+        evidence_captures = evidence_result["captures"].keys()
+        siblings.append({
+            "evidence": evidence,
+            "common_prefix_length": prefix,
+            "common_suffix_length": suffix,
+            "raw_change": changed_span(raw, prefix, suffix),
+            "evidence_change": changed_span(evidence, prefix, suffix),
+            "missing_captures": sorted(evidence_captures - raw_captures),
+            "additional_captures": sorted(raw_captures - evidence_captures),
+        })
+    if not siblings:
+        return None
+    return {"family_id": family_id, "revision": revision, "siblings": siblings}
+
+
 def run_observation(
     agent,
     raw: str,
@@ -210,6 +299,7 @@ def run_observation(
         trace_path = Path(os.getenv("RESEARCH_DB", "research/log_research.db")).with_suffix(".traces.jsonl")
     trajectory = TrajectoryRecorder(trace_path, trace_context)
     prompt = RESEARCH_PROMPT.format(log=raw)
+    sibling_diff = sibling_evidence_diff(raw, diagnosis)
     if diagnosis is not None:
         prompt += (
             "\n\nДетерминированная NodeDiagnosis для непокрытой RAW. Используй её для исследования "
@@ -217,7 +307,23 @@ def run_observation(
             "matched/residual. Не переписывай опубликованные узлы, которые уже совпали.\n"
             + json.dumps(diagnosis, ensure_ascii=False)
         )
-    trajectory.record("observation_start", raw=raw, prompt=prompt, diagnosis=diagnosis)
+    if sibling_diff is not None:
+        prompt += (
+            "\n\nКомпактный diff против ближайших Evidence сохранённой Family. Общие affixes не повторяются: "
+            "raw_change/evidence_change показывают только изменённые фрагменты, а missing/additional_captures — "
+            "различия в их наборах. Сравни diff с failed layer и сначала проверь minimal revision существующей "
+            "Family; одного lexical variation недостаточно для new_family. Не выполняй отдельные повторные "
+            "executions старой Evidence только ради diff: новую RAW проверь execution, а старую Evidence передай "
+            "в evaluate_candidate. Отдельный negative probe делай только для конкретной границы нового span.\n"
+            + json.dumps(sibling_diff, ensure_ascii=False)
+        )
+    trajectory.record(
+        "observation_start",
+        raw=raw,
+        prompt=prompt,
+        diagnosis=diagnosis,
+        sibling_diff=sibling_diff,
+    )
     try:
         response = run_step(
             agent,

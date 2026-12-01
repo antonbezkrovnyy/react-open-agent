@@ -245,6 +245,11 @@ def test_observation_includes_diagnosis_in_same_human_message(monkeypatch):
             }
 
     monkeypatch.setattr(agent_module, "check_response", lambda response, raw: None)
+    monkeypatch.setattr(agent_module, "sibling_evidence_diff", lambda raw, diagnosis: {
+        "family_id": "login_result",
+        "revision": 1,
+        "siblings": [{"evidence": "<34>alpha", "raw_change": " via TLS"}],
+    })
 
     actual, _ = agent_module.run_observation(
         CaptureAgent(),
@@ -258,6 +263,8 @@ def test_observation_includes_diagnosis_in_same_human_message(monkeypatch):
     assert len(captured) == 1
     assert "NodeDiagnosis" in captured[0]
     assert '"input_value": "payload"' in captured[0]
+    assert "Компактный diff" in captured[0]
+    assert '"raw_change": " via TLS"' in captured[0]
 
 
 def test_parser_runner_accepts_fenced_json_response(monkeypatch):
@@ -334,3 +341,18 @@ def test_observation_trace_records_full_tool_arguments_results_and_duplicates(mo
     assert events[0]["line"] == 13
     assert events[-1]["event"] == "research_saved"
     assert any(event["event"] == "response_accepted" for event in events)
+
+
+def test_model_uses_sdk_retries(monkeypatch):
+    captured = {}
+
+    class FakeModel:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(agent_module, "ChatDeepSeek", FakeModel)
+    monkeypatch.setattr(agent_module, "load_dotenv", lambda: None)
+
+    agent_module.make_model()
+
+    assert captured["max_retries"] == 5
