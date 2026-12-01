@@ -2,6 +2,20 @@
 
 > Активных research/coordinator/dedup processes нет. Post-hoc pairwise minimization остановлена как основное направление: она сокращает Registry, но не уменьшает уже потраченные research tokens.
 
+## Принятое решение
+
+**Основной путь разработки — sequential S0: единый React-агент, минимальные revisions и общий Grok Registry.**
+
+- Базовый Registry для следующих экспериментов: копия `research/r045-cisco-s0.db`. Сам baseline не изменять.
+- S0 принят как research baseline: 3 Families, 9 revisions, 19 Grok, 119 model calls, 5 758 747 tokens, Cisco 1763/1763.
+- Основная траектория: `dispatch → search/neighborhood → execute closest → diagnosis failed layer → minimal revision → old+new Evidence validation → save → execute saved revision → Response с saved-parser reference`.
+- Coordinator S1/P2 остаётся экспериментальным и не используется как основной режим: он примерно втрое дороже S0 и не доказал параллельное ускорение.
+- Post-hoc pairwise dedup — только recovery-инструмент, не часть production research trajectory и не решение research cost.
+- Sibling diff выключен по умолчанию. Полный Cisco run дал +20,2% tokens и +2 revisions; wrong-family guard требует отдельной проверки.
+- Merge-time pruning, execution-equivalence reuse, полные traces/tool metrics, baseline hydration, saved-parser Response, envelope reuse, MEMORY checkpoints и SDK retries приняты как поддерживаемые исправления.
+- Дальше улучшаем одну реальную траекторию за раз по полным traces. Новые coordinator runs запускаются только при конкретной гипотезе, способной приблизить их к S0 по tokens и структуре.
+- Acceptance неизменен: сначала полное покрытие минимальным числом Families/Grok без регрессий captures/residual и прежней Evidence, затем минимальные tokens и время.
+
 ## 1. Короткий итог
 
 Есть три разных результата, которые нельзя смешивать:
