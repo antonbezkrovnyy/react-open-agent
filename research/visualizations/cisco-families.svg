@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2692 536" role="img" aria-label="Family revision history — not a dependency DAG"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs><title>Family revision history — not a dependency DAG</title><g class="viewport"><path d="M 276.0 82.0 C 323.5 82.0, 323.5 82.0, 371.0 82.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 616.0 82.0 C 663.5 82.0, 663.5 206.0, 711.0 206.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 956.0 206.0 C 1003.5 206.0, 1003.5 206.0, 1051.0 206.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 1296.0 206.0 C 1343.5 206.0, 1343.5 268.0, 1391.0 268.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 1636.0 268.0 C 1683.5 268.0, 1683.5 268.0, 1731.0 268.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 1976.0 268.0 C 2023.5 268.0, 2023.5 268.0, 2071.0 268.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 2316.0 268.0 C 2363.5 268.0, 2363.5 268.0, 2411.0 268.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 276.0 206.0 C 323.5 206.0, 323.5 206.0, 371.0 206.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 276.0 330.0 C 323.5 330.0, 323.5 330.0, 371.0 330.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 616.0 330.0 C 663.5 330.0, 663.5 330.0, 711.0 330.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 956.0 330.0 C 1003.5 330.0, 1003.5 330.0, 1051.0 330.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 276.0 454.0 C 323.5 454.0, 323.5 454.0, 371.0 454.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><g class="node" data-node-id="family:cisco_asa_106023_acl_deny" style="cursor:pointer"><title>cisco_asa_106023_acl_deny
+7 revisions
+1729 lines in the no-model replay</title><rect x="36" y="36.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><text x="156.0" y="57.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">cisco_asa_106023_acl_deny</text><text x="156.0" y="110.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">7 revisions · 1729 replay lines</text></g><g class="node" data-node-id="bundle:cisco_asa_106023_acl_deny@1" style="cursor:pointer"><title>cisco_asa_106023_acl_deny@1
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, severity, msg_id, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, acl_name, hash1, hash2
+
+Evidence:
+&lt;132&gt;Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group &quot;VQE#2-Lab&quot; [0x0, 0x0]</title><rect x="376" y="36.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="496.0" y="57.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@1</text><text x="496.0" y="110.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106023_acl_deny@2" style="cursor:pointer"><title>cisco_asa_106023_acl_deny@2
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, host, severity, msg_id, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, acl_name, hash1, hash2
+
+Evidence:
+&lt;132&gt;Mar 13 2023 18:13:23 10.10.124.188 : %ASA-4-106023: Deny tcp src inside:162.124.242.221/62391 dst outside:237.54.9.164/7680 by access-group &quot;inside&quot; [0xb9ad77a1, 0x0]
+&lt;132&gt;Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group &quot;VQE#2-Lab&quot; [0x0, 0x0]</title><rect x="716" y="160.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="836.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@2</text><text x="836.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106023_acl_deny@3" style="cursor:pointer"><title>cisco_asa_106023_acl_deny@3
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, host, severity, msg_id, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, acl_name, hash1, hash2
+
+Evidence:
+&lt;164&gt;Aug 02 2022 10:30:23: %ASA-4-106023: Deny tcp src outside:244.70.247.139/40210 dst dmz-1:67.176.4.60/33351 by access-group &quot;outside_access_in&quot; [0x0, 0x0]
+&lt;132&gt;Mar 13 2023 18:13:23 10.10.124.188 : %ASA-4-106023: Deny tcp src inside:162.124.242.221/62391 dst outside:237.54.9.164/7680 by access-group &quot;inside&quot; [0xb9ad77a1, 0x0]
+&lt;132&gt;Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group &quot;VQE#2-Lab&quot; [0x0, 0x0]</title><rect x="1056" y="160.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="1176.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@3</text><text x="1176.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106023_acl_deny@4" style="cursor:pointer"><title>cisco_asa_106023_acl_deny@4
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, host, severity, msg_id, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, icmp_type, icmp_code, acl_name, hash1, hash2
+
+Evidence:
+&lt;164&gt;Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:236.160.249.1 dst outside:234.65.116.28 (type 3, code 3) by access-group &quot;dmz_access_in&quot; [0x0, 0x0]
+&lt;164&gt;Aug 02 2022 10:30:23: %ASA-4-106023: Deny tcp src outside:244.70.247.139/40210 dst dmz-1:67.176.4.60/33351 by access-group &quot;outside_access_in&quot; [0x0, 0x0]
+&lt;132&gt;Mar 13 2023 18:13:23 10.10.124.188 : %ASA-4-106023: Deny tcp src inside:162.124.242.221/62391 dst outside:237.54.9.164/7680 by access-group &quot;inside&quot; [0xb9ad77a1, 0x0]
+&lt;132&gt;Feb 12 2023 13:21:55: %ASA-4-106023: Deny tcp src VQE#2-Lab:13.253.52.235/55896 dst outside:77.53.224.176/25000 by access-group &quot;VQE#2-Lab&quot; [0x0, 0x0]</title><rect x="1396" y="222.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="1516.0" y="243.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@4</text><text x="1516.0" y="296.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106023_acl_deny@5" style="cursor:pointer"><title>cisco_asa_106023_acl_deny@5
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, host, severity, msg_id, action, protocol, protocol_id, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, icmp_type, icmp_code, acl_name, hash1, hash2
+
+Evidence:
+&lt;164&gt;Aug 26 2022 19:33:08: %ASA-4-106023: Deny protocol 47 src outside:132.219.121.176 dst dmz-1:241.117.15.217 by access-group &quot;outside_access_in&quot; [0x0, 0x0]
+&lt;164&gt;Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:236.160.249.1 dst outside:234.65.116.28 (type 3, code 3) by access-group &quot;dmz_access_in&quot; [0x0, 0x0]
+&lt;164&gt;Aug 02 2022 10:30:23: %ASA-4-106023: Deny tcp src outside:244.70.247.139/40210 dst dmz-1:67.176.4.60/33351 by access-group &quot;outside_access_in&quot; [0x0, 0x0]
+&lt;132&gt;Mar 13 2023 18:13:23 10.10.124.188 : %ASA-4-106023: Deny tcp src inside:162.124.242.221/62391 dst outside:237.54.9.164/7680 by access-group &quot;inside&quot; [0xb9ad77a1, 0x0]</title><rect x="1736" y="222.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="1856.0" y="243.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@5</text><text x="1856.0" y="296.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106023_acl_deny@6" style="cursor:pointer"><title>cisco_asa_106023_acl_deny@6
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, host, program, severity, msg_id, action, protocol, protocol_id, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, icmp_type, icmp_code, acl_name, hash1, hash2
+
+Evidence:
+&lt;172&gt;Apr 02 2023 12:35:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.31.220.11/61449 dst outside:13.220.35.77/7680 by access-group &quot;inside&quot;
+&lt;164&gt;Aug 26 2022 19:33:08: %ASA-4-106023: Deny protocol 47 src outside:132.219.121.176 dst dmz-1:241.117.15.217 by access-group &quot;outside_access_in&quot; [0x0, 0x0]
+&lt;164&gt;Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:236.160.249.1 dst outside:234.65.116.28 (type 3, code 3) by access-group &quot;dmz_access_in&quot; [0x0, 0x0]
+&lt;164&gt;Aug 02 2022 10:30:23: %ASA-4-106023: Deny tcp src outside:244.70.247.139/40210 dst dmz-1:67.176.4.60/33351 by access-group &quot;outside_access_in&quot; [0x0, 0x0]</title><rect x="2076" y="222.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="2196.0" y="243.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@6</text><text x="2196.0" y="296.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106023_acl_deny@7" style="cursor:pointer"><title>cisco_asa_106023_acl_deny@7
+Status: published
+Replay lines: 1729
+
+Record fields:
+raw, pri, month, day, year, time, host, program, severity, msg_id, action, protocol, protocol_id, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, icmp_type, icmp_code, acl_name, hash1, hash2
+
+Evidence:
+&lt;188&gt;Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:0.33.18.22 dst INSIDE:170.217.223.242 (type 11, code 0) by access-group &quot;OUTSIDE_ACL&quot; [0x0, 0x0]
+&lt;172&gt;Apr 02 2023 12:35:44 10.52.255.1 : %PIX-4-106023: Deny tcp src inside:116.31.220.11/61449 dst outside:13.220.35.77/7680 by access-group &quot;inside&quot;
+&lt;164&gt;Aug 26 2022 19:33:08: %ASA-4-106023: Deny protocol 47 src outside:132.219.121.176 dst dmz-1:241.117.15.217 by access-group &quot;outside_access_in&quot; [0x0, 0x0]
+&lt;164&gt;Aug 15 2023 14:27:31: %ASA-4-106023: Deny icmp src dmz-1:236.160.249.1 dst outside:234.65.116.28 (type 3, code 3) by access-group &quot;dmz_access_in&quot; [0x0, 0x0]</title><rect x="2416" y="222.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="2536.0" y="243.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@7</text><text x="2536.0" y="296.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">1729 replay lines · published</text></g><g class="node" data-node-id="family:cisco_asa_106100_acl_interval_hits" style="cursor:pointer"><title>cisco_asa_106100_acl_interval_hits
+1 revisions
+6 lines in the no-model replay</title><rect x="36" y="160.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><text x="156.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">cisco_asa_106100_acl_interval</text><text x="156.0" y="197.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">_hits</text><text x="156.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">1 revisions · 6 replay lines</text></g><g class="node" data-node-id="bundle:cisco_asa_106100_acl_interval_hits@1" style="cursor:pointer"><title>cisco_asa_106100_acl_interval_hits@1
+Status: published
+Replay lines: 6
+
+Record fields:
+raw, pri, month, day, year, time, host, context, severity, msg_id, acl_name, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, hit_count, interval_seconds, hash1, hash2
+
+Evidence:
+&lt;174&gt;Feb 12 2023 06:03:31: %ASA-6-106100: access-list signallb denied udp signallb/215.13.22.79(57367) -&gt; inside/199.62.156.176(3544) hit-cnt 5 300-second interval [0xcd895a67, 0x0]</title><rect x="376" y="160.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="496.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@1</text><text x="496.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">6 replay lines · published</text></g><g class="node" data-node-id="family:cisco_asa_106100_acl_verdict" style="cursor:pointer"><title>cisco_asa_106100_acl_verdict
+3 revisions
+24 lines in the no-model replay</title><rect x="36" y="284.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><text x="156.0" y="305.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">cisco_asa_106100_acl_verdict</text><text x="156.0" y="358.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">3 revisions · 24 replay lines</text></g><g class="node" data-node-id="bundle:cisco_asa_106100_acl_verdict@1" style="cursor:pointer"><title>cisco_asa_106100_acl_verdict@1
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, host, severity, msg_id, acl_name, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, hit_count, hash1, hash2
+
+Evidence:
+&lt;132&gt;Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/131.9.85.43(14015) -&gt; PUB_DMZ/191.189.210.52(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]</title><rect x="376" y="284.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="496.0" y="305.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@1</text><text x="496.0" y="358.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106100_acl_verdict@2" style="cursor:pointer"><title>cisco_asa_106100_acl_verdict@2
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, month, day, year, time, host, severity, msg_id, acl_name, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, hit_count, hash1, hash2
+
+Evidence:
+&lt;132&gt;Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/1.10.231.61(46594) -&gt; entportal-qa-vip/99.19.59.214(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]
+&lt;132&gt;Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/131.9.85.43(14015) -&gt; PUB_DMZ/191.189.210.52(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]</title><rect x="716" y="284.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="836.0" y="305.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@2</text><text x="836.0" y="358.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:cisco_asa_106100_acl_verdict@3" style="cursor:pointer"><title>cisco_asa_106100_acl_verdict@3
+Status: published
+Replay lines: 24
+
+Record fields:
+raw, pri, month, day, year, time, host, context, severity, msg_id, acl_name, action, protocol, src_iface, src_ip, src_port, dst_iface, dst_ip, dst_port, hit_count, hash1, hash2
+
+Evidence:
+&lt;133&gt;Mar 13 2023 18:13:24 J0061fw01-P/Internet : %ASA-5-106100: access-list global denied tcp outside/5.59.80.74(43637) -&gt; outside/25.3.42.116(1853) hit-cnt 1 first hit [0x373e5141, 0x00000000]
+&lt;132&gt;Feb 12 2023 13:20:42 10.10.124.188 : %ASA-4-106100: access-list acl-global denied tcp outside/1.10.231.61(46594) -&gt; entportal-qa-vip/99.19.59.214(13443) hit-cnt 1 first hit [0x7b71e4d1, 0x0]
+&lt;132&gt;Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/131.9.85.43(14015) -&gt; PUB_DMZ/191.189.210.52(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]</title><rect x="1056" y="284.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="1176.0" y="305.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@3</text><text x="1176.0" y="358.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">24 replay lines · published</text></g><g class="node" data-node-id="family:cisco_ftd_ipssi_connection_event" style="cursor:pointer"><title>cisco_ftd_ipssi_connection_event
+1 revisions
+4 lines in the no-model replay</title><rect x="36" y="408.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><text x="156.0" y="429.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">cisco_ftd_ipssi_connection_ev</text><text x="156.0" y="445.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">ent</text><text x="156.0" y="482.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">1 revisions · 4 replay lines</text></g><g class="node" data-node-id="bundle:cisco_ftd_ipssi_connection_event@1" style="cursor:pointer"><title>cisco_ftd_ipssi_connection_event@1
+Status: published
+Replay lines: 4
+
+Record fields:
+raw, pri, month, day, time, host, tag, Protocol, SrcIP, OriginalClientIP, DstIP, SrcPort, DstPort, TCPFlags, IngressInterface, IngressZone, DE, Policy, ConnectType, AccessControlRuleName, AccessControlRuleAction, AccessControlRuleReason, Prefilter Policy, InitiatorPackets, ResponderPackets, InitiatorBytes, ResponderBytes, DNSResponseType, Sinkhole, SecIntMatchingIP, IPReputationSICategory, URLCategory, URLReputation
+
+Evidence:
+&lt;45&gt;Feb 23 12:47:35 j0050fp02-1 IPSSI: Protocol: TCP, SrcIP: 139.49.191.241, OriginalClientIP: ::, DstIP: 159.134.77.244, SrcPort: 49231, DstPort: 4356, TCPFlags: 0x0, IngressInterface: s1p2, IngressZone: PDC2_Internet, DE: Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13), Policy: oscorp Access Control Policy, ConnectType: Start, AccessControlRuleName: Unknown, AccessControlRuleAction: Block, AccessControlRuleReason: IP Block, Prefilter Policy: Unknown, InitiatorPackets: 1, ResponderPackets: 0, InitiatorBytes: 60, ResponderBytes: 0, DNSResponseType: No Error, Sinkhole: Unknown, SecIntMatchingIP: Destination, IPReputationSICategory: Malware, URLCategory: Unknown, URLReputation: Risk unknown</title><rect x="376" y="408.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="496.0" y="429.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@1</text><text x="496.0" y="482.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">4 replay lines · published</text></g></g></svg>

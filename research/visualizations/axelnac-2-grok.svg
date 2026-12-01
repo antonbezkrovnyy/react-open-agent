@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 1156" role="img" aria-label="Grok dependencies — dependency → composite"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs><title>Grok dependencies — dependency → composite</title><g class="viewport"><path d="M 276.0 454.0 C 323.5 454.0, 323.5 764.0, 371.0 764.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 276.0 82.0 C 493.5 82.0, 493.5 578.0, 711.0 578.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="493.5" y="325.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">HOSTNAME</text><path d="M 276.0 206.0 C 493.5 206.0, 493.5 578.0, 711.0 578.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="493.5" y="387.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">INT</text><path d="M 276.0 826.0 C 493.5 826.0, 493.5 578.0, 711.0 578.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="493.5" y="697.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">SYSLOGPROG</text><path d="M 616.0 764.0 C 663.5 764.0, 663.5 578.0, 711.0 578.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="663.5" y="666.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">SYSLOGTIMESTAMPWHYYEAR</text><path d="M 276.0 82.0 C 323.5 82.0, 323.5 640.0, 371.0 640.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="356.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">HOSTNAME</text><path d="M 276.0 206.0 C 323.5 206.0, 323.5 640.0, 371.0 640.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="418.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">INT</text><path d="M 276.0 330.0 C 323.5 330.0, 323.5 640.0, 371.0 640.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="480.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">MAC</text><path d="M 276.0 578.0 C 323.5 578.0, 323.5 640.0, 371.0 640.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="604.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">RADIUSRESULT</text><path d="M 276.0 702.0 C 323.5 702.0, 323.5 640.0, 371.0 640.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="666.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">REASON</text><path d="M 276.0 950.0 C 323.5 950.0, 323.5 640.0, 371.0 640.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="790.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">TRANSPORT</text><path d="M 276.0 1074.0 C 323.5 1074.0, 323.5 640.0, 371.0 640.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="852.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">USERNAME</text><path d="M 276.0 82.0 C 323.5 82.0, 323.5 516.0, 371.0 516.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="294.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">HOSTNAME</text><path d="M 276.0 206.0 C 323.5 206.0, 323.5 516.0, 371.0 516.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="356.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">INT</text><path d="M 276.0 330.0 C 323.5 330.0, 323.5 516.0, 371.0 516.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="418.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">MAC</text><path d="M 276.0 578.0 C 323.5 578.0, 323.5 516.0, 371.0 516.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="542.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">RADIUSRESULT</text><path d="M 276.0 702.0 C 323.5 702.0, 323.5 516.0, 371.0 516.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="604.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">REASON</text><path d="M 276.0 1074.0 C 323.5 1074.0, 323.5 516.0, 371.0 516.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="790.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">USERNAME</text><path d="M 276.0 82.0 C 323.5 82.0, 323.5 392.0, 371.0 392.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="232.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">HOSTNAME</text><path d="M 276.0 206.0 C 323.5 206.0, 323.5 392.0, 371.0 392.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="294.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">INT</text><path d="M 276.0 330.0 C 323.5 330.0, 323.5 392.0, 371.0 392.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="356.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">MAC</text><path d="M 276.0 578.0 C 323.5 578.0, 323.5 392.0, 371.0 392.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="480.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">RADIUSRESULT</text><path d="M 276.0 1074.0 C 323.5 1074.0, 323.5 392.0, 371.0 392.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="728.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">USERNAME</text><g class="node" data-node-id="57ca2120d6b84b9f9751e9461b4f02255a1d77bbabbc0cd2b2ef496b73f42762" style="cursor:pointer"><title>MONTH
+revision: 1
+ID: 57ca2120d6b84b9f9751e9461b4f02255a1d77bbabbc0cd2b2ef496b73f42762
+
+Definition:
+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)
+
+Description:
+Трёхбуквенное имя месяца в локальном syslog-таймстампе; регистр строго Capitalized.
+
+Positive examples:
+Oct
+
+Negative examples:
+Octo</title><rect x="36" y="408.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="156.0" y="429.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">MONTH</text><text x="156.0" y="482.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">atomic · 57ca2120</text></g><g class="node" data-node-id="a1af42b3583a61d20a8e295f3c53affc8a3e157818b9cb97bb0ec43ff35c0eea" style="cursor:pointer"><title>INT
+revision: 1
+ID: a1af42b3583a61d20a8e295f3c53affc8a3e157818b9cb97bb0ec43ff35c0eea
+
+Definition:
+[0-9]+
+
+Description:
+Неотрицательное целое без знака: PRI, pid, порт клиента, идентификатор запроса.
+
+Positive examples:
+456
+
+Negative examples:
+4a</title><rect x="36" y="160.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#d97706" stroke-width="2.6"/><text x="156.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">INT</text><text x="156.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">shared · a1af42b3</text></g><g class="node" data-node-id="09bad3c55221ff046b5c6cd7b15de92a91412557e2b901ad60dabc47f33d70bd" style="cursor:pointer"><title>HOSTNAME
+revision: 1
+ID: 09bad3c55221ff046b5c6cd7b15de92a91412557e2b901ad60dabc47f33d70bd
+
+Definition:
+[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)*
+
+Description:
+Имя узла в заголовке и имя RADIUS-клиента в теле; метки через дефис и точку.
+
+Positive examples:
+nas01
+
+Negative examples:
+nas 01</title><rect x="36" y="36.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#d97706" stroke-width="2.6"/><text x="156.0" y="57.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">HOSTNAME</text><text x="156.0" y="110.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">shared · 09bad3c5</text></g><g class="node" data-node-id="4e24e696ab7ff30885760fde2fbebe96dced9f3a6ac1b9cf99105f0fc8e305be" style="cursor:pointer"><title>SYSLOGPROG
+revision: 1
+ID: 4e24e696ab7ff30885760fde2fbebe96dced9f3a6ac1b9cf99105f0fc8e305be
+
+Definition:
+[A-Za-z0-9_./\-]+
+
+Description:
+Тег программы без PID и без терминального двоеточия.
+
+Positive examples:
+auth
+
+Negative examples:
+auth[123]</title><rect x="36" y="780.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="156.0" y="801.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">SYSLOGPROG</text><text x="156.0" y="854.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">atomic · 4e24e696</text></g><g class="node" data-node-id="ac019c734047e44aa100f1bc986d136cfbaa095adad7193676ea2aa22f05b6c1" style="cursor:pointer"><title>SYSLOGTIMESTAMPWHYYEAR
+revision: 1
+ID: ac019c734047e44aa100f1bc986d136cfbaa095adad7193676ea2aa22f05b6c1
+
+Definition:
+%{MONTH} {1,2}[0-9]{1,2} [0-9]{4} (?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]
+
+Description:
+RFC3164-подобный таймстамп с явным годом и без часового пояса.
+
+Positive examples:
+Oct 27 2024 12:00:00
+
+Negative examples:
+Oct 27 12:00:00</title><rect x="376" y="718.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/><text x="496.0" y="739.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">SYSLOGTIMESTAMPWHYYEAR</text><text x="496.0" y="792.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">composite · ac019c73</text></g><g class="node" data-node-id="47c99726206e84b08c9713cbdcad9cd1d96515fc7c455bbebef289d0b05e0961" style="cursor:pointer"><title>SYSLOGHEADERWITHYEAR
+revision: 1
+ID: 47c99726206e84b08c9713cbdcad9cd1d96515fc7c455bbebef289d0b05e0961
+
+Definition:
+&lt;%{INT:pri}&gt;%{SYSLOGTIMESTAMPWHYYEAR:timestamp} %{HOSTNAME:hostname} %{SYSLOGPROG:program}(?:\[%{INT:pid}\])?:
+
+Description:
+Полный syslog-заголовок с PRI, таймстампом с годом, узлом и тегом программы с необязательным PID.
+
+Positive examples:
+&lt;34&gt;Oct 27 2024 12:00:00 nas01 auth[123]:
+
+Negative examples:
+&lt;34&gt;Oct 27 12:00:00 nas01 auth[123]:</title><rect x="716" y="532.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/><text x="836.0" y="553.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">SYSLOGHEADERWITHYEAR</text><text x="836.0" y="606.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">composite · 47c99726</text></g><g class="node" data-node-id="35dc8016a2e271d196e1b0c1a2315b21427d5e61298aac868b32d144b2802cc2" style="cursor:pointer"><title>MAC
+revision: 1
+ID: 35dc8016a2e271d196e1b0c1a2315b21427d5e61298aac868b32d144b2802cc2
+
+Definition:
+[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}
+
+Description:
+MAC вызывающей стороны в двоеточийной нотации после ключевого слова cli.
+
+Positive examples:
+aa:bb:cc:dd:ee:ff
+
+Negative examples:
+aa-bb-cc-dd-ee-ff</title><rect x="36" y="284.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#d97706" stroke-width="2.6"/><text x="156.0" y="305.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">MAC</text><text x="156.0" y="358.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">shared · 35dc8016</text></g><g class="node" data-node-id="5245985ce9c4ee9f4c3ceb7619891c28030c7d9f2aa877692380266d615abf08" style="cursor:pointer"><title>RADIUSRESULT
+revision: 1
+ID: 5245985ce9c4ee9f4c3ceb7619891c28030c7d9f2aa877692380266d615abf08
+
+Definition:
+(?:Login OK|Login incorrect)
+
+Description:
+Вердикт аутентификации: успех или отказ; причина отказа передаётся отдельным атомом REASON.
+
+Positive examples:
+Login incorrect
+
+Negative examples:
+Login</title><rect x="36" y="532.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#d97706" stroke-width="2.6"/><text x="156.0" y="553.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">RADIUSRESULT</text><text x="156.0" y="606.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">shared · 5245985c</text></g><g class="node" data-node-id="c8941f323f2ca1e48cb71c29b7a008af79e1c1084130379f9e0b1c4bea652eab" style="cursor:pointer"><title>USERNAME
+revision: 1
+ID: c8941f323f2ca1e48cb71c29b7a008af79e1c1084130379f9e0b1c4bea652eab
+
+Definition:
+[^\[\]]+
+
+Description:
+Имя пользователя между квадратными скобками; сами скобки служат границей.
+
+Positive examples:
+alice
+
+Negative examples:
+[alice]</title><rect x="36" y="1028.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#d97706" stroke-width="2.6"/><text x="156.0" y="1049.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">USERNAME</text><text x="156.0" y="1102.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">shared · c8941f32</text></g><g class="node" data-node-id="f26b2a20bb9a37ca331747120aa30a30a450293a1eb270d3e58bb33f31972b9f" style="cursor:pointer"><title>REASON
+revision: 1
+ID: f26b2a20bb9a37ca331747120aa30a30a450293a1eb270d3e58bb33f31972b9f
+
+Definition:
+[^()]+
+
+Description:
+Причина вердикта в круглых скобках между вердиктом и двоеточием: допускает пробелы внутри, не допускает вложенных круглых скобок; скобки в capture не входят.
+
+Positive examples:
+bad password
+
+Negative examples:
+bad(password)</title><rect x="36" y="656.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#d97706" stroke-width="2.6"/><text x="156.0" y="677.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">REASON</text><text x="156.0" y="730.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">shared · f26b2a20</text></g><g class="node" data-node-id="fe67e60fa9e8298a2fe2100215dda62989f0f9bb63defba3ba88ba6b2779b461" style="cursor:pointer"><title>TRANSPORT
+revision: 1
+ID: fe67e60fa9e8298a2fe2100215dda62989f0f9bb63defba3ba88ba6b2779b461
+
+Definition:
+[A-Za-z0-9][A-Za-z0-9_.\-]*(?: [A-Za-z0-9][A-Za-z0-9_.\-]*)*
+
+Description:
+Описатель транспорта после &#x27;via&#x27; внутри описания клиента, например &#x27;TLS tunnel&#x27;: один или несколько токенов через пробел, без круглых скобок.
+
+Positive examples:
+TLS tunnel
+TLS
+
+Negative examples:
+TLS tunnel)
+TLS(tunnel)</title><rect x="36" y="904.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="156.0" y="925.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">TRANSPORT</text><text x="156.0" y="978.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">atomic · fe67e60f</text></g><g class="node" data-node-id="86bbeae8d93cff067e514707209528c187755f3835c04ad69fec967ac7b2e027" style="cursor:pointer"><title>PAYLOADLOGINV3
+revision: 1
+ID: 86bbeae8d93cff067e514707209528c187755f3835c04ad69fec967ac7b2e027
+
+Definition:
+\(%{INT}\) +%{RADIUSRESULT}(?: \(%{REASON}\))?: \[%{USERNAME}\] \(from client %{HOSTNAME} port %{INT}(?: cli %{MAC})?(?: via %{TRANSPORT})?\)
+
+Description:
+Полное тело NAS/RADIUS-лога входа с выравнивающими пробелами между идентификатором запроса и вердиктом и с необязательным описателем транспорта &#x27;via TRANSPORT&#x27; после необязательного &#x27;cli MAC&#x27;; даёт единственный capture payload на слое конверта.
+
+Positive examples:
+(458)   Login OK: [alice] (from client nas01 port 3 cli aa:bb:cc:dd:ee:ff via TLS tunnel)
+(456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)
+(457) Login incorrect (bad password): [alice] (from client nas01 port 2)
+
+Negative examples:
+(458) Login OK: [alice] (from client nas01 port 3 via TLS tunnel) extra
+(458) Login OK: [alice] (from client nas01 port 3 cli aa-bb-cc-dd-ee-ff via TLS tunnel)</title><rect x="376" y="594.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/><text x="496.0" y="615.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">PAYLOADLOGINV3</text><text x="496.0" y="668.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">composite · 86bbeae8</text></g><g class="node" data-node-id="64909878af6041ee7cd4df442180a068fa7db14078e00baf666c88aff903cad7" style="cursor:pointer"><title>PAYLOADLOGINV2
+revision: 1
+ID: 64909878af6041ee7cd4df442180a068fa7db14078e00baf666c88aff903cad7
+
+Definition:
+\(%{INT}\) %{RADIUSRESULT}(?: \(%{REASON}\))?: \[%{USERNAME}\] \(from client %{HOSTNAME} port %{INT}(?: cli %{MAC})?\)
+
+Description:
+Полное тело NAS/RADIUS-лога входа для получения payload одним capture: идентификатор запроса, вердикт, необязательная причина в круглых скобках, пользователь в квадратных скобках, описание клиента с необязательным хвостом &#x27;cli MAC&#x27;.
+
+Positive examples:
+(457) Login incorrect (bad password): [alice] (from client nas01 port 2)
+(456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)
+
+Negative examples:
+(456) Login OK: [alice]
+(456) Login OK: [alice] (from client nas01 port 1 cli aa-bb-cc-dd-ee-ff)</title><rect x="376" y="470.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/><text x="496.0" y="491.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">PAYLOADLOGINV2</text><text x="496.0" y="544.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">composite · 64909878</text></g><g class="node" data-node-id="df2a0185068d20ab09301f61ef001cf9b90f918976512402bb9b17242bae3a79" style="cursor:pointer"><title>PAYLOADLOGIN
+revision: 1
+ID: df2a0185068d20ab09301f61ef001cf9b90f918976512402bb9b17242bae3a79
+
+Definition:
+\(%{INT}\) %{RADIUSRESULT}: \[%{USERNAME}\] \(from client %{HOSTNAME} port %{INT} cli %{MAC}\)
+
+Description:
+Безымянная форма тела для получения payload одним capture без внутреннего разбиения.
+
+Positive examples:
+(456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)
+
+Negative examples:
+(456) Login OK: [alice]</title><rect x="376" y="346.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/><text x="496.0" y="367.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">PAYLOADLOGIN</text><text x="496.0" y="420.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">composite · df2a0185</text></g></g></svg>

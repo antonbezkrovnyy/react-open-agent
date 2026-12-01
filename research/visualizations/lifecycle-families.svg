@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 500" role="img" aria-label="Family revision history — not a dependency DAG"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs><title>Family revision history — not a dependency DAG</title><g class="viewport"><path d="M 276.0 82.0 C 323.5 82.0, 323.5 82.0, 371.0 82.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 276.0 206.0 C 323.5 206.0, 323.5 206.0, 371.0 206.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><path d="M 616.0 206.0 C 663.5 206.0, 663.5 144.0, 711.0 144.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><g class="node" data-node-id="family:bare_key_value_pair_message" style="cursor:pointer"><title>bare_key_value_pair_message
+1 revisions
+3 lines in the no-model replay</title><rect x="36" y="36.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><text x="156.0" y="57.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">bare_key_value_pair_message</text><text x="156.0" y="110.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">1 revisions · 3 replay lines</text></g><g class="node" data-node-id="bundle:bare_key_value_pair_message@1" style="cursor:pointer"><title>bare_key_value_pair_message@1
+Status: published
+Replay lines: 3
+
+Record fields:
+raw, field_key, field_value
+
+Evidence:
+A:alpha</title><rect x="376" y="36.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="496.0" y="57.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@1</text><text x="496.0" y="110.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">3 replay lines · published</text></g><g class="node" data-node-id="family:syslog_pri_framed_message" style="cursor:pointer"><title>syslog_pri_framed_message
+2 revisions
+3 lines in the no-model replay</title><rect x="36" y="160.0" width="240" height="92" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><text x="156.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">syslog_pri_framed_message</text><text x="156.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">2 revisions · 3 replay lines</text></g><g class="node" data-node-id="bundle:syslog_pri_framed_message@1" style="cursor:pointer"><title>syslog_pri_framed_message@1
+Status: published
+Replay lines: 0
+
+Record fields:
+raw, pri, msg
+
+Evidence:
+&lt;34&gt;alpha</title><rect x="376" y="160.0" width="240" height="92" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/><text x="496.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@1</text><text x="496.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">0 replay lines · published</text></g><g class="node" data-node-id="bundle:syslog_pri_framed_message@2" style="cursor:pointer"><title>syslog_pri_framed_message@2
+Status: published
+Replay lines: 3
+
+Record fields:
+raw, pri, subject, transport, message
+
+Evidence:
+&lt;34&gt;alpha via TLS tunnel
+&lt;34&gt;alpha
+&lt;191&gt;kernel ready
+&lt;0&gt; alpha</title><rect x="716" y="98.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="836.0" y="119.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">@2</text><text x="836.0" y="172.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">3 replay lines · published</text></g></g></svg>

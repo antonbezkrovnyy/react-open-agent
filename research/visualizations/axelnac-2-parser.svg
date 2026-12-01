@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 500" role="img" aria-label="Parser composition — envelope → payload → message"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs><title>Parser composition — envelope → payload → message</title><g class="viewport"><path d="M 276.0 206.0 C 323.5 206.0, 323.5 206.0, 371.0 206.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="323.5" y="201.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">payload</text><path d="M 616.0 206.0 C 663.5 206.0, 663.5 330.0, 711.0 330.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="663.5" y="263.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">$input</text><path d="M 616.0 206.0 C 663.5 206.0, 663.5 82.0, 711.0 82.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="663.5" y="139.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">$input</text><path d="M 616.0 206.0 C 663.5 206.0, 663.5 206.0, 711.0 206.0" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrow)"/><text x="663.5" y="201.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#64748b" stroke="#ffffff" stroke-width="4" paint-order="stroke">$input</text><g class="node" data-node-id="ca6b014d76118202cdbfdd7fff582dc54d5e83171862418f07efc1ea576f5ce4" style="cursor:pointer"><title>envelope:envelope
+Role: envelope
+Family revision: 3
+ID: ca6b014d76118202cdbfdd7fff582dc54d5e83171862418f07efc1ea576f5ce4
+
+Pattern:
+%{SYSLOGHEADERWITHYEAR} %{PAYLOADLOGINV3:payload}
+
+Bundles:
+nas_radius_login_result_syslog@1
+nas_radius_login_result_syslog@2
+nas_radius_login_result_syslog@3
+
+Evidence:
+&lt;34&gt;Oct 27 2024 12:00:02 nas01 auth[123]: (458)   Login OK: [alice] (from client nas01 port 3 cli aa:bb:cc:dd:ee:ff via TLS tunnel)
+&lt;34&gt;Oct 27 2024 12:00:01 nas01 auth[123]: (457) Login incorrect (bad password): [alice] (from client nas01 port 2)
+&lt;34&gt;Oct 27 2024 12:00:00 nas01 auth[123]: (456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)</title><rect x="36" y="160.0" width="240" height="92" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.6"/><text x="156.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">envelope:envelope</text><text x="156.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">envelope · 3 bundles · ca6b014d</text></g><g class="node" data-node-id="ff5c510b9001523f2b2d874ff28f95ea4e4c3421347f74b2899f394dc52fee29" style="cursor:pointer"><title>nas_radius_login_result_syslog/radius_login
+Role: message
+Family revision: 3
+ID: ff5c510b9001523f2b2d874ff28f95ea4e4c3421347f74b2899f394dc52fee29
+
+Pattern:
+\(%{INT:request_id}\) +%{RADIUSRESULT:action}(?: \(%{REASON:reason}\))?: \[%{USERNAME:username}\] \(from client %{HOSTNAME:client_host} port %{INT:client_port}(?: cli %{MAC:client_mac})?(?: via %{TRANSPORT:transport})?\)
+
+Bundles:
+nas_radius_login_result_syslog@3
+
+Evidence:
+(458)   Login OK: [alice] (from client nas01 port 3 cli aa:bb:cc:dd:ee:ff via TLS tunnel)
+(457) Login incorrect (bad password): [alice] (from client nas01 port 2)
+(456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)</title><rect x="716" y="284.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="836.0" y="305.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">nas_radius_login_result_syslo</text><text x="836.0" y="321.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">g/radius_login</text><text x="836.0" y="358.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">message · 1 bundle · ff5c510b</text></g><g class="node" data-node-id="c0c48e3416e04497d4d2f510dabd7b0ee9220a896c4f7b6cabd3ea4d717a8c87" style="cursor:pointer"><title>nas_radius_login_result_syslog
+Role: payload
+Family revision: 3
+ID: c0c48e3416e04497d4d2f510dabd7b0ee9220a896c4f7b6cabd3ea4d717a8c87
+
+Pattern:
+&lt;identity / compatibility&gt;
+
+Bundles:
+nas_radius_login_result_syslog@1
+nas_radius_login_result_syslog@2
+nas_radius_login_result_syslog@3
+
+Evidence:
+(458)   Login OK: [alice] (from client nas01 port 3 cli aa:bb:cc:dd:ee:ff via TLS tunnel)
+(457) Login incorrect (bad password): [alice] (from client nas01 port 2)
+(456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)</title><rect x="376" y="160.0" width="240" height="92" rx="12" fill="#ffedd5" stroke="#ea580c" stroke-width="2.6"/><text x="496.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">nas_radius_login_result_syslo</text><text x="496.0" y="197.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">g</text><text x="496.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">payload · 3 bundles · c0c48e34</text></g><g class="node" data-node-id="42271cce66f439fad47342e9c8e7bed80fa6e9e04b6f94e3933d2fb47f296603" style="cursor:pointer"><title>nas_radius_login_result_syslog/radius_login
+Role: message
+Family revision: 2
+ID: 42271cce66f439fad47342e9c8e7bed80fa6e9e04b6f94e3933d2fb47f296603
+
+Pattern:
+\(%{INT:request_id}\) %{RADIUSRESULT:action}(?: \(%{REASON:reason}\))?: \[%{USERNAME:username}\] \(from client %{HOSTNAME:client_host} port %{INT:client_port}(?: cli %{MAC:client_mac})?\)
+
+Bundles:
+nas_radius_login_result_syslog@2
+
+Evidence:
+(457) Login incorrect (bad password): [alice] (from client nas01 port 2)
+(456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)</title><rect x="716" y="36.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="836.0" y="57.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">nas_radius_login_result_syslo</text><text x="836.0" y="73.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">g/radius_login</text><text x="836.0" y="110.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">message · 1 bundle · 42271cce</text></g><g class="node" data-node-id="ef0b3848843614e6c59d7696ed0d04bf10451b7bb2a3cbd749fcfc6d8be05c44" style="cursor:pointer"><title>nas_radius_login_result_syslog/radius_login
+Role: message
+Family revision: 1
+ID: ef0b3848843614e6c59d7696ed0d04bf10451b7bb2a3cbd749fcfc6d8be05c44
+
+Pattern:
+\(%{INT:request_id}\) %{RADIUSRESULT:action}: \[%{USERNAME:username}\] \(from client %{HOSTNAME:client_host} port %{INT:client_port} cli %{MAC:client_mac}\)
+
+Bundles:
+nas_radius_login_result_syslog@1
+
+Evidence:
+(456) Login OK: [alice] (from client nas01 port 1 cli aa:bb:cc:dd:ee:ff)</title><rect x="716" y="160.0" width="240" height="92" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/><text x="836.0" y="181.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">nas_radius_login_result_syslo</text><text x="836.0" y="197.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#172033">g/radius_login</text><text x="836.0" y="234.0" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#526075">message · 1 bundle · ef0b3848</text></g></g></svg>
