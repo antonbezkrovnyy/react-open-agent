@@ -1,0 +1,89 @@
+import json
+
+from langchain_core.messages import AIMessage
+
+from examples.cisco_registry import publish_cisco
+from registry_schemas import ParserResponse
+
+
+def test_agent_has_exact_six_operations(postgres_registry):
+    from registry_tools import REGISTRY_TOOLS
+    assert [item.name for item in REGISTRY_TOOLS] == [
+        "inspect", "execute", "save_draft", "validate_draft", "publish_draft", "feedback",
+    ]
+
+
+def test_tools_execute_by_stable_names(postgres_registry):
+    import registry_tools
+    publish_cisco()
+    snapshot = postgres_registry.load_active()
+    raw = snapshot.parsers[0].evidence[0].raw
+    expected = snapshot.parsers[0].parser_id
+    inspection = registry_tools.inspect.invoke({"raw": raw})
+    assert inspection["status"] == "covered"
+    assert inspection["parser_id"] == expected
+    execution = registry_tools.execute.invoke({"raw": raw, "parser_id": expected})
+    assert execution["ok"] is True
+    assert registry_tools.execute.invoke({"raw": "10.0.0.1", "grok_name": "IP_TOKEN"})["ok"] is True
+    assert registry_tools.execute.invoke({"raw": "not-ip", "grok_name": "IP_TOKEN"})["ok"] is False
+    assert registry_tools.execute.invoke({"raw": "999.1.1.1", "grok_name": "IP_TOKEN"})["ok"] is False
+
+
+def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registry):
+    from validation import check_response
+    publish_cisco()
+    snapshot = postgres_registry.load_active()
+    raw = snapshot.parsers[0].evidence[0].raw
+    response = ParserResponse(decision="reuse", parser_id=snapshot.parsers[0].parser_id, log_description="Observed test log", reason="matched")
+    assert check_response(response, raw) is None
+    missing = ParserResponse(decision="reuse", parser_id="missing.parser", log_description="Observed test log", reason="missing")
+    assert check_response(missing, raw)["error"] == "parser_not_found"
+    unknown = ParserResponse(decision="unknown", log_description="Observed test log", reason="not enough Evidence")
+    assert check_response(unknown, raw)["error"] == "missing_unknown_feedback"
+    saved = postgres_registry.report_feedback("insufficient_evidence", "unknown format", [raw], blocking=True)
+    assert check_response(unknown, raw) is None
+    postgres_registry.resolve_feedback(saved["id"], "documented")
+
+
+def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monkeypatch):
+    import agent
+    publish_cisco()
+    snapshot = postgres_registry.load_active()
+    raw = snapshot.parsers[0].evidence[0].raw
+    expected = ParserResponse(decision="reuse", parser_id=snapshot.parsers[0].parser_id, log_description="Observed test log", reason="matched")
+    message = AIMessage(
+        content=expected.model_dump_json(),
+        usage_metadata={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+    )
+
+    class FakeAgent:
+        def stream(self, *args, **kwargs):
+            yield {"type": "updates", "data": {"model": {"messages": [message]}}}
+            yield {"type": "values", "data": {"messages": [message]}}
+
+    monkeypatch.setenv("PARSER_TRACE_PATH", str(tmp_path / "trace.jsonl"))
+    metrics = agent.make_model_metrics()
+    actual, research_id = agent.run_observation(
+        FakeAgent(), raw, show_response=False, show_tools=False, model_metrics=metrics,
+    )
+    assert actual == expected
+    assert research_id == 1
+    assert metrics["total_tokens"] == 15
+    assert postgres_registry.research_count() == 1
+    events = [json.loads(line) for line in (tmp_path / "trace.jsonl").read_text().splitlines()]
+    assert events[-1]["event"] == "research_saved"
+
+
+def test_model_uses_bounded_sdk_retries(monkeypatch):
+    import agent
+    captured = {}
+
+    class FakeModel:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(agent, "ChatDeepSeek", FakeModel)
+    monkeypatch.setattr(agent, "load_dotenv", lambda: None)
+    agent.make_model()
+    assert captured["max_retries"] == 5
+    assert captured["temperature"] == 0

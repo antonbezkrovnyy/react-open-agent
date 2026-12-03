@@ -1,105 +1,91 @@
-# React Open Agent
+# Parser Registry 1.0.0
 
-Единый ReAct-агент для исследования сырых логов, построения Grok-парсеров и развития Parser Registry. Активный контур включает только исследование RAW, Grok и универсальные structured pipelines, captures, evidence и версии parser Families.
+Агент собирает parsers из общих Grok-кирпичиков, безопасно расширяет их через draft и исполняет опубликованный Registry без модели.
 
-Это исследовательский проект. Покрытие корпуса и успешное сохранение parser candidate не означают production-готовность или эталонную точность всех captures.
+**Runtime:** Python 3.14, PostgreSQL, SQLAlchemy ORM, psycopg, LangChain ReAct.
 
-## Активный контур
+## Главная идея
 
 ```text
-RAW
-→ latest + historical parser dispatch
-→ единый ReAct-исследователь для непокрытой записи
-→ Grok или structured pipeline
-→ captures + validation
-→ Parser Registry
-→ повторный разбор без модели
+Атомы → составные конструкции → parser-группы → один Registry Release
 ```
 
-Дополнительно реализован opt-in иерархический dispatch (`--dispatch dag`): `envelope → payload owner → message` с pinned GrokRevisions, immutable bundles и compatibility adapter для flat Registry. Semantic search возвращает не только совпадение, но и structural neighborhood — parents, descendants, siblings, variants и связанные bundles. `NodeDiagnosis` и `diagnose_grok` показывают failed node, parent context, matched prefix/residual и подтверждённые GrokRevision failures. Подробности и эксперименты: [R041](research/041-hierarchical-parser-dag-research.md).
+Нет публичных `GrokRevision r2`, `ParserRevision r5` или `Family@53`. Стабильные имена относятся к кирпичикам. Версия `1, 2, 3…` принадлежит только опубликованному Registry целиком.
 
-Исследование выполняет **один связный ReAct-цикл**: модель получает наблюдение, использует инструменты, проверяет гипотезы и исправляет собственный результат в том же диалоге. Его не следует разделять на независимые LLM-этапы interpretation, research, construction и repair.
+Для текущего Cisco:
 
-Дополнительные production-гарантии развиваются **снаружи исследовательского цикла**. Уже реализованы save-time validation Grok examples, обязательная проверка evidence/baseline перед сохранением Family, двусторонние cross-family negative checks, проверка единственности dispatch, независимый аудит всего Grok Registry и запрет acceptance с open blocking feedback.
+- **3 смысловые группы:** `cisco.106023`, `cisco.106100`, `ipssi`;
+- **11 semantic executable variants**, сгруппированных по message ID, grammar и app/host;
+- **один active release** в PostgreSQL.
 
-Следующие механизмы из [R038](research/038-separated-agent-retrospective.md) остаются в плане: extraction-quality для broad captures, capture provenance, content-addressed revisions и independent review. Они не считаются уже реализованными.
+Фактический agent-created Cisco Registry: **release 14**, 18 atoms / 9 composites / 8 ParserDefinitions / 2 runtime Families и **11 semantic leaves**. Исследование и recovery стоили 217 calls / 3 342 273 tokens; replay 1763/1763 — 0 calls / 0 tokens за 26,141 s. Regression hostless была обнаружена и исправлена агентом, поэтому это не uninterrupted cold baseline. Release 14 добавляет строгий PRI/IPv4, полные FieldSpec и expected captures без нового model research.
 
-## Что заархивировано
+- Derived Semantic Search по описаниям Families, fields, атомов и composites; embeddings обновляются при публикации, provider failure переходит в lexical fallback. Score не является acceptance.
 
-Полный стек сохранён в ветке **`archive/full-stack`**. В `main` больше не развиваются:
+## Документация
 
-- WebUI и его запускатели;
-- MP SIEM-specific parsing, normalization, mapping и taxonomy;
-- `mp_text`, MP export, profiles и native-валидация;
-- Rust data plane и Family Bundle export;
-- связанные fixtures, output-артефакты и тесты.
+- [Простое руководство](docs/dag-v1-guide.md) — запуск, дерево и разбор кирпичиков.
+- [Что и когда меняется](docs/dag-v1-changes.md) — safe extension, новые ветки и Evidence.
+- [Нормативная спецификация](docs/dag-v1-spec.md) — contracts, persistence, gates и шесть tools.
+- [Literal, Atom, Composite](docs/parser-bricks-spec.md) — целевой контракт кирпичиков, tree diagnosis и publication gates; ещё не описание реализованного runtime.
+- [Interpretation и Registry DAG](docs/parser-research-and-registry-dag.md) — исследование RAW, semantic context и минимальная траектория изменения знаний.
+- [Implementation contract](docs/parser-implementation-contract.md) — минимальный runtime, tree executor, agent stop rules, security и vertical-slice acceptance.
+- [План стабилизации и проверки](docs/dag-v1-simplification-plan.md).
+- [История исследований](research/README.md) — не текущий API.
 
-Универсальные `pipeline.py`, CEF/KV/CSV codecs и `probe_format` **не заархивированы**: они нужны ReAct-агенту для вложенного structured parsing. Отчёты в `research/` сохранены, включая исследования архивированных контуров.
+## Запуск на Windows
 
-## Состав проекта
+```powershell
+docker compose up -d postgres
+Copy-Item .env.example .env
+uv sync
+docker exec dag-v1-postgres psql -U parser -d parser -c "CREATE DATABASE parser_agent"
+$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_agent"
+uv run python corpus.py data/artifact_cisco_firewall.log --run-name agent-cisco-cold
+uv run python registry_visualize.py --name agent-cisco-cold
+```
+
+Cold corpus запускает agent на пустой Registry: он сам создаёт кирпичики и parsers на незнакомых строках. Для этого нужны `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL` и `PARSER_AI_MODEL`. Готовый replay затем должен покрыть **1763/1763** уже с `model_calls=0` и `total_tokens=0`.
+
+`examples/cisco_registry.py` — только deterministic regression fixture для tests, а не результат исследования агента.
+
+Открыть результат: [интерактивное дерево](research/agent-cisco-cold-v2.html) и [SVG](research/visualizations/agent-cisco-cold-v2-tree.svg). HTML можно открыть двойным кликом без веб-сервера.
+
+Для model research на новых строках задайте `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL`, `PARSER_AI_MODEL`, затем:
+
+```powershell
+uv run python agent.py "<RAW-строка>"
+```
+
+## Проверка
+
+Тесты работают только с изолированной базой `parser_test`:
+
+```powershell
+docker exec dag-v1-postgres psql -U parser -d parser -c "CREATE DATABASE parser_test"
+$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+uv run pytest -q
+```
+
+Создание test DB выполняется один раз. Не направляйте тесты на рабочие данные.
+
+## Структура
 
 | Путь | Назначение |
 |---|---|
-| `agent.py` | Единый ReAct-агент для одиночных и пакетных исследований |
-| `grok.py`, `pipeline.py`, `runtime.py` | Исполнение Grok и structured pipeline |
-| `dag_*.py` | Versioned Grok DAG, composition runner, compatibility adapter и structural neighborhood |
-| `storage.py`, `semantic.py` | Parser/Grok Registry и семантический поиск |
-| `validation.py`, `tools.py`, `prompts.py` | Research tools, независимое исполнение и проверки Response |
-| `corpus.py`, `batch_corpus.py`, `log_batching*.py` | Построчное и пакетное покрытие RAW corpus |
-| `feedback.py` | Журнал ограничений и проблем исследования |
-| `fixtures/` | Реальные входные примеры и synthetic DAG lifecycle fixtures |
-| `data/` | Входные corpus-файлы, включая Cisco |
-| `research/` | Индекс и материалы исследований R001–R042 |
-| `tests/` | Pytest-набор parser core, batching и feedback |
+| `registry_schemas.py` | Literal, Atom, Composite, Layer/SourceRef, ResearchReport, ParserDefinition, RegistrySnapshot, Response |
+| `registry_runtime.py` | Dependency resolution, execution, dispatch и все Evidence gates |
+| `registry_storage.py` | PostgreSQL drafts, immutable releases и `active_release` |
+| `registry_tools.py`, `registry_prompts.py`, `agent.py` | Единый ReAct и шесть operations |
+| `corpus.py`, `validation.py` | Corpus replay и проверка Response |
+| `examples/cisco_registry.py` | Model-free Cisco builder |
+| `registry_visualize.py`, `registry_visualize.html` | Дерево и offline HTML |
+| `grok.py`, `pipeline.py` | Legacy regex execution и CEF/CSV/KV codecs |
+| `tree_grok.py` | Composite tree DSL, bounded executor и mismatch diagnosis |
+| `tests/` | PostgreSQL integration и full-corpus regression |
 
-## Связь с другими репозиториями
+## Границы
 
-| Репозиторий | Ветки и содержимое | Роль для этого проекта |
-|---|---|---|
-| [**react-open-agent**](https://github.com/antonbezkrovnyy/react-open-agent) | `main` — текущая разработка; `baseline` — исходная контрольная точка; `archive/full-stack` — полный стек до сокращения контура | **Основной репозиторий единого ReAct-агента** |
-| [**telemetry-parser-agent**](https://github.com/antonbezkrovnyy/telemetry-parser-agent) | `master` — разделённый parser-агент с Temporal, typed contracts и независимыми проверками | Источник production-гарантий для переноса снаружи ReAct-цикла; источник текущей лицензии |
-| [**agent**](https://github.com/antonbezkrovnyy/agent) | `baseline` — исходный parser/MP SIEM-проект; `main` — отдельный LogiCore Investigator | `baseline` — исторический источник этого репозитория. `main` к parser-агенту не относится |
-| [**log-research-agent**](https://github.com/antonbezkrovnyy/log-research-agent) | `main` — карта исследований; `hypothesis/*` — реализации и отчёты; `legacy/*` — ранние прототипы | Архив гипотез, экспериментов и отрицательных результатов |
+Покрытие corpus не является независимым golden proof каждого capture и не доказывает минимум всех возможных parsers. Старые Registries, Web UI, normalization/mapping, Rust, coordinator/workers и post-hoc dedup не входят в runtime.
 
-Основной исследовательский код в `log-research-agent` сохранён в `hypothesis/agentic-parser-registry`. Отчёты являются первичным источником условий и выводов экспериментов: наследование ветки не доказывает, что сохранённый код является точной исторической ревизией каждого старого прогона.
-
-## Ветки
-
-- **`main`** — рабочая ветка единого ReAct parser-агента.
-- **`baseline`** — исходная контрольная точка для сравнений.
-- **`archive/full-stack`** — полный снимок WebUI, MP SIEM и Rust до их вывода из активной разработки.
-
-Локальная `main` настроена на `origin/main`, где `origin` указывает на `react-open-agent`. Старый репозиторий `agent` подключён как `agent-legacy` для просмотра истории.
-
-## Запуск
-
-Требуются Python 3.14 и [uv](https://docs.astral.sh/uv/). Для обращения к модели используются переменные окружения `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL` и `PARSER_AI_MODEL`; их можно задать через локальный `.env`.
-
-```bash
-uv sync
-uv run python agent.py --help
-uv run python agent.py "<RAW-строка лога>"
-```
-
-Без RAW-аргумента `agent.py` запускает диалог, в котором каждая введённая строка обрабатывается как независимое наблюдение. Команда `/exit` завершает диалог.
-
-Построчное покрытие corpus с сохранением Registry и summary:
-
-```bash
-RESEARCH_DB=research/local-corpus.db uv run python corpus.py fixtures/axelnac/raw.log
-RESEARCH_DB=research/local-corpus.db uv run python corpus.py fixtures/axelnac/raw.log
-```
-
-Второй запуск проверяет повторное покрытие сохранёнными parser Families без новых исследований. Для другого corpus замените входной файл и путь к БД. На Windows `RESEARCH_DB=...` задаётся через окружение текущей shell-сессии.
-
-## Проверки и исследования
-
-```bash
-uv run pytest
-```
-
-Индекс экспериментов находится в [research/README.md](research/README.md). Ближайший ориентир развития — [R038](research/038-separated-agent-retrospective.md): сохранить единый ReAct-цикл, подключать независимые проверки снаружи и после каждого этапа повторять реальные корпусные прогоны. Фактический parser-only baseline после архивирования зафиксирован в [R039](research/039-react-core-baseline.md), save-time и acceptance gates — в [R040](research/040-parser-quality-gates.md). Реализация и эксперименты иерархических Parser DAG и versioned Grok DAG — [R041](research/041-hierarchical-parser-dag-research.md). Фактический lifecycle ReAct на конкретных строках и extraction-quality — [R042](research/042-agent-lifecycle-validation.md).
-
-## Лицензия
-
-Используется проприетарная лицензия из [LICENSE](LICENSE). Просмотр исходного кода не предоставляет прав на его использование, копирование, модификацию или распространение без отдельного письменного соглашения с правообладателем.
+Лицензия: [LICENSE](LICENSE).

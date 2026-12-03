@@ -13,3 +13,9 @@ webui/frontend/*.tsbuildinfo
 webui/runtime/
 .tmp_logicore/
 generated/
+.pytest_cache/
+.kimi-code/
+research/local-*
+research/demo*
+research/pytest-*
+research/visualizations/pytest-*

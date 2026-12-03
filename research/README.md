@@ -2,6 +2,8 @@
 
 Серия экспериментов по автоматическому пониманию RAW-логов reasoning-моделью. Во всех экспериментах сохраняются входные данные, точный prompt, финальный ответ и оценка результата. Внутренний reasoning модели не входит в исследовательские артефакты.
 
+> Это исторический архив исследований, а не текущий runtime. Текущая Parser Registry 1.0.0 использует общие кирпичики и один versioned Registry Release в PostgreSQL/SQLAlchemy, без публичных numeric revisions и старых Registries. Текущие контракты: `docs/dag-v1-spec.md` и `docs/dag-v1-guide.md`.
+
 ## Эксперименты
 
 | ID | Исследовательский вопрос | Основной результат | Статус |
@@ -48,6 +50,11 @@
 | [R041](041-hierarchical-parser-dag-research.md) | Устраняют ли Parser DAG и versioned Grok DAG структурные причины ambiguity и дублирования? | 81 tests; AxelNAC clean-1–4 и повторы без модели; ASA 1763/1763 и повтор без модели, 0 mismatches; Grok 31 против 49 в R020, время -15%, H4 tokens -15,4% | Структура принята; эффективность доработать: token baseline R020 недоступен, research 11 против 10 |
 | [R042](042-agent-lifecycle-validation.md) | Может ли ReAct сам строить атомы, составные Grok и bundles на конкретных lifecycle-строках? | 6/6 и повтор за 0,066 с без модели; 2 Families, 3 revisions, 5 Grok; `via … suffix` и `label/value` разобраны без catch-all | Траектория принята; стоимость оптимизировать: 50 calls и 1 848 186 tokens за 6 строк |
 | [R043](043-production-trajectory.md) | Подтверждаются ли correctness, capture parity и replay единого ReAct на боевых AxelNAC и Cisco? | 82 tests; два AxelNAC 4/4 и Cisco 1763/1763 с повторами без модели; flat/DAG mismatches=0; исправлен newest-wins для одинаковых DAG-путей | Correctness acceptance пройден; эффективность не доказана: Cisco 180 calls и 16 148 661 tokens против 157 и 9 028 850 в R041 |
+| [R044](044-cost-resilience-and-trajectory.md) | Какова фактическая стоимость и устойчивость corpus trajectory? | Cisco/Symantec/Unix/Juniper завершены; Cisco 3/10/24, 141 calls, 8 195 811 tokens; Solaris/CommuniGate частичны | Исторический cost/trajectory baseline |
+| [R045](045-trajectory-hypotheses.md) | Улучшают ли coordinator, sibling diff и recovery стоимость и структуру? | S0 3/9/19, 119 calls, 5 758 747 tokens; S1/P2 дороже; sibling full run +20,2% | S0 — лучший исторический research baseline; coordinator/sibling не приняты |
+| [R046](046-canonical-family-recovery.md) | Что дают canonical merge и post-hoc recovery? | Compact S1/P2 3/11/22 и 3/10/19 только после recovery; mergefix 92/106 Grok | Recovery не является cold research или экономией tokens |
+| [R047](047-dag-v1-stabilization.md) | Что доказано и как стабилизировать DAG 1.0.0? | Полная ревизия R001–R046 и первичных артефактов; выявлены persistence/parity ограничения | Историческая ревизия; финальный runtime контракт вынесен в `docs/dag-v1-spec.md` |
+| [R048](048-cisco-cold-registry-quality.md) | Что доказал cold-scope Cisco и почему качество сгенерированных сущностей неоднородно? | 1763/1763 cold и replay; 5,63 млн tokens; разорванный prompt→tools→gates контракт, неатомарные Atoms, timestamp false positive; embeddings недоступны, index неполон | Сильный execution baseline; нужны architectural/semantic gates и полный embedding index |
 
 ## Общие условия ранних экспериментов
 

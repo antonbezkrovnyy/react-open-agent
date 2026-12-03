@@ -351,6 +351,46 @@ def parse_kv(raw: str, params: dict[str, Any]) -> dict:
     }
 
 
+def json_resource_error(value: Any, max_depth: int = 64, max_fields: int = 10000) -> str | None:
+    pending = [(value, 1)]
+    fields = 0
+    while pending:
+        current, depth = pending.pop()
+        if depth > max_depth:
+            return "resource_limit:max_json_depth"
+        if isinstance(current, dict):
+            fields += len(current)
+            pending.extend((item, depth + 1) for item in current.values())
+        elif isinstance(current, list):
+            fields += len(current)
+            pending.extend((item, depth + 1) for item in current)
+        if fields > max_fields:
+            return "resource_limit:max_json_fields"
+    return None
+
+
+def parse_json(raw: str, params: dict[str, Any]) -> dict:
+    allowed = {"max_depth", "max_fields"}
+    if set(params) - allowed:
+        return failure(raw, f"unsupported_params:{sorted(set(params) - allowed)}:допустимы max_depth/max_fields")
+    max_depth = params.get("max_depth", 64)
+    max_fields = params.get("max_fields", 10000)
+    if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in (max_depth, max_fields)):
+        return failure(raw, "invalid_json_resource_limits")
+    try:
+        value = json.loads(raw)
+    except (json.JSONDecodeError, TypeError) as error:
+        return failure(raw, f"invalid_json:{error}")
+    except RecursionError:
+        return failure(raw, "resource_limit:json_recursion")
+    if not isinstance(value, dict):
+        return failure(raw, "json_object_expected")
+    resource_error = json_resource_error(value, max_depth, max_fields)
+    if resource_error:
+        return failure(raw, resource_error)
+    return {"ok": True, "fields": value, "residual": "", "error": None, "evidence": {"fields": len(value)}}
+
+
 def try_parse(codec: str, raw: str, params: dict[str, Any] | None = None) -> dict:
     params = params or {}
     if codec == "grok":
@@ -373,7 +413,9 @@ def try_parse(codec: str, raw: str, params: dict[str, Any] | None = None) -> dic
         return parse_csv(raw, params)
     if codec == "kv":
         return parse_kv(raw, params)
-    return failure(raw, f"unsupported_codec:{codec}:expected=grok|cef|csv|kv")
+    if codec == "json":
+        return parse_json(raw, params)
+    return failure(raw, f"unsupported_codec:{codec}:expected=grok|cef|csv|kv|json")
 
 
 def source_value(stages: list[PipelineStage], index: int, raw: str, context: dict) -> tuple[str | None, str | None]:

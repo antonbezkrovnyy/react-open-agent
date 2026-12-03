@@ -1,0 +1,210 @@
+import pytest
+
+from registry_runtime import build_snapshot, dispatch, execute_parser, validate_snapshot
+from registry_schemas import (
+    Composite,
+    EvidenceCase,
+    FieldSpec,
+    Layer,
+    Literal,
+    ParserDefinition,
+    SourceRef,
+    Stage,
+)
+
+
+RAW = '{"event":{"payload":"denied"},"meta":{"format":"text"}}'
+
+
+def dag_snapshot(layers=None):
+    parser = ParserDefinition(
+        parser_id="test.json_dag",
+        family="test",
+        layers=layers or [
+            Layer(
+                id="action",
+                source=SourceRef(layer="json", path="/event/payload"),
+                composite="ACTION_VALUE",
+            ),
+            Layer(
+                id="format",
+                source=SourceRef(layer="json", path="/meta/format"),
+                composite="FORMAT_VALUE",
+            ),
+            Layer(id="json", source="$raw", kind="codec", codec="json"),
+        ],
+        required_fields=["action", "format"],
+        record_schema=[
+            FieldSpec(name="action", source="$.action", description="Extracted action"),
+            FieldSpec(name="format", source="$.format", description="Extracted format"),
+            FieldSpec(name="event", source="$.event", type="json", required=False, description="JSON event branch"),
+            FieldSpec(name="meta", source="$.meta", type="json", required=False, description="JSON metadata branch"),
+        ],
+        evidence=[EvidenceCase(raw=RAW, expected={"action": "denied", "format": "text"})],
+        negative_evidence=['{"event":{},"meta":{"format":"text"}}'],
+        description="JSON root with two independent Grok branches",
+    )
+    return build_snapshot(
+        literals=[
+            Literal(
+                name="ACTION",
+                values=["denied", "permitted"],
+                description="Exact action values",
+                negative_examples=["allow"],
+            ),
+            Literal(
+                name="TEXT",
+                values=["text"],
+                description="Exact text format marker",
+                negative_examples=["xml"],
+            ),
+        ],
+        composites=[
+            Composite(
+                name="ACTION_VALUE",
+                pattern="%{ACTION:action}",
+                description="Captures action value",
+                positive_examples=["denied"],
+                negative_examples=["allow"],
+            ),
+            Composite(
+                name="FORMAT_VALUE",
+                pattern="%{TEXT:format}",
+                description="Captures format value",
+                positive_examples=["text"],
+                negative_examples=["xml"],
+            ),
+        ],
+        parsers=[parser],
+        family_descriptions={"test": "Layer DAG tests"},
+    )
+
+
+def test_layers_execute_topologically_with_independent_json_branches():
+    snapshot = dag_snapshot()
+    result = execute_parser(snapshot, snapshot.parsers[0], RAW)
+    assert result["ok"] is True
+    assert result["captures"]["action"] == "denied"
+    assert result["captures"]["format"] == "text"
+    assert result["failed_layer"] is None
+    assert [entry["layer"] for entry in result["trace"]] == ["json", "action", "format"]
+    assert validate_snapshot(snapshot) == {"ok": True, "issues": [], "evidence": 1}
+    assert dispatch(snapshot, RAW)["status"] == "covered"
+
+
+def test_missing_and_wrong_type_sources_identify_failed_layer():
+    snapshot = dag_snapshot()
+    missing = '{"event":{},"meta":{"format":"text"}}'
+    result = execute_parser(snapshot, snapshot.parsers[0], missing)
+    assert result["ok"] is False
+    assert result["failed_layer"] == "action"
+    assert result["error"] == "missing_source_path:/event/payload"
+
+    parser = snapshot.parsers[0].model_copy(update={
+        "layers": [
+            Layer(id="json", source="$raw", kind="codec", codec="json"),
+            Layer(
+                id="action",
+                source=SourceRef(layer="json", path="/event"),
+                composite="ACTION_VALUE",
+            ),
+        ],
+    })
+    wrong_type = execute_parser(snapshot, parser, RAW)
+    assert wrong_type["ok"] is False
+    assert wrong_type["failed_layer"] == "action"
+    assert wrong_type["error"] == "invalid_source_type:action:expected_string"
+
+
+def test_array_source_path_executes():
+    parser = ParserDefinition(
+        parser_id="test.array_path",
+        family="test",
+        layers=[
+            Layer(id="json", source="$raw", kind="codec", codec="json"),
+            Layer(
+                id="action",
+                source=SourceRef(layer="json", path="/events/0/action"),
+                composite="ACTION_VALUE",
+            ),
+        ],
+        required_fields=["action"],
+        record_schema=[
+            FieldSpec(name="action", source="$.action", description="First action"),
+            FieldSpec(name="events", source="$.events", type="json", required=False, description="Input events"),
+        ],
+        evidence=[EvidenceCase(
+            raw='{"events":[{"action":"denied"}]}',
+            expected={"action": "denied"},
+        )],
+        negative_evidence=['{"events":[]}'],
+        description="Reads an action from the first array item",
+    )
+    snapshot = build_snapshot(
+        literals=[Literal(
+            name="ACTION",
+            values=["denied"],
+            description="Exact action",
+            negative_examples=["allow"],
+        )],
+        composites=[Composite(
+            name="ACTION_VALUE",
+            pattern="%{ACTION:action}",
+            description="Captures action",
+            positive_examples=["denied"],
+            negative_examples=["allow"],
+        )],
+        parsers=[parser],
+        family_descriptions={"test": "Layer array test"},
+    )
+    result = execute_parser(snapshot, parser, '{"events":[{"action":"denied"}]}')
+    assert result["ok"] is True
+    assert result["captures"]["action"] == "denied"
+    assert execute_parser(snapshot, parser, '{"events":[]}')["ok"] is False
+
+
+def test_layer_contract_rejects_invalid_graphs_and_legacy_mixing():
+    with pytest.raises(ValueError, match="JSON Pointer"):
+        SourceRef(layer="json", path="event.payload")
+    with pytest.raises(ValueError, match="unknown_source_layer"):
+        dag_snapshot(layers=[
+            Layer(id="json", source="$raw", kind="codec", codec="json"),
+            Layer(id="action", source=SourceRef(layer="missing", path="/x"), composite="ACTION_VALUE"),
+        ])
+    with pytest.raises(ValueError, match="invalid_layer_source"):
+        dag_snapshot(layers=[
+            Layer(id="json", source="$raw", kind="codec", codec="json"),
+            Layer(id="action", source="$input", composite="ACTION_VALUE"),
+        ])
+    with pytest.raises(ValueError, match="layer_dependency_cycle"):
+        dag_snapshot(layers=[
+            Layer(id="json", source="$raw", kind="codec", codec="json"),
+            Layer(id="a", source=SourceRef(layer="b", path="/x"), composite="ACTION_VALUE"),
+            Layer(id="b", source=SourceRef(layer="a", path="/x"), composite="ACTION_VALUE"),
+        ])
+    with pytest.raises(ValueError, match="layer ids must be unique"):
+        dag_snapshot(layers=[
+            Layer(id="json", source="$raw", kind="codec", codec="json"),
+            Layer(id="json", source=SourceRef(layer="json", path="/event"), composite="ACTION_VALUE"),
+        ])
+    with pytest.raises(ValueError, match="exactly one of stages or layers"):
+        ParserDefinition(
+            parser_id="test.invalid_mix",
+            family="test",
+            stages=[Stage(composite="ACTION_VALUE")],
+            layers=[Layer(id="json", source="$raw", kind="codec", codec="json")],
+            required_fields=["action"],
+            evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],
+            negative_evidence=["allow"],
+        )
+
+
+def test_layers_survive_postgres_publication(postgres_registry):
+    snapshot = dag_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    published = postgres_registry.publish_draft(saved["draft_id"])
+    assert published["ok"] is True
+    active = postgres_registry.load_active()
+    assert len(active.parsers[0].layers) == 3
+    assert active.parsers[0].stages == []
+    assert dispatch(active, RAW)["status"] == "covered"

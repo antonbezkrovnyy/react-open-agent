@@ -1,0 +1,20 @@
+import os
+
+import pytest
+
+
+@pytest.fixture
+def postgres_registry(monkeypatch):
+    url = os.getenv("PARSER_DATABASE_URL")
+    if not url:
+        pytest.fail("PARSER_DATABASE_URL is required; use the isolated parser_test database")
+    if not url.rstrip("/").endswith("/parser_test"):
+        pytest.fail("Tests refuse to reset a non-test database; expected .../parser_test")
+    monkeypatch.setenv("PARSER_DATABASE_URL", url)
+    monkeypatch.setenv("PARSER_SEMANTIC_MODE", "lexical")
+    import registry_storage
+    target = registry_storage.engine()
+    registry_storage.Base.metadata.drop_all(target)
+    registry_storage.Base.metadata.create_all(target)
+    yield registry_storage
+    registry_storage.Base.metadata.drop_all(target)

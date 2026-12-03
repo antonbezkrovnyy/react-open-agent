@@ -24,6 +24,10 @@ def compile_grok(pattern: str, patterns: dict[str, str]) -> regex.Pattern:
                 )
             changed = True
             body = definitions[name]
+            if body.startswith("^"):
+                body = body[1:]
+            if body.endswith("$") and not body.endswith(r"\$"):
+                body = body[:-1]
             return f"(?<{capture}>{body})" if capture else f"(?:{body})"
 
         expanded = GROK_REFERENCE.sub(replace, expanded)
@@ -94,6 +98,24 @@ def diagnose_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict
         "matched": match.group(0),
         "residual": value[match.end():],
         "partial": match.partial,
+        "span": [match.start(), match.end()],
+        "error": None,
+    }
+
+
+def probe_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
+    try:
+        compiled = compile_grok(pattern, patterns)
+        match = compiled.match(value, timeout=1)
+    except Exception as error:
+        return {"ok": False, "captures": {}, "matched": "", "residual": value, "error": str(error)}
+    if not match:
+        return {"ok": False, "captures": {}, "matched": "", "residual": value, "error": "no_match"}
+    return {
+        "ok": True,
+        "captures": {key: item for key, item in match.groupdict().items() if item is not None},
+        "matched": match.group(0),
+        "residual": value[match.end():],
         "span": [match.start(), match.end()],
         "error": None,
     }

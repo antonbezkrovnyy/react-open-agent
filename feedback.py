@@ -1,4 +1,4 @@
-import storage
+import registry_storage
 
 
 def runner_problem(
@@ -10,19 +10,10 @@ def runner_problem(
     details: object = None,
     **references,
 ) -> dict:
-    return storage.report_feedback(
-        source="runner",
-        agent=agent,
-        category=category,
-        summary=message,
-        needed=recovery,
-        evidence=evidence,
-        details=details,
-        blocking=True,
-        **references,
-    )
+    summary = message if recovery is None else f"{message} {recovery}"
+    return registry_storage.report_feedback(category, summary, evidence, blocking=True)
 
 
 def resolve_recovered(feedback_ids: list[int], resolution: str) -> None:
     for feedback_id in dict.fromkeys(feedback_ids):
-        storage.resolve_feedback(feedback_id, resolution)
+        registry_storage.resolve_feedback(feedback_id, resolution)
