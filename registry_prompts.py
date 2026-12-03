@@ -6,6 +6,11 @@ REGISTRY_RESEARCH_PROMPT = """Исследуй одну RAW-строку меж�
    semantic_search в inspect лишь ранжирует candidates по описаниям RAW/Families/fields и embedding similarity.
    Score не доказывает применимость: сначала execute, затем reuse. Если embeddings недоступны, используется lexical fallback.
 2. При несовпадении изучи diagnosis и execute конкретного parser/literal/atom/composite.
+   Для новой message/product grammar или сомнительного vendor вызови web_search по обезличенным message ID, product и field names.
+   Не отправляй в query RAW, IP, hostname, username или наблюдаемые capture values. Нужны только идентификаторы формата.
+   Semantic candidates и diagnosis доказывают только структурное сходство, никогда не vendor и не Family.
+   Предпочитай официальную документацию vendor; сохраняй URL в FieldSpec.sources или Uncertainty.sources.
+   Если поиск недоступен или не подтвердил смысл, зафиксируй uncertainties вместо выдуманной атрибуции.
    inspect(raw, component_name="NAME") возвращает полный component с regex, examples и зависимостями.
    execute(raw, component_name="NAME") исполняет component; для parser используй parser_id.
    diagnosis содержит failed_layer/trace/failing_path: меняй последний failed component, не повторяй неизменённый вызов.
@@ -14,7 +19,7 @@ REGISTRY_RESEARCH_PROMPT = """Исследуй одну RAW-строку меж�
    Не выбрасывай pri/timestamp/host из результата, если они есть в RAW и уже извлекаются общим кирпичиком.
 3. Измени только необходимые кирпичики через save_draft. Не переписывай весь Registry.
    Выбирай тип по самостоятельным смысловым частям, а не по длине regex:
-   Literal — закрытый набор точных строк без regex: месяцы Jan..Dec, Deny/Permit, %ASA-, first hit.
+   Literal — закрытый набор точных строк без regex: месяцы Jan..Dec, Deny/Permit, %APP-, first hit.
    Atom — одно динамическое значение без самостоятельных captures: число, IPv4, UUID, hex, порт.
      Разделители внутри одного значения допустимы: IPv4 и UUID остаются Atom.
    Composite — структура из Literal/Atom/Composite ссылок %{NAME} или %{NAME:capture}.

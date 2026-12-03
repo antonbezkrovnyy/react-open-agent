@@ -16,5 +16,16 @@ services:
       timeout: 2s
       retries: 30
 
+  searxng:
+    image: searxng/searxng:latest
+    container_name: dag-v1-searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8080/
+    ports:
+      - "127.0.0.1:58080:8080"
+    volumes:
+      - ./deploy/searxng:/etc/searxng
+
 volumes:
   dag-v1-postgres-data:

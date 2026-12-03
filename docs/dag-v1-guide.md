@@ -95,6 +95,8 @@ uv run python corpus.py data/artifact_cisco_firewall.log --run-name agent-cisco-
 
 Агент сам создаёт атомы, composites, parser-ветки и Evidence. Его имена и их количество не задаются заранее. Для model research нужны `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL`, `PARSER_AI_MODEL`.
 
+Для внешней проверки vendor/message IDs доступен `web_search` через локальный SearXNG: `docker compose up -d searxng`, endpoint `http://127.0.0.1:58080`. Переменные `SEARXNG_BASE_URL` и `SEARXNG_TIMEOUT_SECONDS` задаются при необходимости. Полная RAW и наблюдаемые IP в web query не отправляются.
+
 `examples/cisco_registry.py` нужен только как deterministic regression fixture: он проверяет, что система способна исполнить 3 groups / 11 semantic variants и 1763 Evidence. Это не результат исследования агента.
 
 ### Replay
@@ -187,10 +189,10 @@ uv run python agent.py "<RAW-строка>"
 
 Для model research нужны `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL`, `PARSER_AI_MODEL`. Готовый replay модель не создаёт.
 
-Agent имеет шесть operations:
+Agent имеет семь operations:
 
 ```text
-inspect → execute → save_draft → validate_draft → publish_draft → execute
+inspect → web_search → execute → save_draft → validate_draft → publish_draft → execute
                                ↘ feedback при ограничении
 ```
 
@@ -213,7 +215,7 @@ uv run pytest -q
 - safe extension release 1→2;
 - запрет incompatible atom change, cycles, ambiguity и invalid Evidence;
 - KV codec и required captures;
-- шесть tools, Response и unknown Feedback;
+- семь tools, Response и unknown Feedback;
 - fresh-process replay и дерево.
 
 ## 9. Файлы

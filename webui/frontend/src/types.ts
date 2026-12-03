@@ -1,0 +1,268 @@
+export type Summary = {
+  total: number;
+  covered: number;
+  model_calls: number;
+  total_tokens: number;
+  duration_seconds: number | null;
+};
+
+export type ParserUsage = {
+  parser_id: string;
+  title: string;
+  count: number;
+  keysets: number;
+};
+
+export type QualityTotals = {
+  events: number;
+  issues: number;
+  residual?: number;
+  empty_captures?: number;
+  empty_values?: number;
+  not_in_raw?: number;
+  missing_required?: number;
+  undocumented?: number;
+  conditional_missing?: number;
+  static_mismatch?: number;
+  forbidden_field?: number;
+  type_errors?: number;
+};
+
+export type Overview = {
+  release: number;
+  summary: Summary;
+  families: number;
+  parsers: number;
+  literals: number;
+  atoms: number;
+  composites: number;
+  semantic_embeddings: number;
+  quality: QualityTotals;
+  family_usage: ParserUsage[];
+  evidence_total: number;
+  recent_releases: ReleaseSummary[];
+  recent_changes: DiffEntry[];
+  drafts_count: number;
+  open_feedback: number;
+};
+
+export type EventItem = {
+  line: number;
+  raw: string;
+  parser_id: string;
+  title: string;
+  status: "positive" | "negative";
+};
+
+export type FieldSpec = {
+  name: string;
+  source: string;
+  required: boolean;
+  category: string;
+  type: string;
+  role: string;
+  description: string;
+  value: string | null;
+};
+
+export type Layer = {
+  id: string;
+  source: string | { layer: string; path: string };
+  kind: string;
+  mode: string;
+  composite: string | null;
+  codec: string | null;
+  params: Record<string, unknown>;
+};
+
+export type Applicability = {
+  field: string;
+  equals: string | null;
+  one_of: string[] | null;
+  present: boolean | null;
+};
+
+export type ParserItem = {
+  parser_id: string;
+  title: string;
+  family: string;
+  description: string;
+  count: number;
+  required_fields: string[];
+  record_schema: FieldSpec[];
+  layers: Layer[];
+  applicability: Applicability[];
+  example: string | null;
+  evidence: { raw: string; expected: Record<string, string> }[];
+  negative_evidence: string[];
+};
+
+export type EventDetail = EventItem & {
+  raw: string;
+  captures: Record<string, string>;
+  residual: string;
+  parser: ParserItem;
+};
+
+export type ComponentItem = {
+  kind: "literal" | "atom" | "composite";
+  name: string;
+  description: string;
+  syntax: string | null;
+  pattern: string | null;
+  values: string[] | null;
+  dependencies: Record<string, string>;
+  positive_examples: string[];
+  negative_examples: string[];
+};
+
+export type Quality = {
+  totals: QualityTotals;
+  parsers: ParserUsage[];
+  issues: QualityIssue[];
+  by_kind: Record<string, number>;
+};
+
+export type DraftSummary = {
+  draft_id: string;
+  base_release: number;
+  status: string;
+  updated_at: string;
+};
+
+export type DiffEntry = {
+  kind: string;
+  name: string;
+  status: "added" | "removed" | "changed";
+  before: unknown;
+  after: unknown;
+};
+
+export type DiffResult = {
+  ok: boolean;
+  draft_id: string;
+  counts: Record<string, number>;
+  entries: DiffEntry[];
+};
+
+export type ValidationIssue = {
+  kind: string;
+  error: string;
+  name?: string;
+  parser_id?: string;
+  field?: string;
+  raw?: string;
+  failing_path?: string[];
+  remaining_input?: string;
+};
+
+export type ValidationResult = {
+  ok: boolean;
+  issues: ValidationIssue[];
+  evidence: number;
+  scopes?: Record<string, { ok: boolean; checks: string[] }>;
+  not_checked?: string[];
+};
+
+export type ExecuteResult = {
+  ok: boolean;
+  parser_id?: string;
+  captures?: Record<string, string>;
+  residual?: string;
+  error?: string | null;
+  failing_path?: string[];
+  matched_prefix?: string;
+  remaining_input?: string;
+  trace?: unknown[];
+};
+
+export type PublishResult = {
+  ok: boolean;
+  error?: string;
+  version?: number;
+  status?: string;
+  semantic_index?: { mode: string; indexed: number };
+};
+
+export type ReleaseSummary = {
+  version: number;
+  created_at: string;
+  active: boolean;
+  parsers: number;
+  literals: number;
+  atoms: number;
+  composites: number;
+};
+
+export type ResearchSummary = {
+  id: number;
+  created_at: string;
+  decision: string;
+  parser_id: string | null;
+  log_description: string;
+  reason: string;
+  essence: string;
+  structure_count: number;
+  schema_count: number;
+  uncertainties: { claim: string; confidence: string; field?: string | null; required_context: string }[];
+};
+
+export type ResearchDetail = {
+  id: number;
+  created_at: string;
+  response: {
+    decision: string;
+    parser_id: string | null;
+    log_description: string;
+    reason: string;
+  };
+  report: {
+    essence: string;
+    structure: { path: string; format: string; transform?: string | null; confidence: string }[];
+    strategy: string[];
+    record_schema: FieldSpec[];
+    format_features: { property: string; implication: string; confidence: string }[];
+    pitfalls: { name: string; mechanism: string; remediation: string }[];
+    uncertainties: ResearchSummary["uncertainties"];
+  } | null;
+};
+
+export type FeedbackItem = {
+  id: number;
+  category: string;
+  summary: string;
+  evidence: string[];
+  blocking: boolean;
+  status: string;
+  occurrences: number;
+  resolution: string | null;
+};
+
+export type TreeNode = {
+  kind: "family" | "parser" | "layer" | "composite" | "atom" | "literal";
+  name: string;
+  description?: string;
+  syntax?: string | null;
+  shared?: boolean;
+  count?: number;
+  source?: unknown;
+  children: TreeNode[];
+};
+
+export type RegistryTree = {
+  families: TreeNode[];
+  components: TreeNode[];
+};
+
+export type QualityIssue = {
+  kind: string;
+  line: number;
+  parser_id: string;
+  field: string | null;
+  raw: string;
+};
+
+export type ConnectionInfo = {
+  current: string;
+  databases: string[];
+};

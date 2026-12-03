@@ -430,7 +430,7 @@ Live release содержит `auth.login_status`, captures `action=LOGIN`, `res
 - Оптимизированный второй regex executor.
 - Автоматический merge concurrent drafts.
 - Автоматический pruning во время исследования.
-- Обязательный SearXNG или web search.
+- Полноценное full-text source fetching поверх уже доступного опционального SearXNG search.
 - Semantic score как acceptance.
 - Заявления о production scale и универсальной semantic correctness.
 

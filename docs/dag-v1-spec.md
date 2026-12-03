@@ -114,12 +114,13 @@ Publication повторно проверяет:
 
 Старые таблицы и Registries не читаются и не мигрируются.
 
-## 6. Шесть model operations
+## 6. Семь model operations
 
 | Tool | Что делает |
 |---|---|
 | `inspect(raw)` | Active dispatch, diagnosis и компактный список кирпичиков |
-| `execute(raw, parser_id?, draft_id?, grok_name?)` | Execution parser/literal/atom/composite по имени |
+| `web_search(query, limit?)` | Поиск внешней документации через SearXNG по обезличенным идентификаторам, без RAW |
+| `execute(raw, parser_id?, draft_id?, component_name?)` | Execution parser/literal/atom/composite по имени |
 | `save_draft(...)` | Меняет только переданные кирпичики и пересобирает зависимости |
 | `validate_draft(draft_id)` | Полный deterministic Evidence report |
 | `publish_draft(draft_id)` | Публикует один следующий release после повторных gates |

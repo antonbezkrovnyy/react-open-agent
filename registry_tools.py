@@ -14,6 +14,13 @@ from registry_runtime import (
 from registry_schemas import Atom, Composite, ParserDefinition
 from registry_schemas import Literal as LiteralComponent
 from registry_semantic import search as semantic_search
+from registry_web import searxng_search
+
+
+@tool
+def web_search(query: str, limit: int = 5) -> dict:
+    """Ищет документацию через SearXNG по обезличенным vendor/message/field identifiers, не по RAW."""
+    return searxng_search(query, limit)
 
 
 @tool
@@ -183,4 +190,4 @@ def feedback(
     return registry_storage.resolve_feedback(feedback_id, resolution)
 
 
-REGISTRY_TOOLS = [inspect, execute, save_draft, validate_draft, publish_draft, feedback]
+REGISTRY_TOOLS = [inspect, web_search, execute, save_draft, validate_draft, publish_draft, feedback]

@@ -20,7 +20,7 @@
 | 3. Persistence | `registry_storage.py` | PostgreSQL хранит drafts, immutable releases и один `active_release`; повторная загрузка не меняет release. |
 | 4. Publication gates | `registry_runtime.py`, `registry_storage.py` | Positive/negative examples, parser Evidence, required captures и глобальная однозначность обязательны. |
 | 5. Cisco из кирпичиков | `examples/cisco_registry.py` | 3 смысловые группы, 11 semantic variants, полное Evidence для 1763 строк. |
-| 6. Agent и corpus | `registry_tools.py`, `registry_prompts.py`, `agent.py`, `corpus.py`, `validation.py` | Шесть operations, Response только с `parser_id`; replay не создаёт model client. |
+| 6. Agent и corpus | `registry_tools.py`, `registry_prompts.py`, `agent.py`, `corpus.py`, `validation.py` | Семь operations, Response только с `parser_id`; replay не создаёт model client. |
 | 7. Дерево | `registry_visualize.py`, `registry_visualize.html` | SVG и offline HTML показывают `RAW → IPSSI/Cisco → message ID → grammar → app/host`, 11 конечных листьев. |
 | 8. Удаление старого контура | Удалённые `dag_*.py`, старые agent tests, `semantic.py`, `registry_quality.py`, `examples/lifecycle.py` | Нет второго runtime и независимого source of truth. |
 | 9. Документация | `README.md`, `docs/dag-v1-*.md` | Quickstart и before/after примеры соответствуют коду. |

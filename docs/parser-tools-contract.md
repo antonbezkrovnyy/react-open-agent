@@ -1,6 +1,6 @@
 # Parser Registry tools: фактический контракт
 
-Документ описывает **текущие** шесть model-facing tools из `registry_tools.py`, их side effects и возвращаемые значения. Это не идеализация API: раздел «Проблемы дизайна» фиксирует, где контракт провоцирует лишние вызовы и большие траектории.
+Документ описывает **текущие** семь model-facing tools из `registry_tools.py`, их side effects и возвращаемые значения. Это не идеализация API: раздел «Проблемы дизайна» фиксирует, где контракт провоцирует лишние вызовы и большие траектории.
 
 ## 1. Модель исполнения
 
@@ -9,6 +9,7 @@
 ```text
 active release
   → inspect(raw)
+  → web_search(обезличенные identifiers, если нужен внешний контекст)
   → execute(raw, parser_id/component_name)
   → save_draft(changes)
   → execute(..., draft_id)
@@ -138,6 +139,36 @@ active release
 - `recovery`, если есть конкретный failing path.
 
 Это позволяет менять последний failed component, а не перебирать весь Registry.
+
+## 3.1. `web_search`
+
+### Назначение
+
+Ищет внешнюю документацию через SearXNG для новой message/product grammar, неизвестного vendor или назначения поля. Не участвует в regex execution и replay.
+
+### Аргументы и результат
+
+- `query`: короткие обезличенные идентификаторы — vendor, product, message ID, field name;
+- `limit`: от 1 до 10, по умолчанию 5.
+
+```json
+{
+  "ok": true,
+  "query": "Juniper Junos RT_FLOW_SESSION_DENY",
+  "count": 1,
+  "results": [{
+    "title": "System Log Messages Reference",
+    "url": "https://www.juniper.net/...",
+    "snippet": "...",
+    "engine": "...",
+    "score": 1.0
+  }]
+}
+```
+
+`SEARXNG_BASE_URL` по умолчанию `http://127.0.0.1:58080`, `SEARXNG_TIMEOUT_SECONDS` — 15. Опциональный `SEARXNG_API_KEY` передаётся как Bearer token и не попадает в результат.
+
+Полная RAW, newline и IP-адреса в query отклоняются с `unsafe_query`. Сетевой сбой возвращается как `searxng_unavailable` с типом исключения и не означает отсутствие документации. Snippet — навигационный контекст, а не самостоятельное доказательство полной grammar; URL можно сохранить в `FieldSpec.sources` или `Uncertainty.sources`.
 
 ## 4. `execute`
 

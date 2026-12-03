@@ -24,9 +24,10 @@
 
 ## Документация
 
+- [Операторский Web UI](webui/README.md) — Evidence, деревья компонентов и парсеров, редактор, drafts, releases, Research, качество и offline запуск.
 - [Простое руководство](docs/dag-v1-guide.md) — запуск, дерево и разбор кирпичиков.
 - [Что и когда меняется](docs/dag-v1-changes.md) — safe extension, новые ветки и Evidence.
-- [Нормативная спецификация](docs/dag-v1-spec.md) — contracts, persistence, gates и шесть tools.
+- [Нормативная спецификация](docs/dag-v1-spec.md) — contracts, persistence, gates и семь tools.
 - [Literal, Atom, Composite](docs/parser-bricks-spec.md) — целевой контракт кирпичиков, tree diagnosis и publication gates; ещё не описание реализованного runtime.
 - [Interpretation и Registry DAG](docs/parser-research-and-registry-dag.md) — исследование RAW, semantic context и минимальная траектория изменения знаний.
 - [Implementation contract](docs/parser-implementation-contract.md) — минимальный runtime, tree executor, agent stop rules, security и vertical-slice acceptance.
@@ -77,7 +78,7 @@ uv run pytest -q
 | `registry_schemas.py` | Literal, Atom, Composite, Layer/SourceRef, ResearchReport, ParserDefinition, RegistrySnapshot, Response |
 | `registry_runtime.py` | Dependency resolution, execution, dispatch и все Evidence gates |
 | `registry_storage.py` | PostgreSQL drafts, immutable releases и `active_release` |
-| `registry_tools.py`, `registry_prompts.py`, `agent.py` | Единый ReAct и шесть operations |
+| `registry_tools.py`, `registry_prompts.py`, `agent.py` | Единый ReAct и семь operations |
 | `corpus.py`, `validation.py` | Corpus replay и проверка Response |
 | `examples/cisco_registry.py` | Model-free Cisco builder |
 | `registry_visualize.py`, `registry_visualize.html` | Дерево и offline HTML |

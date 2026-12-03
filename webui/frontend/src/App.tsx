@@ -1,0 +1,119 @@
+import { useEffect, useState } from "react";
+import { Activity, BookOpen, Boxes, Database, FileText, GitBranch, History, Layers3, Play, ShieldCheck, SquarePen } from "lucide-react";
+import OverviewPage from "./pages/OverviewPage";
+import EventsPage from "./pages/EventsPage";
+import ParsersPage from "./pages/ParsersPage";
+import ComponentsPage from "./pages/ComponentsPage";
+import QualityPage from "./pages/QualityPage";
+import EditorPage from "./pages/EditorPage";
+import DocumentationPage from "./pages/DocumentationPage";
+import ReleasesPage from "./pages/ReleasesPage";
+import KnowledgePage from "./pages/KnowledgePage";
+import ConnectionDialog from "./pages/ConnectionDialog";
+import RawDialog from "./pages/RawDialog";
+import EventDrawer from "./pages/EventDrawer";
+import { useApi } from "./api";
+import type { Overview } from "./types";
+import { ErrorState, Loading } from "./ui";
+
+const pages = [
+  { id: "overview", label: "Обзор", icon: Activity },
+  { id: "events", label: "Примеры", icon: FileText },
+  { id: "editor", label: "Редактор", icon: SquarePen },
+  { id: "parsers", label: "Парсеры", icon: Layers3 },
+  { id: "components", label: "Компоненты", icon: Boxes },
+  { id: "releases", label: "Релизы", icon: GitBranch },
+  { id: "knowledge", label: "Исследования", icon: History },
+  { id: "quality", label: "Качество", icon: ShieldCheck },
+  { id: "docs", label: "Документация", icon: BookOpen },
+];
+
+function currentPage() {
+  const hash = window.location.hash.replace("#", "").split("/")[0];
+  return pages.some((page) => page.id === hash) ? hash : "overview";
+}
+
+export default function App() {
+  const [page, setPage] = useState(currentPage);
+  const [eventLine, setEventLine] = useState<number | null>(null);
+  const [connectionOpen, setConnectionOpen] = useState(false);
+  const [rawOpen, setRawOpen] = useState(false);
+  const [editorRaw, setEditorRaw] = useState<string | undefined>();
+  const overview = useApi<Overview>("/api/overview");
+  const editorParserId = window.location.hash.startsWith("#editor/") ? decodeURIComponent(window.location.hash.slice("#editor/".length)) : undefined;
+
+  useEffect(() => {
+    const listener = () => setPage(currentPage());
+    window.addEventListener("hashchange", listener);
+    return () => window.removeEventListener("hashchange", listener);
+  }, []);
+
+  function navigate(id: string) {
+    window.location.hash = id;
+    setPage(currentPage());
+  }
+
+  function createParserFromRaw(raw: string) {
+    setEditorRaw(raw);
+    setRawOpen(false);
+    navigate("editor");
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark"><Database size={23} /></div>
+          <div>
+            <div className="brand-title">Реестр парсеров</div>
+            <div className="brand-subtitle">создание и проверка</div>
+          </div>
+        </div>
+        <nav className="navigation" aria-label="Основная навигация">
+          {pages.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              className={page === id ? "nav-item nav-item-active" : "nav-item"}
+              onClick={() => navigate(id)}
+              aria-current={page === id ? "page" : undefined}
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-footer">
+          <span className="status-dot" />
+          <span>PostgreSQL · релиз {overview.data?.release ?? "…"}</span>
+        </div>
+      </aside>
+      <main className="main-content">
+        <div className="topbar">
+          <span className="topbar-title">Рабочая среда автора</span>
+          <div className="topbar-actions">
+            <button className="button button-secondary" onClick={() => setConnectionOpen(true)}><Database size={16} /> База данных</button>
+            <button className="button button-primary" onClick={() => setRawOpen(true)}><Play size={16} /> Проверить строку</button>
+          </div>
+        </div>
+        {overview.loading && <Loading />}
+        {overview.error && <ErrorState message={overview.error} retry={overview.reload} />}
+        {overview.data && (
+          <>
+            {page === "overview" && <OverviewPage overview={overview.data} navigate={navigate} />}
+            {page === "events" && <EventsPage overview={overview.data} openEvent={setEventLine} />}
+            {page === "editor" && <EditorPage key={`${editorParserId ?? "new"}-${editorRaw ?? ""}`} parserId={editorParserId} initialRaw={editorRaw} />}
+            {page === "parsers" && <ParsersPage openEditor={(parserId) => navigate(parserId ? `editor/${parserId}` : "editor")} />}
+            {page === "components" && <ComponentsPage />}
+            {page === "releases" && <ReleasesPage />}
+            {page === "knowledge" && <KnowledgePage />}
+            {page === "quality" && <QualityPage overview={overview.data} />}
+            {page === "docs" && <DocumentationPage />}
+          </>
+        )}
+      </main>
+      {eventLine !== null && <EventDrawer line={eventLine} close={() => setEventLine(null)} />}
+      {connectionOpen && <ConnectionDialog close={() => setConnectionOpen(false)} />}
+      {rawOpen && <RawDialog close={() => setRawOpen(false)} createParser={createParserFromRaw} />}
+    </div>
+  );
+}

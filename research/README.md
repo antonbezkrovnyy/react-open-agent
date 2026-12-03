@@ -56,6 +56,7 @@
 | [R047](047-dag-v1-stabilization.md) | Что доказано и как стабилизировать DAG 1.0.0? | Полная ревизия R001–R046 и первичных артефактов; выявлены persistence/parity ограничения | Историческая ревизия; финальный runtime контракт вынесен в `docs/dag-v1-spec.md` |
 | [R048](048-cisco-cold-registry-quality.md) | Что доказал cold-scope Cisco и почему качество сгенерированных сущностей неоднородно? | 1763/1763 cold и replay; 5,63 млн tokens; разорванный prompt→tools→gates контракт, неатомарные Atoms, timestamp false positive; embeddings восстановлены после исправления env precedence | Сильный execution baseline; нужны architectural/semantic gates и полный embedding index |
 | [R049](049-quality-remediation.md) | Устраняют ли исправления R048 дефекты prompt, tools, gates и semantic index? | Layer-only; полный semantic index; taxonomy/scoped validation; draft payload -21,5%; cold и replay 1763/1763; 84 passed | Correctness подтверждена; tokens +31%, replay ~20× медленнее |
+| [R050](050-juniper-searxng-and-operator-ui.md) | Покроется ли Junos на текущей БД и поможет ли SearXNG против семантических ошибок? | Junos 26/26 и replay; найдены Cisco-якорение и ошибки zones; добавлены web_search и операторский UI; 98 passed | Execution подтверждён; семантика release 19 требует исправления; search ещё не проверен на новом Junos-прогоне |
 
 ## Общие условия ранних экспериментов
 
