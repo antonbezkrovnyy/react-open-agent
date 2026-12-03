@@ -107,6 +107,11 @@ def main() -> None:
         if selected["status"] == "ambiguous":
             fail(index, raw, "ambiguous_parser", "multiple_parsers_matched")
             continue
+        if agent is None:
+            from registry_semantic import preflight
+            semantic_preflight = preflight()
+            if not semantic_preflight["ok"]:
+                raise RuntimeError(f"semantic_preflight_failed:{semantic_preflight}")
         before = dict(model_metrics)
         trace_metrics = {}
         try:

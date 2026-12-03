@@ -1,3 +1,4 @@
+from datetime import datetime
 import ipaddress
 import json
 import os
@@ -10,18 +11,11 @@ from registry_schemas import Atom, Composite, FieldSpec, Layer, Literal, ParserD
 
 
 def normalize_parser_metadata(parser: ParserDefinition) -> ParserDefinition:
-    stages = [
-        stage if stage.role is not None else stage.model_copy(update={
-            "role": "envelope" if index == 0 else "payload",
-        })
-        for index, stage in enumerate(parser.stages)
-    ]
     schema = parser.record_schema or [
         FieldSpec(name=name, source=f"$.{name}", description=f"Captured field {name}")
         for name in parser.required_fields
     ]
     return parser.model_copy(update={
-        "stages": stages,
         "record_schema": schema,
         "description": parser.description or f"{parser.family} parser {parser.parser_id}",
     })
@@ -206,6 +200,40 @@ def ensure_near_miss_evidence(snapshot: RegistrySnapshot) -> RegistrySnapshot:
     return snapshot.model_copy(update={"parsers": parsers})
 
 
+def atom_pattern_issues(atom: Atom) -> list[dict]:
+    dynamic = False
+    whitespace = False
+    in_class = False
+    index = 0
+    while index < len(atom.pattern):
+        char = atom.pattern[index]
+        if char == "\\":
+            if index + 1 < len(atom.pattern) and atom.pattern[index + 1] in "dDsSwWbB":
+                dynamic = True
+            index += 2
+            continue
+        if char == "[":
+            in_class = True
+            dynamic = True
+        elif char == "]":
+            in_class = False
+        elif char == "." or char in "*+{":
+            dynamic = True
+        elif char == "?" and (index == 0 or atom.pattern[index - 1] != ":"):
+            dynamic = True
+        elif char.isspace() and not in_class:
+            whitespace = True
+        index += 1
+    issues = []
+    if "%{" in atom.pattern:
+        issues.append({"kind": "architecture", "error": "atom_contains_component_reference", "name": atom.name})
+    if not dynamic:
+        issues.append({"kind": "architecture", "error": "static_atom_should_be_literal", "name": atom.name})
+    elif whitespace:
+        issues.append({"kind": "architecture", "error": "composite_atom_pattern", "name": atom.name})
+    return issues
+
+
 def catch_all_composite(snapshot: RegistrySnapshot, name: str) -> bool:
     try:
         value = grok.compile_grok(f"%{{{name}}}", definitions(snapshot)).pattern.strip()
@@ -251,32 +279,7 @@ def execute_grok(snapshot: RegistrySnapshot, name: str, raw: str, mode: str = "f
 
 
 def layers_for_parser(parser: ParserDefinition) -> list[Layer]:
-    if parser.layers:
-        return list(parser.layers)
-    layers = []
-    previous_id = None
-    for stage in parser.stages:
-        if stage.kind == "identity":
-            continue
-        if stage.source == "$raw":
-            source = "$raw"
-        elif stage.source == "$input":
-            source = "$raw" if previous_id is None else SourceRef(layer=previous_id, path="/$input")
-        else:
-            if previous_id is None:
-                raise ValueError(f"missing_source_capture:{stage.source}")
-            source = SourceRef(layer=previous_id, path=f"/{stage.source}")
-        layer = Layer(
-            id=f"layer_{len(layers)}",
-            source=source,
-            kind=stage.kind,
-            composite=stage.composite,
-            codec=stage.codec,
-            params=stage.params,
-        )
-        layers.append(layer)
-        previous_id = layer.id
-    return layers
+    return list(parser.layers)
 
 
 def ordered_layers(layers: list[Layer]) -> list[Layer]:
@@ -385,10 +388,32 @@ def conditions_match(captures: dict, conditions: dict[str, list[str]]) -> bool:
     return all(captures.get(field) in values for field, values in conditions.items())
 
 
+def valid_timestamp(value) -> bool:
+    if not isinstance(value, str) or not value or value != value.strip():
+        return False
+    try:
+        datetime.strptime(value, "%b %d %Y %H:%M:%S")
+        return True
+    except ValueError:
+        pass
+    try:
+        datetime.strptime(f"2024 {value}", "%Y %b %d %H:%M:%S")
+        return True
+    except ValueError:
+        pass
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return True
+    except ValueError:
+        return False
+
+
 def field_type_error(field: FieldSpec, value) -> str | None:
     valid = True
-    if field.type == "string" or field.type == "timestamp":
+    if field.type == "string":
         valid = isinstance(value, str)
+    elif field.type == "timestamp":
+        valid = valid_timestamp(value)
     elif field.type == "integer":
         valid = not isinstance(value, bool) and isinstance(value, int)
         if isinstance(value, str):
@@ -655,10 +680,6 @@ def unreachable_components(snapshot: RegistrySnapshot) -> list[dict]:
     pending = []
     for parser in snapshot.parsers:
         pending.extend(
-            stage.composite for stage in parser.stages
-            if stage.kind == "grok"
-        )
-        pending.extend(
             layer.composite for layer in parser.layers
             if layer.kind == "grok"
         )
@@ -683,15 +704,14 @@ def unreachable_components(snapshot: RegistrySnapshot) -> list[dict]:
     ]
 
 
-def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
+def component_validation_issues(snapshot: RegistrySnapshot) -> list[dict]:
     issues = []
     try:
         normalized = build_snapshot(snapshot, enrich=False)
         if normalized.content_hash() != snapshot.content_hash():
             issues.append({"kind": "structure", "error": "invalid_identity_or_dependency_pins"})
     except Exception as error:
-        return {"ok": False, "issues": [{"kind": "structure", "error": str(error)}], "evidence": 0}
-    issues.extend(unreachable_components(snapshot))
+        return [{"kind": "structure", "error": str(error)}]
     for literal in snapshot.literals:
         if not literal.description.strip():
             issues.append({"kind": "documentation", "name": literal.name, "error": "missing_literal_description"})
@@ -699,21 +719,30 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
     for atom in snapshot.atoms:
         if not atom.description.strip():
             issues.append({"kind": "documentation", "name": atom.name, "error": "missing_atom_description"})
+        issues.extend(atom_pattern_issues(atom))
         issues.extend(grok_example_issues(snapshot, atom.name, atom.positive_examples, atom.negative_examples))
     for composite in snapshot.composites:
         if not composite.description.strip():
             issues.append({"kind": "documentation", "name": composite.name, "error": "missing_composite_description"})
+        if "syntax" not in composite.model_fields_set:
+            issues.append({"kind": "architecture", "name": composite.name, "error": "implicit_composite_syntax"})
         issues.extend(grok_example_issues(snapshot, composite.name, composite.positive_examples, composite.negative_examples))
+    return issues
+
+
+def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
+    issues = component_validation_issues(snapshot)
+    issues.extend(unreachable_components(snapshot))
     snapshot = ensure_near_miss_evidence(snapshot)
     positive_raw = set()
     for parser in snapshot.parsers:
         issues.extend(field_contract_issues(snapshot, parser))
-        for stage in parser.stages:
-            if stage.kind == "grok" and catch_all_composite(snapshot, stage.composite):
+        for layer in parser.layers:
+            if layer.kind == "grok" and catch_all_composite(snapshot, layer.composite):
                 issues.append({
                     "kind": "catch_all",
                     "parser_id": parser.parser_id,
-                    "composite": stage.composite,
+                    "composite": layer.composite,
                 })
         if len(snapshot.parsers) > 1:
             sibling_raw = {
@@ -729,7 +758,7 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
             result = execute_parser(snapshot, parser, case.raw)
             if not result["ok"]:
                 issues.append({
-                    "kind": "positive_evidence",
+                    "kind": "semantic" if result["error"].startswith("invalid_field_type") else "positive_evidence",
                     "parser_id": parser.parser_id,
                     "raw": case.raw,
                     "error": result["error"],
@@ -768,7 +797,43 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
         result = dispatch(snapshot, raw)
         if result["status"] != "covered":
             issues.append({"kind": "global_dispatch", "raw": raw, "error": result["status"]})
-    return {"ok": not issues, "issues": issues, "evidence": len(positive_raw)}
+    return validation_report(issues, len(positive_raw))
+
+
+def validate_components(snapshot: RegistrySnapshot) -> dict:
+    return validation_report(component_validation_issues(snapshot), 0)
+
+
+def validation_report(issues: list[dict], evidence: int) -> dict:
+    architecture_kinds = {
+        "architecture", "structure", "unreachable_component", "catch_all",
+        "schema_required_mismatch", "invalid_field_source", "missing_near_miss",
+    }
+    scopes = {
+        "architecture": {
+            "ok": not any(issue["kind"] in architecture_kinds for issue in issues),
+            "checks": ["component_taxonomy", "dependencies", "layers", "catch_all", "field_contract"],
+        },
+        "execution": {
+            "ok": not any(issue["kind"] not in architecture_kinds | {"documentation", "semantic"} for issue in issues),
+            "checks": ["component_examples", "parser_evidence", "global_dispatch"],
+        },
+        "semantic": {
+            "ok": not any(issue["kind"] == "semantic" for issue in issues),
+            "checks": ["field_value_types"],
+        },
+        "documentation": {
+            "ok": not any(issue["kind"] == "documentation" for issue in issues),
+            "checks": ["required_descriptions"],
+        },
+    }
+    return {
+        "ok": not issues,
+        "issues": issues,
+        "evidence": evidence,
+        "scopes": scopes,
+        "not_checked": ["independent_golden", "unknown_generalization"],
+    }
 
 
 def grok_example_issues(snapshot: RegistrySnapshot, name: str, positive: list[str], negative: list[str]) -> list[dict]:
@@ -776,7 +841,11 @@ def grok_example_issues(snapshot: RegistrySnapshot, name: str, positive: list[st
     for raw in positive:
         result = execute_grok(snapshot, name, raw)
         if not result["ok"]:
-            issues.append({"kind": "grok_positive", "name": name, "raw": raw, "error": result["error"]})
+            issue = {"kind": "grok_positive", "name": name, "raw": raw, "error": result["error"]}
+            for key in ("failing_path", "matched_prefix", "failed_input", "remaining_input", "residual", "trace"):
+                if result.get(key) is not None:
+                    issue[key] = result[key]
+            issues.append(issue)
     for raw in negative:
         if execute_grok(snapshot, name, raw)["ok"]:
             issues.append({"kind": "grok_negative", "name": name, "raw": raw})

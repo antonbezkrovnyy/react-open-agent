@@ -12,7 +12,7 @@ from registry_schemas import (
     ParserResponse,
     Pitfall,
     ResearchReport,
-    Stage,
+    Layer,
     StructureNode,
     Uncertainty,
 )
@@ -151,7 +151,7 @@ def conditional_snapshot():
         parsers=[ParserDefinition(
             parser_id="test.conditional",
             family="test",
-            stages=[Stage(composite="PROTOCOL_ENTRY")],
+            layers=[Layer(id="root", composite="PROTOCOL_ENTRY")],
             required_fields=["protocol"],
             record_schema=[
                 FieldSpec(name="protocol", source="$.protocol", description="Observed protocol"),

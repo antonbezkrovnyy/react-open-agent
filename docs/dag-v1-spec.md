@@ -9,9 +9,8 @@
 - **Composite** — именованная grammar из `%{NAME}` и `%{NAME:capture}` ссылок на literals/atoms/composites. Тоже имеет examples. `syntax=tree` включает структурный DSL и tree diagnosis; `syntax=grok` сохраняет legacy regex compatibility.
 - **FieldSpec** — контракт поля: `name`, `source`, `required`, `category=static/dynamic`, `type`, `role=terminal/intermediate`, `description`, `confidence`, `sources`, `allowed_when`, `required_when` и optional literal `value` для static field. Static value, lexical types и conditional constraints проверяются при execution; ноль и false не считаются отсутствием.
 - **Layer** — узел DAG: `id`, `kind=grok/codec`, `mode=fullmatch/probe`, Composite или CEF/CSV/KV/JSON codec и `source=$raw` либо `SourceRef(layer,path)`. Path — JSON Pointer внутри `LayerResult.fields`.
-- **Stage** — legacy linear input contract: Grok composite, identity или codec. При execution stages преобразуются в тот же DAG Layer executor; identity пропускается, `$input` связывается с предыдущим реальным Layer.
 - **CaptureCondition** — semantic applicability: значение capture, список допустимых значений или обязательное присутствие/отсутствие поля. Это не revision.
-- **ParserDefinition** — стабильный `parser_id`, смысловая `family`, DAG layers или legacy stages, required captures и Evidence. Ровно одно из `stages`/`layers` обязательно.
+- **ParserDefinition** — стабильный `parser_id`, смысловая `family`, непустой DAG layers, required captures и Evidence. Legacy Stage отсутствует; обратной совместимости со старыми snapshots нет.
 - **RegistrySnapshot** — literals, atoms, composites и parsers одной системы. `version=0` означает draft.
 - **Registry Release** — опубликованный immutable snapshot с одним номером версии на весь Registry.
 - **EvidenceCase** — RAW и optional expected captures. Negative Evidence содержит строки, которые parser обязан отклонить.
@@ -111,7 +110,7 @@ Publication повторно проверяет:
 | `parser_drafts` | Изменения до публикации и validation report |
 | `parser_feedback` | Открытые ограничения и их resolution |
 | `parser_research` | Принятые Responses модели и отдельно сохранённые ResearchReports |
-| `parser_semantic_embeddings` | Derived semantic index: parser/literal/atom/composite descriptions, model и normalized vectors. Не source of truth. |
+| `parser_semantic_embeddings` | Derived semantic index: Family/Parser/Layer/Field/Literal/Atom/Composite/Evidence/ResearchReport, model и normalized vectors. Не source of truth. |
 
 Старые таблицы и Registries не читаются и не мигрируются.
 
@@ -132,10 +131,12 @@ Replay выполняет `corpus.py`, а не модель. Публикаци�
 
 `inspect` для uncovered/ambiguous RAW вызывает `registry_semantic.search`:
 
-- documents строятся из Family/Parser/Field descriptions, Literal values, Atom/Composite patterns и examples;
-- embeddings сохраняются в `parser_semantic_embeddings` при публикации и обновляются по `(entity_kind, entity_id, model_name)` без duplicate INSERT;
+- documents строятся для Family, ParserDefinition, Layers, FieldSpec, Literal, Atom, Composite, Evidence и ResearchReport; `kinds` ограничивает поиск нужным типом;
+- embeddings сохраняются в `parser_semantic_embeddings` при публикации/save_research и обновляются по `(entity_kind, entity_id, model_name)` без duplicate INSERT;
+- `EMBED_*` из `.env` имеют приоритет над stale shell-значениями; перед первым research выполняется vector preflight;
 - score лишь ранжирует candidates. Reuse и publication решаются только execution и Evidence;
-- при отсутствии/ошибке embedding provider используется детерминированный lexical fallback с явным `mode`;
+- failed mandatory indexing возвращает `semantic_index_failed` и не публикует release; search явно сообщает lexical fallback;
+- при отсутствии настоящего reranker API стадия пропускается без chat-имитации;
 - replay не вызывает semantic search и не создаёт embedding client.
 
 ## 7. Decisions

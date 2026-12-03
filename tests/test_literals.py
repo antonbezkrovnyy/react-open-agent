@@ -1,7 +1,7 @@
 import pytest
 
 from registry_runtime import build_snapshot, dispatch, execute_grok, execute_parser, validate_snapshot
-from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, Stage
+from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
 from registry_semantic import documents
 
 
@@ -18,7 +18,7 @@ def action_snapshot():
     parser = ParserDefinition(
         parser_id="asa.action",
         family="asa",
-        stages=[Stage(kind="grok", source="$raw", composite="ASA_ACTION_TEXT")],
+        layers=[Layer(id="root", kind="grok", source="$raw", composite="ASA_ACTION_TEXT")],
         required_fields=["action"],
         record_schema=[FieldSpec(
             name="action",
@@ -37,6 +37,7 @@ def action_snapshot():
         literals=[action_literal()],
         composites=[Composite(
             name="ASA_ACTION_TEXT",
+            syntax="grok",
             pattern="%{ASA_ACTION:action}",
             description="Captures one ASA action",
             positive_examples=["denied", "permitted"],
@@ -47,6 +48,27 @@ def action_snapshot():
     )
 
 
+def test_composite_syntax_must_be_explicit():
+    snapshot = action_snapshot()
+    implicit = Composite(
+        name="ASA_ACTION_TEXT",
+        pattern="%{ASA_ACTION:action}",
+        description="Captures one ASA action",
+        positive_examples=["denied", "permitted"],
+        negative_examples=["allow"],
+    )
+    snapshot = snapshot.model_copy(update={"composites": [implicit]})
+    report = validate_snapshot(snapshot)
+    assert any(issue["error"] == "implicit_composite_syntax" for issue in report["issues"])
+    explicit = snapshot.composites[0].model_copy(update={"syntax": "grok"})
+    snapshot = build_snapshot(snapshot, composites=[explicit])
+    report = validate_snapshot(snapshot)
+    assert report["ok"] is True
+    assert report["issues"] == []
+    assert report["evidence"] == 2
+    assert all(scope["ok"] for scope in report["scopes"].values())
+
+
 def test_literal_fullmatch_and_composite_reference():
     snapshot = action_snapshot()
     assert execute_grok(snapshot, "ASA_ACTION", "denied")["ok"] is True
@@ -55,7 +77,11 @@ def test_literal_fullmatch_and_composite_reference():
     assert execute_grok(snapshot, "ASA_ACTION", "denied ")["ok"] is False
     assert execute_parser(snapshot, snapshot.parsers[0], "permitted")["captures"] == {"action": "permitted"}
     assert dispatch(snapshot, "allow")["status"] == "unknown"
-    assert validate_snapshot(snapshot) == {"ok": True, "issues": [], "evidence": 2}
+    report = validate_snapshot(snapshot)
+    assert report["ok"] is True
+    assert report["issues"] == []
+    assert report["evidence"] == 2
+    assert all(scope["ok"] for scope in report["scopes"].values())
 
 
 def test_literal_values_are_escaped_without_regex_semantics():
@@ -112,8 +138,24 @@ def test_literal_is_visible_to_tools_and_semantic_documents(postgres_registry):
     inspection = registry_tools.inspect.invoke({"raw": "denied"})
     assert inspection["status"] == "covered"
     assert inspection["literals"][0]["name"] == "ASA_ACTION"
-    assert registry_tools.execute.invoke({"raw": "denied", "grok_name": "ASA_ACTION"})["ok"] is True
+    component = registry_tools.inspect.invoke({"raw": "denied", "component_name": "ASA_ACTION"})
+    assert component["component_kind"] == "literal"
+    assert component["component"]["values"] == ["denied", "permitted"]
+    assert "parsers" not in component
+    assert registry_tools.execute.invoke({"raw": "denied", "component_name": "ASA_ACTION"})["ok"] is True
     assert any(item["kind"] == "literal" and item["id"] == "ASA_ACTION" for item in documents(postgres_registry.load_active()))
+
+
+def test_component_validation_does_not_need_probe_parsers(postgres_registry):
+    import registry_tools
+
+    snapshot = action_snapshot().model_copy(update={"parsers": []})
+    saved = postgres_registry.save_draft(snapshot)
+    components = registry_tools.validate_draft.invoke({"draft_id": saved["draft_id"], "scope": "components"})
+    assert components["ok"] is True
+    release = registry_tools.validate_draft.invoke({"draft_id": saved["draft_id"], "scope": "release"})
+    assert release["ok"] is False
+    assert any(issue["kind"] == "unreachable_component" for issue in release["issues"])
 
 
 def test_literal_extension_publishes_new_release_and_preserves_history(postgres_registry):

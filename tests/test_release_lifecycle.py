@@ -1,12 +1,12 @@
 from registry_runtime import build_snapshot, unreachable_components, validate_snapshot
-from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, Stage
+from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
 
 
 def release_snapshot():
     parser = ParserDefinition(
         parser_id="test.lifecycle",
         family="test",
-        stages=[Stage(composite="ACTION_VALUE")],
+        layers=[Layer(id="root", composite="ACTION_VALUE")],
         required_fields=["action"],
         record_schema=[FieldSpec(name="action", source="$.action", description="Observed action")],
         evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],
@@ -22,6 +22,7 @@ def release_snapshot():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
+            syntax="grok",
             pattern="%{ACTION:action}",
             description="Captures action value",
             positive_examples=["denied"],
@@ -74,6 +75,7 @@ def test_unreachable_components_block_publication_until_removed(postgres_registr
         negative_examples=["y"],
     )], composites=[Composite(
         name="UNUSED_COMPOSITE",
+        syntax="grok",
         pattern="%{UNUSED_ATOM}",
         description="Unused parent composite",
         positive_examples=["x"],
@@ -84,7 +86,7 @@ def test_unreachable_components_block_publication_until_removed(postgres_registr
     assert {issue["name"] for issue in report["issues"] if issue["kind"] == "unreachable_component"} == {
         "UNUSED_LITERAL", "UNUSED_ATOM", "UNUSED_COMPOSITE",
     }
-    assert unreachable_components(snapshot) == report["issues"]
+    assert unreachable_components(snapshot) == [issue for issue in report["issues"] if issue["kind"] == "unreachable_component"]
 
     saved = postgres_registry.save_draft(snapshot)
     rejected = postgres_registry.publish_draft(saved["draft_id"])

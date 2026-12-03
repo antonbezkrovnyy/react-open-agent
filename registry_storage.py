@@ -248,6 +248,9 @@ def publish_draft(draft_id: str) -> dict:
             report = {"version": existing.version, "status": "unchanged", **validation}
             from registry_semantic import index_snapshot
             report["semantic_index"] = index_snapshot(session, snapshot)
+            if not report["semantic_index"].get("ok", False):
+                session.rollback()
+                return {"ok": False, "error": "semantic_index_failed", "draft_id": draft_id, "semantic_index": report["semantic_index"]}
             draft.status = "published"
             draft.report = report
             draft.updated_at = utcnow()
@@ -264,6 +267,9 @@ def publish_draft(draft_id: str) -> dict:
         report = {"version": version, "status": "published", **validation}
         from registry_semantic import index_snapshot
         report["semantic_index"] = index_snapshot(session, snapshot)
+        if not report["semantic_index"].get("ok", False):
+            session.rollback()
+            return {"ok": False, "error": "semantic_index_failed", "draft_id": draft_id, "semantic_index": report["semantic_index"]}
         draft.status = "published"
         draft.report = report
         draft.updated_at = utcnow()
@@ -359,7 +365,12 @@ def save_research(response: ParserResponse, report: ResearchReport | None = None
         )
         session.add(record)
         session.flush()
-        return {"ok": True, "id": record.id}
+        from registry_semantic import index_snapshot
+        semantic_index = index_snapshot(session, load_active())
+        if not semantic_index.get("ok", False):
+            session.rollback()
+            return {"ok": False, "error": "semantic_index_failed", "semantic_index": semantic_index}
+        return {"ok": True, "id": record.id, "semantic_index": semantic_index}
 
 
 def get_research(research_id: int) -> dict | None:

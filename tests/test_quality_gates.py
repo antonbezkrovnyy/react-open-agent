@@ -1,6 +1,29 @@
 from examples.cisco_registry import build_cisco_snapshot
-from registry_runtime import build_snapshot, execute_grok, execute_parser, validate_snapshot
-from registry_schemas import Atom, Composite, ParserDefinition, Stage
+from registry_runtime import atom_pattern_issues, build_snapshot, execute_grok, execute_parser, valid_timestamp, validate_snapshot
+from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, SourceRef
+
+
+def test_component_taxonomy_rejects_static_and_composite_atoms():
+    static = Atom(name="FIRST_HIT", pattern="first hit", positive_examples=["first hit"], negative_examples=["last hit"])
+    timestamp = Atom(
+        name="BSD_DATETIME",
+        pattern="(?:Jan|Feb) +[0-9]{2}",
+        positive_examples=["Feb 12"],
+        negative_examples=["12 Feb"],
+    )
+    reference = Atom(name="BAD_REF", pattern="%{DAY}", positive_examples=["12"], negative_examples=["x"])
+    assert atom_pattern_issues(static)[0]["error"] == "static_atom_should_be_literal"
+    assert atom_pattern_issues(timestamp)[0]["error"] == "composite_atom_pattern"
+    assert any(issue["error"] == "atom_contains_component_reference" for issue in atom_pattern_issues(reference))
+
+
+def test_timestamp_requires_real_calendar_value():
+    assert valid_timestamp("Feb 12 2023 13:00:30") is True
+    assert valid_timestamp("Feb 29 13:00:30") is True
+    assert valid_timestamp("2024-02-29T23:59:59Z") is True
+    assert valid_timestamp("Feb 99 2023 99:99:99") is False
+    assert valid_timestamp("Feb 29 2023 13:00:30") is False
+    assert valid_timestamp("Feb 30 2024 13:00:30") is False
 
 
 def test_strict_pri_boundaries():
@@ -14,13 +37,13 @@ def test_strict_pri_boundaries():
 def test_catch_all_is_rejected_even_when_execution_matches():
     raw_text = Atom(name="RAW_TEXT", pattern=".+", positive_examples=["abc"], negative_examples=[""])
     composite = Composite(
-        name="RAW_MESSAGE", pattern="%{RAW_TEXT:message}",
+        name="RAW_MESSAGE", syntax="grok", pattern="%{RAW_TEXT:message}",
         positive_examples=["abc"], negative_examples=[""],
     )
     parser = ParserDefinition(
         parser_id="test.catchall",
         family="test",
-        stages=[Stage(composite="RAW_MESSAGE")],
+        layers=[Layer(id="root", composite="RAW_MESSAGE")],
         required_fields=["message"],
         evidence=[{"raw": "abc", "expected": {"message": "abc"}}],
         negative_evidence=[""],
@@ -35,19 +58,19 @@ def test_catch_all_is_rejected_even_when_execution_matches():
 def test_capture_collision_stops_execution():
     text = Atom(name="TEXT", pattern="[A-Za-z]+", positive_examples=["alpha"], negative_examples=["123"])
     first = Composite(
-        name="FIRST", pattern="(?P<value>one)%{TEXT:body}",
+        name="FIRST", syntax="grok", pattern="(?P<value>one)%{TEXT:body}",
         positive_examples=["onealpha"], negative_examples=["twoalpha"],
     )
     second = Composite(
-        name="SECOND", pattern="%{TEXT:value}",
+        name="SECOND", syntax="grok", pattern="%{TEXT:value}",
         positive_examples=["alpha"], negative_examples=["one"],
     )
     parser = ParserDefinition(
         parser_id="test.collision",
         family="test",
-        stages=[
-            Stage(composite="FIRST"),
-            Stage(composite="SECOND", source="body"),
+        layers=[
+            Layer(id="first", composite="FIRST"),
+            Layer(id="second", composite="SECOND", source=SourceRef(layer="first", path="/body")),
         ],
         required_fields=["value"],
         evidence=[{"raw": "onealpha", "expected": {}}],
@@ -67,9 +90,7 @@ def test_record_schema_and_layer_roles_are_complete():
         if parser.family == "ipssi":
             continue
         assert parser.description
-        assert parser.stages[0].role == "envelope"
-        if len(parser.stages) > 1:
-            assert parser.stages[1].role == "payload"
+        assert parser.layers
         assert {field.name for field in parser.record_schema if field.required} == set(parser.required_fields)
         assert all(field.description for field in parser.record_schema)
         message_id = next(field for field in parser.record_schema if field.name == "asa_msg_id" or field.name == "msg_id")
@@ -87,11 +108,11 @@ def test_static_value_mismatch_is_rejected():
     assert execute_parser(snapshot, invalid, parser.evidence[0].raw)["error"].startswith("static_field_mismatch")
 
 
-def test_identity_and_json_object_stage():
+def test_json_object_layer():
     parser = ParserDefinition(
         parser_id="test.json",
         family="test",
-        stages=[Stage(kind="identity"), Stage(kind="codec", codec="json", source="$input")],
+        layers=[Layer(id="json", kind="codec", codec="json")],
         required_fields=["user"],
         evidence=[{"raw": '{"user":"alice"}', "expected": {"user": "alice"}}],
         negative_evidence=["not json"],
@@ -141,3 +162,60 @@ def test_every_parser_has_sibling_near_miss():
             for case in other.evidence
         }
         assert siblings.intersection(parser.negative_evidence), parser.parser_id
+
+
+def timestamp_snapshot():
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    return build_snapshot(
+        literals=[
+            Literal(name="MONTH", values=months, description="English month", negative_examples=["Foo"]),
+            Literal(name="SPACE", values=[" "], description="Single space", negative_examples=["\t"]),
+        ],
+        atoms=[
+            Atom(name="DAY", pattern="(?:0?[1-9]|[12][0-9]|3[01])", description="Calendar day", positive_examples=["12"], negative_examples=["32"]),
+            Atom(name="YEAR", pattern="[0-9]{4}", description="Four-digit year", positive_examples=["2023"], negative_examples=["23"]),
+            Atom(name="TIME", pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]", description="Clock time", positive_examples=["13:00:30"], negative_examples=["99:99:99"]),
+        ],
+        composites=[
+            Composite(
+                name="BSD_DATETIME",
+                syntax="tree",
+                pattern="%{MONTH}%{SPACE}%{DAY}%{SPACE}%{YEAR}%{SPACE}%{TIME}",
+                description="BSD datetime components",
+                positive_examples=["Feb 12 2023 13:00:30"],
+                negative_examples=["Feb 99 2023 13:00:30"],
+            ),
+            Composite(
+                name="TIMESTAMP_ROOT",
+                syntax="tree",
+                pattern="%{BSD_DATETIME:timestamp}",
+                description="Timestamp capture",
+                positive_examples=["Feb 12 2023 13:00:30"],
+                negative_examples=["not a date"],
+            ),
+        ],
+        parsers=[ParserDefinition(
+            parser_id="test.timestamp",
+            family="test",
+            layers=[Layer(id="root", composite="TIMESTAMP_ROOT")],
+            required_fields=["timestamp"],
+            record_schema=[FieldSpec(name="timestamp", source="$raw.timestamp", type="timestamp", description="Observed datetime")],
+            evidence=[EvidenceCase(raw="Feb 12 2023 13:00:30", expected={"timestamp": "Feb 12 2023 13:00:30"})],
+            negative_evidence=["Feb 99 2023 13:00:30"],
+            description="Timestamp semantic fixture",
+        )],
+        family_descriptions={"test": "Timestamp fixtures"},
+    )
+
+
+def test_invalid_calendar_evidence_breaks_semantic_scope():
+    snapshot = timestamp_snapshot()
+    assert validate_snapshot(snapshot)["ok"] is True
+    parser = snapshot.parsers[0]
+    invalid = parser.model_copy(update={
+        "evidence": [EvidenceCase(raw="Feb 29 2023 13:00:30", expected={"timestamp": "Feb 29 2023 13:00:30"})],
+    })
+    report = validate_snapshot(snapshot.model_copy(update={"parsers": [invalid]}))
+    assert report["ok"] is False
+    assert report["scopes"]["semantic"]["ok"] is False
+    assert any(issue["kind"] == "semantic" for issue in report["issues"])

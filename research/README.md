@@ -54,7 +54,8 @@
 | [R045](045-trajectory-hypotheses.md) | Улучшают ли coordinator, sibling diff и recovery стоимость и структуру? | S0 3/9/19, 119 calls, 5 758 747 tokens; S1/P2 дороже; sibling full run +20,2% | S0 — лучший исторический research baseline; coordinator/sibling не приняты |
 | [R046](046-canonical-family-recovery.md) | Что дают canonical merge и post-hoc recovery? | Compact S1/P2 3/11/22 и 3/10/19 только после recovery; mergefix 92/106 Grok | Recovery не является cold research или экономией tokens |
 | [R047](047-dag-v1-stabilization.md) | Что доказано и как стабилизировать DAG 1.0.0? | Полная ревизия R001–R046 и первичных артефактов; выявлены persistence/parity ограничения | Историческая ревизия; финальный runtime контракт вынесен в `docs/dag-v1-spec.md` |
-| [R048](048-cisco-cold-registry-quality.md) | Что доказал cold-scope Cisco и почему качество сгенерированных сущностей неоднородно? | 1763/1763 cold и replay; 5,63 млн tokens; разорванный prompt→tools→gates контракт, неатомарные Atoms, timestamp false positive; embeddings недоступны, index неполон | Сильный execution baseline; нужны architectural/semantic gates и полный embedding index |
+| [R048](048-cisco-cold-registry-quality.md) | Что доказал cold-scope Cisco и почему качество сгенерированных сущностей неоднородно? | 1763/1763 cold и replay; 5,63 млн tokens; разорванный prompt→tools→gates контракт, неатомарные Atoms, timestamp false positive; embeddings восстановлены после исправления env precedence | Сильный execution baseline; нужны architectural/semantic gates и полный embedding index |
+| [R049](049-quality-remediation.md) | Устраняют ли исправления R048 дефекты prompt, tools, gates и semantic index? | Layer-only; полный semantic index; taxonomy/scoped validation; draft payload -21,5%; cold и replay 1763/1763; 84 passed | Correctness подтверждена; tokens +31%, replay ~20× медленнее |
 
 ## Общие условия ранних экспериментов
 

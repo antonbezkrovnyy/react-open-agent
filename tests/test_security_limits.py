@@ -1,6 +1,6 @@
 import pipeline
 from registry_runtime import build_snapshot, execute_parser, probe_json
-from registry_schemas import Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, Stage
+from registry_schemas import Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
 
 
 def minimal_snapshot():
@@ -13,6 +13,7 @@ def minimal_snapshot():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
+            syntax="grok",
             pattern="%{ACTION:action}",
             description="Action capture",
             positive_examples=["denied"],
@@ -21,7 +22,7 @@ def minimal_snapshot():
         parsers=[ParserDefinition(
             parser_id="test.security",
             family="test",
-            stages=[Stage(composite="ACTION_VALUE")],
+            layers=[Layer(id="root", composite="ACTION_VALUE")],
             required_fields=["action"],
             record_schema=[FieldSpec(name="action", source="$.action", description="Action")],
             evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],

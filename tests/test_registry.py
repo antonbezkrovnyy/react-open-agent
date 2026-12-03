@@ -7,7 +7,8 @@ from registry_schemas import Composite
 
 def test_cisco_has_three_groups_five_variants_and_full_coverage():
     snapshot = build_cisco_snapshot()
-    assert len(snapshot.atoms) == 14
+    assert len(snapshot.atoms) == 13
+    assert len(snapshot.literals) == 1
     assert len(snapshot.composites) == 7
     assert len(snapshot.parsers) == 11
     assert {parser.family for parser in snapshot.parsers} == {"cisco.106023", "cisco.106100", "ipssi"}
@@ -27,7 +28,10 @@ def test_cisco_has_three_groups_five_variants_and_full_coverage():
         "ipssi.kv": 4,
     }
     report = validate_snapshot(snapshot)
-    assert report == {"ok": True, "issues": [], "evidence": 1763}
+    assert report["ok"] is True
+    assert report["issues"] == []
+    assert report["evidence"] == 1763
+    assert all(scope["ok"] for scope in report["scopes"].values())
 
 
 def test_release_is_loaded_in_a_new_process_without_revisions(postgres_registry):
@@ -37,7 +41,7 @@ def test_release_is_loaded_in_a_new_process_without_revisions(postgres_registry)
     snapshot = postgres_registry.load_active()
     assert snapshot.version == 1
     assert postgres_registry.counts() == {
-        "release": 1, "literals": 0, "atoms": 14, "composites": 7, "parsers": 11,
+        "release": 1, "literals": 1, "atoms": 13, "composites": 7, "parsers": 11,
         "families": 3, "semantic_embeddings": 0, "open_feedback": 0, "blocking_feedback": 0,
     }
     assert all(not hasattr(item, "revision") for item in [*snapshot.atoms, *snapshot.composites, *snapshot.parsers])
@@ -109,12 +113,12 @@ def test_near_miss_enrichment_is_idempotent():
 def test_unknown_dependencies_and_cycles_are_rejected():
     with pytest.raises(ValueError, match="unknown_dependency"):
         build_snapshot(composites=[Composite(
-            name="A", pattern="%{MISSING}", positive_examples=["x"], negative_examples=["y"],
+            name="A", syntax="grok", pattern="%{MISSING}", positive_examples=["x"], negative_examples=["y"],
         )])
     with pytest.raises(ValueError, match="dependency_cycle"):
         build_snapshot(composites=[
-            Composite(name="A", pattern="%{B}", positive_examples=["x"], negative_examples=["y"]),
-            Composite(name="B", pattern="%{A}", positive_examples=["x"], negative_examples=["y"]),
+            Composite(name="A", syntax="grok", pattern="%{B}", positive_examples=["x"], negative_examples=["y"]),
+            Composite(name="B", syntax="grok", pattern="%{A}", positive_examples=["x"], negative_examples=["y"]),
         ])
 
 
@@ -160,12 +164,12 @@ def test_parser_without_captures_is_rejected():
     with pytest.raises(ValidationError):
         ParserDefinition.model_validate(payload)
     empty = Composite(
-        name="EMPTY_CAPTURE", pattern="%{IP_TOKEN}",
+        name="EMPTY_CAPTURE", syntax="grok", pattern="%{IP_TOKEN}",
         positive_examples=["10.0.0.1"], negative_examples=["not-ip"],
     )
     invalid = parser.model_copy(update={
         "parser_id": "test.empty_captures",
-        "stages": [parser.stages[0].model_copy(update={"composite": "EMPTY_CAPTURE"})],
+        "layers": [parser.layers[0].model_copy(update={"composite": "EMPTY_CAPTURE"})],
         "evidence": [parser.evidence[0].model_copy(update={"raw": "10.0.0.1"})],
     })
     candidate = build_snapshot(snapshot, composites=[empty], parsers=[invalid])

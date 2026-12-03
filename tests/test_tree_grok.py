@@ -1,8 +1,8 @@
 import pytest
 
 import tree_grok
-from registry_runtime import build_snapshot, execute_grok
-from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, Stage
+from registry_runtime import build_snapshot, execute_grok, grok_example_issues
+from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
 
 
 def tree_snapshot():
@@ -98,6 +98,14 @@ def test_tree_localizes_unexpected_middle_and_suffix():
     assert suffix["matched_prefix"] == "denied 12"
     assert suffix["remaining_input"] == " extra"
     assert suffix["confidence"] == "confirmed"
+
+
+def test_validation_example_contains_tree_failure_diagnosis():
+    snapshot = tree_snapshot()
+    issues = grok_example_issues(snapshot, "ACTION_ENTRY", ["denied X 12"], [])
+    assert issues[0]["failing_path"][-1] == "COUNT"
+    assert issues[0]["remaining_input"] == "X 12"
+    assert issues[0]["matched_prefix"] == "denied "
 
 
 def test_tree_rejects_ambiguous_parse():
@@ -206,6 +214,7 @@ def test_tree_rejects_raw_fragments_and_legacy_references():
             composites=[
                 Composite(
                     name="LEGACY",
+                    syntax="grok",
                     pattern="%{ACTION}",
                     description="Legacy reference",
                     positive_examples=["denied"],
@@ -229,7 +238,7 @@ def test_tree_parser_passes_validation_and_postgres_publication(postgres_registr
         parsers=[ParserDefinition(
             parser_id="test.tree_action",
             family="test",
-            stages=[Stage(composite="ACTION_ENTRY")],
+            layers=[Layer(id="root", composite="ACTION_ENTRY")],
             required_fields=["action"],
             record_schema=[
                 FieldSpec(name="action", source="$.action", description="Extracted action"),
@@ -245,7 +254,11 @@ def test_tree_parser_passes_validation_and_postgres_publication(postgres_registr
         family_descriptions={"test": "Tree parser integration"},
     )
     from registry_runtime import dispatch, validate_snapshot
-    assert validate_snapshot(snapshot) == {"ok": True, "issues": [], "evidence": 2}
+    report = validate_snapshot(snapshot)
+    assert report["ok"] is True
+    assert report["issues"] == []
+    assert report["evidence"] == 2
+    assert all(scope["ok"] for scope in report["scopes"].values())
     saved = postgres_registry.save_draft(snapshot)
     assert postgres_registry.publish_draft(saved["draft_id"])["ok"] is True
     active = postgres_registry.load_active()

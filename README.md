@@ -30,6 +30,7 @@
 - [Literal, Atom, Composite](docs/parser-bricks-spec.md) — целевой контракт кирпичиков, tree diagnosis и publication gates; ещё не описание реализованного runtime.
 - [Interpretation и Registry DAG](docs/parser-research-and-registry-dag.md) — исследование RAW, semantic context и минимальная траектория изменения знаний.
 - [Implementation contract](docs/parser-implementation-contract.md) — минимальный runtime, tree executor, agent stop rules, security и vertical-slice acceptance.
+- [Tools и возвращаемые контракты](docs/parser-tools-contract.md) — аргументы, результаты, ошибки, side effects и ограничения текущего API.
 - [План стабилизации и проверки](docs/dag-v1-simplification-plan.md).
 - [История исследований](research/README.md) — не текущий API.
 

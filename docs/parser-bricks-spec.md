@@ -209,6 +209,15 @@ SYSLOG_PRI = %{LANGLE}%{PRI_VALUE}%{RANGLE}
 
 Машинная проверка не доказывает атомарность в общем случае: фиксированные alphanumeric prefixes и спорные смысловые границы требуют review. Domain invariant применяется и там, где conservative AST gate не смог обнаружить нарушение.
 
+Текущие детерминированные gates отклоняют:
+
+- `static_atom_should_be_literal` — статический regex вместо Literal;
+- `composite_atom_pattern` — независимые компоненты и literal-разделители внутри Atom;
+- `atom_contains_component_reference` — `%{...}` внутри Atom;
+- `implicit_composite_syntax` — неявно подставленный `syntax`, который обязан быть задан явно.
+
+`validate_snapshot` возвращает отдельные `architecture`, `execution`, `semantic` и `documentation` scopes, а также `not_checked`, чтобы общий `ok` не выдавался за независимый golden или доказательство общности. `FieldSpec.type=timestamp` проверяет реальную календарную дату/время, включая BSD-форму с годом и без года; простого соответствия строки недостаточно.
+
 ### 3.4. Безопасный regex subset
 
 По умолчанию разрешены:

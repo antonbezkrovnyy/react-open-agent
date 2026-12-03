@@ -232,7 +232,7 @@ uv run pytest -q
 
 Juniper был запущен на той же Registry, не на отдельной fixture. Агент создал `juniper_srx` и две ветки: `rt_flow_session_deny` и `rt_flow_session_deny_all`, поскольку у них разный verdict contract. При этом базовые атомы и composites переиспользуются.
 
-Semantic search ранжирует parser/composite/atom candidates по описаниям и embeddings. Это derived index, а не второй источник истины. Если provider недоступен, включается lexical fallback. Score сам по себе ничего не доказывает: execute и Evidence обязательны. Replay его не вызывает.
+Semantic search ранжирует candidates по описаниям и embeddings. Индексируются Family, ParserDefinition, Layers, FieldSpec, Literal, Atom, Composite, Evidence и ResearchReport; доступен фильтр `kinds`. Это derived index, а не второй источник истины. Перед первым research выполняется embedding preflight; ошибка обязательной индексации блокирует publish с `semantic_index_failed`, а search явно сообщает lexical fallback. Score сам по себе ничего не доказывает: execute и Evidence обязательны. Replay его не вызывает. Если настоящего reranker API нет, rerank-стадия просто пропускается, без LLM-имитации.
 
 Фактический результат:
 

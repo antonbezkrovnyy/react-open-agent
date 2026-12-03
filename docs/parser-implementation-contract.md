@@ -52,7 +52,7 @@ path: str  # JSON Pointer внутри LayerResult.fields
 {"layer": "json", "path": "/events/0/payload"}
 ```
 
-`$raw` допустим только у root Layer. Для остальных Layers source ссылается на уже исполненный Layer. Другие строковые source значения запрещены как `invalid_layer_source`; `$input` существует только в legacy stages и преобразуется адаптером.
+`$raw` допустим только у root Layer. Для остальных Layers source ссылается на уже исполненный Layer. Другие строковые source значения запрещены как `invalid_layer_source`; legacy Stage и `$input` в контракте отсутствуют.
 
 Путь применяется к `fields` указанного Layer:
 

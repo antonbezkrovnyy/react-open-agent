@@ -10,8 +10,8 @@
 4. **Внутреннее качество Registry не соответствует принятой спецификации.** Все 12 Composite используют `syntax=grok`, `Literal` не создан ни разу, `BSD_DATETIME` и `HIT_MODE_INTERVAL` нарушают атомарность.
 5. **Главная причина — разорванный контракт «prompt → tools → deterministic gates».** Prompt содержит правильные правила, но model schema и тулы позволяют нарушить их молча, а validators подтверждают только executability и self-consistency.
 6. **Есть подтверждённый false positive.** RAW с `Feb 99 2023 99:99:99` покрывается parser. Причина не только в regex: `FieldSpec.type=timestamp` при execution означает лишь «значение является строкой».
-7. **Embedding search фактически не работал и был неполным.** Все 15 publish-операций записали `indexed=0` с `lexical_fallback:APITimeoutError`; все 17 search-вызовов использовали fallback. Отдельные probes подтвердили недоступность embedding-моделей для обоих ключей, а индекс охватывает только ParserDefinition/Literal/Atom/Composite.
-8. **Итоговый статус:** принять как сильный execution/cost baseline и полезный Registry для данного corpus; не принимать как эталон качества генерации сущностей, работающий semantic search или доказательство универсальности.
+7. **Embedding search восстановлен после исправления конфигурационного приоритета.** Cold использовал lexical fallback из-за stale shell-переменных поверх `.env`, а не из-за неисправного provider. После принудительной загрузки `.env` построено 49 vectors по 2560 dimensions; semantic ranking работает. Индекс по-прежнему охватывает только ParserDefinition/Literal/Atom/Composite.
+8. **Итоговый статус:** принять как сильный execution/cost baseline и полезный Registry для данного corpus; не принимать как эталон качества генерации сущностей, полный semantic search по всем сущностям или доказательство универсальности.
 
 ## 1. Вход, артефакты и границы доказательств
 
@@ -168,7 +168,7 @@ Prompt нельзя назвать полностью некорректным. 
 
 Таким образом, проблема не в том, что все проверки «неправильные». Большинство корректно проверяет узкие свойства. Ошибка возникает, когда их общий `ok=true` интерпретируется шире фактического scope.
 
-## 5. Семантика и фактический отказ embedding search
+## 5. Семантика, сбой конфигурации и восстановление embedding search
 
 ### 5.1. Где семантика используется
 
@@ -179,33 +179,48 @@ Prompt нельзя назвать полностью некорректным. 
 
 Внешнего web/SearXNG-контекста в текущем `REGISTRY_TOOLS` нет. ResearchReport сохраняется в `parser_research`, но напрямую не индексируется semantic search.
 
-### 5.2. Почему embeddings не работали
+### 5.2. Первоначальный fallback и ошибочная атрибуция provider
 
-Конфигурация клиента присутствует: `EMBED_API_MODEL=embedding`, заданы endpoint и отдельный `EMBED_API_KEY`, client timeout — 30 секунд. Это не отсутствие настроек и не DNS-проблема.
-
-Независимые synthetic probes без RAW показали:
-
-| Проверка | Фактический результат |
-|---|---|
-| `/models` | Ответ за 0,2 s; список содержит embedding candidates |
-| `EMBED_API_KEY` + `embedding` | `APITimeoutError` через 91,5 s с retries |
-| `EMBED_API_KEY` + `qwen3-embedding-4b`, `embed-ru`, `embed-ru-balanced`, `embed-ru-fast` | Timeout или HTTP 500 |
-| Точный документированный вызов с `input` массивом для `embedding` и `embed-ru` | HTTP 503 `ERROR_05003` за 1,3 s |
-| `PARSER_AI_API_KEY` + chat | Успешный ответ за 1,4 s |
-| `PARSER_AI_API_KEY` + любая из пяти embedding-моделей | HTTP 400 `Model ... is not available` за доли секунды |
-
-Следовательно, у основного ключа embedding-модели недоступны, а отдельный embedding account/backend возвращает timeout/500. Наличие модели в `/models` не доказывает её доступность конкретному ключу. Это требует исправления provider/credentials и не может быть решено только изменением Python-кода.
-
-Код скрыл деградацию:
+Cold действительно не использовал embeddings:
 
 - все 15 publish-операций содержат `semantic_index.mode=lexical_fallback`, `error=APITimeoutError`, `indexed=0`;
 - все 17 inspect/search-вызовов содержат `lexical_fallback:APITimeoutError`;
 - итоговый `semantic_embeddings=0`;
 - publish при этом считался успешным.
 
-Если embeddings обязательны, silent fallback с `indexed=0` не должен выглядеть как обычный успех: нужен явный degraded/failed status и preflight до длительного run.
+Первые diagnostic probes воспроизвели timeout/503, а для основного ключа — HTTP 400. На их основании была сделана **ошибочная** атрибуция неисправности provider. Позднее выяснилось, что `load_dotenv()` без `override=True` оставлял старые shell-переменные, которые перекрывали фактические значения из `.env`. Следовательно, те probes проверяли не ту конфигурацию и не могли служить доказательством отказа provider.
 
-### 5.3. Текущий индекс не покрывает все сущности
+Принудительная загрузка именно файла `.env` с `override=True` дала успешные результаты без RAW и секретов в выводе:
+
+| Модель | Результат | Latency |
+|---|---|---|
+| `embedding` | Успешный vector, **2560 dimensions** | 0,364 s |
+| `embed-ru-fast` | Успешный vector, **1024 dimensions** | 5,304 s |
+
+Конфигурация `EMBED_API_BASE_URL=https://gpt-api.jet.su/api/v1` и `EMBED_API_MODEL=embedding` соответствует [GPT-Lab API guide](https://gpt.jet.su/agents.md). Provider исправен; первопричиной был приоритет stale shell-окружения над `.env`.
+
+Для закрепления исправления `registry_semantic` теперь предпочитает `EMBED_*` именно из `.env`, не меняя при этом `PARSER_DATABASE_URL` и `PARSER_SEMANTIC_MODE`. Добавлен regression test на конфликт file/stale-shell settings.
+
+### 5.3. Восстановление индекса и search
+
+Release 15 переиндексирован с фактической конфигурацией `.env`:
+
+- `index_report={'mode': 'semantic', 'model': 'embedding', 'indexed': 49}`;
+- 49 stored vectors, все **2560 dimensions**, модель `embedding`;
+- состав: 13 ParserDefinition, 24 Atom, 12 Composite;
+- повторный `search` работает в `mode=semantic`, не lexical fallback.
+
+Примеры фактического ranking:
+
+| Query | Первый candidate | Score |
+|---|---|---:|
+| `Cisco ASA 106023 deny ICMP without ports` | `cisco.asa.106023_host_icmp_nohash` | 0,811158 |
+| `Firepower connection event URL reputation` | `cisco.firepower.connection_event` | 0,744432 |
+| `access-list first hit` | `cisco.asa.106100` | 0,700542 |
+
+Это доказывает работоспособность provider, indexing и query path для текущих типов документов. Silent fallback с обязательным `indexed=0` всё равно остаётся отдельным contract defect: при следующем сбое деградация должна быть явной, а preflight должен выполняться до длительного run.
+
+### 5.4. Текущий индекс не покрывает все сущности
 
 `registry_semantic.documents()` создаёт документы только для ParserDefinition, Literal, Atom и Composite.
 
@@ -222,7 +237,7 @@ Prompt нельзя назвать полностью некорректным. 
 
 Для контракта «все сущности доступны semantic search» нужны отдельные embedding-документы для Family, ParserDefinition, Layer, FieldSpec, Literal, Atom, Composite, ResearchReport и Evidence, со стабильными `kind + id` и связями `family`, `parser_id`, `release`, `dependencies`, `research_id`. Индексация должна происходить при publish/save research, а результат поиска должен содержать ссылки для последующих inspect/execute.
 
-Таким образом, здесь две независимые проблемы: **недоступный provider embeddings** и **неполный semantic-index/fallback контракт**.
+Таким образом, конфигурационная причина fallback устранена, а **неполный semantic-index/fallback контракт** остаётся открытым.
 
 ## 6. Две причинные цепочки
 
@@ -271,7 +286,7 @@ Prompt нельзя назвать полностью некорректным. 
 
 ### P0 — замкнуть контракт
 
-1. Исправить embedding provider/credentials и сделать preflight до cold run; успешный `/models` и chat не считаются доказательством embedding availability.
+1. Зафиксировать однозначный приоритет `.env` для `EMBED_*` и сделать preflight до cold run; успешный `/models` и chat не считаются доказательством embedding availability.
 2. Расширить semantic index на все сущности и их связи; запретить молчаливый успешный publish/search с обязательным `indexed=0`.
 3. Сделать component-kind/atomicity проверяемыми на save/publish, а не только текстом prompt.
 4. Устранить молчаливое противоречие default syntax и prompt; намеренный syntax должен быть явным.
@@ -306,4 +321,4 @@ Prompt нельзя назвать полностью некорректным. 
 - опубликованы calls/tokens/duration и сравнение с R045 S0 и R048;
 - отдельный holdout не использовался для построения Registry.
 
-До такого прогона текущий статус: **сильный execution baseline с доказанной массовой экономией на replay, но незамкнутый architectural/semantic quality contract и неработающий полный embedding search**.
+До такого прогона текущий статус: **сильный execution baseline с доказанной массовой экономией на replay и восстановленным embedding search для ParserDefinition/Literal/Atom/Composite, но незамкнутый architectural/semantic quality contract и неполный индекс сущностей**.

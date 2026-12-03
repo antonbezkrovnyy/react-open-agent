@@ -29,7 +29,7 @@ const parsers=DATA.families.flatMap(family=>family.parsers);
 const composites=Object.fromEntries(DATA.composites.map(item=>[item.name,item]));
 const atoms=Object.fromEntries(DATA.atoms.map(item=>[item.name,item]));
 const literals=Object.fromEntries(DATA.literals.map(item=>[item.name,item]));
-const parserLayers=parser=>parser.layers?.length?parser.layers:parser.stages;
+const parserLayers=parser=>parser.layers;
 let selected=[...parsers].sort((a,b)=>b.count-a.count)[0]?.id;
 function sourceLabel(source){return typeof source==="string"?source:`${source.layer}${source.path}`}
 function brick(name){

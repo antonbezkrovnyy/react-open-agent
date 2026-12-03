@@ -1,7 +1,9 @@
+import json
 import math
 import os
 import re
 
+from dotenv import dotenv_values
 from openai import OpenAI
 from sqlalchemy import select
 
@@ -9,20 +11,25 @@ import registry_storage
 from registry_schemas import RegistrySnapshot, canonical_hash
 
 
+def config_value(name: str) -> str | None:
+    value = dotenv_values(".env").get(name)
+    return value or os.getenv(name)
+
+
 def model_name() -> str:
-    return os.getenv("EMBED_API_MODEL", "lexical")
+    return config_value("EMBED_API_MODEL") or "lexical"
 
 
 def embedding_client():
     if os.getenv("PARSER_SEMANTIC_MODE", "auto") == "lexical":
         return None
-    model = os.getenv("EMBED_API_MODEL")
+    model = config_value("EMBED_API_MODEL")
     base_url = (
-        os.getenv("EMBED_API_BASE_URL")
-        or os.getenv("EMBED_API_BASE_UR")
-        or os.getenv("PARSER_AI_BASE_URL")
+        config_value("EMBED_API_BASE_URL")
+        or config_value("EMBED_API_BASE_UR")
+        or config_value("PARSER_AI_BASE_URL")
     )
-    api_key = os.getenv("EMBED_API_KEY") or os.getenv("PARSER_AI_API_KEY")
+    api_key = config_value("EMBED_API_KEY") or config_value("PARSER_AI_API_KEY")
     if not model or not base_url or not api_key:
         return None
     return OpenAI(base_url=base_url, api_key=api_key, timeout=30.0, max_retries=2)
@@ -37,8 +44,15 @@ def encode(client, text: str) -> list[float]:
     return [value / norm for value in vector]
 
 
-def documents(snapshot: RegistrySnapshot) -> list[dict]:
+def documents(snapshot: RegistrySnapshot, research_records=None) -> list[dict]:
     result = []
+    for family, description in snapshot.family_descriptions.items():
+        parser_ids = [parser.parser_id for parser in snapshot.parsers if parser.family == family]
+        result.append({
+            "kind": "family",
+            "id": family,
+            "text": f"Family: {family}\nDescription: {description}\nParsers: {', '.join(parser_ids)}",
+        })
     for parser in snapshot.parsers:
         text = "\n".join([
             f"Parser: {parser.parser_id}",
@@ -46,10 +60,48 @@ def documents(snapshot: RegistrySnapshot) -> list[dict]:
             f"Description: {parser.description}",
             f"Fields: {', '.join(field.name + ': ' + field.description for field in parser.record_schema)}",
             f"Applicability: {', '.join(condition.field for condition in parser.applicability)}",
-            f"Stages: {', '.join(stage.composite or stage.codec or stage.kind for stage in parser.stages)}",
             f"Layers: {', '.join(layer.composite or layer.codec or layer.kind for layer in parser.layers)}",
         ])
         result.append({"kind": "parser", "id": parser.parser_id, "text": text})
+        for field in parser.record_schema:
+            result.append({
+                "kind": "field",
+                "id": f"{parser.parser_id}:field:{field.name}",
+                "text": "\n".join([
+                    f"Field: {field.name}",
+                    f"Parser: {parser.parser_id}; Family: {parser.family}",
+                    f"Description: {field.description}",
+                    f"Source: {field.source}; Type: {field.type}; Role: {field.role}",
+                    f"Required: {field.required}; Category: {field.category}",
+                ]),
+            })
+        for layer in parser.layers:
+            source = layer.source.model_dump(mode="json") if hasattr(layer.source, "model_dump") else layer.source
+            result.append({
+                "kind": "layer",
+                "id": f"{parser.parser_id}:{layer.id}",
+                "text": "\n".join([
+                    f"Layer: {layer.id}",
+                    f"Parser: {parser.parser_id}",
+                    f"Kind: {layer.kind}; Mode: {layer.mode}",
+                    f"Source: {source}",
+                    f"Composite: {layer.composite or ''}; Codec: {layer.codec or ''}",
+                ]),
+            })
+        for polarity, cases in (("positive", parser.evidence), ("negative", parser.negative_evidence)):
+            for case in cases:
+                raw = case.raw if polarity == "positive" else case
+                expected = case.expected if polarity == "positive" else {}
+                result.append({
+                    "kind": "evidence",
+                    "id": f"{parser.parser_id}:evidence:{polarity}:{canonical_hash(raw)}",
+                    "text": "\n".join([
+                        f"Evidence: {polarity}",
+                        f"Parser: {parser.parser_id}; Family: {parser.family}",
+                        f"RAW: {raw}",
+                        f"Expected: {expected}",
+                    ]),
+                })
     for literal in snapshot.literals:
         result.append({
             "kind": "literal",
@@ -68,15 +120,40 @@ def documents(snapshot: RegistrySnapshot) -> list[dict]:
             "id": composite.name,
             "text": f"Composite: {composite.name}\nDescription: {composite.description}\nPattern: {composite.pattern}\nDependencies: {sorted(composite.dependencies)}\nPositive: {composite.positive_examples}\nNegative: {composite.negative_examples}",
         })
+    for record in research_records or []:
+        result.append({
+            "kind": "research",
+            "id": str(record.id),
+            "text": "\n".join([
+                f"Research: {record.id}",
+                f"Response: {json.dumps(record.response, ensure_ascii=False, sort_keys=True)}",
+                f"Report: {json.dumps(record.report, ensure_ascii=False, sort_keys=True)}",
+            ]),
+        })
     return [{**item, "content_hash": canonical_hash(item["text"])} for item in result]
+
+
+def preflight() -> dict:
+    client = embedding_client()
+    if client is None:
+        if os.getenv("PARSER_SEMANTIC_MODE", "auto") == "lexical":
+            return {"ok": True, "mode": "lexical"}
+        return {"ok": False, "error": "embedding_client_unavailable"}
+    try:
+        vector = encode(client, "Parser Registry embedding preflight")
+        return {"ok": True, "mode": "semantic", "model": model_name(), "dimension": len(vector)}
+    except Exception as error:
+        return {"ok": False, "mode": "semantic", "model": model_name(), "error": type(error).__name__}
 
 
 def index_snapshot(session, snapshot: RegistrySnapshot) -> dict:
     client = embedding_client()
     if client is None:
-        return {"mode": "lexical", "indexed": 0}
+        return {"ok": True, "mode": "lexical", "indexed": 0}
     try:
-        for document in documents(snapshot):
+        research_records = session.scalars(select(registry_storage.ResearchRecord)).all()
+        items = documents(snapshot, research_records)
+        for document in items:
             existing = session.scalar(select(registry_storage.SemanticEmbeddingRecord).where(
                 registry_storage.SemanticEmbeddingRecord.entity_kind == document["kind"],
                 registry_storage.SemanticEmbeddingRecord.entity_id == document["id"],
@@ -96,9 +173,9 @@ def index_snapshot(session, snapshot: RegistrySnapshot) -> dict:
                     model_name=model_name(),
                     vector=vector,
                 ))
-        return {"mode": "semantic", "model": model_name(), "indexed": len(documents(snapshot))}
+        return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
     except Exception as error:
-        return {"mode": "lexical_fallback", "error": type(error).__name__, "indexed": 0}
+        return {"ok": False, "mode": "lexical_fallback", "error": type(error).__name__, "indexed": 0}
 
 
 def lexical_score(query: str, text: str, name: str) -> float:
@@ -111,30 +188,35 @@ def lexical_score(query: str, text: str, name: str) -> float:
     return round(min(1.0, overlap + 0.15 * name_hits), 6)
 
 
-def search(snapshot: RegistrySnapshot, query: str, limit: int = 5) -> dict:
-    items = documents(snapshot)
-    scores = {
-        (document["kind"], document["id"]): lexical_score(query, document["text"], document["id"])
-        for document in items
-    }
-    mode = "lexical"
-    client = embedding_client()
-    if client is not None:
-        try:
-            query_vector = encode(client, query)
-            with registry_storage.Session(registry_storage.engine()) as session:
+def search(snapshot: RegistrySnapshot, query: str, limit: int = 5, kinds: set[str] | None = None) -> dict:
+    with registry_storage.Session(registry_storage.engine()) as session:
+        research_records = session.scalars(select(registry_storage.ResearchRecord)).all()
+        items = [
+            document
+            for document in documents(snapshot, research_records)
+            if kinds is None or document["kind"] in kinds
+        ]
+        scores = {
+            (document["kind"], document["id"]): lexical_score(query, document["text"], document["id"])
+            for document in items
+        }
+        mode = "lexical"
+        client = embedding_client()
+        if client is not None:
+            try:
+                query_vector = encode(client, query)
                 index_snapshot(session, snapshot)
                 session.commit()
                 records = session.scalars(select(registry_storage.SemanticEmbeddingRecord)).all()
-            for record in records:
-                key = (record.entity_kind, record.entity_id)
-                if key in scores:
-                    scores[key] = round(sum(
-                        left * right for left, right in zip(query_vector, record.vector)
-                    ), 6)
-            mode = "semantic"
-        except Exception as error:
-            mode = f"lexical_fallback:{type(error).__name__}"
+                for record in records:
+                    key = (record.entity_kind, record.entity_id)
+                    if key in scores:
+                        scores[key] = round(sum(
+                            left * right for left, right in zip(query_vector, record.vector)
+                        ), 6)
+                mode = "semantic"
+            except Exception as error:
+                mode = f"lexical_fallback:{type(error).__name__}"
     matches = sorted(
         ({
             "kind": document["kind"],

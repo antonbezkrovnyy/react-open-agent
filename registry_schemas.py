@@ -142,23 +142,6 @@ class ResearchReport(RegistryModel):
         return self
 
 
-class Stage(RegistryModel):
-    kind: TypingLiteral["grok", "codec", "identity"] = "grok"
-    role: TypingLiteral["envelope", "payload", "message"] | None = None
-    source: str = Field(default="$raw", min_length=1)
-    composite: str | None = None
-    codec: TypingLiteral["cef", "csv", "kv", "json"] | None = None
-    params: dict = Field(default_factory=dict)
-
-    @model_validator(mode="after")
-    def check_stage(self):
-        if self.kind == "grok" and (not self.composite or self.codec is not None):
-            raise ValueError("grok stage requires a composite and forbids codec")
-        if self.kind == "codec" and (self.composite is not None or self.codec is None):
-            raise ValueError("codec stage requires codec and forbids composite")
-        if self.kind == "identity" and (self.composite is not None or self.codec is not None):
-            raise ValueError("identity stage forbids composite and codec")
-        return self
 
 
 class SourceRef(RegistryModel):
@@ -213,7 +196,6 @@ class CaptureCondition(RegistryModel):
 class ParserDefinition(RegistryModel):
     parser_id: str = Field(pattern=PARSER_ID.pattern)
     family: str = Field(min_length=1)
-    stages: list[Stage] = Field(default_factory=list)
     layers: list[Layer] = Field(default_factory=list)
     applicability: list[CaptureCondition] = Field(default_factory=list)
     required_fields: list[str] = Field(min_length=1)
@@ -224,10 +206,8 @@ class ParserDefinition(RegistryModel):
 
     @model_validator(mode="after")
     def check_parser(self):
-        if bool(self.stages) == bool(self.layers):
-            raise ValueError("parser requires exactly one of stages or layers")
-        if self.stages and self.stages[0].source != "$raw":
-            raise ValueError("first stage source must be $raw")
+        if not self.layers:
+            raise ValueError("parser requires layers")
         if self.layers:
             identifiers = [layer.id for layer in self.layers]
             if len(set(identifiers)) != len(identifiers):

@@ -30,7 +30,6 @@ def tree_data(snapshot: RegistrySnapshot, summary: dict | None, observations: li
             "count": count,
             "applicability": [condition.model_dump(mode="json") for condition in parser.applicability],
             "layers": [layer.model_dump(mode="json") for layer in parser.layers],
-            "stages": [stage.model_dump(mode="json") for stage in parser.stages],
             "required_fields": parser.required_fields,
             "description": parser.description,
             "record_schema": [field.model_dump(mode="json") for field in parser.record_schema],
@@ -246,7 +245,7 @@ def components_svg(data: dict) -> str:
     brick_order = []
     parser_edges = []
     for parser in parsers:
-        layers = parser["layers"] or parser["stages"]
+        layers = parser["layers"]
         for layer in layers:
             name = layer.get("composite")
             if not name:

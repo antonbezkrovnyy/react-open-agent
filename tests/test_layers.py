@@ -9,7 +9,6 @@ from registry_schemas import (
     Literal,
     ParserDefinition,
     SourceRef,
-    Stage,
 )
 
 
@@ -62,6 +61,7 @@ def dag_snapshot(layers=None):
         composites=[
             Composite(
                 name="ACTION_VALUE",
+                syntax="grok",
                 pattern="%{ACTION:action}",
                 description="Captures action value",
                 positive_examples=["denied"],
@@ -69,6 +69,7 @@ def dag_snapshot(layers=None):
             ),
             Composite(
                 name="FORMAT_VALUE",
+                syntax="grok",
                 pattern="%{TEXT:format}",
                 description="Captures format value",
                 positive_examples=["text"],
@@ -88,7 +89,11 @@ def test_layers_execute_topologically_with_independent_json_branches():
     assert result["captures"]["format"] == "text"
     assert result["failed_layer"] is None
     assert [entry["layer"] for entry in result["trace"]] == ["json", "action", "format"]
-    assert validate_snapshot(snapshot) == {"ok": True, "issues": [], "evidence": 1}
+    report = validate_snapshot(snapshot)
+    assert report["ok"] is True
+    assert report["issues"] == []
+    assert report["evidence"] == 1
+    assert all(scope["ok"] for scope in report["scopes"].values())
     assert dispatch(snapshot, RAW)["status"] == "covered"
 
 
@@ -149,6 +154,7 @@ def test_array_source_path_executes():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
+            syntax="grok",
             pattern="%{ACTION:action}",
             description="Captures action",
             positive_examples=["denied"],
@@ -187,12 +193,11 @@ def test_layer_contract_rejects_invalid_graphs_and_legacy_mixing():
             Layer(id="json", source="$raw", kind="codec", codec="json"),
             Layer(id="json", source=SourceRef(layer="json", path="/event"), composite="ACTION_VALUE"),
         ])
-    with pytest.raises(ValueError, match="exactly one of stages or layers"):
+    with pytest.raises(ValueError, match="parser requires layers"):
         ParserDefinition(
             parser_id="test.invalid_mix",
             family="test",
-            stages=[Stage(composite="ACTION_VALUE")],
-            layers=[Layer(id="json", source="$raw", kind="codec", codec="json")],
+            layers=[],
             required_fields=["action"],
             evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],
             negative_evidence=["allow"],
@@ -206,5 +211,4 @@ def test_layers_survive_postgres_publication(postgres_registry):
     assert published["ok"] is True
     active = postgres_registry.load_active()
     assert len(active.parsers[0].layers) == 3
-    assert active.parsers[0].stages == []
     assert dispatch(active, RAW)["status"] == "covered"

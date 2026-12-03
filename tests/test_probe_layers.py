@@ -141,7 +141,11 @@ def probe_snapshot(include_suffix=True, duplicate_suffix=False):
 
 def test_probe_layers_cover_json_prefix_and_suffix(postgres_registry):
     snapshot = probe_snapshot()
-    assert validate_snapshot(snapshot) == {"ok": True, "issues": [], "evidence": 1}
+    report = validate_snapshot(snapshot)
+    assert report["ok"] is True
+    assert report["issues"] == []
+    assert report["evidence"] == 1
+    assert all(scope["ok"] for scope in report["scopes"].values())
     result = execute_parser(snapshot, snapshot.parsers[0], RAW)
     assert result["ok"] is True
     assert result["residual"] == ""
@@ -190,6 +194,7 @@ def test_legacy_grok_probe_returns_exact_remainder():
         )],
         composites=[Composite(
             name="LEGACY_ACTION",
+            syntax="grok",
             pattern="%{ACTION:action}",
             description="Legacy action prefix",
             positive_examples=["denied"],

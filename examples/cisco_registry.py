@@ -3,7 +3,7 @@ from pathlib import Path
 
 import registry_storage
 from registry_runtime import build_snapshot, enrich_record_schemas, execute_parser
-from registry_schemas import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, ParserDefinition, RegistrySnapshot, Stage
+from registry_schemas import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
 
 
 CORPUS = Path("data/artifact_cisco_firewall.log")
@@ -47,6 +47,7 @@ def composite(name: str, pattern: str, positive: str, negative: str = "not a pay
     }
     return Composite(
         name=name,
+        syntax="grok",
         pattern=pattern,
         description=descriptions.get(name, name.replace("_", " ").lower()),
         positive_examples=[positive],
@@ -66,7 +67,6 @@ def cisco_atoms() -> list[Atom]:
         atom("SYSLOG_YEAR", r"\d{4}", "2023", "23"),
         atom("SYSLOG_TIME", r"\d{2}:\d{2}:\d{2}", "13:00:30", "13:00"),
         atom("HOST_TOKEN", r"[A-Za-z0-9_.:/#-]+", "10.11.200.67", "has space"),
-        atom("ASA_APP", r"ASA|PIX", "ASA", "Cisco"),
         atom("WORD_TOKEN", r"\S+", "tcp", ""),
         atom("INT_TOKEN", r"\d+", "42", "number"),
         atom("IP_TOKEN", r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}", "10.0.0.1", "not-ip"),
@@ -137,12 +137,13 @@ def parser_definition(
     required: list[str],
     applicability: list[CaptureCondition] | None = None,
 ) -> ParserDefinition:
-    stages = [Stage(composite="SYSLOG_NOYEAR_TAG" if payload is None else "SYSLOG_RFC3164")]
+    layers = [Layer(id="envelope", composite="SYSLOG_NOYEAR_TAG" if payload is None else "SYSLOG_RFC3164")]
     if payload is None:
-        stages.append(Stage(
+        layers.append(Layer(
+            id="kv",
             kind="codec",
             codec="kv",
-            source="kv_body",
+            source=SourceRef(layer="envelope", path="/kv_body"),
             params={
                 "pair_separator": ",",
                 "key_value_separator": ":",
@@ -152,7 +153,7 @@ def parser_definition(
             },
         ))
     else:
-        stages.append(Stage(composite=payload, source="asa_msg"))
+        layers.append(Layer(id="event", composite=payload, source=SourceRef(layer="envelope", path="/asa_msg")))
     integer_fields = {
         "pri", "asa_severity", "asa_msg_id", "src_port", "dst_port",
         "hit_cnt", "icmp_type", "icmp_code", "interval_seconds",
@@ -173,7 +174,7 @@ def parser_definition(
     return ParserDefinition(
         parser_id=parser_id,
         family=family,
-        stages=stages,
+        layers=layers,
         applicability=applicability or [],
         required_fields=required,
         record_schema=schema,
@@ -253,6 +254,12 @@ def build_cisco_snapshot() -> RegistrySnapshot:
         ),
     ]
     snapshot = build_snapshot(
+        literals=[Literal(
+            name="ASA_APP",
+            values=["ASA", "PIX"],
+            description="ASA or PIX application marker",
+            negative_examples=["Cisco"],
+        )],
         atoms=cisco_atoms(),
         composites=cisco_composites(raws),
         parsers=parsers,

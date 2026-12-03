@@ -24,9 +24,9 @@ def test_tools_execute_by_stable_names(postgres_registry):
     assert inspection["parser_id"] == expected
     execution = registry_tools.execute.invoke({"raw": raw, "parser_id": expected})
     assert execution["ok"] is True
-    assert registry_tools.execute.invoke({"raw": "10.0.0.1", "grok_name": "IP_TOKEN"})["ok"] is True
-    assert registry_tools.execute.invoke({"raw": "not-ip", "grok_name": "IP_TOKEN"})["ok"] is False
-    assert registry_tools.execute.invoke({"raw": "999.1.1.1", "grok_name": "IP_TOKEN"})["ok"] is False
+    assert registry_tools.execute.invoke({"raw": "10.0.0.1", "component_name": "IP_TOKEN"})["ok"] is True
+    assert registry_tools.execute.invoke({"raw": "not-ip", "component_name": "IP_TOKEN"})["ok"] is False
+    assert registry_tools.execute.invoke({"raw": "999.1.1.1", "component_name": "IP_TOKEN"})["ok"] is False
 
 
 def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registry):

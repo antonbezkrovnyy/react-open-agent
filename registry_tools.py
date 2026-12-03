@@ -8,6 +8,7 @@ from registry_runtime import (
     dispatch,
     execute_grok,
     execute_parser,
+    validate_components,
     validate_snapshot,
 )
 from registry_schemas import Atom, Composite, ParserDefinition
@@ -16,8 +17,8 @@ from registry_semantic import search as semantic_search
 
 
 @tool
-def inspect(raw: str) -> dict:
-    """Показывает выбор parser для RAW и компактную библиотеку доступных кирпичиков."""
+def inspect(raw: str, component_name: str | None = None) -> dict:
+    """Показывает компактный dispatch или полный component по его стабильному имени."""
     snapshot = registry_storage.load_active()
     result = dispatch(snapshot, raw)
     response = {
@@ -26,33 +27,42 @@ def inspect(raw: str) -> dict:
         "parser_id": result.get("parser_id"),
         "captures": result.get("result", {}).get("captures", {}),
         "error": result.get("error"),
-        "parsers": [{
-            "parser_id": parser.parser_id,
-            "family": parser.family,
-            "applicability": [condition.model_dump(mode="json") for condition in parser.applicability],
-            "required_fields": parser.required_fields,
-            "description": parser.description,
-            "record_schema": [field.model_dump(mode="json") for field in parser.record_schema],
-            "layers": [layer.model_dump(mode="json") for layer in parser.layers],
-            "stages": [{
-                "kind": stage.kind,
-                "composite": stage.composite,
-                "codec": stage.codec,
-                "source": stage.source,
-            } for stage in parser.stages],
-        } for parser in snapshot.parsers],
-        "literals": [{
-            "name": item.name,
-            "values": item.values,
-            "description": item.description,
-        } for item in snapshot.literals],
-        "atoms": [item.name for item in snapshot.atoms],
-        "composites": [item.name for item in snapshot.composites],
-        "composite_patterns": {item.name: item.pattern for item in snapshot.composites},
-        "family_descriptions": snapshot.family_descriptions,
     }
+    if component_name is not None:
+        components = [
+            *[("parser", item.parser_id, item) for item in snapshot.parsers],
+            *[("literal", item.name, item) for item in snapshot.literals],
+            *[("atom", item.name, item) for item in snapshot.atoms],
+            *[("composite", item.name, item) for item in snapshot.composites],
+        ]
+        component = next((item for item in components if item[1] == component_name), None)
+        if component is None:
+            response["error"] = "component_not_found"
+            response["component_name"] = component_name
+            return response
+        kind, _, item = component
+        response["component_kind"] = kind
+        response["component"] = item.model_dump(mode="json")
+        return response
+    response["parsers"] = [{
+        "parser_id": parser.parser_id,
+        "family": parser.family,
+        "applicability": [condition.model_dump(mode="json") for condition in parser.applicability],
+        "required_fields": parser.required_fields,
+        "description": parser.description,
+        "layers": [layer.model_dump(mode="json") for layer in parser.layers],
+    } for parser in snapshot.parsers]
+    response["literals"] = [{
+        "name": item.name,
+        "values": item.values,
+        "description": item.description,
+    } for item in snapshot.literals]
+    response["atoms"] = [item.name for item in snapshot.atoms]
+    response["composites"] = [item.name for item in snapshot.composites]
+    response["composite_patterns"] = {item.name: item.pattern for item in snapshot.composites}
+    response["family_descriptions"] = snapshot.family_descriptions
     if result["status"] != "covered":
-        response["semantic_search"] = semantic_search(snapshot, raw, limit=6)
+        response["semantic_search"] = semantic_search(snapshot, raw, limit=6, kinds={"parser"})
     if result["status"] == "ambiguous":
         response["matches"] = [item["parser_id"] for item in result["matches"]]
     if result["status"] == "unknown" and result.get("diagnosis"):
@@ -60,10 +70,18 @@ def inspect(raw: str) -> dict:
         response["diagnosis"] = {
             "parser_id": diagnosis["parser_id"],
             "failed_stage": diagnosis["failed_stage"],
+            "failed_layer": diagnosis.get("failed_layer"),
             "error": diagnosis["error"],
             "captures": diagnosis["captures"],
             "residual": diagnosis["residual"],
+            "failing_path": diagnosis.get("failing_path"),
+            "trace": diagnosis.get("trace", []),
         }
+        parser = next((item for item in snapshot.parsers if item.parser_id == diagnosis["parser_id"]), None)
+        if parser is not None:
+            response["diagnosis"]["parser"] = parser.model_dump(mode="json")
+        if diagnosis.get("failing_path"):
+            response["diagnosis"]["recovery"] = "Измени последний failing component или добавь нужную ветку, не повторяй неизменённый execute"
     return response
 
 
@@ -72,9 +90,9 @@ def execute(
     raw: str,
     parser_id: str | None = None,
     draft_id: str | None = None,
-    grok_name: str | None = None,
+    component_name: str | None = None,
 ) -> dict:
-    """Исполняет atom/composite или parser из active release/draft по стабильным именам."""
+    """Исполняет literal/atom/composite или parser из active release/draft."""
     if draft_id is not None:
         draft = registry_storage.get_draft(draft_id)
         if draft is None:
@@ -82,8 +100,8 @@ def execute(
         snapshot = draft["snapshot"]
     else:
         snapshot = registry_storage.load_active()
-    if grok_name is not None:
-        return execute_grok(snapshot, grok_name, raw)
+    if component_name is not None:
+        return execute_grok(snapshot, component_name, raw)
     if parser_id is None:
         return dispatch(snapshot, raw)
     parser = next((item for item in snapshot.parsers if item.parser_id == parser_id), None)
@@ -127,11 +145,13 @@ def save_draft(
 
 
 @tool
-def validate_draft(draft_id: str) -> dict:
-    """Проверяет atom examples, parser Evidence и глобальную однозначность."""
+def validate_draft(draft_id: str, scope: Literal["components", "release"] = "release") -> dict:
+    """Проверяет components отдельно или весь release без необходимости создавать probe parsers."""
     draft = registry_storage.get_draft(draft_id)
     if draft is None:
         return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
+    if scope == "components":
+        return validate_components(draft["snapshot"])
     return validate_snapshot(draft["snapshot"])
 
 

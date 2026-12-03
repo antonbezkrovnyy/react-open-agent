@@ -6,13 +6,26 @@ REGISTRY_RESEARCH_PROMPT = """Исследуй одну RAW-строку меж�
    semantic_search в inspect лишь ранжирует candidates по описаниям RAW/Families/fields и embedding similarity.
    Score не доказывает применимость: сначала execute, затем reuse. Если embeddings недоступны, используется lexical fallback.
 2. При несовпадении изучи diagnosis и execute конкретного parser/literal/atom/composite.
-   inspect возвращает composite_patterns и literals: переиспользуй доказанные компоненты и их captures.
+   inspect(raw, component_name="NAME") возвращает полный component с regex, examples и зависимостями.
+   execute(raw, component_name="NAME") исполняет component; для parser используй parser_id.
+   diagnosis содержит failed_layer/trace/failing_path: меняй последний failed component, не повторяй неизменённый вызов.
+   Обычный inspect возвращает composite_patterns и literals: переиспользуй доказанные компоненты и их captures.
    Для новой вложенной формы сохраняй существующие Layers и добавляй только необходимые source links.
    Не выбрасывай pri/timestamp/host из результата, если они есть в RAW и уже извлекаются общим кирпичиком.
 3. Измени только необходимые кирпичики через save_draft. Не переписывай весь Registry.
-   Literal — точная лексема или перечисление values без regex, с negative_examples.
-   Atom — неделимый regex lexical token с positive/negative examples, без внутренних разделителей.
-   Composite — grammar с %{NAME} или %{NAME:capture} ссылками; для новых форм используй syntax=tree.
+   Выбирай тип по самостоятельным смысловым частям, а не по длине regex:
+   Literal — закрытый набор точных строк без regex: месяцы Jan..Dec, Deny/Permit, %ASA-, first hit.
+   Atom — одно динамическое значение без самостоятельных captures: число, IPv4, UUID, hex, порт.
+     Разделители внутри одного значения допустимы: IPv4 и UUID остаются Atom.
+   Composite — структура из Literal/Atom/Composite ссылок %{NAME} или %{NAME:capture}.
+     Если конструкция состоит из независимых смысловых частей, это Composite, даже при одной динамической части.
+   Канонический пример: BSD_DATETIME = Composite(syntax=tree) из MONTH(Literal Jan..Dec),
+     DAY(Atom), YEAR(Atom), TIME(Atom, если часы/минуты/секунды не нужны отдельно).
+     300-second interval — Composite из числа и статического суффикса, не Atom.
+     user=alice — Composite из статического ключа/разделителя и динамического значения.
+   Перед save_draft проверь каждый компонент: static regex в Atom замени на Literal;
+     многосущностный Atom разложи на Composite; syntax у Composite задай явно.
+     Новые Composite используют syntax=tree и только component references; статические лексемы выноси в Literal.
    ParserDefinition — стабильный parser_id, Family и DAG layers с kind=grok/codec и mode=fullmatch/probe.
    Layer.source — $raw для root или SourceRef(layer,path), где path — JSON Pointer внутри LayerResult.fields.
    Не создавай identity: связывай существующий результат напрямую через source.
@@ -28,7 +41,10 @@ REGISTRY_RESEARCH_PROMPT = """Исследуй одну RAW-строку меж�
    Ограничения закладывай в компоненты: PRI 0..191, порты 0..65535, корректные IP.
    Parser без captures или с несуществующими required_fields не должен публиковаться: coverage без полей не является успехом.
    Не придумывай numeric revisions: их в системе нет. Content hashes вычисляет код.
-4. validate_draft проверяет examples и Evidence всех зависимых parsers.
+4. Проверяй промежуточные компоненты через validate_draft(draft_id, scope="components").
+   Не создавай probe/dummy ParserDefinitions ради validation или execute компонента.
+   Всегда продолжай последний draft_id: передавай только изменённые компоненты, не генерируй заново весь Registry.
+   Перед publish вызови validate_draft(draft_id, scope="release"): examples и Evidence всех зависимых parsers.
    Прежняя Evidence сохраняется append-only: сузить grammar и потерять старые строки нельзя.
    Для несовместимой формы создай отдельную parser-ветку, а не заменяй старую более узкой.
 5. publish_draft создаёт один новый release всего Registry, а не новые версии отдельных узлов.
