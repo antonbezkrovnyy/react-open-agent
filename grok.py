@@ -121,6 +121,26 @@ def probe_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
     }
 
 
+def search_pattern(pattern: str, value: str, patterns: dict[str, str], timeout_seconds: float = 1.0) -> dict:
+    if pattern in GROK_PATTERNS or pattern in patterns:
+        pattern = f"%{{{pattern}}}"
+    try:
+        compiled = compile_grok(pattern, patterns)
+        match = compiled.search(value, timeout=timeout_seconds)
+    except Exception as error:
+        return {"ok": False, "captures": {}, "matched": "", "residual": value, "error": str(error)}
+    if not match or match.start() == match.end():
+        return {"ok": False, "captures": {}, "matched": "", "residual": value, "error": "no_match"}
+    return {
+        "ok": True,
+        "captures": {key: item for key, item in match.groupdict().items() if item is not None},
+        "matched": match.group(0),
+        "residual": value[match.end():],
+        "span": [match.start(), match.end()],
+        "error": None,
+    }
+
+
 def diagnose_dependencies(pattern: str, value: str, patterns: dict[str, str]) -> dict:
     references = list(GROK_REFERENCE.finditer(pattern))
     for reference in references:

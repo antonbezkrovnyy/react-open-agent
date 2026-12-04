@@ -20,7 +20,7 @@ def model_name() -> str:
     return config_value("EMBED_API_MODEL") or "lexical"
 
 
-def embedding_client():
+def embedding_client(timeout=30.0, max_retries=2):
     if os.getenv("PARSER_SEMANTIC_MODE", "auto") == "lexical":
         return None
     model = config_value("EMBED_API_MODEL")
@@ -32,7 +32,7 @@ def embedding_client():
     api_key = config_value("EMBED_API_KEY") or config_value("PARSER_AI_API_KEY")
     if not model or not base_url or not api_key:
         return None
-    return OpenAI(base_url=base_url, api_key=api_key, timeout=30.0, max_retries=2)
+    return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=max_retries)
 
 
 def encode(client, text: str) -> list[float]:
@@ -146,8 +146,8 @@ def preflight() -> dict:
         return {"ok": False, "mode": "semantic", "model": model_name(), "error": type(error).__name__}
 
 
-def index_snapshot(session, snapshot: RegistrySnapshot) -> dict:
-    client = embedding_client()
+def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
+    client = client or embedding_client()
     if client is None:
         return {"ok": True, "mode": "lexical", "indexed": 0}
     try:
@@ -188,41 +188,51 @@ def lexical_score(query: str, text: str, name: str) -> float:
     return round(min(1.0, overlap + 0.15 * name_hits), 6)
 
 
-def search(snapshot: RegistrySnapshot, query: str, limit: int = 5, kinds: set[str] | None = None) -> dict:
+def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], timeout=8.0) -> dict:
     with registry_storage.Session(registry_storage.engine()) as session:
         research_records = session.scalars(select(registry_storage.ResearchRecord)).all()
-        items = [
-            document
-            for document in documents(snapshot, research_records)
-            if kinds is None or document["kind"] in kinds
-        ]
-        scores = {
-            (document["kind"], document["id"]): lexical_score(query, document["text"], document["id"])
-            for document in items
-        }
+        all_documents = documents(snapshot, research_records)
         mode = "lexical"
-        client = embedding_client()
+        query_vector = None
+        vectors = {}
+        client = embedding_client(timeout=timeout, max_retries=0)
         if client is not None:
             try:
                 query_vector = encode(client, query)
-                index_snapshot(session, snapshot)
-                session.commit()
-                records = session.scalars(select(registry_storage.SemanticEmbeddingRecord)).all()
-                for record in records:
-                    key = (record.entity_kind, record.entity_id)
-                    if key in scores:
-                        scores[key] = round(sum(
-                            left * right for left, right in zip(query_vector, record.vector)
-                        ), 6)
-                mode = "semantic"
+                index_result = index_snapshot(session, snapshot, client=client)
+                if not index_result.get("ok"):
+                    session.rollback()
+                    mode = f"lexical_fallback:{index_result.get('error', 'semantic_index_failed')}"
+                else:
+                    session.commit()
+                    records = session.scalars(select(registry_storage.SemanticEmbeddingRecord)).all()
+                    vectors = {(record.entity_kind, record.entity_id): record.vector for record in records}
+                    mode = "semantic"
             except Exception as error:
+                session.rollback()
                 mode = f"lexical_fallback:{type(error).__name__}"
-    matches = sorted(
-        ({
-            "kind": document["kind"],
-            "id": document["id"],
-            "score": scores[(document["kind"], document["id"])],
-        } for document in items),
-        key=lambda item: (-item["score"], item["kind"], item["id"]),
-    )
-    return {"mode": mode, "model": model_name(), "candidates": matches[:limit]}
+        results = []
+        for request in requests:
+            kinds = request.get("kinds")
+            items = [document for document in all_documents if kinds is None or document["kind"] in kinds]
+            scores = {
+                (document["kind"], document["id"]): lexical_score(query, document["text"], document["id"])
+                for document in items
+            }
+            if mode == "semantic":
+                for document in items:
+                    key = (document["kind"], document["id"])
+                    vector = vectors.get(key)
+                    if vector is not None:
+                        scores[key] = round(sum(left * right for left, right in zip(query_vector, vector)), 6)
+            matches = sorted(
+                ({"kind": document["kind"], "id": document["id"], "score": scores[(document["kind"], document["id"])]} for document in items),
+                key=lambda item: (-item["score"], item["kind"], item["id"]),
+            )
+            results.append({"candidates": matches[:request.get("limit", 5)]})
+    return {"mode": mode, "model": model_name(), "results": results}
+
+
+def search(snapshot: RegistrySnapshot, query: str, limit: int = 5, kinds: set[str] | None = None) -> dict:
+    result = search_many(snapshot, query, [{"limit": limit, "kinds": kinds}])
+    return {"mode": result["mode"], "model": result["model"], "candidates": result["results"][0]["candidates"]}

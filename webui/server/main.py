@@ -1,12 +1,14 @@
 from pathlib import Path
+import re
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 import registry_tools
+from registry_schemas import ParserDefinition
 from .registry import RegistryService
 
 
@@ -24,6 +26,33 @@ class ExecuteInput(BaseModel):
     component_name: str | None = None
 
 
+class PreviewInput(DraftInput):
+    raw: str
+    parser_id: str | None = None
+    component_name: str | None = None
+
+
+class SearchInput(BaseModel):
+    query: str
+    mode: str = "hybrid"
+
+
+class RawInput(BaseModel):
+    raw: str
+
+
+class AnalyzeInput(RawInput):
+    codec: str | None = None
+    path: str = "/message"
+    include_advisor: bool = False
+
+
+class AdvisorInput(BaseModel):
+    message: str
+    raw: str = ""
+    work: dict = {}
+
+
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "frontend" / "dist"
 DOCS_DIR = ROOT.parent / "docs"
@@ -35,6 +64,29 @@ def documentation_file(root: Path, path: str) -> FileResponse:
     if root not in target.parents or not target.is_file():
         raise HTTPException(status_code=404, detail="Документ не найден")
     return FileResponse(target)
+
+
+def draft_definitions(payload: DraftInput) -> dict:
+    data = payload.model_dump(exclude_none=True)
+    data["parsers"] = [
+        {key: value for key, value in parser.items() if key in ParserDefinition.model_fields}
+        for parser in data["parsers"]
+    ]
+    return data
+
+
+def validation_detail(error: ValueError) -> str:
+    if not isinstance(error, ValidationError):
+        return str(error)
+    messages = {
+        "too_short": "Нужен хотя бы один элемент",
+        "string_pattern_mismatch": "Неверный формат",
+        "extra_forbidden": "Неподдерживаемое поле",
+    }
+    return "\n".join(
+        f"{'.'.join(str(part) for part in item['loc'])}: {messages.get(item['type'], item['msg'])}"
+        for item in error.errors()
+    )
 
 
 def create_app(service: RegistryService | None = None) -> FastAPI:
@@ -66,11 +118,38 @@ def create_app(service: RegistryService | None = None) -> FastAPI:
         try:
             return service.connect(database_url)
         except ValueError as error:
-            raise HTTPException(status_code=400, detail=str(error)) from error
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
 
     @app.post("/api/execute")
     def execute(payload: ExecuteInput):
         return service.execute(payload.raw)
+
+    @app.post("/api/workbench/preview")
+    def preview(payload: PreviewInput):
+        try:
+            return service.preview(payload.model_dump(exclude={"raw", "parser_id", "component_name"}), payload.raw, payload.parser_id, payload.component_name)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
+
+    @app.get("/api/dream/report")
+    def dream_report():
+        return service.dream_report()
+
+    @app.post("/api/workbench/search")
+    def search(payload: SearchInput):
+        return service.search_components(payload.query, payload.mode)
+
+    @app.post("/api/workbench/probe")
+    def probe(payload: RawInput):
+        return service.probe_components(payload.raw)
+
+    @app.post("/api/workbench/analyze")
+    def analyze(payload: AnalyzeInput):
+        return service.analyze(payload.raw, payload.codec, payload.path, payload.include_advisor)
+
+    @app.post("/api/advisor/chat")
+    def advisor_chat(payload: AdvisorInput):
+        return service.advisor_chat(payload.message, payload.raw, payload.work)
 
     @app.get("/api/events")
     def events(
@@ -107,11 +186,17 @@ def create_app(service: RegistryService | None = None) -> FastAPI:
 
     @app.post("/api/drafts")
     def create_draft(payload: DraftInput):
-        return registry_tools.save_draft.invoke(payload.model_dump(exclude_none=True))
+        try:
+            return registry_tools.save_draft.invoke(draft_definitions(payload))
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
 
     @app.put("/api/drafts/{draft_id}")
     def update_draft(draft_id: str, payload: DraftInput):
-        return registry_tools.save_draft.invoke({"draft_id": draft_id, **payload.model_dump(exclude_none=True)})
+        try:
+            return registry_tools.save_draft.invoke({"draft_id": draft_id, **draft_definitions(payload)})
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
 
     @app.get("/api/drafts/{draft_id}/diff")
     def draft_diff(draft_id: str):
@@ -185,6 +270,20 @@ def create_app(service: RegistryService | None = None) -> FastAPI:
     @app.get("/api/feedback")
     def feedback():
         return service.feedback()
+
+    @app.get("/api/exports/parser-pack.yaml")
+    def export_pack(parser_id: str | None = None, family: str | None = None):
+        if (parser_id is None) == (family is None):
+            raise HTTPException(status_code=400, detail="Укажите ровно один parser_id или family")
+        content = service.export_pack_yaml(parser_id=parser_id, family=family)
+        if content is None:
+            raise HTTPException(status_code=404, detail="Парсер или семейство не найдено")
+        filename = re.sub(r"[^A-Za-z0-9._-]+", "-", parser_id or family or "parser-pack").strip("-")
+        return Response(
+            content=content,
+            media_type="application/yaml; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}.yaml"'},
+        )
 
     @app.get("/docs/{path:path}")
     def docs(path: str):

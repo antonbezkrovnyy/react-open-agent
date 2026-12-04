@@ -501,6 +501,7 @@ dependencies = [
     { name = "openai" },
     { name = "psycopg", extra = ["binary"] },
     { name = "python-dotenv" },
+    { name = "pyyaml" },
     { name = "regex" },
     { name = "sqlalchemy" },
 ]
@@ -518,6 +519,7 @@ requires-dist = [
     { name = "openai", specifier = ">=3.57.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "pyyaml", specifier = ">=6.0.2,<7" },
     { name = "regex", specifier = ">=2026.11.19" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
 ]

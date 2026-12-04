@@ -211,12 +211,25 @@ class RegistryService:
                 .where(registry_storage.DraftRecord.status == "draft")
                 .order_by(registry_storage.DraftRecord.updated_at.desc())
             ).all()
-        return {"items": [{
-            "draft_id": record.draft_id,
-            "base_release": record.base_release,
-            "status": record.status,
-            "updated_at": record.updated_at,
-        } for record in records]}
+        items = []
+        base_snapshots = {}
+        for record in records:
+            if record.base_release not in base_snapshots:
+                base_snapshots[record.base_release] = registry_storage.load_release(record.base_release)
+            base = base_snapshots[record.base_release]
+            base_parsers = {parser.parser_id: parser.model_dump(mode="json") for parser in base.parsers} if base else {}
+            parser_ids = [
+                parser["parser_id"] for parser in record.payload.get("parsers", [])
+                if base_parsers.get(parser["parser_id"]) != parser
+            ]
+            items.append({
+                "draft_id": record.draft_id,
+                "base_release": record.base_release,
+                "status": record.status,
+                "updated_at": record.updated_at,
+                "parser_ids": parser_ids,
+            })
+        return {"items": items}
 
     def draft(self, draft_id: str) -> dict | None:
         return registry_storage.get_draft(draft_id)
@@ -241,6 +254,7 @@ class RegistryService:
         component_items = self.components()["items"]
         return {
             **self.parser_item(parser),
+            "family_description": self.snapshot.family_descriptions.get(parser.family, ""),
             "components": [item for item in component_items if item["name"] in expanded],
         }
 
@@ -300,6 +314,48 @@ class RegistryService:
     def execute(self, raw: str) -> dict:
         from registry_runtime import dispatch
         return dispatch(self.snapshot, raw)
+
+    def preview(self, definitions: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
+        import registry_workbench
+        return registry_workbench.preview(self.snapshot, definitions, raw, parser_id, component_name)
+
+    def dream_report(self) -> dict:
+        import registry_dream
+        return registry_dream.consolidation_report(self.snapshot)
+
+    def search_components(self, query: str, mode: str = "hybrid") -> dict:
+        import registry_workbench
+        return registry_workbench.search_components(self.snapshot, query, mode)
+
+    def probe_components(self, raw: str) -> dict:
+        import registry_workbench
+        return registry_workbench.probe_components(self.snapshot, raw)
+
+    def analyze(self, raw: str, codec: str | None = None, path: str = "/message", include_advisor: bool = False) -> dict:
+        import registry_workbench
+        result = registry_workbench.analyze(self.snapshot, raw, codec, path)
+        if result.get("input_error"):
+            result["advisor_error"] = result["input_error"]
+            return result
+        if not include_advisor:
+            return result
+        advisor = self.advisor_chat(
+            "Проанализируй RAW для построения parser. Укажи похожие Family/parsers, что можно переиспользовать и что нужно подтвердить документацией.",
+            result["input"],
+            {},
+        )
+        if advisor["ok"]:
+            result["advisor"] = advisor["text"]
+        else:
+            result["advisor_error"] = advisor["error"]
+        return result
+
+    def advisor_chat(self, message: str, raw: str, work: dict) -> dict:
+        from . import advisor
+        try:
+            return advisor.chat(message, raw, work)
+        except Exception as error:
+            return {"ok": False, "error": f"{type(error).__name__}: {error}"}
 
     def tree(self) -> dict:
         components = {
@@ -397,6 +453,13 @@ class RegistryService:
             "active": record.version == self.snapshot.version,
             "snapshot": record.payload,
         }
+
+    def export_pack_yaml(self, parser_id: str | None = None, family: str | None = None) -> str | None:
+        import registry_pack
+        from sqlalchemy import select
+        with registry_storage.Session(registry_storage.engine()) as session:
+            research_records = session.scalars(select(registry_storage.ResearchRecord).order_by(registry_storage.ResearchRecord.id)).all()
+        return registry_pack.export_pack(self.snapshot, research_records, registry_storage.list_feedback(None), parser_id=parser_id, family=family)
 
     def research(self) -> dict:
         from sqlalchemy import select

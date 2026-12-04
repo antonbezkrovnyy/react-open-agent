@@ -177,7 +177,7 @@ class Layer(RegistryModel):
 
 class EvidenceCase(RegistryModel):
     raw: str = Field(min_length=1)
-    expected: dict[str, str] = Field(default_factory=dict)
+    expected: dict[str, object] = Field(default_factory=dict)
 
 
 class CaptureCondition(RegistryModel):

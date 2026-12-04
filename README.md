@@ -24,7 +24,8 @@
 
 ## Документация
 
-- [Операторский Web UI](webui/README.md) — Evidence, деревья компонентов и парсеров, редактор, drafts, releases, Research, качество и offline запуск.
+- [Операторский Web UI](webui/README.md) — конструктор с live preview, поиск и reuse, Evidence, drafts, releases, Research, качество и offline запуск.
+- [Parser Pack YAML](docs/parser-pack-yaml.md) — экспорт конкретного парсера или Family с dependency closure и Evidence.
 - [Простое руководство](docs/dag-v1-guide.md) — запуск, дерево и разбор кирпичиков.
 - [Что и когда меняется](docs/dag-v1-changes.md) — safe extension, новые ветки и Evidence.
 - [Нормативная спецификация](docs/dag-v1-spec.md) — contracts, persistence, gates и семь tools.

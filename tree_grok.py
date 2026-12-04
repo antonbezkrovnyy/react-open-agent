@@ -344,8 +344,11 @@ def execute_composite(
     )
     try:
         matches = executor.evaluate(parse_pattern(components[name].pattern), 0, ())
-        if mode == "probe":
+        if mode in {"probe", "prefix"}:
             probes = executor.deduplicate(matches)
+            if mode == "prefix" and probes:
+                longest = max(probe.end for probe in probes)
+                probes = [probe for probe in probes if probe.end == longest]
             if not probes:
                 return failure_result(name, raw, executor.failures)
             if len(probes) != 1:

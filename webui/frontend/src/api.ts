@@ -10,7 +10,13 @@ export async function get<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(body || `HTTP ${response.status}`);
+    let message = body || `HTTP ${response.status}`;
+    try {
+      const parsed = JSON.parse(body) as { detail?: unknown };
+      if (parsed.detail !== undefined) message = typeof parsed.detail === "string" ? parsed.detail : JSON.stringify(parsed.detail);
+    } catch {
+    }
+    throw new Error(message);
   }
   return response.json() as Promise<T>;
 }

@@ -36,7 +36,7 @@ export default function OverviewPage({ overview, navigate }: Props) {
         <Stat label="Компоненты" value={componentCount} hint={`${overview.literals} литералов · ${overview.atoms} атомов · ${overview.composites} композитов`} icon={<Boxes size={21} />} onClick={() => navigate("components/composites")} />
         <Stat label="Примеры для проверки" value={overview.evidence_total} hint={`${overview.quality.events} положительных · ${negativeCount} отрицательных`} icon={<FileText size={21} />} onClick={() => navigate("events")} />
         <Stat label="Ошибки в примерах" value={overview.quality.issues} hint="Проверка положительных Evidence" icon={<ShieldCheck size={21} />} onClick={() => navigate("quality")} />
-        <Stat label="Незавершённые черновики" value={overview.drafts_count} hint="Не влияют на активный релиз" icon={<FilePlus2 size={21} />} onClick={() => navigate("editor")} />
+        <Stat label="Незавершённые черновики" value={overview.drafts_count} hint="Не влияют на активный релиз" icon={<FilePlus2 size={21} />} onClick={() => navigate("parsers")} />
       </div>
       <Panel>
         <div className="section-heading">
@@ -63,7 +63,7 @@ export default function OverviewPage({ overview, navigate }: Props) {
         <Panel>
           <div className="section-heading"><div><h2>Незавершённая работа</h2><p>Черновики можно проверить и опубликовать отдельным релизом</p></div></div>
           <p className="description overview-draft-text">{overview.drafts_count ? `${overview.drafts_count} черновиков ожидают проверки или публикации. Активный релиз ${overview.release} они не изменяют.` : "Нет активных черновиков. Можно создать новый парсер в редакторе."}</p>
-          <button className="button button-secondary" onClick={() => navigate("editor")}>Открыть черновики</button>
+          <button className="button button-secondary" onClick={() => navigate("parsers")}>Открыть черновики</button>
         </Panel>
       </div>
     </>

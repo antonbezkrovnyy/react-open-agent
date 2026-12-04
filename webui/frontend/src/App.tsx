@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, BookOpen, Boxes, Database, FileText, GitBranch, History, Layers3, Play, ShieldCheck, SquarePen } from "lucide-react";
+import { Activity, BookOpen, Boxes, Database, FileText, GitBranch, History, Layers3, Moon, Play, ShieldCheck, SquarePen } from "lucide-react";
 import OverviewPage from "./pages/OverviewPage";
 import EventsPage from "./pages/EventsPage";
 import ParsersPage from "./pages/ParsersPage";
@@ -7,6 +7,7 @@ import ComponentsPage from "./pages/ComponentsPage";
 import QualityPage from "./pages/QualityPage";
 import EditorPage from "./pages/EditorPage";
 import DocumentationPage from "./pages/DocumentationPage";
+import DreamPage from "./pages/DreamPage";
 import ReleasesPage from "./pages/ReleasesPage";
 import KnowledgePage from "./pages/KnowledgePage";
 import ConnectionDialog from "./pages/ConnectionDialog";
@@ -25,31 +26,41 @@ const pages = [
   { id: "releases", label: "Релизы", icon: GitBranch },
   { id: "knowledge", label: "Исследования", icon: History },
   { id: "quality", label: "Качество", icon: ShieldCheck },
+  { id: "dream", label: "Dream", icon: Moon },
   { id: "docs", label: "Документация", icon: BookOpen },
 ];
 
 function currentPage() {
   const hash = window.location.hash.replace("#", "").split("/")[0];
+  if (hash === "draft") return "editor";
   return pages.some((page) => page.id === hash) ? hash : "overview";
 }
 
 export default function App() {
   const [page, setPage] = useState(currentPage);
+  const [route, setRoute] = useState(window.location.hash);
   const [eventLine, setEventLine] = useState<number | null>(null);
   const [connectionOpen, setConnectionOpen] = useState(false);
   const [rawOpen, setRawOpen] = useState(false);
   const [editorRaw, setEditorRaw] = useState<string | undefined>();
   const overview = useApi<Overview>("/api/overview");
-  const editorParserId = window.location.hash.startsWith("#editor/") ? decodeURIComponent(window.location.hash.slice("#editor/".length)) : undefined;
+  const editorParserId = route.startsWith("#editor/") ? decodeURIComponent(route.slice("#editor/".length)) : undefined;
+  const draftRoute = route.startsWith("#draft/") ? route.slice("#draft/".length).split("/") : [];
+  const editorDraftId = draftRoute[0] ? decodeURIComponent(draftRoute[0]) : undefined;
+  const editorDraftParserId = draftRoute[1] ? decodeURIComponent(draftRoute[1]) : undefined;
 
   useEffect(() => {
-    const listener = () => setPage(currentPage());
+    const listener = () => {
+      setRoute(window.location.hash);
+      setPage(currentPage());
+    };
     window.addEventListener("hashchange", listener);
     return () => window.removeEventListener("hashchange", listener);
   }, []);
 
   function navigate(id: string) {
     window.location.hash = id;
+    setRoute(window.location.hash);
     setPage(currentPage());
   }
 
@@ -101,12 +112,13 @@ export default function App() {
           <>
             {page === "overview" && <OverviewPage overview={overview.data} navigate={navigate} />}
             {page === "events" && <EventsPage overview={overview.data} openEvent={setEventLine} />}
-            {page === "editor" && <EditorPage key={`${editorParserId ?? "new"}-${editorRaw ?? ""}`} parserId={editorParserId} initialRaw={editorRaw} />}
-            {page === "parsers" && <ParsersPage openEditor={(parserId) => navigate(parserId ? `editor/${parserId}` : "editor")} />}
+            {page === "editor" && <EditorPage key={`${editorParserId ?? "new"}-${editorDraftId ?? ""}-${editorDraftParserId ?? ""}-${editorRaw ?? ""}`} parserId={editorParserId} draftIdentifier={editorDraftId} draftParserId={editorDraftParserId} initialRaw={editorRaw} onPublished={overview.reload} />}
+            {page === "parsers" && <ParsersPage openEditor={(parserId) => navigate(parserId ? `editor/${parserId}` : "editor")} openDraft={(draftId, parserId) => navigate(`draft/${encodeURIComponent(draftId)}/${encodeURIComponent(parserId)}`)} />}
             {page === "components" && <ComponentsPage />}
             {page === "releases" && <ReleasesPage />}
             {page === "knowledge" && <KnowledgePage />}
             {page === "quality" && <QualityPage overview={overview.data} />}
+            {page === "dream" && <DreamPage />}
             {page === "docs" && <DocumentationPage />}
           </>
         )}

@@ -273,7 +273,7 @@ def execute_grok(snapshot: RegistrySnapshot, name: str, raw: str, mode: str = "f
     component = components.get(name)
     if component is not None and getattr(component, "syntax", "grok") == "tree":
         return tree_grok.execute_composite(name, raw, components, definitions(snapshot), mode=mode)
-    if mode == "probe":
+    if mode in {"probe", "prefix"}:
         return grok.probe_pattern(f"%{{{name}}}", raw, definitions(snapshot))
     return grok.execute_pattern(name, raw, definitions(snapshot))
 
@@ -415,15 +415,14 @@ def field_type_error(field: FieldSpec, value) -> str | None:
     elif field.type == "timestamp":
         valid = valid_timestamp(value)
     elif field.type == "integer":
-        valid = not isinstance(value, bool) and isinstance(value, int)
         if isinstance(value, str):
             try:
                 int(value)
                 valid = True
             except ValueError:
                 valid = False
-        elif not isinstance(value, str):
-            valid = False
+        else:
+            valid = not isinstance(value, bool) and isinstance(value, int)
     elif field.type == "ip":
         try:
             ipaddress.ip_address(value)

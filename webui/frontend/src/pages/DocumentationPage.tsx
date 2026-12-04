@@ -8,6 +8,8 @@ const references = [
   { href: "/docs/parser-implementation-contract.md", title: "Контракт реализации", description: "Слои, SourceRef, выполнение, безопасность и остановка." },
   { href: "/docs/dag-v1-guide.md", title: "Руководство по Registry", description: "Запуск, replay, семантический поиск и PostgreSQL." },
   { href: "/research/049-quality-remediation.md", title: "R049 · Исправление качества", description: "Результаты cold/replay прогонов и известные ограничения." },
+  { href: "/docs/parser-pack-yaml.md", title: "Экспорт Parser Pack YAML", description: "Скачивание парсера или Family, их зависимостей, Evidence и Research." },
+  { href: "/docs/parser-constructor.md", title: "Конструктор парсеров", description: "Поиск и reuse, live preview, probe, Evidence и плавающий консультант." },
 ];
 
 const topics = [

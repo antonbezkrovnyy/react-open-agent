@@ -12,9 +12,13 @@ LLM и embeddings не требуются для редактирования, �
 - **Примеры:** positive/negative Evidence всех опубликованных парсеров, поиск и фильтры; это не отдельный событийный корпус.
 - **Парсеры:** дерево `Family → ParserDefinition → Layer`; RecordSchema и Evidence раскрываются у конкретного парсера.
 - **Компоненты:** вкладки Composite/Atom/Literal с количеством; лес корневых Composite с зависимостями `Composite → Atom/Literal`, regex, values и примерами у каждого узла. Для Atom/Literal показываются прямые и вложенные композиты и парсеры, где они используются, с переходами к ним.
-- **Редактор:** создание ParserDefinition и компонентов, редактирование Layers, RecordSchema и Evidence.
+- **Конструктор:** явный root Grok pattern, Layer DAG с Grok/codec/SourceRef/params, библиотека с exact/semantic/hybrid search, визуальное дерево компонентов, автоматическая RecordSchema, Evidence и live preview несохранённого состояния.
+- **Analyze и probe:** похожие Family/parsers и существующие композиты внутри RAW с matched fragment/span/captures.
+- **Dream:** отчёт о кандидатах на сокращение и актуализацию ядра: одинаковые определения, недостижимые компоненты, пустые описания, конфликты типов и английские описания для русской локализации. Сам отчёт не вызывает модель и не меняет Registry. Кнопка **«Предложить решение»** передаёт конкретный кандидат read-only консультанту; он может использовать inspect/execute/web_search, но не save/publish.
+- **Консультант:** плавающий чат с общими inspect/execute/web_search и preview текущей работы; ответ текстом, без save/publish.
 - **Draft lifecycle:** save → diff → Components/Release validation → execute → publish.
 - **Releases:** состав каждого снимка и diff added/removed/changed относительно предыдущего релиза, включая before/after.
+- **Экспорт YAML:** конкретный ParserDefinition или Family с dependency closure, Evidence, Research и связанным Feedback скачиваются из дерева парсеров или `/api/exports/parser-pack.yaml?parser_id=...` / `?family=...`. Импорт пока не реализован.
 - **Исследования:** ResearchReport, структура, стратегия, RecordSchema, особенности формата, pitfalls и uncertainties; отдельная таблица Feedback.
 - **Качество:** конкретные нарушения required/conditional fields, RecordSchema, RAW substring и типов по положительным Evidence.
 - **Документация:** встроенный operator guide и полные спецификации.
@@ -57,8 +61,8 @@ Production build складывается в `webui/frontend/dist` и разда
 
 1. Выбрать БД и при необходимости проверить произвольную RAW через верхнюю панель.
 2. Открыть существующий parser или создать новый на основе неизвестной строки.
-3. Задать ParserDefinition, Layers, required fields, RecordSchema и ожидаемые captures.
-4. Добавить компоненты формой или через Advanced JSON; не заменять Composite одним широким Atom.
+3. Вставить RAW, при необходимости выбрать codec и путь к строке; нажимать **«Добавить сущность»** и собирать grammar из существующих или новых компонентов без JSON.
+4. Выполнить live preview, затем открыть настройки и проверить ParserDefinition, Layers, RecordSchema и Evidence. Несохранённая работа восстанавливается после reload в той же вкладке; **«Начать заново»** удаляет только её локальную копию.
 5. Сохранить draft и посмотреть added/removed/changed.
 6. Выполнить `Components` и `Release` validation.
 7. Запустить parser на RAW и проверить captures, residual и failing path.
@@ -94,4 +98,6 @@ npm run build
 - `docs/parser-bricks-spec.md`;
 - `docs/parser-implementation-contract.md`;
 - `docs/dag-v1-guide.md`;
-- `research/049-quality-remediation.md`.
+- `research/049-quality-remediation.md`;
+- `docs/parser-pack-yaml.md` — экспорт конкретного парсера или Family в YAML;
+- `docs/parser-constructor.md` — конструктор, preview, поиск, probe и консультант.

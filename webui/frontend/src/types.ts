@@ -93,8 +93,9 @@ export type ParserItem = {
   layers: Layer[];
   applicability: Applicability[];
   example: string | null;
-  evidence: { raw: string; expected: Record<string, string> }[];
+  evidence: { raw: string; expected: Record<string, unknown> }[];
   negative_evidence: string[];
+  family_description?: string;
 };
 
 export type EventDetail = EventItem & {
@@ -123,11 +124,39 @@ export type Quality = {
   by_kind: Record<string, number>;
 };
 
+export type DreamCandidate = {
+  candidate_id: string;
+  kind: "duplicate_components" | "unused_component" | "missing_description" | "field_type_conflict" | "localization";
+  title: string;
+  entities: string[];
+  reason: string;
+  action: string;
+  references: Record<string, { parsers: string[]; composites: string[] }>;
+};
+
+export type DreamReport = {
+  release: number;
+  read_only: boolean;
+  can_apply: boolean;
+  summary: {
+    candidates: number;
+    duplicate_components: number;
+    unused_components: number;
+    missing_descriptions: number;
+    field_type_conflicts: number;
+    localization: number;
+    english_descriptions: number;
+  };
+  candidates: DreamCandidate[];
+  note: string;
+};
+
 export type DraftSummary = {
   draft_id: string;
   base_release: number;
   status: string;
   updated_at: string;
+  parser_ids: string[];
 };
 
 export type DiffEntry = {
@@ -265,4 +294,48 @@ export type QualityIssue = {
 export type ConnectionInfo = {
   current: string;
   databases: string[];
+};
+
+export type ComponentSearchItem = ComponentItem & {
+  score: number;
+  exact_score: number;
+  semantic_score: number | null;
+  match: "exact" | "semantic" | "hybrid";
+  composites_count: number;
+  parsers_count: number;
+  composite_ids: string[];
+  parser_ids: string[];
+};
+
+export type ProbeMatch = {
+  name: string;
+  kind: "composite";
+  description: string;
+  syntax: string;
+  matched: string;
+  span: [number, number];
+  captures: Record<string, string>;
+  alternatives: number;
+  related_parser_ids?: string[];
+};
+
+export type AnalysisResult = {
+  status: "covered" | "unknown" | "ambiguous";
+  parser_id?: string | null;
+  input: string;
+  input_error?: string;
+  families: { name: string; description: string; score: number; parsers_count: number }[];
+  parsers: { parser_id: string; family: string; description: string; score: number }[];
+  components: ProbeMatch[];
+  other_components: ProbeMatch[];
+  probe_complete: boolean;
+  recommendation: string;
+  advisor?: string;
+  advisor_error?: string;
+};
+
+export type PreviewResult = {
+  state_hash: string;
+  input?: string;
+  result: ExecuteResult & { matched?: string; span?: [number, number] };
 };
