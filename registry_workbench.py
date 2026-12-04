@@ -20,6 +20,10 @@ def preview_model(model, item: dict, raw: str):
         if not data.get("negative_examples"):
             data["negative_examples"] = ["preview-negative"]
     if model is ParserDefinition:
+        if not data.get("parser_id"):
+            data["parser_id"] = "preview.event"
+        if not data.get("family"):
+            data["family"] = "preview"
         if not data.get("required_fields"):
             layers = [layer if isinstance(layer, dict) else layer.model_dump(mode="json") for layer in data.get("layers", [])]
             codec_layer = next((layer for layer in layers if layer.get("source") == "$raw" and layer.get("kind") == "codec"), None)
@@ -70,8 +74,8 @@ def component_input(snapshot: RegistrySnapshot, raw: str) -> tuple[str | None, d
     return raw, None
 
 
-def preview(snapshot: RegistrySnapshot, definitions_input: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
-    candidate = build_snapshot(
+def candidate_snapshot(snapshot: RegistrySnapshot, definitions_input: dict, raw: str) -> RegistrySnapshot:
+    return build_snapshot(
         snapshot,
         literals=[preview_model(LiteralComponent, item, raw) for item in definitions_input.get("literals", [])],
         atoms=[preview_model(Atom, item, raw) for item in definitions_input.get("atoms", [])],
@@ -79,6 +83,10 @@ def preview(snapshot: RegistrySnapshot, definitions_input: dict, raw: str, parse
         parsers=[preview_model(ParserDefinition, item, raw) for item in definitions_input.get("parsers", [])],
         family_descriptions=definitions_input.get("family_descriptions"),
     )
+
+
+def preview(snapshot: RegistrySnapshot, definitions_input: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
+    candidate = candidate_snapshot(snapshot, definitions_input, raw)
     preview_input = raw
     if component_name is not None:
         component_raw, input_error = component_input(candidate, raw)
@@ -96,6 +104,75 @@ def preview(snapshot: RegistrySnapshot, definitions_input: dict, raw: str, parse
         if "matched" not in result:
             result = {**result, "matched": source_trace.get("matched", ""), "matched_prefix": source_trace.get("matched_prefix", source_trace.get("matched", ""))}
     return {"state_hash": candidate.content_hash(), "input": preview_input, "result": result}
+
+
+def next_components(snapshot: RegistrySnapshot, definitions_input: dict, raw: str, parser_id: str | None = None, component_name: str | None = None, limit: int = 8, deadline_seconds: float = 3.0) -> dict:
+    definitions_input = {
+        **definitions_input,
+        "parsers": [item for item in definitions_input.get("parsers", []) if item.get("layers")],
+    }
+    candidate = candidate_snapshot(snapshot, definitions_input, raw)
+    current = preview(snapshot, definitions_input, raw, parser_id=parser_id, component_name=component_name)
+    current_result = current["result"]
+    input_value = current["input"]
+    residual_value = current_result.get("residual")
+    if residual_value is None:
+        residual_value = current_result.get("remaining_input")
+    residual = input_value if residual_value is None else residual_value
+    if current_result.get("matched"):
+        residual = input_value[len(current_result["matched"]):]
+    usage = component_usage(candidate)
+    kinds = {
+        item.name: kind
+        for kind, items in (("literal", candidate.literals), ("atom", candidate.atoms), ("composite", candidate.composites))
+        for item in items
+    }
+    components = {
+        item.name: item
+        for item in [*candidate.literals, *candidate.atoms, *candidate.composites]
+        if item.name != component_name
+    }
+
+    def reaches_root(name: str, visited: set[str]) -> bool:
+        if not component_name:
+            return False
+        if name == component_name:
+            return True
+        if name in visited:
+            return False
+        visited.add(name)
+        return any(reaches_root(dependency, visited) for dependency in getattr(components.get(name), "dependencies", {}))
+
+    candidates = [(name, component) for name, component in components.items() if not reaches_root(name, set())]
+    matches = []
+    started = time.monotonic()
+    processed = 0
+    for name, component in candidates:
+        if time.monotonic() - started >= deadline_seconds:
+            break
+        processed += 1
+        result = execute_grok(candidate, name, residual, mode="prefix")
+        matched = result.get("matched") or result.get("matched_prefix") or ""
+        if not result.get("ok") or not matched:
+            continue
+        item = component_items(candidate, name, kinds[name])
+        matches.append({
+            **item,
+            "matched": matched,
+            "captures": result.get("captures", {}),
+            "parsers_count": len(usage[name]["parsers"]),
+            "composites_count": len(usage[name]["composites"]),
+        })
+    kind_priority = {"composite": 0, "literal": 1, "atom": 2}
+    matches.sort(key=lambda item: (kind_priority[item["kind"]], -item["parsers_count"], -item["composites_count"], -len(item["matched"]), item["name"]))
+    return {
+        "input": input_value,
+        "matched_current": current_result.get("matched") or current_result.get("matched_prefix") or "",
+        "residual": residual,
+        "complete": processed == len(candidates),
+        "done": not residual,
+        "items": matches[:limit],
+    }
 
 
 def component_usage(snapshot: RegistrySnapshot) -> dict[str, dict]:

@@ -319,6 +319,10 @@ class RegistryService:
         import registry_workbench
         return registry_workbench.preview(self.snapshot, definitions, raw, parser_id, component_name)
 
+    def next_components(self, definitions: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
+        import registry_workbench
+        return registry_workbench.next_components(self.snapshot, definitions, raw, parser_id, component_name)
+
     def dream_report(self) -> dict:
         import registry_dream
         return registry_dream.consolidation_report(self.snapshot)

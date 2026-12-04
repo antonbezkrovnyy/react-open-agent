@@ -117,6 +117,30 @@ export type ComponentItem = {
   negative_examples: string[];
 };
 
+export type ComponentWork = {
+  parsers: ParserItem[];
+  family_descriptions: Record<string, string>;
+  literals: ComponentItem[];
+  atoms: ComponentItem[];
+  composites: ComponentItem[];
+};
+
+export type NextComponentItem = ComponentItem & {
+  matched: string;
+  captures: Record<string, unknown>;
+  parsers_count: number;
+  composites_count: number;
+};
+
+export type NextComponentsResult = {
+  input: string;
+  matched_current: string;
+  residual: string;
+  complete: boolean;
+  done: boolean;
+  items: NextComponentItem[];
+};
+
 export type Quality = {
   totals: QualityTotals;
   parsers: ParserUsage[];

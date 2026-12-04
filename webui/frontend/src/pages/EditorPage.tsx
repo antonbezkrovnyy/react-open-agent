@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Play, Plus, RotateCcw, Save, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Play, Plus, RotateCcw, Save, Send, ShieldCheck, Trash2, WandSparkles, X } from "lucide-react";
 import { get } from "../api";
 import ComponentLibrary from "./ComponentLibrary";
 import AdvisorChat from "./AdvisorChat";
-import type { Applicability, ComponentItem, DiffResult, FieldSpec, Layer, ParserItem, PreviewResult, PublishResult, ValidationResult } from "../types";
+import type { Applicability, ComponentItem, ComponentWork, DiffResult, FieldSpec, Layer, NextComponentsResult, ParserItem, PreviewResult, PublishResult, ValidationResult } from "../types";
 import { Badge, CodeBlock, Empty, Loading, PageHeader, Panel } from "../ui";
 
 type EvidenceEditor = { raw: string; expected: Record<string, unknown> };
@@ -12,9 +12,9 @@ type StoredComponent = {
   name: string;
   description: string;
   negative_examples: string[];
-  values?: string[];
-  pattern?: string;
-  syntax?: string;
+  values?: string[] | null;
+  pattern?: string | null;
+  syntax?: string | null;
   dependencies?: Record<string, string>;
   positive_examples?: string[];
 };
@@ -325,12 +325,22 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
   const [restorePending, setRestorePending] = useState(Boolean(parserId || draftIdentifier));
   const [validatedWorkKey, setValidatedWorkKey] = useState("");
   const [executedWorkKey, setExecutedWorkKey] = useState("");
+  const [nextResult, setNextResult] = useState<NextComponentsResult | null>(null);
+  const [nextBusy, setNextBusy] = useState(false);
 
   const selected = components.find((item) => item.name === selectedName) ?? null;
   const previewMatched = preview?.result.matched ?? preview?.result.matched_prefix ?? "";
   const rootComponent = components.find((item) => item.name === rootComposite && item.kind === "composite") ?? null;
   const rootPattern = rootComponent?.pattern ?? rootDraftPattern;
   const currentReferences = useMemo(() => grammarReferences(rootPattern), [rootPattern]);
+
+  function captureValue(alias: string | undefined) {
+    if (!alias || previewWorkKey !== previewKey) return null;
+    const value = preview?.result.captures?.[alias];
+    if (value === undefined || value === null) return null;
+    return typeof value === "string" ? value : JSON.stringify(value);
+  }
+
   const jsonPaths = useMemo(() => inputCodec === "json" ? jsonStringPaths(testRaw) : [], [inputCodec, testRaw]);
   const composites = components.filter((item) => item.kind === "composite" && item.name);
   const currentLayers = useMemo(() => rootComposite ? (layers.length ? layers.map((layer) => layer.source === "$raw" && layer.kind === "grok" ? { ...layer, composite: rootComposite } : layer) : inputLayers(rootComposite)) : layers.length ? layers : inputLayers(null), [layers, rootComposite, inputCodec, inputPath]);
@@ -351,6 +361,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
 
   function updateRaw(value: string) {
     setTestRaw(value);
+    setNextResult(null);
     const isObject = isJsonObject(value);
     const paths = isObject ? jsonStringPaths(value) : [];
     if (inputCodec === "json") {
@@ -554,6 +565,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
 
   function updateRootPattern(value: string) {
     setRootDraftPattern(value);
+    setNextResult(null);
     if (rootComponent) updateComponent(rootComponent.name, { pattern: value });
     else createRoot(value);
   }
@@ -702,6 +714,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
         ? `${name} теперь является root Composite текущего парсера.`
         : `${name} вставлен в ${targetName}. Следующий компонент будет добавлен туда же.`);
       setLibraryOpen(false);
+      setNextResult(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
@@ -752,6 +765,30 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
     setSelectedName(null);
     setError(null);
     setNotice(`${component.name} удалён из работы.`);
+  }
+
+  async function findNext() {
+    if (!testRaw) {
+      setError("Сначала вставьте RAW для подбора следующего компонента.");
+      return;
+    }
+    setNextBusy(true);
+    setError(null);
+    try {
+      setNextResult(await get<NextComponentsResult>("/api/workbench/next", {
+        method: "POST",
+        body: JSON.stringify({
+          ...payload(),
+          raw: testRaw,
+          parser_id: id || "preview.event",
+          component_name: rootComposite || null,
+        }),
+      }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setNextBusy(false);
+    }
   }
 
   async function execute(target: "component" | "parser") {
@@ -864,6 +901,27 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
     }
   }
 
+  function applyAgentWork(next: ComponentWork) {
+    setComponents(snapshotComponents(next));
+    const parser = next.parsers[0];
+    if (parser) {
+      setLayers(parser.layers);
+      setFields(parser.record_schema);
+      setEvidence(parser.evidence);
+      setNegative(parser.negative_evidence);
+      const grokLayer = parser.layers.find((layer) => layer.composite);
+      setRootComposite(grokLayer?.composite ?? "");
+      setSelectedName(grokLayer?.composite ?? null);
+    }
+    setNextResult(null);
+    setDetailsUnlocked(true);
+    setNotice("Консультант обновил текущую рабочую копию. Проверьте preview перед сохранением.");
+  }
+
+  function openAgentDraft(identifier: string) {
+    window.location.hash = `draft/${encodeURIComponent(identifier)}/${encodeURIComponent(id || "preview.event")}`;
+  }
+
   function resetWork() {
     if (!window.confirm("Удалить локальную копию и несохранённые изменения на этой странице? Сохранённые drafts и releases останутся без изменений.")) return;
     try {
@@ -906,9 +964,10 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
               {inputCodec !== "text" && <><label className="form-field">Путь к строке после codec<input className="mono" list={codecPaths.length ? "codec-string-paths" : undefined} value={inputPath} onChange={(event) => changeInputPath(event.target.value)} placeholder="/message или /event/payload" /></label>{inputCodec !== "text" && !!codecPaths.length && <datalist id="codec-string-paths">{codecPaths.map((path) => <option key={path} value={path} />)}</datalist>}</>}
             </div>
             {inputCodec !== "text" && <p className="description input-format-hint">Сначала {inputCodec.toUpperCase()} извлекает поля. {rootComposite ? <>Компоненты ниже применяются к строке по пути {inputPath || "—"}.</> : "Можно сразу выполнить codec или добавить grammar для строкового поля."}</p>}
-            <label className="form-field">Grok / tree grammar<textarea className="code-input parser-pattern-input" rows={8} value={rootPattern} onChange={(event) => updateRootPattern(event.target.value)} placeholder="%{BSD_DATETIME_NO_YEAR}%{SP}%{HOSTNAME:host}…" /></label>
-            {!!currentReferences.length && <div className="grammar-references" aria-label="Компоненты grammar">{currentReferences.map((reference, index) => <div className="grammar-reference" key={`${index}-${reference.raw}`}><span className="mono">{reference.name}{reference.alias && <small>:{reference.alias}</small>}</span><button className="icon-button" disabled={index === 0} onClick={() => moveReference(index, -1)} aria-label={`Переместить ${index + 1} ${reference.name} влево`}><ArrowLeft size={13} /></button><button className="icon-button" disabled={index === currentReferences.length - 1} onClick={() => moveReference(index, 1)} aria-label={`Переместить ${index + 1} ${reference.name} вправо`}><ArrowRight size={13} /></button><button className="icon-button text-danger" onClick={() => removeReference(index)} aria-label={`Удалить ${index + 1} ${reference.name} из grammar`}><X size={13} /></button></div>)}</div>}
-            <div className="editor-actions"><button className="button button-primary" onClick={() => setLibraryOpen(true)}><Plus size={17} /> Добавить сущность</button><button className="button button-secondary" onClick={() => setLibraryOpen(true)}>Анализировать RAW</button><button className="button button-primary" disabled={busy || !currentLayers.length} onClick={() => execute("parser")}><Play size={15} /> Выполнить parser</button><button className="text-button" onClick={() => setDetailsUnlocked(true)}>Настроить результат</button></div>
+            <details className="grammar-source" open={!currentReferences.length}><summary>Текстовая grammar <Badge tone="neutral">advanced</Badge></summary><label className="form-field">Grok / tree grammar<textarea className="code-input parser-pattern-input" rows={8} value={rootPattern} onChange={(event) => updateRootPattern(event.target.value)} placeholder="%{BSD_DATETIME_NO_YEAR}%{SP}%{HOSTNAME:host}…" /></label></details>
+            {!!currentReferences.length && <div className="grammar-references" aria-label="Компоненты grammar">{currentReferences.map((reference, index) => <div className="grammar-reference" key={`${index}-${reference.raw}`}><span className="mono">{reference.name}{reference.alias && <small>:{reference.alias}</small>}{captureValue(reference.alias) !== null && <small className="chip-capture"> → {captureValue(reference.alias)}</small>}</span><button className="icon-button" disabled={index === 0} onClick={() => moveReference(index, -1)} aria-label={`Переместить ${index + 1} ${reference.name} влево`}><ArrowLeft size={13} /></button><button className="icon-button" disabled={index === currentReferences.length - 1} onClick={() => moveReference(index, 1)} aria-label={`Переместить ${index + 1} ${reference.name} вправо`}><ArrowRight size={13} /></button><button className="icon-button text-danger" onClick={() => removeReference(index)} aria-label={`Удалить ${index + 1} ${reference.name} из grammar`}><X size={13} /></button></div>)}</div>}
+            <div className="editor-actions"><button className="button button-primary" onClick={() => setLibraryOpen(true)}><Plus size={17} /> Добавить сущность</button><button className="button button-secondary" disabled={nextBusy || !testRaw} onClick={findNext}><WandSparkles size={15} /> {nextBusy ? "Подбираем…" : "Подобрать следующий"}</button><button className="button button-secondary" onClick={() => setLibraryOpen(true)}>Анализировать RAW</button><button className="button button-primary" disabled={busy || !currentLayers.length} onClick={() => execute("parser")}><Play size={15} /> Выполнить parser</button><button className="text-button" onClick={() => setDetailsUnlocked(true)}>Настроить результат</button></div>
+            {nextResult && <div className="library-results next-results"><div className="section-heading"><div><h3>Следующий компонент</h3><p>Кандидаты совпали с началом текущего остатка, а не с произвольным местом RAW.</p></div></div><div className="raw-preview"><mark>{nextResult.input.slice(0, nextResult.matched_current.length)}</mark><span>{nextResult.residual}</span></div>{nextResult.done && <Empty>Текущий вход уже покрыт полностью</Empty>}{!nextResult.done && !nextResult.items.length && <Empty>Для начала остатка подходящих компонентов не найдено. Используйте поиск или создайте новый.</Empty>}<div className="next-chip-grid">{nextResult.items.map((item) => <button className="next-chip" key={`${item.kind}-${item.name}`} title={item.description} onClick={() => void insertByName(item.name)}><span className="next-chip-title"><Plus size={14} /><strong className="mono">{item.name}</strong><Badge tone={item.kind === "literal" ? "success" : item.kind === "atom" ? "info" : "violet"}>{kindLabels[item.kind]}</Badge></span><code>Захватит: {item.matched}</code><small>Останется: {nextResult.residual.slice(item.matched.length) || "ничего"}</small><small>{item.parsers_count} parsers · {item.composites_count} composites</small></button>)}</div>{!nextResult.complete && <p className="description">Проверка остановлена по deadline; список может быть неполным.</p>}</div>}
           </Panel>
           {detailsUnlocked && <>
           <Panel>
@@ -983,7 +1042,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
         </aside>
       </div>
       <div className="library-overlay" hidden={!libraryOpen} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setLibraryOpen(false); }}><aside className="library-drawer" role="dialog" aria-modal="true" aria-label="Библиотека и анализ"><div className="library-drawer-header"><div><strong>Сущности и анализ</strong><span>Найдите, проверьте и вставьте</span></div><button className="button button-secondary" onClick={() => setLibraryOpen(false)}>Закрыть</button></div><ComponentLibrary raw={testRaw} codec={inputCodec} path={inputPath} onInsertByName={insertByName} onFamily={selectFamily} onCreate={createFromLibrary} /></aside></div>
-      <AdvisorChat raw={testRaw} work={payload()} onInsert={insertByName} />
+      <AdvisorChat raw={testRaw} work={payload()} onInsert={insertByName} onWork={applyAgentWork} onDraft={openAgentDraft} />
     </>
   );
 }

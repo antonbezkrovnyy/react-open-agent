@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { Plus, Search, WandSparkles } from "lucide-react";
-import { get } from "../api";
-import type { AnalysisResult, ComponentSearchItem } from "../types";
+import { List, ListTree, Plus, Search, WandSparkles } from "lucide-react";
+import { get, useApi } from "../api";
+import type { AnalysisResult, ComponentItem, ComponentSearchItem, RegistryTree, TreeNode } from "../types";
 import { Badge, Empty, ErrorState, Loading, Panel, SearchBox } from "../ui";
 import EntityText from "./EntityText";
 
@@ -14,6 +14,19 @@ type Props = {
   onCreate: (kind: "literal" | "atom" | "composite", name: string) => void;
 };
 
+function treeMatches(node: TreeNode, query: string): boolean {
+  return !query || `${node.name} ${node.description ?? ""}`.toLowerCase().includes(query) || node.children.some((child) => treeMatches(child, query));
+}
+
+function LibraryTreeNode({ node, onInsert }: { node: TreeNode; onInsert: (name: string) => void }) {
+  return <details className="library-tree-node">
+    <summary><Badge tone={node.kind === "literal" ? "success" : node.kind === "atom" ? "info" : "violet"}>{node.kind}</Badge><span className="mono">{node.name}</span>{!!node.children.length && <small>{node.children.length} зависимости</small>}</summary>
+    {node.description && <p>{node.description}</p>}
+    <button className="text-button" onClick={() => onInsert(node.name)}><Plus size={13} /> Добавить</button>
+    {!!node.children.length && <div className="library-tree-children">{node.children.map((child, index) => <LibraryTreeNode key={`${child.kind}-${child.name}-${index}`} node={child} onInsert={onInsert} />)}</div>}
+  </details>;
+}
+
 export default function ComponentLibrary({ raw, codec, path, onInsertByName, onFamily, onCreate }: Props) {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("hybrid");
@@ -24,6 +37,12 @@ export default function ComponentLibrary({ raw, codec, path, onInsertByName, onF
   const [advisorLoading, setAdvisorLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchSequence = useRef(0);
+  const [view, setView] = useState<"search" | "list" | "tree">("search");
+  const catalog = useApi<{ total: number; items: ComponentItem[] }>("/api/components");
+  const tree = useApi<RegistryTree>("/api/tree");
+  const normalizedQuery = query.trim().toLowerCase();
+  const catalogItems = (catalog.data?.items ?? []).filter((item) => !normalizedQuery || JSON.stringify(item).toLowerCase().includes(normalizedQuery));
+  const treeRoots = (tree.data?.components ?? []).filter((node) => treeMatches(node, normalizedQuery));
 
   async function search() {
     if (!query.trim()) return;
@@ -79,23 +98,39 @@ export default function ComponentLibrary({ raw, codec, path, onInsertByName, onF
   return (
     <div className="workbench-library">
       <Panel>
-        <div className="section-heading"><div><h2>Библиотека</h2><p>Сначала найдите существующее, затем создавайте новое</p></div></div>
-        <SearchBox value={query} onChange={setQuery} onSubmit={search} placeholder="Имя, смысл, regex или значение" />
+        <div className="section-heading"><div><h2>Библиотека</h2><p>Ищите по смыслу или просто просматривайте список и дерево</p></div></div>
+        <div className="tab-list library-view-tabs">
+          <button className={view === "search" ? "tab tab-active" : "tab"} onClick={() => setView("search")}><Search size={13} /> Поиск</button>
+          <button className={view === "list" ? "tab tab-active" : "tab"} onClick={() => setView("list")}><List size={13} /> Список · {catalog.data?.total ?? "…"}</button>
+          <button className={view === "tree" ? "tab tab-active" : "tab"} onClick={() => setView("tree")}><ListTree size={13} /> Дерево</button>
+        </div>
+        <SearchBox value={query} onChange={setQuery} onSubmit={view === "search" ? search : undefined} placeholder={view === "search" ? "Имя, смысл, regex или значение" : "Фильтр по имени, описанию или содержимому"} />
         <div className="library-search-actions">
-          <select value={mode} onChange={(event) => setMode(event.target.value)} aria-label="Режим поиска"><option value="hybrid">Гибридный</option><option value="exact">Точный</option><option value="semantic">Семантический</option></select>
-          <button className="button button-secondary" disabled={!query.trim()} onClick={search}><Search size={15} /> Найти</button>
+          {view === "search" && <><select value={mode} onChange={(event) => setMode(event.target.value)} aria-label="Режим поиска"><option value="hybrid">Гибридный</option><option value="exact">Точный</option><option value="semantic">Семантический</option></select><button className="button button-secondary" disabled={!query.trim()} onClick={search}><Search size={15} /> Найти</button></>}
           <button className="button button-primary" disabled={!raw.trim()} onClick={analyze}><WandSparkles size={15} /> Проанализировать</button>
         </div>
-        {loading && <Loading label="Ищем подходящие сущности…" />}
+        {loading && view === "search" && <Loading label="Ищем подходящие сущности…" />}
         {error && <ErrorState message={error} />}
-        {providerMode.startsWith("lexical_fallback") && <p className="description" role="status">Семантический provider недоступен ({providerMode.replace("lexical_fallback:", "")}). Показаны точные и лексические совпадения.</p>}
-        {!!items.length && <div className="library-results">{items.map((item) => <div className="library-result" key={`${item.kind}-${item.name}`}>
+        {view === "search" && providerMode.startsWith("lexical_fallback") && <p className="description" role="status">Семантический provider недоступен ({providerMode.replace("lexical_fallback:", "")}). Показаны точные и лексические совпадения.</p>}
+        {view === "search" && !!items.length && <div className="library-results">{items.map((item) => <div className="library-result" key={`${item.kind}-${item.name}`}>
           <div><Badge tone={item.kind === "literal" ? "success" : item.kind === "atom" ? "info" : "violet"}>{item.kind}</Badge><strong className="mono">{item.name}</strong></div>
           <p>{item.description}</p>
           <div className="library-result-meta">{item.match} · {item.parsers_count} parsers · {item.composites_count} composites</div>
           <div className="library-result-actions"><button className="text-button" onClick={() => onInsertByName(item.name)}><Plus size={13} /> Добавить</button></div>
         </div>)}</div>}
-        {!loading && query && !items.length && <div className="library-empty"><Empty>Совпадений пока нет</Empty><p className="description">Не расширяйте ядро при случайном поиске. Если сущности действительно нет, создайте её с этим именем:</p><div className="editor-actions"><button className="button button-secondary" onClick={() => onCreate("literal", query)}><Plus size={13} /> Literal</button><button className="button button-secondary" onClick={() => onCreate("atom", query)}><Plus size={13} /> Atom</button><button className="button button-primary" onClick={() => onCreate("composite", query)}><Plus size={13} /> Composite</button></div></div>}
+        {view === "search" && !loading && query && !items.length && <div className="library-empty"><Empty>Совпадений пока нет</Empty><p className="description">Не расширяйте ядро при случайном поиске. Если сущности действительно нет, создайте её с этим именем:</p><div className="editor-actions"><button className="button button-secondary" onClick={() => onCreate("literal", query)}><Plus size={13} /> Literal</button><button className="button button-secondary" onClick={() => onCreate("atom", query)}><Plus size={13} /> Atom</button><button className="button button-primary" onClick={() => onCreate("composite", query)}><Plus size={13} /> Composite</button></div></div>}
+        {view === "list" && <div className="library-results">
+          {catalog.loading && <Loading label="Загружаем список компонентов…" />}
+          {catalog.error && <ErrorState message={catalog.error} retry={catalog.reload} />}
+          <p className="description">Показано {catalogItems.length} из {catalog.data?.total ?? 0}. Фильтр работает локально по всему определению.</p>
+          {catalogItems.map((item) => <div className="library-result" key={`${item.kind}-${item.name}`}><div><Badge tone={item.kind === "literal" ? "success" : item.kind === "atom" ? "info" : "violet"}>{item.kind}</Badge><strong className="mono">{item.name}</strong></div><p>{item.description}</p><div className="library-result-meta">{item.positive_examples.length} положительных · {item.negative_examples.length} отрицательных</div><button className="text-button" onClick={() => onInsertByName(item.name)}><Plus size={13} /> Добавить</button></div>)}
+        </div>}
+        {view === "tree" && <div className="library-results library-tree">
+          {tree.loading && <Loading label="Загружаем дерево…" />}
+          {tree.error && <ErrorState message={tree.error} retry={tree.reload} />}
+          {!treeRoots.length && !tree.loading && <Empty>По этому фильтру компонентов нет</Empty>}
+          {treeRoots.map((node) => <LibraryTreeNode key={node.name} node={node} onInsert={onInsertByName} />)}
+        </div>}
       </Panel>
       {analysis && <Panel>
         <div className="section-heading"><div><h2>Анализ строки</h2><p>{analysis.recommendation}</p></div></div>

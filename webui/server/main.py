@@ -135,6 +135,13 @@ def create_app(service: RegistryService | None = None) -> FastAPI:
     def dream_report():
         return service.dream_report()
 
+    @app.post("/api/workbench/next")
+    def next_components(payload: PreviewInput):
+        try:
+            return service.next_components(payload.model_dump(exclude={"raw", "parser_id", "component_name"}), payload.raw, payload.parser_id, payload.component_name)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
+
     @app.post("/api/workbench/search")
     def search(payload: SearchInput):
         return service.search_components(payload.query, payload.mode)

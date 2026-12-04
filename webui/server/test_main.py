@@ -64,6 +64,9 @@ class FakeService:
     def preview(self, definitions, raw, parser_id=None, component_name=None):
         return {"state_hash": "work-1", "result": {"ok": True, "captures": {"value": raw}, "residual": ""}}
 
+    def next_components(self, definitions, raw, parser_id=None, component_name=None):
+        return {"input": raw, "matched_current": "", "residual": raw, "complete": True, "done": False, "items": [{"name": "SP", "kind": "literal", "matched": " "}]}
+
     def dream_report(self):
         return {"release": 14, "read_only": True, "can_apply": False, "summary": {"candidates": 1}, "candidates": [{"candidate_id": "DREAM-001", "kind": "duplicate_components"}]}
 
@@ -197,6 +200,8 @@ class WebUITest(unittest.TestCase):
     def test_workbench_routes(self):
         preview = self.client.post("/api/workbench/preview", json={"raw": "hello", "component_name": "WORD", "atoms": [], "composites": [], "parsers": []}).json()
         self.assertEqual(preview["result"]["captures"]["value"], "hello")
+        next_items = self.client.post("/api/workbench/next", json={"raw": " hello", "atoms": [], "composites": [], "parsers": []}).json()
+        self.assertEqual(next_items["items"][0]["name"], "SP")
         dream = self.client.get("/api/dream/report").json()
         self.assertTrue(dream["read_only"])
         self.assertFalse(dream["can_apply"])

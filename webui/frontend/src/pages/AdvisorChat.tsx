@@ -3,10 +3,11 @@ import { MessageSquare, Send, X } from "lucide-react";
 import { get } from "../api";
 import { Loading } from "../ui";
 import EntityText from "./EntityText";
+import type { ComponentWork } from "../types";
 
 type Message = { role: "user" | "advisor"; text: string };
 
-export default function AdvisorChat({ raw, work, onInsert }: { raw: string; work: unknown; onInsert: (name: string) => void }) {
+export default function AdvisorChat({ raw, work, onInsert, onWork, onDraft }: { raw: string; work: unknown; onInsert: (name: string) => void; onWork: (work: ComponentWork) => void; onDraft: (draftId: string) => void }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -19,10 +20,12 @@ export default function AdvisorChat({ raw, work, onInsert }: { raw: string; work
     setMessages((current) => [...current, { role: "user", text: question }]);
     setBusy(true);
     try {
-      const result = await get<{ ok: boolean; text?: string; error?: string }>("/api/advisor/chat", {
+      const result = await get<{ ok: boolean; text?: string; error?: string; work?: ComponentWork; draft?: { draft_id?: string } }>("/api/advisor/chat", {
         method: "POST",
         body: JSON.stringify({ message: question, raw, work }),
       });
+      if (result.ok && result.work) onWork(result.work);
+      if (result.ok && result.draft?.draft_id) onDraft(result.draft.draft_id);
       setMessages((current) => [...current, { role: "advisor", text: result.ok ? result.text ?? "Нет ответа" : result.error ?? "Консультант недоступен" }]);
     } catch (reason) {
       setMessages((current) => [...current, { role: "advisor", text: reason instanceof Error ? reason.message : String(reason) }]);

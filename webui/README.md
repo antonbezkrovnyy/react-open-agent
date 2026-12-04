@@ -15,7 +15,7 @@ LLM и embeddings не требуются для редактирования, �
 - **Конструктор:** явный root Grok pattern, Layer DAG с Grok/codec/SourceRef/params, библиотека с exact/semantic/hybrid search, визуальное дерево компонентов, автоматическая RecordSchema, Evidence и live preview несохранённого состояния.
 - **Analyze и probe:** похожие Family/parsers и существующие композиты внутри RAW с matched fragment/span/captures.
 - **Dream:** отчёт о кандидатах на сокращение и актуализацию ядра: одинаковые определения, недостижимые компоненты, пустые описания, конфликты типов и английские описания для русской локализации. Сам отчёт не вызывает модель и не меняет Registry. Кнопка **«Предложить решение»** передаёт конкретный кандидат read-only консультанту; он может использовать inspect/execute/web_search, но не save/publish.
-- **Консультант:** плавающий чат с общими inspect/execute/web_search и preview текущей работы; ответ текстом, без save/publish.
+- **Консультант:** плавающий чат с inspect/execute/web_search и preview текущей работы; может создавать/обновлять компоненты и вставлять их в grammar только локально. Сохранение нового draft требует явной команды и подтверждения; publish недоступен.
 - **Draft lifecycle:** save → diff → Components/Release validation → execute → publish.
 - **Releases:** состав каждого снимка и diff added/removed/changed относительно предыдущего релиза, включая before/after.
 - **Экспорт YAML:** конкретный ParserDefinition или Family с dependency closure, Evidence, Research и связанным Feedback скачиваются из дерева парсеров или `/api/exports/parser-pack.yaml?parser_id=...` / `?family=...`. Импорт пока не реализован.

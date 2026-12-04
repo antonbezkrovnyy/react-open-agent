@@ -107,6 +107,46 @@ def test_preview_accepts_new_composite_before_evidence_configuration():
     assert result["result"]["captures"]["count"] == "12"
 
 
+def test_next_components_accepts_empty_new_editor_definition():
+    result = registry_workbench.next_components(snapshot(), {"parsers": [{"parser_id": "", "family": "", "layers": []}]}, "Deny 12")
+    assert result["residual"] == "Deny 12"
+    assert any(item["name"] == "ACTION" for item in result["items"])
+
+
+def test_next_components_prefer_composites_over_catch_all_atoms():
+    current = snapshot()
+    broad = Atom(name="REST_OF_LINE", pattern=r"\S[^\r\n]*", positive_examples=["Deny 12"], negative_examples=[" leading"])
+    current = current.model_copy(update={"atoms": [*current.atoms, broad]})
+    result = registry_workbench.next_components(current, {}, "Deny 12")
+    assert result["items"][0]["kind"] == "composite"
+    assert result["items"][0]["name"] == "ACTION_COUNT_TREE"
+
+
+def test_next_components_suggests_only_anchored_residual_matches():
+    result = registry_workbench.next_components(snapshot(), {}, "Deny 12 trailing", component_name="ACTION_COUNT_TREE")
+    assert result["matched_current"] == "Deny 12"
+    assert result["residual"] == " trailing"
+    assert result["items"][0]["name"] == "SP"
+    assert result["items"][0]["matched"] == " "
+    assert result["complete"] is True
+
+
+def test_next_components_advances_after_inserted_space():
+    current = snapshot()
+    root = current.composites[0].model_copy(update={"pattern": "%{ACTION:action}%{SP}"})
+    result = registry_workbench.next_components(current, {"composites": [root]}, "Deny 12 trailing", component_name="ACTION_COUNT_TREE")
+    assert result["residual"] == "12 trailing"
+    assert result["items"][0]["name"] == "COUNT"
+    assert result["items"][0]["matched"] == "12"
+
+
+def test_next_components_reports_empty_residual():
+    result = registry_workbench.next_components(snapshot(), {}, "Deny 12", component_name="ACTION_COUNT_TREE")
+    assert result["done"] is True
+    assert result["residual"] == ""
+    assert result["items"] == []
+
+
 def test_probe_finds_existing_composites_inside_raw():
     result = registry_workbench.probe_components(snapshot(), "noise Deny 12 suffix")
     assert result["complete"] is True
