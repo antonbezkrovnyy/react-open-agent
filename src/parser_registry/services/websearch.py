@@ -1,16 +1,15 @@
-import os
 import re
 from urllib.parse import urlsplit
 
 import httpx
-from dotenv import dotenv_values
+
+from parser_registry.config import Settings
 
 
 IP_ADDRESS = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 
-def config_value(name: str) -> str | None:
-    return dotenv_values(".env").get(name) or os.getenv(name)
+config_value = Settings.config_value
 
 
 def valid_http_url(value: str) -> bool:

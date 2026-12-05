@@ -1,12 +1,10 @@
-import os
 import time
+
+from parser_registry.config import Settings
 
 
 def positive_limit(name: str, default: int) -> int:
-    value = int(os.getenv(name, str(default)))
-    if value < 1:
-        raise ValueError(f"{name} must be positive")
-    return value
+    return Settings.positive_int(name, default)
 
 def agent_limits() -> dict:
     return {

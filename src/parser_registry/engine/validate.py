@@ -1,6 +1,8 @@
+from typing import cast
+
 import grok
 
-from parser_registry.domain.issues import Issue, IssueKind, ValidationReport
+from parser_registry.domain.issues import Issue, IssueKind, ValidationReport, ValidationScope
 from parser_registry.domain.models import Atom, ParserDefinition, RegistrySnapshot
 
 from .build import build_snapshot, ensure_near_miss_evidence
@@ -131,7 +133,7 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
     for parser in snapshot.parsers:
         issues.extend(field_contract_issues(snapshot, parser))
         for layer in parser.layers:
-            if layer.kind == "grok" and catch_all_composite(snapshot, layer.composite):
+            if layer.kind == "grok" and catch_all_composite(snapshot, cast(str, layer.composite)):
                 issues.append({
                     "kind": "catch_all",
                     "parser_id": parser.parser_id,
@@ -151,7 +153,7 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
             result = execute_parser(snapshot, parser, case.raw)
             if not result["ok"]:
                 issues.append({
-                    "kind": "semantic" if result["error"].startswith("invalid_field_type") else "positive_evidence",
+                    "kind": "semantic" if cast(str, result["error"]).startswith("invalid_field_type") else "positive_evidence",
                     "parser_id": parser.parser_id,
                     "raw": case.raw,
                     "error": result["error"],
@@ -231,7 +233,7 @@ def validation_report(issues: list[dict], evidence: int) -> dict:
         ok=not typed_issues,
         issues=typed_issues,
         evidence=evidence,
-        scopes=scopes,
+        scopes={name: ValidationScope(**scope) for name, scope in scopes.items()},
         not_checked=["independent_golden", "unknown_generalization"],
     ).model_dump(mode="json")
 

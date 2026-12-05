@@ -1,5 +1,6 @@
-import os
+from typing import cast
 
+from parser_registry.config import Settings
 from parser_registry.domain.issues import ExecutionResult
 from parser_registry.domain.models import ParserDefinition, RegistrySnapshot, SourceRef
 
@@ -10,9 +11,7 @@ from .matchers.grok import execute_grok
 
 
 def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: str) -> ExecutionResult:
-    max_raw_chars = int(os.getenv("PARSER_MAX_RAW_CHARS", "100000"))
-    if max_raw_chars < 1:
-        raise ValueError("PARSER_MAX_RAW_CHARS must be positive")
+    max_raw_chars = Settings.positive_int("PARSER_MAX_RAW_CHARS", 100000)
     if len(raw) > max_raw_chars:
         return {
             "ok": False,
@@ -35,13 +34,14 @@ def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: st
         current, source_error = layer_input(layer, raw, results)
         if source_error:
             return failure(parser.parser_id, captures, current or raw, source_error, index, trace, layer.id)
+        current = cast(str, current)
         if layer.mode == "probe":
             if layer.kind == "grok":
-                result = execute_grok(snapshot, layer.composite, current, mode="probe")
+                result = execute_grok(snapshot, cast(str, layer.composite), current, mode="probe")
             else:
                 result = probe_json(current)
         elif layer.kind == "grok":
-            result = execute_grok(snapshot, layer.composite, current)
+            result = execute_grok(snapshot, cast(str, layer.composite), current)
         else:
             codec = try_parse(layer.codec, current, layer.params)
             result = {

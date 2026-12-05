@@ -4,9 +4,9 @@ import os
 import re
 from typing import Protocol
 
-from dotenv import dotenv_values
 from openai import OpenAI
 
+from parser_registry.config import Settings
 from parser_registry.domain.models import RegistrySnapshot
 from parser_registry.domain.primitives import canonical_hash
 from parser_registry.storage import semantic_index as registry_storage
@@ -21,9 +21,7 @@ class LexicalFallback:
         return lexical_score(query, text, name)
 
 
-def config_value(name: str) -> str | None:
-    value = dotenv_values(".env").get(name)
-    return value or os.getenv(name)
+config_value = Settings.config_value
 
 
 def model_name() -> str:

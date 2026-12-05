@@ -13,6 +13,8 @@ dependencies = [
     "psycopg[binary]>=3.2,<4",
     "pyyaml>=6.0.2,<7",
     "httpx2>=2.16.2,<3",
+    "pydantic-settings>=2.12,<3",
+    "alembic>=1.14,<2",
 ]
 
 [dependency-groups]
@@ -54,7 +56,7 @@ select = ["E4", "E7", "E9", "F", "B006"]
 pythonVersion = "3.14"
 pythonPlatform = "Windows"
 typeCheckingMode = "basic"
-include = ["src/parser_registry/domain"]
+include = ["src/parser_registry/domain", "src/parser_registry/engine"]
 venvPath = "."
 venv = ".venv"
 

@@ -1,11 +1,11 @@
-from parser_registry.domain.issues import DispatchResult
+from parser_registry.domain.issues import DispatchResult, ParserMatch
 from parser_registry.domain.models import RegistrySnapshot
 
 from .execute import execute_parser
 
 
 def dispatch(snapshot: RegistrySnapshot, raw: str) -> DispatchResult:
-    matches = []
+    matches: list[ParserMatch] = []
     attempts = []
     for parser in snapshot.parsers:
         result = execute_parser(snapshot, parser, raw)
@@ -14,7 +14,12 @@ def dispatch(snapshot: RegistrySnapshot, raw: str) -> DispatchResult:
         else:
             attempts.append(result)
     if len(matches) == 1:
-        return {"status": "covered", "ok": True, **matches[0]}
+        return {
+            "status": "covered",
+            "ok": True,
+            "parser_id": matches[0]["parser_id"],
+            "result": matches[0]["result"],
+        }
     if matches:
         return {
             "status": "ambiguous",

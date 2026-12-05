@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Literal, Required, TypedDict
+from typing import Literal, TypedDict
 
 from pydantic import ConfigDict
 
@@ -62,11 +62,31 @@ class ExecutionResult(TypedDict):
     trace: list[dict]
 
 
-class DispatchResult(TypedDict, total=False):
-    status: Required[Literal["covered", "ambiguous", "unknown"]]
-    ok: Required[bool]
+class ParserMatch(TypedDict):
     parser_id: str
     result: ExecutionResult
-    matches: list[dict]
+
+
+class CoveredDispatchResult(TypedDict):
+    status: Literal["covered"]
+    ok: Literal[True]
+    parser_id: str
+    result: ExecutionResult
+
+
+class AmbiguousDispatchResult(TypedDict):
+    status: Literal["ambiguous"]
+    ok: Literal[False]
+    matches: list[ParserMatch]
+    error: str
+
+
+class UnknownDispatchResult(TypedDict):
+    status: Literal["unknown"]
+    ok: Literal[False]
+    matches: list[ParserMatch]
     error: str
     diagnosis: ExecutionResult | None
+
+
+DispatchResult = CoveredDispatchResult | AmbiguousDispatchResult | UnknownDispatchResult
