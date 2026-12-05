@@ -170,6 +170,7 @@ def test_semantic_preflight_checks_real_vector(monkeypatch):
     from registry_semantic import preflight
 
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
+    monkeypatch.setenv("EMBED_API_MODEL", "embedding")
     monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
     assert preflight() == {"ok": True, "mode": "semantic", "model": "embedding", "dimension": 2}
     monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings(RuntimeError("provider down")))
