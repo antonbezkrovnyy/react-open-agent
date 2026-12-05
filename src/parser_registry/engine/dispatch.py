@@ -48,7 +48,7 @@ class DispatchCache:
                 return deepcopy(result)
         result = compute()
         with self._lock:
-            self._results[key] = deepcopy(result)
+            self._results[key] = result
             self._results.move_to_end(key)
             while len(self._results) > self.max_results:
                 self._results.popitem(last=False)
