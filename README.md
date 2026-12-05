@@ -52,7 +52,7 @@ Cold corpus запускает agent на пустой Registry: он сам с�
 
 `examples/cisco_registry.py` — только deterministic regression fixture для tests, а не результат исследования агента.
 
-Открыть результат: [интерактивное дерево](research/agent-cisco-cold-v2.html) и [SVG](research/visualizations/agent-cisco-cold-v2-tree.svg). HTML можно открыть двойным кликом без веб-сервера.
+Ранее сгенерированные деревья и traces перемещены вне репозитория: `C:\Users\aa.bezkrovnyy\Downloads\test_agent_artifacts\research`. Новые запуски пишут в `research/`; эти артефакты игнорируются git и не должны коммититься.
 
 Для model research на новых строках задайте `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL`, `PARSER_AI_MODEL`, затем:
 
@@ -93,6 +93,7 @@ uv run pytest -q
 | `src/parser_registry/agent/` | ReAct loop, model/limits/metrics, tools, prompts, checkpoints и JSONL trajectory |
 | `src/parser_registry/entrypoints/` | CLI и corpus replay |
 | `registry_*.py`, `agent.py`, `corpus.py` | Backward-compatible shim-ы для старых импортов |
+| `legacy/` | Отключённые от runtime `registry_base` и `schemas`, сохранённые как исторические compatibility-модули |
 | `validation.py` | Проверка финального Response |
 | `examples/cisco_registry.py` | Model-free Cisco builder |
 | `registry_visualize.py`, `registry_visualize.html` | Дерево и offline HTML |
