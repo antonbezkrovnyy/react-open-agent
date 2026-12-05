@@ -6,7 +6,7 @@ from parser_registry.domain.models import RegistrySnapshot
 from parser_registry.storage import drafts, releases
 from parser_registry.storage.db import SessionFactory, utcnow
 from parser_registry.storage.models import DraftRecord, MetadataRecord, ReleaseRecord
-from registry_runtime import ensure_near_miss_evidence, merge_parser_evidence, validate_snapshot
+from parser_registry.engine import ensure_near_miss_evidence, merge_parser_evidence, validate_snapshot
 
 
 SemanticIndexer = Callable[[Session, RegistrySnapshot], dict]
