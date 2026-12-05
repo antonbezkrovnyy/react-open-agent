@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from registry_base import NAME, PARSER_ID, RegistryModel, canonical_hash
+from parser_registry.domain.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
 
 
 FieldType = Literal["string", "integer", "number", "boolean", "ip", "timestamp", "json"]

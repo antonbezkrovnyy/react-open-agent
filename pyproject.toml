@@ -29,7 +29,7 @@ dev = [
 override-dependencies = ["regex>=2026.11.19"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
@@ -54,6 +54,56 @@ select = ["E4", "E7", "E9", "F", "B006"]
 pythonVersion = "3.14"
 pythonPlatform = "Windows"
 typeCheckingMode = "basic"
-include = ["registry_schemas.py", "registry_base.py"]
+include = ["src/parser_registry/domain"]
 venvPath = "."
 venv = ".venv"
+
+[tool.importlinter]
+root_package = "parser_registry"
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["parser_registry.domain"]
+forbidden_modules = [
+    "parser_registry.engine",
+    "parser_registry.storage",
+    "parser_registry.services",
+    "parser_registry.agent",
+    "parser_registry.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Engine does not depend on outer layers"
+type = "forbidden"
+source_modules = ["parser_registry.engine"]
+forbidden_modules = [
+    "parser_registry.storage",
+    "parser_registry.services",
+    "parser_registry.agent",
+    "parser_registry.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Storage does not depend on application layers"
+type = "forbidden"
+source_modules = ["parser_registry.storage"]
+forbidden_modules = [
+    "parser_registry.engine",
+    "parser_registry.services",
+    "parser_registry.agent",
+    "parser_registry.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services do not depend on adapters above them"
+type = "forbidden"
+source_modules = ["parser_registry.services"]
+forbidden_modules = ["parser_registry.agent", "parser_registry.entrypoints"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/parser_registry"]

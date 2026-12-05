@@ -683,7 +683,7 @@ wheels = [
 [[package]]
 name = "log-research-agent"
 version = "1.0.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "httpx2" },
     { name = "langchain" },
