@@ -1,0 +1,278 @@
+{
+  "execute": {
+    "captures": {
+      "action": "denied",
+      "event": {
+        "payload": "denied"
+      },
+      "format": "text",
+      "meta": {
+        "format": "text"
+      }
+    },
+    "error": null,
+    "failed_layer": null,
+    "failed_stage": null,
+    "ok": true,
+    "parser_id": "test.json_dag",
+    "raw": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+    "residual": "",
+    "status": "parsed",
+    "trace": [
+      {
+        "captures": {
+          "event": {
+            "payload": "denied"
+          },
+          "meta": {
+            "format": "text"
+          }
+        },
+        "codec": "json",
+        "composite": null,
+        "error": null,
+        "fields": {
+          "$body": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+          "$remainder": "",
+          "$span": [
+            0,
+            55
+          ],
+          "event": {
+            "payload": "denied"
+          },
+          "meta": {
+            "format": "text"
+          }
+        },
+        "input": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+        "kind": "codec",
+        "layer": "json",
+        "matched": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+        "mode": "probe",
+        "ok": true,
+        "residual": "",
+        "source": "$raw",
+        "span": [
+          0,
+          55
+        ],
+        "stage": 0
+      },
+      {
+        "captures": {
+          "action": "denied"
+        },
+        "codec": null,
+        "composite": "ACTION_VALUE",
+        "error": null,
+        "input": "denied",
+        "kind": "grok",
+        "layer": "action",
+        "matched": "denied",
+        "mode": "fullmatch",
+        "ok": true,
+        "residual": "",
+        "source": {
+          "layer": "json",
+          "path": "/event/payload"
+        },
+        "stage": 1
+      },
+      {
+        "captures": {
+          "format": "text"
+        },
+        "codec": null,
+        "composite": "FORMAT_VALUE",
+        "error": null,
+        "input": "text",
+        "kind": "grok",
+        "layer": "format",
+        "matched": "text",
+        "mode": "fullmatch",
+        "ok": true,
+        "residual": "",
+        "source": {
+          "layer": "json",
+          "path": "/meta/format"
+        },
+        "stage": 2
+      }
+    ]
+  },
+  "feedback": {
+    "agent": "parser",
+    "blocking": true,
+    "id": 7,
+    "ok": true,
+    "target_agent": ""
+  },
+  "inspect": {
+    "atoms": [
+      "FORMAT_TOKEN"
+    ],
+    "captures": {
+      "action": "denied",
+      "event": {
+        "payload": "denied"
+      },
+      "format": "text",
+      "meta": {
+        "format": "text"
+      }
+    },
+    "composite_patterns": {
+      "ACTION_VALUE": "%{ACTION:action}",
+      "FORMAT_VALUE": "%{FORMAT_TOKEN:format}"
+    },
+    "composites": [
+      "ACTION_VALUE",
+      "FORMAT_VALUE"
+    ],
+    "error": null,
+    "family_descriptions": {
+      "test.json": "JSON DAG characterization",
+      "test.literal": "Literal characterization"
+    },
+    "literals": [
+      {
+        "description": "Exact action values",
+        "name": "ACTION",
+        "values": [
+          "denied",
+          "permitted"
+        ]
+      }
+    ],
+    "parser_id": "test.json_dag",
+    "parsers": [
+      {
+        "applicability": [],
+        "description": "JSON probe with independent Grok branches",
+        "family": "test.json",
+        "layers": [
+          {
+            "codec": "json",
+            "composite": null,
+            "id": "json",
+            "kind": "codec",
+            "mode": "probe",
+            "params": {},
+            "source": "$raw"
+          },
+          {
+            "codec": null,
+            "composite": "ACTION_VALUE",
+            "id": "action",
+            "kind": "grok",
+            "mode": "fullmatch",
+            "params": {},
+            "source": {
+              "layer": "json",
+              "path": "/event/payload"
+            }
+          },
+          {
+            "codec": null,
+            "composite": "FORMAT_VALUE",
+            "id": "format",
+            "kind": "grok",
+            "mode": "fullmatch",
+            "params": {},
+            "source": {
+              "layer": "json",
+              "path": "/meta/format"
+            }
+          }
+        ],
+        "parser_id": "test.json_dag",
+        "required_fields": [
+          "action",
+          "format"
+        ]
+      },
+      {
+        "applicability": [],
+        "description": "Exact literal parser",
+        "family": "test.literal",
+        "layers": [
+          {
+            "codec": null,
+            "composite": "ACTION_VALUE",
+            "id": "action",
+            "kind": "grok",
+            "mode": "fullmatch",
+            "params": {},
+            "source": "$raw"
+          }
+        ],
+        "parser_id": "test.literal",
+        "required_fields": [
+          "action"
+        ]
+      }
+    ],
+    "release": 0,
+    "status": "covered"
+  },
+  "publish_draft": {
+    "draft_id": "draft-characterization",
+    "ok": true,
+    "status": "published",
+    "version": 1
+  },
+  "save_draft": {
+    "base_release": 0,
+    "draft_id": "draft-characterization",
+    "ok": true,
+    "status": "draft"
+  },
+  "validate_draft": {
+    "evidence": 2,
+    "issues": [],
+    "not_checked": [
+      "independent_golden",
+      "unknown_generalization"
+    ],
+    "ok": true,
+    "scopes": {
+      "architecture": {
+        "checks": [
+          "component_taxonomy",
+          "dependencies",
+          "layers",
+          "catch_all",
+          "field_contract"
+        ],
+        "ok": true
+      },
+      "documentation": {
+        "checks": [
+          "required_descriptions"
+        ],
+        "ok": true
+      },
+      "execution": {
+        "checks": [
+          "component_examples",
+          "parser_evidence",
+          "global_dispatch"
+        ],
+        "ok": true
+      },
+      "semantic": {
+        "checks": [
+          "field_value_types"
+        ],
+        "ok": true
+      }
+    }
+  },
+  "web_search": {
+    "count": 0,
+    "ok": true,
+    "query": "vendor message-id",
+    "results": []
+  }
+}
