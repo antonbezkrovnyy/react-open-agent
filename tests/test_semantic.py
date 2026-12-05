@@ -24,7 +24,7 @@ class FakeEmbeddings:
 def test_semantic_index_and_ranking_use_descriptions(postgres_registry, monkeypatch):
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "fake")
-    monkeypatch.setattr("registry_semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
+    monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
     result = publish_cisco()
     snapshot = postgres_registry.load_active()
     assert result["semantic_index"]["mode"] == "semantic"
@@ -44,7 +44,7 @@ def test_semantic_index_updates_existing_entity_without_duplicate(postgres_regis
     from registry_runtime import build_snapshot
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "fake")
-    monkeypatch.setattr("registry_semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
+    monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
     assert publish_cisco()["version"] == 1
     active = postgres_registry.load_active()
     atom = next(item for item in active.atoms if item.name == "SYSLOG_PRI")
@@ -60,7 +60,7 @@ def test_semantic_index_updates_existing_entity_without_duplicate(postgres_regis
 def test_provider_failure_blocks_publication_and_reports_fallback(postgres_registry, monkeypatch):
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "fake")
-    monkeypatch.setattr("registry_semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings(RuntimeError("provider down")))
+    monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings(RuntimeError("provider down")))
     snapshot = build_cisco_snapshot()
     saved = postgres_registry.save_draft(snapshot)
     result = postgres_registry.publish_draft(saved["draft_id"])
@@ -79,7 +79,7 @@ def test_replay_does_not_construct_embedding_client(postgres_registry, tmp_path,
     raw = snapshot.parsers[0].evidence[0].raw
     source = tmp_path / "one.log"
     source.write_text(raw + "\n", encoding="utf-8")
-    monkeypatch.setattr("registry_semantic.embedding_client", lambda: (_ for _ in ()).throw(AssertionError("network forbidden")))
+    monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda: (_ for _ in ()).throw(AssertionError("network forbidden")))
     environment = dict(os.environ)
     environment["PARSER_AI_API_KEY"] = "offline-test"
     completed = subprocess.run(
@@ -105,7 +105,7 @@ def test_replay_does_not_construct_embedding_client(postgres_registry, tmp_path,
 
 
 def test_embedding_settings_prefer_dotenv_over_stale_shell(monkeypatch, tmp_path):
-    import registry_semantic
+    import parser_registry.services.semantic as registry_semantic
 
     monkeypatch.chdir(tmp_path)
     Path(".env").write_text(
@@ -124,7 +124,7 @@ def test_embedding_settings_prefer_dotenv_over_stale_shell(monkeypatch, tmp_path
         def __init__(self, **kwargs):
             captured.update(kwargs)
 
-    monkeypatch.setattr("registry_semantic.OpenAI", FakeOpenAI)
+    monkeypatch.setattr("parser_registry.services.semantic.OpenAI", FakeOpenAI)
     client = registry_semantic.embedding_client()
     assert isinstance(client, FakeOpenAI)
     assert captured == {
@@ -138,7 +138,7 @@ def test_embedding_settings_prefer_dotenv_over_stale_shell(monkeypatch, tmp_path
 
 def test_research_report_is_indexed_and_searchable(postgres_registry, monkeypatch):
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
-    monkeypatch.setattr("registry_semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
+    monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
     publish_cisco()
     snapshot = postgres_registry.load_active()
     report = ResearchReport(
@@ -164,14 +164,14 @@ def test_semantic_preflight_checks_real_vector(monkeypatch):
     from registry_semantic import preflight
 
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
-    monkeypatch.setattr("registry_semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
+    monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
     assert preflight() == {"ok": True, "mode": "semantic", "model": "embedding", "dimension": 2}
-    monkeypatch.setattr("registry_semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings(RuntimeError("provider down")))
+    monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings(RuntimeError("provider down")))
     assert preflight()["ok"] is False
 
 
 def test_search_many_encodes_query_once(postgres_registry, monkeypatch):
-    import registry_semantic
+    import parser_registry.services.semantic as registry_semantic
 
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setattr(registry_semantic, "embedding_client", lambda *args, **kwargs: FakeEmbeddings())
@@ -193,7 +193,7 @@ def test_search_many_encodes_query_once(postgres_registry, monkeypatch):
 
 
 def test_interactive_search_bounds_provider_timeout(postgres_registry, monkeypatch):
-    import registry_semantic
+    import parser_registry.services.semantic as registry_semantic
 
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "fake")
@@ -213,7 +213,7 @@ def test_interactive_search_bounds_provider_timeout(postgres_registry, monkeypat
 
 
 def test_index_failure_after_query_uses_lexical_and_rolls_back(postgres_registry, monkeypatch):
-    import registry_semantic
+    import parser_registry.services.semantic as registry_semantic
     from sqlalchemy import select
 
     class IndexFailureEmbeddings(FakeEmbeddings):
