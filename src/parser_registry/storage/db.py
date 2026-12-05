@@ -3,13 +3,14 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from parser_registry.config import Settings
 
-from .models import Base, MetadataRecord
+from .migrations import migrate
+from .models import MetadataRecord
 
 
 @lru_cache(maxsize=4)
@@ -41,12 +42,7 @@ class SessionFactory:
         if self._schema_initializer is not None:
             self._schema_initializer()
             return
-        Base.metadata.create_all(self._engine)
-        with self._engine.begin() as connection:
-            connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS agent VARCHAR DEFAULT 'parser'"))
-            connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS target_agent VARCHAR DEFAULT ''"))
-            connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS proposed_contract VARCHAR DEFAULT ''"))
-            connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS details JSONB DEFAULT '{}'::jsonb"))
+        migrate(self._engine)
         with self.session() as session:
             if session.get(MetadataRecord, "active_release") is None:
                 session.add(MetadataRecord(key="active_release", value="0"))
@@ -88,5 +84,9 @@ def session_scope() -> Iterator[Session]:
         yield session
 
 
+def utc_datetime() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def utcnow() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return utc_datetime().isoformat()

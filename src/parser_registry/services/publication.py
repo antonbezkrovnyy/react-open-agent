@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from parser_registry.domain.models import RegistrySnapshot
 from parser_registry.storage import drafts, releases
-from parser_registry.storage.db import SessionFactory, utcnow
+from parser_registry.storage.db import SessionFactory, utc_datetime
 from parser_registry.storage.models import DraftRecord, MetadataRecord, ReleaseRecord
 from parser_registry.engine import ensure_near_miss_evidence, merge_parser_evidence, validate_snapshot
 
@@ -67,7 +67,7 @@ def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: Semant
             }
             draft.status = "stale"
             draft.report = report
-            draft.updated_at = utcnow()
+            draft.updated_at = utc_datetime()
             return {"ok": False, "draft_id": draft_id, **report}
 
         content_hash = snapshot.content_hash()
@@ -85,7 +85,7 @@ def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: Semant
                 }
             draft.status = "published"
             draft.report = report
-            draft.updated_at = utcnow()
+            draft.updated_at = utc_datetime()
             return {"ok": True, "draft_id": draft_id, **report}
 
         version = int(metadata.value) + 1
@@ -94,7 +94,7 @@ def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: Semant
             version=version,
             content_hash=content_hash,
             payload=snapshot.model_dump(mode="json"),
-            created_at=utcnow(),
+            created_at=utc_datetime(),
         ))
         metadata.value = str(version)
         report = {"version": version, "status": "published", **validation}
@@ -109,5 +109,5 @@ def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: Semant
             }
         draft.status = "published"
         draft.report = report
-        draft.updated_at = utcnow()
+        draft.updated_at = utc_datetime()
         return {"ok": True, "draft_id": draft_id, **report}

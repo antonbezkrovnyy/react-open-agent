@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from parser_registry.domain.models import ParserResponse, ResearchReport
 
-from .db import utcnow
+from .db import utc_datetime
 from .models import ResearchRecord
 
 
@@ -16,7 +16,7 @@ def add_research(
     record = ResearchRecord(
         response=response.model_dump(mode="json", exclude={"research_report"}),
         report=report.model_dump(mode="json") if report is not None else None,
-        created_at=utcnow(),
+        created_at=utc_datetime(),
     )
     session.add(record)
     session.flush()

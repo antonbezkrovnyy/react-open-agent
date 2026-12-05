@@ -1,4 +1,6 @@
-from sqlalchemy import Integer, String
+from datetime import datetime
+
+from sqlalchemy import DateTime, Index, Integer, String, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import JSON
@@ -22,7 +24,7 @@ class ReleaseRecord(Base):
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
     content_hash: Mapped[str] = mapped_column(String, unique=True)
     payload: Mapped[dict] = mapped_column(JSON_VALUE)
-    created_at: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class DraftRecord(Base):
@@ -32,8 +34,8 @@ class DraftRecord(Base):
     payload: Mapped[dict] = mapped_column(JSON_VALUE)
     status: Mapped[str] = mapped_column(String)
     report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
-    created_at: Mapped[str] = mapped_column(String)
-    updated_at: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class FeedbackRecord(Base):
@@ -51,8 +53,17 @@ class FeedbackRecord(Base):
     target_agent: Mapped[str] = mapped_column(String, default="")
     proposed_contract: Mapped[str] = mapped_column(String, default="")
     details: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
-    created_at: Mapped[str] = mapped_column(String)
-    updated_at: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index(
+            "uq_parser_feedback_open_dedup",
+            "dedup_key",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
 
 
 class SemanticEmbeddingRecord(Base):
@@ -69,4 +80,4 @@ class ResearchRecord(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     response: Mapped[dict] = mapped_column(JSON_VALUE)
     report: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
-    created_at: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

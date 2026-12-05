@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.characterization_support import runtime_cases, tool_cases
+from parser_registry.engine import apply_near_miss_evidence, compute_near_miss_evidence, ensure_near_miss_evidence
+from tests.characterization_support import characterization_snapshot, runtime_cases, tool_cases
 
 
 GOLDEN_ROOT = Path("fixtures/characterization")
@@ -23,3 +24,11 @@ def test_runtime_matches_characterization_golden(case):
 def test_tools_match_characterization_golden(case):
     expected = json.loads((GOLDEN_ROOT / "tools.json").read_text(encoding="utf-8"))
     assert normalized(tool_cases()[case]) == expected[case]
+
+
+def test_near_miss_compute_is_pure_and_apply_matches_compatibility_wrapper():
+    snapshot = characterization_snapshot()
+    original = snapshot.model_dump(mode="json")
+    evidence = compute_near_miss_evidence(snapshot)
+    assert snapshot.model_dump(mode="json") == original
+    assert apply_near_miss_evidence(snapshot, evidence) == ensure_near_miss_evidence(snapshot)

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from parser_registry.domain.models import RegistrySnapshot
 from parser_registry.domain.primitives import canonical_hash
 
-from .db import utcnow
+from .db import utc_datetime
 from .models import DraftRecord, MetadataRecord
 
 
@@ -19,7 +19,7 @@ def save_draft(session: Session, snapshot: RegistrySnapshot, base_release: int |
     })
     record = session.get(DraftRecord, identifier)
     if record is None:
-        now = utcnow()
+        now = utc_datetime()
         record = DraftRecord(
             draft_id=identifier,
             base_release=base_release,
@@ -56,4 +56,4 @@ def update_draft(session: Session, draft_id: str, status: str, report: dict) -> 
     record = session.get(DraftRecord, draft_id)
     record.status = status
     record.report = report
-    record.updated_at = utcnow()
+    record.updated_at = utc_datetime()

@@ -174,8 +174,8 @@ def resolved_composites(composites: dict[str, Composite], resolved: dict[str, st
         result.append(composite.model_copy(update={"dependencies": dependencies}).identified())
     return result
 
-def ensure_near_miss_evidence(snapshot: RegistrySnapshot) -> RegistrySnapshot:
-    parsers = []
+def compute_near_miss_evidence(snapshot: RegistrySnapshot) -> dict[str, list[str]]:
+    evidence = {}
     for parser in snapshot.parsers:
         negative = set(parser.negative_evidence)
         candidates = [
@@ -188,5 +188,22 @@ def ensure_near_miss_evidence(snapshot: RegistrySnapshot) -> RegistrySnapshot:
             if not execute_parser(snapshot, parser, raw)["ok"]:
                 negative.add(raw)
                 break
-        parsers.append(parser.model_copy(update={"negative_evidence": sorted(negative)}))
+        evidence[parser.parser_id] = sorted(negative)
+    return evidence
+
+
+def apply_near_miss_evidence(
+    snapshot: RegistrySnapshot,
+    evidence: dict[str, list[str]],
+) -> RegistrySnapshot:
+    parsers = [
+        parser.model_copy(update={
+            "negative_evidence": evidence.get(parser.parser_id, parser.negative_evidence),
+        })
+        for parser in snapshot.parsers
+    ]
     return snapshot.model_copy(update={"parsers": parsers})
+
+
+def ensure_near_miss_evidence(snapshot: RegistrySnapshot) -> RegistrySnapshot:
+    return apply_near_miss_evidence(snapshot, compute_near_miss_evidence(snapshot))

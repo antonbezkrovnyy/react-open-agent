@@ -1,5 +1,7 @@
 from .build import (
+    apply_near_miss_evidence,
     build_snapshot,
+    compute_near_miss_evidence,
     enrich_record_schemas,
     ensure_near_miss_evidence,
     merge_parser_evidence,
@@ -31,6 +33,8 @@ __all__ = [
     "build_snapshot",
     "resolved_composites",
     "ensure_near_miss_evidence",
+    "compute_near_miss_evidence",
+    "apply_near_miss_evidence",
     "layers_for_parser",
     "ordered_layers",
     "pointer_value",

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from parser_registry.domain.primitives import canonical_hash
 
-from .db import utcnow
+from .db import utc_datetime
 from .models import FeedbackRecord
 
 
@@ -32,7 +32,7 @@ def report_feedback(
         FeedbackRecord.dedup_key == key,
         FeedbackRecord.status == "open",
     ))
-    now = utcnow()
+    now = utc_datetime()
     if record is None:
         record = FeedbackRecord(
             dedup_key=key,
@@ -107,8 +107,8 @@ def list_feedback(
         "resolution": item.resolution,
         "proposed_contract": item.proposed_contract,
         "details": item.details,
-        "created_at": item.created_at,
-        "updated_at": item.updated_at,
+        "created_at": item.created_at.isoformat(),
+        "updated_at": item.updated_at.isoformat(),
     } for item in records]
 
 
@@ -118,5 +118,5 @@ def resolve_feedback(session: Session, feedback_id: int, resolution: str) -> dic
         return {"ok": False, "error": "feedback_not_found"}
     record.status = "resolved"
     record.resolution = resolution
-    record.updated_at = utcnow()
+    record.updated_at = utc_datetime()
     return {"ok": True, "id": feedback_id}
