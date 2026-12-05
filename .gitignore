@@ -19,7 +19,8 @@ research/*
 !research/README.md
 
 # OpenWiki generated knowledge base and host-specific setup
-openwiki/
+openwiki/*
+!openwiki/INSTRUCTIONS.md
 docs/openwiki-visualizer/
 AGENTS.md
 .github/workflows/openwiki-update.yml
