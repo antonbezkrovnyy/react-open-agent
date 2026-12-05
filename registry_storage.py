@@ -1,20 +1,20 @@
 from contextlib import contextmanager
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from parser_registry.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
-from parser_registry.domain.primitives import canonical_hash
+from parser_registry.domain.primitives import canonical_hash as canonical_hash
 from parser_registry.services.publication import publish_draft as publish_release
 from parser_registry.services.publication import with_evidence_history as merge_release_history
 from parser_registry.services.research import save_research as save_research_result
-from parser_registry.storage import drafts, releases, research
-from parser_registry.storage.db import SessionFactory, database_url, engine_for, utcnow
+from parser_registry.storage import drafts, feedback as feedback_repository, releases, research
+from parser_registry.storage.db import SessionFactory, database_url, engine_for, utcnow as utcnow
 from parser_registry.storage.models import (
     JSON_VALUE as JSON_VALUE,
     Base as Base,
     DraftRecord as DraftRecord,
-    FeedbackRecord,
+    FeedbackRecord as FeedbackRecord,
     MetadataRecord as MetadataRecord,
     ReleaseRecord as ReleaseRecord,
     ResearchRecord as ResearchRecord,
@@ -98,52 +98,10 @@ def report_feedback(
     proposed_contract: str = "",
     details: dict | None = None,
 ) -> dict:
-    category = category.strip()
-    summary = summary.strip()
-    if agent not in {"parser", "normalization"}:
-        raise ValueError("feedback_agent_must_be_parser_or_normalization")
-    if target_agent not in {"", "parser", "normalization"}:
-        raise ValueError("feedback_target_agent_must_be_parser_or_normalization")
-    if not category or not summary:
-        raise ValueError("feedback_category_and_summary_required")
-    signature = {"agent": agent, "target_agent": target_agent, "category": category, "summary": summary}
-    key = canonical_hash(signature)
     with session_scope() as session:
-        record = session.scalar(select(FeedbackRecord).where(
-            FeedbackRecord.dedup_key == key,
-            FeedbackRecord.status == "open",
-        ))
-        now = utcnow()
-        if record is None:
-            record = FeedbackRecord(
-                dedup_key=key,
-                category=category,
-                summary=summary,
-                evidence=evidence or [],
-                blocking=blocking,
-                agent=agent,
-                target_agent=target_agent,
-                proposed_contract=proposed_contract.strip(),
-                details=details or {},
-                created_at=now,
-                updated_at=now,
-            )
-            session.add(record)
-        else:
-            record.evidence = list(dict.fromkeys([*record.evidence, *(evidence or [])]))
-            record.blocking = record.blocking or blocking
-            record.proposed_contract = proposed_contract.strip() or record.proposed_contract
-            record.details = {**record.details, **(details or {})}
-            record.occurrences += 1
-            record.updated_at = now
-        session.flush()
-        return {
-            "ok": True,
-            "id": record.id,
-            "blocking": record.blocking,
-            "agent": record.agent,
-            "target_agent": record.target_agent,
-        }
+        return feedback_repository.report_feedback(
+            session, category, summary, evidence, blocking, agent, target_agent, proposed_contract, details,
+        )
 
 
 def list_feedback(
@@ -155,53 +113,12 @@ def list_feedback(
     inbox: bool = False,
 ) -> list[dict]:
     with Session(engine()) as session:
-        statement = select(FeedbackRecord).order_by(FeedbackRecord.id.desc())
-        if status is not None:
-            statement = statement.where(FeedbackRecord.status == status)
-        if agent is not None and inbox:
-            statement = statement.where(or_(FeedbackRecord.agent == agent, FeedbackRecord.target_agent == agent))
-        elif agent is not None:
-            statement = statement.where(FeedbackRecord.agent == agent)
-        if target_agent:
-            statement = statement.where(FeedbackRecord.target_agent == target_agent)
-        if category:
-            statement = statement.where(FeedbackRecord.category == category)
-        records = session.scalars(statement).all()
-        normalized_query = query.strip().lower()
-        if normalized_query:
-            records = [item for item in records if normalized_query in " ".join([
-                item.category,
-                item.summary,
-                item.proposed_contract,
-                *item.evidence,
-            ]).lower()]
-        return [{
-            "id": item.id,
-            "agent": item.agent,
-            "target_agent": item.target_agent,
-            "category": item.category,
-            "summary": item.summary,
-            "evidence": item.evidence,
-            "blocking": item.blocking,
-            "status": item.status,
-            "occurrences": item.occurrences,
-            "resolution": item.resolution,
-            "proposed_contract": item.proposed_contract,
-            "details": item.details,
-            "created_at": item.created_at,
-            "updated_at": item.updated_at,
-        } for item in records]
+        return feedback_repository.list_feedback(session, status, agent, target_agent, category, query, inbox)
 
 
 def resolve_feedback(feedback_id: int, resolution: str) -> dict:
     with session_scope() as session:
-        record = session.get(FeedbackRecord, feedback_id)
-        if record is None:
-            return {"ok": False, "error": "feedback_not_found"}
-        record.status = "resolved"
-        record.resolution = resolution
-        record.updated_at = utcnow()
-        return {"ok": True, "id": feedback_id}
+        return feedback_repository.resolve_feedback(session, feedback_id, resolution)
 
 
 def feedback_counts() -> dict:
