@@ -3,7 +3,15 @@ import ipaddress
 
 import regex
 
-from schemas import FieldConstraint, GrokLayer, GrokPattern, Observation, ParserBaseline, ParserResult, RecordField
+from parser_registry.domain.legacy import (
+    FieldConstraint,
+    GrokLayer,
+    GrokPattern,
+    Observation,
+    ParserBaseline,
+    ParserResult,
+    RecordField,
+)
 
 
 GROK_PATTERNS = {}

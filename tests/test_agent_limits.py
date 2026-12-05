@@ -62,16 +62,18 @@ class SlowAgent:
 
 
 def test_model_timeout_is_finite(monkeypatch):
+    import parser_registry.agent.model as model
+
     captured = {}
 
     class FakeModel:
         def __init__(self, **kwargs):
             captured.update(kwargs)
 
-    monkeypatch.setattr(agent, "ChatDeepSeek", FakeModel)
-    monkeypatch.setattr(agent, "load_dotenv", lambda: None)
+    monkeypatch.setattr(model, "ChatDeepSeek", FakeModel)
+    monkeypatch.setattr(model, "load_dotenv", lambda: None)
     monkeypatch.setenv("PARSER_AI_TIMEOUT_SECONDS", "12.5")
-    agent.make_model()
+    model.make_model()
     assert captured["timeout"] is not None
     assert captured["max_retries"] == 5
 

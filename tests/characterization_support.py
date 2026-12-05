@@ -149,8 +149,8 @@ def runtime_cases():
 
 
 def tool_cases():
+    import parser_registry.agent.tools as registry_tools
     import registry_storage
-    import registry_tools
 
     snapshot = characterization_snapshot()
     draft = {
