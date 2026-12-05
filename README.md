@@ -24,6 +24,12 @@
 
 ## Документация
 
+- [Архитектурная карта](docs/architecture-map.md) — фактические слои, зависимости и publication flow.
+- [Карта ядра](docs/core-map.md) — краткий onboarding и порядок чтения кода.
+- [ADR: луковичная архитектура](docs/adr/0001-onion-architecture.md) — решение и последствия.
+- [CONTRIBUTING](CONTRIBUTING.md) — проверки и правила изменений.
+- [Документация и генераторы](docs/documentation-toolchain.md) — источники истины и обновление.
+- [Выполненный план рефакторинга](docs/refactoring-plan.md) — Фазы 0–5.
 - [Операторский Web UI](webui/README.md) — конструктор с live preview, поиск и reuse, Evidence, drafts, releases, Research, качество и offline запуск.
 - [Parser Pack YAML](docs/parser-pack-yaml.md) — экспорт конкретного парсера или Family с dependency closure и Evidence.
 - [Простое руководство](docs/dag-v1-guide.md) — запуск, дерево и разбор кирпичиков.
