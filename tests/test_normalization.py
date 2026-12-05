@@ -591,7 +591,7 @@ def test_solaris_normalization_release_gates(solaris_snapshot):
 def test_original_solaris_parser_replay_remains_66_of_66(solaris_snapshot):
     parser_snapshot, normalization_snapshot = solaris_snapshot
     covered = 0
-    path = Path("research/agent-solaris-final-replay-20261204.progress.jsonl")
+    path = Path("fixtures/replay/agent-solaris-final-replay-20261204.progress.jsonl")
     for line in path.read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
         if event.get("status") != "covered":

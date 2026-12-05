@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 from normalization_runtime import coerce_type
 from normalization_transforms import TransformError
 from normalization_schemas import FieldType
-from registry_base import NAME, PARSER_ID, RegistryModel, canonical_hash
+from parser_registry.domain.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
 from registry_contracts import parser_output_contract
 from registry_runtime import execute_parser, validate_snapshot
 from registry_schemas import RegistrySnapshot

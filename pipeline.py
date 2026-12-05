@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 import grok
-from schemas import (
+from parser_registry.domain.legacy import (
     FieldConstraint,
     Observation,
     ParserBaseline,

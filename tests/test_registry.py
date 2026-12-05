@@ -50,7 +50,6 @@ def test_release_is_loaded_in_a_new_process_without_revisions(postgres_registry)
 
 
 def test_safe_atom_extension_changes_one_registry_release(postgres_registry):
-    from registry_schemas import Atom
     assert publish_cisco()["version"] == 1
     active = postgres_registry.load_active()
     previous = next(item for item in active.atoms if item.name == "IP_TOKEN")

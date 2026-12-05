@@ -1,0 +1,681 @@
+{
+  "dispatch_ambiguous": {
+    "error": "multiple_parsers_matched",
+    "matches": [
+      {
+        "parser_id": "test.literal",
+        "result": {
+          "captures": {
+            "action": "permitted"
+          },
+          "error": null,
+          "failed_layer": null,
+          "failed_stage": null,
+          "ok": true,
+          "parser_id": "test.literal",
+          "raw": "permitted",
+          "residual": "",
+          "status": "parsed",
+          "trace": [
+            {
+              "captures": {
+                "action": "permitted"
+              },
+              "codec": null,
+              "composite": "ACTION_VALUE",
+              "error": null,
+              "input": "permitted",
+              "kind": "grok",
+              "layer": "action",
+              "matched": "permitted",
+              "mode": "fullmatch",
+              "ok": true,
+              "residual": "",
+              "source": "$raw",
+              "stage": 0
+            }
+          ]
+        }
+      },
+      {
+        "parser_id": "test.literal_duplicate",
+        "result": {
+          "captures": {
+            "action": "permitted"
+          },
+          "error": null,
+          "failed_layer": null,
+          "failed_stage": null,
+          "ok": true,
+          "parser_id": "test.literal_duplicate",
+          "raw": "permitted",
+          "residual": "",
+          "status": "parsed",
+          "trace": [
+            {
+              "captures": {
+                "action": "permitted"
+              },
+              "codec": null,
+              "composite": "ACTION_VALUE",
+              "error": null,
+              "input": "permitted",
+              "kind": "grok",
+              "layer": "action",
+              "matched": "permitted",
+              "mode": "fullmatch",
+              "ok": true,
+              "residual": "",
+              "source": "$raw",
+              "stage": 0
+            }
+          ]
+        }
+      }
+    ],
+    "ok": false,
+    "status": "ambiguous"
+  },
+  "dispatch_covered": {
+    "ok": true,
+    "parser_id": "test.json_dag",
+    "result": {
+      "captures": {
+        "action": "denied",
+        "event": {
+          "payload": "denied"
+        },
+        "format": "text",
+        "meta": {
+          "format": "text"
+        }
+      },
+      "error": null,
+      "failed_layer": null,
+      "failed_stage": null,
+      "ok": true,
+      "parser_id": "test.json_dag",
+      "raw": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+      "residual": "",
+      "status": "parsed",
+      "trace": [
+        {
+          "captures": {
+            "event": {
+              "payload": "denied"
+            },
+            "meta": {
+              "format": "text"
+            }
+          },
+          "codec": "json",
+          "composite": null,
+          "error": null,
+          "fields": {
+            "$body": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+            "$remainder": "",
+            "$span": [
+              0,
+              55
+            ],
+            "event": {
+              "payload": "denied"
+            },
+            "meta": {
+              "format": "text"
+            }
+          },
+          "input": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+          "kind": "codec",
+          "layer": "json",
+          "matched": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+          "mode": "probe",
+          "ok": true,
+          "residual": "",
+          "source": "$raw",
+          "span": [
+            0,
+            55
+          ],
+          "stage": 0
+        },
+        {
+          "captures": {
+            "action": "denied"
+          },
+          "codec": null,
+          "composite": "ACTION_VALUE",
+          "error": null,
+          "input": "denied",
+          "kind": "grok",
+          "layer": "action",
+          "matched": "denied",
+          "mode": "fullmatch",
+          "ok": true,
+          "residual": "",
+          "source": {
+            "layer": "json",
+            "path": "/event/payload"
+          },
+          "stage": 1
+        },
+        {
+          "captures": {
+            "format": "text"
+          },
+          "codec": null,
+          "composite": "FORMAT_VALUE",
+          "error": null,
+          "input": "text",
+          "kind": "grok",
+          "layer": "format",
+          "matched": "text",
+          "mode": "fullmatch",
+          "ok": true,
+          "residual": "",
+          "source": {
+            "layer": "json",
+            "path": "/meta/format"
+          },
+          "stage": 2
+        }
+      ]
+    },
+    "status": "covered"
+  },
+  "dispatch_unknown": {
+    "diagnosis": {
+      "captures": {},
+      "error": "invalid_json:Expecting value: line 1 column 1 (char 0)",
+      "failed_layer": "json",
+      "failed_stage": 0,
+      "ok": false,
+      "parser_id": "test.json_dag",
+      "raw": "unstructured",
+      "residual": "unstructured",
+      "status": "rejected",
+      "trace": [
+        {
+          "captures": {},
+          "codec": "json",
+          "composite": null,
+          "error": "invalid_json:Expecting value: line 1 column 1 (char 0)",
+          "input": "unstructured",
+          "kind": "codec",
+          "layer": "json",
+          "matched": "",
+          "mode": "probe",
+          "ok": false,
+          "residual": "unstructured",
+          "source": "$raw",
+          "stage": 0
+        }
+      ]
+    },
+    "error": "no_parser_matched",
+    "matches": [],
+    "ok": false,
+    "status": "unknown"
+  },
+  "ensure_near_miss_evidence": {
+    "atoms": [
+      {
+        "description": "Lowercase format token",
+        "id": "e743bd3f53df0cee75c1416fbd71e3519e856784ca11e6389d84a7a2c3024bf8",
+        "name": "FORMAT_TOKEN",
+        "negative_examples": [
+          "123"
+        ],
+        "pattern": "[a-z]+",
+        "positive_examples": [
+          "text"
+        ]
+      }
+    ],
+    "composites": [
+      {
+        "dependencies": {
+          "ACTION": "cfa58c0714f8d7ab056aa1df76c5df73297eaaf7a2c39bf3d4b4bc7140501938"
+        },
+        "description": "Captures an action",
+        "id": "bf9994d168332e6d06c9fb52cc0b025b49ac36cae968befc1d45008775f3ddd5",
+        "name": "ACTION_VALUE",
+        "negative_examples": [
+          "allow"
+        ],
+        "pattern": "%{ACTION:action}",
+        "positive_examples": [
+          "denied",
+          "permitted"
+        ],
+        "syntax": "grok"
+      },
+      {
+        "dependencies": {
+          "FORMAT_TOKEN": "e743bd3f53df0cee75c1416fbd71e3519e856784ca11e6389d84a7a2c3024bf8"
+        },
+        "description": "Captures a format",
+        "id": "e41500bfdc6b484969c58636f870d9ac2880aaec47267f0f67ea7548b95c2d07",
+        "name": "FORMAT_VALUE",
+        "negative_examples": [
+          "123"
+        ],
+        "pattern": "%{FORMAT_TOKEN:format}",
+        "positive_examples": [
+          "text"
+        ],
+        "syntax": "grok"
+      }
+    ],
+    "family_descriptions": {
+      "test.json": "JSON DAG characterization",
+      "test.literal": "Literal characterization"
+    },
+    "literals": [
+      {
+        "description": "Exact action values",
+        "id": "cfa58c0714f8d7ab056aa1df76c5df73297eaaf7a2c39bf3d4b4bc7140501938",
+        "name": "ACTION",
+        "negative_examples": [
+          "allow"
+        ],
+        "values": [
+          "denied",
+          "permitted"
+        ]
+      }
+    ],
+    "parsers": [
+      {
+        "applicability": [],
+        "description": "JSON probe with independent Grok branches",
+        "evidence": [
+          {
+            "expected": {
+              "action": "denied",
+              "format": "text"
+            },
+            "raw": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}"
+          }
+        ],
+        "family": "test.json",
+        "layers": [
+          {
+            "codec": "json",
+            "composite": null,
+            "id": "json",
+            "kind": "codec",
+            "mode": "probe",
+            "params": {},
+            "source": "$raw"
+          },
+          {
+            "codec": null,
+            "composite": "ACTION_VALUE",
+            "id": "action",
+            "kind": "grok",
+            "mode": "fullmatch",
+            "params": {},
+            "source": {
+              "layer": "json",
+              "path": "/event/payload"
+            }
+          },
+          {
+            "codec": null,
+            "composite": "FORMAT_VALUE",
+            "id": "format",
+            "kind": "grok",
+            "mode": "fullmatch",
+            "params": {},
+            "source": {
+              "layer": "json",
+              "path": "/meta/format"
+            }
+          }
+        ],
+        "negative_evidence": [
+          "permitted",
+          "unrelated"
+        ],
+        "parser_id": "test.json_dag",
+        "record_schema": [
+          {
+            "allowed_when": {},
+            "category": "dynamic",
+            "confidence": "inferred",
+            "description": "Observed action",
+            "name": "action",
+            "required": true,
+            "required_when": {},
+            "role": "terminal",
+            "source": "$.action",
+            "sources": [],
+            "type": "string",
+            "value": null
+          },
+          {
+            "allowed_when": {},
+            "category": "dynamic",
+            "confidence": "inferred",
+            "description": "Observed format",
+            "name": "format",
+            "required": true,
+            "required_when": {},
+            "role": "terminal",
+            "source": "$.format",
+            "sources": [],
+            "type": "string",
+            "value": null
+          },
+          {
+            "allowed_when": {},
+            "category": "dynamic",
+            "confidence": "inferred",
+            "description": "JSON event branch",
+            "name": "event",
+            "required": false,
+            "required_when": {},
+            "role": "terminal",
+            "source": "$.event",
+            "sources": [],
+            "type": "json",
+            "value": null
+          },
+          {
+            "allowed_when": {},
+            "category": "dynamic",
+            "confidence": "inferred",
+            "description": "JSON metadata branch",
+            "name": "meta",
+            "required": false,
+            "required_when": {},
+            "role": "terminal",
+            "source": "$.meta",
+            "sources": [],
+            "type": "json",
+            "value": null
+          }
+        ],
+        "required_fields": [
+          "action",
+          "format"
+        ]
+      },
+      {
+        "applicability": [],
+        "description": "Exact literal parser",
+        "evidence": [
+          {
+            "expected": {
+              "action": "permitted"
+            },
+            "raw": "permitted"
+          }
+        ],
+        "family": "test.literal",
+        "layers": [
+          {
+            "codec": null,
+            "composite": "ACTION_VALUE",
+            "id": "action",
+            "kind": "grok",
+            "mode": "fullmatch",
+            "params": {},
+            "source": "$raw"
+          }
+        ],
+        "negative_evidence": [
+          "unrelated",
+          "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}"
+        ],
+        "parser_id": "test.literal",
+        "record_schema": [
+          {
+            "allowed_when": {},
+            "category": "dynamic",
+            "confidence": "inferred",
+            "description": "Observed action",
+            "name": "action",
+            "required": true,
+            "required_when": {},
+            "role": "terminal",
+            "source": "$.action",
+            "sources": [],
+            "type": "string",
+            "value": null
+          }
+        ],
+        "required_fields": [
+          "action"
+        ]
+      }
+    ],
+    "version": 0
+  },
+  "execute_invalid_json": {
+    "captures": {},
+    "error": "invalid_json:Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "failed_layer": "json",
+    "failed_stage": 0,
+    "ok": false,
+    "parser_id": "test.json_dag",
+    "raw": "{",
+    "residual": "{",
+    "status": "rejected",
+    "trace": [
+      {
+        "captures": {},
+        "codec": "json",
+        "composite": null,
+        "error": "invalid_json:Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+        "input": "{",
+        "kind": "codec",
+        "layer": "json",
+        "matched": "",
+        "mode": "probe",
+        "ok": false,
+        "residual": "{",
+        "source": "$raw",
+        "stage": 0
+      }
+    ]
+  },
+  "execute_missing_source": {
+    "captures": {
+      "event": {},
+      "meta": {
+        "format": "text"
+      }
+    },
+    "error": "missing_source_path:/event/payload",
+    "failed_layer": "action",
+    "failed_stage": 1,
+    "ok": false,
+    "parser_id": "test.json_dag",
+    "raw": "{\"event\":{},\"meta\":{\"format\":\"text\"}}",
+    "residual": "{\"event\":{},\"meta\":{\"format\":\"text\"}}",
+    "status": "rejected",
+    "trace": [
+      {
+        "captures": {
+          "event": {},
+          "meta": {
+            "format": "text"
+          }
+        },
+        "codec": "json",
+        "composite": null,
+        "error": null,
+        "fields": {
+          "$body": "{\"event\":{},\"meta\":{\"format\":\"text\"}}",
+          "$remainder": "",
+          "$span": [
+            0,
+            37
+          ],
+          "event": {},
+          "meta": {
+            "format": "text"
+          }
+        },
+        "input": "{\"event\":{},\"meta\":{\"format\":\"text\"}}",
+        "kind": "codec",
+        "layer": "json",
+        "matched": "{\"event\":{},\"meta\":{\"format\":\"text\"}}",
+        "mode": "probe",
+        "ok": true,
+        "residual": "",
+        "source": "$raw",
+        "span": [
+          0,
+          37
+        ],
+        "stage": 0
+      }
+    ]
+  },
+  "execute_success": {
+    "captures": {
+      "action": "denied",
+      "event": {
+        "payload": "denied"
+      },
+      "format": "text",
+      "meta": {
+        "format": "text"
+      }
+    },
+    "error": null,
+    "failed_layer": null,
+    "failed_stage": null,
+    "ok": true,
+    "parser_id": "test.json_dag",
+    "raw": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+    "residual": "",
+    "status": "parsed",
+    "trace": [
+      {
+        "captures": {
+          "event": {
+            "payload": "denied"
+          },
+          "meta": {
+            "format": "text"
+          }
+        },
+        "codec": "json",
+        "composite": null,
+        "error": null,
+        "fields": {
+          "$body": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+          "$remainder": "",
+          "$span": [
+            0,
+            55
+          ],
+          "event": {
+            "payload": "denied"
+          },
+          "meta": {
+            "format": "text"
+          }
+        },
+        "input": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+        "kind": "codec",
+        "layer": "json",
+        "matched": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
+        "mode": "probe",
+        "ok": true,
+        "residual": "",
+        "source": "$raw",
+        "span": [
+          0,
+          55
+        ],
+        "stage": 0
+      },
+      {
+        "captures": {
+          "action": "denied"
+        },
+        "codec": null,
+        "composite": "ACTION_VALUE",
+        "error": null,
+        "input": "denied",
+        "kind": "grok",
+        "layer": "action",
+        "matched": "denied",
+        "mode": "fullmatch",
+        "ok": true,
+        "residual": "",
+        "source": {
+          "layer": "json",
+          "path": "/event/payload"
+        },
+        "stage": 1
+      },
+      {
+        "captures": {
+          "format": "text"
+        },
+        "codec": null,
+        "composite": "FORMAT_VALUE",
+        "error": null,
+        "input": "text",
+        "kind": "grok",
+        "layer": "format",
+        "matched": "text",
+        "mode": "fullmatch",
+        "ok": true,
+        "residual": "",
+        "source": {
+          "layer": "json",
+          "path": "/meta/format"
+        },
+        "stage": 2
+      }
+    ]
+  },
+  "validate_snapshot": {
+    "evidence": 2,
+    "issues": [],
+    "not_checked": [
+      "independent_golden",
+      "unknown_generalization"
+    ],
+    "ok": true,
+    "scopes": {
+      "architecture": {
+        "checks": [
+          "component_taxonomy",
+          "dependencies",
+          "layers",
+          "catch_all",
+          "field_contract"
+        ],
+        "ok": true
+      },
+      "documentation": {
+        "checks": [
+          "required_descriptions"
+        ],
+        "ok": true
+      },
+      "execution": {
+        "checks": [
+          "component_examples",
+          "parser_evidence",
+          "global_dispatch"
+        ],
+        "ok": true
+      },
+      "semantic": {
+        "checks": [
+          "field_value_types"
+        ],
+        "ok": true
+      }
+    }
+  }
+}

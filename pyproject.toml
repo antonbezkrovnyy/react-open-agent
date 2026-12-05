@@ -12,15 +12,100 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "psycopg[binary]>=3.2,<4",
     "pyyaml>=6.0.2,<7",
+    "httpx2>=2.16.2,<3",
+    "pydantic-settings>=2.12,<3",
+    "alembic>=1.14,<2",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
+    "pytest-cov>=7.0",
+    "ruff>=0.15",
+    "pyright>=1.1.400",
+    "pre-commit>=4.0",
+    "import-linter>=2.0",
 ]
 
 [tool.uv]
 override-dependencies = ["regex>=2026.11.19"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "db: integration tests that reset the isolated parser_test database",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = [
+    "research",
+    "openwiki",
+    "rust",
+    ".tmp_logicore*",
+    "webui/frontend/node_modules",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+include = ["src/parser_registry/domain", "src/parser_registry/engine"]
+venvPath = "."
+venv = ".venv"
+
+[tool.importlinter]
+root_package = "parser_registry"
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["parser_registry.domain"]
+forbidden_modules = [
+    "parser_registry.engine",
+    "parser_registry.storage",
+    "parser_registry.services",
+    "parser_registry.agent",
+    "parser_registry.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Engine does not depend on outer layers"
+type = "forbidden"
+source_modules = ["parser_registry.engine"]
+forbidden_modules = [
+    "parser_registry.storage",
+    "parser_registry.services",
+    "parser_registry.agent",
+    "parser_registry.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Storage does not depend on application layers"
+type = "forbidden"
+source_modules = ["parser_registry.storage"]
+forbidden_modules = [
+    "parser_registry.engine",
+    "parser_registry.services",
+    "parser_registry.agent",
+    "parser_registry.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services do not depend on adapters above them"
+type = "forbidden"
+source_modules = ["parser_registry.services"]
+forbidden_modules = ["parser_registry.agent", "parser_registry.entrypoints"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/parser_registry"]

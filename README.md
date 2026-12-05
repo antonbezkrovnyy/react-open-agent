@@ -2,7 +2,7 @@
 
 Агент собирает parsers из общих Grok-кирпичиков, безопасно расширяет их через draft и исполняет опубликованный Registry без модели.
 
-**Runtime:** Python 3.14, PostgreSQL, SQLAlchemy ORM, psycopg, LangChain ReAct.
+**Runtime:** Python 3.14, PostgreSQL, SQLAlchemy ORM + Alembic, psycopg, LangChain ReAct.
 
 ## Главная идея
 
@@ -24,6 +24,12 @@
 
 ## Документация
 
+- [Архитектурная карта](docs/architecture-map.md) — фактические слои, зависимости и publication flow.
+- [Карта ядра](docs/core-map.md) — краткий onboarding и порядок чтения кода.
+- [ADR: луковичная архитектура](docs/adr/0001-onion-architecture.md) — решение и последствия.
+- [CONTRIBUTING](CONTRIBUTING.md) — проверки и правила изменений.
+- [Документация и генераторы](docs/documentation-toolchain.md) — источники истины и обновление.
+- [Выполненный план рефакторинга](docs/refactoring-plan.md) — Фазы 0–5.
 - [Операторский Web UI](webui/README.md) — конструктор с live preview, поиск и reuse, Evidence, drafts, releases, Research, качество и offline запуск.
 - [Parser Pack YAML](docs/parser-pack-yaml.md) — экспорт конкретного парсера или Family с dependency closure и Evidence.
 - [Простое руководство](docs/dag-v1-guide.md) — запуск, дерево и разбор кирпичиков.
@@ -52,7 +58,7 @@ Cold corpus запускает agent на пустой Registry: он сам с�
 
 `examples/cisco_registry.py` — только deterministic regression fixture для tests, а не результат исследования агента.
 
-Открыть результат: [интерактивное дерево](research/agent-cisco-cold-v2.html) и [SVG](research/visualizations/agent-cisco-cold-v2-tree.svg). HTML можно открыть двойным кликом без веб-сервера.
+Ранее сгенерированные деревья и traces перемещены вне репозитория: `C:\Users\aa.bezkrovnyy\Downloads\test_agent_artifacts\research`. Новые запуски пишут в `research/`; эти артефакты игнорируются git и не должны коммититься.
 
 Для model research на новых строках задайте `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL`, `PARSER_AI_MODEL`, затем:
 
@@ -62,30 +68,43 @@ uv run python agent.py "<RAW-строка>"
 
 ## Проверка
 
-Тесты работают только с изолированной базой `parser_test`:
+Быстрые unit- и characterization-тесты не требуют PostgreSQL:
+
+```powershell
+uv sync
+uv run pytest -q -m "not db"
+```
+
+Интеграционные тесты с marker `db` работают только с изолированной базой `parser_test`:
 
 ```powershell
 docker exec dag-v1-postgres psql -U parser -d parser -c "CREATE DATABASE parser_test"
 $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+$env:PARSER_SEMANTIC_MODE="lexical"
+uv run alembic upgrade head
+uv run pytest -q -m db
 uv run pytest -q
 ```
 
-Создание test DB выполняется один раз. Не направляйте тесты на рабочие данные.
+Создание test DB выполняется один раз. Не направляйте тесты на рабочие данные. Storage также применяет миграции автоматически при инициализации. Корневой pytest запускает только `tests/`; backend Web UI проверяется отдельной командой из [webui/README.md](webui/README.md).
 
 ## Структура
 
 | Путь | Назначение |
 |---|---|
-| `registry_schemas.py` | Literal, Atom, Composite, Layer/SourceRef, ResearchReport, ParserDefinition, RegistrySnapshot, Response |
-| `registry_runtime.py` | Dependency resolution, execution, dispatch и все Evidence gates |
-| `registry_storage.py` | PostgreSQL drafts, immutable releases и `active_release` |
-| `registry_tools.py`, `registry_prompts.py`, `agent.py` | Единый ReAct и семь operations |
-| `corpus.py`, `validation.py` | Corpus replay и проверка Response |
+| `src/parser_registry/domain/` | Независимые Pydantic-модели, primitives, Issue/Result и tool contracts |
+| `src/parser_registry/engine/` | Dependency resolution, execution, dispatch cache и Evidence gates без БД |
+| `src/parser_registry/storage/` | PostgreSQL repositories, ORM и `SessionFactory`; `src/parser_registry/migrations/` — Alembic |
+| `src/parser_registry/services/` | Publication, research, semantic index/search, websearch и workbench |
+| `src/parser_registry/agent/` | ReAct loop, model/limits/metrics, tools, prompts, checkpoints и JSONL trajectory |
+| `src/parser_registry/entrypoints/` | CLI и corpus replay |
+| `registry_*.py`, `agent.py`, `corpus.py` | Backward-compatible shim-ы для старых импортов |
+| `legacy/` | Отключённые от runtime `registry_base` и `schemas`, сохранённые как исторические compatibility-модули |
+| `validation.py` | Проверка финального Response |
 | `examples/cisco_registry.py` | Model-free Cisco builder |
 | `registry_visualize.py`, `registry_visualize.html` | Дерево и offline HTML |
-| `grok.py`, `pipeline.py` | Legacy regex execution и CEF/CSV/KV codecs |
-| `tree_grok.py` | Composite tree DSL, bounded executor и mismatch diagnosis |
-| `tests/` | PostgreSQL integration и full-corpus regression |
+| `grok.py`, `pipeline.py`, `tree_grok.py` | Низкоуровневый matcher substrate: regex, tree DSL и CEF/CSV/KV/JSON codecs |
+| `tests/`, `fixtures/characterization/` | Unit/PostgreSQL integration, golden contracts и full-corpus regression |
 
 ## Границы
 

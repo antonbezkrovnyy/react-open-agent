@@ -75,7 +75,7 @@ def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monk
 
 
 def test_model_uses_bounded_sdk_retries(monkeypatch):
-    import agent
+    import parser_registry.agent.model as agent
     captured = {}
 
     class FakeModel:

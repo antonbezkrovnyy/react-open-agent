@@ -7,7 +7,7 @@ from extraction_requirements import ExtractionRequirement, RequirementTransition
 from normalization_runtime import validate_normalization
 from normalization_schemas import NormalizationSnapshot
 from registry_runtime import validate_snapshot
-from registry_base import canonical_hash
+from parser_registry.domain.primitives import canonical_hash
 from registry_schemas import RegistrySnapshot
 from registry_storage import JSON_VALUE, engine, utcnow
 

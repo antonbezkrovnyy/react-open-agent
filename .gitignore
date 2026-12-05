@@ -11,17 +11,16 @@ webui/frontend/node_modules/
 webui/frontend/dist/
 webui/frontend/*.tsbuildinfo
 webui/runtime/
-.tmp_logicore/
+.tmp_logicore*/
 generated/
 .pytest_cache/
 .kimi-code/
-research/local-*
-research/demo*
-research/pytest-*
-research/visualizations/pytest-*
+research/*
+!research/README.md
 
 # OpenWiki generated knowledge base and host-specific setup
-openwiki/
+openwiki/*
+!openwiki/INSTRUCTIONS.md
 docs/openwiki-visualizer/
 AGENTS.md
 .github/workflows/openwiki-update.yml

@@ -1,8 +1,17 @@
+from functools import lru_cache
 import ipaddress
 
 import regex
 
-from schemas import FieldConstraint, GrokLayer, GrokPattern, Observation, ParserBaseline, ParserResult, RecordField
+from parser_registry.domain.legacy import (
+    FieldConstraint,
+    GrokLayer,
+    GrokPattern,
+    Observation,
+    ParserBaseline,
+    ParserResult,
+    RecordField,
+)
 
 
 GROK_PATTERNS = {}
@@ -11,6 +20,12 @@ GROK_REFERENCE = regex.compile(r"%\{([A-Za-z0-9_]+)(?::([A-Za-z_][A-Za-z0-9_]*))
 
 def compile_grok(pattern: str, patterns: dict[str, str]) -> regex.Pattern:
     definitions = {**GROK_PATTERNS, **patterns}
+    return _compile_grok_cached(pattern, tuple(sorted(definitions.items())))
+
+
+@lru_cache(maxsize=4096)
+def _compile_grok_cached(pattern: str, definition_items: tuple[tuple[str, str], ...]) -> regex.Pattern:
+    definitions = dict(definition_items)
     expanded = pattern
     for _ in range(20):
         changed = False

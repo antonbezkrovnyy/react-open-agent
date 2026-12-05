@@ -1,0 +1,218 @@
+from collections.abc import Callable
+
+import grok
+
+from parser_registry.domain.issues import ExecutionResult
+from parser_registry.domain.models import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot
+
+from .execute import execute_parser
+from .matchers.grok import component_map
+from .matchers.tree import parse_pattern
+
+
+def normalize_parser_metadata(parser: ParserDefinition) -> ParserDefinition:
+    schema = parser.record_schema or [
+        FieldSpec(name=name, source=f"$.{name}", description=f"Captured field {name}")
+        for name in parser.required_fields
+    ]
+    return parser.model_copy(update={
+        "record_schema": schema,
+        "description": parser.description or f"{parser.family} parser {parser.parser_id}",
+    })
+
+def enrich_record_schemas(snapshot: RegistrySnapshot) -> RegistrySnapshot:
+    parsers = []
+    for parser in snapshot.parsers:
+        schema = list(parser.record_schema)
+        names = {field.name for field in schema}
+        for case in parser.evidence:
+            result = execute_parser(snapshot, parser, case.raw)
+            if not result["ok"]:
+                continue
+            for name in result["captures"]:
+                if name not in names:
+                    schema.append(FieldSpec(
+                        name=name,
+                        source=f"$.{name}",
+                        required=False,
+                        description=f"Captured field {name}",
+                    ))
+                    names.add(name)
+        parsers.append(parser.model_copy(update={"record_schema": schema}))
+    return snapshot.model_copy(update={"parsers": parsers})
+
+def merge_parser_evidence(previous: ParserDefinition, current: ParserDefinition) -> ParserDefinition:
+    evidence = list(previous.evidence)
+    positions = {case.raw: index for index, case in enumerate(evidence)}
+    for case in current.evidence:
+        if case.raw in positions:
+            previous_case = evidence[positions[case.raw]]
+            evidence[positions[case.raw]] = case.model_copy(update={
+                "expected": {**case.expected, **previous_case.expected},
+            })
+        else:
+            evidence.append(case)
+    schema = {field.name: field for field in previous.record_schema}
+    for field in current.record_schema:
+        if field.name in schema:
+            previous_field = schema[field.name]
+            schema[field.name] = field.model_copy(update={
+                "required": previous_field.required or field.required,
+                "description": field.description or previous_field.description,
+            })
+        else:
+            schema[field.name] = field
+    return current.model_copy(update={
+        "evidence": evidence,
+        "negative_evidence": list(dict.fromkeys([
+            *previous.negative_evidence,
+            *current.negative_evidence,
+        ])),
+        "required_fields": list(dict.fromkeys([
+            *previous.required_fields,
+            *current.required_fields,
+        ])),
+        "record_schema": list(schema.values()),
+    })
+
+def build_snapshot(
+    base: RegistrySnapshot | None = None,
+    atoms: list[Atom] | None = None,
+    composites: list[Composite] | None = None,
+    parsers: list[ParserDefinition] | None = None,
+    family_descriptions: dict[str, str] | None = None,
+    enrich: bool = True,
+    literals: list[Literal] | None = None,
+) -> RegistrySnapshot:
+    base = base or RegistrySnapshot()
+    literal_map = {item.name: item for item in base.literals}
+    literal_map.update({item.name: item.identified() for item in literals or []})
+    atom_map = {item.name: item for item in base.atoms}
+    atom_map.update({item.name: item.identified() for item in atoms or []})
+    composite_map = {item.name: item for item in base.composites}
+    composite_map.update({item.name: item for item in composites or []})
+    if enrich:
+        literal_map = {
+            name: item.model_copy(update={"description": item.description or f"Literal {name}"})
+            for name, item in literal_map.items()
+        }
+        atom_map = {
+            name: item.model_copy(update={"description": item.description or f"Grok atom {name}"})
+            for name, item in atom_map.items()
+        }
+        composite_map = {
+            name: item.model_copy(update={"description": item.description or f"Grok composite {name}"})
+            for name, item in composite_map.items()
+        }
+    parser_map = {
+        item.parser_id: normalize_parser_metadata(item) if enrich else item
+        for item in base.parsers
+    }
+    for item in parsers or []:
+        if item.parser_id in parser_map:
+            item = merge_parser_evidence(parser_map[item.parser_id], item)
+        parser_map[item.parser_id] = normalize_parser_metadata(item) if enrich else item
+    names = set(literal_map) | set(atom_map) | set(composite_map)
+    if len(names) != len(literal_map) + len(atom_map) + len(composite_map):
+        raise ValueError("component_names_must_be_unique")
+
+    resolved = {}
+    visiting = set()
+
+    def resolve(name: str) -> str:
+        if name in resolved:
+            return resolved[name]
+        if name in visiting:
+            raise ValueError(f"dependency_cycle:{name}")
+        if name in literal_map:
+            identifier = literal_map[name].id
+        elif name in atom_map:
+            identifier = atom_map[name].id
+        elif name in composite_map:
+            visiting.add(name)
+            composite = composite_map[name]
+            references = {match.group(1) for match in grok.GROK_REFERENCE.finditer(composite.pattern)}
+            if not references:
+                raise ValueError(f"composite_has_no_dependencies:{name}")
+            dependencies = {reference: resolve(reference) for reference in sorted(references)}
+            identifier = composite.model_copy(update={"dependencies": dependencies}).identified().id
+            visiting.remove(name)
+        else:
+            raise ValueError(f"unknown_dependency:{name}")
+        resolved[name] = identifier
+        return identifier
+
+    for name in names:
+        resolve(name)
+    families = dict(base.family_descriptions)
+    families.update(family_descriptions or {})
+    for parser in parser_map.values():
+        if not families.get(parser.family):
+            families[parser.family] = parser.description or parser.family
+    snapshot = RegistrySnapshot(
+        family_descriptions=families,
+        literals=sorted(literal_map.values(), key=lambda item: item.name),
+        atoms=sorted(atom_map.values(), key=lambda item: item.name),
+        composites=sorted(resolved_composites(composite_map, resolved), key=lambda item: item.name),
+        parsers=sorted(parser_map.values(), key=lambda item: item.parser_id),
+    )
+    components = component_map(snapshot)
+    for composite in snapshot.composites:
+        if composite.syntax != "tree":
+            continue
+        parse_pattern(composite.pattern)
+        for match in grok.GROK_REFERENCE.finditer(composite.pattern):
+            target = components[match.group(1)]
+            if hasattr(target, "syntax") and target.syntax != "tree":
+                raise ValueError(f"tree_reference_requires_tree_composite:{target.name}")
+    if not enrich:
+        return snapshot
+    return enrich_record_schemas(ensure_near_miss_evidence(snapshot))
+
+def resolved_composites(composites: dict[str, Composite], resolved: dict[str, str]) -> list[Composite]:
+    result = []
+    for name, composite in composites.items():
+        references = {match.group(1) for match in grok.GROK_REFERENCE.finditer(composite.pattern)}
+        dependencies = {reference: resolved[reference] for reference in sorted(references)}
+        result.append(composite.model_copy(update={"dependencies": dependencies}).identified())
+    return result
+
+def compute_near_miss_evidence(
+    snapshot: RegistrySnapshot,
+    executor: Callable[[RegistrySnapshot, ParserDefinition, str], ExecutionResult] = execute_parser,
+) -> dict[str, list[str]]:
+    evidence = {}
+    for parser in snapshot.parsers:
+        negative = set(parser.negative_evidence)
+        candidates = [
+            (other.family != parser.family, case.raw)
+            for other in snapshot.parsers
+            if other.parser_id != parser.parser_id
+            for case in other.evidence
+        ]
+        for _, raw in sorted(candidates):
+            if not executor(snapshot, parser, raw)["ok"]:
+                negative.add(raw)
+                break
+        evidence[parser.parser_id] = sorted(negative)
+    return evidence
+
+
+def apply_near_miss_evidence(
+    snapshot: RegistrySnapshot,
+    evidence: dict[str, list[str]],
+) -> RegistrySnapshot:
+    parsers = [
+        parser.model_copy(update={
+            "negative_evidence": evidence.get(parser.parser_id, parser.negative_evidence),
+        })
+        for parser in snapshot.parsers
+    ]
+    return snapshot.model_copy(update={"parsers": parsers})
+
+
+def ensure_near_miss_evidence(
+    snapshot: RegistrySnapshot,
+    executor: Callable[[RegistrySnapshot, ParserDefinition, str], ExecutionResult] = execute_parser,
+) -> RegistrySnapshot:
+    return apply_near_miss_evidence(snapshot, compute_near_miss_evidence(snapshot, executor))

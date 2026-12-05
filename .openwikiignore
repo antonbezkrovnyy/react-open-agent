@@ -26,15 +26,15 @@ rust/**/target/
 
 # Raw observations, large fixtures and research artifacts
 .data/
-data/*
-!data/artifact_cisco_firewall.log
+data/
 fixtures/
 research/*
-!research/README.md
-!research/049-quality-remediation.md
-!research/normalization-agent-model.md
-!research/registry-consolidation-sleep-mode.md
-!research/agent-cisco-cold-v2.replay.summary.json
-!research/agent-juniper.replay.summary.json
-!research/bricks-cisco.replay.summary.json
-!research/goal-live-login-replay.replay.summary.json
+
+# Parser-only documentation scope: exclude other products and adapters
+webui/
+normalization_*.py
+extraction_requirements.py
+examples/solaris_normalization.py
+tests/test_normalization*.py
+tests/test_extraction_requirements.py
+docs/parser-constructor.md
