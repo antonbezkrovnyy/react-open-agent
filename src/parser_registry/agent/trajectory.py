@@ -18,6 +18,8 @@ class TrajectoryRecorder:
         self.duplicate_tool_calls = 0
         self._call_fingerprints = set()
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._stream = self.path.open("a", encoding="utf-8")
+        self._closed = False
         self.record("trace_start", **self.context)
 
     def record(self, event: str, **payload: Any) -> None:
@@ -27,10 +29,32 @@ class TrajectoryRecorder:
             "event": event,
             **payload,
         }
-        with self.path.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
-            stream.flush()
+        self._stream.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
         self.events += 1
+        if self.events % 16 == 0:
+            self._stream.flush()
+
+    def flush(self) -> None:
+        if not self._closed:
+            self._stream.flush()
+
+    def close(self) -> None:
+        if not self._closed:
+            self._stream.flush()
+            self._stream.close()
+            self._closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def record_message(self, source: str, message: BaseMessage) -> None:
         payload: dict[str, Any] = {
@@ -72,6 +96,7 @@ class TrajectoryRecorder:
         return {"calls": 0, "duplicate_calls": 0, "input_chars": 0, "result_chars": 0}
 
     def summary(self) -> dict[str, Any]:
+        self.flush()
         return {
             "trace_id": self.trace_id,
             "trace_path": str(self.path),

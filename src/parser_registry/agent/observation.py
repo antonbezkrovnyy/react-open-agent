@@ -69,6 +69,8 @@ def run_observation(
             details={"exception_type": type(error).__name__},
         )
         raise
+    finally:
+        trajectory.close()
     if trace_metrics is not None:
         trace_metrics.clear()
         trace_metrics.update(trajectory.summary())

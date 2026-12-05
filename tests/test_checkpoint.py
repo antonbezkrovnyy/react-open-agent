@@ -37,3 +37,19 @@ def test_checkpoint_uses_current_observation_attempt_count():
     assert checkpoint["marker"] == "TRAJECTORY_CHECKPOINT:20"
     assert len(checkpoint["attempts"]) == 10
     assert checkpoint["attempts"][0]["arguments"].find("pattern-10") >= 0
+
+
+def test_checkpoint_reuses_state_for_appended_messages():
+    messages = []
+    for index in range(10):
+        messages.append(tool_message(index))
+        messages.append(ToolMessage(content='{"ok": true}', name="execute_grok", tool_call_id=f"call-{index}"))
+    assert checkpoint_for_messages(messages)["tool_calls"] == 10
+
+    for index in range(10, 20):
+        messages.append(tool_message(index))
+        messages.append(ToolMessage(content='{"ok": true}', name="execute_grok", tool_call_id=f"call-{index}"))
+    checkpoint = checkpoint_for_messages(messages)
+    assert checkpoint["tool_calls"] == 20
+    assert len(checkpoint["attempts"]) == 10
+    assert "pattern-19" in checkpoint["attempts"][-1]["arguments"]
