@@ -1,14 +1,95 @@
-from parser_registry.domain.issues import DispatchResult, ParserMatch
-from parser_registry.domain.models import RegistrySnapshot
+from collections import OrderedDict
+from copy import deepcopy
+from threading import RLock
+
+from parser_registry.config import Settings
+from parser_registry.domain.issues import DispatchResult, ExecutionResult, ParserMatch
+from parser_registry.domain.models import ParserDefinition, RegistrySnapshot
 
 from .execute import execute_parser
 
 
-def dispatch(snapshot: RegistrySnapshot, raw: str) -> DispatchResult:
+ExecutionCache = dict[tuple[str, str], ExecutionResult]
+
+
+class DispatchCache:
+    def __init__(self, max_snapshots: int = 32, max_results: int = 4096):
+        self.max_snapshots = max_snapshots
+        self.max_results = max_results
+        self._hashes: OrderedDict[int, tuple[RegistrySnapshot, str]] = OrderedDict()
+        self._results: OrderedDict[tuple[str, str, int], DispatchResult] = OrderedDict()
+        self._lock = RLock()
+
+    def content_hash(self, snapshot: RegistrySnapshot) -> str:
+        identifier = id(snapshot)
+        with self._lock:
+            entry = self._hashes.get(identifier)
+            if entry is not None and entry[0] is snapshot:
+                self._hashes.move_to_end(identifier)
+                return entry[1]
+        content_hash = snapshot.content_hash()
+        with self._lock:
+            self._hashes[identifier] = (snapshot, content_hash)
+            self._hashes.move_to_end(identifier)
+            while len(self._hashes) > self.max_snapshots:
+                self._hashes.popitem(last=False)
+        return content_hash
+
+    def get_or_compute(self, snapshot: RegistrySnapshot, raw: str, compute) -> DispatchResult:
+        key = (
+            self.content_hash(snapshot),
+            raw,
+            Settings.positive_int("PARSER_MAX_RAW_CHARS", 100000),
+        )
+        with self._lock:
+            if key in self._results:
+                result = self._results[key]
+                self._results.move_to_end(key)
+                return deepcopy(result)
+        result = compute()
+        with self._lock:
+            self._results[key] = deepcopy(result)
+            self._results.move_to_end(key)
+            while len(self._results) > self.max_results:
+                self._results.popitem(last=False)
+        return deepcopy(result)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._hashes.clear()
+            self._results.clear()
+
+
+_DISPATCH_CACHE = DispatchCache()
+
+
+def clear_dispatch_cache() -> None:
+    _DISPATCH_CACHE.clear()
+
+
+def _execute(
+    snapshot: RegistrySnapshot,
+    parser: ParserDefinition,
+    raw: str,
+    cache: ExecutionCache | None,
+) -> ExecutionResult:
+    if cache is None:
+        return execute_parser(snapshot, parser, raw)
+    key = (parser.parser_id, raw)
+    if key not in cache:
+        cache[key] = execute_parser(snapshot, parser, raw)
+    return cache[key]
+
+
+def _dispatch_uncached(
+    snapshot: RegistrySnapshot,
+    raw: str,
+    execution_cache: ExecutionCache | None,
+) -> DispatchResult:
     matches: list[ParserMatch] = []
     attempts = []
     for parser in snapshot.parsers:
-        result = execute_parser(snapshot, parser, raw)
+        result = _execute(snapshot, parser, raw, execution_cache)
         if result["ok"]:
             matches.append({"parser_id": parser.parser_id, "result": result})
         else:
@@ -35,6 +116,19 @@ def dispatch(snapshot: RegistrySnapshot, raw: str) -> DispatchResult:
         "error": "no_parser_matched",
         "diagnosis": attempts[0] if attempts else None,
     }
+
+
+def dispatch(
+    snapshot: RegistrySnapshot,
+    raw: str,
+    execution_cache: ExecutionCache | None = None,
+) -> DispatchResult:
+    return _DISPATCH_CACHE.get_or_compute(
+        snapshot,
+        raw,
+        lambda: _dispatch_uncached(snapshot, raw, execution_cache),
+    )
+
 
 def execute_observation(snapshot: RegistrySnapshot, raw: str) -> dict:
     selected = dispatch(snapshot, raw)

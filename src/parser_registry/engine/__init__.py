@@ -8,7 +8,7 @@ from .build import (
     normalize_parser_metadata,
     resolved_composites,
 )
-from .dispatch import dispatch, execute_observation
+from .dispatch import clear_dispatch_cache, dispatch, execute_observation
 from .execute import execute_parser, failure, merge_captures
 from .fields import conditions_match, field_type_error, missing_capture, valid_timestamp
 from .layers import layer_input, layers_for_parser, ordered_layers, pointer_value, probe_coverage_error
@@ -48,6 +48,7 @@ __all__ = [
     "merge_captures",
     "failure",
     "dispatch",
+    "clear_dispatch_cache",
     "execute_observation",
     "atom_pattern_issues",
     "field_contract_issues",

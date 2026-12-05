@@ -1,5 +1,8 @@
+from collections.abc import Callable
+
 import grok
 
+from parser_registry.domain.issues import ExecutionResult
 from parser_registry.domain.models import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot
 
 from .execute import execute_parser
@@ -174,7 +177,10 @@ def resolved_composites(composites: dict[str, Composite], resolved: dict[str, st
         result.append(composite.model_copy(update={"dependencies": dependencies}).identified())
     return result
 
-def compute_near_miss_evidence(snapshot: RegistrySnapshot) -> dict[str, list[str]]:
+def compute_near_miss_evidence(
+    snapshot: RegistrySnapshot,
+    executor: Callable[[RegistrySnapshot, ParserDefinition, str], ExecutionResult] = execute_parser,
+) -> dict[str, list[str]]:
     evidence = {}
     for parser in snapshot.parsers:
         negative = set(parser.negative_evidence)
@@ -185,7 +191,7 @@ def compute_near_miss_evidence(snapshot: RegistrySnapshot) -> dict[str, list[str
             for case in other.evidence
         ]
         for _, raw in sorted(candidates):
-            if not execute_parser(snapshot, parser, raw)["ok"]:
+            if not executor(snapshot, parser, raw)["ok"]:
                 negative.add(raw)
                 break
         evidence[parser.parser_id] = sorted(negative)
@@ -205,5 +211,8 @@ def apply_near_miss_evidence(
     return snapshot.model_copy(update={"parsers": parsers})
 
 
-def ensure_near_miss_evidence(snapshot: RegistrySnapshot) -> RegistrySnapshot:
-    return apply_near_miss_evidence(snapshot, compute_near_miss_evidence(snapshot))
+def ensure_near_miss_evidence(
+    snapshot: RegistrySnapshot,
+    executor: Callable[[RegistrySnapshot, ParserDefinition, str], ExecutionResult] = execute_parser,
+) -> RegistrySnapshot:
+    return apply_near_miss_evidence(snapshot, compute_near_miss_evidence(snapshot, executor))

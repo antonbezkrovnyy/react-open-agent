@@ -2,7 +2,7 @@ from typing import cast
 
 import grok
 
-from parser_registry.domain.issues import Issue, IssueKind, ValidationReport, ValidationScope
+from parser_registry.domain.issues import ExecutionResult, Issue, IssueKind, ValidationReport, ValidationScope
 from parser_registry.domain.models import Atom, ParserDefinition, RegistrySnapshot
 
 from .build import build_snapshot, ensure_near_miss_evidence
@@ -126,9 +126,17 @@ def component_validation_issues(snapshot: RegistrySnapshot) -> list[dict]:
     return issues
 
 def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
+    executions: dict[tuple[str, str], ExecutionResult] = {}
+
+    def execute(current: RegistrySnapshot, parser: ParserDefinition, raw: str) -> ExecutionResult:
+        key = (parser.parser_id, raw)
+        if key not in executions:
+            executions[key] = execute_parser(current, parser, raw)
+        return executions[key]
+
     issues = component_validation_issues(snapshot)
     issues.extend(unreachable_components(snapshot))
-    snapshot = ensure_near_miss_evidence(snapshot)
+    snapshot = ensure_near_miss_evidence(snapshot, executor=execute)
     positive_raw = set()
     for parser in snapshot.parsers:
         issues.extend(field_contract_issues(snapshot, parser))
@@ -150,7 +158,7 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
                 issues.append({"kind": "missing_near_miss", "parser_id": parser.parser_id})
         for case in parser.evidence:
             positive_raw.add(case.raw)
-            result = execute_parser(snapshot, parser, case.raw)
+            result = execute(snapshot, parser, case.raw)
             if not result["ok"]:
                 issues.append({
                     "kind": "semantic" if cast(str, result["error"]).startswith("invalid_field_type") else "positive_evidence",
@@ -186,10 +194,10 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
                         "raw": case.raw,
                     })
         for raw in parser.negative_evidence:
-            if execute_parser(snapshot, parser, raw)["ok"]:
+            if execute(snapshot, parser, raw)["ok"]:
                 issues.append({"kind": "negative_evidence", "parser_id": parser.parser_id, "raw": raw})
     for raw in sorted(positive_raw):
-        result = dispatch(snapshot, raw)
+        result = dispatch(snapshot, raw, execution_cache=executions)
         if result["status"] != "covered":
             issues.append({"kind": "global_dispatch", "raw": raw, "error": result["status"]})
     return validation_report(issues, len(positive_raw))
