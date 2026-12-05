@@ -252,10 +252,12 @@ class RegistryService:
                     expanded.add(dependency)
                     pending.append(dependency)
         component_items = self.components()["items"]
+        from registry_contracts import parser_output_contract
         return {
             **self.parser_item(parser),
             "family_description": self.snapshot.family_descriptions.get(parser.family, ""),
             "components": [item for item in component_items if item["name"] in expanded],
+            "output_contract": parser_output_contract(parser, self.snapshot.version).model_dump(mode="json"),
         }
 
     def diff(self, draft_id: str) -> dict:
@@ -312,8 +314,8 @@ class RegistryService:
         return self.diff_snapshots(before, after, f"release:{version}")
 
     def execute(self, raw: str) -> dict:
-        from registry_runtime import dispatch
-        return dispatch(self.snapshot, raw)
+        from registry_runtime import execute_observation
+        return execute_observation(self.snapshot, raw)
 
     def preview(self, definitions: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
         import registry_workbench
@@ -326,6 +328,11 @@ class RegistryService:
     def dream_report(self) -> dict:
         import registry_dream
         return registry_dream.consolidation_report(self.snapshot)
+
+    def dream_replay(self) -> dict:
+        from registry_runtime import validate_snapshot
+        report = validate_snapshot(self.snapshot)
+        return {**report, "read_only": True, "changed": False}
 
     def search_components(self, query: str, mode: str = "hybrid") -> dict:
         import registry_workbench
@@ -495,8 +502,18 @@ class RegistryService:
             return None
         return {"id": record.id, "created_at": record.created_at, "response": record.response, "report": record.report}
 
-    def feedback(self) -> dict:
-        return {"items": registry_storage.list_feedback(None)}
+    def feedback(self, agent: str | None = None, target_agent: str = "", status: str | None = None, category: str = "", query: str = "", own_only: bool = False) -> dict:
+        items = registry_storage.list_feedback(status, agent=agent, target_agent=target_agent, category=category, query=query, inbox=not own_only)
+        return {
+            "items": items,
+            "total": len(items),
+            "categories": sorted({item["category"] for item in items}),
+        }
+
+    def resolve_feedback(self, feedback_id: int, resolution: str) -> dict:
+        if not resolution.strip():
+            return {"ok": False, "error": "resolution_required"}
+        return registry_storage.resolve_feedback(feedback_id, resolution.strip())
 
     def components(self, kind: str = "", query: str = "") -> dict:
         items = []

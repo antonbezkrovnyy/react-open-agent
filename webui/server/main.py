@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 import registry_tools
 from registry_schemas import ParserDefinition
 from .registry import RegistryService
+from .normalization import NormalizationRegistryService
 
 
 class DraftInput(BaseModel):
@@ -41,6 +42,10 @@ class RawInput(BaseModel):
     raw: str
 
 
+class FeedbackResolutionInput(BaseModel):
+    resolution: str
+
+
 class AnalyzeInput(RawInput):
     codec: str | None = None
     path: str = "/message"
@@ -51,6 +56,25 @@ class AdvisorInput(BaseModel):
     message: str
     raw: str = ""
     work: dict = {}
+
+
+class NormalizationDraftInput(BaseModel):
+    normalization_fields: list[dict] = []
+    value_sets: list[dict] = []
+    lookups: list[dict] = []
+    transforms: list[dict] = []
+    normalization_profiles: list[dict] = []
+
+
+class NormalizationPreviewInput(NormalizationDraftInput):
+    raw: str
+    parser_id: str
+    context: dict = {}
+
+
+class NormalizationSuggestInput(AdvisorInput):
+    parser_id: str
+    context: dict = {}
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,8 +113,9 @@ def validation_detail(error: ValueError) -> str:
     )
 
 
-def create_app(service: RegistryService | None = None) -> FastAPI:
+def create_app(service: RegistryService | None = None, normalization_service: NormalizationRegistryService | None = None) -> FastAPI:
     service = service or RegistryService()
+    normalization_service = normalization_service or NormalizationRegistryService()
     app = FastAPI(title="Parser Registry UI", version="1.0.0")
     app.add_middleware(
         CORSMiddleware,
@@ -131,9 +156,114 @@ def create_app(service: RegistryService | None = None) -> FastAPI:
         except ValueError as error:
             raise HTTPException(status_code=400, detail=validation_detail(error)) from error
 
+    @app.get("/api/normalization/overview")
+    def normalization_overview():
+        return normalization_service.overview()
+
+    @app.get("/api/normalization/parsers/{parser_id}")
+    def normalization_parser(parser_id: str):
+        result = normalization_service.parser_detail(parser_id)
+        if not result.get("ok"):
+            raise HTTPException(status_code=404, detail="Парсер не найден")
+        return result
+
+    @app.post("/api/normalization/preview")
+    def normalization_preview(payload: NormalizationPreviewInput):
+        if not payload.parser_id:
+            raise HTTPException(status_code=400, detail="Укажите parser_id для нормализации")
+        definitions = payload.model_dump(exclude={"raw", "parser_id", "context"})
+        try:
+            return normalization_service.preview(definitions, payload.raw, payload.parser_id, payload.context)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
+
+    @app.post("/api/normalization/suggest")
+    def normalization_suggest(payload: NormalizationSuggestInput):
+        try:
+            return normalization_service.suggest(payload.message, payload.raw, payload.parser_id, payload.work, payload.context)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
+
+    @app.get("/api/normalization/fields")
+    def normalization_fields(query: str = "", mode: str = "hybrid"):
+        return normalization_service.fields(query, mode)
+
+    @app.get("/api/normalization/components")
+    def normalization_components(query: str = "", mode: str = "hybrid"):
+        return normalization_service.components(query, mode)
+
+    @app.get("/api/normalization/requirements")
+    def normalization_requirements(status: str = "", parser_id: str = ""):
+        return normalization_service.requirements(status=status, parser_id=parser_id)
+
+    @app.post("/api/normalization/requirements")
+    def normalization_create_requirement(payload: dict):
+        return normalization_service.create_requirement(payload)
+
+    @app.get("/api/normalization/requirements/{requirement_id}")
+    def normalization_requirement(requirement_id: str):
+        result = normalization_service.requirement(requirement_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Extraction requirement не найден")
+        return result
+
+    @app.post("/api/normalization/requirements/{requirement_id}/actions")
+    def normalization_requirement_action(requirement_id: str, payload: dict):
+        return normalization_service.requirement_action(requirement_id, payload.get("action", ""), payload.get("note", ""))
+
+    @app.get("/api/normalization/dream/report")
+    def normalization_dream_report():
+        return normalization_service.dream_report()
+
+    @app.post("/api/normalization/dream/replay")
+    def normalization_dream_replay():
+        return normalization_service.dream_replay()
+
+    @app.post("/api/normalization/dream/suggest")
+    def normalization_dream_suggest(payload: dict):
+        return normalization_service.dream_suggest(payload.get("candidate_id", ""))
+
+    @app.post("/api/normalization/dream/send-to-parser")
+    def normalization_dream_send_to_parser(payload: dict):
+        return normalization_service.dream_send_to_parser(payload.get("candidate_id", ""))
+
+    @app.get("/api/normalization/drafts")
+    def normalization_drafts():
+        return normalization_service.drafts()
+
+    @app.post("/api/normalization/drafts")
+    def normalization_save_draft(payload: NormalizationDraftInput):
+        try:
+            return normalization_service.save(payload.model_dump())
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=validation_detail(error)) from error
+
+    @app.get("/api/normalization/drafts/{draft_id}")
+    def normalization_draft(draft_id: str):
+        result = normalization_service.draft(draft_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Normalization draft не найден")
+        return result
+
+    @app.get("/api/normalization/drafts/{draft_id}/diff")
+    def normalization_draft_diff(draft_id: str):
+        return normalization_service.diff(draft_id)
+
+    @app.post("/api/normalization/drafts/{draft_id}/validate")
+    def normalization_validate_draft(draft_id: str):
+        return normalization_service.validate(draft_id)
+
+    @app.post("/api/normalization/drafts/{draft_id}/publish")
+    def normalization_publish_draft(draft_id: str):
+        return normalization_service.publish(draft_id)
+
     @app.get("/api/dream/report")
     def dream_report():
         return service.dream_report()
+
+    @app.post("/api/dream/replay")
+    def dream_replay():
+        return service.dream_replay()
 
     @app.post("/api/workbench/next")
     def next_components(payload: PreviewInput):
@@ -186,6 +316,13 @@ def create_app(service: RegistryService | None = None) -> FastAPI:
         if result is None:
             raise HTTPException(status_code=404, detail="Парсер не найден")
         return result
+
+    @app.get("/api/parsers/{parser_id}/contract")
+    def parser_contract(parser_id: str):
+        result = service.parser_detail(parser_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Парсер не найден")
+        return result["output_contract"]
 
     @app.get("/api/drafts")
     def drafts():
@@ -275,8 +412,12 @@ def create_app(service: RegistryService | None = None) -> FastAPI:
         return result
 
     @app.get("/api/feedback")
-    def feedback():
-        return service.feedback()
+    def feedback(agent: str | None = None, target_agent: str = "", status: str | None = None, category: str = "", query: str = "", own_only: bool = False):
+        return service.feedback(agent=agent, target_agent=target_agent, status=status, category=category, query=query, own_only=own_only)
+
+    @app.post("/api/feedback/{feedback_id}/resolve")
+    def resolve_feedback(feedback_id: int, payload: FeedbackResolutionInput):
+        return service.resolve_feedback(feedback_id, payload.resolution)
 
     @app.get("/api/exports/parser-pack.yaml")
     def export_pack(parser_id: str | None = None, family: str | None = None):

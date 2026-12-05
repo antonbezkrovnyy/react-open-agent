@@ -4,7 +4,7 @@ from functools import lru_cache
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import Integer, String, select
+from sqlalchemy import Integer, String, or_, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -57,6 +57,10 @@ class FeedbackRecord(Base):
     status: Mapped[str] = mapped_column(String, default="open")
     occurrences: Mapped[int] = mapped_column(Integer, default=1)
     resolution: Mapped[str | None] = mapped_column(String, nullable=True)
+    agent: Mapped[str] = mapped_column(String, default="parser")
+    target_agent: Mapped[str] = mapped_column(String, default="")
+    proposed_contract: Mapped[str] = mapped_column(String, default="")
+    details: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
     created_at: Mapped[str] = mapped_column(String)
     updated_at: Mapped[str] = mapped_column(String)
 
@@ -101,6 +105,11 @@ def engine() -> Engine:
 def ensure_schema() -> None:
     target = engine()
     Base.metadata.create_all(target)
+    with target.begin() as connection:
+        connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS agent VARCHAR DEFAULT 'parser'"))
+        connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS target_agent VARCHAR DEFAULT ''"))
+        connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS proposed_contract VARCHAR DEFAULT ''"))
+        connection.execute(text("ALTER TABLE parser_feedback ADD COLUMN IF NOT EXISTS details JSONB DEFAULT '{}'::jsonb"))
     with Session(target) as session:
         if session.get(MetadataRecord, "active_release") is None:
             session.add(MetadataRecord(key="active_release", value="0"))
@@ -290,8 +299,25 @@ def counts() -> dict:
     }
 
 
-def report_feedback(category: str, summary: str, evidence: list[str] | None = None, blocking: bool = False) -> dict:
-    signature = {"category": category, "summary": summary}
+def report_feedback(
+    category: str,
+    summary: str,
+    evidence: list[str] | None = None,
+    blocking: bool = False,
+    agent: str = "parser",
+    target_agent: str = "",
+    proposed_contract: str = "",
+    details: dict | None = None,
+) -> dict:
+    category = category.strip()
+    summary = summary.strip()
+    if agent not in {"parser", "normalization"}:
+        raise ValueError("feedback_agent_must_be_parser_or_normalization")
+    if target_agent not in {"", "parser", "normalization"}:
+        raise ValueError("feedback_target_agent_must_be_parser_or_normalization")
+    if not category or not summary:
+        raise ValueError("feedback_category_and_summary_required")
+    signature = {"agent": agent, "target_agent": target_agent, "category": category, "summary": summary}
     key = canonical_hash(signature)
     with session_scope() as session:
         record = session.scalar(select(FeedbackRecord).where(
@@ -306,6 +332,10 @@ def report_feedback(category: str, summary: str, evidence: list[str] | None = No
                 summary=summary,
                 evidence=evidence or [],
                 blocking=blocking,
+                agent=agent,
+                target_agent=target_agent,
+                proposed_contract=proposed_contract.strip(),
+                details=details or {},
                 created_at=now,
                 updated_at=now,
             )
@@ -313,19 +343,47 @@ def report_feedback(category: str, summary: str, evidence: list[str] | None = No
         else:
             record.evidence = list(dict.fromkeys([*record.evidence, *(evidence or [])]))
             record.blocking = record.blocking or blocking
+            record.proposed_contract = proposed_contract.strip() or record.proposed_contract
+            record.details = {**record.details, **(details or {})}
             record.occurrences += 1
             record.updated_at = now
         session.flush()
-        return {"ok": True, "id": record.id, "blocking": record.blocking}
+        return {"ok": True, "id": record.id, "blocking": record.blocking, "agent": record.agent, "target_agent": record.target_agent}
 
 
-def list_feedback(status: str | None = "open") -> list[dict]:
+def list_feedback(
+    status: str | None = "open",
+    agent: str | None = None,
+    target_agent: str = "",
+    category: str = "",
+    query: str = "",
+    inbox: bool = False,
+) -> list[dict]:
     with Session(engine()) as session:
-        statement = select(FeedbackRecord).order_by(FeedbackRecord.id)
+        statement = select(FeedbackRecord).order_by(FeedbackRecord.id.desc())
         if status is not None:
             statement = statement.where(FeedbackRecord.status == status)
+        if agent is not None and inbox:
+            statement = statement.where(or_(FeedbackRecord.agent == agent, FeedbackRecord.target_agent == agent))
+        elif agent is not None:
+            statement = statement.where(FeedbackRecord.agent == agent)
+        if target_agent:
+            statement = statement.where(FeedbackRecord.target_agent == target_agent)
+        if category:
+            statement = statement.where(FeedbackRecord.category == category)
+        records = session.scalars(statement).all()
+        normalized_query = query.strip().lower()
+        if normalized_query:
+            records = [item for item in records if normalized_query in " ".join([
+                item.category,
+                item.summary,
+                item.proposed_contract,
+                *item.evidence,
+            ]).lower()]
         return [{
             "id": item.id,
+            "agent": item.agent,
+            "target_agent": item.target_agent,
             "category": item.category,
             "summary": item.summary,
             "evidence": item.evidence,
@@ -333,7 +391,11 @@ def list_feedback(status: str | None = "open") -> list[dict]:
             "status": item.status,
             "occurrences": item.occurrences,
             "resolution": item.resolution,
-        } for item in session.scalars(statement).all()]
+            "proposed_contract": item.proposed_contract,
+            "details": item.details,
+            "created_at": item.created_at,
+            "updated_at": item.updated_at,
+        } for item in records]
 
 
 def resolve_feedback(feedback_id: int, resolution: str) -> dict:

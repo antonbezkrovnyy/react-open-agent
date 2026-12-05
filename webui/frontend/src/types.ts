@@ -213,6 +213,7 @@ export type ValidationResult = {
   ok: boolean;
   issues: ValidationIssue[];
   evidence: number;
+  normalization_evidence?: number;
   scopes?: Record<string, { ok: boolean; checks: string[] }>;
   not_checked?: string[];
 };
@@ -282,6 +283,8 @@ export type ResearchDetail = {
 
 export type FeedbackItem = {
   id: number;
+  agent: "parser" | "normalization";
+  target_agent: "" | "parser" | "normalization";
   category: string;
   summary: string;
   evidence: string[];
@@ -289,6 +292,10 @@ export type FeedbackItem = {
   status: string;
   occurrences: number;
   resolution: string | null;
+  proposed_contract: string;
+  details: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
 };
 
 export type TreeNode = {
@@ -362,4 +369,103 @@ export type PreviewResult = {
   state_hash: string;
   input?: string;
   result: ExecuteResult & { matched?: string; span?: [number, number] };
+};
+
+export type FieldDefinition = {
+  name: string;
+  description: string;
+  type: string;
+  examples: unknown[];
+  aliases: string[];
+  value_set: string | null;
+  parser_ids?: string[];
+  score?: number;
+};
+
+export type NormalizationComponent = {
+  name: string;
+  description: string;
+  inputs: { name: string; description: string; type: string }[];
+  rules: Record<string, unknown>[];
+  component_hash: string;
+  parser_ids?: string[];
+  score?: number;
+};
+
+export type NormalizationWork = {
+  normalization_fields: FieldDefinition[];
+  value_sets: Record<string, unknown>[];
+  lookups: Record<string, unknown>[];
+  transforms: Record<string, unknown>[];
+  normalization_components: NormalizationComponent[];
+  normalization_profiles: Record<string, unknown>[];
+};
+
+export type NormalizationPreview = {
+  ok: boolean;
+  state_hash: string;
+  parser_id: string;
+  raw: string;
+  captures: Record<string, unknown>;
+  normalized: Record<string, unknown>;
+  lineage: {
+    field: string;
+    value: unknown;
+    source_kind: string;
+    source_values: Record<string, unknown>;
+    rule: string;
+    transform: string | null;
+    lookup: string | null;
+    evidence: string[];
+    context: Record<string, unknown>;
+    parser_id: string;
+    input_type: string;
+    output_type: string;
+    coercion: string;
+    component: string | null;
+    component_instance: string | null;
+  }[];
+  unused_captures: Record<string, unknown>;
+  errors: string[];
+  fields: Record<string, { description: string; type: string; source: unknown; kind: string } | null>;
+};
+
+export type NormalizationSuggestion = {
+  ok: boolean;
+  text?: string;
+  error?: string;
+  work?: NormalizationWork;
+  preview?: NormalizationPreview;
+  changes: Record<string, unknown>[];
+  model_metrics?: { model_calls: number; input_tokens: number; output_tokens: number; total_tokens: number };
+};
+
+
+export type NormalizationDreamCandidate = {
+  candidate_id: string;
+  kind: string;
+  title: string;
+  entities: string[];
+  reason: string;
+  action: string;
+  parser_ids: string[];
+  references: Record<string, { parsers: string[]; composites: string[] }>;
+};
+
+export type NormalizationDreamReport = {
+  release: number;
+  parser_release: number;
+  read_only: boolean;
+  can_apply: boolean;
+  summary: {
+    candidates: number;
+    duplicates: number;
+    unused: number;
+    stale_profiles: number;
+    component_candidates?: number;
+    missing_evidence: number;
+    english_descriptions: number;
+  };
+  candidates: NormalizationDreamCandidate[];
+  note: string;
 };

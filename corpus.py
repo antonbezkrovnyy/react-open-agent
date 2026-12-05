@@ -9,7 +9,7 @@ import time
 from agent import make_agent, make_model_metrics, run_observation
 import feedback
 import registry_storage
-from registry_runtime import dispatch
+from registry_runtime import execute_observation
 
 
 def append_progress(path: Path, event: dict) -> None:
@@ -89,11 +89,11 @@ def main() -> None:
     for offset, raw in enumerate(lines):
         index = start_line + offset
         try:
-            selected = dispatch(snapshot, raw)
+            selected = execute_observation(snapshot, raw)
         except Exception as error:
             fail(index, raw, "dispatch_failed", f"{type(error).__name__}: {error}")
             continue
-        if selected["status"] == "covered":
+        if selected["dispatch_status"] == "covered":
             covered += 1
             recover(raw)
             result = selected["result"]
@@ -104,7 +104,7 @@ def main() -> None:
             })
             print(f"[{index}/{source_total}] COVERED {selected['parser_id']}", flush=True)
             continue
-        if selected["status"] == "ambiguous":
+        if selected["dispatch_status"] == "ambiguous":
             fail(index, raw, "ambiguous_parser", "multiple_parsers_matched")
             continue
         if agent is None:
@@ -147,14 +147,14 @@ def main() -> None:
     for offset, raw in enumerate(lines):
         index = start_line + offset
         try:
-            selected = dispatch(snapshot, raw)
+            selected = execute_observation(snapshot, raw)
         except Exception as error:
             fail(index, raw, "verification_failed", f"{type(error).__name__}: {error}")
             continue
-        if selected["status"] == "covered":
+        if selected["dispatch_status"] == "covered":
             usage[selected["parser_id"]] = usage.get(selected["parser_id"], 0) + 1
             recover(raw)
-        elif selected["status"] == "ambiguous":
+        elif selected["dispatch_status"] == "ambiguous":
             ambiguous.append(index)
             fail(index, raw, "ambiguous_parser", "multiple_parsers_matched")
         else:

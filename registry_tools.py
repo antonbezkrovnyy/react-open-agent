@@ -7,6 +7,7 @@ from registry_runtime import (
     build_snapshot,
     dispatch,
     execute_grok,
+    execute_observation,
     execute_parser,
     validate_components,
     validate_snapshot,
@@ -110,7 +111,7 @@ def execute(
     if component_name is not None:
         return execute_grok(snapshot, component_name, raw)
     if parser_id is None:
-        return dispatch(snapshot, raw)
+        return execute_observation(snapshot, raw)
     parser = next((item for item in snapshot.parsers if item.parser_id == parser_id), None)
     if parser is None:
         return {"ok": False, "error": "parser_not_found", "parser_id": parser_id}
@@ -177,14 +178,24 @@ def feedback(
     blocking: bool = False,
     feedback_id: int | None = None,
     resolution: str = "",
+    proposed_contract: str = "",
+    details: dict | None = None,
 ) -> dict:
     """Сообщает об ограничении, показывает открытые записи или закрывает устранённую проблему."""
     if action == "report":
         if not category or not summary:
             return {"ok": False, "error": "category_and_summary_required"}
-        return registry_storage.report_feedback(category, summary, evidence, blocking)
+        return registry_storage.report_feedback(
+            category,
+            summary,
+            evidence,
+            blocking,
+            agent="parser",
+            proposed_contract=proposed_contract,
+            details=details,
+        )
     if action == "list":
-        return {"ok": True, "feedback": registry_storage.list_feedback("open")}
+        return {"ok": True, "feedback": registry_storage.list_feedback("open", agent="parser", inbox=True)}
     if feedback_id is None or not resolution:
         return {"ok": False, "error": "feedback_id_and_resolution_required"}
     return registry_storage.resolve_feedback(feedback_id, resolution)

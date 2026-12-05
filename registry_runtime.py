@@ -444,6 +444,8 @@ def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: st
     if len(raw) > max_raw_chars:
         return {
             "ok": False,
+            "status": "rejected",
+            "raw": raw,
             "parser_id": parser.parser_id,
             "captures": {},
             "residual": raw,
@@ -579,6 +581,8 @@ def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: st
         )
     return {
         "ok": True,
+        "status": "parsed",
+        "raw": raw,
         "parser_id": parser.parser_id,
         "captures": captures,
         "residual": "",
@@ -607,6 +611,8 @@ def failure(
 ) -> dict:
     return {
         "ok": False,
+        "status": "rejected",
+        "raw": trace[0].get("input", residual) if trace else residual,
         "parser_id": parser_id,
         "captures": captures,
         "residual": residual,
@@ -635,13 +641,43 @@ def dispatch(snapshot: RegistrySnapshot, raw: str) -> dict:
             "matches": matches,
             "error": "multiple_parsers_matched",
         }
-    attempts.sort(key=lambda item: item["failed_stage"], reverse=True)
+    attempts.sort(key=lambda item: item["failed_stage"] if item["failed_stage"] is not None else -1, reverse=True)
     return {
         "status": "unknown",
         "ok": False,
         "matches": [],
         "error": "no_parser_matched",
         "diagnosis": attempts[0] if attempts else None,
+    }
+
+
+def execute_observation(snapshot: RegistrySnapshot, raw: str) -> dict:
+    selected = dispatch(snapshot, raw)
+    if selected["status"] == "covered":
+        return {
+            "status": "parsed",
+            "dispatch_status": "covered",
+            "ok": True,
+            "raw": raw,
+            "parser_id": selected["parser_id"],
+            "result": selected["result"],
+            "captures": selected["result"]["captures"],
+            "residual": selected["result"]["residual"],
+            "trace": selected["result"].get("trace", []),
+            "error": None,
+        }
+    return {
+        "status": "rejected",
+        "dispatch_status": selected["status"],
+        "ok": False,
+        "raw": raw,
+        "parser_id": selected.get("parser_id"),
+        "captures": {},
+        "residual": raw,
+        "trace": [],
+        "error": selected.get("error", "no_parser_matched"),
+        "diagnosis": selected.get("diagnosis"),
+        "matches": selected.get("matches", []),
     }
 
 

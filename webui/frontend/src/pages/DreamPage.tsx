@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Moon, RefreshCw, ShieldCheck, WandSparkles } from "lucide-react";
+import { Moon, Play, RefreshCw, ShieldCheck, WandSparkles } from "lucide-react";
 import { get, useApi } from "../api";
-import type { DreamCandidate, DreamReport } from "../types";
+import type { DreamCandidate, DreamReport, ValidationResult } from "../types";
 import { Badge, Empty, ErrorState, Loading, PageHeader, Panel, Stat } from "../ui";
 
 const kindLabels: Record<DreamCandidate["kind"], string> = {
@@ -17,6 +17,11 @@ export default function DreamPage() {
   const [proposals, setProposals] = useState<Record<string, string>>({});
   const [proposalErrors, setProposalErrors] = useState<Record<string, string>>({});
   const [proposalBusy, setProposalBusy] = useState<string | null>(null);
+  const [replay, setReplay] = useState<ValidationResult | null>(null);
+
+  async function runReplay() {
+    setReplay(await get<ValidationResult>("/api/dream/replay", { method: "POST" }));
+  }
 
   async function propose(candidate: DreamCandidate) {
     setProposalBusy(candidate.candidate_id);
@@ -45,8 +50,9 @@ export default function DreamPage() {
         eyebrow="READ-ONLY CONSOLIDATION"
         title="Dream"
         description="Поиск способов сократить и актуализировать ядро Registry. Анализ не вызывает модель, не создаёт draft и не меняет активный release."
-        actions={<button className="button button-secondary" onClick={report.reload}><RefreshCw size={15} /> Обновить анализ</button>}
+        actions={<div className="editor-actions"><button className="button button-secondary" onClick={report.reload}><RefreshCw size={15} /> Обновить анализ</button><button className="button button-secondary" onClick={runReplay}><Play size={15} /> Regression replay</button></div>}
       />
+      {replay && <Panel><Badge tone={replay.ok ? "success" : "danger"}>{replay.ok ? "Replay passed" : "Replay failed"}</Badge><span className="description"> Evidence: {replay.evidence}; изменений нет</span></Panel>}
       {report.loading && <Loading label="Анализируем активный release…" />}
       {report.error && <ErrorState message={report.error} retry={report.reload} />}
       {report.data && <>

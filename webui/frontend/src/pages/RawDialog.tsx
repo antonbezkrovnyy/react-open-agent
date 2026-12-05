@@ -5,7 +5,9 @@ import type { ExecuteResult } from "../types";
 import { Badge, CodeBlock, ErrorState, Loading } from "../ui";
 
 type DispatchResult = ExecuteResult & {
-  status: "covered" | "unknown" | "ambiguous";
+  status: "parsed" | "rejected";
+  dispatch_status: "covered" | "unknown" | "ambiguous";
+  raw: string;
   result?: { parser_id: string; captures: Record<string, string>; residual: string };
   diagnosis?: { parser_id: string; error: string; failed_layer?: string; trace?: unknown[] };
   matches?: { parser_id: string }[];
@@ -50,18 +52,19 @@ export default function RawDialog({ close, createParser }: { close: () => void; 
           {result && (
             <div className="raw-result">
               <div className="summary-badges">
-                <Badge tone={result.status === "covered" ? "success" : result.status === "ambiguous" ? "danger" : "neutral"}>{result.status}</Badge>
+                <Badge tone={result.status === "parsed" ? "success" : "danger"}>{result.status}</Badge>
+                <Badge tone={result.dispatch_status === "covered" ? "success" : result.dispatch_status === "ambiguous" ? "danger" : "neutral"}>{result.dispatch_status}</Badge>
                 {result.result?.parser_id && <Badge tone="info">{result.result.parser_id}</Badge>}
               </div>
               {result.result && <><h3>Поля</h3><CodeBlock>{JSON.stringify(result.result.captures, null, 2)}</CodeBlock><h3>Остаток</h3><CodeBlock>{result.result.residual || "Пусто"}</CodeBlock></>}
-              {result.status === "unknown" && (
+              {result.dispatch_status === "unknown" && (
                 <div className="quality-note">
                   <strong>Parser не найден</strong>
                   <p>{result.error}</p>
                   <button className="button button-primary" onClick={() => createParser(raw)}>Создать parser на основе строки</button>
                 </div>
               )}
-              {result.status === "ambiguous" && <div className="quality-note"><strong>Найдено несколько parsers</strong><CodeBlock>{JSON.stringify(result.matches, null, 2)}</CodeBlock></div>}
+              {result.dispatch_status === "ambiguous" && <div className="quality-note"><strong>Найдено несколько parsers</strong><CodeBlock>{JSON.stringify(result.matches, null, 2)}</CodeBlock></div>}
               {result.diagnosis && <details><summary>Диагностика</summary><CodeBlock>{JSON.stringify(result.diagnosis, null, 2)}</CodeBlock></details>}
             </div>
           )}

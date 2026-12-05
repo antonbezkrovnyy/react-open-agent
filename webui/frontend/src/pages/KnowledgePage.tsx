@@ -1,7 +1,6 @@
 import { Fragment, useState } from "react";
-import { BookOpen, MessageSquareWarning } from "lucide-react";
 import { get, useApi } from "../api";
-import type { FeedbackItem, ResearchDetail, ResearchSummary } from "../types";
+import type { ResearchDetail, ResearchSummary } from "../types";
 import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from "../ui";
 
 const decisionLabels: Record<string, string> = {
@@ -59,9 +58,7 @@ function ResearchReport({ detail }: { detail: ResearchDetail }) {
 }
 
 export default function KnowledgePage() {
-  const [tab, setTab] = useState<"research" | "feedback">("research");
   const research = useApi<{ items: ResearchSummary[] }>("/api/research");
-  const feedback = useApi<{ items: FeedbackItem[] }>("/api/feedback");
   const [selected, setSelected] = useState<number | null>(null);
   const [detail, setDetail] = useState<ResearchDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -90,11 +87,10 @@ export default function KnowledgePage() {
     <>
       <PageHeader
         eyebrow="ЗНАНИЕ О ФОРМАТАХ"
-        title="Исследования и обратная связь"
+        title="Исследования Parser"
         description="Интерпретация RAW, решения о структуре парсера, схема полей, риски и неопределённости — в читаемом виде."
-        actions={<div className="tab-list"><button className={tab === "research" ? "tab tab-active" : "tab"} onClick={() => setTab("research")}><BookOpen size={15} /> Исследования</button><button className={tab === "feedback" ? "tab tab-active" : "tab"} onClick={() => setTab("feedback")}><MessageSquareWarning size={15} /> Обратная связь</button></div>}
       />
-      {tab === "research" && (
+      {(
         <Panel className="table-panel">
           <div className="section-heading"><div><h2>Отчёты · {research.data?.items.length ?? 0}</h2><p>Нажмите на строку, чтобы раскрыть полный отчёт</p></div></div>
           {research.loading && <Loading />}
@@ -121,17 +117,6 @@ export default function KnowledgePage() {
               ))}
             </tbody></table></div>
           )}
-        </Panel>
-      )}
-      {tab === "feedback" && (
-        <Panel className="table-panel">
-          <div className="section-heading"><div><h2>Замечания модели · {feedback.data?.items.length ?? 0}</h2><p>Ограничения инструментов и способ их устранения</p></div></div>
-          {feedback.loading && <Loading />}
-          {feedback.error && <ErrorState message={feedback.error} retry={feedback.reload} />}
-          {feedback.data?.items.length === 0 && <Empty />}
-          {!!feedback.data?.items.length && <div className="table-scroll"><table className="schema-table"><thead><tr><th>ID</th><th>Категория</th><th>Суть</th><th>Статус</th><th>Доказательства и решение</th></tr></thead><tbody>
-            {feedback.data.items.map((item) => <tr key={item.id}><td>#{item.id}</td><td>{item.category}</td><td><strong>{item.summary}</strong>{item.blocking && <span className="field-description text-danger">Блокировало работу</span>}</td><td><Badge tone={item.status === "resolved" ? "success" : "info"}>{item.status === "resolved" ? "решено" : "открыто"}</Badge></td><td><details><summary>Подробности · {item.evidence.length}</summary>{!!item.evidence.length && <ul className="doc-list">{item.evidence.map((evidence, index) => <li key={index}>{evidence}</li>)}</ul>}{item.resolution && <div className="resolution"><strong>Решение</strong><p>{item.resolution}</p></div>}</details></td></tr>)}
-          </tbody></table></div>}
         </Panel>
       )}
     </>

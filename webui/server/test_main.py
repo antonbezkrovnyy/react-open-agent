@@ -33,7 +33,7 @@ class FakeService:
         return {"totals": {"events": 1763, "issues": 0}, "parsers": []}
 
     def parser_detail(self, parser_id):
-        return {"parser_id": parser_id, "components": []}
+        return {"parser_id": parser_id, "components": [], "output_contract": {"parser_id": parser_id, "schema_version": "contract-1", "outcomes": ["parsed", "rejected"], "fields": []}}
 
     def drafts(self):
         return {"items": []}
@@ -56,7 +56,7 @@ class FakeService:
         return self.connection_info()
 
     def execute(self, raw):
-        return {"status": "covered", "result": {"parser_id": "custom.event", "captures": {"message": raw}, "residual": ""}}
+        return {"status": "parsed", "dispatch_status": "covered", "ok": True, "raw": raw, "error": None, "result": {"parser_id": "custom.event", "captures": {"message": raw}, "residual": ""}}
 
     def advisor_chat(self, message, raw, work):
         return {"ok": True, "text": "Используйте существующие компоненты"}
@@ -64,11 +64,34 @@ class FakeService:
     def preview(self, definitions, raw, parser_id=None, component_name=None):
         return {"state_hash": "work-1", "result": {"ok": True, "captures": {"value": raw}, "residual": ""}}
 
+    def normalization_preview(self, definitions, raw, parser_id, context):
+        return {
+            "ok": True,
+            "state_hash": "normalization-1",
+            "parser_id": parser_id,
+            "raw": raw,
+            "captures": {"username": "ekoz", "src_ip": "192.168.1.2", "src_port": "8080"},
+            "normalized": {"username": "ekoz", "outcome": "success"},
+            "lineage": [{"field": "outcome", "value": "success", "source_kind": "constant", "rule": "accepted_outcome", "evidence": [raw]}],
+            "unused_captures": {},
+            "errors": [],
+            "fields": {"outcome": {"description": "Authentication result", "type": "string", "source": "success", "kind": "constant"}},
+        }
+
+    def normalization_suggest(self, message, raw, parser_id, work, context):
+        return {"ok": True, "text": "Предложен reuse", "work": work, "changes": [], "model_metrics": {"model_calls": 1, "total_tokens": 10}}
+
+    def fields(self, query="", mode="hybrid"):
+        return {"mode": mode, "items": [{"name": "outcome", "type": "string", "description": "Authentication result", "aliases": [], "examples": ["success"], "value_set": "auth_outcome", "parser_ids": ["solaris.sshd.accepted_publickey", "solaris.sshd.failed_password"]}]}
+
     def next_components(self, definitions, raw, parser_id=None, component_name=None):
         return {"input": raw, "matched_current": "", "residual": raw, "complete": True, "done": False, "items": [{"name": "SP", "kind": "literal", "matched": " "}]}
 
     def dream_report(self):
         return {"release": 14, "read_only": True, "can_apply": False, "summary": {"candidates": 1}, "candidates": [{"candidate_id": "DREAM-001", "kind": "duplicate_components"}]}
+
+    def dream_replay(self):
+        return {"ok": True, "issues": [], "evidence": 1763, "read_only": True, "changed": False}
 
     def search_components(self, query, mode="hybrid"):
         return {"mode": mode, "items": [{"name": "WORD", "kind": "atom", "score": 1.0}]}
@@ -104,13 +127,94 @@ class FakeService:
     def research_detail(self, research_id):
         return {"id": research_id, "response": {"decision": "new_branch"}, "report": {"essence": "Event"}}
 
-    def feedback(self):
-        return {"items": [{"id": 1, "status": "resolved", "blocking": False}]}
+    def feedback(self, agent=None, target_agent="", status=None, category="", query="", own_only=False):
+        return {"items": [{"id": 1, "agent": agent or "parser", "status": "resolved", "blocking": False}], "total": 1, "categories": ["example"]}
+
+    def resolve_feedback(self, feedback_id, resolution):
+        return {"ok": True, "id": feedback_id}
+
+
+class FakeNormalizationService:
+    def requirements(self, status="", parser_id=""):
+        return {"items": [{"requirement_id": "req1", "parser_id": parser_id or "test.auth", "field": "count", "status": "evidence_validated", "revision": 1}], "total": 1}
+
+    def create_requirement(self, payload):
+        return {"ok": True, "requirement": {"requirement_id": "req1", **payload, "status": "evidence_validated", "revision": 1}}
+
+    def requirement(self, requirement_id):
+        return {"requirement_id": requirement_id, "status": "evidence_validated", "revision": 1}
+
+    def requirement_action(self, requirement_id, action, note=""):
+        return {"ok": True, "requirement": {"requirement_id": requirement_id, "status": action, "revision": 2}}
+
+    def overview(self):
+        return {"release": 0, "parser_release": 51, "normalization_fields": 8, "normalization_profiles": 2, "drafts_count": 0}
+
+    def parser_detail(self, parser_id):
+        return {
+            "ok": True,
+            "parser": {"parser_id": parser_id, "evidence": [{"raw": "accepted raw", "expected": {}}]},
+            "parser_release": 51,
+            "normalization_release": 0,
+            "normalization": {"normalization_fields": [], "value_sets": [], "lookups": [], "transforms": [], "normalization_profiles": []},
+            "output_contract": {"schema_version": "contract-1", "evidence": 1, "outcomes": ["parsed", "rejected"], "fields": []},
+        }
+
+    def preview(self, definitions, raw, parser_id, context):
+        return FakeService().normalization_preview(definitions, raw, parser_id, context)
+
+    def suggest(self, message, raw, parser_id, work, context):
+        return FakeService().normalization_suggest(message, raw, parser_id, work, context)
+
+    def fields(self, query="", mode="hybrid"):
+        return FakeService().fields(query, mode)
+
+    def components(self, query="", mode="hybrid"):
+        return {"mode": mode, "provider_mode": "lexical", "items": [{
+            "name": "network_source",
+            "description": "Network source",
+            "inputs": [{"name": "ip", "type": "ip", "description": "Source IP"}],
+            "rules": [{"field": "source_ip"}],
+            "component_hash": "abc123",
+            "parser_ids": ["test.auth"],
+        }]}
+
+    def dream_report(self):
+        return {"release": 0, "parser_release": 51, "read_only": True, "can_apply": False, "summary": {"candidates": 1, "duplicates": 0, "unused": 0, "stale_profiles": 0, "missing_evidence": 1, "english_descriptions": 0}, "candidates": [{"candidate_id": "NDREAM-001", "kind": "missing_evidence", "title": "Evidence gap", "entities": ["test.auth:outcome"], "reason": "Missing", "action": "Add Evidence", "parser_ids": ["test.auth"], "references": {}}]}
+
+    def dream_suggest(self, candidate_id):
+        return {"ok": True, "text": f"Предложение для {candidate_id}"}
+
+    def dream_replay(self):
+        return {"ok": True, "issues": [], "evidence": 64, "normalization_evidence": 6, "read_only": True, "changed": False}
+
+    def dream_send_to_parser(self, candidate_id):
+        if candidate_id == "NDREAM-EXTRACT":
+            return {"ok": True, "feedback_id": 42, "target_agent": "parser", "candidate_id": candidate_id, "parser_id": "test.auth"}
+        return {"ok": False, "error": "not_parser_responsibility", "candidate_id": candidate_id}
+
+    def save(self, work):
+        return {"ok": True, "draft_id": "n1", "base_release": 0, "parser_release": 51}
+
+    def drafts(self):
+        return {"items": []}
+
+    def draft(self, draft_id):
+        return None
+
+    def diff(self, draft_id):
+        return {"ok": True, "draft_id": draft_id, "counts": {"added": 1}, "entries": []}
+
+    def validate(self, draft_id):
+        return {"ok": True, "issues": [], "evidence": 0, "normalization_evidence": 1}
+
+    def publish(self, draft_id):
+        return {"ok": True, "draft_id": draft_id, "version": 1, "status": "published"}
 
 
 class WebUITest(unittest.TestCase):
     def setUp(self):
-        self.client = TestClient(create_app(FakeService()))
+        self.client = TestClient(create_app(FakeService(), FakeNormalizationService()))
 
     def test_health_and_overview(self):
         self.assertEqual(self.client.get("/api/health").json(), {"ok": True, "release": 14})
@@ -128,6 +232,9 @@ class WebUITest(unittest.TestCase):
     def test_parsers_components_and_quality(self):
         self.assertEqual(self.client.get("/api/parsers").json()["items"][0]["count"], 1)
         self.assertEqual(self.client.get("/api/components?kind=atom&query=IPV4").json()["total"], 1)
+        contract = self.client.get("/api/parsers/cisco.asa.event/contract").json()
+        self.assertEqual(contract["schema_version"], "contract-1")
+        self.assertEqual(contract["outcomes"], ["parsed", "rejected"])
         self.assertEqual(self.client.get("/api/quality").json()["totals"]["issues"], 0)
 
     def test_draft_lifecycle_routes(self):
@@ -181,7 +288,10 @@ class WebUITest(unittest.TestCase):
         self.assertEqual(connected.status_code, 200)
         self.assertEqual(self.client.post("/api/connections", json={"database_url": "sqlite:///registry"}).status_code, 400)
         executed = self.client.post("/api/execute", json={"raw": "test event"}).json()
-        self.assertEqual(executed["status"], "covered")
+        self.assertEqual(executed["status"], "parsed")
+        self.assertEqual(executed["dispatch_status"], "covered")
+        self.assertEqual(executed["raw"], "test event")
+        self.assertIsNone(executed["error"])
         self.assertEqual(executed["result"]["captures"]["message"], "test event")
 
     def test_yaml_export_endpoint(self):
@@ -206,6 +316,9 @@ class WebUITest(unittest.TestCase):
         self.assertTrue(dream["read_only"])
         self.assertFalse(dream["can_apply"])
         self.assertEqual(dream["candidates"][0]["candidate_id"], "DREAM-001")
+        replay = self.client.post("/api/dream/replay").json()
+        self.assertTrue(replay["ok"])
+        self.assertFalse(replay["changed"])
         self.assertEqual(self.client.post("/api/workbench/search", json={"query": "word", "mode": "hybrid"}).json()["items"][0]["name"], "WORD")
         self.assertTrue(self.client.post("/api/workbench/probe", json={"raw": "hello"}).json()["complete"])
         analysis = self.client.post("/api/workbench/analyze", json={"raw": "hello"}).json()
@@ -215,6 +328,67 @@ class WebUITest(unittest.TestCase):
         self.assertEqual(with_advisor["advisor"], "Заключение")
         advisor = self.client.post("/api/advisor/chat", json={"message": "Что переиспользовать?", "raw": "hello", "work": {}}).json()
         self.assertEqual(advisor["text"], "Используйте существующие компоненты")
+
+    def test_normalization_and_field_registry_routes(self):
+        overview = self.client.get("/api/normalization/overview").json()
+        self.assertEqual(overview["parser_release"], 51)
+        self.assertEqual(overview["normalization_fields"], 8)
+        preview = self.client.post("/api/normalization/preview", json={
+            "raw": "accepted raw",
+            "parser_id": "solaris.sshd.accepted_publickey",
+            "parsers": [],
+            "context": {"reference_time": "2026-12-04T12:00:00+03:00", "timezone": "Europe/Moscow"},
+        }).json()
+        self.assertTrue(preview["ok"])
+        self.assertEqual(preview["normalized"]["outcome"], "success")
+        self.assertEqual(preview["lineage"][0]["source_kind"], "constant")
+        suggested = self.client.post("/api/normalization/suggest", json={
+            "message": "Предложи маппинг",
+            "raw": "accepted raw",
+            "parser_id": "solaris.sshd.accepted_publickey",
+            "work": {"normalization_profiles": []},
+            "context": {},
+        }).json()
+        self.assertTrue(suggested["ok"])
+        self.assertEqual(suggested["model_metrics"]["total_tokens"], 10)
+        fields = self.client.get("/api/normalization/fields?query=outcome&mode=exact").json()
+        self.assertEqual(fields["items"][0]["name"], "outcome")
+        self.assertEqual(len(fields["items"][0]["parser_ids"]), 2)
+        components = self.client.get("/api/normalization/components?query=network&mode=hybrid").json()
+        self.assertEqual(components["items"][0]["name"], "network_source")
+        self.assertEqual(components["items"][0]["parser_ids"], ["test.auth"])
+        source = self.client.get("/api/normalization/parsers/solaris.sshd.accepted_publickey").json()
+        self.assertEqual(source["parser_release"], 51)
+        self.assertNotIn("layers", source["normalization"])
+        created = self.client.post("/api/normalization/drafts", json={"normalization_profiles": []}).json()
+        self.assertEqual(created["draft_id"], "n1")
+        self.assertEqual(self.client.get("/api/normalization/drafts/n1/diff").json()["counts"]["added"], 1)
+        self.assertTrue(self.client.post("/api/normalization/drafts/n1/validate").json()["ok"])
+        published = self.client.post("/api/normalization/drafts/n1/publish").json()
+        self.assertEqual(published["version"], 1)
+        dream = self.client.get("/api/normalization/dream/report").json()
+        self.assertEqual(dream["candidates"][0]["candidate_id"], "NDREAM-001")
+        dream_replay = self.client.post("/api/normalization/dream/replay").json()
+        self.assertTrue(dream_replay["ok"])
+        self.assertFalse(dream_replay["changed"])
+        proposal = self.client.post("/api/normalization/dream/suggest", json={"candidate_id": "NDREAM-001"}).json()
+        self.assertIn("NDREAM-001", proposal["text"])
+        sent = self.client.post("/api/normalization/dream/send-to-parser", json={"candidate_id": "NDREAM-001"}).json()
+        self.assertEqual(sent["error"], "not_parser_responsibility")
+        typed_sent = self.client.post("/api/normalization/dream/send-to-parser", json={"candidate_id": "NDREAM-EXTRACT"}).json()
+        self.assertEqual(typed_sent["feedback_id"], 42)
+        created_requirement = self.client.post("/api/normalization/requirements", json={
+            "parser_id": "test.auth", "field": "count", "expected_contract": {"type": "integer", "nullable": False},
+            "evidence": {"sample_rows": ["denied 22"], "coverage": 1.0},
+            "golden_tests": [{"raw": "denied 22", "expected": {"count": "22"}}],
+            "impact": {"blocked_records": 1, "family_volume": 1, "consumer": "detection.count_required", "priority": "normal"},
+        }).json()
+        self.assertEqual(created_requirement["requirement"]["status"], "evidence_validated")
+        self.assertEqual(self.client.get("/api/normalization/requirements").json()["total"], 1)
+        self.assertEqual(self.client.get("/api/normalization/requirements/req1").json()["revision"], 1)
+        self.assertTrue(self.client.post("/api/normalization/requirements/req1/actions", json={"action": "accept"}).json()["ok"])
+        missing_parser = self.client.post("/api/normalization/preview", json={"raw": "raw", "parser_id": ""})
+        self.assertEqual(missing_parser.status_code, 400)
 
     def test_releases_research_and_feedback(self):
         self.assertEqual(self.client.get("/api/releases").json()["items"][0]["version"], 14)
@@ -291,6 +465,40 @@ class RegistryServiceTest(unittest.TestCase):
         component = service.components()["items"][0]
         self.assertEqual(component["positive_examples"], ["Feb"])
         self.assertEqual(component["values"], ["Feb"])
+
+
+class NormalizationServiceTest(unittest.TestCase):
+    def test_solaris_preview_fields_and_diff_use_real_registry_contract(self):
+        from examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
+        from normalization_workbench import diff_snapshots, normalization_work
+        from webui.server.normalization import NormalizationRegistryService
+
+        snapshot = build_solaris_normalization_snapshot()
+        service = RegistryService()
+        service._snapshot = solaris_release()
+        normalization_service = NormalizationRegistryService()
+        normalization_service._parser_snapshot = solaris_release()
+        normalization_service._snapshot = snapshot
+        client = TestClient(create_app(service, normalization_service))
+        profile = next(item for item in snapshot.normalization_profiles if item.parser_id == ACCEPTED)
+        case = profile.evidence[0]
+        work = normalization_work(snapshot, ACCEPTED)
+        response = client.post("/api/normalization/preview", json={**work, "parsers": [], "raw": case.raw, "parser_id": ACCEPTED, "context": {}})
+        self.assertEqual(response.status_code, 200, response.text)
+        preview = response.json()
+        self.assertTrue(preview["ok"], preview["errors"])
+        self.assertEqual(preview["normalized"], case.expected)
+        self.assertEqual(preview["parser_release"], 51)
+        self.assertEqual(len(preview["lineage"]), 8)
+        fields = client.get("/api/normalization/fields").json()["items"]
+        outcome = next(item for item in fields if item["name"] == "outcome")
+        self.assertEqual(len(outcome["parser_ids"]), 2)
+
+        from normalization_schemas import NormalizationSnapshot
+        diff = diff_snapshots(NormalizationSnapshot(), snapshot, "normalization-test")
+        self.assertEqual(diff["counts"], {"added": 13})
+        self.assertFalse(any(entry["kind"] == "parser" for entry in diff["entries"]))
+        self.assertEqual({entry["kind"] for entry in diff["entries"]}, {"normalization_field", "value_set", "lookup", "normalization_profile"})
 
 
 if __name__ == "__main__":

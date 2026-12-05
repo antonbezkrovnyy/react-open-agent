@@ -40,9 +40,9 @@ export default function DocumentationPage() {
             <h3>2. Проверьте произвольный лог</h3>
             <p>Нажмите <strong>«Проверить строку»</strong>, вставьте один RAW без добавления кавычек и выполните dispatch по активному релизу. LLM для этого не нужна.</p>
             <div className="table-scroll"><table className="schema-table"><thead><tr><th>Результат</th><th>Что означает</th><th>Следующее действие</th></tr></thead><tbody>
-              <tr><td><Badge tone="success">covered</Badge></td><td>Найден один подходящий парсер</td><td>Проверьте captures и residual</td></tr>
-              <tr><td><Badge>unknown</Badge></td><td>Ни один парсер не подошёл</td><td>Изучите диагностику, затем создайте парсер из RAW</td></tr>
-              <tr><td><Badge tone="danger">ambiguous</Badge></td><td>Подошло несколько веток</td><td>Уточните applicability или грамматику — не выбирайте ветку произвольно</td></tr>
+              <tr><td><Badge tone="success">parsed · covered</Badge></td><td>Найден один подходящий парсер</td><td>Проверьте captures и residual</td></tr>
+              <tr><td><Badge>rejected · unknown</Badge></td><td>Ни один парсер не подошёл; RAW и причина сохранены</td><td>Изучите диагностику, затем создайте парсер из RAW</td></tr>
+              <tr><td><Badge tone="danger">rejected · ambiguous</Badge></td><td>Подошло несколько веток; запись явно отклонена</td><td>Уточните applicability или грамматику — не выбирайте ветку произвольно</td></tr>
             </tbody></table></div>
             <h3>3. Найдите существующие знания</h3>
             <p>В разделе <strong>«Парсеры»</strong> осмотрите дерево Family → ParserDefinition → Layer. В <strong>«Компонентах»</strong> раскройте дерево Composite → Atom/Literal. Используйте поиск, чтобы повторно применить существующие определения вместо создания дублей.</p>

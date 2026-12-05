@@ -47,3 +47,8 @@ Sleep/Consolidation запускается вручную после больш�
 `GET /api/dream/report` и страница **Dream** показывают read-only отчёт по активному release без вызова модели. Проверяются одинаковые определения компонентов, недостижимость из parser, пустые описания, разные типы одного поля и английские описания, требующие русской локализации. Кандидат получает объективную причину и рекомендуемое следующее действие, но API не создаёт draft и не применяет изменений.
 
 Кнопка **«Предложить решение»** передаёт отдельный кандидат существующему консультанту. Агент может проверить сущности через inspect/execute/web_search и обязан предложить диагноз, минимальное изменение, риски и проверку; save/publish у него отсутствуют. Для дублей в payload включаются точные parser/composite consumers каждого имени, чтобы решение не принималось без оценки радиуса изменения. Локализация считается documentation-only изменением: технические имена, grammar, captures и Evidence не меняются, semantic index пересчитывается после публикации. Naming drift и объединение неидентичных grammar остаются следующей стадией.
+
+
+## Разделение Parser Dream и Normalizer Dream
+
+Parser Dream анализирует только Parser Registry и сохраняет namespace `DREAM-*`. Normalization Registry имеет самостоятельный `normalization_dream.py`, API `/api/normalization/dream/*` и namespace `NDREAM-*`. Reports read-only и не создают drafts автоматически. Предложения агента требуют scoped parser и человеческого review; последующие изменения проходят собственный normalization draft/replay. Feedback каждого агента содержит structured source/agent и обрабатывается человеком с resolution, а не самоперезаписью кода.

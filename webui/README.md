@@ -1,13 +1,13 @@
 # Parser Registry Operator UI
 
-React + FastAPI интерфейс автора Parser Registry. Предназначен для просмотра и изменения ParserDefinition, Literal, Atom и Composite, проверки Evidence, публикации immutable releases и анализа последствий изменений. Это не runtime-мониторинг и не интерфейс инцидентов.
+React + FastAPI интерфейс независимых Parser Registry и Normalization Registry. Parser отвечает только за синтаксис и typed captures, Normalizer — за семантические FieldDefinition, MappingRule и lineage. Публикация immutable releases и анализ последствий разделены. Это не runtime-мониторинг и не интерфейс инцидентов.
 
 LLM и embeddings не требуются для редактирования, выполнения и публикации.
 
 ## Сценарии
 
 - **Подключение:** выбор найденной PostgreSQL-базы или ввод `PARSER_DATABASE_URL`; пароль в текущем подключении маскируется.
-- **Проверка RAW:** dispatch произвольной строки по активному релизу с результатами `covered`, `unknown`, `ambiguous`, captures, residual и диагностикой.
+- **Проверка RAW:** total `parsed/rejected` с исходным RAW и причиной; `covered/unknown/ambiguous` показаны отдельно как dispatch status вместе с captures, residual и диагностикой.
 - **Обзор:** активный release, число сущностей, последние изменения и незавершённые черновики.
 - **Примеры:** positive/negative Evidence всех опубликованных парсеров, поиск и фильтры; это не отдельный событийный корпус.
 - **Парсеры:** дерево `Family → ParserDefinition → Layer`; RecordSchema и Evidence раскрываются у конкретного парсера.
@@ -22,6 +22,11 @@ LLM и embeddings не требуются для редактирования, �
 - **Исследования:** ResearchReport, структура, стратегия, RecordSchema, особенности формата, pitfalls и uncertainties; отдельная таблица Feedback.
 - **Качество:** конкретные нарушения required/conditional fields, RecordSchema, RAW substring и типов по положительным Evidence.
 - **Документация:** встроенный operator guide и полные спецификации.
+- **Нормализация:** отдельный workspace поверх read-only parser output; captures, normalized fields, типы, источники, lineage и unused captures видны раздельно. Профиль закреплён на parser release и schema hash.
+- **Field Registry:** список FieldDefinition и NormalizationComponent, exact/semantic/hybrid поиск и parser usage; semantic режим может работать локально без embeddings. Блоки имеют абстрактные inputs, typed rules, content hash и ComponentBinding к captures конкретного parser.
+- **Normalizer → Parser:** typed Extraction Requirements с Evidence, golden tests, coverage, consumer/impact, grammar разложения и versioned lifecycle.
+- **Batch:** `normalization_batch.py` формирует missing/stale queue по family, вызывает generic normalization-agent, объединяет scoped work и создаёт один consolidated draft без автоматической публикации. Ошибки и model/token metrics сохраняются по каждому parser.
+- **Независимые Dream и Feedback:** Parser и Normalizer имеют собственные read-only consolidation reports, regression replay и адресный Capability Feedback без автоматического изменения кода или активных releases.
 
 Интерфейс не привязан к Cisco: таблицы и детализация строятся из ParserDefinition, captures, RecordSchema и Evidence.
 
@@ -32,9 +37,9 @@ LLM и embeddings не требуются для редактирования, �
 ```bash
 docker compose up -d
 PYTHONPATH='.venv/Lib/site-packages' \
-PARSER_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_quality_cold_20261203' \
+PARSER_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test' \
 PARSER_SEMANTIC_MODE='lexical' \
-webui/.venv/Scripts/python.exe -m uvicorn webui.server.main:app --host 127.0.0.1 --port 8000
+./.venv/Scripts/python.exe -m uvicorn webui.server.main:app --host 127.0.0.1 --port 8000
 ```
 
 `PARSER_SEMANTIC_MODE=lexical` разрешает публикацию без embedding provider. Для настоящего semantic index уберите его и настройте рабочие `EMBED_*`.
@@ -68,7 +73,9 @@ Production build складывается в `webui/frontend/dist` и разда
 7. Запустить parser на RAW и проверить captures, residual и failing path.
 8. Опубликовать release и проверить его фактический diff в разделе «Релизы».
 
-RAW остаётся immutable. Изменения относятся только к ParserDefinition и компонентам.
+RAW остаётся immutable. Изменения в Parser workspace относятся только к ParserDefinition и компонентам.
+
+Normalization workspace не редактирует grammar. Локальное предложение маппинга → preview с lineage → сохранение normalization draft → diff → полная parser + normalization validation → публикация отдельного release. Parser schema drift требует явного revalidation; автоматического re-pin нет.
 
 ## Проверки
 
@@ -76,9 +83,9 @@ Backend:
 
 ```bash
 PYTHONPATH='.venv/Lib/site-packages' \
-PARSER_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_quality_cold_20261203' \
+PARSER_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test' \
 PARSER_SEMANTIC_MODE='lexical' \
-webui/.venv/Scripts/python.exe -m unittest discover -s webui/server -p 'test_*.py' -v
+./.venv/Scripts/python.exe -m unittest discover -s webui/server -p 'test_*.py' -v
 ```
 
 Frontend:
@@ -88,7 +95,7 @@ cd webui/frontend
 npm run build
 ```
 
-Покрытие: API routes, connection/execute, release diff, Literal serialization, очистка кэша при refresh, draft lifecycle, releases/research/feedback и production build. Browser acceptance проверяет основные operator-сценарии.
+Покрытие: API routes, total connection/execute, release diff, Literal serialization, очистка кэша при refresh, Parser/Normalization draft lifecycle, Field Registry, Extraction Requirements, раздельные Dream/Feedback и production build. Browser acceptance проверяет основные operator-сценарии и Solaris normalization без записи в основную БД.
 
 ## Документация в UI
 

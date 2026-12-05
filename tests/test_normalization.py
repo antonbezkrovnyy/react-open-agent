@@ -1,0 +1,785 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from examples.solaris_normalization import (
+    ACCEPTED,
+    FAILED,
+    build_solaris_normalization_snapshot,
+    solaris_release,
+)
+from normalization_runtime import normalize, renormalize, validate_normalization
+from registry_contracts import parser_output_contract
+from normalization_schemas import (
+    ComponentBinding,
+    FieldDefinition,
+    LookupDefinition,
+    MappingRule,
+    NormalizationComponent,
+    NormalizationCondition,
+    NormalizationContext,
+    NormalizationEvidence,
+    NormalizationProfile,
+    NormalizationSnapshot,
+    SemanticValue,
+    TransformDefinition,
+    TransformExample,
+    TransformNegativeExample,
+    ValueSet,
+)
+from registry_runtime import build_snapshot, component_validation_issues, dispatch, validate_snapshot
+from registry_schemas import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition
+
+
+RAW = "Accepted 22 host1"
+CONTEXT = NormalizationContext(reference_time="2026-12-04T12:00:00+03:00", timezone="Europe/Moscow")
+
+
+def definitions(on_unknown="error"):
+    fields = [
+        FieldDefinition(name="event", type="string", description="Observed event word"),
+        FieldDefinition(name="outcome", type="string", description="Authentication outcome", value_set="auth_outcome"),
+        FieldDefinition(name="auth_method", type="string", description="Authentication method"),
+        FieldDefinition(name="source_port", type="integer", description="Peer source port"),
+        FieldDefinition(name="parser_id", type="string", description="Parser that proved the context"),
+    ]
+    rules = [
+        MappingRule(name="event_direct", field="event", kind="capture", source="$.event"),
+        MappingRule(name="outcome_lookup", field="outcome", kind="lookup", source="$.event", lookup="auth_result_words"),
+        MappingRule(name="method_constant", field="auth_method", kind="constant", source="publickey"),
+        MappingRule(name="port_computed", field="source_port", kind="computed", source="$.port", transform="to_integer"),
+        MappingRule(name="parser_metadata", field="parser_id", kind="parser", source="parser_id"),
+    ]
+    parser = ParserDefinition(
+        parser_id="test.auth",
+        family="test",
+        layers=[Layer(id="root", composite="AUTH_LINE")],
+        required_fields=["event", "port", "host"],
+        record_schema=[
+            FieldSpec(name="event", source="$.event", description="Event word"),
+            FieldSpec(name="port", source="$.port", type="integer", description="Port"),
+            FieldSpec(name="host", source="$.host", description="Host"),
+        ],
+        evidence=[{"raw": RAW, "expected": {"event": "Accepted", "port": "22", "host": "host1"}}],
+        negative_evidence=["Failed 22 host1"],
+        description="Normalization runtime fixture",
+    )
+    return dict(
+        literals=[
+            Literal(name="ACTION", values=["Accepted"], negative_examples=["Failed"], description="Action"),
+            Literal(name="SP", values=[" "], negative_examples=["\t"], description="Space"),
+            Literal(name="HOST", values=["host1"], negative_examples=["host2"], description="Host"),
+        ],
+        atoms=[Atom(name="PORT", pattern=r"[0-9]{1,5}", positive_examples=["22"], negative_examples=["many"], description="Port")],
+        composites=[Composite(
+            name="AUTH_LINE",
+            syntax="tree",
+            pattern="%{ACTION:event}%{SP}%{PORT:port}%{SP}%{HOST:host}",
+            positive_examples=[RAW],
+            negative_examples=["Failed 22 host1"],
+            description="Authentication line",
+        )],
+        parsers=[parser],
+        family_descriptions={"test": "Normalization tests"},
+        normalization_fields=fields,
+        value_sets=[ValueSet(name="auth_outcome", description="Outcomes", values=[
+            SemanticValue(value="success", description="Accepted"),
+            SemanticValue(value="failure", description="Failed"),
+            SemanticValue(value="unknown", description="Unknown"),
+        ])],
+        lookups=[LookupDefinition(
+            name="auth_result_words",
+            description="Event words to outcomes",
+            entries={"Accepted": "success"},
+            on_unknown=on_unknown,
+        )],
+        transforms=[TransformDefinition(
+            name="to_integer",
+            description="Decimal string to integer",
+            input_type="string",
+            output_type="integer",
+            implementation="to_integer_v1",
+            positive_examples=[TransformExample(input="22", expected=22)],
+            negative_examples=[TransformNegativeExample(input="many", error="invalid_integer")],
+        )],
+        normalization_profiles=[NormalizationProfile(
+            parser_id="test.auth",
+            parser_release=0,
+            parser_schema_version=parser_output_contract(parser, 0).schema_version,
+            rules=rules,
+            required_fields=[field.name for field in fields],
+            allowed_fields=[field.name for field in fields],
+            evidence=[NormalizationEvidence(raw=RAW, expected={
+                "event": "Accepted",
+                "outcome": "success",
+                "auth_method": "publickey",
+                "source_port": 22,
+                "parser_id": "test.auth",
+            })],
+            negative_evidence=["Failed 22 host1"],
+        )],
+    )
+
+
+def runtime_snapshot(on_unknown="error"):
+    data = definitions(on_unknown)
+    parser_snapshot = build_snapshot(**{
+        key: data[key]
+        for key in ("literals", "atoms", "composites", "parsers", "family_descriptions")
+    })
+    normalization_snapshot = NormalizationSnapshot(**{
+        key: data[key]
+        for key in ("normalization_fields", "value_sets", "lookups", "transforms", "normalization_profiles")
+    })
+    return parser_snapshot, normalization_snapshot
+
+
+def test_all_source_kinds_preserve_values_lineage_and_unused_captures():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    result = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW)
+    assert result.ok is True
+    assert result.normalized == {
+        "event": "Accepted",
+        "outcome": "success",
+        "auth_method": "publickey",
+        "source_port": 22,
+        "parser_id": "test.auth",
+    }
+    assert result.captures == {"event": "Accepted", "port": "22", "host": "host1"}
+    assert result.unused_captures == {"host": "host1"}
+    assert result.raw == RAW
+    lineage = {item.field: item for item in result.lineage}
+    assert lineage["event"].source_values == {"$.event": "Accepted"}
+    assert lineage["outcome"].lookup == "auth_result_words"
+    assert lineage["source_port"].transform == "to_integer"
+    assert lineage["source_port"].input_type == "string"
+    assert lineage["source_port"].output_type == "integer"
+    assert lineage["source_port"].coercion == "coerce_type"
+    assert lineage["parser_id"].source_kind == "parser"
+    assert all(item.evidence == [RAW] for item in result.lineage)
+    assert renormalize(parser_snapshot, normalization_snapshot, result) == result
+    assert normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW, captures=result.captures, trace=result.parser_trace) == result
+
+
+def test_parser_context_and_supplied_captures_cannot_be_forged():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    forged = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW, captures={"event": "Failed"})
+    assert forged.ok is False
+    assert forged.errors == ["captures_parser_mismatch"]
+    wrong_parser = normalize(parser_snapshot, normalization_snapshot, "test.auth", "Failed 22 host1")
+    assert wrong_parser.ok is False
+    assert wrong_parser.errors[0].startswith("parser_context_not_proven:")
+
+
+def test_supplied_captures_require_strict_types_not_python_bool_int_equality():
+    from tests.test_layers import dag_snapshot
+
+    parser_snapshot = dag_snapshot()
+    parser = parser_snapshot.parsers[0]
+    raw = '{"event":{"payload":"denied"},"meta":{"format":"text"},"flag":true}'
+    normalization_snapshot = NormalizationSnapshot(
+        normalization_fields=[FieldDefinition(name="action", type="string", description="Extracted action")],
+        normalization_profiles=[NormalizationProfile(
+            parser_id=parser.parser_id,
+            parser_release=parser_snapshot.version,
+            parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,
+            rules=[MappingRule(name="action_direct", field="action", kind="capture", source="$.action")],
+            evidence=[NormalizationEvidence(raw=raw, expected={"action": "denied"})],
+        )],
+    )
+    proven = normalize(parser_snapshot, normalization_snapshot, parser.parser_id, raw)
+    assert proven.ok is True
+    assert proven.captures["flag"] is True
+    forged = normalize(
+        parser_snapshot,
+        normalization_snapshot,
+        parser.parser_id,
+        raw,
+        captures={**proven.captures, "flag": 1},
+    )
+    assert forged.ok is False
+    assert forged.errors == ["captures_parser_mismatch"]
+
+
+@pytest.mark.parametrize("policy,expected", [("unknown", "unknown"), ("passthrough", "Accepted")])
+def test_lookup_unknown_policies(policy, expected):
+    parser_snapshot, normalization_snapshot = runtime_snapshot(policy)
+    normalization_snapshot = normalization_snapshot.model_copy(update={
+        "normalization_fields": [field.model_copy(update={"value_set": None}) if field.name == "outcome" else field for field in normalization_snapshot.normalization_fields],
+        "lookups": [LookupDefinition(name="auth_result_words", description="Outcomes", entries={"Failed": "failure"}, on_unknown=policy)],
+    })
+    result = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW)
+    assert result.ok is True
+    assert result.normalized["outcome"] == expected
+
+
+def test_lookup_unknown_error_is_explicit():
+    parser_snapshot, normalization_snapshot = runtime_snapshot("error")
+    normalization_snapshot = normalization_snapshot.model_copy(update={
+        "lookups": [LookupDefinition(name="auth_result_words", description="Outcomes", entries={"Failed": "failure"}, on_unknown="error")],
+    })
+    result = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW)
+    assert result.ok is False
+    assert "outcome_lookup:lookup_unknown:auth_result_words:Accepted" in result.errors
+
+
+def test_missing_source_type_conflict_and_allowed_fields_are_errors():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    missing = profile.model_copy(update={
+        "rules": [*profile.rules, MappingRule(name="missing", field="event", kind="capture", source="$.missing")],
+    })
+    candidate = normalization_snapshot.model_copy(update={"normalization_profiles": [missing]})
+    assert any(error.startswith("missing:missing_source_path") for error in normalize(parser_snapshot, candidate, "test.auth", RAW).errors)
+
+    wrong_type = normalization_snapshot.model_copy(update={
+        "normalization_fields": [field.model_copy(update={"type": "integer"}) if field.name == "event" else field for field in normalization_snapshot.normalization_fields],
+    })
+    assert "event_direct:invalid_field_type:expected=integer" in normalize(parser_snapshot, wrong_type, "test.auth", RAW).errors
+
+    forbidden = profile.model_copy(update={"allowed_fields": ["event"]})
+    candidate = normalization_snapshot.model_copy(update={"normalization_profiles": [forbidden]})
+    assert "forbidden_normalized_field:outcome" in normalize(parser_snapshot, candidate, "test.auth", RAW).errors
+
+
+def test_rule_conflicts_and_deterministic_priority():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    conflicting = [
+        MappingRule(name="z_high", field="auth_method", kind="constant", source="password", priority=10),
+        MappingRule(name="a_low", field="auth_method", kind="constant", source="publickey", priority=1),
+    ]
+    candidate = profile.model_copy(update={"rules": conflicting, "required_fields": [], "allowed_fields": []})
+    errored = normalization_snapshot.model_copy(update={"normalization_profiles": [candidate]})
+    assert "field_conflict:auth_method:a_low" in normalize(parser_snapshot, errored, "test.auth", RAW).errors
+    first = candidate.model_copy(update={"conflict_policy": "first_wins"})
+    result = normalize(parser_snapshot, normalization_snapshot.model_copy(update={"normalization_profiles": [first]}), "test.auth", RAW)
+    assert result.normalized["auth_method"] == "password"
+    last = candidate.model_copy(update={"conflict_policy": "last_wins"})
+    result = normalize(parser_snapshot, normalization_snapshot.model_copy(update={"normalization_profiles": [last]}), "test.auth", RAW)
+    assert result.normalized["auth_method"] == "publickey"
+
+
+def test_conditions_and_required_fields():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    conditional = MappingRule(
+        name="conditional_method",
+        field="auth_method",
+        kind="constant",
+        source="password",
+        conditions=[{"source": "$.event", "equals": "Failed"}],
+    )
+    candidate = profile.model_copy(update={"rules": [conditional], "required_fields": ["auth_method"], "allowed_fields": []})
+    result = normalize(parser_snapshot, normalization_snapshot.model_copy(update={"normalization_profiles": [candidate]}), "test.auth", RAW)
+    assert result.normalized == {}
+    assert result.errors == ["missing_required_normalized_field:auth_method"]
+
+
+def test_positive_negative_evidence_and_no_not_in_raw_rule():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    assert validate_normalization(parser_snapshot, normalization_snapshot) == []
+    profile = normalization_snapshot.normalization_profiles[0]
+    wrong = profile.model_copy(update={
+        "evidence": [profile.evidence[0].model_copy(update={"expected": {**profile.evidence[0].expected, "outcome": "failure"}})],
+        "negative_evidence": [RAW],
+    })
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={"normalization_profiles": [wrong]}))
+    kinds = {issue["error"] for issue in issues}
+    assert "normalized_value_mismatch" in kinds
+    assert "normalization_negative_evidence" in kinds
+    assert "not_in_raw" not in kinds
+
+
+def test_unregistered_transform_and_invalid_examples_block_validation():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    transform = normalization_snapshot.transforms[0]
+    invalid = transform.model_copy(update={"implementation": "model_supplied_python"})
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={"transforms": [invalid]}))
+    assert any(issue["error"] == "unsupported_transform" for issue in issues)
+    invalid = transform.model_copy(update={
+        "positive_examples": [TransformExample(input="22", expected=23)],
+        "negative_examples": [TransformNegativeExample(input="22", error="invalid_integer")],
+    })
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={"transforms": [invalid]}))
+    assert {issue["error"] for issue in issues} >= {"transform_positive_mismatch", "transform_negative_evidence"}
+
+
+def test_runtime_and_replay_do_not_construct_model(monkeypatch):
+    import agent
+    import registry_semantic
+
+    monkeypatch.setattr(agent, "make_model", lambda: (_ for _ in ()).throw(AssertionError("model forbidden")))
+    monkeypatch.setattr(registry_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    result = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW)
+    assert result.ok is True
+    assert renormalize(parser_snapshot, normalization_snapshot, result).ok is True
+
+
+def timestamp_snapshot():
+    context = CONTEXT
+    transform = TransformDefinition(
+        name="bsd_no_year",
+        description="Completes BSD timestamp using explicit reference context",
+        input_type="string",
+        output_type="timestamp",
+        implementation="bsd_timestamp_no_year_v1",
+        positive_examples=[TransformExample(
+            input="Oct 23 08:51:09",
+            expected="2026-10-23T08:51:09+03:00",
+            context=context,
+        )],
+        negative_examples=[TransformNegativeExample(
+            input="Oct 23 08:51:09",
+            error="missing_context:reference_time",
+        )],
+    )
+    parser = ParserDefinition(
+        parser_id="test.timestamp",
+        family="test",
+        layers=[Layer(id="root", composite="TIMESTAMP_LINE")],
+        required_fields=["timestamp"],
+        record_schema=[FieldSpec(name="timestamp", source="$.timestamp", description="Year-less timestamp")],
+        evidence=[{"raw": "Oct 23 08:51:09", "expected": {"timestamp": "Oct 23 08:51:09"}}],
+        negative_evidence=["not a timestamp"],
+        description="Timestamp normalization fixture",
+    )
+    parser_snapshot = build_snapshot(
+        literals=[
+            Literal(name="OCT", values=["Oct"], negative_examples=["Foo"], description="October"),
+            Literal(name="DAY23", values=["23"], negative_examples=["32"], description="Day 23"),
+            Literal(name="SP", values=[" "], negative_examples=["\t"], description="Space"),
+        ],
+        atoms=[Atom(name="CLOCK", pattern=r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]", positive_examples=["08:51:09"], negative_examples=["99:99:99"], description="Clock")],
+        composites=[
+            Composite(
+                name="BSD_NO_YEAR",
+                syntax="tree",
+                pattern="%{OCT}%{SP}%{DAY23}%{SP}%{CLOCK}",
+                positive_examples=["Oct 23 08:51:09"],
+                negative_examples=["not a timestamp"],
+                description="Year-less BSD timestamp",
+            ),
+            Composite(
+                name="TIMESTAMP_LINE",
+                syntax="tree",
+                pattern="%{BSD_NO_YEAR:timestamp}",
+                positive_examples=["Oct 23 08:51:09"],
+                negative_examples=["not a timestamp"],
+                description="Timestamp line",
+            ),
+        ],
+        parsers=[parser],
+    )
+    normalization_snapshot = NormalizationSnapshot(
+        normalization_fields=[FieldDefinition(name="event_time", type="timestamp", description="Timestamp with proven year")],
+        transforms=[transform],
+        normalization_profiles=[NormalizationProfile(
+            parser_id="test.timestamp",
+            parser_release=0,
+            parser_schema_version=parser_output_contract(parser, 0).schema_version,
+            rules=[MappingRule(name="event_time_computed", field="event_time", kind="computed", source="$.timestamp", transform="bsd_no_year")],
+            required_fields=["event_time"],
+            evidence=[NormalizationEvidence(raw="Oct 23 08:51:09", context=context, expected={"event_time": "2026-10-23T08:51:09+03:00"})],
+        )],
+    )
+    return parser_snapshot, normalization_snapshot
+
+
+def test_timestamp_requires_explicit_context_and_never_current_year():
+    parser_snapshot, normalization_snapshot = timestamp_snapshot()
+    result = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", CONTEXT)
+    assert result.ok is True
+    assert result.normalized["event_time"] == "2026-10-23T08:51:09+03:00"
+    assert result.lineage[0].context["reference_time"] == "2026-12-04T12:00:00+03:00"
+    missing = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09")
+    assert missing.ok is False
+    assert missing.normalized == {}
+    assert missing.errors[0] == "event_time_computed:missing_context:reference_time"
+    january = NormalizationContext(reference_time="2026-01-01T00:00:00+03:00", timezone="Europe/Moscow")
+    rolled = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", january)
+    assert rolled.normalized["event_time"] == "2025-10-23T08:51:09+03:00"
+
+
+def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_reference_time():
+    from normalization_runtime import run_transform
+
+    context = NormalizationContext(timezone="Europe/Moscow")
+    transform = TransformDefinition(
+        name="bsd_timestamp_with_year",
+        description="BSD timestamp с явным годом в ISO-8601",
+        input_type="string",
+        output_type="timestamp",
+        implementation="bsd_timestamp_with_year_v1",
+        positive_examples=[TransformExample(
+            input="Feb 12 2023 13:21:55",
+            expected="2023-02-12T13:21:55+03:00",
+            context=context,
+        )],
+        negative_examples=[
+            TransformNegativeExample(input="Feb 30 2023 13:21:55", error="invalid_bsd_timestamp", context=context),
+            TransformNegativeExample(input="Feb 12 2023 13:21:55", error="missing_context:timezone"),
+        ],
+    )
+    result = run_transform(transform, "Feb 12 2023 13:21:55", context)
+    assert result == "2023-02-12T13:21:55+03:00"
+    assert transform.positive_examples[0].context.reference_time is None
+    assert validate_normalization(runtime_snapshot()[0], NormalizationSnapshot(transforms=[transform])) == []
+
+
+def test_nested_capture_mapping_preserves_sibling_unused_values_and_idempotence():
+    from tests.test_layers import dag_snapshot
+
+    parser_snapshot = dag_snapshot()
+    parser = parser_snapshot.parsers[0]
+    raw = '{"event":{"payload":"denied","code":"A1"},"meta":{"format":"text","source":"console"}}'
+    normalization_snapshot = NormalizationSnapshot(
+        normalization_fields=[FieldDefinition(name="event_payload", type="string", description="Nested action payload")],
+        normalization_profiles=[NormalizationProfile(
+            parser_id=parser.parser_id,
+            parser_release=parser_snapshot.version,
+            parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,
+            rules=[MappingRule(name="event_payload_direct", field="event_payload", kind="capture", source="$.event/payload")],
+            required_fields=["event_payload"],
+            evidence=[NormalizationEvidence(raw=raw, expected={"event_payload": "denied"})],
+        )],
+    )
+    result = normalize(parser_snapshot, normalization_snapshot, parser.parser_id, raw)
+    assert result.ok is True
+    assert result.normalized == {"event_payload": "denied"}
+    assert result.unused_captures == {
+        "event": {"code": "A1"},
+        "meta": {"format": "text", "source": "console"},
+        "action": "denied",
+        "format": "text",
+    }
+    assert result.lineage[0].source_values == {"$.event/payload": "denied"}
+    assert renormalize(parser_snapshot, normalization_snapshot, result) == result
+    assert validate_normalization(parser_snapshot, normalization_snapshot) == []
+
+
+@pytest.fixture(scope="module")
+def solaris_snapshot():
+    return solaris_release(), build_solaris_normalization_snapshot()
+
+
+def reusable_source_component():
+    return NormalizationComponent(
+        name="network_source",
+        description="IP и port источника сетевого потока",
+        inputs=[
+            {"name": "ip", "description": "IP-адрес источника", "type": "ip"},
+            {"name": "port", "description": "Порт источника", "type": "integer"},
+        ],
+        rules=[
+            MappingRule(name="source_ip_value", field="source_ip", kind="capture", source="$.ip"),
+            MappingRule(name="source_port_value", field="source_port", kind="capture", source="$.port"),
+        ],
+    ).identified()
+
+
+def test_normalization_component_is_reused_across_two_parsers(solaris_snapshot):
+    parser_snapshot, normalization_snapshot = solaris_snapshot
+    component = reusable_source_component()
+    binding = ComponentBinding(
+        name="network_source",
+        component=component.name,
+        component_hash=component.component_hash,
+        inputs={"ip": "$.src_ip", "port": "$.src_port"},
+    )
+    profiles = []
+    for profile in normalization_snapshot.normalization_profiles:
+        profiles.append(profile.model_copy(update={
+            "rules": [rule for rule in profile.rules if rule.field not in {"source_ip", "source_port"}],
+            "components": [binding],
+        }))
+    candidate = normalization_snapshot.model_copy(update={
+        "normalization_components": [component],
+        "normalization_profiles": profiles,
+    })
+    assert validate_normalization(parser_snapshot, candidate) == []
+    for profile in candidate.normalization_profiles:
+        result = normalize(parser_snapshot, candidate, profile.parser_id, profile.evidence[0].raw)
+        assert result.ok is True
+        assert result.normalized == profile.evidence[0].expected
+        linked = [item for item in result.lineage if item.field in {"source_ip", "source_port"}]
+        assert len(linked) == 2
+        assert all(item.component == "network_source" and item.component_instance == "network_source" for item in linked)
+        assert next(item for item in linked if item.field == "source_port").output_type == "integer"
+        assert renormalize(parser_snapshot, candidate, result) == result
+
+
+def test_component_binding_rejects_stale_hash_and_undeclared_input(solaris_snapshot):
+    parser_snapshot, normalization_snapshot = solaris_snapshot
+    component = reusable_source_component()
+    profile = normalization_snapshot.normalization_profiles[0]
+    profile = profile.model_copy(update={
+        "rules": [rule for rule in profile.rules if rule.field not in {"source_ip", "source_port"}],
+        "components": [ComponentBinding(
+            name="network_source",
+            component=component.name,
+            component_hash="obsolete",
+            inputs={"ip": "$.src_ip", "port": "$.src_port"},
+        )],
+    })
+    candidate = normalization_snapshot.model_copy(update={
+        "normalization_components": [component],
+        "normalization_profiles": [profile],
+    })
+    result = normalize(parser_snapshot, candidate, profile.parser_id, profile.evidence[0].raw)
+    assert result.ok is False
+    assert result.errors[0] == "component_hash_mismatch:network_source:network_source"
+    issues = validate_normalization(parser_snapshot, candidate)
+    assert any(issue["error"] == "component_binding_error" and "component_hash_mismatch" in issue["error_detail"] for issue in issues)
+    with pytest.raises(ValueError, match="declared input"):
+        data = reusable_source_component().model_dump(mode="json")
+        data["rules"] = [MappingRule(name="bad", field="source_ip", kind="capture", source="$.unknown").model_dump(mode="json")]
+        NormalizationComponent.model_validate(data)
+
+
+def test_solaris_accepted_publickey_has_semantic_fields_and_lineage(solaris_snapshot):
+    parser_snapshot, normalization_snapshot = solaris_snapshot
+    profile = next(item for item in normalization_snapshot.normalization_profiles if item.parser_id == ACCEPTED)
+    for case in profile.evidence:
+        result = normalize(parser_snapshot, normalization_snapshot, ACCEPTED, case.raw)
+        assert result.ok is True
+        assert result.normalized == case.expected
+        assert result.normalized["outcome"] == "success"
+        assert result.normalized["auth_method"] == "publickey"
+        assert result.normalized["protocol"] == "ssh"
+        assert result.normalized["protocol_version"] == 2
+        assert {item.field for item in result.lineage} == set(case.expected)
+        assert all(item.rule and item.evidence for item in result.lineage)
+        assert "Accepted" not in result.captures
+        assert "publickey" not in result.captures
+
+
+def test_solaris_failed_reuses_fields_without_success_facts(solaris_snapshot):
+    parser_snapshot, normalization_snapshot = solaris_snapshot
+    profile = next(item for item in normalization_snapshot.normalization_profiles if item.parser_id == FAILED)
+    accepted_profile = next(item for item in normalization_snapshot.normalization_profiles if item.parser_id == ACCEPTED)
+    assert {rule.field for rule in profile.rules} == {rule.field for rule in accepted_profile.rules}
+    assert len(normalization_snapshot.normalization_fields) == 8
+    for case in profile.evidence:
+        result = normalize(parser_snapshot, normalization_snapshot, FAILED, case.raw)
+        assert result.ok is True
+        assert result.normalized == case.expected
+        assert result.normalized["outcome"] == "failure"
+        assert result.normalized["auth_method"] == "password"
+        assert "success" not in result.normalized.values()
+        assert "publickey" not in result.normalized.values()
+    cross = normalize(parser_snapshot, normalization_snapshot, FAILED, accepted_profile.evidence[0].raw)
+    assert cross.ok is False
+    assert cross.normalized == {}
+
+
+def test_solaris_normalization_release_gates(solaris_snapshot):
+    parser_snapshot, normalization_snapshot = solaris_snapshot
+    report = validate_snapshot(parser_snapshot)
+    normalization_issues = validate_normalization(parser_snapshot, normalization_snapshot)
+    assert report["ok"] is True
+    assert report["issues"] == []
+    assert component_validation_issues(parser_snapshot) == []
+    assert report["evidence"] == 64
+    assert "normalization" not in report["scopes"]
+    assert normalization_issues == []
+    assert sum(len(profile.evidence) for profile in normalization_snapshot.normalization_profiles) == 4
+
+
+def test_original_solaris_parser_replay_remains_66_of_66(solaris_snapshot):
+    parser_snapshot, normalization_snapshot = solaris_snapshot
+    covered = 0
+    path = Path("research/agent-solaris-final-replay-20261204.progress.jsonl")
+    for line in path.read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        if event.get("status") != "covered":
+            continue
+        selected = dispatch(parser_snapshot, event["raw"])
+        assert selected["status"] == "covered", event["line"]
+        assert selected["parser_id"] == event["parser_id"]
+        for name, value in event["captures"].items():
+            assert selected["result"]["captures"][name] == value
+        covered += 1
+    assert covered == 66
+
+
+def test_json_constant_cannot_mutate_profile_or_future_replay():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    constant = MappingRule(
+        name="json_constant",
+        field="payload",
+        kind="constant",
+        source={"labels": ["original"]},
+    )
+    profile = profile.model_copy(update={
+        "rules": [*profile.rules, constant],
+        "required_fields": [*profile.required_fields, "payload"],
+        "allowed_fields": [*profile.allowed_fields, "payload"],
+        "evidence": [profile.evidence[0].model_copy(update={
+            "expected": {**profile.evidence[0].expected, "payload": {"labels": ["original"]}},
+        })],
+    })
+    candidate = normalization_snapshot.model_copy(update={
+        "normalization_fields": [
+            *normalization_snapshot.normalization_fields,
+            FieldDefinition(name="payload", type="json", description="Constant JSON payload"),
+        ],
+        "normalization_profiles": [profile],
+    })
+    first = normalize(parser_snapshot, candidate, "test.auth", RAW)
+    assert first.ok is True
+    first.normalized["payload"]["labels"].append("mutated")
+    assert constant.source == {"labels": ["original"]}
+    second = normalize(parser_snapshot, candidate, "test.auth", RAW)
+    assert second.normalized["payload"] == {"labels": ["original"]}
+    lineage = next(item for item in second.lineage if item.field == "payload")
+    assert lineage.source_values == {"constant": {"labels": ["original"]}}
+
+
+def test_json_lookup_cannot_mutate_definition_or_future_replay():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    lookup = LookupDefinition(
+        name="json_payload",
+        description="JSON payload lookup",
+        entries={"Accepted": {"labels": ["original"]}},
+        on_unknown="error",
+    )
+    profile = profile.model_copy(update={
+        "rules": [*profile.rules, MappingRule(name="json_lookup", field="payload", kind="lookup", source="$.event", lookup=lookup.name)],
+        "required_fields": [*profile.required_fields, "payload"],
+        "allowed_fields": [*profile.allowed_fields, "payload"],
+        "evidence": [profile.evidence[0].model_copy(update={
+            "expected": {**profile.evidence[0].expected, "payload": {"labels": ["original"]}},
+        })],
+    })
+    candidate = normalization_snapshot.model_copy(update={
+        "normalization_fields": [
+            *normalization_snapshot.normalization_fields,
+            FieldDefinition(name="payload", type="json", description="Lookup JSON payload"),
+        ],
+        "lookups": [*normalization_snapshot.lookups, lookup],
+        "normalization_profiles": [profile],
+    })
+    first = normalize(parser_snapshot, candidate, "test.auth", RAW)
+    assert first.ok is True
+    first.normalized["payload"]["labels"].append("mutated")
+    assert lookup.entries["Accepted"] == {"labels": ["original"]}
+    second = normalize(parser_snapshot, candidate, "test.auth", RAW)
+    assert second.normalized["payload"] == {"labels": ["original"]}
+
+
+def test_duplicate_profile_for_parser_is_rejected_by_runtime_and_validation():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    duplicated = normalization_snapshot.model_copy(update={"normalization_profiles": [profile, profile]})
+    result = normalize(parser_snapshot, duplicated, "test.auth", RAW)
+    assert result.ok is False
+    assert result.errors == ["duplicate_normalization_profile"]
+    assert validate_normalization(parser_snapshot, duplicated) == [{
+        "kind": "normalization",
+        "error": "duplicate_normalization_profile",
+        "parser_ids": ["test.auth"],
+    }]
+
+
+def test_registries_version_independently_and_reject_parser_release_drift():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    parser_hash = parser_snapshot.content_hash()
+    normalization_hash = normalization_snapshot.content_hash()
+    changed = normalization_snapshot.model_copy(update={
+        "normalization_fields": [
+            field.model_copy(update={"description": "Changed independently"}) if field.name == "event" else field
+            for field in normalization_snapshot.normalization_fields
+        ],
+    })
+    assert parser_snapshot.content_hash() == parser_hash
+    assert changed.content_hash() != normalization_hash
+    assert not hasattr(parser_snapshot, "normalization_profiles")
+    result = normalize(parser_snapshot.model_copy(update={"version": 1}), changed, "test.auth", RAW)
+    assert result.ok is False
+    assert result.errors == ["parser_release_mismatch:expected=0:actual=1"]
+
+
+def test_normalization_profile_requires_current_parser_schema_hash():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    missing = normalization_snapshot.model_copy(update={
+        "normalization_profiles": [profile.model_copy(update={"parser_schema_version": ""})],
+    })
+    result = normalize(parser_snapshot, missing, "test.auth", RAW)
+    assert result.errors == ["parser_schema_version_required"]
+    assert any(issue["error"] == "parser_schema_version_required" for issue in validate_normalization(parser_snapshot, missing))
+
+    changed_parser = parser_snapshot.parsers[0].model_copy(update={
+        "record_schema": [field.model_copy(update={"description": "Changed schema"}) for field in parser_snapshot.parsers[0].record_schema],
+    })
+    changed_snapshot = parser_snapshot.model_copy(update={"parsers": [changed_parser]})
+    drift = normalize(changed_snapshot, normalization_snapshot, "test.auth", RAW)
+    assert drift.errors[0].startswith("parser_schema_version_mismatch:")
+    assert any(issue["error"] == "parser_schema_version_mismatch" for issue in validate_normalization(changed_snapshot, normalization_snapshot))
+
+
+def test_field_registry_semantic_search_is_local_without_embeddings(monkeypatch):
+    import registry_semantic
+    from normalization_workbench import search_fields
+
+    monkeypatch.setattr(registry_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    result = search_fields(normalization_snapshot, "source port", mode="semantic")
+    assert result["provider_mode"] == "lexical"
+    assert result["items"][0]["name"] == "source_port"
+    assert result["items"][0]["parser_ids"] == ["test.auth"]
+
+
+def test_normalizer_cannot_read_raw_or_bypass_parser_release():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    with pytest.raises(ValueError, match="raw access is forbidden"):
+        MappingRule(
+            name="raw_forbidden",
+            field="event",
+            kind="computed",
+            source="$raw",
+            transform="to_integer",
+        )
+    assert "parser_release" in NormalizationProfile.model_fields
+
+
+@pytest.mark.parametrize("source", ["$raw", "event", "raw"])
+def test_condition_source_must_be_capture_pointer(source):
+    with pytest.raises(ValueError, match="condition source must be capture JSON Pointer"):
+        NormalizationCondition(source=source, present=True)
+
+
+@pytest.mark.parametrize("source", ["$raw", "layers", "required_fields", "description"])
+def test_parser_metadata_cannot_expose_raw_or_parser_internals(source):
+    with pytest.raises(ValueError, match="parser metadata source must be one of"):
+        MappingRule(
+            name="metadata_boundary",
+            field="event",
+            kind="parser",
+            source=source,
+        )
+
+
+def test_solaris_protocol_is_derived_from_parser_capture_not_raw():
+    from normalization_transforms import TRANSFORM_IMPLEMENTATIONS
+
+    assert "ssh_version_v1" not in TRANSFORM_IMPLEMENTATIONS
+    parser_snapshot = solaris_release()
+    normalization_snapshot = build_solaris_normalization_snapshot()
+    profile = next(item for item in normalization_snapshot.normalization_profiles if item.parser_id == ACCEPTED)
+    protocol = next(rule for rule in profile.rules if rule.field == "protocol")
+    version = next(rule for rule in profile.rules if rule.field == "protocol_version")
+    assert protocol.kind == "lookup" and protocol.source == "$.protocol_token"
+    assert version.kind == "capture" and version.source == "$.protocol_revision"
+    result = normalize(parser_snapshot, normalization_snapshot, ACCEPTED, profile.evidence[0].raw)
+    assert result.ok is True
+    assert result.captures["protocol_token"] == "ssh2"
+    assert result.captures["protocol_revision"] == "2"
+    assert result.normalized["protocol"] == "ssh"
+    assert result.normalized["protocol_version"] == 2
+    assert parser_snapshot.version == 51
