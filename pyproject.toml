@@ -12,11 +12,17 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "psycopg[binary]>=3.2,<4",
     "pyyaml>=6.0.2,<7",
+    "httpx2>=2.16.2,<3",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
+    "pytest-cov>=7.0",
+    "ruff>=0.15",
+    "pyright>=1.1.400",
+    "pre-commit>=4.0",
+    "import-linter>=2.0",
 ]
 
 [tool.uv]
@@ -24,3 +30,30 @@ override-dependencies = ["regex>=2026.11.19"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "db: integration tests that reset the isolated parser_test database",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = [
+    "research",
+    "openwiki",
+    "rust",
+    ".tmp_logicore*",
+    "webui/frontend/node_modules",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+include = ["registry_schemas.py", "registry_base.py"]
+venvPath = "."
+venv = ".venv"

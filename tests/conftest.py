@@ -3,6 +3,12 @@ import os
 import pytest
 
 
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if "postgres_registry" in item.fixturenames:
+            item.add_marker(pytest.mark.db)
+
+
 @pytest.fixture
 def postgres_registry(monkeypatch):
     url = os.getenv("PARSER_DATABASE_URL")

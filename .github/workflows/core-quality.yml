@@ -1,0 +1,53 @@
+name: Parser core quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - run: uv sync --frozen
+      - run: uv run ruff check agent.py registry_*.py grok.py pipeline.py tree_grok.py checkpoint.py trajectory.py validation.py feedback.py corpus.py tests/characterization_support.py tests/test_characterization.py
+      - run: uv run pyright
+      - run: uv run pytest -q -m "not db"
+
+  nightly-db-replay:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: parser
+          POSTGRES_PASSWORD: parser-local-only
+          POSTGRES_DB: parser
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U parser -d parser"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      PARSER_DATABASE_URL: postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test
+      PARSER_SEMANTIC_MODE: lexical
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+      - run: uv sync --frozen
+      - run: psql postgresql://parser:parser-local-only@127.0.0.1:55432/parser -c "CREATE DATABASE parser_test"
+      - run: uv run pytest -q -m db
+      - run: uv run python examples/cisco_registry.py
+      - run: uv run python corpus.py data/artifact_cisco_firewall.log --run-name nightly-replay

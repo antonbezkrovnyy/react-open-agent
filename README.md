@@ -62,15 +62,24 @@ uv run python agent.py "<RAW-строка>"
 
 ## Проверка
 
-Тесты работают только с изолированной базой `parser_test`:
+Быстрые unit- и characterization-тесты не требуют PostgreSQL:
+
+```powershell
+uv sync
+uv run pytest -q -m "not db"
+```
+
+Интеграционные тесты с marker `db` работают только с изолированной базой `parser_test`:
 
 ```powershell
 docker exec dag-v1-postgres psql -U parser -d parser -c "CREATE DATABASE parser_test"
 $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+$env:PARSER_SEMANTIC_MODE="lexical"
+uv run pytest -q -m db
 uv run pytest -q
 ```
 
-Создание test DB выполняется один раз. Не направляйте тесты на рабочие данные.
+Создание test DB выполняется один раз. Не направляйте тесты на рабочие данные. Корневой pytest запускает только `tests/`; backend Web UI проверяется отдельной командой из [webui/README.md](webui/README.md).
 
 ## Структура
 

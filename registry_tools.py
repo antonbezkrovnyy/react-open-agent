@@ -120,14 +120,18 @@ def execute(
 
 @tool
 def save_draft(
-    atoms: list[Atom] = [],
-    composites: list[Composite] = [],
-    parsers: list[ParserDefinition] = [],
+    atoms: list[Atom] | None = None,
+    composites: list[Composite] | None = None,
+    parsers: list[ParserDefinition] | None = None,
     draft_id: str | None = None,
     family_descriptions: dict[str, str] | None = None,
-    literals: list[LiteralComponent] = [],
+    literals: list[LiteralComponent] | None = None,
 ) -> dict:
     """Меняет только переданные кирпичики и пересобирает зависимости в новый draft."""
+    atoms = atoms or []
+    composites = composites or []
+    parsers = parsers or []
+    literals = literals or []
     if draft_id is not None:
         draft = registry_storage.get_draft(draft_id)
         if draft is None:
@@ -174,7 +178,7 @@ def feedback(
     action: Literal["report", "list", "resolve"],
     category: str = "",
     summary: str = "",
-    evidence: list[str] = [],
+    evidence: list[str] | None = None,
     blocking: bool = False,
     feedback_id: int | None = None,
     resolution: str = "",
