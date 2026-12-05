@@ -1,0 +1,72 @@
+from sqlalchemy import Integer, String
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import JSON
+
+
+JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class MetadataRecord(Base):
+    __tablename__ = "parser_metadata"
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    value: Mapped[str] = mapped_column(String)
+
+
+class ReleaseRecord(Base):
+    __tablename__ = "parser_releases"
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content_hash: Mapped[str] = mapped_column(String, unique=True)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE)
+    created_at: Mapped[str] = mapped_column(String)
+
+
+class DraftRecord(Base):
+    __tablename__ = "parser_drafts"
+    draft_id: Mapped[str] = mapped_column(String, primary_key=True)
+    base_release: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE)
+    status: Mapped[str] = mapped_column(String)
+    report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
+class FeedbackRecord(Base):
+    __tablename__ = "parser_feedback"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dedup_key: Mapped[str] = mapped_column(String)
+    category: Mapped[str] = mapped_column(String)
+    summary: Mapped[str] = mapped_column(String)
+    evidence: Mapped[list] = mapped_column(JSON_VALUE, default=list)
+    blocking: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(String, default="open")
+    occurrences: Mapped[int] = mapped_column(Integer, default=1)
+    resolution: Mapped[str | None] = mapped_column(String, nullable=True)
+    agent: Mapped[str] = mapped_column(String, default="parser")
+    target_agent: Mapped[str] = mapped_column(String, default="")
+    proposed_contract: Mapped[str] = mapped_column(String, default="")
+    details: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
+class SemanticEmbeddingRecord(Base):
+    __tablename__ = "parser_semantic_embeddings"
+    entity_kind: Mapped[str] = mapped_column(String, primary_key=True)
+    entity_id: Mapped[str] = mapped_column(String, primary_key=True)
+    content_hash: Mapped[str] = mapped_column(String)
+    model_name: Mapped[str] = mapped_column(String)
+    vector: Mapped[list] = mapped_column(JSON_VALUE)
+
+
+class ResearchRecord(Base):
+    __tablename__ = "parser_research"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    response: Mapped[dict] = mapped_column(JSON_VALUE)
+    report: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
+    created_at: Mapped[str] = mapped_column(String)

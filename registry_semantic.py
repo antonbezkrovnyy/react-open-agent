@@ -7,7 +7,7 @@ from dotenv import dotenv_values
 from openai import OpenAI
 from sqlalchemy import select
 
-import registry_storage
+from parser_registry.storage import semantic_index as registry_storage
 from registry_schemas import RegistrySnapshot, canonical_hash
 
 

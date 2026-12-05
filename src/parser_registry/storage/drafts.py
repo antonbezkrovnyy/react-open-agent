@@ -1,0 +1,59 @@
+from sqlalchemy.orm import Session
+
+from parser_registry.domain.models import RegistrySnapshot
+from parser_registry.domain.primitives import canonical_hash
+
+from .db import utcnow
+from .models import DraftRecord, MetadataRecord
+
+
+def save_draft(session: Session, snapshot: RegistrySnapshot, base_release: int | None = None) -> dict:
+    if snapshot.version != 0:
+        raise ValueError("draft version must be zero")
+    if base_release is None:
+        metadata = session.get(MetadataRecord, "active_release")
+        base_release = int(metadata.value)
+    identifier = canonical_hash({
+        "base_release": base_release,
+        "snapshot": snapshot.model_dump(mode="json"),
+    })
+    record = session.get(DraftRecord, identifier)
+    if record is None:
+        now = utcnow()
+        record = DraftRecord(
+            draft_id=identifier,
+            base_release=base_release,
+            payload=snapshot.model_dump(mode="json"),
+            status="draft",
+            report={},
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(record)
+        session.flush()
+    return {
+        "ok": True,
+        "draft_id": identifier,
+        "status": record.status,
+        "base_release": record.base_release,
+    }
+
+
+def get_draft(session: Session, draft_id: str) -> dict | None:
+    record = session.get(DraftRecord, draft_id)
+    if record is None:
+        return None
+    return {
+        "draft_id": record.draft_id,
+        "base_release": record.base_release,
+        "status": record.status,
+        "report": record.report,
+        "snapshot": RegistrySnapshot.model_validate(record.payload),
+    }
+
+
+def update_draft(session: Session, draft_id: str, status: str, report: dict) -> None:
+    record = session.get(DraftRecord, draft_id)
+    record.status = status
+    record.report = report
+    record.updated_at = utcnow()
