@@ -1,0 +1,40 @@
+# Credentials and local configuration
+.env
+.env.*
+.kimi-code/
+.px/
+
+# Local runtimes and dependencies
+.venv/
+webui/.venv/
+webui/frontend/node_modules/
+webui/frontend/dist/
+webui/frontend/*.tsbuildinfo
+.tools/
+.cargo/
+.rustup/
+
+# Generated code, caches and temporary state
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.tmp_logicore/
+.tmp_logicore_review/
+generated/
+webui/runtime/
+rust/**/target/
+
+# Raw observations, large fixtures and research artifacts
+.data/
+data/*
+!data/artifact_cisco_firewall.log
+fixtures/
+research/*
+!research/README.md
+!research/049-quality-remediation.md
+!research/normalization-agent-model.md
+!research/registry-consolidation-sleep-mode.md
+!research/agent-cisco-cold-v2.replay.summary.json
+!research/agent-juniper.replay.summary.json
+!research/bricks-cisco.replay.summary.json
+!research/goal-live-login-replay.replay.summary.json

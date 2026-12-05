@@ -19,3 +19,9 @@ research/local-*
 research/demo*
 research/pytest-*
 research/visualizations/pytest-*
+
+# OpenWiki generated knowledge base and host-specific setup
+openwiki/
+docs/openwiki-visualizer/
+AGENTS.md
+.github/workflows/openwiki-update.yml
