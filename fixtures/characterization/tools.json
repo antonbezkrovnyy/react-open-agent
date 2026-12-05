@@ -17,6 +17,7 @@
     "parser_id": "test.json_dag",
     "raw": "{\"event\":{\"payload\":\"denied\"},\"meta\":{\"format\":\"text\"}}",
     "residual": "",
+    "schema_version": "1.0",
     "status": "parsed",
     "trace": [
       {
@@ -106,6 +107,7 @@
     "blocking": true,
     "id": 7,
     "ok": true,
+    "schema_version": "1.0",
     "target_agent": ""
   },
   "inspect": {
@@ -214,11 +216,13 @@
       }
     ],
     "release": 0,
+    "schema_version": "1.0",
     "status": "covered"
   },
   "publish_draft": {
     "draft_id": "draft-characterization",
     "ok": true,
+    "schema_version": "1.0",
     "status": "published",
     "version": 1
   },
@@ -226,6 +230,7 @@
     "base_release": 0,
     "draft_id": "draft-characterization",
     "ok": true,
+    "schema_version": "1.0",
     "status": "draft"
   },
   "validate_draft": {
@@ -236,6 +241,7 @@
       "unknown_generalization"
     ],
     "ok": true,
+    "schema_version": "1.0",
     "scopes": {
       "architecture": {
         "checks": [
@@ -273,6 +279,7 @@
     "count": 0,
     "ok": true,
     "query": "vendor message-id",
-    "results": []
+    "results": [],
+    "schema_version": "1.0"
   }
 }

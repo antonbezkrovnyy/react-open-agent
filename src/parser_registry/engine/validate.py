@@ -1,5 +1,6 @@
 import grok
 
+from parser_registry.domain.issues import Issue, IssueKind, ValidationReport
 from parser_registry.domain.models import Atom, ParserDefinition, RegistrySnapshot
 
 from .build import build_snapshot, ensure_near_miss_evidence
@@ -195,35 +196,44 @@ def validate_components(snapshot: RegistrySnapshot) -> dict:
     return validation_report(component_validation_issues(snapshot), 0)
 
 def validation_report(issues: list[dict], evidence: int) -> dict:
+    typed_issues = [Issue.model_validate(issue) for issue in issues]
     architecture_kinds = {
-        "architecture", "structure", "unreachable_component", "catch_all",
-        "schema_required_mismatch", "invalid_field_source", "missing_near_miss",
+        IssueKind.ARCHITECTURE,
+        IssueKind.STRUCTURE,
+        IssueKind.UNREACHABLE_COMPONENT,
+        IssueKind.CATCH_ALL,
+        IssueKind.SCHEMA_REQUIRED_MISMATCH,
+        IssueKind.INVALID_FIELD_SOURCE,
+        IssueKind.MISSING_NEAR_MISS,
     }
     scopes = {
         "architecture": {
-            "ok": not any(issue["kind"] in architecture_kinds for issue in issues),
+            "ok": not any(issue.kind in architecture_kinds for issue in typed_issues),
             "checks": ["component_taxonomy", "dependencies", "layers", "catch_all", "field_contract"],
         },
         "execution": {
-            "ok": not any(issue["kind"] not in architecture_kinds | {"documentation", "semantic"} for issue in issues),
+            "ok": not any(
+                issue.kind not in architecture_kinds | {IssueKind.DOCUMENTATION, IssueKind.SEMANTIC}
+                for issue in typed_issues
+            ),
             "checks": ["component_examples", "parser_evidence", "global_dispatch"],
         },
         "semantic": {
-            "ok": not any(issue["kind"] == "semantic" for issue in issues),
+            "ok": not any(issue.kind == IssueKind.SEMANTIC for issue in typed_issues),
             "checks": ["field_value_types"],
         },
         "documentation": {
-            "ok": not any(issue["kind"] == "documentation" for issue in issues),
+            "ok": not any(issue.kind == IssueKind.DOCUMENTATION for issue in typed_issues),
             "checks": ["required_descriptions"],
         },
     }
-    return {
-        "ok": not issues,
-        "issues": issues,
-        "evidence": evidence,
-        "scopes": scopes,
-        "not_checked": ["independent_golden", "unknown_generalization"],
-    }
+    return ValidationReport(
+        ok=not typed_issues,
+        issues=typed_issues,
+        evidence=evidence,
+        scopes=scopes,
+        not_checked=["independent_golden", "unknown_generalization"],
+    ).model_dump(mode="json")
 
 def grok_example_issues(snapshot: RegistrySnapshot, name: str, positive: list[str], negative: list[str]) -> list[dict]:
     issues = []

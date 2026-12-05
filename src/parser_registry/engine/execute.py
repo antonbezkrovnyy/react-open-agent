@@ -1,5 +1,6 @@
 import os
 
+from parser_registry.domain.issues import ExecutionResult
 from parser_registry.domain.models import ParserDefinition, RegistrySnapshot, SourceRef
 
 from .fields import conditions_match, field_type_error, missing_capture
@@ -8,7 +9,7 @@ from .matchers.codecs import probe_json, try_parse
 from .matchers.grok import execute_grok
 
 
-def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: str) -> dict:
+def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: str) -> ExecutionResult:
     max_raw_chars = int(os.getenv("PARSER_MAX_RAW_CHARS", "100000"))
     if max_raw_chars < 1:
         raise ValueError("PARSER_MAX_RAW_CHARS must be positive")
@@ -177,7 +178,7 @@ def failure(
     stage: int,
     trace: list,
     layer: str | None = None,
-) -> dict:
+) -> ExecutionResult:
     return {
         "ok": False,
         "status": "rejected",

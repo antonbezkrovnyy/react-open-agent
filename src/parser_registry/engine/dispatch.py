@@ -1,9 +1,10 @@
+from parser_registry.domain.issues import DispatchResult
 from parser_registry.domain.models import RegistrySnapshot
 
 from .execute import execute_parser
 
 
-def dispatch(snapshot: RegistrySnapshot, raw: str) -> dict:
+def dispatch(snapshot: RegistrySnapshot, raw: str) -> DispatchResult:
     matches = []
     attempts = []
     for parser in snapshot.parsers:
