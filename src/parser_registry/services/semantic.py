@@ -14,6 +14,7 @@ from parser_registry.storage import semantic_index as registry_storage
 
 class EmbeddingProvider(Protocol):
     def encode(self, text: str) -> list[float]: ...
+    def encode_many(self, texts: list[str]) -> list[list[float]]: ...
 
 
 class LexicalFallback:
@@ -32,24 +33,30 @@ def embedding_client(timeout=30.0, max_retries=2):
     if os.getenv("PARSER_SEMANTIC_MODE", "auto") == "lexical":
         return None
     model = config_value("EMBED_API_MODEL")
-    base_url = (
-        config_value("EMBED_API_BASE_URL")
-        or config_value("EMBED_API_BASE_UR")
-        or config_value("PARSER_AI_BASE_URL")
-    )
+    base_url = config_value("EMBED_API_BASE_URL") or config_value("PARSER_AI_BASE_URL")
     api_key = config_value("EMBED_API_KEY") or config_value("PARSER_AI_API_KEY")
     if not model or not base_url or not api_key:
         return None
     return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=max_retries)
 
 
-def encode(client, text: str) -> list[float]:
-    response = client.embeddings.create(model=model_name(), input=text)
-    vector = list(response.data[0].embedding)
+def normalize_vector(vector: list[float]) -> list[float]:
     norm = math.sqrt(sum(value * value for value in vector))
     if not norm:
         raise ValueError("embedding_provider_returned_zero_vector")
     return [value / norm for value in vector]
+
+
+def encode(client, text: str) -> list[float]:
+    response = client.embeddings.create(model=model_name(), input=text)
+    return normalize_vector(list(response.data[0].embedding))
+
+
+def encode_many(client, texts: list[str]) -> list[list[float]]:
+    if not texts:
+        return []
+    response = client.embeddings.create(model=model_name(), input=texts)
+    return [normalize_vector(list(item.embedding)) for item in response.data]
 
 
 def documents(snapshot: RegistrySnapshot, research_records=None) -> list[dict]:
@@ -161,12 +168,25 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
     try:
         research_records = registry_storage.research_records(session)
         items = documents(snapshot, research_records)
+        state_hash = canonical_hash([
+            {"kind": item["kind"], "id": item["id"], "content_hash": item["content_hash"]}
+            for item in items
+        ])
+        if registry_storage.index_state(session, model_name()) == state_hash:
+            return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
+        pending = []
         for document in items:
             existing = registry_storage.find_embedding(session, document["kind"], document["id"], model_name())
-            if existing is not None and existing.content_hash == document["content_hash"]:
-                continue
-            vector = encode(client, document["text"])
-            registry_storage.upsert_embedding(session, document, model_name(), vector)
+            if existing is None or existing.content_hash != document["content_hash"]:
+                pending.append(document)
+        for start in range(0, len(pending), 64):
+            batch = pending[start:start + 64]
+            vectors = encode_many(client, [document["text"] for document in batch])
+            if len(vectors) != len(batch):
+                raise ValueError("embedding_provider_batch_size_mismatch")
+            for document, vector in zip(batch, vectors, strict=True):
+                registry_storage.upsert_embedding(session, document, model_name(), vector)
+        registry_storage.set_index_state(session, model_name(), state_hash)
         return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
     except Exception as error:
         return {"ok": False, "mode": "lexical_fallback", "error": type(error).__name__, "indexed": 0}

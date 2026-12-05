@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import engine as engine
+from .models import MetadataRecord
 from .models import ResearchRecord as ResearchRecord
 from .models import SemanticEmbeddingRecord as SemanticEmbeddingRecord
 
@@ -15,6 +16,8 @@ __all__ = [
     "find_embedding",
     "all_embeddings",
     "upsert_embedding",
+    "index_state",
+    "set_index_state",
 ]
 
 
@@ -32,6 +35,15 @@ def find_embedding(session: Session, kind: str, identifier: str, model_name: str
 
 def all_embeddings(session: Session) -> list[SemanticEmbeddingRecord]:
     return list(session.scalars(select(SemanticEmbeddingRecord)).all())
+
+
+def index_state(session: Session, model_name: str) -> str | None:
+    record = session.get(MetadataRecord, f"semantic_index:{model_name}")
+    return record.value if record is not None else None
+
+
+def set_index_state(session: Session, model_name: str, content_hash: str) -> None:
+    session.merge(MetadataRecord(key=f"semantic_index:{model_name}", value=content_hash))
 
 
 def upsert_embedding(session: Session, document: dict, model_name: str, vector: list[float]) -> None:

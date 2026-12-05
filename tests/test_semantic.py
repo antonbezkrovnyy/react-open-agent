@@ -7,6 +7,7 @@ import sys
 from examples.cisco_registry import build_cisco_snapshot, publish_cisco
 from registry_schemas import FieldSpec, ParserResponse, ResearchReport, StructureNode
 from registry_semantic import documents, search, search_many
+from tests.characterization_support import characterization_snapshot
 
 
 class FakeEmbeddings:
@@ -17,6 +18,11 @@ class FakeEmbeddings:
     def create(self, model, input):
         if self.error:
             raise self.error
+        if not isinstance(input, str):
+            data = []
+            for text in input:
+                data.extend(self.create(model, text).data)
+            return type("Response", (), {"data": data})()
         vector = [1.0, 0.0] if "cisco" in input.lower() else [0.0, 1.0]
         return type("Response", (), {"data": [type("Item", (), {"embedding": vector})()]})()
 
@@ -218,7 +224,7 @@ def test_index_failure_after_query_uses_lexical_and_rolls_back(postgres_registry
 
     class IndexFailureEmbeddings(FakeEmbeddings):
         def create(self, model, input):
-            if input.startswith("Parser:"):
+            if isinstance(input, str) and input.startswith("Parser:"):
                 raise RuntimeError("index provider down")
             return super().create(model, input)
 
@@ -231,3 +237,32 @@ def test_index_failure_after_query_uses_lexical_and_rolls_back(postgres_registry
     assert ranked["candidates"]
     with postgres_registry.Session(postgres_registry.engine()) as session:
         assert session.scalars(select(registry_semantic.registry_storage.SemanticEmbeddingRecord)).all() == []
+
+
+def test_semantic_index_batches_and_skips_unchanged_snapshot(postgres_registry, monkeypatch):
+    import parser_registry.services.semantic as semantic
+
+    class BatchEmbeddings(FakeEmbeddings):
+        def __init__(self):
+            super().__init__()
+            self.inputs = []
+
+        def create(self, model, input):
+            if isinstance(input, list):
+                self.inputs.append(input)
+            return super().create(model, input)
+
+    client = BatchEmbeddings()
+    monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
+    monkeypatch.setenv("EMBED_API_MODEL", "fake")
+    monkeypatch.setattr(semantic, "embedding_client", lambda *args, **kwargs: client)
+    snapshot = characterization_snapshot()
+    first = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(first["draft_id"])["ok"] is True
+    assert len(client.inputs) == 1
+    assert isinstance(client.inputs[0], list)
+
+    client.inputs.clear()
+    second = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(second["draft_id"])["status"] == "unchanged"
+    assert client.inputs == []
