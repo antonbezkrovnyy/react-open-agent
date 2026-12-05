@@ -15,7 +15,7 @@ from parser_registry.engine import (
 from parser_registry.domain.models import Atom, Composite, ParserDefinition
 from parser_registry.domain.models import Literal as LiteralComponent
 from parser_registry.services.semantic import search as semantic_search
-from registry_web import searxng_search
+from parser_registry.services.websearch import searxng_search
 
 
 @tool

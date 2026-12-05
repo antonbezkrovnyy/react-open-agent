@@ -1,4 +1,4 @@
-import registry_web
+import parser_registry.services.websearch as registry_web
 
 
 class FakeResponse:

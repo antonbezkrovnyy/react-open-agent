@@ -1,5 +1,5 @@
 from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
-import registry_workbench
+import parser_registry.services.workbench as registry_workbench
 
 
 def snapshot():

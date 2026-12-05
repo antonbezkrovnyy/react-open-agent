@@ -4,6 +4,7 @@ from parser_registry.agent.limits import agent_limits, check_agent_limits, posit
 from parser_registry.agent.loop import (
     error_response,
     run_step,
+    time as time,
     unwrap_json_fence,
     validation_error_response,
 )
@@ -35,6 +36,7 @@ __all__ = [
     "ParserResponse",
     "ChatDeepSeek",
     "load_dotenv",
+    "time",
     "main",
 ]
 
