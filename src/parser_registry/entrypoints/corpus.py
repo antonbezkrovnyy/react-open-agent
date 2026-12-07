@@ -6,8 +6,7 @@ from pathlib import Path
 import re
 import time
 
-import feedback
-import registry_storage
+from parser_registry.services import feedback, runtime
 from parser_registry.agent.cli import make_agent
 from parser_registry.agent.metrics import make_model_metrics
 from parser_registry.agent.observation import run_observation
@@ -58,7 +57,7 @@ def main() -> None:
             if start_line <= event.get("line", 0) <= end_line:
                 prior_researched += event.get("status") == "researched"
 
-    snapshot = registry_storage.load_active()
+    snapshot = runtime.load_active()
     model_metrics = make_model_metrics()
     agent = None
     started = time.monotonic()
@@ -81,9 +80,9 @@ def main() -> None:
         })
 
     def recover(raw: str) -> None:
-        for item in registry_storage.list_feedback("open"):
+        for item in runtime.list_feedback("open"):
             if raw in item["evidence"]:
-                registry_storage.resolve_feedback(item["id"], "RAW покрывается active Registry Release.")
+                runtime.resolve_feedback(item["id"], "RAW покрывается active Registry Release.")
         for failure in failures:
             if failure["raw"] == raw:
                 failure["recovered"] = True
@@ -130,7 +129,7 @@ def main() -> None:
                 trace_context={"line": index, "run_name": args.run_name},
                 trace_metrics=trace_metrics,
             )
-            snapshot = registry_storage.load_active()
+            snapshot = runtime.load_active()
             researched += 1
             metric = metrics_delta(before, model_metrics)
             observation_metrics.append({"line": index, "research_id": research_id, "metrics": metric, "trace": trace_metrics})
@@ -164,7 +163,7 @@ def main() -> None:
             fail(index, raw, "uncovered_raw", "no_parser_matched")
 
     unresolved = [item for item in failures if not item.get("recovered")]
-    counts = registry_storage.counts()
+    counts = runtime.counts()
     summary = {
         "file": str(args.file),
         "run_name": args.run_name,
@@ -184,7 +183,7 @@ def main() -> None:
         "failures": failures,
         **counts,
         "usage": usage,
-        "research_results": registry_storage.research_count(),
+        "research_results": runtime.research_count(),
         "observation_metrics": observation_metrics,
         **model_metrics,
         "duration_seconds": round(time.monotonic() - started, 3),

@@ -1,6 +1,6 @@
 # Parser Registry 1.0.0
 
-Агент собирает parsers из общих Grok-кирпичиков, безопасно расширяет их через draft и исполняет опубликованный Registry без модели.
+Агент собирает parsers из общих атомов и составных кирпичиков, безопасно расширяет их через draft и исполняет опубликованный Registry без модели.
 
 **Runtime:** Python 3.14, PostgreSQL, SQLAlchemy ORM + Alembic, psycopg, LangChain ReAct.
 
@@ -10,7 +10,7 @@
 Атомы → составные конструкции → parser-группы → один Registry Release
 ```
 
-Нет публичных `GrokRevision r2`, `ParserRevision r5` или `Family@53`. Стабильные имена относятся к кирпичикам. Версия `1, 2, 3…` принадлежит только опубликованному Registry целиком.
+Нет публичных `AtomRevision r2`, `ParserRevision r5` или `Family@53`. Стабильные имена относятся к кирпичикам. Версия `1, 2, 3…` принадлежит только опубликованному Registry целиком.
 
 Для текущего Cisco:
 
@@ -24,23 +24,11 @@
 
 ## Документация
 
-- [Архитектурная карта](docs/architecture-map.md) — фактические слои, зависимости и publication flow.
-- [Карта ядра](docs/core-map.md) — краткий onboarding и порядок чтения кода.
-- [ADR: луковичная архитектура](docs/adr/0001-onion-architecture.md) — решение и последствия.
 - [CONTRIBUTING](CONTRIBUTING.md) — проверки и правила изменений.
-- [Документация и генераторы](docs/documentation-toolchain.md) — источники истины и обновление.
-- [Выполненный план рефакторинга](docs/refactoring-plan.md) — Фазы 0–5.
 - [Операторский Web UI](webui/README.md) — конструктор с live preview, поиск и reuse, Evidence, drafts, releases, Research, качество и offline запуск.
-- [Parser Pack YAML](docs/parser-pack-yaml.md) — экспорт конкретного парсера или Family с dependency closure и Evidence.
-- [Простое руководство](docs/dag-v1-guide.md) — запуск, дерево и разбор кирпичиков.
-- [Что и когда меняется](docs/dag-v1-changes.md) — safe extension, новые ветки и Evidence.
-- [Нормативная спецификация](docs/dag-v1-spec.md) — contracts, persistence, gates и семь tools.
-- [Literal, Atom, Composite](docs/parser-bricks-spec.md) — целевой контракт кирпичиков, tree diagnosis и publication gates; ещё не описание реализованного runtime.
-- [Interpretation и Registry DAG](docs/parser-research-and-registry-dag.md) — исследование RAW, semantic context и минимальная траектория изменения знаний.
-- [Implementation contract](docs/parser-implementation-contract.md) — минимальный runtime, tree executor, agent stop rules, security и vertical-slice acceptance.
-- [Tools и возвращаемые контракты](docs/parser-tools-contract.md) — аргументы, результаты, ошибки, side effects и ограничения текущего API.
-- [План стабилизации и проверки](docs/dag-v1-simplification-plan.md).
 - [История исследований](research/README.md) — не текущий API.
+
+Руководства и спецификации переписываются заново.
 
 ## Запуск на Windows
 
@@ -50,8 +38,8 @@ Copy-Item .env.example .env
 uv sync
 docker exec dag-v1-postgres psql -U parser -d parser -c "CREATE DATABASE parser_agent"
 $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_agent"
-uv run python corpus.py data/artifact_cisco_firewall.log --run-name agent-cisco-cold
-uv run python registry_visualize.py --name agent-cisco-cold
+uv run python -m parser_registry.entrypoints.corpus data/artifact_cisco_firewall.log --run-name agent-cisco-cold
+uv run python -m parser_registry.entrypoints.visualize --name agent-cisco-cold
 ```
 
 Cold corpus запускает agent на пустой Registry: он сам создаёт кирпичики и parsers на незнакомых строках. Для этого нужны `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL` и `PARSER_AI_MODEL`. Готовый replay затем должен покрыть **1763/1763** уже с `model_calls=0` и `total_tokens=0`.
@@ -63,7 +51,7 @@ Cold corpus запускает agent на пустой Registry: он сам с�
 Для model research на новых строках задайте `PARSER_AI_API_KEY`, `PARSER_AI_BASE_URL`, `PARSER_AI_MODEL`, затем:
 
 ```powershell
-uv run python agent.py "<RAW-строка>"
+uv run python -m parser_registry.entrypoints.cli "<RAW-строка>"
 ```
 
 ## Проверка
@@ -98,12 +86,12 @@ uv run pytest -q
 | `src/parser_registry/services/` | Publication, research, semantic index/search, websearch и workbench |
 | `src/parser_registry/agent/` | ReAct loop, model/limits/metrics, tools, prompts, checkpoints и JSONL trajectory |
 | `src/parser_registry/entrypoints/` | CLI и corpus replay |
-| `registry_*.py`, `agent.py`, `corpus.py` | Backward-compatible shim-ы для старых импортов |
-| `legacy/` | Отключённые от runtime `registry_base` и `schemas`, сохранённые как исторические compatibility-модули |
-| `validation.py` | Проверка финального Response |
+| `src/normalization/` | Отдельный пакет нормализатора: runtime, schemas, storage, extraction, workbench, agent, batch, dream |
+| `webui/` | Операторский web-интерфейс (FastAPI + frontend) |
+| `src/parser_registry/agent/validation.py` | Проверка финального Response |
 | `examples/cisco_registry.py` | Model-free Cisco builder |
-| `registry_visualize.py`, `registry_visualize.html` | Дерево и offline HTML |
-| `grok.py`, `pipeline.py`, `tree_grok.py` | Низкоуровневый matcher substrate: regex, tree DSL и CEF/CSV/KV/JSON codecs |
+| `src/parser_registry/entrypoints/visualize.py`, `registry_visualize.html` | Дерево и offline HTML |
+| `engine/matchers/atoms.py`, `engine/pipeline.py`, `engine/matchers/tree.py` | Низкоуровневый matcher substrate: regex, tree DSL и CEF/CSV/KV/JSON codecs |
 | `tests/`, `fixtures/characterization/` | Unit/PostgreSQL integration, golden contracts и full-corpus regression |
 
 ## Границы

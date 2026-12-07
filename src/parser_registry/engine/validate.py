@@ -1,6 +1,6 @@
 from typing import cast
 
-import grok
+from parser_registry.engine.matchers.atoms import PATTERN_REFERENCE
 
 from parser_registry.domain.issues import ExecutionResult, Issue, IssueKind, ValidationReport, ValidationScope
 from parser_registry.domain.models import Atom, ParserDefinition, RegistrySnapshot
@@ -8,7 +8,7 @@ from parser_registry.domain.models import Atom, ParserDefinition, RegistrySnapsh
 from .build import build_snapshot, ensure_near_miss_evidence
 from .dispatch import dispatch
 from .execute import execute_parser
-from .matchers.grok import catch_all_composite, execute_grok
+from .matchers.components import catch_all_composite, execute_component
 
 
 def atom_pattern_issues(atom: Atom) -> list[dict]:
@@ -78,7 +78,7 @@ def unreachable_components(snapshot: RegistrySnapshot) -> list[dict]:
     for parser in snapshot.parsers:
         pending.extend(
             layer.composite for layer in parser.layers
-            if layer.kind == "grok"
+            if layer.kind == "pattern"
         )
     composites = {item.name: item for item in snapshot.composites}
     while pending:
@@ -88,7 +88,7 @@ def unreachable_components(snapshot: RegistrySnapshot) -> list[dict]:
         reachable.add(name)
         composite = composites.get(name)
         if composite is not None:
-            pending.extend(match.group(1) for match in grok.GROK_REFERENCE.finditer(composite.pattern))
+            pending.extend(match.group(1) for match in PATTERN_REFERENCE.finditer(composite.pattern))
     components = [
         *[(item.name, "literal") for item in snapshot.literals],
         *[(item.name, "atom") for item in snapshot.atoms],
@@ -111,18 +111,18 @@ def component_validation_issues(snapshot: RegistrySnapshot) -> list[dict]:
     for literal in snapshot.literals:
         if not literal.description.strip():
             issues.append({"kind": "documentation", "name": literal.name, "error": "missing_literal_description"})
-        issues.extend(grok_example_issues(snapshot, literal.name, literal.values, literal.negative_examples))
+        issues.extend(pattern_example_issues(snapshot, literal.name, literal.values, literal.negative_examples))
     for atom in snapshot.atoms:
         if not atom.description.strip():
             issues.append({"kind": "documentation", "name": atom.name, "error": "missing_atom_description"})
         issues.extend(atom_pattern_issues(atom))
-        issues.extend(grok_example_issues(snapshot, atom.name, atom.positive_examples, atom.negative_examples))
+        issues.extend(pattern_example_issues(snapshot, atom.name, atom.positive_examples, atom.negative_examples))
     for composite in snapshot.composites:
         if not composite.description.strip():
             issues.append({"kind": "documentation", "name": composite.name, "error": "missing_composite_description"})
         if "syntax" not in composite.model_fields_set:
             issues.append({"kind": "architecture", "name": composite.name, "error": "implicit_composite_syntax"})
-        issues.extend(grok_example_issues(snapshot, composite.name, composite.positive_examples, composite.negative_examples))
+        issues.extend(pattern_example_issues(snapshot, composite.name, composite.positive_examples, composite.negative_examples))
     return issues
 
 def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
@@ -141,7 +141,7 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
     for parser in snapshot.parsers:
         issues.extend(field_contract_issues(snapshot, parser))
         for layer in parser.layers:
-            if layer.kind == "grok" and catch_all_composite(snapshot, cast(str, layer.composite)):
+            if layer.kind == "pattern" and catch_all_composite(snapshot, cast(str, layer.composite)):
                 issues.append({
                     "kind": "catch_all",
                     "parser_id": parser.parser_id,
@@ -245,17 +245,17 @@ def validation_report(issues: list[dict], evidence: int) -> dict:
         not_checked=["independent_golden", "unknown_generalization"],
     ).model_dump(mode="json")
 
-def grok_example_issues(snapshot: RegistrySnapshot, name: str, positive: list[str], negative: list[str]) -> list[dict]:
+def pattern_example_issues(snapshot: RegistrySnapshot, name: str, positive: list[str], negative: list[str]) -> list[dict]:
     issues = []
     for raw in positive:
-        result = execute_grok(snapshot, name, raw)
+        result = execute_component(snapshot, name, raw)
         if not result["ok"]:
-            issue = {"kind": "grok_positive", "name": name, "raw": raw, "error": result["error"]}
+            issue = {"kind": "PATTERN_POSITIVE", "name": name, "raw": raw, "error": result["error"]}
             for key in ("failing_path", "matched_prefix", "failed_input", "remaining_input", "residual", "trace"):
                 if result.get(key) is not None:
                     issue[key] = result[key]
             issues.append(issue)
     for raw in negative:
-        if execute_grok(snapshot, name, raw)["ok"]:
-            issues.append({"kind": "grok_negative", "name": name, "raw": raw})
+        if execute_component(snapshot, name, raw)["ok"]:
+            issues.append({"kind": "PATTERN_NEGATIVE", "name": name, "raw": raw})
     return issues

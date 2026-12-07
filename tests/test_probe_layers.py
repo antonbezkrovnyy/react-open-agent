@@ -1,7 +1,7 @@
 import pytest
 
-from registry_runtime import build_snapshot, dispatch, execute_grok, execute_parser, validate_snapshot
-from registry_schemas import (
+from parser_registry.engine import build_snapshot, dispatch, execute_component, execute_parser, validate_snapshot
+from parser_registry.domain import (
     Atom,
     Composite,
     EvidenceCase,
@@ -184,7 +184,7 @@ def test_probe_rejects_multiple_remainder_consumers():
     assert result["failed_layer"] == "json"
 
 
-def test_legacy_grok_probe_returns_exact_remainder():
+def test_legacy_pattern_probe_returns_exact_remainder():
     snapshot = build_snapshot(
         literals=[Literal(
             name="ACTION",
@@ -194,14 +194,14 @@ def test_legacy_grok_probe_returns_exact_remainder():
         )],
         composites=[Composite(
             name="LEGACY_ACTION",
-            syntax="grok",
+            syntax="regex",
             pattern="%{ACTION:action}",
             description="Legacy action prefix",
             positive_examples=["denied"],
             negative_examples=["allow"],
         )],
     )
-    result = execute_grok(snapshot, "LEGACY_ACTION", "denied extra", mode="probe")
+    result = execute_component(snapshot, "LEGACY_ACTION", "denied extra", mode="probe")
     assert result["ok"] is True
     assert result["captures"] == {"action": "denied"}
     assert result["residual"] == " extra"

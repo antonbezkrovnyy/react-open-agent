@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parser Registry — __NAME__</title>
+<style>
+:root{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f4f7fb}*{box-sizing:border-box}body{margin:0}main{max-width:1500px;margin:auto;padding:24px}h1{margin:4px 0;font-size:30px}h2{margin:0 0 12px;font-size:21px}h3{overflow-wrap:anywhere}p{margin:8px 0}.muted{color:#64748b}.eyebrow{font-size:12px;font-weight:800;color:#0f766e;letter-spacing:.1em}.panel{background:white;border:1px solid #dbe3ee;border-radius:14px;padding:20px;margin:16px 0}.stats,.flow{display:flex;gap:12px;flex-wrap:wrap}.stat{background:#f8fafc;border:1px solid #dbe3ee;border-radius:10px;padding:12px 18px;min-width:125px}.stat strong{display:block;font-size:25px}.stat span{color:#64748b;font-size:12px}.notice{background:#eff8ff;border-left:4px solid #0284c7;border-radius:6px;padding:12px 16px}.flow-step{flex:1;min-width:190px;background:#f8fafc;border-radius:10px;padding:14px}.flow-step strong{display:block;color:#0f766e;font-size:17px}.graph{display:block;width:100%;border:1px solid #dbe3ee;border-radius:12px;background:#f8fafc}.graph-link{display:inline-block;margin:8px 0;color:#0f766e;font-weight:650}.stage,.badge{display:inline-block;background:#eef2ff;border-radius:6px;padding:4px 8px;margin:3px;font:12px ui-monospace,monospace}.badge.atom{background:#ecfdf5;color:#047857}.badge.composite{background:#faf5ff;color:#7e22ce}.badge.literal{background:#fff7ed;color:#c2410c}.parser-layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px}.parser-list{max-height:900px;overflow:auto;padding-right:6px}.parser-button{display:block;width:100%;text-align:left;margin:8px 0;padding:11px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#172033;cursor:pointer;font:inherit}.parser-button:hover,.parser-button.selected{border-color:#0f766e;background:#f0fdfa}.parser-button strong{display:block;overflow-wrap:anywhere}.parser-button small{color:#64748b}.layer{border:1px solid #bfdbfe;background:#f8fbff;border-radius:10px;padding:14px;margin:14px 0}.layer h4{margin:0 0 6px;color:#1d4ed8}.layer-source{font:12px ui-monospace,monospace;color:#64748b;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #dbe3ee;border-radius:8px;padding:12px;max-height:300px;overflow:auto}code{word-break:break-word}details{margin:10px 0}summary{cursor:pointer;font-weight:650}.brick{border:1px solid #ddd6fe;background:#faf9ff;border-radius:10px;padding:14px;margin:10px 0}.brick h4{margin:0 0 6px;overflow-wrap:anywhere}.children{border-left:3px solid #c4b5fd;margin-left:15px;padding-left:12px}.tree-root,.tree-root ul{list-style:none;margin:6px 0;padding-left:22px;border-left:1px solid #cbd5e1}.tree-root{border-left:0;padding-left:0}.tree-row{display:flex;align-items:center;gap:10px;max-width:850px;padding:5px 0}.tree-count{margin-left:auto;color:#0f766e;font-weight:700;white-space:nowrap}.tree-label{font-weight:650}.tree-leaf{border:1px solid #cbd5e1;border-radius:6px;background:white;padding:5px 9px;color:#172033;cursor:pointer;text-align:left}.tree-leaf:hover,.tree-leaf.selected{border-color:#0f766e;background:#f0fdfa}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #e2e8f0;padding:8px}th{background:#f8fafc;color:#475569}td.value{font-family:ui-monospace,monospace;overflow-wrap:anywhere;max-width:520px}.schema-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.schema-field{border-bottom:1px solid #e2e8f0;padding:8px 0}.search{width:100%;padding:11px 13px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;margin:8px 0 14px}.library-item{border-bottom:1px solid #e2e8f0}.footer{color:#64748b;font-size:12px;margin:22px 0}@media(max-width:900px){main{padding:12px}.parser-layout{grid-template-columns:1fr}.parser-list{max-height:340px}.flow-step{min-width:140px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">PARSER REGISTRY · RELEASE <span id="release"></span></div>
+<h1>__NAME__</h1>
+<p class="muted">Сгенерированные сущности и их фактические связи: ParserDefinition → Layers → Composite → Atom / Literal → captures.</p>
+<div id="summary" class="notice"></div>
+<section class="panel"><h2>Активный Registry</h2><div id="stats" class="stats"></div></section>
+<section class="panel"><h2>Как строка проходит через Registry</h2><div class="flow"><div class="flow-step"><strong>1. RAW</strong>Исходная строка без изменений.</div><div class="flow-step"><strong>2. Dispatch</strong>ParserDefinition и applicability.</div><div class="flow-step"><strong>3. Layer DAG</strong>Источники, pattern/codec и fullmatch/probe.</div><div class="flow-step"><strong>4. ParseResult</strong>Captures, residual и RecordSchema.</div></div></section>
+<section class="panel"><h2>Граф компонентов</h2><p class="muted">Общие узлы справа показывают переиспользование Atom и Literal разными Composite. Откройте SVG для масштабирования.</p><a id="components-link" class="graph-link" target="_blank" rel="noopener">Открыть component graph в полном размере</a><img id="components-image" class="graph" alt="Parser, Composite и Atom — граф связей"></section>
+<section class="panel"><h2>Дерево выбора parser</h2><p class="muted">Семантические ветки и количество покрытых RAW. Нажмите parser в дереве ниже для детализации.</p><a id="tree-link" class="graph-link" target="_blank" rel="noopener">Открыть semantic tree в полном размере</a><img id="tree-image" class="graph" alt="Дерево parser Registry"><div id="families"></div></section>
+<section class="panel"><h2>ParserDefinition и его Layer DAG</h2><div class="parser-layout"><aside id="parser-list" class="parser-list"></aside><div id="parser-detail"></div></div></section>
+<section class="panel"><h2>Библиотека сгенерированных кирпичиков</h2><p class="muted">Regex, назначение, positive/negative examples и зависимости. Фильтр работает по имени, описанию и pattern.</p><input id="brick-search" class="search" type="search" placeholder="Например: IPV4, timestamp, HEX..."><details id="literals-block"><summary id="literals-title">Literals</summary><div id="literals"></div></details><details><summary id="atoms-title">Atoms</summary><div id="atoms"></div></details><details><summary id="composites-title">Composites</summary><div id="composites"></div></details></section>
+<p class="footer">HTML и SVG — снимок активного PostgreSQL Registry Release. Данные captures взяты из offline replay.</p>
+</main><script id="registry-data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const DATA=JSON.parse(document.getElementById("registry-data").textContent);
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+const parsers=DATA.families.flatMap(family=>family.parsers);
+const composites=Object.fromEntries(DATA.composites.map(item=>[item.name,item]));
+const atoms=Object.fromEntries(DATA.atoms.map(item=>[item.name,item]));
+const literals=Object.fromEntries(DATA.literals.map(item=>[item.name,item]));
+const parserLayers=parser=>parser.layers;
+let selected=[...parsers].sort((a,b)=>b.count-a.count)[0]?.id;
+function sourceLabel(source){return typeof source==="string"?source:`${source.layer}${source.path}`}
+function brick(name){
+ const item=literals[name]||atoms[name]||composites[name];
+ if(!item)return `<p>Не найден: ${esc(name)}</p>`;
+ const kind=literals[name]?"Literal":atoms[name]?"Atom":"Composite";
+ const pattern=item.pattern??item.values.join(" | ");
+ const children=Object.keys(item.dependencies||{}).map(child=>`<div class="children">↳ ${esc(child)}${brick(child)}</div>`).join("");
+ return `<div class="brick"><h4>${esc(name)} <span class="badge ${kind.toLowerCase()}">${kind}${item.syntax?` · ${esc(item.syntax)}`:""}</span></h4><p class="muted">${esc(item.description)}</p><pre>${esc(pattern)}</pre><details><summary>Positive / negative examples</summary><p><strong>Positive:</strong> ${item.positive_examples.map(esc).join(" · ")}</p><p><strong>Negative:</strong> ${item.negative_examples.map(esc).join(" · ")}</p></details>${children}</div>`;
+}
+function treeNode(node){
+ const label=node.parser_id?`<button class="tree-leaf" data-id="${esc(node.parser_id)}" onclick="showParser(this.dataset.id)">${esc(node.title)}</button>`:`<span class="tree-label">${esc(node.title)}</span>`;
+ const children=node.children.length?`<ul>${node.children.map(treeNode).join("")}</ul>`:"";
+ return `<li><div class="tree-row">${label}<span class="tree-count">${node.count}</span></div>${children}</li>`;
+}
+function applicability(parser){return (parser.applicability||[]).map(condition=>`<span class="stage">${esc(condition.field)}${condition.equals?` = ${esc(condition.equals)}`:condition.one_of?` in ${esc(condition.one_of.join("/"))}`:` present=${esc(condition.present)}`}</span>`).join("")}
+function schemaTable(parser){
+ return `<div class="table-wrap"><table><thead><tr><th>Field</th><th>Source</th><th>Contract</th><th>Description</th></tr></thead><tbody>${(parser.record_schema||[]).map(field=>`<tr><td><code>${esc(field.name)}</code></td><td class="value">${esc(field.source)}</td><td>${field.required?"required":"optional"} · ${esc(field.category)} · ${esc(field.type)} · ${esc(field.role)}</td><td>${esc(field.description)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function capturesTable(parser){
+ const captures=parser.example_captures||{};
+ return `<div class="table-wrap"><table><thead><tr><th>Capture</th><th>Значение из replay</th></tr></thead><tbody>${Object.entries(captures).map(([name,value])=>`<tr><td><code>${esc(name)}</code></td><td class="value">${esc(value)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function showParser(id){
+ selected=id;
+ const parser=parsers.find(item=>item.id===id);
+ if(!parser)return;
+ document.querySelectorAll(".parser-button,.tree-leaf").forEach(button=>button.classList.toggle("selected",button.dataset.id===id));
+ const layers=parserLayers(parser);
+ $("parser-detail").innerHTML=`<h3>${esc(parser.id)}</h3><p><strong>${parser.count} строк</strong> · ${layers.length} layers · ${parser.evidence_count} positive Evidence</p><p>${esc(parser.description)}</p><p>${applicability(parser)}</p><h4>Layers и зависимости</h4>${layers.map(layer=>`<div class="layer"><h4>${esc(layer.id)} · ${esc(layer.kind)} · ${esc(layer.mode)}</h4><div class="layer-source">source: ${esc(sourceLabel(layer.source))} → ${esc(layer.composite||layer.codec)}</div>${layer.composite?brick(layer.composite):""}</div>`).join("")}<details open><summary>RecordSchema · ${parser.record_schema.length} fields</summary>${schemaTable(parser)}</details><details><summary>Фактические captures из replay · ${Object.keys(parser.example_captures||{}).length}</summary>${capturesTable(parser)}</details><details><summary>Пример RAW</summary><pre>${esc(parser.example)}</pre></details><details><summary>Negative Evidence · ${parser.negative_evidence.length}</summary><pre>${parser.negative_evidence.map(esc).join("\n\n")}</pre></details>`;
+}
+function libraryItem(item){
+ const search=[item.name,item.description,item.pattern,...(item.values||[])].join(" ").toLowerCase();
+ return `<div class="library-item" data-search="${esc(search)}">${brick(item.name)}</div>`;
+}
+function init(){
+ $("release").textContent=DATA.release;
+ $("summary").textContent=`Replay: ${DATA.covered}/${DATA.total} · model calls ${DATA.model_calls} · tokens ${DATA.total_tokens} · ${DATA.duration_seconds} s`;
+ const stats=[["Families",DATA.families.length],["Parsers",parsers.length],["Composites",DATA.composites.length],["Atoms",DATA.atoms.length],["Literals",DATA.literals.length],["Release",DATA.release]];
+ $("stats").innerHTML=stats.map(([label,value])=>`<div class="stat"><strong>${value}</strong><span>${label}</span></div>`).join("");
+ const treePath=`visualizations/${encodeURIComponent("__NAME__")}-tree.svg`;
+ const componentsPath=`visualizations/${encodeURIComponent("__NAME__")}-components.svg`;
+ $("tree-image").src=treePath;$("tree-link").href=treePath;
+ $("components-image").src=componentsPath;$("components-link").href=componentsPath;
+ $("families").innerHTML=`<ul class="tree-root">${treeNode(DATA.tree)}</ul>`;
+ $("parser-list").innerHTML=DATA.families.map(family=>`<h4>${esc(family.id)} · ${family.count}</h4>${family.parsers.map(parser=>`<button class="parser-button" data-id="${esc(parser.id)}" onclick="showParser(this.dataset.id)"><strong>${esc(parser.id)}</strong><small>${parser.count} строк · ${parserLayers(parser).length} layers</small></button>`).join("")}`).join("");
+ $("literals-title").textContent=`Literals · ${DATA.literals.length}`;
+ $("atoms-title").textContent=`Atoms · ${DATA.atoms.length}`;
+ $("composites-title").textContent=`Composites · ${DATA.composites.length}`;
+ $("literals").innerHTML=DATA.literals.length?DATA.literals.map(libraryItem).join(""):"<p class='muted'>В этом release Literal не создан.</p>";
+ $("atoms").innerHTML=DATA.atoms.map(libraryItem).join("");
+ $("composites").innerHTML=DATA.composites.map(libraryItem).join("");
+ $("brick-search").addEventListener("input",event=>{const query=event.target.value.trim().toLowerCase();document.querySelectorAll(".library-item").forEach(item=>{item.hidden=query&&!item.dataset.search.includes(query)})});
+ if(selected)showParser(selected);
+}
+init();
+</script></body></html>

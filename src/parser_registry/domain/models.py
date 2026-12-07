@@ -48,7 +48,7 @@ class Atom(RegistryModel):
 class Composite(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     pattern: str = Field(min_length=1)
-    syntax: TypingLiteral["grok", "tree"] = "grok"
+    syntax: TypingLiteral["regex", "tree"] = "regex"
     dependencies: dict[str, str] = Field(default_factory=dict)
     description: str = ""
     positive_examples: list[str] = Field(min_length=1)
@@ -144,7 +144,7 @@ class SourceRef(RegistryModel):
 class Layer(RegistryModel):
     id: str = Field(pattern=r"[a-z][a-z0-9_]*$")
     source: str | SourceRef = Field(default="$raw")
-    kind: TypingLiteral["grok", "codec"] = "grok"
+    kind: TypingLiteral["pattern", "codec"] = "pattern"
     mode: TypingLiteral["fullmatch", "probe"] = "fullmatch"
     composite: str | None = None
     codec: TypingLiteral["cef", "csv", "kv", "json"] | None = None
@@ -152,8 +152,8 @@ class Layer(RegistryModel):
 
     @model_validator(mode="after")
     def check_layer(self):
-        if self.kind == "grok" and (not self.composite or self.codec is not None):
-            raise ValueError("grok layer requires a composite and forbids codec")
+        if self.kind == "pattern" and (not self.composite or self.codec is not None):
+            raise ValueError("pattern layer requires a composite and forbids codec")
         if self.kind == "codec" and (self.composite is not None or self.codec is None):
             raise ValueError("codec layer requires codec and forbids composite")
         if self.mode == "probe" and self.kind == "codec" and self.codec != "json":

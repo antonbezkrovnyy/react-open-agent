@@ -5,8 +5,8 @@ import subprocess
 import sys
 
 from examples.cisco_registry import build_cisco_snapshot, publish_cisco
-from registry_schemas import FieldSpec, ParserResponse, ResearchReport, StructureNode
-from registry_semantic import documents, search, search_many
+from parser_registry.domain import FieldSpec, ParserResponse, ResearchReport, StructureNode
+from parser_registry.services.semantic import documents, search, search_many
 from tests.characterization_support import characterization_snapshot
 
 
@@ -47,7 +47,7 @@ def test_semantic_index_and_ranking_use_descriptions(postgres_registry, monkeypa
 
 
 def test_semantic_index_updates_existing_entity_without_duplicate(postgres_registry, monkeypatch):
-    from registry_runtime import build_snapshot
+    from parser_registry.engine import build_snapshot
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "fake")
     monkeypatch.setattr("parser_registry.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
@@ -89,7 +89,7 @@ def test_replay_does_not_construct_embedding_client(postgres_registry, tmp_path,
     environment = dict(os.environ)
     environment["PARSER_AI_API_KEY"] = "offline-test"
     completed = subprocess.run(
-        [sys.executable, "corpus.py", str(source), "--run-name", "pytest-semantic-replay"],
+        [sys.executable, "-m", "parser_registry.entrypoints.corpus", str(source), "--run-name", "pytest-semantic-replay"],
         cwd=Path.cwd(),
         env=environment,
         capture_output=True,
@@ -167,7 +167,7 @@ def test_research_report_is_indexed_and_searchable(postgres_registry, monkeypatc
 
 
 def test_semantic_preflight_checks_real_vector(monkeypatch):
-    from registry_semantic import preflight
+    from parser_registry.services.semantic import preflight
 
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "embedding")

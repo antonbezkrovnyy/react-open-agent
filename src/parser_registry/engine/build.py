@@ -1,12 +1,12 @@
 from collections.abc import Callable
 
-import grok
+from parser_registry.engine.matchers.atoms import PATTERN_REFERENCE
 
 from parser_registry.domain.issues import ExecutionResult
 from parser_registry.domain.models import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot
 
 from .execute import execute_parser
-from .matchers.grok import component_map
+from .matchers.components import component_map
 from .matchers.tree import parse_pattern
 
 
@@ -97,11 +97,11 @@ def build_snapshot(
             for name, item in literal_map.items()
         }
         atom_map = {
-            name: item.model_copy(update={"description": item.description or f"Grok atom {name}"})
+            name: item.model_copy(update={"description": item.description or f"Atom {name}"})
             for name, item in atom_map.items()
         }
         composite_map = {
-            name: item.model_copy(update={"description": item.description or f"Grok composite {name}"})
+            name: item.model_copy(update={"description": item.description or f"Composite {name}"})
             for name, item in composite_map.items()
         }
     parser_map = {
@@ -131,7 +131,7 @@ def build_snapshot(
         elif name in composite_map:
             visiting.add(name)
             composite = composite_map[name]
-            references = {match.group(1) for match in grok.GROK_REFERENCE.finditer(composite.pattern)}
+            references = {match.group(1) for match in PATTERN_REFERENCE.finditer(composite.pattern)}
             if not references:
                 raise ValueError(f"composite_has_no_dependencies:{name}")
             dependencies = {reference: resolve(reference) for reference in sorted(references)}
@@ -161,7 +161,7 @@ def build_snapshot(
         if composite.syntax != "tree":
             continue
         parse_pattern(composite.pattern)
-        for match in grok.GROK_REFERENCE.finditer(composite.pattern):
+        for match in PATTERN_REFERENCE.finditer(composite.pattern):
             target = components[match.group(1)]
             if hasattr(target, "syntax") and target.syntax != "tree":
                 raise ValueError(f"tree_reference_requires_tree_composite:{target.name}")
@@ -172,7 +172,7 @@ def build_snapshot(
 def resolved_composites(composites: dict[str, Composite], resolved: dict[str, str]) -> list[Composite]:
     result = []
     for name, composite in composites.items():
-        references = {match.group(1) for match in grok.GROK_REFERENCE.finditer(composite.pattern)}
+        references = {match.group(1) for match in PATTERN_REFERENCE.finditer(composite.pattern)}
         dependencies = {reference: resolved[reference] for reference in sorted(references)}
         result.append(composite.model_copy(update={"dependencies": dependencies}).identified())
     return result

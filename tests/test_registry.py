@@ -1,8 +1,8 @@
 import pytest
 
 from examples.cisco_registry import build_cisco_snapshot, publish_cisco
-from registry_runtime import build_snapshot, dispatch, ensure_near_miss_evidence, execute_parser, validate_snapshot
-from registry_schemas import Composite
+from parser_registry.engine import build_snapshot, dispatch, ensure_near_miss_evidence, execute_parser, validate_snapshot
+from parser_registry.domain import Composite
 
 
 def test_cisco_has_three_groups_five_variants_and_full_coverage():
@@ -81,7 +81,7 @@ def test_incompatible_atom_change_cannot_replace_active_release(postgres_registr
 
 
 def test_parser_evidence_survives_replacement_and_release_history(postgres_registry):
-    from registry_schemas import EvidenceCase
+    from parser_registry.domain import EvidenceCase
     assert publish_cisco()["version"] == 1
     active = postgres_registry.load_active()
     parser = next(item for item in active.parsers if item.parser_id == "cisco.106023.ports.asa_hostless")
@@ -112,12 +112,12 @@ def test_near_miss_enrichment_is_idempotent():
 def test_unknown_dependencies_and_cycles_are_rejected():
     with pytest.raises(ValueError, match="unknown_dependency"):
         build_snapshot(composites=[Composite(
-            name="A", syntax="grok", pattern="%{MISSING}", positive_examples=["x"], negative_examples=["y"],
+            name="A", syntax="regex", pattern="%{MISSING}", positive_examples=["x"], negative_examples=["y"],
         )])
     with pytest.raises(ValueError, match="dependency_cycle"):
         build_snapshot(composites=[
-            Composite(name="A", syntax="grok", pattern="%{B}", positive_examples=["x"], negative_examples=["y"]),
-            Composite(name="B", syntax="grok", pattern="%{A}", positive_examples=["x"], negative_examples=["y"]),
+            Composite(name="A", syntax="regex", pattern="%{B}", positive_examples=["x"], negative_examples=["y"]),
+            Composite(name="B", syntax="regex", pattern="%{A}", positive_examples=["x"], negative_examples=["y"]),
         ])
 
 
@@ -155,7 +155,7 @@ def test_unknown_raw_is_not_silently_accepted():
 
 def test_parser_without_captures_is_rejected():
     from pydantic import ValidationError
-    from registry_schemas import ParserDefinition
+    from parser_registry.domain import ParserDefinition
     snapshot = build_cisco_snapshot()
     parser = next(item for item in snapshot.parsers if item.parser_id.startswith("cisco.106023.ports"))
     payload = parser.model_dump(mode="json")
@@ -163,7 +163,7 @@ def test_parser_without_captures_is_rejected():
     with pytest.raises(ValidationError):
         ParserDefinition.model_validate(payload)
     empty = Composite(
-        name="EMPTY_CAPTURE", syntax="grok", pattern="%{IP_TOKEN}",
+        name="EMPTY_CAPTURE", syntax="regex", pattern="%{IP_TOKEN}",
         positive_examples=["10.0.0.1"], negative_examples=["not-ip"],
     )
     invalid = parser.model_copy(update={

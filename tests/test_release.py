@@ -20,7 +20,7 @@ def test_fresh_process_full_cisco_replay(postgres_registry):
     environment["PARSER_AI_API_KEY"] = "offline-test"
     try:
         completed = subprocess.run(
-            [sys.executable, "corpus.py", "data/artifact_cisco_firewall.log", "--run-name", run_name],
+            [sys.executable, "-m", "parser_registry.entrypoints.corpus", "data/artifact_cisco_firewall.log", "--run-name", run_name],
             cwd=Path.cwd(), env=environment, capture_output=True, text=True, timeout=120, check=False,
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -56,8 +56,8 @@ def test_tree_is_generated_from_active_release(postgres_registry, monkeypatch):
     }), encoding="utf-8")
     monkeypatch.setattr("sys.argv", ["registry_visualize.py", "--name", name])
     try:
-        import registry_visualize
-        registry_visualize.main()
+        from parser_registry.entrypoints import visualize
+        visualize.main()
         root = ET.parse(svg_path).getroot()
         assert root.tag.endswith("svg")
         assert len(root.findall(".//{http://www.w3.org/2000/svg}rect")) == 20
@@ -84,14 +84,14 @@ def test_tree_is_generated_from_active_release(postgres_registry, monkeypatch):
 
 
 def test_tree_keeps_unknown_vendor_parser():
-    from registry_visualize import semantic_tree
+    from parser_registry.entrypoints.visualize import semantic_tree
     tree = semantic_tree([{"raw": "custom event", "parser_id": "custom.auth"}], 1)
     assert tree["children"][0]["title"] == "Other parsers"
     assert tree["children"][0]["children"][0]["parser_id"] == "custom.auth"
 
 
 def test_tree_groups_junos_by_verdict():
-    from registry_visualize import semantic_tree
+    from parser_registry.entrypoints.visualize import semantic_tree
     observations = [
         {"raw": "<14>Feb  1 16:39:18 host RT_FLOW: RT_FLOW_SESSION_DENY: session denied 1.1.1.1/1->2.2.2.2/2 None 6(0) DENY_ALL z z UNKNOWN UNKNOWN user reth1", "parser_id": "juniper_srx.rt_flow_session_deny_all"},
         {"raw": "<14>Feb  1 16:39:18 host RT_FLOW: RT_FLOW_SESSION_DENY: session denied 1.1.1.1/1->2.2.2.2/2 None 6(0) DENY z z UNKNOWN UNKNOWN user reth1", "parser_id": "juniper_srx.rt_flow_session_deny"},

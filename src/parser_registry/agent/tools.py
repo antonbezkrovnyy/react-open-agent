@@ -2,11 +2,11 @@ from typing import Literal
 
 from langchain_core.tools import tool
 
-import registry_storage
+from parser_registry.services import runtime
 from parser_registry.engine import (
     build_snapshot,
     dispatch,
-    execute_grok,
+    execute_component,
     execute_observation,
     execute_parser,
     validate_components,
@@ -36,7 +36,7 @@ def web_search(query: str, limit: int = 5) -> dict:
 @tool
 def inspect(raw: str, component_name: str | None = None) -> dict:
     """Показывает компактный dispatch или полный component по его стабильному имени."""
-    snapshot = registry_storage.load_active()
+    snapshot = runtime.load_active()
     result = dispatch(snapshot, raw)
     response = {
         "release": snapshot.version,
@@ -111,14 +111,14 @@ def execute(
 ) -> dict:
     """Исполняет literal/atom/composite или parser из active release/draft."""
     if draft_id is not None:
-        draft = registry_storage.get_draft(draft_id)
+        draft = runtime.get_draft(draft_id)
         if draft is None:
             return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
         snapshot = draft["snapshot"]
     else:
-        snapshot = registry_storage.load_active()
+        snapshot = runtime.load_active()
     if component_name is not None:
-        return execute_grok(snapshot, component_name, raw)
+        return execute_component(snapshot, component_name, raw)
     if parser_id is None:
         return execute_observation(snapshot, raw)
     parser = next((item for item in snapshot.parsers if item.parser_id == parser_id), None)
@@ -142,14 +142,14 @@ def save_draft(
     parsers = parsers or []
     literals = literals or []
     if draft_id is not None:
-        draft = registry_storage.get_draft(draft_id)
+        draft = runtime.get_draft(draft_id)
         if draft is None:
             return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
         if draft["status"] == "published":
             return {"ok": False, "error": "published_draft_is_immutable", "draft_id": draft_id}
         base = draft["snapshot"]
     else:
-        base = registry_storage.load_active()
+        base = runtime.load_active()
     try:
         snapshot = build_snapshot(
             base,
@@ -162,13 +162,13 @@ def save_draft(
     except ValueError as error:
         return {"ok": False, "error": "invalid_draft", "message": str(error)}
     base_release = draft["base_release"] if draft_id is not None else None
-    return registry_storage.save_draft(snapshot, base_release=base_release)
+    return runtime.save_draft(snapshot, base_release=base_release)
 
 
 @tool
 def validate_draft(draft_id: str, scope: Literal["components", "release"] = "release") -> dict:
     """Проверяет components отдельно или весь release без необходимости создавать probe parsers."""
-    draft = registry_storage.get_draft(draft_id)
+    draft = runtime.get_draft(draft_id)
     if draft is None:
         return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
     if scope == "components":
@@ -179,7 +179,7 @@ def validate_draft(draft_id: str, scope: Literal["components", "release"] = "rel
 @tool
 def publish_draft(draft_id: str) -> dict:
     """Публикует весь проверенный Registry как один следующий release."""
-    return registry_storage.publish_draft(draft_id)
+    return runtime.publish_draft(draft_id)
 
 
 @tool
@@ -198,7 +198,7 @@ def feedback(
     if action == "report":
         if not category or not summary:
             return {"ok": False, "error": "category_and_summary_required"}
-        return registry_storage.report_feedback(
+        return runtime.report_feedback(
             category,
             summary,
             evidence,
@@ -208,10 +208,10 @@ def feedback(
             details=details,
         )
     if action == "list":
-        return {"ok": True, "feedback": registry_storage.list_feedback("open", agent="parser", inbox=True)}
+        return {"ok": True, "feedback": runtime.list_feedback("open", agent="parser", inbox=True)}
     if feedback_id is None or not resolution:
         return {"ok": False, "error": "feedback_id_and_resolution_required"}
-    return registry_storage.resolve_feedback(feedback_id, resolution)
+    return runtime.resolve_feedback(feedback_id, resolution)
 
 
 REGISTRY_TOOLS = [inspect, web_search, execute, save_draft, validate_draft, publish_draft, feedback]

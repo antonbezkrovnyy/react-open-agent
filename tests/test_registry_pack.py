@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import yaml
 
-from registry_pack import export_pack
-from registry_schemas import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot
+from parser_registry.services.pack import export_pack
+from parser_registry.domain import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot
 
 
 def sample_snapshot():
@@ -20,7 +20,7 @@ def sample_snapshot():
     parser = ParserDefinition(
         parser_id="custom.event",
         family="custom",
-        layers=[{"id": "root", "source": "$raw", "kind": "grok", "mode": "fullmatch", "composite": "ROOT"}],
+        layers=[{"id": "root", "source": "$raw", "kind": "pattern", "mode": "fullmatch", "composite": "ROOT"}],
         required_fields=["marker", "value"],
         record_schema=[
             FieldSpec(name="marker", source="$.marker", type="string", role="terminal"),

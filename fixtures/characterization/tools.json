@@ -68,7 +68,7 @@
         "composite": "ACTION_VALUE",
         "error": null,
         "input": "denied",
-        "kind": "grok",
+        "kind": "pattern",
         "layer": "action",
         "matched": "denied",
         "mode": "fullmatch",
@@ -88,7 +88,7 @@
         "composite": "FORMAT_VALUE",
         "error": null,
         "input": "text",
-        "kind": "grok",
+        "kind": "pattern",
         "layer": "format",
         "matched": "text",
         "mode": "fullmatch",
@@ -151,7 +151,7 @@
     "parsers": [
       {
         "applicability": [],
-        "description": "JSON probe with independent Grok branches",
+        "description": "JSON probe with independent pattern branches",
         "family": "test.json",
         "layers": [
           {
@@ -167,7 +167,7 @@
             "codec": null,
             "composite": "ACTION_VALUE",
             "id": "action",
-            "kind": "grok",
+            "kind": "pattern",
             "mode": "fullmatch",
             "params": {},
             "source": {
@@ -179,7 +179,7 @@
             "codec": null,
             "composite": "FORMAT_VALUE",
             "id": "format",
-            "kind": "grok",
+            "kind": "pattern",
             "mode": "fullmatch",
             "params": {},
             "source": {
@@ -203,7 +203,7 @@
             "codec": null,
             "composite": "ACTION_VALUE",
             "id": "action",
-            "kind": "grok",
+            "kind": "pattern",
             "mode": "fullmatch",
             "params": {},
             "source": "$raw"

@@ -13,12 +13,12 @@ from .execute import execute_parser, failure, merge_captures
 from .fields import conditions_match, field_type_error, missing_capture, valid_timestamp
 from .layers import layer_input, layers_for_parser, ordered_layers, pointer_value, probe_coverage_error
 from .matchers.codecs import probe_json
-from .matchers.grok import catch_all_composite, component_map, definitions, execute_grok
+from .matchers.components import catch_all_composite, component_map, definitions, execute_component
 from .validate import (
     atom_pattern_issues,
     component_validation_issues,
     field_contract_issues,
-    grok_example_issues,
+    pattern_example_issues,
     unreachable_components,
     validate_components,
     validate_snapshot,
@@ -57,10 +57,10 @@ __all__ = [
     "validate_snapshot",
     "validate_components",
     "validation_report",
-    "grok_example_issues",
+    "pattern_example_issues",
     "catch_all_composite",
     "definitions",
     "component_map",
-    "execute_grok",
+    "execute_component",
     "probe_json",
 ]

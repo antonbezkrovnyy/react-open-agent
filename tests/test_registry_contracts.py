@@ -1,6 +1,6 @@
-from registry_contracts import parser_output_contract
-from registry_runtime import execute_parser
-from registry_schemas import FieldSpec
+from parser_registry.domain.contracts import parser_output_contract
+from parser_registry.engine import execute_parser
+from parser_registry.domain import FieldSpec
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -78,7 +78,7 @@ def test_output_contract_distinguishes_optional_nullable_and_coverage():
 
 
 def test_total_observation_covers_parsed_unknown_and_ambiguous():
-    from registry_runtime import execute_observation
+    from parser_registry.engine import execute_observation
 
     snapshot, normalization_snapshot = runtime_snapshot()
     parsed = execute_observation(snapshot, RAW)
@@ -105,7 +105,7 @@ def test_total_observation_covers_parsed_unknown_and_ambiguous():
 
 
 def test_total_observation_handles_resource_rejection_from_multiple_parsers(monkeypatch):
-    from registry_runtime import execute_observation
+    from parser_registry.engine import execute_observation
 
     snapshot, normalization_snapshot = runtime_snapshot()
     parser = snapshot.parsers[0]
@@ -122,8 +122,8 @@ def test_total_observation_handles_resource_rejection_from_multiple_parsers(monk
 
 
 def test_parser_execute_tool_uses_total_observation_contract(monkeypatch):
-    import registry_storage
-    import registry_tools
+    from parser_registry.services import runtime as registry_storage
+    from parser_registry.agent import tools as registry_tools
 
     snapshot, normalization_snapshot = runtime_snapshot()
     monkeypatch.setattr(registry_storage, "load_active", lambda: snapshot)

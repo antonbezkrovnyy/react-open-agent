@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
-import registry_storage
-from registry_runtime import build_snapshot, enrich_record_schemas, execute_parser
-from registry_schemas import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
+from parser_registry.services import runtime as registry_storage
+from parser_registry.engine import build_snapshot, enrich_record_schemas, execute_parser
+from parser_registry.domain import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
 
 
 CORPUS = Path("data/artifact_cisco_firewall.log")
@@ -47,7 +47,7 @@ def composite(name: str, pattern: str, positive: str, negative: str = "not a pay
     }
     return Composite(
         name=name,
-        syntax="grok",
+        syntax="regex",
         pattern=pattern,
         description=descriptions.get(name, name.replace("_", " ").lower()),
         positive_examples=[positive],

@@ -31,7 +31,7 @@
    Перед save_draft проверь каждый компонент: static regex в Atom замени на Literal;
      многосущностный Atom разложи на Composite; syntax у Composite задай явно.
      Новые Composite используют syntax=tree и только component references; статические лексемы выноси в Literal.
-   ParserDefinition — стабильный parser_id, Family и DAG layers с kind=grok/codec и mode=fullmatch/probe.
+   ParserDefinition — стабильный parser_id, Family и DAG layers с kind=pattern/codec и mode=fullmatch/probe.
    Layer.source — $raw для root или SourceRef(layer,path), где path — JSON Pointer внутри LayerResult.fields.
    Не создавай identity: связывай существующий результат напрямую через source.
    Заполняй description для всех компонентов, family_descriptions и log_description в Response.

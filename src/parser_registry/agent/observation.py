@@ -2,11 +2,11 @@ import json
 import os
 from pathlib import Path
 
-import feedback
 from langchain_core.messages import HumanMessage
 
-import registry_storage
 from parser_registry.domain.models import ParserResponse
+from parser_registry.services import feedback
+from parser_registry.services.runtime import save_research
 from .trajectory import TrajectoryRecorder
 
 from .loop import run_step
@@ -54,7 +54,7 @@ def run_observation(
             model_metrics=model_metrics,
             trajectory=trajectory,
         )
-        saved = registry_storage.save_research(response)
+        saved = save_research(response)
         trajectory.record("research_saved", research_id=saved["id"])
     except Exception as error:
         trajectory.record("trace_error", error=f"{type(error).__name__}: {error}")

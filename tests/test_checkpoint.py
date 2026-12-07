@@ -1,11 +1,11 @@
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from checkpoint import checkpoint_for_messages
+from parser_registry.agent.checkpoint import checkpoint_for_messages
 
 
 def tool_message(index: int):
     return AIMessage(content="", tool_calls=[{
-        "name": "execute_grok",
+        "name": "execute_component",
         "args": {"pattern": f"pattern-{index}", "input": "alpha"},
         "id": f"call-{index}",
         "type": "tool_call",
@@ -16,7 +16,7 @@ def test_checkpoint_builds_memory_prompt_once_per_ten_tool_calls():
     messages = []
     for index in range(10):
         messages.append(tool_message(index))
-        messages.append(ToolMessage(content='{"ok": false}', name="execute_grok", tool_call_id=f"call-{index}"))
+        messages.append(ToolMessage(content='{"ok": false}', name="execute_component", tool_call_id=f"call-{index}"))
 
     checkpoint = checkpoint_for_messages(messages)
 
@@ -43,12 +43,12 @@ def test_checkpoint_reuses_state_for_appended_messages():
     messages = []
     for index in range(10):
         messages.append(tool_message(index))
-        messages.append(ToolMessage(content='{"ok": true}', name="execute_grok", tool_call_id=f"call-{index}"))
+        messages.append(ToolMessage(content='{"ok": true}', name="execute_component", tool_call_id=f"call-{index}"))
     assert checkpoint_for_messages(messages)["tool_calls"] == 10
 
     for index in range(10, 20):
         messages.append(tool_message(index))
-        messages.append(ToolMessage(content='{"ok": true}', name="execute_grok", tool_call_id=f"call-{index}"))
+        messages.append(ToolMessage(content='{"ok": true}', name="execute_component", tool_call_id=f"call-{index}"))
     checkpoint = checkpoint_for_messages(messages)
     assert checkpoint["tool_calls"] == 20
     assert len(checkpoint["attempts"]) == 10

@@ -1,7 +1,7 @@
 import json
 import time
 
-import grok
+from parser_registry.engine.matchers.atoms import search_pattern
 
 from parser_registry.domain.models import RegistrySnapshot
 from parser_registry.engine import definitions, dispatch
@@ -72,7 +72,7 @@ def probe_components(snapshot: RegistrySnapshot, raw: str, limit: int = 30, dead
         remaining = deadline_seconds - (time.monotonic() - started)
         if remaining <= 0:
             break
-        result = grok.search_pattern(component.name, raw, definitions(snapshot), min(0.3, remaining))
+        result = search_pattern(component.name, raw, definitions(snapshot), min(0.3, remaining))
         if result.get("ok"):
             matches.append({
                 "name": component.name,

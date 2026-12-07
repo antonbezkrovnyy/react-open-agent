@@ -2,7 +2,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from normalization_schemas import (
+from normalization.schemas import (
     FieldDefinition,
     MappingRule,
     NormalizationEvidence,
@@ -12,9 +12,9 @@ from normalization_schemas import (
     SemanticValue,
     ValueSet,
 )
-from registry_contracts import parser_output_contract
-from registry_runtime import execute_parser
-from registry_schemas import Atom, Composite, FieldSpec, Literal, RegistrySnapshot
+from parser_registry.domain.contracts import parser_output_contract
+from parser_registry.engine import execute_parser
+from parser_registry.domain import Atom, Composite, FieldSpec, Literal, RegistrySnapshot
 
 
 ACCEPTED = "solaris.sshd.accepted_publickey"

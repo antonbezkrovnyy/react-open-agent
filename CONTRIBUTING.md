@@ -18,7 +18,7 @@ uv sync
 
 ```powershell
 uv run pytest -q -m "not db"
-uv run ruff check src agent.py registry_*.py grok.py pipeline.py tree_grok.py checkpoint.py trajectory.py validation.py feedback.py corpus.py
+uv run ruff check src
 uv run pyright
 uv run lint-imports
 uv run pre-commit validate-config
@@ -48,7 +48,7 @@ $env:PYTHONPATH="webui/.venv/Lib/site-packages;.venv/Lib/site-packages;src;."
 - `storage` содержит только ORM, repositories, транзакции и миграции.
 - Publication, semantic и остальная оркестрация находятся в `services`.
 - `agent` и `entrypoints` являются внешними адаптерами.
-- Корневые `registry_*.py`, `agent.py`, `corpus.py` сохраняются как compatibility shim-ы.
+- В корне репозитория не должно быть Python-модулей: parser agent живёт в `src/parser_registry`, нормализатор — в `src/normalization`, web UI — в `webui/`.
 - Не меняйте `ParserResponse`, имена/поля tools и текст промптов без отдельного
   согласования. Tool contract version фиксируется через `schema_version`.
 
@@ -56,15 +56,12 @@ $env:PYTHONPATH="webui/.venv/Lib/site-packages;.venv/Lib/site-packages;src;."
 Миграции БД должны иметь работающие `upgrade()` и `downgrade()` и проверяться на
 `parser_test`, никогда на рабочих данных.
 
-## Артефакты и legacy
+## Артефакты
 
 `research/*` игнорируется, кроме `research/README.md`. Не добавляйте traces,
 progress JSONL, summaries, HTML и SVG в git; используйте внешнее хранилище.
 Существующие артефакты этого checkout находятся в
 `C:\Users\aa.bezkrovnyy\Downloads\test_agent_artifacts`.
-
-Отключённые `registry_base` и `schemas` сохранены в `legacy/` и не должны
-импортироваться новым кодом. Используйте `parser_registry.domain`.
 
 Работайте маленькими логическими шагами: characterization/регрессионная проверка,
 изменение, тест, коммит. Не удаляйте данные и артефакты — перемещайте их без

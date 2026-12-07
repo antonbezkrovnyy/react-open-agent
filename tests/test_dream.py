@@ -1,5 +1,5 @@
-from registry_dream import consolidation_report
-from registry_schemas import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot
+from parser_registry.services.dream import consolidation_report
+from parser_registry.domain import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot
 
 
 def parser(parser_id: str, field_type: str) -> ParserDefinition:

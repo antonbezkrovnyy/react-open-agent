@@ -1,4 +1,4 @@
-from feedback import capability_problem
+from parser_registry.services.feedback import capability_problem
 
 
 def test_feedback_preserves_agent_free_category_contract_and_filters(postgres_registry):
@@ -44,7 +44,7 @@ def test_feedback_preserves_agent_free_category_contract_and_filters(postgres_re
 
 
 def test_normalization_requirement_reaches_parser_inbox_without_parser_write(postgres_registry):
-    from feedback import normalization_to_parser
+    from parser_registry.services.feedback import normalization_to_parser
 
     saved = normalization_to_parser(
         "missing_capture",

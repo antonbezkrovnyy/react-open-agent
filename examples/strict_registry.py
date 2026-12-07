@@ -1,6 +1,6 @@
-import registry_storage
-from registry_runtime import build_snapshot, execute_parser
-from registry_schemas import FieldSpec, ParserDefinition, RegistrySnapshot
+from parser_registry.services import runtime as registry_storage
+from parser_registry.engine import build_snapshot, execute_parser
+from parser_registry.domain import FieldSpec, ParserDefinition, RegistrySnapshot
 
 
 IPV4 = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}"

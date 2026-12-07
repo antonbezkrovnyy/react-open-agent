@@ -9,9 +9,9 @@ from examples.solaris_normalization import (
     build_solaris_normalization_snapshot,
     solaris_release,
 )
-from normalization_runtime import normalize, renormalize, validate_normalization
-from registry_contracts import parser_output_contract
-from normalization_schemas import (
+from normalization.runtime import normalize, renormalize, validate_normalization
+from parser_registry.domain.contracts import parser_output_contract
+from normalization.schemas import (
     ComponentBinding,
     FieldDefinition,
     LookupDefinition,
@@ -28,8 +28,8 @@ from normalization_schemas import (
     TransformNegativeExample,
     ValueSet,
 )
-from registry_runtime import build_snapshot, component_validation_issues, dispatch, validate_snapshot
-from registry_schemas import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.engine import build_snapshot, component_validation_issues, dispatch, validate_snapshot
+from parser_registry.domain import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition
 
 
 RAW = "Accepted 22 host1"
@@ -307,10 +307,10 @@ def test_unregistered_transform_and_invalid_examples_block_validation():
 
 
 def test_runtime_and_replay_do_not_construct_model(monkeypatch):
-    import agent
-    import registry_semantic
+    from parser_registry.agent import model as agent_model
+    from parser_registry.services import semantic as registry_semantic
 
-    monkeypatch.setattr(agent, "make_model", lambda: (_ for _ in ()).throw(AssertionError("model forbidden")))
+    monkeypatch.setattr(agent_model, "make_model", lambda: (_ for _ in ()).throw(AssertionError("model forbidden")))
     monkeypatch.setattr(registry_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     result = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW)
@@ -404,7 +404,7 @@ def test_timestamp_requires_explicit_context_and_never_current_year():
 
 
 def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_reference_time():
-    from normalization_runtime import run_transform
+    from normalization.runtime import run_transform
 
     context = NormalizationContext(timezone="Europe/Moscow")
     transform = TransformDefinition(
@@ -724,8 +724,8 @@ def test_normalization_profile_requires_current_parser_schema_hash():
 
 
 def test_field_registry_semantic_search_is_local_without_embeddings(monkeypatch):
-    import registry_semantic
-    from normalization_workbench import search_fields
+    from parser_registry.services import semantic as registry_semantic
+    from normalization.workbench import search_fields
 
     monkeypatch.setattr(registry_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
     parser_snapshot, normalization_snapshot = runtime_snapshot()
@@ -766,7 +766,7 @@ def test_parser_metadata_cannot_expose_raw_or_parser_internals(source):
 
 
 def test_solaris_protocol_is_derived_from_parser_capture_not_raw():
-    from normalization_transforms import TRANSFORM_IMPLEMENTATIONS
+    from normalization.transforms import TRANSFORM_IMPLEMENTATIONS
 
     assert "ssh_version_v1" not in TRANSFORM_IMPLEMENTATIONS
     parser_snapshot = solaris_release()

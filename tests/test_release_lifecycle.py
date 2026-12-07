@@ -1,5 +1,5 @@
-from registry_runtime import build_snapshot, unreachable_components, validate_snapshot
-from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.engine import build_snapshot, unreachable_components, validate_snapshot
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
 
 
 def release_snapshot():
@@ -22,7 +22,7 @@ def release_snapshot():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
-            syntax="grok",
+            syntax="regex",
             pattern="%{ACTION:action}",
             description="Captures action value",
             positive_examples=["denied"],
@@ -75,7 +75,7 @@ def test_unreachable_components_block_publication_until_removed(postgres_registr
         negative_examples=["y"],
     )], composites=[Composite(
         name="UNUSED_COMPOSITE",
-        syntax="grok",
+        syntax="regex",
         pattern="%{UNUSED_ATOM}",
         description="Unused parent composite",
         positive_examples=["x"],

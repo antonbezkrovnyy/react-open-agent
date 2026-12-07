@@ -1,8 +1,8 @@
-import pipeline
+from parser_registry.engine import pipeline
 
 from parser_registry.domain.models import Atom, Composite, ParserDefinition, RegistrySnapshot
 from parser_registry.domain.models import Literal as LiteralComponent
-from parser_registry.engine import build_snapshot, dispatch, execute_grok, execute_parser, pointer_value
+from parser_registry.engine import build_snapshot, dispatch, execute_component, execute_parser, pointer_value
 
 
 def preview_model(model, item: dict, raw: str):
@@ -61,10 +61,10 @@ def component_input(snapshot: RegistrySnapshot, raw: str) -> tuple[str | None, d
         codec_layer = next((layer for layer in parser.layers if layer.source == "$raw" and layer.kind == "codec"), None)
         if codec_layer is None:
             continue
-        grok_layer = next((layer for layer in parser.layers if layer.kind == "grok" and getattr(layer.source, "layer", None) == codec_layer.id), None)
-        if grok_layer is None:
+        pattern_layer = next((layer for layer in parser.layers if layer.kind == "pattern" and getattr(layer.source, "layer", None) == codec_layer.id), None)
+        if pattern_layer is None:
             continue
-        return decoded_input(raw, codec_layer.codec, codec_layer.params, grok_layer.source.path, grok_layer.id)
+        return decoded_input(raw, codec_layer.codec, codec_layer.params, pattern_layer.source.path, pattern_layer.id)
     return raw, None
 
 def candidate_snapshot(snapshot: RegistrySnapshot, definitions_input: dict, raw: str) -> RegistrySnapshot:
@@ -83,14 +83,14 @@ def preview(snapshot: RegistrySnapshot, definitions_input: dict, raw: str, parse
     if component_name is not None:
         component_raw, input_error = component_input(candidate, raw)
         preview_input = component_raw if component_raw is not None else raw
-        result = input_error if input_error is not None else execute_grok(candidate, component_name, component_raw, mode="prefix")
+        result = input_error if input_error is not None else execute_component(candidate, component_name, component_raw, mode="prefix")
     elif parser_id is not None:
         parser = next((item for item in candidate.parsers if item.parser_id == parser_id), None)
         result = {"ok": False, "error": "parser_not_found", "parser_id": parser_id} if parser is None else execute_parser(candidate, parser, raw)
     else:
         result = dispatch(candidate, raw)
     trace = result.get("trace") or []
-    source_trace = next((item for item in reversed(trace) if item.get("kind") == "grok" and "input" in item), trace[-1] if trace and "input" in trace[-1] else None)
+    source_trace = next((item for item in reversed(trace) if item.get("kind") == "pattern" and "input" in item), trace[-1] if trace and "input" in trace[-1] else None)
     if source_trace:
         preview_input = source_trace["input"]
         if "matched" not in result:

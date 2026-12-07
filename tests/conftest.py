@@ -18,8 +18,8 @@ def postgres_registry(monkeypatch):
         pytest.fail("Tests refuse to reset a non-test database; expected .../parser_test")
     monkeypatch.setenv("PARSER_DATABASE_URL", url)
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "lexical")
-    import registry_storage
-    import normalization_storage
+    from parser_registry.services import runtime as registry_storage
+    from normalization import storage as normalization_storage
     target = registry_storage.engine()
     registry_storage.Base.metadata.drop_all(target)
     normalization_storage.Base.metadata.drop_all(target)

@@ -3,14 +3,14 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
-from registry_runtime import (
+from parser_registry.engine import (
     build_snapshot,
     dispatch,
     ensure_near_miss_evidence,
     execute_parser,
     validate_snapshot,
 )
-from registry_schemas import (
+from parser_registry.domain import (
     Atom,
     Composite,
     EvidenceCase,
@@ -69,7 +69,7 @@ def characterization_snapshot():
             expected={"action": "denied", "format": "text"},
         )],
         negative_evidence=[MISSING_ACTION_RAW],
-        description="JSON probe with independent Grok branches",
+        description="JSON probe with independent pattern branches",
     )
     literal_parser = ParserDefinition(
         parser_id="test.literal",
@@ -100,7 +100,7 @@ def characterization_snapshot():
         composites=[
             Composite(
                 name="ACTION_VALUE",
-                syntax="grok",
+                syntax="regex",
                 pattern="%{ACTION:action}",
                 description="Captures an action",
                 positive_examples=["denied", "permitted"],
@@ -108,7 +108,7 @@ def characterization_snapshot():
             ),
             Composite(
                 name="FORMAT_VALUE",
-                syntax="grok",
+                syntax="regex",
                 pattern="%{FORMAT_TOKEN:format}",
                 description="Captures a format",
                 positive_examples=["text"],
@@ -150,7 +150,7 @@ def runtime_cases():
 
 def tool_cases():
     import parser_registry.agent.tools as registry_tools
-    import registry_storage
+    from parser_registry.services import runtime as registry_storage
 
     snapshot = characterization_snapshot()
     draft = {

@@ -1,4 +1,4 @@
-from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
 import parser_registry.services.workbench as registry_workbench
 
 
@@ -13,11 +13,11 @@ def snapshot():
         dependencies={"ACTION": "action-hash", "SP": "space-hash", "COUNT": "count-hash"},
         positive_examples=["Deny 12"],
         negative_examples=["Deny many"],
-    ) for name, syntax in (("ACTION_COUNT_TREE", "tree"), ("ACTION_COUNT_GROK", "grok"))]
+    ) for name, syntax in (("ACTION_COUNT_TREE", "tree"), ("ACTION_COUNT_REGEX", "regex"))]
     parser = ParserDefinition(
         parser_id="custom.event",
         family="custom",
-        layers=[{"id": "root", "source": "$raw", "kind": "grok", "mode": "fullmatch", "composite": "ACTION_COUNT_TREE"}],
+        layers=[{"id": "root", "source": "$raw", "kind": "pattern", "mode": "fullmatch", "composite": "ACTION_COUNT_TREE"}],
         required_fields=["action", "count"],
         record_schema=[
             FieldSpec(name="action", source="$.action", type="string"),
@@ -150,7 +150,7 @@ def test_next_components_reports_empty_residual():
 def test_probe_finds_existing_composites_inside_raw():
     result = registry_workbench.probe_components(snapshot(), "noise Deny 12 suffix")
     assert result["complete"] is True
-    assert {item["name"] for item in result["items"]} == {"ACTION_COUNT_TREE", "ACTION_COUNT_GROK"}
+    assert {item["name"] for item in result["items"]} == {"ACTION_COUNT_TREE", "ACTION_COUNT_REGEX"}
     assert all(item["matched"] == "Deny 12" for item in result["items"])
     assert all(item["span"] == [6, 13] for item in result["items"])
 
@@ -178,7 +178,7 @@ def test_hybrid_search_uses_exact_results_when_provider_falls_back(monkeypatch):
 
 def test_analysis_separates_unrelated_probe_matches(monkeypatch):
     current = snapshot()
-    unrelated = Composite(name="UNRELATED_PAIR", syntax="grok", pattern="%{COUNT:left}:%{COUNT:right}", positive_examples=["12:34"], negative_examples=["none"])
+    unrelated = Composite(name="UNRELATED_PAIR", syntax="regex", pattern="%{COUNT:left}:%{COUNT:right}", positive_examples=["12:34"], negative_examples=["none"])
     current = current.model_copy(update={
         "literals": [*current.literals, Literal(name="COLON", values=[":"], negative_examples=[";"])],
         "composites": [*current.composites, unrelated],
@@ -190,7 +190,7 @@ def test_analysis_separates_unrelated_probe_matches(monkeypatch):
     monkeypatch.setattr(registry_workbench, "semantic_search_many", fake_search_many)
     result = registry_workbench.analyze(current, "Deny 12:34")
     assert {item["name"] for item in result["components"]} == {"ACTION_COUNT_TREE"}
-    assert {item["name"] for item in result["other_components"]} == {"ACTION_COUNT_GROK", "UNRELATED_PAIR"}
+    assert {item["name"] for item in result["other_components"]} == {"ACTION_COUNT_REGEX", "UNRELATED_PAIR"}
     assert result["probe_complete"] is True
 
 
@@ -199,7 +199,7 @@ def test_analysis_uses_decoded_json_field(monkeypatch):
     result = registry_workbench.analyze(snapshot(), '{"message":"noise Deny 12 suffix"}', codec="json", path="/message")
     assert result["input"] == "noise Deny 12 suffix"
     assert {item["name"] for item in result["components"]} == {"ACTION_COUNT_TREE"}
-    assert {item["name"] for item in result["other_components"]} == {"ACTION_COUNT_GROK"}
+    assert {item["name"] for item in result["other_components"]} == {"ACTION_COUNT_REGEX"}
     assert result["components"][0]["span"] == [6, 13]
 
 

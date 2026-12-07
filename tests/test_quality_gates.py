@@ -1,6 +1,6 @@
 from examples.cisco_registry import build_cisco_snapshot
-from registry_runtime import atom_pattern_issues, build_snapshot, execute_grok, execute_parser, valid_timestamp, validate_snapshot
-from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, SourceRef
+from parser_registry.engine import atom_pattern_issues, build_snapshot, execute_component, execute_parser, valid_timestamp, validate_snapshot
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, SourceRef
 
 
 def test_component_taxonomy_rejects_static_and_composite_atoms():
@@ -29,15 +29,15 @@ def test_timestamp_requires_real_calendar_value():
 def test_strict_pri_boundaries():
     snapshot = build_cisco_snapshot()
     for value in ("0", "132", "191"):
-        assert execute_grok(snapshot, "SYSLOG_PRI", value)["ok"] is True
+        assert execute_component(snapshot, "SYSLOG_PRI", value)["ok"] is True
     for value in ("192", "999", "-1", "abc"):
-        assert execute_grok(snapshot, "SYSLOG_PRI", value)["ok"] is False
+        assert execute_component(snapshot, "SYSLOG_PRI", value)["ok"] is False
 
 
 def test_catch_all_is_rejected_even_when_execution_matches():
     raw_text = Atom(name="RAW_TEXT", pattern=".+", positive_examples=["abc"], negative_examples=[""])
     composite = Composite(
-        name="RAW_MESSAGE", syntax="grok", pattern="%{RAW_TEXT:message}",
+        name="RAW_MESSAGE", syntax="regex", pattern="%{RAW_TEXT:message}",
         positive_examples=["abc"], negative_examples=[""],
     )
     parser = ParserDefinition(
@@ -58,11 +58,11 @@ def test_catch_all_is_rejected_even_when_execution_matches():
 def test_capture_collision_stops_execution():
     text = Atom(name="TEXT", pattern="[A-Za-z]+", positive_examples=["alpha"], negative_examples=["123"])
     first = Composite(
-        name="FIRST", syntax="grok", pattern="(?P<value>one)%{TEXT:body}",
+        name="FIRST", syntax="regex", pattern="(?P<value>one)%{TEXT:body}",
         positive_examples=["onealpha"], negative_examples=["twoalpha"],
     )
     second = Composite(
-        name="SECOND", syntax="grok", pattern="%{TEXT:value}",
+        name="SECOND", syntax="regex", pattern="%{TEXT:value}",
         positive_examples=["alpha"], negative_examples=["one"],
     )
     parser = ParserDefinition(
@@ -136,7 +136,7 @@ def test_existing_parser_metadata_is_normalized():
 
 
 def test_history_does_not_downgrade_expected_values():
-    from registry_runtime import merge_parser_evidence
+    from parser_registry.engine import merge_parser_evidence
     snapshot = build_cisco_snapshot()
     parser = snapshot.parsers[0]
     previous = parser.model_copy(update={

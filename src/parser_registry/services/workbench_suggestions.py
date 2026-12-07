@@ -1,7 +1,7 @@
 import time
 
 from parser_registry.domain.models import RegistrySnapshot
-from parser_registry.engine import execute_grok
+from parser_registry.engine import execute_component
 
 from .workbench_components import component_items, component_usage
 from .workbench_preview import candidate_snapshot, preview
@@ -52,7 +52,7 @@ def next_components(snapshot: RegistrySnapshot, definitions_input: dict, raw: st
         if time.monotonic() - started >= deadline_seconds:
             break
         processed += 1
-        result = execute_grok(candidate, name, residual, mode="prefix")
+        result = execute_component(candidate, name, residual, mode="prefix")
         matched = result.get("matched") or result.get("matched_prefix") or ""
         if not result.get("ok") or not matched:
             continue

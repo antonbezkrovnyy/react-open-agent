@@ -3,7 +3,7 @@ import time
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
-import agent
+from parser_registry.agent import loop, metrics, observation
 
 
 class InvalidResponseAgent:
@@ -81,7 +81,7 @@ def test_model_timeout_is_finite(monkeypatch):
 def test_model_call_budget_stops_and_records_feedback(postgres_registry, monkeypatch, tmp_path):
     monkeypatch.setenv("PARSER_AGENT_MAX_MODEL_CALLS", "1")
     with pytest.raises(RuntimeError, match="agent_model_call_limit"):
-        agent.run_observation(
+        observation.run_observation(
             InvalidResponseAgent(),
             "new raw",
             show_response=False,
@@ -96,7 +96,7 @@ def test_model_call_budget_stops_and_records_feedback(postgres_registry, monkeyp
 def test_tool_call_budget_stops(postgres_registry, monkeypatch, tmp_path):
     monkeypatch.setenv("PARSER_AGENT_MAX_TOOL_CALLS", "1")
     with pytest.raises(RuntimeError, match="agent_tool_call_limit"):
-        agent.run_observation(
+        observation.run_observation(
             TwoToolsAgent(),
             "new raw",
             show_response=False,
@@ -107,7 +107,7 @@ def test_tool_call_budget_stops(postgres_registry, monkeypatch, tmp_path):
 
 def test_repeated_identical_failed_tool_operation_stops(postgres_registry, monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="repeated_failed_tool_operation"):
-        agent.run_observation(
+        observation.run_observation(
             RepeatedFailedToolAgent(),
             "new raw",
             show_response=False,
@@ -121,10 +121,10 @@ def test_repeated_identical_failed_tool_operation_stops(postgres_registry, monke
 
 
 def test_model_budget_is_per_observation_not_corpus_total(postgres_registry, monkeypatch):
-    from registry_schemas import ParserResponse
+    from parser_registry.domain import ParserResponse
 
     monkeypatch.setenv("PARSER_AGENT_MAX_MODEL_CALLS", "40")
-    shared_metrics = agent.make_model_metrics()
+    shared_metrics = metrics.make_model_metrics()
     response = ParserResponse(
         decision="unknown",
         log_description="Observed unknown raw",
@@ -133,7 +133,7 @@ def test_model_budget_is_per_observation_not_corpus_total(postgres_registry, mon
     for raw in ["first raw", "second raw"]:
         postgres_registry.report_feedback("test_unknown", "Unknown test raw", [raw], blocking=True)
     for raw in ["first raw", "second raw"]:
-        actual = agent.run_step(
+        actual = loop.run_step(
             UnknownResponseAgent(response),
             [],
             raw,
@@ -151,9 +151,9 @@ def test_model_budget_is_per_observation_not_corpus_total(postgres_registry, mon
 def test_agent_deadline_stops(postgres_registry, monkeypatch, tmp_path):
     monkeypatch.setenv("PARSER_AGENT_DEADLINE_SECONDS", "1")
     times = iter([0.0, 0.0, 2.0])
-    monkeypatch.setattr(agent.time, "monotonic", lambda: next(times))
+    monkeypatch.setattr(loop.time, "monotonic", lambda: next(times))
     with pytest.raises(RuntimeError, match="agent_deadline_exceeded"):
-        agent.run_observation(
+        observation.run_observation(
             SlowAgent(),
             "new raw",
             show_response=False,

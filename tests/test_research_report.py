@@ -1,7 +1,7 @@
 import pytest
 
-from registry_runtime import build_snapshot, dispatch, execute_parser, validate_snapshot
-from registry_schemas import (
+from parser_registry.engine import build_snapshot, dispatch, execute_parser, validate_snapshot
+from parser_registry.domain import (
     Atom,
     Composite,
     EvidenceCase,
@@ -189,7 +189,7 @@ def test_conditional_required_types_and_zero_values_execute():
 
 
 def test_change_response_requires_report_and_matching_executable_schema(postgres_registry):
-    from validation import check_response
+    from parser_registry.agent.validation import check_response
 
     missing = ParserResponse(
         decision="new_branch",

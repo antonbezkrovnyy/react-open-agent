@@ -1,8 +1,8 @@
 import pytest
 
-from registry_runtime import build_snapshot, dispatch, execute_grok, execute_parser, validate_snapshot
-from registry_schemas import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
-from registry_semantic import documents
+from parser_registry.engine import build_snapshot, dispatch, execute_component, execute_parser, validate_snapshot
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.services.semantic import documents
 
 
 def action_literal(values=None):
@@ -18,7 +18,7 @@ def action_snapshot():
     parser = ParserDefinition(
         parser_id="asa.action",
         family="asa",
-        layers=[Layer(id="root", kind="grok", source="$raw", composite="ASA_ACTION_TEXT")],
+        layers=[Layer(id="root", kind="pattern", source="$raw", composite="ASA_ACTION_TEXT")],
         required_fields=["action"],
         record_schema=[FieldSpec(
             name="action",
@@ -37,7 +37,7 @@ def action_snapshot():
         literals=[action_literal()],
         composites=[Composite(
             name="ASA_ACTION_TEXT",
-            syntax="grok",
+            syntax="regex",
             pattern="%{ASA_ACTION:action}",
             description="Captures one ASA action",
             positive_examples=["denied", "permitted"],
@@ -60,7 +60,7 @@ def test_composite_syntax_must_be_explicit():
     snapshot = snapshot.model_copy(update={"composites": [implicit]})
     report = validate_snapshot(snapshot)
     assert any(issue["error"] == "implicit_composite_syntax" for issue in report["issues"])
-    explicit = snapshot.composites[0].model_copy(update={"syntax": "grok"})
+    explicit = snapshot.composites[0].model_copy(update={"syntax": "regex"})
     snapshot = build_snapshot(snapshot, composites=[explicit])
     report = validate_snapshot(snapshot)
     assert report["ok"] is True
@@ -71,10 +71,10 @@ def test_composite_syntax_must_be_explicit():
 
 def test_literal_fullmatch_and_composite_reference():
     snapshot = action_snapshot()
-    assert execute_grok(snapshot, "ASA_ACTION", "denied")["ok"] is True
-    assert execute_grok(snapshot, "ASA_ACTION", "permitted")["ok"] is True
-    assert execute_grok(snapshot, "ASA_ACTION", "Denied")["ok"] is False
-    assert execute_grok(snapshot, "ASA_ACTION", "denied ")["ok"] is False
+    assert execute_component(snapshot, "ASA_ACTION", "denied")["ok"] is True
+    assert execute_component(snapshot, "ASA_ACTION", "permitted")["ok"] is True
+    assert execute_component(snapshot, "ASA_ACTION", "Denied")["ok"] is False
+    assert execute_component(snapshot, "ASA_ACTION", "denied ")["ok"] is False
     assert execute_parser(snapshot, snapshot.parsers[0], "permitted")["captures"] == {"action": "permitted"}
     assert dispatch(snapshot, "allow")["status"] == "unknown"
     report = validate_snapshot(snapshot)
@@ -91,10 +91,10 @@ def test_literal_values_are_escaped_without_regex_semantics():
         description="Exact punctuation tokens",
         negative_examples=["=>", ".."],
     )])
-    assert execute_grok(snapshot, "ARROW", "->")["ok"] is True
-    assert execute_grok(snapshot, "ARROW", ".")["ok"] is True
-    assert execute_grok(snapshot, "ARROW", "a")["ok"] is False
-    assert execute_grok(snapshot, "ARROW", "..")["ok"] is False
+    assert execute_component(snapshot, "ARROW", "->")["ok"] is True
+    assert execute_component(snapshot, "ARROW", ".")["ok"] is True
+    assert execute_component(snapshot, "ARROW", "a")["ok"] is False
+    assert execute_component(snapshot, "ARROW", "..")["ok"] is False
 
 
 def test_literal_contract_rejects_empty_duplicate_and_overlapping_values():
@@ -124,7 +124,7 @@ def test_literal_shares_component_namespace():
 
 
 def test_literal_is_visible_to_tools_and_semantic_documents(postgres_registry):
-    import registry_tools
+    from parser_registry.agent import tools as registry_tools
 
     snapshot = action_snapshot()
     saved = registry_tools.save_draft.invoke({
@@ -147,7 +147,7 @@ def test_literal_is_visible_to_tools_and_semantic_documents(postgres_registry):
 
 
 def test_component_validation_does_not_need_probe_parsers(postgres_registry):
-    import registry_tools
+    from parser_registry.agent import tools as registry_tools
 
     snapshot = action_snapshot().model_copy(update={"parsers": []})
     saved = postgres_registry.save_draft(snapshot)

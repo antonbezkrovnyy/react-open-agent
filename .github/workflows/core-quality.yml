@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.14"
       - run: uv sync --frozen
-      - run: uv run ruff check src agent.py registry_*.py grok.py pipeline.py tree_grok.py checkpoint.py trajectory.py validation.py feedback.py corpus.py tests/characterization_support.py tests/test_characterization.py
+      - run: uv run ruff check src tests/characterization_support.py tests/test_characterization.py
       - run: uv run pyright
       - run: uv run lint-imports
       - run: uv run pytest -q -m "not db"
@@ -51,4 +51,4 @@ jobs:
       - run: psql postgresql://parser:parser-local-only@127.0.0.1:55432/parser -c "CREATE DATABASE parser_test"
       - run: uv run pytest -q -m db
       - run: uv run python examples/cisco_registry.py
-      - run: uv run python corpus.py data/artifact_cisco_firewall.log --run-name nightly-replay
+      - run: uv run python -m parser_registry.entrypoints.corpus data/artifact_cisco_firewall.log --run-name nightly-replay

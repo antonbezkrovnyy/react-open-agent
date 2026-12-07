@@ -3446,7 +3446,7 @@
         "WORD": "86cbf1e110af87bfe19fcfcbd207773f2f3512aa653a8c5a9b1e2c4fa43c26b3"
       },
       "description": "Capture одного слова",
-      "id": "3572e8bb400b18a4617fa8f73b173279c55c006ad667f755ebc8d6cfc7bac2fa",
+      "id": "3819af0bf0b72045e5f264813d9684ea5e9d553c3652da58775b9ca13ecb22db",
       "name": "WORD_EVENT",
       "negative_examples": [
         "two words"
@@ -3455,7 +3455,7 @@
       "positive_examples": [
         "denied"
       ],
-      "syntax": "grok"
+      "syntax": "regex"
     }
   ],
   "family_descriptions": {
@@ -4552,7 +4552,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -4899,7 +4899,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY_HOST",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -5292,7 +5292,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY_HOSTNAME",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -5678,7 +5678,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY_ICMP",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -6050,7 +6050,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY_ICMP_HOST",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -6410,7 +6410,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY_PIX",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -6763,7 +6763,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY_PIX_ICMP",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -7115,7 +7115,7 @@
           "codec": null,
           "composite": "ASA_106023_ACL_DENY_PROTOCOL",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -7434,7 +7434,7 @@
           "codec": null,
           "composite": "ASA_106100_ACL_FIRST_HIT",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -7892,7 +7892,7 @@
           "codec": null,
           "composite": "ASA_106100_ACL_FIRST_HIT_DEVICE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -8299,7 +8299,7 @@
           "codec": null,
           "composite": "ASA_106100_ACL_HIT_INTERVAL",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -8682,7 +8682,7 @@
           "codec": null,
           "composite": "ASA_106100_ACL_HIT_INTERVAL_HOST",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -9113,7 +9113,7 @@
           "codec": null,
           "composite": "RT_FLOW_SESSION_DENY_LINE_APP",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -9512,7 +9512,7 @@
           "codec": null,
           "composite": "RT_FLOW_SESSION_DENY_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -9930,7 +9930,7 @@
           "codec": null,
           "composite": "RT_FLOW_SESSION_DENY_LINE_APP",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -10330,7 +10330,7 @@
           "codec": null,
           "composite": "RT_FLOW_SESSION_DENY_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -10694,7 +10694,7 @@
           "codec": null,
           "composite": "FTD_IPSSI_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -11229,7 +11229,7 @@
           "codec": null,
           "composite": "WORD_EVENT",
           "id": "root",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -11302,7 +11302,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_AT_CREATE_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -11672,7 +11672,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_CRON_INVOKE_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -12040,7 +12040,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_CRONTAB_MODIFY_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -12375,7 +12375,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_SYS_EVENT_DESCRIPTION_TEXT_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -12778,7 +12778,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_SYS_EVENT_DESCRIPTION_TEXT_ATTR_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -13215,7 +13215,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_SYS_EVENT_DESCRIPTION_WORD_TEXT_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -13560,7 +13560,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_EXECVE_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -13904,7 +13904,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_EXECVE_OBJ_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -14259,7 +14259,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_SYS_EVENT_OP_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -14617,7 +14617,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_SYS_EVENT_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -14937,7 +14937,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_SYS_EVENT_OP_OBJ_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -15284,7 +15284,7 @@
           "codec": null,
           "composite": "SOLARIS_AUDIT_SYS_EVENT_TEXT_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -15611,7 +15611,7 @@
           "codec": null,
           "composite": "SOLARIS_POWEROFF_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -15861,7 +15861,7 @@
           "codec": null,
           "composite": "SOLARIS_REBOOT_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -16099,7 +16099,7 @@
           "codec": null,
           "composite": "SOLARIS_LOGIN_FAILURE_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -16335,7 +16335,7 @@
           "codec": null,
           "composite": "SOLARIS_ROOT_LOGIN_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -16574,7 +16574,7 @@
           "codec": null,
           "composite": "SOLARIS_SSHD_ACCEPTED_KEYBOARD_INTERACTIVE_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -16864,7 +16864,7 @@
           "codec": null,
           "composite": "SOLARIS_SSHD_ACCEPTED_PASSWORD_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -17135,7 +17135,7 @@
           "codec": null,
           "composite": "SOLARIS_SSHD_ACCEPTED_PUBLICKEY_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -17406,7 +17406,7 @@
           "codec": null,
           "composite": "SOLARIS_SSHD_FAILED_KEYBOARD_INTERACTIVE_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -17695,7 +17695,7 @@
           "codec": null,
           "composite": "SOLARIS_SSHD_FAILED_PASSWORD_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -17966,7 +17966,7 @@
           "codec": null,
           "composite": "SOLARIS_SSHD_DISCONNECT_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -18245,7 +18245,7 @@
           "codec": null,
           "composite": "SOLARIS_SU_FAILED_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -18516,7 +18516,7 @@
           "codec": null,
           "composite": "SOLARIS_SU_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -18807,7 +18807,7 @@
           "codec": null,
           "composite": "SOLARIS_SUDO_AUTH_FAILURE_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"
@@ -19125,7 +19125,7 @@
           "codec": null,
           "composite": "SOLARIS_SUDO_COMMAND_LINE",
           "id": "line",
-          "kind": "grok",
+          "kind": "pattern",
           "mode": "fullmatch",
           "params": {},
           "source": "$raw"

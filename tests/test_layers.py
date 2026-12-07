@@ -1,7 +1,7 @@
 import pytest
 
-from registry_runtime import build_snapshot, dispatch, execute_parser, validate_snapshot
-from registry_schemas import (
+from parser_registry.engine import build_snapshot, dispatch, execute_parser, validate_snapshot
+from parser_registry.domain import (
     Composite,
     EvidenceCase,
     FieldSpec,
@@ -41,7 +41,7 @@ def dag_snapshot(layers=None):
         ],
         evidence=[EvidenceCase(raw=RAW, expected={"action": "denied", "format": "text"})],
         negative_evidence=['{"event":{},"meta":{"format":"text"}}'],
-        description="JSON root with two independent Grok branches",
+        description="JSON root with two independent pattern branches",
     )
     return build_snapshot(
         literals=[
@@ -61,7 +61,7 @@ def dag_snapshot(layers=None):
         composites=[
             Composite(
                 name="ACTION_VALUE",
-                syntax="grok",
+                syntax="regex",
                 pattern="%{ACTION:action}",
                 description="Captures action value",
                 positive_examples=["denied"],
@@ -69,7 +69,7 @@ def dag_snapshot(layers=None):
             ),
             Composite(
                 name="FORMAT_VALUE",
-                syntax="grok",
+                syntax="regex",
                 pattern="%{TEXT:format}",
                 description="Captures format value",
                 positive_examples=["text"],
@@ -154,7 +154,7 @@ def test_array_source_path_executes():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
-            syntax="grok",
+            syntax="regex",
             pattern="%{ACTION:action}",
             description="Captures action",
             positive_examples=["denied"],

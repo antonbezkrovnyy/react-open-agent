@@ -1,6 +1,6 @@
-import normalization_batch
-from normalization_batch import BATCH_NORMALIZATION_TASK, normalization_queue, run_normalization_batch
-from normalization_schemas import NormalizationSnapshot
+from normalization import batch as normalization_batch
+from normalization.batch import BATCH_NORMALIZATION_TASK, normalization_queue, run_normalization_batch
+from normalization.schemas import NormalizationSnapshot
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -44,8 +44,8 @@ def test_batch_uses_fixed_generic_task_and_aggregates_metrics(monkeypatch):
 
 
 def test_batch_merges_scoped_work_without_dropping_previous_profiles(monkeypatch):
-    from normalization_workbench import normalization_work
-    from registry_contracts import parser_output_contract
+    from normalization.workbench import normalization_work
+    from parser_registry.domain.contracts import parser_output_contract
 
     parser_snapshot, source_snapshot = runtime_snapshot()
     second = parser_snapshot.parsers[0].model_copy(update={"parser_id": "test.other"})

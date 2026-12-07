@@ -12,7 +12,7 @@ LLM и embeddings не требуются для редактирования, �
 - **Примеры:** positive/negative Evidence всех опубликованных парсеров, поиск и фильтры; это не отдельный событийный корпус.
 - **Парсеры:** дерево `Family → ParserDefinition → Layer`; RecordSchema и Evidence раскрываются у конкретного парсера.
 - **Компоненты:** вкладки Composite/Atom/Literal с количеством; лес корневых Composite с зависимостями `Composite → Atom/Literal`, regex, values и примерами у каждого узла. Для Atom/Literal показываются прямые и вложенные композиты и парсеры, где они используются, с переходами к ним.
-- **Конструктор:** явный root Grok pattern, Layer DAG с Grok/codec/SourceRef/params, библиотека с exact/semantic/hybrid search, визуальное дерево компонентов, автоматическая RecordSchema, Evidence и live preview несохранённого состояния.
+- **Конструктор:** явный root pattern, Layer DAG с pattern/codec/SourceRef/params, библиотека с exact/semantic/hybrid search, визуальное дерево компонентов, автоматическая RecordSchema, Evidence и live preview несохранённого состояния.
 - **Analyze и probe:** похожие Family/parsers и существующие композиты внутри RAW с matched fragment/span/captures.
 - **Dream:** отчёт о кандидатах на сокращение и актуализацию ядра: одинаковые определения, недостижимые компоненты, пустые описания, конфликты типов и английские описания для русской локализации. Сам отчёт не вызывает модель и не меняет Registry. Кнопка **«Предложить решение»** передаёт конкретный кандидат read-only консультанту; он может использовать inspect/execute/web_search, но не save/publish.
 - **Консультант:** плавающий чат с inspect/execute/web_search и preview текущей работы; может создавать/обновлять компоненты и вставлять их в grammar только локально. Сохранение нового draft требует явной команды и подтверждения; publish недоступен.
@@ -25,7 +25,7 @@ LLM и embeddings не требуются для редактирования, �
 - **Нормализация:** отдельный workspace поверх read-only parser output; captures, normalized fields, типы, источники, lineage и unused captures видны раздельно. Профиль закреплён на parser release и schema hash.
 - **Field Registry:** список FieldDefinition и NormalizationComponent, exact/semantic/hybrid поиск и parser usage; semantic режим может работать локально без embeddings. Блоки имеют абстрактные inputs, typed rules, content hash и ComponentBinding к captures конкретного parser.
 - **Normalizer → Parser:** typed Extraction Requirements с Evidence, golden tests, coverage, consumer/impact, grammar разложения и versioned lifecycle.
-- **Batch:** `normalization_batch.py` формирует missing/stale queue по family, вызывает generic normalization-agent, объединяет scoped work и создаёт один consolidated draft без автоматической публикации. Ошибки и model/token metrics сохраняются по каждому parser.
+- **Batch:** `src/normalization/batch.py` формирует missing/stale queue по family, вызывает generic normalization-agent, объединяет scoped work и создаёт один consolidated draft без автоматической публикации. Ошибки и model/token metrics сохраняются по каждому parser.
 - **Независимые Dream и Feedback:** Parser и Normalizer имеют собственные read-only consolidation reports, regression replay и адресный Capability Feedback без автоматического изменения кода или активных releases.
 
 Интерфейс не привязан к Cisco: таблицы и детализация строятся из ParserDefinition, captures, RecordSchema и Evidence.
@@ -99,12 +99,4 @@ npm run build
 
 ## Документация в UI
 
-Раздел «Документация» содержит operator guide и ссылки на:
-
-- `docs/parser-tools-contract.md`;
-- `docs/parser-bricks-spec.md`;
-- `docs/parser-implementation-contract.md`;
-- `docs/dag-v1-guide.md`;
-- `research/049-quality-remediation.md`;
-- `docs/parser-pack-yaml.md` — экспорт конкретного парсера или Family в YAML;
-- `docs/parser-constructor.md` — конструктор, preview, поиск, probe и консультант.
+Раздел «Документация» будет наполнен заново после переписывания руководств.

@@ -3,18 +3,18 @@ import json
 from langchain_core.messages import AIMessage
 
 from examples.cisco_registry import publish_cisco
-from registry_schemas import ParserResponse
+from parser_registry.domain import ParserResponse
 
 
 def test_agent_has_exact_seven_operations(postgres_registry):
-    from registry_tools import REGISTRY_TOOLS
+    from parser_registry.agent.tools import REGISTRY_TOOLS
     assert [item.name for item in REGISTRY_TOOLS] == [
         "inspect", "web_search", "execute", "save_draft", "validate_draft", "publish_draft", "feedback",
     ]
 
 
 def test_tools_execute_by_stable_names(postgres_registry):
-    import registry_tools
+    from parser_registry.agent import tools as registry_tools
     publish_cisco()
     snapshot = postgres_registry.load_active()
     raw = snapshot.parsers[0].evidence[0].raw
@@ -30,7 +30,7 @@ def test_tools_execute_by_stable_names(postgres_registry):
 
 
 def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registry):
-    from validation import check_response
+    from parser_registry.agent.validation import check_response
     publish_cisco()
     snapshot = postgres_registry.load_active()
     raw = snapshot.parsers[0].evidence[0].raw
@@ -46,7 +46,8 @@ def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registr
 
 
 def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monkeypatch):
-    import agent
+    from parser_registry.agent.metrics import make_model_metrics
+    from parser_registry.agent.observation import run_observation
     publish_cisco()
     snapshot = postgres_registry.load_active()
     raw = snapshot.parsers[0].evidence[0].raw
@@ -62,8 +63,8 @@ def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monk
             yield {"type": "values", "data": {"messages": [message]}}
 
     monkeypatch.setenv("PARSER_TRACE_PATH", str(tmp_path / "trace.jsonl"))
-    metrics = agent.make_model_metrics()
-    actual, research_id = agent.run_observation(
+    metrics = make_model_metrics()
+    actual, research_id = run_observation(
         FakeAgent(), raw, show_response=False, show_tools=False, model_metrics=metrics,
     )
     assert actual == expected

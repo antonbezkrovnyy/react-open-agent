@@ -7,7 +7,7 @@ from parser_registry.domain.models import ParserDefinition, RegistrySnapshot, So
 from .fields import conditions_match, field_type_error, missing_capture
 from .layers import layer_input, layers_for_parser, ordered_layers, probe_coverage_error
 from .matchers.codecs import probe_json, try_parse
-from .matchers.grok import execute_grok
+from .matchers.components import execute_component
 
 
 def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: str) -> ExecutionResult:
@@ -36,12 +36,12 @@ def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: st
             return failure(parser.parser_id, captures, current or raw, source_error, index, trace, layer.id)
         current = cast(str, current)
         if layer.mode == "probe":
-            if layer.kind == "grok":
-                result = execute_grok(snapshot, cast(str, layer.composite), current, mode="probe")
+            if layer.kind == "pattern":
+                result = execute_component(snapshot, cast(str, layer.composite), current, mode="probe")
             else:
                 result = probe_json(current)
-        elif layer.kind == "grok":
-            result = execute_grok(snapshot, cast(str, layer.composite), current)
+        elif layer.kind == "pattern":
+            result = execute_component(snapshot, cast(str, layer.composite), current)
         else:
             codec = try_parse(layer.codec, current, layer.params)
             result = {

@@ -1,6 +1,6 @@
 import json
 
-import pipeline
+from parser_registry.engine import pipeline
 
 
 def try_parse(codec, raw, params):

@@ -4,8 +4,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
-import registry_storage
-from registry_runtime import conditions_match, field_type_error
+from parser_registry.services import runtime as registry_storage
+from parser_registry.engine import conditions_match, field_type_error
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -252,7 +252,7 @@ class RegistryService:
                     expanded.add(dependency)
                     pending.append(dependency)
         component_items = self.components()["items"]
-        from registry_contracts import parser_output_contract
+        from parser_registry.domain.contracts import parser_output_contract
         return {
             **self.parser_item(parser),
             "family_description": self.snapshot.family_descriptions.get(parser.family, ""),
@@ -308,42 +308,42 @@ class RegistryService:
             return {"ok": False, "error": "release_not_found", "version": version}
         if previous is None:
             return {"ok": True, "draft_id": f"release:{version}", "counts": {}, "entries": []}
-        from registry_schemas import RegistrySnapshot
+        from parser_registry.domain import RegistrySnapshot
         before = RegistrySnapshot.model_validate(previous.payload)
         after = RegistrySnapshot.model_validate(current.payload)
         return self.diff_snapshots(before, after, f"release:{version}")
 
     def execute(self, raw: str) -> dict:
-        from registry_runtime import execute_observation
+        from parser_registry.engine import execute_observation
         return execute_observation(self.snapshot, raw)
 
     def preview(self, definitions: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
-        import registry_workbench
+        from parser_registry.services import workbench as registry_workbench
         return registry_workbench.preview(self.snapshot, definitions, raw, parser_id, component_name)
 
     def next_components(self, definitions: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
-        import registry_workbench
+        from parser_registry.services import workbench as registry_workbench
         return registry_workbench.next_components(self.snapshot, definitions, raw, parser_id, component_name)
 
     def dream_report(self) -> dict:
-        import registry_dream
-        return registry_dream.consolidation_report(self.snapshot)
+        from parser_registry.services.dream import consolidation_report
+        return consolidation_report(self.snapshot)
 
     def dream_replay(self) -> dict:
-        from registry_runtime import validate_snapshot
+        from parser_registry.engine import validate_snapshot
         report = validate_snapshot(self.snapshot)
         return {**report, "read_only": True, "changed": False}
 
     def search_components(self, query: str, mode: str = "hybrid") -> dict:
-        import registry_workbench
+        from parser_registry.services import workbench as registry_workbench
         return registry_workbench.search_components(self.snapshot, query, mode)
 
     def probe_components(self, raw: str) -> dict:
-        import registry_workbench
+        from parser_registry.services import workbench as registry_workbench
         return registry_workbench.probe_components(self.snapshot, raw)
 
     def analyze(self, raw: str, codec: str | None = None, path: str = "/message", include_advisor: bool = False) -> dict:
-        import registry_workbench
+        from parser_registry.services import workbench as registry_workbench
         result = registry_workbench.analyze(self.snapshot, raw, codec, path)
         if result.get("input_error"):
             result["advisor_error"] = result["input_error"]
@@ -466,11 +466,11 @@ class RegistryService:
         }
 
     def export_pack_yaml(self, parser_id: str | None = None, family: str | None = None) -> str | None:
-        import registry_pack
+        from parser_registry.services.pack import export_pack
         from sqlalchemy import select
         with registry_storage.Session(registry_storage.engine()) as session:
             research_records = session.scalars(select(registry_storage.ResearchRecord).order_by(registry_storage.ResearchRecord.id)).all()
-        return registry_pack.export_pack(self.snapshot, research_records, registry_storage.list_feedback(None), parser_id=parser_id, family=family)
+        return export_pack(self.snapshot, research_records, registry_storage.list_feedback(None), parser_id=parser_id, family=family)
 
     def research(self) -> dict:
         from sqlalchemy import select

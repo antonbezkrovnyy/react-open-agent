@@ -1,7 +1,7 @@
 from langchain_core.messages import AIMessage
 
-import normalization_agent
-from normalization_workbench import normalization_work
+from normalization import agent as normalization_agent
+from normalization.workbench import normalization_work
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -129,7 +129,7 @@ def test_agent_does_not_execute_arbitrary_transform_and_reports_capability(monke
 
 
 def test_agent_can_create_search_and_bind_reusable_component(monkeypatch):
-    from normalization_schemas import NormalizationComponent
+    from normalization.schemas import NormalizationComponent
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     captured = {}
@@ -215,13 +215,13 @@ def test_agent_save_and_publish_use_existing_gates(monkeypatch, postgres_registr
     assert result["publish"]["ok"] is True
     assert result["publish"]["status"] == "published"
     assert result["publish"]["version"] == 1
-    import normalization_storage
+    from normalization import storage as normalization_storage
     assert normalization_storage.load_active().version == 1
     assert postgres_registry.load_active().version == 0
 
 
 def test_capability_feedback_supports_all_required_categories(postgres_registry):
-    from feedback import CAPABILITY_CATEGORIES, capability_problem
+    from parser_registry.services.feedback import CAPABILITY_CATEGORIES, capability_problem
 
     assert CAPABILITY_CATEGORIES == {
         "missing_tool",
