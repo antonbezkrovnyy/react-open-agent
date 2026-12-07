@@ -1,40 +1,11 @@
-# Credentials and local configuration
-.env
-.env.*
-.kimi-code/
-.px/
-
-# Local runtimes and dependencies
-.venv/
-webui/.venv/
-webui/frontend/node_modules/
-webui/frontend/dist/
-webui/frontend/*.tsbuildinfo
-.tools/
-.cargo/
-.rustup/
-
-# Generated code, caches and temporary state
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.tmp_logicore/
-.tmp_logicore_review/
-generated/
-webui/runtime/
-rust/**/target/
-
-# Raw observations, large fixtures and research artifacts
-.data/
-data/
-fixtures/
-research/*
-
-# Parser-only documentation scope: exclude other products and adapters
-webui/
-normalization_*.py
-extraction_requirements.py
-examples/solaris_normalization.py
-tests/test_normalization*.py
-tests/test_extraction_requirements.py
-docs/parser-constructor.md
+# Parser-only scope: document only src/parser_registry.
+# Ignore every top-level entry, then re-include just the parser registry tree.
+# Parents must be re-included too, otherwise traversal prunes them early.
+/*
+!/src
+/src/*
+!/src/parser_registry
+/src/parser_registry/**/__pycache__/
+# OpenWiki writes generated pages and run state under openwiki/; excluding it
+# makes page snapshots fail with "Path is excluded by .openwikiignore".
+!/openwiki

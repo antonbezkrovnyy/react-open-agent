@@ -1,0 +1,44 @@
+flowchart TB
+    subgraph IFACE["Интерфейсы"]
+        direction LR
+        CLI["CLI<br/>agent.py · corpus.py"]
+        WEB["Web UI<br/>React + FastAPI"]
+    end
+
+    subgraph APP["Прикладной слой"]
+        direction LR
+        AGENT["Agent (LLM)<br/>ReAct · 7 tools · prompts<br/>checkpoint · trace · limits"]
+        SERVICES["Services<br/>publication · semantic<br/>websearch · workbench"]
+        NORM["Normalization Registry<br/>FieldDefinition · MappingRule · lineage"]
+    end
+
+    subgraph CORE["Parser Core — детерминированное ядро"]
+        direction LR
+        DOMAIN["domain<br/>Literal · Atom · Composite<br/>Layer · ParserDefinition"]
+        ENGINE["engine<br/>build · execute · dispatch<br/>validate · matchers"]
+    end
+
+    subgraph PERSIST["Память"]
+        PG[("PostgreSQL<br/>drafts · releases · feedback<br/>research · semantic index")]
+    end
+
+    subgraph SUPPORT["Вне runtime"]
+        direction LR
+        TESTS["tests · fixtures · examples"]
+        DOCS["docs · openwiki"]
+        LEGACY["legacy · rust · native"]
+    end
+
+    CLI --> AGENT
+    CLI --> ENGINE
+    WEB --> SERVICES
+    WEB --> NORM
+    AGENT --> ENGINE
+    AGENT --> SERVICES
+    SERVICES --> ENGINE
+    SERVICES --> PG
+    NORM --> PG
+    ENGINE --> DOMAIN
+    TESTS -.-> CORE
+    DOCS -.-> CORE
+    LEGACY -.-> CORE
