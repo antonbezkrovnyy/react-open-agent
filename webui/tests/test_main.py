@@ -471,7 +471,7 @@ class NormalizationServiceTest(unittest.TestCase):
     def test_solaris_preview_fields_and_diff_use_real_registry_contract(self):
         from examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
         from normalization.workbench import diff_snapshots, normalization_work
-        from webui.server.normalization import NormalizationRegistryService
+        from webui.server.normalization_service import NormalizationRegistryService
 
         snapshot = build_solaris_normalization_snapshot()
         service = RegistryService()

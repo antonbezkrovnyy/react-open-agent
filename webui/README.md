@@ -85,7 +85,7 @@ Backend:
 PYTHONPATH='.venv/Lib/site-packages' \
 PARSER_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test' \
 PARSER_SEMANTIC_MODE='lexical' \
-./.venv/Scripts/python.exe -m unittest discover -s webui/server -p 'test_*.py' -v
+./.venv/Scripts/python.exe -m unittest discover -s webui/tests -p 'test_*.py' -v
 ```
 
 Frontend:

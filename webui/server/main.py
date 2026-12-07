@@ -10,7 +10,7 @@ from pydantic import BaseModel, ValidationError
 from parser_registry.agent import tools as registry_tools
 from parser_registry.domain import ParserDefinition
 from .registry import RegistryService
-from .normalization import NormalizationRegistryService
+from .normalization_service import NormalizationRegistryService
 
 
 class DraftInput(BaseModel):

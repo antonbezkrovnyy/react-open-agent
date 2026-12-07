@@ -1,11 +1,12 @@
-# Parser-only scope: document only src/parser_registry.
-# Ignore every top-level entry, then re-include just the parser registry tree.
-# Parents must be re-included too, otherwise traversal prunes them early.
+# Document the two agent packages, parser first, then normalization.
+# Ignore every top-level entry, then re-include the two source trees.
 /*
 !/src
 /src/*
 !/src/parser_registry
+!/src/normalization
 /src/parser_registry/**/__pycache__/
+/src/normalization/**/__pycache__/
 # OpenWiki writes generated pages and run state under openwiki/; excluding it
 # makes page snapshots fail with "Path is excluded by .openwikiignore".
 !/openwiki

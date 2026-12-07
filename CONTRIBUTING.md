@@ -38,7 +38,7 @@ Web UI проверяется отдельно:
 
 ```powershell
 $env:PYTHONPATH="webui/.venv/Lib/site-packages;.venv/Lib/site-packages;src;."
-./webui/.venv/Scripts/python.exe -m unittest discover -s webui/server -p 'test_*.py' -v
+./webui/.venv/Scripts/python.exe -m unittest discover -s webui/tests -p 'test_*.py' -v
 ```
 
 ## Архитектурные границы
