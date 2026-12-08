@@ -18,6 +18,7 @@ export async function get<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw new Error(message);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -31,7 +32,7 @@ export function useApi<T>(path: string) {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    get<T>(path)
+    get<T>(path, { signal: controller.signal })
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
@@ -43,6 +44,10 @@ export function useApi<T>(path: string) {
       });
     return () => controller.abort();
   }, [path, nonce]);
+
+  useEffect(() => {
+    setData(null);
+  }, [path]);
 
   return { data, error, loading, reload: () => setNonce((value) => value + 1) };
 }
