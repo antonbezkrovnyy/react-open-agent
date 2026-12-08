@@ -19,6 +19,7 @@ generated/
 .repowise/
 .px/
 dist/
+site/
 .kimi-code/
 research/*
 !research/README.md
