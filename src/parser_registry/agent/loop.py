@@ -41,14 +41,20 @@ def validation_error_response(error: ValidationError) -> str:
     )
 
 
+MUTATING_TOOLS = {"save_draft", "publish_draft"}
+
+
 @dataclass
 class _RunState:
     limits: dict
     started: float
     budget: dict
     tool_calls: int = 0
-    pending_tool_operations: dict[str, str] = field(default_factory=dict)
-    failed_tool_operations: set[str] = field(default_factory=set)
+    pending_tool_operations: dict[str, tuple[str, str]] = field(default_factory=dict)
+    failed_tool_operations: dict[str, int] = field(default_factory=dict)
+    notified_tool_operations: set[str] = field(default_factory=set)
+    mutation_generation: int = 0
+    pending_correction: str | None = None
 
 
 def _check_limits(state: _RunState) -> None:
@@ -64,23 +70,43 @@ def _tool_payload(message: ToolMessage) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
+def _guard_repeated_failure(state: _RunState, name: str, signature: str) -> None:
+    generation = state.failed_tool_operations.get(signature)
+    if generation != state.mutation_generation:
+        state.failed_tool_operations[signature] = state.mutation_generation
+        state.notified_tool_operations.discard(signature)
+        return
+    if signature in state.notified_tool_operations:
+        raise RuntimeError("repeated_failed_tool_operation")
+    state.notified_tool_operations.add(signature)
+    state.pending_correction = (
+        f"Повторный вызов {name} с теми же аргументами снова завершился ошибкой. "
+        "Измени аргументы, используй другой инструмент или зафиксируй ограничение через feedback."
+    )
+
+
 def _handle_tool_result(
     message: ToolMessage,
     state: _RunState,
     show_tools: bool,
     compact_tools: bool,
 ) -> None:
-    signature = state.pending_tool_operations.pop(message.tool_call_id, None)
+    operation = state.pending_tool_operations.pop(message.tool_call_id, None)
     payload = _tool_payload(message)
     failed = (
         getattr(message, "status", None) == "error"
         or payload.get("ok") is False
         or payload.get("error") is not None
     )
-    if failed and signature is not None:
-        if signature in state.failed_tool_operations:
-            raise RuntimeError("repeated_failed_tool_operation")
-        state.failed_tool_operations.add(signature)
+    if operation is not None:
+        name, signature = operation
+        if failed:
+            _guard_repeated_failure(state, name, signature)
+        else:
+            state.failed_tool_operations.pop(signature, None)
+            state.notified_tool_operations.discard(signature)
+            if name in MUTATING_TOOLS:
+                state.mutation_generation += 1
     if show_tools and not compact_tools:
         print(f"Tool result: {message.content}", flush=True)
 
@@ -102,10 +128,10 @@ def _handle_message(
     if isinstance(message, AIMessage):
         for call in message.tool_calls:
             state.tool_calls += 1
-            state.pending_tool_operations[call["id"] or ""] = json.dumps({
+            state.pending_tool_operations[call["id"] or ""] = (call["name"], json.dumps({
                 "name": call["name"],
                 "args": call["args"],
-            }, sort_keys=True, default=str)
+            }, sort_keys=True, default=str))
             if show_tools:
                 details = "" if compact_tools else f" {call['args']}"
                 print(f"Tool: {call['name']}{details}", flush=True)
@@ -234,6 +260,11 @@ def run_step(
         )
         if final_state is None:
             raise RuntimeError("Агент не вернул финальное состояние")
+        if state.pending_correction is not None:
+            messages = list(final_state["messages"])
+            messages.append(HumanMessage(content=state.pending_correction))
+            state.pending_correction = None
+            continue
         try:
             response = ParserResponse.model_validate_json(unwrap_json_fence(_final_content(final_state) or ""))
         except ValidationError as error:
