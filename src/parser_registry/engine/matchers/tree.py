@@ -83,7 +83,10 @@ class PatternParser:
             self.position = match.end()
             node = Ref(match.group(1), match.group(2))
         else:
-            raise ValueError(f"invalid_tree_dsl:raw_lexical_fragment_at:{self.position}")
+            raise ValueError(
+                f"invalid_tree_dsl:raw_lexical_fragment_at:{self.position}; "
+                "статический текст запрещён: вынеси его в Literal и ссылайся как %{NAME}"
+            )
         return self.quantifier(node)
 
     def quantifier(self, node: Node) -> Node:

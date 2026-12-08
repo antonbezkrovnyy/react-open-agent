@@ -48,7 +48,13 @@ class Atom(RegistryModel):
 class Composite(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     pattern: str = Field(min_length=1)
-    syntax: TypingLiteral["regex", "tree"] = "regex"
+    syntax: TypingLiteral["regex", "tree"] = Field(
+        default="regex",
+        description=(
+            "regex: %{NAME} references inside a regex. tree: only %{NAME} references, "
+            "(?:...), |, ? and {m,n}; raw text is rejected and must become a Literal."
+        ),
+    )
     dependencies: dict[str, str] = Field(default_factory=dict)
     description: str = ""
     positive_examples: list[str] = Field(min_length=1)

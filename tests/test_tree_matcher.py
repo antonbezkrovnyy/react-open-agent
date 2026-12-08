@@ -196,7 +196,7 @@ def test_tree_rejects_raw_fragments_and_legacy_references():
         description="Exact action",
         negative_examples=["allow"],
     )
-    with pytest.raises(ValueError, match="invalid_tree_dsl"):
+    with pytest.raises(ValueError, match="invalid_tree_dsl:raw_lexical_fragment_at.*Literal"):
         build_snapshot(
             literals=[literal],
             composites=[Composite(
