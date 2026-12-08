@@ -23,8 +23,12 @@ def postgres_registry(monkeypatch):
     target = registry_storage.engine()
     registry_storage.Base.metadata.drop_all(target)
     normalization_storage.Base.metadata.drop_all(target)
+    with target.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
     registry_storage.Base.metadata.create_all(target)
     normalization_storage.Base.metadata.create_all(target)
     yield registry_storage
     registry_storage.Base.metadata.drop_all(target)
     normalization_storage.Base.metadata.drop_all(target)
+    with target.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")

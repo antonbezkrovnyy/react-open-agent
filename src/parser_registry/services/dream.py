@@ -1,8 +1,47 @@
 from collections import Counter, defaultdict
 import re
+from typing import Literal
+
+from pydantic import Field
 
 from parser_registry.domain.models import RegistrySnapshot
+from parser_registry.domain.primitives import RegistryModel
 from parser_registry.services.workbench_components import component_usage
+
+
+DreamTrigger = Literal["manual", "normalization", "automatic"]
+
+DREAM_NOTE = (
+    "Это объективные сигналы для review, не доказательство дефекта и не разрешение "
+    "на изменение Registry."
+)
+
+
+class DreamProposal(RegistryModel):
+    """Конкретное предложение извне, которое Dream учитывает вместе со своими находками.
+
+    Сейчас источником может быть ручной ввод или сигнал от нормализатора.
+    Dream ничего не применяет: предложение попадает в общий отчёт как кандидат.
+    """
+
+    source: Literal["manual", "normalization"] = "manual"
+    kind: str = Field(default="external_proposal", min_length=1)
+    title: str = Field(min_length=1)
+    entities: list[str] = Field(default_factory=list)
+    reason: str = Field(min_length=1)
+    action: str = Field(min_length=1)
+    references: dict = Field(default_factory=dict)
+    parser_ids: list[str] = Field(default_factory=list)
+    requirement_id: str = ""
+
+
+class DreamRequest(RegistryModel):
+    """Кто и зачем инициализировал Dream."""
+
+    trigger: DreamTrigger = "manual"
+    requested_by: str = ""
+    note: str = ""
+    proposals: list[DreamProposal] = Field(default_factory=list)
 
 
 def _component_signature(item, kind: str):
@@ -17,7 +56,7 @@ def _english_only(description: str) -> bool:
     return bool(re.search(r"[A-Za-z]", description)) and not bool(re.search(r"[А-Яа-я]", description))
 
 
-def consolidation_report(snapshot: RegistrySnapshot) -> dict:
+def _collect(snapshot: RegistrySnapshot) -> tuple[list[dict], list[str]]:
     candidates = []
 
     def add(kind: str, title: str, entities: list[str], reason: str, action: str, references: dict | None = None):
@@ -28,6 +67,7 @@ def consolidation_report(snapshot: RegistrySnapshot) -> dict:
             "reason": reason,
             "action": action,
             "references": references or {},
+            "origin": "consolidation",
         })
 
     usage = component_usage(snapshot)
@@ -119,23 +159,78 @@ def consolidation_report(snapshot: RegistrySnapshot) -> dict:
             f"{len(english_descriptions)} описаний содержат английский текст без русского пояснения.",
             "Предложить русские описания через draft; имена, grammar, captures и Evidence не менять. После публикации пересчитать semantic index.",
         )
+    return candidates, english_descriptions
 
-    candidates.sort(key=lambda item: (item["kind"], item["entities"], item["title"]))
-    candidates = [{"candidate_id": f"DREAM-{index:03d}", **item} for index, item in enumerate(candidates, 1)]
+
+def _numbered(candidates: list[dict]) -> list[dict]:
+    candidates = sorted(candidates, key=lambda item: (item["kind"], item["entities"], item["title"]))
+    return [{"candidate_id": f"DREAM-{index:03d}", **item} for index, item in enumerate(candidates, 1)]
+
+
+def _summary(candidates: list[dict], english_descriptions: list[str]) -> dict:
     counts = Counter(item["kind"] for item in candidates)
+    return {
+        "candidates": len(candidates),
+        "duplicate_components": counts["duplicate_components"],
+        "unused_components": counts["unused_component"],
+        "missing_descriptions": counts["missing_description"],
+        "field_type_conflicts": counts["field_type_conflict"],
+        "localization": counts["localization"],
+        "english_descriptions": len(english_descriptions),
+    }
+
+
+def consolidation_report(snapshot: RegistrySnapshot) -> dict:
+    candidates, english_descriptions = _collect(snapshot)
+    candidates = _numbered(candidates)
     return {
         "release": snapshot.version,
         "read_only": True,
         "can_apply": False,
-        "summary": {
-            "candidates": len(candidates),
-            "duplicate_components": counts["duplicate_components"],
-            "unused_components": counts["unused_component"],
-            "missing_descriptions": counts["missing_description"],
-            "field_type_conflicts": counts["field_type_conflict"],
-            "localization": counts["localization"],
-            "english_descriptions": len(english_descriptions),
-        },
+        "summary": _summary(candidates, english_descriptions),
         "candidates": candidates,
-        "note": "Это объективные сигналы для review, не доказательство дефекта и не разрешение на изменение Registry.",
+        "note": DREAM_NOTE,
+    }
+
+
+def _proposal_candidate(proposal: DreamProposal) -> dict:
+    return {
+        "kind": proposal.kind,
+        "title": proposal.title,
+        "entities": proposal.entities,
+        "reason": proposal.reason,
+        "action": proposal.action,
+        "references": proposal.references,
+        "parser_ids": proposal.parser_ids,
+        "requirement_id": proposal.requirement_id,
+        "origin": proposal.source,
+    }
+
+
+def run_dream(snapshot: RegistrySnapshot, request: DreamRequest | None = None) -> dict:
+    """Полный отчёт Dream: собственные находки плюс конкретные внешние предложения.
+
+    `request.trigger` фиксирует инициатора: ручной запуск, сигнал нормализатора
+    или автоматический прогон. Отчёт всегда read-only.
+    """
+    request = request or DreamRequest()
+    candidates, english_descriptions = _collect(snapshot)
+    candidates.extend(_proposal_candidate(proposal) for proposal in request.proposals)
+    candidates = _numbered(candidates)
+    summary = {
+        **_summary(candidates, english_descriptions),
+        "proposals": len(request.proposals),
+        "normalization_proposals": sum(proposal.source == "normalization" for proposal in request.proposals),
+    }
+    return {
+        "release": snapshot.version,
+        "trigger": request.trigger,
+        "requested_by": request.requested_by,
+        "request_note": request.note,
+        "read_only": True,
+        "can_apply": False,
+        "summary": summary,
+        "candidates": candidates,
+        "proposal_ids": [proposal.requirement_id for proposal in request.proposals if proposal.requirement_id],
+        "note": DREAM_NOTE,
     }

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import time
 
+from parser_registry.config import Settings
 from parser_registry.services import feedback, runtime
 from parser_registry.agent.cli import make_agent
 from parser_registry.agent.metrics import make_model_metrics
@@ -189,6 +190,20 @@ def main() -> None:
         "duration_seconds": round(time.monotonic() - started, 3),
         "completed_at": datetime.now(timezone.utc).isoformat(),
     }
+    if Settings.config_value("PARSER_DREAM_AUTO") in {"1", "true", "yes", "on"}:
+        from parser_registry.services.dream import DreamRequest
+        dream = runtime.run_dream(DreamRequest(
+            trigger="automatic",
+            requested_by="corpus",
+            note=f"run:{args.run_name}",
+        ))
+        dream_path = Path("research") / f"{args.run_name}.dream.json"
+        dream_path.write_text(json.dumps(dream, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        summary["dream"] = {
+            "path": str(dream_path),
+            "trigger": dream["trigger"],
+            "candidates": dream["summary"]["candidates"],
+        }
     mode = "initial" if researched else "replay"
     summary_path = Path("research") / f"{args.run_name}.{mode}.summary.json"
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

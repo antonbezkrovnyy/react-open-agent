@@ -1,4 +1,4 @@
-from parser_registry.services.dream import consolidation_report
+from parser_registry.services.dream import DreamProposal, DreamRequest, consolidation_report, run_dream
 from parser_registry.domain import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot
 
 
@@ -57,3 +57,52 @@ def test_dream_report_accepts_clean_snapshot():
     report = consolidation_report(snapshot)
     assert report["candidates"] == []
     assert report["summary"]["candidates"] == 0
+
+
+def clean_snapshot() -> RegistrySnapshot:
+    return RegistrySnapshot(
+        version=2,
+        family_descriptions={"custom": "Пользовательские события"},
+        literals=[Literal(name="SP", values=[" "], negative_examples=["_"], description="Пробел")],
+        composites=[Composite(name="ROOT", pattern="%{SP}", dependencies={"SP": "hash"}, positive_examples=[" "], negative_examples=["x"], description="Корень")],
+        parsers=[parser("custom.one", "string")],
+    )
+
+
+def test_run_dream_merges_normalization_proposal():
+    proposal = DreamProposal(
+        source="normalization",
+        kind="extraction_requirement",
+        title="Нормализатору нужно новое поле",
+        entities=["custom.one", "src_port"],
+        reason="Нормализатор не может получить src_port из captures.",
+        action="Расширить record_schema парсера custom.one.",
+        parser_ids=["custom.one"],
+        requirement_id="req-42",
+        references={"custom.one": {"parsers": ["custom.one"], "composites": []}},
+    )
+    report = run_dream(
+        clean_snapshot(),
+        DreamRequest(trigger="normalization", requested_by="normalizer", note="from normalization dream", proposals=[proposal]),
+    )
+    assert report["trigger"] == "normalization"
+    assert report["requested_by"] == "normalizer"
+    assert report["request_note"] == "from normalization dream"
+    assert report["read_only"] is True
+    assert report["can_apply"] is False
+    assert report["summary"]["proposals"] == 1
+    assert report["summary"]["normalization_proposals"] == 1
+    assert report["proposal_ids"] == ["req-42"]
+    external = [item for item in report["candidates"] if item["origin"] == "normalization"]
+    assert [item["candidate_id"] for item in external] == ["DREAM-001"]
+    assert external[0]["kind"] == "extraction_requirement"
+    assert external[0]["parser_ids"] == ["custom.one"]
+
+
+def test_run_dream_defaults_to_manual_trigger():
+    report = run_dream(clean_snapshot())
+    assert report["trigger"] == "manual"
+    assert report["requested_by"] == ""
+    assert report["summary"]["proposals"] == 0
+    assert report["summary"]["normalization_proposals"] == 0
+    assert report["proposal_ids"] == []

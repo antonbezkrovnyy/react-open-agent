@@ -146,3 +146,9 @@ def research_count() -> int:
 def semantic_count() -> int:
     with Session(engine()) as session:
         return len(session.scalars(select(SemanticEmbeddingRecord)).all())
+
+
+def run_dream(request=None) -> dict:
+    from parser_registry.services.dream import run_dream as _run_dream
+
+    return _run_dream(load_active(), request)
