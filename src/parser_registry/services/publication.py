@@ -58,6 +58,10 @@ def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: Semant
     with factory.session_scope() as session:
         draft = session.get(DraftRecord, draft_id, with_for_update=True)
         metadata = session.get(MetadataRecord, "active_release", with_for_update=True)
+        if draft is None:
+            return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
+        if metadata is None:
+            raise RuntimeError("active_release metadata is missing")
         current_version = int(metadata.value)
         if draft.base_release != current_version:
             report = {

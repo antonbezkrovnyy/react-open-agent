@@ -73,9 +73,9 @@ def inspect(raw: str, component_name: str | None = None) -> dict:
     if result["status"] != "covered":
         response["semantic_search"] = semantic_search(snapshot, raw, limit=6, kinds={"parser"})
     if result["status"] == "ambiguous":
-        response["matches"] = [item["parser_id"] for item in result["matches"]]
-    if result["status"] == "unknown" and result.get("diagnosis"):
-        diagnosis = result["diagnosis"]
+        response["matches"] = [item["parser_id"] for item in result.get("matches", [])]
+    diagnosis = result.get("diagnosis")
+    if result["status"] == "unknown" and diagnosis:
         response["diagnosis"] = {
             "parser_id": diagnosis["parser_id"],
             "failed_stage": diagnosis["failed_stage"],
@@ -116,7 +116,7 @@ def execute(
     parser = next((item for item in snapshot.parsers if item.parser_id == parser_id), None)
     if parser is None:
         return {"ok": False, "error": "parser_not_found", "parser_id": parser_id}
-    return execute_parser(snapshot, parser, raw)
+    return {**execute_parser(snapshot, parser, raw)}
 
 
 @tool
@@ -187,6 +187,7 @@ def feedback(
     details: dict | None = None,
 ) -> dict:
     """Сообщает об ограничении, показывает открытые записи или закрывает устранённую проблему."""
+    runtime.ensure_schema()
     if action == "report":
         if not category or not summary:
             return {"ok": False, "error": "category_and_summary_required"}
@@ -209,9 +210,9 @@ def feedback(
 REGISTRY_TOOLS = [inspect, web_search, execute, save_draft, validate_draft, publish_draft, feedback]
 
 for registry_tool in REGISTRY_TOOLS:
-    original = registry_tool.func
+    original = getattr(registry_tool, "func")
 
     def typed_result(*args, _original=original, **kwargs):
         return ToolResult.model_validate(_original(*args, **kwargs)).model_dump(mode="json")
 
-    registry_tool.func = typed_result
+    setattr(registry_tool, "func", typed_result)

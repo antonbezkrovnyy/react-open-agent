@@ -66,7 +66,7 @@ class TrajectoryRecorder:
             payload["tool_calls"] = message.tool_calls
             payload["usage_metadata"] = message.usage_metadata
             for call in message.tool_calls:
-                self.record_tool_call(call)
+                self.record_tool_call(dict(call))
         if isinstance(message, ToolMessage):
             payload.update({
                 "name": message.name,

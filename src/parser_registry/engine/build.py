@@ -75,35 +75,33 @@ def merge_parser_evidence(previous: ParserDefinition, current: ParserDefinition)
         "record_schema": list(schema.values()),
     })
 
-def build_snapshot(
-    base: RegistrySnapshot | None = None,
-    atoms: list[Atom] | None = None,
-    composites: list[Composite] | None = None,
-    parsers: list[ParserDefinition] | None = None,
-    family_descriptions: dict[str, str] | None = None,
-    enrich: bool = True,
-    literals: list[Literal] | None = None,
-) -> RegistrySnapshot:
-    base = base or RegistrySnapshot()
+def _component_maps(
+    base: RegistrySnapshot,
+    literals: list[Literal] | None,
+    atoms: list[Atom] | None,
+    composites: list[Composite] | None,
+    enrich: bool,
+) -> tuple[dict[str, Literal], dict[str, Atom], dict[str, Composite]]:
     literal_map = {item.name: item for item in base.literals}
     literal_map.update({item.name: item.identified() for item in literals or []})
     atom_map = {item.name: item for item in base.atoms}
     atom_map.update({item.name: item.identified() for item in atoms or []})
     composite_map = {item.name: item for item in base.composites}
     composite_map.update({item.name: item for item in composites or []})
-    if enrich:
-        literal_map = {
-            name: item.model_copy(update={"description": item.description or f"Literal {name}"})
-            for name, item in literal_map.items()
-        }
-        atom_map = {
-            name: item.model_copy(update={"description": item.description or f"Atom {name}"})
-            for name, item in atom_map.items()
-        }
-        composite_map = {
-            name: item.model_copy(update={"description": item.description or f"Composite {name}"})
-            for name, item in composite_map.items()
-        }
+    if not enrich:
+        return literal_map, atom_map, composite_map
+    return (
+        {name: item.model_copy(update={"description": item.description or f"Literal {name}"}) for name, item in literal_map.items()},
+        {name: item.model_copy(update={"description": item.description or f"Atom {name}"}) for name, item in atom_map.items()},
+        {name: item.model_copy(update={"description": item.description or f"Composite {name}"}) for name, item in composite_map.items()},
+    )
+
+
+def _parser_map(
+    base: RegistrySnapshot,
+    parsers: list[ParserDefinition] | None,
+    enrich: bool,
+) -> dict[str, ParserDefinition]:
     parser_map = {
         item.parser_id: normalize_parser_metadata(item) if enrich else item
         for item in base.parsers
@@ -112,10 +110,14 @@ def build_snapshot(
         if item.parser_id in parser_map:
             item = merge_parser_evidence(parser_map[item.parser_id], item)
         parser_map[item.parser_id] = normalize_parser_metadata(item) if enrich else item
-    names = set(literal_map) | set(atom_map) | set(composite_map)
-    if len(names) != len(literal_map) + len(atom_map) + len(composite_map):
-        raise ValueError("component_names_must_be_unique")
+    return parser_map
 
+
+def _resolve_dependencies(
+    literal_map: dict[str, Literal],
+    atom_map: dict[str, Atom],
+    composite_map: dict[str, Composite],
+) -> dict[str, str]:
     resolved = {}
     visiting = set()
 
@@ -142,8 +144,39 @@ def build_snapshot(
         resolved[name] = identifier
         return identifier
 
-    for name in names:
+    for name in set(literal_map) | set(atom_map) | set(composite_map):
         resolve(name)
+    return resolved
+
+
+def _check_tree_references(snapshot: RegistrySnapshot) -> None:
+    components = component_map(snapshot)
+    for composite in snapshot.composites:
+        if composite.syntax != "tree":
+            continue
+        parse_pattern(composite.pattern)
+        for match in PATTERN_REFERENCE.finditer(composite.pattern):
+            target = components[match.group(1)]
+            if hasattr(target, "syntax") and target.syntax != "tree":
+                raise ValueError(f"tree_reference_requires_tree_composite:{target.name}")
+
+
+def build_snapshot(
+    base: RegistrySnapshot | None = None,
+    atoms: list[Atom] | None = None,
+    composites: list[Composite] | None = None,
+    parsers: list[ParserDefinition] | None = None,
+    family_descriptions: dict[str, str] | None = None,
+    enrich: bool = True,
+    literals: list[Literal] | None = None,
+) -> RegistrySnapshot:
+    base = base or RegistrySnapshot()
+    literal_map, atom_map, composite_map = _component_maps(base, literals, atoms, composites, enrich)
+    parser_map = _parser_map(base, parsers, enrich)
+    names = set(literal_map) | set(atom_map) | set(composite_map)
+    if len(names) != len(literal_map) + len(atom_map) + len(composite_map):
+        raise ValueError("component_names_must_be_unique")
+    resolved = _resolve_dependencies(literal_map, atom_map, composite_map)
     families = dict(base.family_descriptions)
     families.update(family_descriptions or {})
     for parser in parser_map.values():
@@ -156,15 +189,7 @@ def build_snapshot(
         composites=sorted(resolved_composites(composite_map, resolved), key=lambda item: item.name),
         parsers=sorted(parser_map.values(), key=lambda item: item.parser_id),
     )
-    components = component_map(snapshot)
-    for composite in snapshot.composites:
-        if composite.syntax != "tree":
-            continue
-        parse_pattern(composite.pattern)
-        for match in PATTERN_REFERENCE.finditer(composite.pattern):
-            target = components[match.group(1)]
-            if hasattr(target, "syntax") and target.syntax != "tree":
-                raise ValueError(f"tree_reference_requires_tree_composite:{target.name}")
+    _check_tree_references(snapshot)
     if not enrich:
         return snapshot
     return enrich_record_schemas(ensure_near_miss_evidence(snapshot))

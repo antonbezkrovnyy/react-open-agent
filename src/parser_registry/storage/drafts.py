@@ -12,6 +12,8 @@ def save_draft(session: Session, snapshot: RegistrySnapshot, base_release: int |
         raise ValueError("draft version must be zero")
     if base_release is None:
         metadata = session.get(MetadataRecord, "active_release")
+        if metadata is None:
+            raise RuntimeError("active_release metadata is missing")
         base_release = int(metadata.value)
     identifier = canonical_hash({
         "base_release": base_release,
@@ -54,6 +56,8 @@ def get_draft(session: Session, draft_id: str) -> dict | None:
 
 def update_draft(session: Session, draft_id: str, status: str, report: dict) -> None:
     record = session.get(DraftRecord, draft_id)
+    if record is None:
+        raise ValueError(f"draft_not_found:{draft_id}")
     record.status = status
     record.report = report
     record.updated_at = utc_datetime()

@@ -60,7 +60,7 @@ def check_response(response: ParserResponse, raw: str) -> dict | None:
             {"error": result["error"], "failed_stage": result["failed_stage"], "failed_layer": result.get("failed_layer")},
         )
     selected = dispatch(snapshot, raw)
-    if selected["status"] != "covered" or selected["parser_id"] != parser.parser_id:
+    if selected["status"] != "covered" or selected.get("parser_id") != parser.parser_id:
         return problem(
             "ambiguous_parser_selection",
             "RAW не выбирает этот parser однозначно.",

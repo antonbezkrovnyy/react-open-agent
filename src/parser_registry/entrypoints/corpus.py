@@ -67,6 +67,12 @@ def main() -> None:
     failures = []
     observation_metrics = []
 
+    open_feedback = runtime.list_feedback("open")
+
+    def refresh_feedback() -> None:
+        nonlocal open_feedback
+        open_feedback = runtime.list_feedback("open")
+
     def fail(index: int, raw: str, category: str, error: str) -> None:
         saved = feedback.runner_problem(
             agent="parser",
@@ -75,15 +81,20 @@ def main() -> None:
             evidence=[raw],
         )
         failures.append({"line": index, "raw": raw, "category": category, "error": error, "feedback_id": saved["id"]})
+        refresh_feedback()
         append_progress(progress_path, {
             "line": index, "status": "failed", "raw": raw,
             "failure": failures[-1],
         })
 
     def recover(raw: str) -> None:
-        for item in runtime.list_feedback("open"):
-            if raw in item["evidence"]:
-                runtime.resolve_feedback(item["id"], "RAW покрывается active Registry Release.")
+        nonlocal open_feedback
+        matched = [item for item in open_feedback if raw in item["evidence"]]
+        for item in matched:
+            runtime.resolve_feedback(item["id"], "RAW покрывается active Registry Release.")
+        if matched:
+            resolved_ids = {item["id"] for item in matched}
+            open_feedback = [item for item in open_feedback if item["id"] not in resolved_ids]
         for failure in failures:
             if failure["raw"] == raw:
                 failure["recovered"] = True

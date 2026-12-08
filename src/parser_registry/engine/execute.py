@@ -10,6 +10,61 @@ from .matchers.codecs import probe_json, try_parse
 from .matchers.components import execute_component
 
 
+def _run_layer(snapshot: RegistrySnapshot, layer, current: str) -> dict:
+    if layer.mode == "probe":
+        if layer.kind == "pattern":
+            result = execute_component(snapshot, cast(str, layer.composite), current, mode="probe")
+        else:
+            result = probe_json(current)
+    elif layer.kind == "pattern":
+        result = execute_component(snapshot, cast(str, layer.composite), current)
+    else:
+        codec = try_parse(cast(str, layer.codec), current, layer.params)
+        result = {
+            "ok": codec["ok"],
+            "captures": codec["fields"],
+            "matched": current if codec["ok"] else "",
+            "residual": codec["residual"],
+            "error": codec["error"],
+        }
+    if layer.mode == "probe" and result["ok"]:
+        result["fields"] = {
+            **result.get("fields", result["captures"]),
+            "$body": result["matched"],
+            "$remainder": result["residual"],
+            "$span": result.get("span", [0, len(result["matched"])]),
+        }
+    return result
+
+
+def _applicability_error(parser: ParserDefinition, captures: dict) -> str | None:
+    for condition in parser.applicability:
+        value = captures.get(condition.field)
+        present = value is not None and value != ""
+        if condition.present is not None and present != condition.present:
+            return f"not_applicable:{condition.field}:present={present}"
+        if condition.equals is not None and value != condition.equals:
+            return f"not_applicable:{condition.field}:actual={value}"
+        if condition.one_of is not None and value not in condition.one_of:
+            return f"not_applicable:{condition.field}:actual={value}"
+    return None
+
+
+def _record_schema_error(parser: ParserDefinition, captures: dict) -> str | None:
+    for field in parser.record_schema:
+        if field.category == "static" and captures.get(field.name) != field.value:
+            return f"static_field_mismatch:{field.name}:expected={field.value}:actual={captures.get(field.name)}"
+        if field.name in captures and captures[field.name] is not None:
+            type_error = field_type_error(field, captures[field.name])
+            if type_error:
+                return type_error
+        if field.allowed_when and not conditions_match(captures, field.allowed_when) and field.name in captures:
+            return f"forbidden_field:{field.name}"
+        if field.required_when and conditions_match(captures, field.required_when) and missing_capture(captures, field.name):
+            return f"missing_conditional_field:{field.name}"
+    return None
+
+
 def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: str) -> ExecutionResult:
     max_raw_chars = Settings.positive_int("PARSER_MAX_RAW_CHARS", 100000)
     if len(raw) > max_raw_chars:
@@ -35,29 +90,7 @@ def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: st
         if source_error:
             return failure(parser.parser_id, captures, current or raw, source_error, index, trace, layer.id)
         current = cast(str, current)
-        if layer.mode == "probe":
-            if layer.kind == "pattern":
-                result = execute_component(snapshot, cast(str, layer.composite), current, mode="probe")
-            else:
-                result = probe_json(current)
-        elif layer.kind == "pattern":
-            result = execute_component(snapshot, cast(str, layer.composite), current)
-        else:
-            codec = try_parse(layer.codec, current, layer.params)
-            result = {
-                "ok": codec["ok"],
-                "captures": codec["fields"],
-                "matched": current if codec["ok"] else "",
-                "residual": codec["residual"],
-                "error": codec["error"],
-            }
-        if layer.mode == "probe" and result["ok"]:
-            result["fields"] = {
-                **result.get("fields", result["captures"]),
-                "$body": result["matched"],
-                "$remainder": result["residual"],
-                "$span": result.get("span", [0, len(result["matched"])]),
-            }
+        result = _run_layer(snapshot, layer, current)
         trace.append({
             "stage": index,
             "layer": layer.id,
@@ -89,57 +122,13 @@ def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: st
         )
     last_index = len(layers) - 1
     last_layer = layers[-1].id if layers else None
-    if not captures:
-        return failure(parser.parser_id, captures, current, "empty_captures", last_index, trace, last_layer)
-    for condition in parser.applicability:
-        value = captures.get(condition.field)
-        present = value is not None and value != ""
-        if condition.present is not None and present != condition.present:
-            return failure(
-                parser.parser_id, captures, current,
-                f"not_applicable:{condition.field}:present={present}",
-                last_index, trace, last_layer,
-            )
-        if condition.equals is not None and value != condition.equals:
-            return failure(
-                parser.parser_id, captures, current,
-                f"not_applicable:{condition.field}:actual={value}",
-                last_index, trace, last_layer,
-            )
-        if condition.one_of is not None and value not in condition.one_of:
-            return failure(
-                parser.parser_id, captures, current,
-                f"not_applicable:{condition.field}:actual={value}",
-                last_index, trace, last_layer,
-            )
-    for field in parser.record_schema:
-        if field.category == "static" and captures.get(field.name) != field.value:
-            return failure(
-                parser.parser_id,
-                captures,
-                current,
-                f"static_field_mismatch:{field.name}:expected={field.value}:actual={captures.get(field.name)}",
-                last_index,
-                trace,
-                last_layer,
-            )
-        if field.name in captures and captures[field.name] is not None:
-            type_error = field_type_error(field, captures[field.name])
-            if type_error:
-                return failure(
-                    parser.parser_id, captures, current, type_error,
-                    last_index, trace, last_layer,
-                )
-        if field.allowed_when and not conditions_match(captures, field.allowed_when) and field.name in captures:
-            return failure(
-                parser.parser_id, captures, current, f"forbidden_field:{field.name}",
-                last_index, trace, last_layer,
-            )
-        if field.required_when and conditions_match(captures, field.required_when) and missing_capture(captures, field.name):
-            return failure(
-                parser.parser_id, captures, current, f"missing_conditional_field:{field.name}",
-                last_index, trace, last_layer,
-            )
+    contract_error = (
+        (None if captures else "empty_captures")
+        or _applicability_error(parser, captures)
+        or _record_schema_error(parser, captures)
+    )
+    if contract_error:
+        return failure(parser.parser_id, captures, current, contract_error, last_index, trace, last_layer)
     missing = [name for name in parser.required_fields if missing_capture(captures, name)]
     if missing:
         return failure(

@@ -7,7 +7,7 @@ from typing import Protocol
 from openai import OpenAI
 
 from parser_registry.config import Settings
-from parser_registry.domain.models import RegistrySnapshot
+from parser_registry.domain.models import RegistrySnapshot, SourceRef
 from parser_registry.domain.primitives import canonical_hash
 from parser_registry.storage import semantic_index as registry_storage
 
@@ -91,7 +91,7 @@ def documents(snapshot: RegistrySnapshot, research_records=None) -> list[dict]:
                 ]),
             })
         for layer in parser.layers:
-            source = layer.source.model_dump(mode="json") if hasattr(layer.source, "model_dump") else layer.source
+            source = layer.source.model_dump(mode="json") if isinstance(layer.source, SourceRef) else layer.source
             result.append({
                 "kind": "layer",
                 "id": f"{parser.parser_id}:{layer.id}",
@@ -103,20 +103,28 @@ def documents(snapshot: RegistrySnapshot, research_records=None) -> list[dict]:
                     f"Composite: {layer.composite or ''}; Codec: {layer.codec or ''}",
                 ]),
             })
-        for polarity, cases in (("positive", parser.evidence), ("negative", parser.negative_evidence)):
-            for case in cases:
-                raw = case.raw if polarity == "positive" else case
-                expected = case.expected if polarity == "positive" else {}
-                result.append({
-                    "kind": "evidence",
-                    "id": f"{parser.parser_id}:evidence:{polarity}:{canonical_hash(raw)}",
-                    "text": "\n".join([
-                        f"Evidence: {polarity}",
-                        f"Parser: {parser.parser_id}; Family: {parser.family}",
-                        f"RAW: {raw}",
-                        f"Expected: {expected}",
-                    ]),
-                })
+        for case in parser.evidence:
+            result.append({
+                "kind": "evidence",
+                "id": f"{parser.parser_id}:evidence:positive:{canonical_hash(case.raw)}",
+                "text": "\n".join([
+                    "Evidence: positive",
+                    f"Parser: {parser.parser_id}; Family: {parser.family}",
+                    f"RAW: {case.raw}",
+                    f"Expected: {case.expected}",
+                ]),
+            })
+        for raw in parser.negative_evidence:
+            result.append({
+                "kind": "evidence",
+                "id": f"{parser.parser_id}:evidence:negative:{canonical_hash(raw)}",
+                "text": "\n".join([
+                    "Evidence: negative",
+                    f"Parser: {parser.parser_id}; Family: {parser.family}",
+                    f"RAW: {raw}",
+                    "Expected: {}",
+                ]),
+            })
     for literal in snapshot.literals:
         result.append({
             "kind": "literal",
@@ -238,7 +246,7 @@ def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], ti
                 for document in items:
                     key = (document["kind"], document["id"])
                     vector = vectors.get(key)
-                    if vector is not None:
+                    if query_vector is not None and vector is not None:
                         scores[key] = round(sum(left * right for left, right in zip(query_vector, vector)), 6)
             matches = sorted(
                 ({"kind": document["kind"], "id": document["id"], "score": scores[(document["kind"], document["id"])]} for document in items),

@@ -46,8 +46,11 @@ def search_components(snapshot: RegistrySnapshot, query: str, mode: str = "hybri
             score = max(exact, semantic_score if semantic_score is not None else float("-inf"))
             if mode == "hybrid" and exact <= 0 and semantic_score is None:
                 continue
+            component_data = component_items(snapshot, component.name, kind)
+            if component_data is None:
+                continue
             items.append({
-                **component_items(snapshot, component.name, kind),
+                **component_data,
                 "score": round(score, 6),
                 "exact_score": round(exact, 6),
                 "semantic_score": semantic_score,
@@ -104,12 +107,12 @@ def analyze(snapshot: RegistrySnapshot, raw: str, codec: str | None = None, path
     input_value = raw
     if codec:
         decoded, input_error = decoded_input(raw, codec, {}, path)
-        if input_error is not None:
+        if input_error is not None or decoded is None:
             return {
                 "status": "unknown",
                 "parser_id": None,
                 "input": raw,
-                "input_error": input_error["error"],
+                "input_error": (input_error or {"error": "decoded_input_is_empty"})["error"],
                 "families": [],
                 "parsers": [],
                 "components": [],
@@ -145,7 +148,7 @@ def analyze(snapshot: RegistrySnapshot, raw: str, codec: str | None = None, path
     related = [item for item in probed_items if item["related_parser_ids"]]
     other = [item for item in probed_items if not item["related_parser_ids"]]
     if dispatch_result["status"] == "covered":
-        recommendation = f"Уже подходит {dispatch_result['parser_id']}: новую ветку создавать не нужно."
+        recommendation = f"Уже подходит {dispatch_result.get('parser_id')}: новую ветку создавать не нужно."
     elif probes["items"]:
         recommendation = "Сначала переиспользуйте найденные композиты, затем проверьте, нужна ли новая parser-ветка."
     else:

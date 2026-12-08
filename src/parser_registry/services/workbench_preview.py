@@ -1,11 +1,18 @@
+from typing import TypeVar
+
+from pydantic import BaseModel
+
 from parser_registry.engine import pipeline
 
-from parser_registry.domain.models import Atom, Composite, ParserDefinition, RegistrySnapshot
+from parser_registry.domain.models import Atom, Composite, ParserDefinition, RegistrySnapshot, SourceRef
 from parser_registry.domain.models import Literal as LiteralComponent
 from parser_registry.engine import build_snapshot, dispatch, execute_component, execute_parser, pointer_value
 
 
-def preview_model(model, item: dict, raw: str):
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+def preview_model(model: type[ModelT], item: dict, raw: str) -> ModelT:
     data = {key: value for key, value in dict(item).items() if key in model.model_fields}
     if model in {LiteralComponent, Atom, Composite}:
         if model is LiteralComponent:
@@ -23,8 +30,9 @@ def preview_model(model, item: dict, raw: str):
         if not data.get("required_fields"):
             layers = [layer if isinstance(layer, dict) else layer.model_dump(mode="json") for layer in data.get("layers", [])]
             codec_layer = next((layer for layer in layers if layer.get("source") == "$raw" and layer.get("kind") == "codec"), None)
-            if codec_layer is not None:
-                decoded = pipeline.try_parse(codec_layer.get("codec"), raw, codec_layer.get("params", {}))
+            codec = codec_layer.get("codec") if codec_layer is not None else None
+            if codec_layer is not None and codec is not None:
+                decoded = pipeline.try_parse(str(codec), raw, codec_layer.get("params", {}))
                 data["required_fields"] = list(decoded["fields"]) if decoded["ok"] else ["preview"]
                 if decoded["ok"] and not data.get("record_schema"):
                     def field_type(value):
@@ -62,9 +70,11 @@ def component_input(snapshot: RegistrySnapshot, raw: str) -> tuple[str | None, d
         if codec_layer is None:
             continue
         pattern_layer = next((layer for layer in parser.layers if layer.kind == "pattern" and getattr(layer.source, "layer", None) == codec_layer.id), None)
-        if pattern_layer is None:
+        codec = codec_layer.codec
+        if pattern_layer is None or codec is None:
             continue
-        return decoded_input(raw, codec_layer.codec, codec_layer.params, pattern_layer.source.path, pattern_layer.id)
+        source_path = pattern_layer.source.path if isinstance(pattern_layer.source, SourceRef) else ""
+        return decoded_input(raw, codec, codec_layer.params, source_path, pattern_layer.id)
     return raw, None
 
 def candidate_snapshot(snapshot: RegistrySnapshot, definitions_input: dict, raw: str) -> RegistrySnapshot:
@@ -83,7 +93,9 @@ def preview(snapshot: RegistrySnapshot, definitions_input: dict, raw: str, parse
     if component_name is not None:
         component_raw, input_error = component_input(candidate, raw)
         preview_input = component_raw if component_raw is not None else raw
-        result = input_error if input_error is not None else execute_component(candidate, component_name, component_raw, mode="prefix")
+        result = input_error if input_error is not None else execute_component(
+            candidate, component_name, component_raw if component_raw is not None else raw, mode="prefix",
+        )
     elif parser_id is not None:
         parser = next((item for item in candidate.parsers if item.parser_id == parser_id), None)
         result = {"ok": False, "error": "parser_not_found", "parser_id": parser_id} if parser is None else execute_parser(candidate, parser, raw)

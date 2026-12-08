@@ -57,6 +57,8 @@ def next_components(snapshot: RegistrySnapshot, definitions_input: dict, raw: st
         if not result.get("ok") or not matched:
             continue
         item = component_items(candidate, name, kinds[name])
+        if item is None:
+            continue
         matches.append({
             **item,
             "matched": matched,
