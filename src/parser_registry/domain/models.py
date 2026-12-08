@@ -68,7 +68,10 @@ class Composite(RegistryModel):
 
 class FieldSpec(RegistryModel):
     name: str = Field(min_length=1)
-    source: str = Field(min_length=1)
+    source: str = Field(
+        min_length=1,
+        description="Capture reference: '$raw', '$raw.<capture>' or '$.<capture>'.",
+    )
     required: bool = True
     category: TypingLiteral["static", "dynamic"] = "dynamic"
     type: TypingLiteral["string", "integer", "ip", "hex", "timestamp", "boolean", "json"] = "string"

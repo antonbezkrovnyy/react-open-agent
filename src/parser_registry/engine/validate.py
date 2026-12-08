@@ -65,7 +65,13 @@ def field_contract_issues(snapshot: RegistrySnapshot, parser: ParserDefinition) 
         if not field.description.strip():
             issues.append({"kind": "missing_field_description", "parser_id": parser.parser_id, "field": field.name})
         if not field.source.startswith("$"):
-            issues.append({"kind": "invalid_field_source", "parser_id": parser.parser_id, "field": field.name})
+            issues.append({
+                "kind": "invalid_field_source",
+                "parser_id": parser.parser_id,
+                "field": field.name,
+                "source": field.source,
+                "expected": ["$raw", "$raw.<capture>", "$.<capture>"],
+            })
         if field.category == "static" and field.value is None:
             issues.append({"kind": "missing_static_value", "parser_id": parser.parser_id, "field": field.name})
         if field.category == "dynamic" and field.value is not None:

@@ -1,6 +1,31 @@
 from examples.cisco_registry import build_cisco_snapshot
 from parser_registry.engine import atom_pattern_issues, build_snapshot, execute_component, execute_parser, valid_timestamp, validate_snapshot
-from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, SourceRef
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
+
+
+def test_invalid_field_source_reports_accepted_grammar():
+    from parser_registry.engine.validate import field_contract_issues
+
+    parser = ParserDefinition(
+        parser_id="custom.event",
+        family="custom",
+        layers=[Layer(id="root", composite="ROOT")],
+        required_fields=["action"],
+        record_schema=[FieldSpec(name="action", source="raw.action", description="Action")],
+        evidence=[EvidenceCase(raw="x", expected={"action": "x"})],
+        negative_evidence=["y"],
+        description="Custom event",
+    )
+    snapshot = RegistrySnapshot(
+        version=1,
+        family_descriptions={"custom": "Custom events"},
+        literals=[Literal(name="ACTION", values=["x"], negative_examples=["y"], description="Action")],
+        composites=[Composite(name="ROOT", pattern="%{ACTION:action}", dependencies={"ACTION": "hash"}, positive_examples=["x"], negative_examples=["y"], description="Root")],
+        parsers=[parser],
+    )
+    issue = next(item for item in field_contract_issues(snapshot, parser) if item["kind"] == "invalid_field_source")
+    assert issue["source"] == "raw.action"
+    assert issue["expected"] == ["$raw", "$raw.<capture>", "$.<capture>"]
 
 
 def test_component_taxonomy_rejects_static_and_composite_atoms():
