@@ -1,286 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Play, Plus, RotateCcw, Save, Send, ShieldCheck, Trash2, WandSparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Play, Plus, RotateCcw, Save, Send, ShieldCheck, Trash2, WandSparkles, X } from "lucide-react";
 import { get } from "../api";
 import ComponentLibrary from "./ComponentLibrary";
 import AdvisorChat from "./AdvisorChat";
 import type { Applicability, ComponentItem, ComponentWork, DiffResult, FieldSpec, Layer, NextComponentsResult, ParserItem, PreviewResult, PublishResult, ValidationResult } from "../types";
 import { Badge, CodeBlock, Empty, Loading, PageHeader, Panel } from "../ui";
-
-type EvidenceEditor = { raw: string; expected: Record<string, unknown> };
-type ParserDetail = ParserItem & { components: ComponentItem[] };
-type StoredComponent = {
-  name: string;
-  description: string;
-  negative_examples: string[];
-  values?: string[] | null;
-  pattern?: string | null;
-  syntax?: string | null;
-  dependencies?: Record<string, string>;
-  positive_examples?: string[];
-};
-type DraftDetail = {
-  draft_id: string;
-  snapshot: {
-    parsers: ParserItem[];
-    family_descriptions: Record<string, string>;
-    literals: StoredComponent[];
-    atoms: StoredComponent[];
-    composites: StoredComponent[];
-  };
-};
-type WorkRecovery = {
-  version: 1;
-  id: string;
-  family: string;
-  description: string;
-  familyDescription: string;
-  components: ComponentItem[];
-  existingNames: string[];
-  layers: Layer[];
-  applicability: Applicability[];
-  fields: FieldSpec[];
-  evidence: EvidenceEditor[];
-  negative: string[];
-  rootComposite: string;
-  rootDraftPattern: string;
-  detailsUnlocked: boolean;
-  selectedName: string | null;
-  testRaw: string;
-  inputCodec: string;
-  inputPath: string;
-  formatTouched: boolean;
-  pathTouched: boolean;
-  draftId: string | null;
-  savedWorkKey: string;
-};
-
-const newWorkRecoveryKey = "parser-constructor:new:v1";
-
-function readWorkRecovery(key: string): WorkRecovery | null {
-  try {
-    const value: unknown = JSON.parse(window.sessionStorage.getItem(key) ?? "null");
-    if (!value || typeof value !== "object" || !("version" in value) || value.version !== 1) return null;
-    const recovery = value as WorkRecovery;
-    if (!Array.isArray(recovery.components) || !Array.isArray(recovery.layers) || !Array.isArray(recovery.fields) || !Array.isArray(recovery.evidence)) return null;
-    return recovery;
-  } catch {
-    return null;
-  }
-}
-
-const kindLabels = { literal: "Литерал", atom: "Атом", composite: "Композит" };
-const statusLabels = { added: "Добавлено", removed: "Удалено", changed: "Изменено" };
-const referencePattern = /%\{([A-Z][A-Z0-9_]*)(?::([a-z][a-z0-9_]*))?\}/g;
-
-function splitLines(value: string) {
-  return value.replaceAll("\r", "").split("\n").filter((item) => item.length > 0);
-}
-
-function newComponentName(value: string) {
-  let name = value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_").replace(/^_+/, "");
-  if (!name) name = "CUSTOM_COMPONENT";
-  if (!/^[A-Z]/.test(name)) name = `CUSTOM_${name}`;
-  return name;
-}
-
-function emptyComponent(kind: ComponentItem["kind"]): ComponentItem {
-  return {
-    kind,
-    name: "",
-    description: "",
-    syntax: kind === "composite" ? "tree" : null,
-    pattern: kind === "literal" ? null : "",
-    values: kind === "literal" ? [] : null,
-    dependencies: {},
-    positive_examples: [],
-    negative_examples: [],
-  };
-}
-
-function newField(name: string): FieldSpec {
-  return {
-    name,
-    source: `$.${name}`,
-    required: true,
-    category: "dynamic",
-    type: "string",
-    role: "terminal",
-    description: name.replaceAll("_", " "),
-    value: null,
-  };
-}
-
-function capturedField(name: string, value: unknown): FieldSpec {
-  const field = newField(name);
-  if (typeof value === "number" && Number.isInteger(value)) field.type = "integer";
-  else if (typeof value === "boolean") field.type = "boolean";
-  else if (value !== null && typeof value === "object") field.type = "json";
-  return field;
-}
-
-function componentPayload(component: ComponentItem) {
-  const base = {
-    name: component.name,
-    description: component.description,
-    positive_examples: component.positive_examples,
-    negative_examples: component.negative_examples,
-  };
-  if (component.kind === "literal") return { ...base, values: component.values ?? [] };
-  if (component.kind === "atom") return { ...base, pattern: component.pattern ?? "" };
-  return { ...base, pattern: component.pattern ?? "", syntax: component.syntax ?? "tree" };
-}
-
-function snapshotComponents(snapshot: DraftDetail["snapshot"]): ComponentItem[] {
-  const convert = (item: StoredComponent, kind: ComponentItem["kind"]): ComponentItem => ({
-    kind,
-    name: item.name,
-    description: item.description,
-    syntax: kind === "composite" ? item.syntax ?? "tree" : null,
-    pattern: kind === "literal" ? null : item.pattern ?? "",
-    values: kind === "literal" ? item.values ?? [] : null,
-    dependencies: item.dependencies ?? {},
-    positive_examples: item.positive_examples ?? item.values ?? [],
-    negative_examples: item.negative_examples,
-  });
-  return [
-    ...snapshot.literals.map((item) => convert(item, "literal")),
-    ...snapshot.atoms.map((item) => convert(item, "atom")),
-    ...snapshot.composites.map((item) => convert(item, "composite")),
-  ];
-}
-
-function componentsForParser(parser: ParserItem, components: ComponentItem[]) {
-  const byName = new Map(components.map((item) => [item.name, item]));
-  const required = new Set<string>();
-  const pending = parser.layers.map((layer) => layer.composite).filter((name): name is string => Boolean(name));
-  while (pending.length) {
-    const name = pending.pop()!;
-    if (required.has(name)) continue;
-    required.add(name);
-    const component = byName.get(name);
-    if (!component) continue;
-    pending.push(...Object.keys(component.dependencies));
-    for (const match of (component.pattern ?? "").matchAll(referencePattern)) pending.push(match[1]);
-  }
-  return components.filter((item) => required.has(item.name));
-}
-
-function capturesFor(root: string, components: ComponentItem[]) {
-  const byName = new Map(components.map((item) => [item.name, item]));
-  const names: string[] = [];
-  const visited = new Set<string>();
-  function visit(name: string) {
-    if (visited.has(name)) return;
-    visited.add(name);
-    const component = byName.get(name);
-    if (!component) return;
-    for (const match of (component.pattern ?? "").matchAll(referencePattern)) {
-      if (match[2] && !names.includes(match[2])) names.push(match[2]);
-      visit(match[1]);
-    }
-  }
-  visit(root);
-  return names;
-}
-
-function componentReference(component: ComponentItem) {
-  return component.kind === "atom" ? `%{${component.name}:${component.name.toLowerCase()}}` : `%{${component.name}}`;
-}
-
-function isJsonObject(value: string) {
-  try {
-    const parsed = JSON.parse(value);
-    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
-  } catch {
-    return false;
-  }
-}
-
-function grammarReferences(pattern: string) {
-  const references = [...pattern.matchAll(referencePattern)];
-  let offset = 0;
-  for (const match of references) {
-    if (match.index !== offset) return [];
-    offset += match[0].length;
-  }
-  if (offset !== pattern.length) return [];
-  return references.map((match) => ({ name: match[1], alias: match[2], raw: match[0] }));
-}
-
-function valueStringPaths(value: unknown) {
-  const paths: string[] = [];
-  function visit(node: unknown, path: string) {
-    if (typeof node === "string") {
-      paths.push(path);
-      return;
-    }
-    if (Array.isArray(node)) {
-      node.forEach((item, index) => visit(item, `${path}/${index}`));
-      return;
-    }
-    if (node !== null && typeof node === "object") {
-      for (const [key, item] of Object.entries(node)) visit(item, `${path}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`);
-    }
-  }
-  visit(value, "");
-  return paths;
-}
-
-function jsonStringPaths(value: string) {
-  return isJsonObject(value) ? valueStringPaths(JSON.parse(value)) : [];
-}
-
-function codecTracePaths(preview: PreviewResult | null) {
-  const trace = (preview?.result.trace ?? []) as { kind?: string; captures?: unknown }[];
-  const codecTrace = [...trace].reverse().find((item) => item.kind === "codec" && item.captures && typeof item.captures === "object");
-  return codecTrace ? valueStringPaths(codecTrace.captures) : [];
-}
-
-function definitionDescription(entry: DiffResult["entries"][number]) {
-  const value = entry.after ?? entry.before;
-  if (value && typeof value === "object" && "description" in value) return String((value as { description: unknown }).description ?? "");
-  return "";
-}
-
-function ComponentTree({ root, components, selected, onSelect }: { root: string; components: ComponentItem[]; selected: string | null; onSelect: (name: string) => void }) {
-  const byName = new Map(components.map((item) => [item.name, item]));
-  function Node({ name, depth }: { name: string; depth: number }) {
-    const [open, setOpen] = useState(true);
-    const component = byName.get(name);
-    if (!component) return <div className="constructor-missing">Неизвестная зависимость: {name}</div>;
-    const references = [...(component.pattern ?? "").matchAll(referencePattern)].map((match) => match[1]);
-    const uniqueReferences = [...new Set(references)];
-    return <div className="constructor-tree-node" style={{ marginLeft: depth ? 16 : 0 }}>
-      <div className="constructor-tree-row">
-        <button className="tree-toggle" onClick={() => { onSelect(name); if (uniqueReferences.length) setOpen(!open); }}>
-          {uniqueReferences.length ? open ? <ChevronDown size={14} /> : <ChevronRight size={14} /> : <span className="tree-leaf-dot" />}
-          <Badge tone={component.kind === "literal" ? "success" : component.kind === "atom" ? "info" : "violet"}>{kindLabels[component.kind]}</Badge>
-          <strong className="mono">{component.name}</strong>
-          {selected === name && <Badge tone="success">выбран</Badge>}
-        </button>
-      </div>
-      {open && uniqueReferences.length > 0 && <div className="constructor-tree-children">{uniqueReferences.map((child) => <Node key={`${name}-${child}`} name={child} depth={depth + 1} />)}</div>}
-    </div>;
-  }
-  return <Node name={root} depth={0} />;
-}
-
-function ValidationView({ title, result }: { title: string; result: ValidationResult | null }) {
-  if (!result) return null;
-  return <div className="validation-result"><h3>{title} <Badge tone={result.ok ? "success" : "danger"}>{result.ok ? "ОК" : `${result.issues.length} проблем`}</Badge></h3>{!!result.issues.length && <ul>{result.issues.map((issue, index) => <li key={index}><strong>{issue.kind}</strong> · {issue.error}{(issue.name || issue.parser_id || issue.field) && <div className="mono">{issue.name || issue.parser_id || issue.field}</div>}{issue.failing_path && <div>Путь: {issue.failing_path.join(" → ")}</div>}{issue.remaining_input && <div>Остаток: {issue.remaining_input}</div>}</li>)}</ul>}</div>;
-}
-
-const booleanCodecParams = new Set(["doublequote", "skipinitialspace", "strict", "strip_keys", "strip_values", "allow_positionals", "allow_empty_keys", "allow_empty_fields", "allow_empty_values"]);
-const integerCodecParams = new Set(["expected_columns", "expected_pairs", "max_depth", "max_fields"]);
-
-function CodecParamValue({ name, value, onChange }: { name: string; value: unknown; onChange: (value: unknown) => void }) {
-  if (booleanCodecParams.has(name)) return <input type="checkbox" checked={value === true || value === "true"} onChange={(event) => onChange(event.target.checked)} aria-label={`Значение параметра ${name}`} />;
-  if (integerCodecParams.has(name)) return <input type="number" min={1} step={1} value={typeof value === "number" ? value : String(value)} onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))} aria-label={`Значение параметра ${name}`} />;
-  if (name === "duplicate_policy") return <select value={String(value)} onChange={(event) => onChange(event.target.value)} aria-label={`Значение параметра ${name}`}><option value="error">error</option><option value="first">first</option><option value="last">last</option></select>;
-  if (name === "field_names" || name === "positional_names") return <input value={typeof value === "string" ? value : JSON.stringify(value)} onChange={(event) => { try { onChange(JSON.parse(event.target.value)); } catch { onChange(event.target.value); } }} placeholder={name === "field_names" ? '["field_1","field_2"]' : '{"1":"field_1"}'} aria-label={`Значение параметра ${name}`} />;
-  return <input value={typeof value === "string" ? value : JSON.stringify(value)} onChange={(event) => onChange(event.target.value)} placeholder="value" aria-label={`Значение параметра ${name}`} />;
-}
-
+import { CodecParamValue } from "./editor/CodecParamValue";
+import { ComponentTree } from "./editor/ComponentTree";
+import { ValidationView } from "./editor/ValidationView";
+import {
+  capturedField,
+  capturesFor,
+  codecTracePaths,
+  componentPayload,
+  componentReference,
+  componentsForParser,
+  definitionDescription,
+  emptyComponent,
+  grammarReferences,
+  isJsonObject,
+  jsonStringPaths,
+  kindLabels,
+  newComponentName,
+  newField,
+  newWorkRecoveryKey,
+  readWorkRecovery,
+  referencePattern,
+  snapshotComponents,
+  splitLines,
+  statusLabels,
+} from "./editor/helpers";
+import type { DraftDetail, EvidenceEditor, ParserDetail, WorkRecovery } from "./editor/types";
 export default function EditorPage({ parserId, draftIdentifier, draftParserId, initialRaw, onPublished }: { parserId?: string; draftIdentifier?: string; draftParserId?: string; initialRaw?: string; onPublished?: () => void }) {
   const recoveryKey = parserId
     ? `parser-constructor:parser:${encodeURIComponent(parserId)}:v1`
