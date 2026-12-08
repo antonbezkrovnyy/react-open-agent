@@ -1,6 +1,6 @@
 import os
 
-from dotenv import dotenv_values, load_dotenv
+from dotenv import dotenv_values
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,7 +20,6 @@ class Settings(BaseSettings):
 
     @classmethod
     def from_env(cls) -> "Settings":
-        load_dotenv()
         settings = cls()
         if not settings.database_url:
             raise RuntimeError("PARSER_DATABASE_URL is required")
@@ -29,12 +28,13 @@ class Settings(BaseSettings):
         return settings
 
     @staticmethod
+    def config_value(name: str) -> str | None:
+        """Единая точка чтения: `.env` проекта важнее устаревшей переменной shell."""
+        return dotenv_values(".env").get(name) or os.getenv(name)
+
+    @staticmethod
     def positive_int(name: str, default: int) -> int:
-        value = int(os.getenv(name, str(default)))
+        value = int(Settings.config_value(name) or default)
         if value < 1:
             raise ValueError(f"{name} must be positive")
         return value
-
-    @staticmethod
-    def config_value(name: str) -> str | None:
-        return dotenv_values(".env").get(name) or os.getenv(name)

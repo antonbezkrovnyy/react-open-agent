@@ -133,16 +133,20 @@ def dispatch(
 def execute_observation(snapshot: RegistrySnapshot, raw: str) -> dict:
     selected = dispatch(snapshot, raw)
     if selected["status"] == "covered":
+        parser_id = selected.get("parser_id")
+        result = selected.get("result")
+        if parser_id is None or result is None:
+            raise RuntimeError("covered dispatch without parser result")
         return {
             "status": "parsed",
             "dispatch_status": "covered",
             "ok": True,
             "raw": raw,
-            "parser_id": selected["parser_id"],
-            "result": selected["result"],
-            "captures": selected["result"]["captures"],
-            "residual": selected["result"]["residual"],
-            "trace": selected["result"].get("trace", []),
+            "parser_id": parser_id,
+            "result": result,
+            "captures": result["captures"],
+            "residual": result["residual"],
+            "trace": result.get("trace", []),
             "error": None,
         }
     return {

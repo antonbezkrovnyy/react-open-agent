@@ -14,15 +14,7 @@ from parser_registry.engine import (
 )
 from parser_registry.domain.models import Atom, Composite, ParserDefinition
 from parser_registry.domain.models import Literal as LiteralComponent
-from parser_registry.domain.tool_results import (
-    ExecuteResult,
-    FeedbackResult,
-    InspectResult,
-    PublishResult,
-    SaveDraftResult,
-    ValidateResult,
-    WebSearchResult,
-)
+from parser_registry.domain.tool_results import ToolResult
 from parser_registry.services.semantic import search as semantic_search
 from parser_registry.services.websearch import searxng_search
 
@@ -216,21 +208,10 @@ def feedback(
 
 REGISTRY_TOOLS = [inspect, web_search, execute, save_draft, validate_draft, publish_draft, feedback]
 
-TOOL_RESULT_MODELS = {
-    "inspect": InspectResult,
-    "web_search": WebSearchResult,
-    "execute": ExecuteResult,
-    "save_draft": SaveDraftResult,
-    "validate_draft": ValidateResult,
-    "publish_draft": PublishResult,
-    "feedback": FeedbackResult,
-}
-
 for registry_tool in REGISTRY_TOOLS:
-    result_model = TOOL_RESULT_MODELS[registry_tool.name]
     original = registry_tool.func
 
-    def typed_result(*args, _original=original, _model=result_model, **kwargs):
-        return _model.model_validate(_original(*args, **kwargs)).model_dump(mode="json")
+    def typed_result(*args, _original=original, **kwargs):
+        return ToolResult.model_validate(_original(*args, **kwargs)).model_dump(mode="json")
 
     registry_tool.func = typed_result
