@@ -5,5 +5,4 @@ export * from "./parser";
 export * from "./research";
 export * from "./feedback";
 export * from "./workbench";
-export * from "./normalization";
 export * from "./dream";

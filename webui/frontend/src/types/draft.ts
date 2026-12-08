@@ -36,7 +36,6 @@ export type ValidationResult = {
   ok: boolean;
   issues: ValidationIssue[];
   evidence: number;
-  normalization_evidence?: number;
   scopes?: Record<string, { ok: boolean; checks: string[] }>;
   not_checked?: string[];
 };

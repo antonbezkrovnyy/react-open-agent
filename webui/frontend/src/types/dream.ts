@@ -34,31 +34,4 @@ export type DreamReport = {
   note: string;
 };
 
-export type NormalizationDreamCandidate = {
-  candidate_id: string;
-  kind: string;
-  title: string;
-  entities: string[];
-  reason: string;
-  action: string;
-  parser_ids: string[];
-  references: Record<string, { parsers: string[]; composites: string[] }>;
-};
 
-export type NormalizationDreamReport = {
-  release: number;
-  parser_release: number;
-  read_only: boolean;
-  can_apply: boolean;
-  summary: {
-    candidates: number;
-    duplicates: number;
-    unused: number;
-    stale_profiles: number;
-    component_candidates?: number;
-    missing_evidence: number;
-    english_descriptions: number;
-  };
-  candidates: NormalizationDreamCandidate[];
-  note: string;
-};

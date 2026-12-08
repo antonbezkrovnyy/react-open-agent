@@ -1,13 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
-import { Activity, BookOpen, Boxes, ClipboardCheck, Database, FileText, GitBranch, History, Layers3, MessageSquareWarning, Moon, Play, ShieldCheck, SquarePen, Tags, Workflow } from "lucide-react";
+import { Activity, BookOpen, Boxes, Database, FileText, GitBranch, History, Layers3, MessageSquareWarning, Moon, Play, ShieldCheck, SquarePen } from "lucide-react";
 import OverviewPage from "./pages/OverviewPage";
 import EventsPage from "./pages/EventsPage";
 import ParsersPage from "./pages/ParsersPage";
 import ComponentsPage from "./pages/ComponentsPage";
-import FieldsPage from "./pages/FieldsPage";
-import NormalizationPage from "./pages/NormalizationPage";
-import NormalizationDreamPage from "./pages/NormalizationDreamPage";
-import RequirementsPage from "./pages/RequirementsPage";
 import QualityPage from "./pages/QualityPage";
 import EditorPage from "./pages/EditorPage";
 import DocumentationPage from "./pages/DocumentationPage";
@@ -33,11 +29,6 @@ const pages = [
   { id: "quality", group: "PARSER REGISTRY", label: "Качество", icon: ShieldCheck },
   { id: "dream", group: "PARSER REGISTRY", label: "Dream", icon: Moon },
   { id: "parser-feedback", group: "PARSER REGISTRY", label: "Feedback", icon: MessageSquareWarning },
-  { id: "normalization", group: "NORMALIZATION REGISTRY", label: "Нормализация", icon: Workflow },
-  { id: "fields", group: "NORMALIZATION REGISTRY", label: "Поля", icon: Tags },
-  { id: "requirements", group: "NORMALIZATION REGISTRY", label: "Requirements", icon: ClipboardCheck },
-  { id: "normalization-dream", group: "NORMALIZATION REGISTRY", label: "Dream", icon: Moon },
-  { id: "normalization-feedback", group: "NORMALIZATION REGISTRY", label: "Feedback", icon: MessageSquareWarning },
   { id: "docs", group: "СИСТЕМА", label: "Документация", icon: BookOpen },
 ];
 
@@ -55,17 +46,10 @@ export default function App() {
   const [rawOpen, setRawOpen] = useState(false);
   const [editorRaw, setEditorRaw] = useState<string | undefined>();
   const overview = useApi<Overview>("/api/overview");
-  const normalizationOverview = useApi<{ release: number; parser_release: number }>("/api/normalization/overview");
   const editorParserId = route.startsWith("#editor/") ? decodeURIComponent(route.slice("#editor/".length)) : undefined;
   const draftRoute = route.startsWith("#draft/") ? route.slice("#draft/".length).split("/") : [];
   const editorDraftId = draftRoute[0] ? decodeURIComponent(draftRoute[0]) : undefined;
   const editorDraftParserId = draftRoute[1] ? decodeURIComponent(draftRoute[1]) : undefined;
-  const normalizationDraftRoute = route.startsWith("#normalization/draft/") ? route.slice("#normalization/draft/".length).split("/") : [];
-  const normalizationDraftId = normalizationDraftRoute[0] ? decodeURIComponent(normalizationDraftRoute[0]) : undefined;
-  const normalizationDraftParserId = normalizationDraftRoute[1] ? decodeURIComponent(normalizationDraftRoute[1]) : undefined;
-  const normalizationParserId = route.startsWith("#normalization/") && !normalizationDraftId
-    ? decodeURIComponent(route.slice("#normalization/".length))
-    : undefined;
 
   useEffect(() => {
     const listener = () => {
@@ -115,7 +99,7 @@ export default function App() {
         </nav>
         <div className="sidebar-footer">
           <span className="status-dot" />
-          <div className="sidebar-release-list"><span>Parser · R{overview.data?.release ?? "…"}</span><span>Normalizer · R{normalizationOverview.data?.release ?? "…"}</span></div>
+          <div className="sidebar-release-list"><span>Parser · R{overview.data?.release ?? "…"}</span></div>
         </div>
       </aside>
       <main className="main-content">
@@ -135,16 +119,11 @@ export default function App() {
             {page === "editor" && <EditorPage key={`${editorParserId ?? "new"}-${editorDraftId ?? ""}-${editorDraftParserId ?? ""}-${editorRaw ?? ""}`} parserId={editorParserId} draftIdentifier={editorDraftId} draftParserId={editorDraftParserId} initialRaw={editorRaw} onPublished={overview.reload} />}
             {page === "parsers" && <ParsersPage openEditor={(parserId) => navigate(parserId ? `editor/${parserId}` : "editor")} openDraft={(draftId, parserId) => navigate(`draft/${encodeURIComponent(draftId)}/${encodeURIComponent(parserId)}`)} />}
             {page === "components" && <ComponentsPage />}
-            {page === "normalization" && <NormalizationPage key={`${normalizationParserId ?? "new"}-${normalizationDraftId ?? ""}-${normalizationDraftParserId ?? ""}`} parserId={normalizationParserId} draftIdentifier={normalizationDraftId} draftParserId={normalizationDraftParserId} onPublished={overview.reload} />}
-            {page === "fields" && <FieldsPage />}
-            {page === "requirements" && <RequirementsPage />}
-            {page === "normalization-dream" && <NormalizationDreamPage />}
             {page === "releases" && <ReleasesPage />}
             {page === "knowledge" && <KnowledgePage />}
             {page === "quality" && <QualityPage overview={overview.data} />}
             {page === "dream" && <DreamPage />}
             {page === "parser-feedback" && <FeedbackPage agent="parser" />}
-            {page === "normalization-feedback" && <FeedbackPage agent="normalization" />}
             {page === "docs" && <DocumentationPage />}
           </>
         )}
