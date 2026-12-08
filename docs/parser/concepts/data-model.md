@@ -117,7 +117,8 @@ DSL с бэктрекингом и диагностикой.
 Описание выходного поля: `name`, `source`, `required`, `category`
 (`static`/`dynamic`), `type` (`string`, `integer`, `ip`, `hex`, `timestamp`,
 `boolean`, `json`), `role`, `description`, `value` для static, `confidence`,
-`allowed_when`, `required_when`.
+`allowed_when`, `required_when`. `source` указывает на `$raw`,
+`$raw.<capture>` или `$.<capture>`.
 
 ## Snapshot
 
