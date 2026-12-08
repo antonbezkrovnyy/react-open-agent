@@ -1,16 +1,12 @@
-import { useEffect } from "react";
 import { X } from "lucide-react";
 import { useApi } from "../api";
 import type { EventDetail } from "../types";
 import { Badge, CodeBlock, Empty, ErrorState, Loading, Panel, sourceLabel } from "../ui";
+import { useFocusTrap } from "../useFocusTrap";
 
 export default function EventDrawer({ line, close }: { line: number; close: () => void }) {
   const event = useApi<EventDetail>(`/api/events/${line}`);
-  useEffect(() => {
-    const listener = (key: KeyboardEvent) => { if (key.key === "Escape") close(); };
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
-  }, [close]);
+  const trapRef = useFocusTrap<HTMLElement>(true, close);
 
   const detail = event.data;
   const schema = new Map(detail?.parser.record_schema.map((field) => [field.name, field]));
@@ -18,7 +14,7 @@ export default function EventDrawer({ line, close }: { line: number; close: () =
 
   return (
     <div className="drawer-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <aside className="event-drawer" role="dialog" aria-modal="true" aria-label={detail ? `Пример для ${detail.parser_id}` : "Карточка примера"}>
+      <aside ref={trapRef} tabIndex={-1} className="event-drawer" role="dialog" aria-modal="true" aria-label={detail ? `Пример для ${detail.parser_id}` : "Карточка примера"}>
         <div className="drawer-header">
           <div><div className="eyebrow">EVIDENCE · ПРИМЕР {line}</div><h2 className="mono">{detail?.parser_id ?? "Карточка примера"}</h2></div>
           <button className="icon-button" onClick={close} aria-label="Закрыть"><X size={21} /></button>

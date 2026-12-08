@@ -3,6 +3,7 @@ import { Play, X } from "lucide-react";
 import { get } from "../api";
 import type { ExecuteResult } from "../types";
 import { Badge, CodeBlock, ErrorState, Loading } from "../ui";
+import { useFocusTrap } from "../useFocusTrap";
 
 type DispatchResult = ExecuteResult & {
   status: "parsed" | "rejected";
@@ -14,6 +15,7 @@ type DispatchResult = ExecuteResult & {
 };
 
 export default function RawDialog({ close, createParser }: { close: () => void; createParser: (raw: string) => void }) {
+  const trapRef = useFocusTrap<HTMLElement>(true, close);
   const [raw, setRaw] = useState("");
   const [result, setResult] = useState<DispatchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export default function RawDialog({ close, createParser }: { close: () => void; 
 
   return (
     <div className="drawer-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <section className="modal modal-wide" role="dialog" aria-modal="true" aria-label="Проверка произвольной строки">
+      <section ref={trapRef} tabIndex={-1} className="modal modal-wide" role="dialog" aria-modal="true" aria-label="Проверка произвольной строки">
         <div className="drawer-header">
           <div><div className="eyebrow">ПРОВЕРКА СТРОКИ</div><h2>Запуск произвольного лога</h2></div>
           <button className="icon-button" onClick={close} aria-label="Закрыть"><X size={20} /></button>

@@ -4,9 +4,11 @@ import { get } from "../api";
 import ComponentLibrary from "./ComponentLibrary";
 import AdvisorChat from "./AdvisorChat";
 import type { Applicability, ComponentItem, ComponentWork, DiffResult, FieldSpec, Layer, NextComponentsResult, ParserItem, PreviewResult, PublishResult, ValidationResult } from "../types";
-import { Badge, CodeBlock, Empty, Loading, PageHeader, Panel } from "../ui";
+import { Badge, Empty, PageHeader, Panel } from "../ui";
+import { useFocusTrap } from "../useFocusTrap";
 import { ComponentTree } from "./editor/ComponentTree";
 import { LayerEditor } from "./editor/LayerEditor";
+import { PreviewPanel } from "./editor/PreviewPanel";
 import { ValidationView } from "./editor/ValidationView";
 import {
   capturedField,
@@ -77,6 +79,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
   const [executedWorkKey, setExecutedWorkKey] = useState("");
   const [nextResult, setNextResult] = useState<NextComponentsResult | null>(null);
   const [nextBusy, setNextBusy] = useState(false);
+  const libraryTrapRef = useFocusTrap<HTMLElement>(libraryOpen, () => setLibraryOpen(false));
 
   const selected = components.find((item) => item.name === selectedName) ?? null;
   const previewMatched = preview?.result.matched ?? preview?.result.matched_prefix ?? "";
@@ -761,19 +764,10 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
           {!!diff?.entries.length && <Panel><div className="section-heading"><div><h2>Изменения</h2><p>Добавлено {diff.counts.added ?? 0} · изменено {diff.counts.changed ?? 0} · удалено {diff.counts.removed ?? 0}</p></div></div><div className="changes-list">{diff.entries.map((entry) => <div className="change-row" key={`${entry.kind}-${entry.name}`}><Badge tone={entry.status === "added" ? "success" : entry.status === "removed" ? "danger" : "info"}>{statusLabels[entry.status]}</Badge><span>{entry.kind}</span><strong className="mono">{entry.name}</strong><span className="description">{definitionDescription(entry)}</span></div>)}</div></Panel>}
           {(componentValidation || releaseValidation) && <Panel><ValidationView title="Компоненты" result={componentValidation} /><ValidationView title="Release" result={releaseValidation} /></Panel>}
           </>}
+        <PreviewPanel raw={testRaw} onRawChange={updateRaw} busy={busy} canExecuteComponent={Boolean(selectedName)} canExecuteParser={Boolean(currentLayers.length)} onExecute={execute} stale={previewWorkKey !== previewKey && Boolean(preview)} preview={preview} previewRaw={previewRaw} previewCodec={previewCodec} previewMatched={previewMatched} />
         </div>
-        <aside className="constructor-preview">
-          <Panel>
-            <div className="section-heading"><div><h2>Живое выполнение</h2><p>Без draft и записи в БД</p></div><Badge tone="info">preview</Badge></div>
-            <label className="form-field">Строка для теста<textarea className="code-input" rows={9} value={testRaw} onChange={(event) => updateRaw(event.target.value)} placeholder="Вставьте RAW или вариант формата" /></label>
-            <div className="editor-actions"><button className="button button-primary" disabled={busy || !selectedName} onClick={() => execute("component")}><Play size={15} /> Выбранный компонент</button><button className="button button-secondary" disabled={busy || !currentLayers.length} onClick={() => execute("parser")}><Play size={15} /> Весь parser</button></div>
-            {busy && <Loading label="Выполняем без сохранения…" />}
-            {previewWorkKey !== previewKey && preview && <Badge tone="danger">RAW или parser изменились — выполните снова</Badge>}
-            {preview?.result && <div className="preview-result"><Badge tone={preview.result.ok ? "success" : "danger"}>{preview.result.ok ? "Совпало" : preview.result.error ?? "Не совпало"}</Badge>{previewRaw && <><h3>{previewCodec === "text" ? "Результат на исходной строке" : "Результат на тексте после codec"}</h3><div className="raw-preview"><mark>{previewRaw.slice(0, previewMatched.length)}</mark><span>{previewRaw.slice(previewMatched.length)}</span></div><div className="raw-preview-legend"><span><i className="raw-preview-covered" />Разобрано</span><span><i className="raw-preview-remaining" />Осталось</span></div></>}<h3>Captures</h3><CodeBlock>{JSON.stringify(preview.result.captures ?? {}, null, 2)}</CodeBlock>{!!preview.result.failing_path?.length && <div className="quality-note"><strong>Место сбоя</strong><p>{preview.result.failing_path.join(" → ")}</p></div>}</div>}
-          </Panel>
-        </aside>
       </div>
-      <div className="library-overlay" hidden={!libraryOpen} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setLibraryOpen(false); }}><aside className="library-drawer" role="dialog" aria-modal="true" aria-label="Библиотека и анализ"><div className="library-drawer-header"><div><strong>Сущности и анализ</strong><span>Найдите, проверьте и вставьте</span></div><button className="button button-secondary" onClick={() => setLibraryOpen(false)}>Закрыть</button></div><ComponentLibrary raw={testRaw} codec={inputCodec} path={inputPath} onInsertByName={insertByName} onFamily={selectFamily} onCreate={createFromLibrary} /></aside></div>
+      <div className="library-overlay" hidden={!libraryOpen} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setLibraryOpen(false); }}><aside ref={libraryTrapRef} tabIndex={-1} className="library-drawer" role="dialog" aria-modal="true" aria-label="Библиотека и анализ"><div className="library-drawer-header"><div><strong>Сущности и анализ</strong><span>Найдите, проверьте и вставьте</span></div><button className="button button-secondary" onClick={() => setLibraryOpen(false)}>Закрыть</button></div><ComponentLibrary raw={testRaw} codec={inputCodec} path={inputPath} onInsertByName={insertByName} onFamily={selectFamily} onCreate={createFromLibrary} /></aside></div>
       <AdvisorChat raw={testRaw} work={payload()} onInsert={insertByName} onWork={applyAgentWork} onDraft={openAgentDraft} />
     </>
   );
