@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { liveInterval, subscribeLive } from "./live";
 
 export async function get<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -48,6 +49,21 @@ export function useApi<T>(path: string) {
   useEffect(() => {
     setData(null);
   }, [path]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const sync = () => {
+      if (timer !== undefined) clearInterval(timer);
+      const interval = liveInterval();
+      timer = interval ? setInterval(() => setNonce((value) => value + 1), interval) : undefined;
+    };
+    sync();
+    const unsubscribe = subscribeLive(sync);
+    return () => {
+      if (timer !== undefined) clearInterval(timer);
+      unsubscribe();
+    };
+  }, []);
 
   return { data, error, loading, reload: () => setNonce((value) => value + 1) };
 }

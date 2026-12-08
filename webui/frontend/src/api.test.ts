@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { get, useApi } from "./api";
+import { setLiveInterval } from "./live";
 
 function stubFetch(init: { ok?: boolean; status?: number; json?: () => Promise<unknown>; text?: () => Promise<string> } = {}) {
   const fetchMock = vi.fn().mockResolvedValue({
@@ -66,6 +67,22 @@ describe("useApi", () => {
     const { result } = renderHook(() => useApi("/api/x"));
     await waitFor(() => expect(result.current.error).toBe("boom"));
     expect(result.current.loading).toBe(false);
+  });
+
+  it("polls when live refresh is enabled", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = stubFetch();
+      renderHook(() => useApi("/api/x"));
+      await act(async () => { await Promise.resolve(); });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      act(() => setLiveInterval(15000));
+      await act(async () => { vi.advanceTimersByTime(15000); await Promise.resolve(); });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      setLiveInterval(0);
+      vi.useRealTimers();
+    }
   });
 
   it("aborts the in-flight request on unmount", async () => {

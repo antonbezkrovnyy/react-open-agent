@@ -15,6 +15,7 @@ import RawDialog from "./pages/RawDialog";
 import EventDrawer from "./pages/EventDrawer";
 import FeedbackPage from "./pages/FeedbackPage";
 import { useApi } from "./api";
+import { liveInterval, setLiveInterval, type LiveInterval } from "./live";
 import type { Overview } from "./types";
 import { ErrorState, Loading } from "./ui";
 
@@ -43,6 +44,7 @@ export default function App() {
   const [route, setRoute] = useState(window.location.hash);
   const [eventLine, setEventLine] = useState<number | null>(null);
   const [connectionOpen, setConnectionOpen] = useState(false);
+  const [live, setLive] = useState<LiveInterval>(liveInterval);
   const [rawOpen, setRawOpen] = useState(false);
   const [editorRaw, setEditorRaw] = useState<string | undefined>();
   const overview = useApi<Overview>("/api/overview");
@@ -106,6 +108,20 @@ export default function App() {
         <div className="topbar">
           <span className="topbar-title">Рабочая среда автора</span>
           <div className="topbar-actions">
+            <select
+              className="button button-secondary"
+              aria-label="Автообновление данных"
+              value={live}
+              onChange={(event) => {
+                const value = Number(event.target.value) as LiveInterval;
+                setLiveInterval(value);
+                setLive(value);
+              }}
+            >
+              <option value={0}>Автообновление: выкл</option>
+              <option value={15000}>Автообновление: 15 с</option>
+              <option value={60000}>Автообновление: 60 с</option>
+            </select>
             <button className="button button-secondary" onClick={() => setConnectionOpen(true)}><Database size={16} /> База данных</button>
             <button className="button button-primary" onClick={() => setRawOpen(true)}><Play size={16} /> Проверить строку</button>
           </div>
