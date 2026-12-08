@@ -20,6 +20,8 @@ generated/
 .px/
 dist/
 site/
+.coverage
+htmlcov/
 .kimi-code/
 research/*
 !research/README.md
