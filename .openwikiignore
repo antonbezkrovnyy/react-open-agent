@@ -2,11 +2,15 @@
 # Ignore every top-level entry, then re-include the two source trees.
 /*
 !/src
+!/normalization
 /src/*
 !/src/parser_registry
-!/src/normalization
+/normalization/*
+!/normalization/src
+/normalization/src/*
+!/normalization/src/normalization
 /src/parser_registry/**/__pycache__/
-/src/normalization/**/__pycache__/
+/normalization/src/normalization/**/__pycache__/
 # OpenWiki writes generated pages and run state under openwiki/; excluding it
 # makes page snapshots fail with "Path is excluded by .openwikiignore".
 !/openwiki

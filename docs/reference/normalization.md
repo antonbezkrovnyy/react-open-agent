@@ -1,6 +1,6 @@
 # Нормализатор
 
-API-справочник по `src/normalization/`.
+API-справочник по `normalization/src/normalization/`.
 
 ::: normalization.schemas
 

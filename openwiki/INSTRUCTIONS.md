@@ -7,7 +7,7 @@
 
 1. **parser agent** (`src/parser_registry/`) — исследует RAW-логи, собирает
    кирпичики, публикует Registry и исполняет парсеры;
-2. **normalization agent** (`src/normalization/`) — отдельная подсистема
+2. **normalization agent** (`normalization/src/normalization/`) — отдельная подсистема
    поверх результата парсера: нормализует извлечённые поля, ведёт требования
    к extraction, готовит draft-ы и публикует нормализацию.
 
@@ -30,14 +30,14 @@
 
 ## Область и источники
 
-Документируй только `src/parser_registry/` и `src/normalization/`.
+Документируй только `src/parser_registry/` и `normalization/src/normalization/`.
 `.openwikiignore` исключает остальное: `webui/`, `rust/`, `native/`,
 `tests/`, `fixtures/`, `research/`, `deploy/`.
 
 Источник истины:
 
 - для части I — только код `src/parser_registry/`;
-- для части II — код `src/normalization/`; интерфейсы парсера можно называть,
+- для части II — код `normalization/src/normalization/`; интерфейсы парсера можно называть,
   но не переописывать.
 
 Не документируй `webui/`, Rust-PoC, тесты и фикстуры, даже если они есть в
@@ -232,7 +232,7 @@ normalization/guides/maintain.md
 
 # Часть II. Normalization agent
 
-Часть II описывает `src/normalization/`: `agent.py`, `batch.py`, `dream.py`,
+Часть II описывает `normalization/src/normalization/`: `agent.py`, `batch.py`, `dream.py`,
 `extraction.py`, `runtime.py`, `schemas.py`, `storage.py`, `text.py`,
 `transforms.py`, `workbench.py`.
 
@@ -248,7 +248,7 @@ publication/runtime парсера. Не пересказывай parser-пон�
   normalized fields → validation → draft → publish → replay`.
   Mermaid-диаграмма и sequence с участием parser runtime, PostgreSQL и
   workbench.
-- `package-map.md` — карта `src/normalization/` по файлам: зона
+- `package-map.md` — карта `normalization/src/normalization/` по файлам: зона
   ответственности каждого и ссылка на детали.
 
 ## Концепции (`normalization/concepts/`)

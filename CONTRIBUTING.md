@@ -37,7 +37,7 @@ uv run pytest -q
 Web UI проверяется отдельно:
 
 ```powershell
-$env:PYTHONPATH="webui/.venv/Lib/site-packages;.venv/Lib/site-packages;src;."
+$env:PYTHONPATH="webui/.venv/Lib/site-packages;.venv/Lib/site-packages;src;normalization/src;."
 ./webui/.venv/Scripts/python.exe -m unittest discover -s webui/tests -p 'test_*.py' -v
 ```
 
@@ -48,7 +48,7 @@ $env:PYTHONPATH="webui/.venv/Lib/site-packages;.venv/Lib/site-packages;src;."
 - `storage` содержит только ORM, repositories, транзакции и миграции.
 - Publication, semantic и остальная оркестрация находятся в `services`.
 - `agent` и `entrypoints` являются внешними адаптерами.
-- В корне репозитория не должно быть Python-модулей: parser agent живёт в `src/parser_registry`, нормализатор — в `src/normalization`, web UI — в `webui/`.
+- В корне репозитория не должно быть Python-модулей: parser agent живёт в `src/parser_registry`, нормализатор — в `normalization/src/normalization`, web UI — в `webui/`.
 - Не меняйте `ParserResponse`, имена/поля tools и текст промптов без отдельного
   согласования. Tool contract version фиксируется через `schema_version`.
 

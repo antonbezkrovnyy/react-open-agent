@@ -187,7 +187,6 @@ def feedback(
     details: dict | None = None,
 ) -> dict:
     """Сообщает об ограничении, показывает открытые записи или закрывает устранённую проблему."""
-    runtime.ensure_schema()
     if action == "report":
         if not category or not summary:
             return {"ok": False, "error": "category_and_summary_required"}
@@ -201,6 +200,7 @@ def feedback(
             details=details,
         )
     if action == "list":
+        runtime.ensure_schema()
         return {"ok": True, "feedback": runtime.list_feedback("open", agent="parser", inbox=True)}
     if feedback_id is None or not resolution:
         return {"ok": False, "error": "feedback_id_and_resolution_required"}

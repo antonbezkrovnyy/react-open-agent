@@ -25,7 +25,7 @@ LLM и embeddings не требуются для редактирования, �
 - **Нормализация:** отдельный workspace поверх read-only parser output; captures, normalized fields, типы, источники, lineage и unused captures видны раздельно. Профиль закреплён на parser release и schema hash.
 - **Field Registry:** список FieldDefinition и NormalizationComponent, exact/semantic/hybrid поиск и parser usage; semantic режим может работать локально без embeddings. Блоки имеют абстрактные inputs, typed rules, content hash и ComponentBinding к captures конкретного parser.
 - **Normalizer → Parser:** typed Extraction Requirements с Evidence, golden tests, coverage, consumer/impact, grammar разложения и versioned lifecycle.
-- **Batch:** `src/normalization/batch.py` формирует missing/stale queue по family, вызывает generic normalization-agent, объединяет scoped work и создаёт один consolidated draft без автоматической публикации. Ошибки и model/token metrics сохраняются по каждому parser.
+- **Batch:** `normalization/src/normalization/batch.py` формирует missing/stale queue по family, вызывает generic normalization-agent, объединяет scoped work и создаёт один consolidated draft без автоматической публикации. Ошибки и model/token metrics сохраняются по каждому parser.
 - **Независимые Dream и Feedback:** Parser и Normalizer имеют собственные read-only consolidation reports, regression replay и адресный Capability Feedback без автоматического изменения кода или активных releases.
 
 Интерфейс не привязан к Cisco: таблицы и детализация строятся из ParserDefinition, captures, RecordSchema и Evidence.

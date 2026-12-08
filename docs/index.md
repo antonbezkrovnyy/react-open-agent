@@ -4,7 +4,7 @@
 
 - **parser agent** (`src/parser_registry/`) — исследует RAW-логи, собирает
   кирпичики, публикует Registry и исполняет парсеры;
-- **normalization agent** (`src/normalization/`) — нормализует извлечённые
+- **normalization agent** (`normalization/src/normalization/`) — нормализует извлечённые
   поля поверх результата парсера.
 
 Порядок чтения: сначала parser, затем normalization.

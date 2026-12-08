@@ -86,7 +86,7 @@ uv run pytest -q
 | `src/parser_registry/services/` | Publication, research, semantic index/search, websearch и workbench |
 | `src/parser_registry/agent/` | ReAct loop, model/limits/metrics, tools, prompts, checkpoints и JSONL trajectory |
 | `src/parser_registry/entrypoints/` | CLI и corpus replay |
-| `src/normalization/` | Отдельный пакет нормализатора: runtime, schemas, storage, extraction, workbench, agent, batch, dream |
+| `normalization/src/normalization/` | Отдельный пакет нормализатора: runtime, schemas, storage, extraction, workbench, agent, batch, dream |
 | `webui/` | Операторский web-интерфейс (FastAPI + frontend) |
 | `src/parser_registry/agent/validation.py` | Проверка финального Response |
 | `examples/cisco_registry.py` | Model-free Cisco builder |

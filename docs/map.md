@@ -1,7 +1,7 @@
 # Документация Parser Registry
 
 Документация двух самостоятельных агентов: parser agent
-(`src/parser_registry/`) и normalization agent (`src/normalization/`).
+(`src/parser_registry/`) и normalization agent (`normalization/src/normalization/`).
 Порядок чтения: сначала parser, затем normalization.
 
 ## Зачем эта страница
