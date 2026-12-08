@@ -92,6 +92,7 @@ Frontend:
 
 ```bash
 cd webui/frontend
+npm test
 npm run build
 ```
 
