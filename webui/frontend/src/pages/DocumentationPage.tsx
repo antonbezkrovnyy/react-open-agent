@@ -3,13 +3,13 @@ import { BookOpen, Braces, Database, ExternalLink, GitBranch, Layers3, ShieldChe
 import { Badge, CodeBlock, PageHeader, Panel } from "../ui";
 
 const references = [
-  { href: "/docs/parser-tools-contract.md", title: "Контракты инструментов", description: "Аргументы, результаты, ошибки и побочные эффекты tools." },
-  { href: "/docs/parser-bricks-spec.md", title: "Literal, Atom и Composite", description: "Атомарность, грамматика дерева, зависимости и проверки." },
-  { href: "/docs/parser-implementation-contract.md", title: "Контракт реализации", description: "Слои, SourceRef, выполнение, безопасность и остановка." },
-  { href: "/docs/dag-v1-guide.md", title: "Руководство по Registry", description: "Запуск, replay, семантический поиск и PostgreSQL." },
-  { href: "/research/049-quality-remediation.md", title: "R049 · Исправление качества", description: "Результаты cold/replay прогонов и известные ограничения." },
-  { href: "/docs/parser-pack-yaml.md", title: "Экспорт Parser Pack YAML", description: "Скачивание парсера или Family, их зависимостей, Evidence и Research." },
-  { href: "/docs/parser-constructor.md", title: "Конструктор парсеров", description: "Поиск и reuse, live preview, probe, Evidence и плавающий консультант." },
+  { href: "/docs/quickstart.md", title: "Quickstart", description: "Что такое Parser Registry, ключевые понятия и порядок чтения." },
+  { href: "/docs/parser/architecture/package-map.md", title: "Карта пакета", description: "Какой модуль за что отвечает и где что искать." },
+  { href: "/docs/parser/concepts/data-model.md", title: "Доменная модель", description: "Literal, Atom, Composite, Layer, ParserDefinition, Snapshot." },
+  { href: "/docs/parser/workflows/dispatch-execute.md", title: "Dispatch и исполнение", description: "Как строка выбирает парсер, исполняется и диагностируется." },
+  { href: "/docs/parser/guides/extend.md", title: "Как расширять", description: "Куда добавлять кирпичики, matcher, codec, tool, service и migration." },
+  { href: "/docs/parser/guides/maintain.md", title: "Как поддерживать", description: "Тесты, golden-контракты, import-границы, миграции и чек-лист релиза." },
+  { href: "/docs/glossary.md", title: "Глоссарий", description: "Единые определения терминов, которые встречаются в документации." },
 ];
 
 const topics = [
@@ -91,7 +91,7 @@ export default function DocumentationPage() {
           {topic === "modes" && <Panel>
             <div className="eyebrow">ЭКСПЛУАТАЦИЯ</div><h2>Что работает без модели</h2>
             <h3>Редактирование и выполнение</h3>
-            <p>Выбор БД, просмотр сущностей, черновики, diff, детерминированные проверки, выполнение Grok/codec и публикация не требуют LLM. В режиме <code>PARSER_SEMANTIC_MODE=lexical</code> embedding-индекс не обязателен.</p>
+            <p>Выбор БД, просмотр сущностей, черновики, diff, детерминированные проверки, выполнение pattern/codec и публикация не требуют LLM. В режиме <code>PARSER_SEMANTIC_MODE=lexical</code> embedding-индекс не обязателен.</p>
             <CodeBlock>{`PARSER_DATABASE_URL=postgresql+psycopg://user:password@host:5432/registry\nPARSER_SEMANTIC_MODE=lexical`}</CodeBlock>
             <h3>Семантический поиск</h3>
             <p>Для настоящего поиска всех сущностей по смыслу нужен рабочий embedding provider через <code>EMBED_API_KEY</code>, <code>EMBED_API_BASE_URL</code> и <code>EMBED_API_MODEL</code>. Векторы — производный индекс, а не источник истины: источником остаётся опубликованный Registry.</p>

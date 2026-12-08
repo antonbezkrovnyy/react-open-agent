@@ -343,13 +343,13 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
 
   const jsonPaths = useMemo(() => inputCodec === "json" ? jsonStringPaths(testRaw) : [], [inputCodec, testRaw]);
   const composites = components.filter((item) => item.kind === "composite" && item.name);
-  const currentLayers = useMemo(() => rootComposite ? (layers.length ? layers.map((layer) => layer.source === "$raw" && layer.kind === "grok" ? { ...layer, composite: rootComposite } : layer) : inputLayers(rootComposite)) : layers.length ? layers : inputLayers(null), [layers, rootComposite, inputCodec, inputPath]);
+  const currentLayers = useMemo(() => rootComposite ? (layers.length ? layers.map((layer) => layer.source === "$raw" && layer.kind === "pattern" ? { ...layer, composite: rootComposite } : layer) : inputLayers(rootComposite)) : layers.length ? layers : inputLayers(null), [layers, rootComposite, inputCodec, inputPath]);
 
   function inputLayers(root: string | null, codec = inputCodec, path = inputPath): Layer[] {
-    if (codec === "text") return root ? [{ id: "root", source: "$raw", kind: "grok", mode: "fullmatch", composite: root, codec: null, params: {} }] : [];
+    if (codec === "text") return root ? [{ id: "root", source: "$raw", kind: "pattern", mode: "fullmatch", composite: root, codec: null, params: {} }] : [];
     const decode: Layer = { id: "decode", source: "$raw", kind: "codec", mode: "fullmatch", composite: null, codec, params: {} };
     if (!root) return [decode];
-    return [decode, { id: "root", source: { layer: "decode", path }, kind: "grok", mode: "fullmatch", composite: root, codec: null, params: {} }];
+    return [decode, { id: "root", source: { layer: "decode", path }, kind: "pattern", mode: "fullmatch", composite: root, codec: null, params: {} }];
   }
 
   function withRootLayers(current: Layer[], root: string) {
@@ -458,12 +458,12 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
     setEvidence(parser.evidence);
     setNegative(parser.negative_evidence);
     setTestRaw(parser.example ?? parser.evidence[0]?.raw ?? "");
-    const grokLayer = parser.layers.find((layer) => layer.composite);
+    const patternLayer = parser.layers.find((layer) => layer.composite);
     const codecLayer = parser.layers.find((layer) => layer.source === "$raw" && layer.kind === "codec");
-    setRootComposite(grokLayer?.composite ?? "");
-    setSelectedName(grokLayer?.composite ?? null);
+    setRootComposite(patternLayer?.composite ?? "");
+    setSelectedName(patternLayer?.composite ?? null);
     setInputCodec(codecLayer?.codec ?? "text");
-    setInputPath(typeof grokLayer?.source === "object" ? grokLayer.source.path : "/message");
+    setInputPath(typeof patternLayer?.source === "object" ? patternLayer.source.path : "/message");
   }
 
   function applyRecovery(recovery: WorkRecovery | null) {
@@ -610,7 +610,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
     setRootComposite(name);
     setSelectedName(name || null);
     setLayers((current) => current.map((layer) => {
-      if (layer.kind !== "grok") return layer;
+      if (layer.kind !== "pattern") return layer;
       return layer.id === "root" || layer.composite === rootComposite ? { ...layer, composite: name || null } : layer;
     }));
   }
@@ -641,7 +641,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
   }
 
   function addLayer(kind: Layer["kind"]) {
-    if (kind === "grok" && !currentLayers.length) {
+    if (kind === "pattern" && !currentLayers.length) {
       createRoot();
       return;
     }
@@ -651,7 +651,7 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
       source: parent ? { layer: parent.id, path: "/$remainder" } : "$raw",
       kind,
       mode: "fullmatch",
-      composite: kind === "grok" ? rootComposite || null : null,
+      composite: kind === "pattern" ? rootComposite || null : null,
       codec: kind === "codec" ? "json" : null,
       params: {},
     };
@@ -909,9 +909,9 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
       setFields(parser.record_schema);
       setEvidence(parser.evidence);
       setNegative(parser.negative_evidence);
-      const grokLayer = parser.layers.find((layer) => layer.composite);
-      setRootComposite(grokLayer?.composite ?? "");
-      setSelectedName(grokLayer?.composite ?? null);
+      const patternLayer = parser.layers.find((layer) => layer.composite);
+      setRootComposite(patternLayer?.composite ?? "");
+      setSelectedName(patternLayer?.composite ?? null);
     }
     setNextResult(null);
     setDetailsUnlocked(true);
@@ -964,22 +964,22 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
               {inputCodec !== "text" && <><label className="form-field">Путь к строке после codec<input className="mono" list={codecPaths.length ? "codec-string-paths" : undefined} value={inputPath} onChange={(event) => changeInputPath(event.target.value)} placeholder="/message или /event/payload" /></label>{inputCodec !== "text" && !!codecPaths.length && <datalist id="codec-string-paths">{codecPaths.map((path) => <option key={path} value={path} />)}</datalist>}</>}
             </div>
             {inputCodec !== "text" && <p className="description input-format-hint">Сначала {inputCodec.toUpperCase()} извлекает поля. {rootComposite ? <>Компоненты ниже применяются к строке по пути {inputPath || "—"}.</> : "Можно сразу выполнить codec или добавить grammar для строкового поля."}</p>}
-            <details className="grammar-source" open={!currentReferences.length}><summary>Текстовая grammar <Badge tone="neutral">advanced</Badge></summary><label className="form-field">Grok / tree grammar<textarea className="code-input parser-pattern-input" rows={8} value={rootPattern} onChange={(event) => updateRootPattern(event.target.value)} placeholder="%{BSD_DATETIME_NO_YEAR}%{SP}%{HOSTNAME:host}…" /></label></details>
+            <details className="grammar-source" open={!currentReferences.length}><summary>Текстовая grammar <Badge tone="neutral">advanced</Badge></summary><label className="form-field">Pattern / tree grammar<textarea className="code-input parser-pattern-input" rows={8} value={rootPattern} onChange={(event) => updateRootPattern(event.target.value)} placeholder="%{BSD_DATETIME_NO_YEAR}%{SP}%{HOSTNAME:host}…" /></label></details>
             {!!currentReferences.length && <div className="grammar-references" aria-label="Компоненты grammar">{currentReferences.map((reference, index) => <div className="grammar-reference" key={`${index}-${reference.raw}`}><span className="mono">{reference.name}{reference.alias && <small>:{reference.alias}</small>}{captureValue(reference.alias) !== null && <small className="chip-capture"> → {captureValue(reference.alias)}</small>}</span><button className="icon-button" disabled={index === 0} onClick={() => moveReference(index, -1)} aria-label={`Переместить ${index + 1} ${reference.name} влево`}><ArrowLeft size={13} /></button><button className="icon-button" disabled={index === currentReferences.length - 1} onClick={() => moveReference(index, 1)} aria-label={`Переместить ${index + 1} ${reference.name} вправо`}><ArrowRight size={13} /></button><button className="icon-button text-danger" onClick={() => removeReference(index)} aria-label={`Удалить ${index + 1} ${reference.name} из grammar`}><X size={13} /></button></div>)}</div>}
             <div className="editor-actions"><button className="button button-primary" onClick={() => setLibraryOpen(true)}><Plus size={17} /> Добавить сущность</button><button className="button button-secondary" disabled={nextBusy || !testRaw} onClick={findNext}><WandSparkles size={15} /> {nextBusy ? "Подбираем…" : "Подобрать следующий"}</button><button className="button button-secondary" onClick={() => setLibraryOpen(true)}>Анализировать RAW</button><button className="button button-primary" disabled={busy || !currentLayers.length} onClick={() => execute("parser")}><Play size={15} /> Выполнить parser</button><button className="text-button" onClick={() => setDetailsUnlocked(true)}>Настроить результат</button></div>
             {nextResult && <div className="library-results next-results"><div className="section-heading"><div><h3>Следующий компонент</h3><p>Кандидаты совпали с началом текущего остатка, а не с произвольным местом RAW.</p></div></div><div className="raw-preview"><mark>{nextResult.input.slice(0, nextResult.matched_current.length)}</mark><span>{nextResult.residual}</span></div>{nextResult.done && <Empty>Текущий вход уже покрыт полностью</Empty>}{!nextResult.done && !nextResult.items.length && <Empty>Для начала остатка подходящих компонентов не найдено. Используйте поиск или создайте новый.</Empty>}<div className="next-chip-grid">{nextResult.items.map((item) => <button className="next-chip" key={`${item.kind}-${item.name}`} title={item.description} onClick={() => void insertByName(item.name)}><span className="next-chip-title"><Plus size={14} /><strong className="mono">{item.name}</strong><Badge tone={item.kind === "literal" ? "success" : item.kind === "atom" ? "info" : "violet"}>{kindLabels[item.kind]}</Badge></span><code>Захватит: {item.matched}</code><small>Останется: {nextResult.residual.slice(item.matched.length) || "ничего"}</small><small>{item.parsers_count} parsers · {item.composites_count} composites</small></button>)}</div>{!nextResult.complete && <p className="description">Проверка остановлена по deadline; список может быть неполным.</p>}</div>}
           </Panel>
           {detailsUnlocked && <>
           <Panel>
-            <div className="section-heading"><div><h2>Layer DAG</h2><p>Root читает $raw; следующие Layers читают fields предыдущего слоя через layer + path</p></div><div className="editor-actions"><button className="button button-secondary" onClick={() => addLayer("grok")}><Plus size={14} /> Grok Layer</button><button className="button button-secondary" onClick={() => addLayer("codec")}><Plus size={14} /> Codec Layer</button></div></div>
-            {!currentLayers.length && <Empty>Добавьте Grok или codec Layer</Empty>}
+            <div className="section-heading"><div><h2>Layer DAG</h2><p>Root читает $raw; следующие Layers читают fields предыдущего слоя через layer + path</p></div><div className="editor-actions"><button className="button button-secondary" onClick={() => addLayer("pattern")}><Plus size={14} /> Pattern Layer</button><button className="button button-secondary" onClick={() => addLayer("codec")}><Plus size={14} /> Codec Layer</button></div></div>
+            {!currentLayers.length && <Empty>Добавьте pattern или codec Layer</Empty>}
             <div className="layer-editor-list">{currentLayers.map((layer, index) => <details className="layer-editor" key={`${index}-${layer.id}`} open={index === 0}>
-              <summary><span className="mono">{layer.id}</span><Badge tone={layer.kind === "grok" ? "info" : "violet"}>{layer.kind}</Badge><Badge tone="neutral">{layer.mode}</Badge><span className="mono">{typeof layer.source === "string" ? layer.source : `${layer.source.layer}${layer.source.path}`}</span></summary>
+              <summary><span className="mono">{layer.id}</span><Badge tone={layer.kind === "pattern" ? "info" : "violet"}>{layer.kind}</Badge><Badge tone="neutral">{layer.mode}</Badge><span className="mono">{typeof layer.source === "string" ? layer.source : `${layer.source.layer}${layer.source.path}`}</span></summary>
               <div className="form-grid layer-editor-fields">
                 <label className="form-field">Layer ID<input value={layer.id} onChange={(event) => updateLayer(index, { id: event.target.value })} /></label>
-                <label className="form-field">Тип<select value={layer.kind} onChange={(event) => { const kind = event.target.value as Layer["kind"]; updateLayer(index, { kind, composite: kind === "grok" ? rootComposite || null : null, codec: kind === "codec" ? "json" : null }); }}><option value="grok">grok</option><option value="codec">codec</option></select></label>
+                <label className="form-field">Тип<select value={layer.kind} onChange={(event) => { const kind = event.target.value as Layer["kind"]; updateLayer(index, { kind, composite: kind === "pattern" ? rootComposite || null : null, codec: kind === "codec" ? "json" : null }); }}><option value="pattern">pattern</option><option value="codec">codec</option></select></label>
                 <label className="form-field">Mode<select value={layer.mode} onChange={(event) => updateLayer(index, { mode: event.target.value as Layer["mode"] })}><option value="fullmatch">fullmatch</option><option value="probe">probe</option></select></label>
-                {layer.kind === "grok" ? <label className="form-field">Composite<select value={layer.composite ?? ""} onChange={(event) => updateLayer(index, { composite: event.target.value })}><option value="">Выберите Composite</option>{composites.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label> : <label className="form-field">Codec<select value={layer.codec ?? "json"} onChange={(event) => updateLayer(index, { codec: event.target.value as Layer["codec"] })}><option value="json">json</option><option value="kv">kv</option><option value="cef">cef</option><option value="csv">csv</option></select></label>}
+                {layer.kind === "pattern" ? <label className="form-field">Composite<select value={layer.composite ?? ""} onChange={(event) => updateLayer(index, { composite: event.target.value })}><option value="">Выберите Composite</option>{composites.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label> : <label className="form-field">Codec<select value={layer.codec ?? "json"} onChange={(event) => updateLayer(index, { codec: event.target.value as Layer["codec"] })}><option value="json">json</option><option value="kv">kv</option><option value="cef">cef</option><option value="csv">csv</option></select></label>}
                 {typeof layer.source === "string" ? <label className="form-field form-field-wide">Источник<input value="$raw" readOnly /></label> : <>
                   <label className="form-field">Source Layer<select value={layer.source.layer} onChange={(event) => { if (typeof layer.source === "object") updateLayer(index, { source: { ...layer.source, layer: event.target.value } }); }}>{currentLayers.filter((item) => item.id !== layer.id).map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label>
                   <label className="form-field">JSON Pointer внутри fields<input className="mono" value={layer.source.path} onChange={(event) => { if (typeof layer.source === "object") updateLayer(index, { source: { ...layer.source, path: event.target.value } }); }} placeholder="/$remainder или /field" /></label>
@@ -997,9 +997,9 @@ export default function EditorPage({ parserId, draftIdentifier, draftParserId, i
               {selected && <div className="selected-component-editor">
                 <div className="form-grid">
                   <label className="form-field">Имя<input value={selected.name} disabled={existingNames.has(selected.name)} onChange={(event) => updateComponent(selected.name, { name: event.target.value.toUpperCase().replaceAll(" ", "_") })} /></label>
-                  {selected.kind === "composite" && <label className="form-field">Syntax<select value={selected.syntax ?? "tree"} onChange={(event) => updateComponent(selected.name, { syntax: event.target.value })}><option value="tree">tree</option><option value="grok">grok</option></select></label>}
+                  {selected.kind === "composite" && <label className="form-field">Syntax<select value={selected.syntax ?? "tree"} onChange={(event) => updateComponent(selected.name, { syntax: event.target.value })}><option value="tree">tree</option><option value="regex">regex</option></select></label>}
                   <label className="form-field form-field-wide">Описание<input value={selected.description} onChange={(event) => updateComponent(selected.name, { description: event.target.value })} /></label>
-                  {selected.kind === "literal" ? <label className="form-field form-field-wide">Значения, по одному на строку<textarea rows={4} value={(selected.values ?? []).join("\n")} onChange={(event) => updateComponent(selected.name, { values: splitLines(event.target.value), positive_examples: splitLines(event.target.value) })} /></label> : <label className="form-field form-field-wide">{selected.kind === "composite" ? "Grok / tree pattern" : "Regex"}<textarea className="code-input" rows={4} value={selected.pattern ?? ""} onChange={(event) => updateComponent(selected.name, { pattern: event.target.value })} placeholder={selected.kind === "composite" ? "%{IPV4:src_ip}%{SP}%{PORT:src_port}" : "[0-9]{1,5}"} /></label>}
+                  {selected.kind === "literal" ? <label className="form-field form-field-wide">Значения, по одному на строку<textarea rows={4} value={(selected.values ?? []).join("\n")} onChange={(event) => updateComponent(selected.name, { values: splitLines(event.target.value), positive_examples: splitLines(event.target.value) })} /></label> : <label className="form-field form-field-wide">{selected.kind === "composite" ? "Pattern / tree pattern" : "Regex"}<textarea className="code-input" rows={4} value={selected.pattern ?? ""} onChange={(event) => updateComponent(selected.name, { pattern: event.target.value })} placeholder={selected.kind === "composite" ? "%{IPV4:src_ip}%{SP}%{PORT:src_port}" : "[0-9]{1,5}"} /></label>}
                   <label className="form-field">Положительные примеры<textarea rows={3} value={selected.positive_examples.join("\n")} onChange={(event) => updateComponent(selected.name, { positive_examples: splitLines(event.target.value) })} /></label>
                   <label className="form-field">Отрицательные примеры<textarea rows={3} value={selected.negative_examples.join("\n")} onChange={(event) => updateComponent(selected.name, { negative_examples: splitLines(event.target.value) })} /></label>
                 </div>

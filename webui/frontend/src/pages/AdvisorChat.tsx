@@ -39,7 +39,7 @@ export default function AdvisorChat({ raw, work, onInsert, onWork, onDraft }: { 
       {open && <section className="advisor-panel" aria-label="Консультант по парсеру">
         <div className="advisor-header"><div><strong>Консультант</strong><span>Текущая рабочая копия, Registry и документация</span></div><button className="icon-button" onClick={() => setOpen(false)} aria-label="Скрыть консультанта"><X size={17} /></button></div>
         <div className="advisor-messages">
-          {!messages.length && <div className="advisor-empty">Спросите, что переиспользовать, почему не совпадает Grok или что нужно проверить в документации.</div>}
+          {!messages.length && <div className="advisor-empty">Спросите, что переиспользовать, почему не совпадает pattern или что нужно проверить в документации.</div>}
           {messages.map((message, index) => <div className={`advisor-message advisor-message-${message.role}`} key={index}><small>{message.role === "user" ? "Вы" : "Консультант"}</small>{message.role === "advisor" ? <EntityText text={message.text} onInsert={onInsert} /> : <p>{message.text}</p>}</div>)}
           {busy && <Loading label="Консультант проверяет данные…" />}
         </div>

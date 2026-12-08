@@ -325,9 +325,9 @@ class RegistryService:
         from parser_registry.services import workbench as registry_workbench
         return registry_workbench.next_components(self.snapshot, definitions, raw, parser_id, component_name)
 
-    def dream_report(self) -> dict:
-        from parser_registry.services.dream import consolidation_report
-        return consolidation_report(self.snapshot)
+    def dream_report(self, trigger: str = "manual") -> dict:
+        from parser_registry.services.dream import DreamRequest, run_dream
+        return run_dream(self.snapshot, DreamRequest(trigger=trigger, requested_by="webui"))
 
     def dream_replay(self) -> dict:
         from parser_registry.engine import validate_snapshot

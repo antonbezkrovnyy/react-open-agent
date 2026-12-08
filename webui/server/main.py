@@ -258,8 +258,10 @@ def create_app(service: RegistryService | None = None, normalization_service: No
         return normalization_service.publish(draft_id)
 
     @app.get("/api/dream/report")
-    def dream_report():
-        return service.dream_report()
+    def dream_report(trigger: str = "manual"):
+        if trigger not in {"manual", "normalization", "automatic"}:
+            raise HTTPException(status_code=400, detail="invalid dream trigger")
+        return service.dream_report(trigger)
 
     @app.post("/api/dream/replay")
     def dream_replay():

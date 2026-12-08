@@ -62,13 +62,14 @@ export default function DreamPage() {
           <Stat label="Дубли" value={report.data.summary.duplicate_components} hint="Одинаковые значения или grammar" />
           <Stat label="Не используются" value={report.data.summary.unused_components} hint="Недостижимы из parser" />
           <Stat label="Нужен перевод" value={report.data.summary.english_descriptions} hint="Английские описания без русского текста" />
+          {report.data.summary.proposals !== undefined && <Stat label="Предложения" value={report.data.summary.proposals} hint="Конкретные сигналы извне: нормализатор или ручной ввод" />}
         </div>
         <Panel>
-          <div className="section-heading"><div><h2>Кандидаты на консолидацию</h2><p>{report.data.note}</p></div><Badge tone="info">read-only</Badge></div>
+          <div className="section-heading"><div><h2>Кандидаты на консолидацию</h2><p>{report.data.note}</p></div><Badge tone="info">read-only · {report.data.trigger ?? "manual"}</Badge></div>
           {!report.data.candidates.length && <Empty>Объективных кандидатов не найдено</Empty>}
           {report.data.candidates.map((candidate) => <div className="analysis-row" key={candidate.candidate_id}>
             <div>
-              <div className="editor-actions"><Badge tone="violet">{kindLabels[candidate.kind]}</Badge><strong>{candidate.title}</strong><small className="mono">{candidate.candidate_id}</small></div>
+              <div className="editor-actions"><Badge tone="violet">{kindLabels[candidate.kind] ?? candidate.kind}</Badge>{candidate.origin && candidate.origin !== "consolidation" && <Badge tone="neutral">{candidate.origin}</Badge>}<strong>{candidate.title}</strong><small className="mono">{candidate.candidate_id}</small></div>
               <p><strong className="mono">{candidate.entities.slice(0, candidate.kind === "localization" ? 12 : candidate.entities.length).join(", ")}{candidate.kind === "localization" && candidate.entities.length > 12 ? ` … ещё ${candidate.entities.length - 12}` : ""}</strong></p>
               <p>{candidate.reason}</p>
               <small>{candidate.action}</small>

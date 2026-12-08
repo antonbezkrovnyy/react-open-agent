@@ -87,8 +87,8 @@ class FakeService:
     def next_components(self, definitions, raw, parser_id=None, component_name=None):
         return {"input": raw, "matched_current": "", "residual": raw, "complete": True, "done": False, "items": [{"name": "SP", "kind": "literal", "matched": " "}]}
 
-    def dream_report(self):
-        return {"release": 14, "read_only": True, "can_apply": False, "summary": {"candidates": 1}, "candidates": [{"candidate_id": "DREAM-001", "kind": "duplicate_components"}]}
+    def dream_report(self, trigger="manual"):
+        return {"release": 14, "trigger": trigger, "read_only": True, "can_apply": False, "summary": {"candidates": 1}, "candidates": [{"candidate_id": "DREAM-001", "kind": "duplicate_components"}]}
 
     def dream_replay(self):
         return {"ok": True, "issues": [], "evidence": 1763, "read_only": True, "changed": False}
