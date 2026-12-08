@@ -5,10 +5,9 @@ from parser_registry.domain import (
     Composite,
     EvidenceCase,
     FieldSpec,
-    Layer,
     Literal,
     ParserDefinition,
-    SourceRef,
+    SourceRef,    make_layer,
 )
 
 
@@ -20,17 +19,17 @@ def dag_snapshot(layers=None):
         parser_id="test.json_dag",
         family="test",
         layers=layers or [
-            Layer(
+            make_layer(
                 id="action",
                 source=SourceRef(layer="json", path="/event/payload"),
                 composite="ACTION_VALUE",
             ),
-            Layer(
+            make_layer(
                 id="format",
                 source=SourceRef(layer="json", path="/meta/format"),
                 composite="FORMAT_VALUE",
             ),
-            Layer(id="json", source="$raw", kind="codec", codec="json"),
+            make_layer(id="json", source="$raw", kind="codec", codec="json"),
         ],
         required_fields=["action", "format"],
         record_schema=[
@@ -107,8 +106,8 @@ def test_missing_and_wrong_type_sources_identify_failed_layer():
 
     parser = snapshot.parsers[0].model_copy(update={
         "layers": [
-            Layer(id="json", source="$raw", kind="codec", codec="json"),
-            Layer(
+            make_layer(id="json", source="$raw", kind="codec", codec="json"),
+            make_layer(
                 id="action",
                 source=SourceRef(layer="json", path="/event"),
                 composite="ACTION_VALUE",
@@ -126,8 +125,8 @@ def test_array_source_path_executes():
         parser_id="test.array_path",
         family="test",
         layers=[
-            Layer(id="json", source="$raw", kind="codec", codec="json"),
-            Layer(
+            make_layer(id="json", source="$raw", kind="codec", codec="json"),
+            make_layer(
                 id="action",
                 source=SourceRef(layer="json", path="/events/0/action"),
                 composite="ACTION_VALUE",
@@ -174,24 +173,24 @@ def test_layer_contract_rejects_invalid_graphs_and_legacy_mixing():
         SourceRef(layer="json", path="event.payload")
     with pytest.raises(ValueError, match="unknown_source_layer"):
         dag_snapshot(layers=[
-            Layer(id="json", source="$raw", kind="codec", codec="json"),
-            Layer(id="action", source=SourceRef(layer="missing", path="/x"), composite="ACTION_VALUE"),
+            make_layer(id="json", source="$raw", kind="codec", codec="json"),
+            make_layer(id="action", source=SourceRef(layer="missing", path="/x"), composite="ACTION_VALUE"),
         ])
     with pytest.raises(ValueError, match="invalid_layer_source"):
         dag_snapshot(layers=[
-            Layer(id="json", source="$raw", kind="codec", codec="json"),
-            Layer(id="action", source="$input", composite="ACTION_VALUE"),
+            make_layer(id="json", source="$raw", kind="codec", codec="json"),
+            make_layer(id="action", source="$input", composite="ACTION_VALUE"),
         ])
     with pytest.raises(ValueError, match="layer_dependency_cycle"):
         dag_snapshot(layers=[
-            Layer(id="json", source="$raw", kind="codec", codec="json"),
-            Layer(id="a", source=SourceRef(layer="b", path="/x"), composite="ACTION_VALUE"),
-            Layer(id="b", source=SourceRef(layer="a", path="/x"), composite="ACTION_VALUE"),
+            make_layer(id="json", source="$raw", kind="codec", codec="json"),
+            make_layer(id="a", source=SourceRef(layer="b", path="/x"), composite="ACTION_VALUE"),
+            make_layer(id="b", source=SourceRef(layer="a", path="/x"), composite="ACTION_VALUE"),
         ])
     with pytest.raises(ValueError, match="layer ids must be unique"):
         dag_snapshot(layers=[
-            Layer(id="json", source="$raw", kind="codec", codec="json"),
-            Layer(id="json", source=SourceRef(layer="json", path="/event"), composite="ACTION_VALUE"),
+            make_layer(id="json", source="$raw", kind="codec", codec="json"),
+            make_layer(id="json", source=SourceRef(layer="json", path="/event"), composite="ACTION_VALUE"),
         ])
     with pytest.raises(ValueError, match="parser requires layers"):
         ParserDefinition(

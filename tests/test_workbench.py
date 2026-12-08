@@ -1,4 +1,4 @@
-from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, SourceRef, make_layer
 import parser_registry.services.workbench as registry_workbench
 
 
@@ -52,8 +52,8 @@ def json_parser():
     current = snapshot()
     return current.parsers[0].model_copy(update={
         "layers": [
-            Layer(id="decode", source="$raw", kind="codec", codec="json"),
-            Layer(id="root", source=SourceRef(layer="decode", path="/message"), composite="ACTION_COUNT_TREE"),
+            make_layer(id="decode", source="$raw", kind="codec", codec="json"),
+            make_layer(id="root", source=SourceRef(layer="decode", path="/message"), composite="ACTION_COUNT_TREE"),
         ],
         "evidence": [EvidenceCase(raw='{"message":"Deny 12"}', expected={"action": "Deny", "count": "12"})],
     })

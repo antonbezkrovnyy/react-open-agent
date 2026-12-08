@@ -1,6 +1,6 @@
 from examples.cisco_registry import build_cisco_snapshot
 from parser_registry.engine import atom_pattern_issues, build_snapshot, execute_component, execute_parser, valid_timestamp, validate_snapshot
-from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, SourceRef, make_layer
 
 
 def test_invalid_field_source_reports_accepted_grammar():
@@ -9,7 +9,7 @@ def test_invalid_field_source_reports_accepted_grammar():
     parser = ParserDefinition(
         parser_id="custom.event",
         family="custom",
-        layers=[Layer(id="root", composite="ROOT")],
+        layers=[make_layer(id="root", composite="ROOT")],
         required_fields=["action"],
         record_schema=[FieldSpec(name="action", source="raw.action", description="Action")],
         evidence=[EvidenceCase(raw="x", expected={"action": "x"})],
@@ -68,7 +68,7 @@ def test_catch_all_is_rejected_even_when_execution_matches():
     parser = ParserDefinition(
         parser_id="test.catchall",
         family="test",
-        layers=[Layer(id="root", composite="RAW_MESSAGE")],
+        layers=[make_layer(id="root", composite="RAW_MESSAGE")],
         required_fields=["message"],
         evidence=[{"raw": "abc", "expected": {"message": "abc"}}],
         negative_evidence=[""],
@@ -94,8 +94,8 @@ def test_capture_collision_stops_execution():
         parser_id="test.collision",
         family="test",
         layers=[
-            Layer(id="first", composite="FIRST"),
-            Layer(id="second", composite="SECOND", source=SourceRef(layer="first", path="/body")),
+            make_layer(id="first", composite="FIRST"),
+            make_layer(id="second", composite="SECOND", source=SourceRef(layer="first", path="/body")),
         ],
         required_fields=["value"],
         evidence=[{"raw": "onealpha", "expected": {}}],
@@ -137,7 +137,7 @@ def test_json_object_layer():
     parser = ParserDefinition(
         parser_id="test.json",
         family="test",
-        layers=[Layer(id="json", kind="codec", codec="json")],
+        layers=[make_layer(id="json", kind="codec", codec="json")],
         required_fields=["user"],
         evidence=[{"raw": '{"user":"alice"}', "expected": {"user": "alice"}}],
         negative_evidence=["not json"],
@@ -222,7 +222,7 @@ def timestamp_snapshot():
         parsers=[ParserDefinition(
             parser_id="test.timestamp",
             family="test",
-            layers=[Layer(id="root", composite="TIMESTAMP_ROOT")],
+            layers=[make_layer(id="root", composite="TIMESTAMP_ROOT")],
             required_fields=["timestamp"],
             record_schema=[FieldSpec(name="timestamp", source="$raw.timestamp", type="timestamp", description="Observed datetime")],
             evidence=[EvidenceCase(raw="Feb 12 2023 13:00:30", expected={"timestamp": "Feb 12 2023 13:00:30"})],

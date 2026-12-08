@@ -1,5 +1,5 @@
 from normalization.dream import consolidation_report
-from normalization.schemas import FieldDefinition, LookupDefinition, TransformDefinition
+from normalization.schemas import FieldDefinition
 from tests.test_normalization import runtime_snapshot
 
 

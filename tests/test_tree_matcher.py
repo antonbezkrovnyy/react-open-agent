@@ -2,7 +2,7 @@ import pytest
 
 from parser_registry.engine.matchers import tree as tree_matcher
 from parser_registry.engine import build_snapshot, execute_component, pattern_example_issues
-from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, make_layer
 
 
 def tree_snapshot():
@@ -238,7 +238,7 @@ def test_tree_parser_passes_validation_and_postgres_publication(postgres_registr
         parsers=[ParserDefinition(
             parser_id="test.tree_action",
             family="test",
-            layers=[Layer(id="root", composite="ACTION_ENTRY")],
+            layers=[make_layer(id="root", composite="ACTION_ENTRY")],
             required_fields=["action"],
             record_schema=[
                 FieldSpec(name="action", source="$.action", description="Extracted action"),

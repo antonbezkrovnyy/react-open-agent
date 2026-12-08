@@ -1,4 +1,4 @@
-from typing import Literal as TypingLiteral
+from typing import Annotated, Literal as TypingLiteral
 
 from pydantic import Field, model_validator
 
@@ -144,24 +144,39 @@ class SourceRef(RegistryModel):
         return self
 
 
-class Layer(RegistryModel):
+class LayerBase(RegistryModel):
     id: str = Field(pattern=r"[a-z][a-z0-9_]*$")
     source: str | SourceRef = Field(default="$raw")
-    kind: TypingLiteral["pattern", "codec"] = "pattern"
     mode: TypingLiteral["fullmatch", "probe"] = "fullmatch"
-    composite: str | None = None
-    codec: TypingLiteral["cef", "csv", "kv", "json"] | None = None
     params: dict = Field(default_factory=dict)
 
+
+class PatternLayer(LayerBase):
+    kind: TypingLiteral["pattern"] = "pattern"
+    composite: str = Field(min_length=1)
+    codec: None = None
+
+
+class CodecLayer(LayerBase):
+    kind: TypingLiteral["codec"] = "codec"
+    codec: TypingLiteral["cef", "csv", "kv", "json"]
+    composite: None = None
+
     @model_validator(mode="after")
-    def check_layer(self):
-        if self.kind == "pattern" and (not self.composite or self.codec is not None):
-            raise ValueError("pattern layer requires a composite and forbids codec")
-        if self.kind == "codec" and (self.composite is not None or self.codec is None):
-            raise ValueError("codec layer requires codec and forbids composite")
-        if self.mode == "probe" and self.kind == "codec" and self.codec != "json":
+    def check_probe(self):
+        if self.mode == "probe" and self.codec != "json":
             raise ValueError("probe codec currently supports only json")
         return self
+
+
+Layer = Annotated[PatternLayer | CodecLayer, Field(discriminator="kind")]
+
+
+def make_layer(**data) -> Layer:
+    """Собрать нужный вариант Layer по наличию codec."""
+    if data.get("kind") == "codec" or "codec" in data:
+        return CodecLayer(**data)
+    return PatternLayer(**data)
 
 
 class EvidenceCase(RegistryModel):

@@ -1,7 +1,7 @@
 import pytest
 
 from parser_registry.engine import build_snapshot, dispatch, execute_component, execute_parser, validate_snapshot
-from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, make_layer
 from parser_registry.services.semantic import documents
 
 
@@ -18,7 +18,7 @@ def action_snapshot():
     parser = ParserDefinition(
         parser_id="asa.action",
         family="asa",
-        layers=[Layer(id="root", kind="pattern", source="$raw", composite="ASA_ACTION_TEXT")],
+        layers=[make_layer(id="root", kind="pattern", source="$raw", composite="ASA_ACTION_TEXT")],
         required_fields=["action"],
         record_schema=[FieldSpec(
             name="action",

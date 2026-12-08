@@ -1,6 +1,6 @@
 from parser_registry.engine import pipeline
 from parser_registry.engine import build_snapshot, execute_parser, probe_json
-from parser_registry.domain import Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.domain import Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, make_layer
 
 
 def minimal_snapshot():
@@ -22,7 +22,7 @@ def minimal_snapshot():
         parsers=[ParserDefinition(
             parser_id="test.security",
             family="test",
-            layers=[Layer(id="root", composite="ACTION_VALUE")],
+            layers=[make_layer(id="root", composite="ACTION_VALUE")],
             required_fields=["action"],
             record_schema=[FieldSpec(name="action", source="$.action", description="Action")],
             evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],

@@ -12,9 +12,8 @@ from parser_registry.domain import (
     ParserResponse,
     Pitfall,
     ResearchReport,
-    Layer,
     StructureNode,
-    Uncertainty,
+    Uncertainty,    make_layer,
 )
 
 
@@ -151,7 +150,7 @@ def conditional_snapshot():
         parsers=[ParserDefinition(
             parser_id="test.conditional",
             family="test",
-            layers=[Layer(id="root", composite="PROTOCOL_ENTRY")],
+            layers=[make_layer(id="root", composite="PROTOCOL_ENTRY")],
             required_fields=["protocol"],
             record_schema=[
                 FieldSpec(name="protocol", source="$.protocol", description="Observed protocol"),

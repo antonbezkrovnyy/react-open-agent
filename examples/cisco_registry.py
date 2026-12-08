@@ -3,7 +3,7 @@ from pathlib import Path
 
 from parser_registry.services import runtime as registry_storage
 from parser_registry.engine import build_snapshot, enrich_record_schemas, execute_parser
-from parser_registry.domain import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot, SourceRef
+from parser_registry.domain import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, SourceRef, make_layer
 
 
 CORPUS = Path("data/artifact_cisco_firewall.log")
@@ -137,9 +137,9 @@ def parser_definition(
     required: list[str],
     applicability: list[CaptureCondition] | None = None,
 ) -> ParserDefinition:
-    layers = [Layer(id="envelope", composite="SYSLOG_NOYEAR_TAG" if payload is None else "SYSLOG_RFC3164")]
+    layers = [make_layer(id="envelope", composite="SYSLOG_NOYEAR_TAG" if payload is None else "SYSLOG_RFC3164")]
     if payload is None:
-        layers.append(Layer(
+        layers.append(make_layer(
             id="kv",
             kind="codec",
             codec="kv",
@@ -153,7 +153,7 @@ def parser_definition(
             },
         ))
     else:
-        layers.append(Layer(id="event", composite=payload, source=SourceRef(layer="envelope", path="/asa_msg")))
+        layers.append(make_layer(id="event", composite=payload, source=SourceRef(layer="envelope", path="/asa_msg")))
     integer_fields = {
         "pri", "asa_severity", "asa_msg_id", "src_port", "dst_port",
         "hit_cnt", "icmp_type", "icmp_code", "interval_seconds",

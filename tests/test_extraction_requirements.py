@@ -9,7 +9,7 @@ from normalization.extraction import (
     regression_pass_requirement,
 )
 from parser_registry.engine import build_snapshot, validate_snapshot
-from parser_registry.domain import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.domain import Atom, Composite, FieldSpec, Literal, ParserDefinition, make_layer
 
 
 RAW = "denied 22"
@@ -33,7 +33,7 @@ def parser_snapshots():
         parsers=[ParserDefinition(
             parser_id="test.count",
             family="test",
-            layers=[Layer(id="root", composite="ACTION_COUNT")],
+            layers=[make_layer(id="root", composite="ACTION_COUNT")],
             required_fields=["action"],
             record_schema=[FieldSpec(name="action", source="$.action", description="Action")],
             evidence=[{"raw": RAW, "expected": {"action": "denied"}}],
@@ -69,7 +69,6 @@ def requirement(base_release=0) -> ExtractionRequirement:
 
 
 def test_extraction_requirement_full_versioned_lifecycle(postgres_registry):
-    from normalization import storage as normalization_storage
 
     base, implemented = parser_snapshots()
     assert validate_snapshot(implemented)["ok"] is True

@@ -1,12 +1,12 @@
 from parser_registry.services.dream import DreamProposal, DreamRequest, consolidation_report, run_dream
-from parser_registry.domain import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition, RegistrySnapshot
+from parser_registry.domain import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, make_layer
 
 
 def parser(parser_id: str, field_type: str) -> ParserDefinition:
     return ParserDefinition(
         parser_id=parser_id,
         family="custom",
-        layers=[Layer(id="root", composite="ROOT")],
+        layers=[make_layer(id="root", composite="ROOT")],
         required_fields=["result"],
         record_schema=[FieldSpec(name="result", source="$.result", type=field_type)],
         evidence=[{"raw": "ok", "expected": {"result": "ok"}}],

@@ -15,10 +15,9 @@ from parser_registry.domain import (
     Composite,
     EvidenceCase,
     FieldSpec,
-    Layer,
     Literal,
     ParserDefinition,
-    SourceRef,
+    SourceRef,    make_layer,
 )
 
 
@@ -33,13 +32,13 @@ def characterization_snapshot():
         parser_id="test.json_dag",
         family="test.json",
         layers=[
-            Layer(id="json", source="$raw", kind="codec", codec="json", mode="probe"),
-            Layer(
+            make_layer(id="json", source="$raw", kind="codec", codec="json", mode="probe"),
+            make_layer(
                 id="action",
                 source=SourceRef(layer="json", path="/event/payload"),
                 composite="ACTION_VALUE",
             ),
-            Layer(
+            make_layer(
                 id="format",
                 source=SourceRef(layer="json", path="/meta/format"),
                 composite="FORMAT_VALUE",
@@ -74,7 +73,7 @@ def characterization_snapshot():
     literal_parser = ParserDefinition(
         parser_id="test.literal",
         family="test.literal",
-        layers=[Layer(id="action", composite="ACTION_VALUE")],
+        layers=[make_layer(id="action", composite="ACTION_VALUE")],
         required_fields=["action"],
         record_schema=[
             FieldSpec(name="action", source="$.action", description="Observed action"),

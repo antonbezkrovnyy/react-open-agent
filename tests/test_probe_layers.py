@@ -6,10 +6,9 @@ from parser_registry.domain import (
     Composite,
     EvidenceCase,
     FieldSpec,
-    Layer,
     Literal,
     ParserDefinition,
-    SourceRef,
+    SourceRef,    make_layer,
 )
 
 
@@ -18,33 +17,33 @@ RAW = '<123> {"event":{"payload":"denied"}} %ASA-4-106100'
 
 def probe_snapshot(include_suffix=True, duplicate_suffix=False):
     layers = [
-        Layer(
+        make_layer(
             id="syslog",
             source="$raw",
             composite="SYSLOG_PREFIX",
             mode="probe",
         ),
-        Layer(
+        make_layer(
             id="json",
             source=SourceRef(layer="syslog", path="/$remainder"),
             kind="codec",
             codec="json",
             mode="probe",
         ),
-        Layer(
+        make_layer(
             id="action",
             source=SourceRef(layer="json", path="/event/payload"),
             composite="ACTION_VALUE",
         ),
     ]
     if include_suffix:
-        layers.append(Layer(
+        layers.append(make_layer(
             id="asa",
             source=SourceRef(layer="json", path="/$remainder"),
             composite="ASA_SUFFIX",
         ))
     if duplicate_suffix:
-        layers.append(Layer(
+        layers.append(make_layer(
             id="asa_duplicate",
             source=SourceRef(layer="json", path="/$remainder"),
             composite="ASA_SUFFIX",
@@ -210,4 +209,4 @@ def test_legacy_pattern_probe_returns_exact_remainder():
 
 def test_probe_codec_capability_is_explicit():
     with pytest.raises(ValueError, match="supports only json"):
-        Layer(id="kv", source="$raw", kind="codec", codec="kv", mode="probe")
+        make_layer(id="kv", source="$raw", kind="codec", codec="kv", mode="probe")

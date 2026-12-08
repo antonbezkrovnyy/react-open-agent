@@ -1,12 +1,12 @@
 from parser_registry.engine import build_snapshot, unreachable_components, validate_snapshot
-from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, make_layer
 
 
 def release_snapshot():
     parser = ParserDefinition(
         parser_id="test.lifecycle",
         family="test",
-        layers=[Layer(id="root", composite="ACTION_VALUE")],
+        layers=[make_layer(id="root", composite="ACTION_VALUE")],
         required_fields=["action"],
         record_schema=[FieldSpec(name="action", source="$.action", description="Observed action")],
         evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],

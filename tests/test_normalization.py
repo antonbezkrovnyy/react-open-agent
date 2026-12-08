@@ -29,7 +29,7 @@ from normalization.schemas import (
     ValueSet,
 )
 from parser_registry.engine import build_snapshot, component_validation_issues, dispatch, validate_snapshot
-from parser_registry.domain import Atom, Composite, FieldSpec, Layer, Literal, ParserDefinition
+from parser_registry.domain import Atom, Composite, FieldSpec, Literal, ParserDefinition, make_layer
 
 
 RAW = "Accepted 22 host1"
@@ -54,7 +54,7 @@ def definitions(on_unknown="error"):
     parser = ParserDefinition(
         parser_id="test.auth",
         family="test",
-        layers=[Layer(id="root", composite="AUTH_LINE")],
+        layers=[make_layer(id="root", composite="AUTH_LINE")],
         required_fields=["event", "port", "host"],
         record_schema=[
             FieldSpec(name="event", source="$.event", description="Event word"),
@@ -339,7 +339,7 @@ def timestamp_snapshot():
     parser = ParserDefinition(
         parser_id="test.timestamp",
         family="test",
-        layers=[Layer(id="root", composite="TIMESTAMP_LINE")],
+        layers=[make_layer(id="root", composite="TIMESTAMP_LINE")],
         required_fields=["timestamp"],
         record_schema=[FieldSpec(name="timestamp", source="$.timestamp", description="Year-less timestamp")],
         evidence=[{"raw": "Oct 23 08:51:09", "expected": {"timestamp": "Oct 23 08:51:09"}}],
