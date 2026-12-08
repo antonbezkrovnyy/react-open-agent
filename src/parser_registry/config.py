@@ -1,4 +1,6 @@
+from functools import lru_cache
 import os
+from pathlib import Path
 
 from dotenv import dotenv_values
 from pydantic import Field
@@ -28,9 +30,19 @@ class Settings(BaseSettings):
         return settings
 
     @staticmethod
+    @lru_cache(maxsize=8)
+    def _dotenv_values(path: str, modified_ns: int) -> dict[str, str | None]:
+        return dotenv_values(path)
+
+    @staticmethod
     def config_value(name: str) -> str | None:
         """Единая точка чтения: `.env` проекта важнее устаревшей переменной shell."""
-        return dotenv_values(".env").get(name) or os.getenv(name)
+        path = ".env"
+        try:
+            modified_ns = Path(path).stat().st_mtime_ns
+        except OSError:
+            modified_ns = 0
+        return Settings._dotenv_values(path, modified_ns).get(name) or os.getenv(name)
 
     @staticmethod
     def positive_int(name: str, default: int) -> int:

@@ -22,12 +22,17 @@ def error_response(code: str, message: str, **details) -> str:
         **details,
     }, ensure_ascii=False, default=str)
 
+def validation_error_details(error: ValidationError) -> list[dict]:
+    """JSON-safe форма ошибок: ctx может содержать ValueError и не сериализуется в JSONB."""
+    return json.loads(error.json())
+
+
 def validation_error_response(error: ValidationError) -> str:
     details = [{
         "parameter": ".".join(str(part) for part in item["loc"]) or "arguments",
         "problem": item["msg"],
         "received": repr(item.get("input"))[:500],
-    } for item in error.errors()]
+    } for item in validation_error_details(error)]
     return error_response(
         "invalid_response",
         "Исправь только ParserResponse по схеме; не повторяй исследование.",
@@ -128,7 +133,7 @@ def run_step(
                 message="Parser-агент вернул ParserResponse вне схемы.",
                 recovery=recovery,
                 evidence=[raw],
-                details={"validation_errors": error.errors()},
+                details={"validation_errors": validation_error_details(error)},
             )
             runner_feedback_ids.append(reported["id"])
             if trajectory is not None:
