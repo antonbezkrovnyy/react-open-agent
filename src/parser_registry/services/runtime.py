@@ -51,7 +51,7 @@ def save_draft(snapshot: RegistrySnapshot, base_release: int | None = None) -> d
 
 
 def get_draft(draft_id: str) -> dict | None:
-    with Session(engine()) as session:
+    with session_scope() as session:
         return drafts.get_draft(session, draft_id)
 
 
@@ -62,7 +62,7 @@ def load_active() -> RegistrySnapshot:
 
 
 def load_release(version: int) -> RegistrySnapshot | None:
-    with Session(engine()) as session:
+    with session_scope() as session:
         return releases.load_release(session, version)
 
 
@@ -112,7 +112,7 @@ def list_feedback(
     query: str = "",
     inbox: bool = False,
 ) -> list[dict]:
-    with Session(engine()) as session:
+    with session_scope() as session:
         return feedback_repository.list_feedback(session, status, agent, target_agent, category, query, inbox)
 
 
@@ -134,17 +134,17 @@ def save_research(response: ParserResponse, report: ResearchReport | None = None
 
 
 def get_research(research_id: int) -> dict | None:
-    with Session(engine()) as session:
+    with session_scope() as session:
         return research.get_research(session, research_id)
 
 
 def research_count() -> int:
-    with Session(engine()) as session:
+    with session_scope() as session:
         return research.research_count(session)
 
 
 def semantic_count() -> int:
-    with Session(engine()) as session:
+    with session_scope() as session:
         return len(session.scalars(select(SemanticEmbeddingRecord)).all())
 
 
