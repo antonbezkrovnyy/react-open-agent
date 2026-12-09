@@ -1,5 +1,38 @@
+import json
+
+from langchain_core.messages import AIMessage
+
 from parser_registry.services.dream import DreamProposal, DreamRequest, consolidation_report, run_dream
-from parser_registry.domain import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, make_layer
+from parser_registry.domain import (
+    Atom,
+    Composite,
+    EvidenceCase,
+    FieldSpec,
+    Literal,
+    ParserDefinition,
+    ParserResponse,
+    RegistrySnapshot,
+    make_layer,
+)
+from parser_registry.engine import build_snapshot, compact_snapshot, execute_parser, validate_snapshot
+
+
+class FakeLocalizationModel:
+    def __init__(self, russian=True):
+        self.russian = russian
+        self.calls = 0
+
+    def invoke(self, messages):
+        self.calls += 1
+        targets = json.loads(messages[-1].content)
+        translations = {
+            identifier: f"Русское описание {identifier}" if self.russian else f"English description {identifier}"
+            for identifier in targets
+        }
+        return AIMessage(
+            content=json.dumps({"translations": translations}, ensure_ascii=False),
+            usage_metadata={"input_tokens": 100, "output_tokens": 50, "total_tokens": 150},
+        )
 
 
 def parser(parser_id: str, field_type: str) -> ParserDefinition:
@@ -106,3 +139,373 @@ def test_run_dream_defaults_to_manual_trigger():
     assert report["summary"]["proposals"] == 0
     assert report["summary"]["normalization_proposals"] == 0
     assert report["proposal_ids"] == []
+
+
+def compactable_snapshot() -> RegistrySnapshot:
+    parser = ParserDefinition(
+        parser_id="test.compaction",
+        family="test",
+        layers=[make_layer(id="root", composite="ROOT")],
+        required_fields=["left", "right"],
+        record_schema=[
+            FieldSpec(name="left", source="$.left", description="Left value"),
+            FieldSpec(name="right", source="$.right", description="Right value"),
+        ],
+        evidence=[
+            EvidenceCase(raw="denied allowed", expected={"left": "denied", "right": "allowed"}),
+            EvidenceCase(raw="allowed denied", expected={"left": "allowed", "right": "denied"}),
+        ],
+        negative_evidence=["denied", "unknown unknown"],
+        description="Compaction regression parser",
+    )
+    return build_snapshot(
+        literals=[
+            Literal(name="LEFT_SPACE", values=[" "], negative_examples=["_"], description="Left separator"),
+            Literal(name="RIGHT_SPACE", values=[" "], negative_examples=["_"], description="Right separator"),
+            Literal(name="UNUSED_LITERAL", values=["x"], negative_examples=["y"], description="Unused literal"),
+        ],
+        atoms=[
+            Atom(name="LEFT_VALUE", pattern="(?:denied|allowed)", positive_examples=["denied", "allowed"],
+                 negative_examples=["unknown"], description="Left value"),
+            Atom(name="RIGHT_VALUE", pattern="(?:denied|allowed)", positive_examples=["allowed", "denied"],
+                 negative_examples=["unknown"], description="Right value"),
+            Atom(name="UNUSED_ATOM", pattern="x", positive_examples=["x"], negative_examples=["y"],
+                 description="Unused atom"),
+        ],
+        composites=[
+            Composite(name="LEFT_CAPTURE", syntax="tree", pattern="%{LEFT_VALUE}",
+                      positive_examples=["denied", "allowed"], negative_examples=["unknown"], description="Left capture"),
+            Composite(name="RIGHT_CAPTURE", syntax="tree", pattern="%{RIGHT_VALUE}",
+                      positive_examples=["allowed", "denied"], negative_examples=["unknown"], description="Right capture"),
+            Composite(
+                name="ROOT",
+                syntax="tree",
+                pattern="%{LEFT_CAPTURE:left}%{LEFT_SPACE}%{RIGHT_CAPTURE:right}%{RIGHT_SPACE}?",
+                positive_examples=["denied allowed", "allowed denied"],
+                negative_examples=["denied", "unknown unknown"],
+                description="Root captures",
+            ),
+            Composite(name="UNUSED_COMPOSITE", syntax="tree", pattern="%{UNUSED_ATOM}",
+                      positive_examples=["x"], negative_examples=["y"], description="Unused composite"),
+        ],
+        parsers=[parser],
+        family_descriptions={"test": "Compaction tests"},
+    )
+
+
+def publishable_compactable_snapshot() -> RegistrySnapshot:
+    snapshot = compactable_snapshot()
+    return snapshot.model_copy(update={
+        "literals": [item for item in snapshot.literals if item.name != "UNUSED_LITERAL"],
+        "atoms": [item for item in snapshot.atoms if item.name != "UNUSED_ATOM"],
+        "composites": [item for item in snapshot.composites if item.name != "UNUSED_COMPOSITE"],
+    })
+
+
+def test_compaction_merges_transitive_duplicates_and_removes_unreachable():
+    snapshot = compactable_snapshot()
+    parser = snapshot.parsers[0]
+    before = [execute_parser(snapshot, parser, case.raw) for case in parser.evidence]
+
+    compacted, report = compact_snapshot(snapshot)
+
+    assert report["status"] == "compacted"
+    assert report["changed"] is True
+    assert report["equivalence"]["ok"] is True
+    assert report["before"] == {"literals": 3, "atoms": 3, "composites": 4, "parsers": 1}
+    assert report["after"] == {"literals": 1, "atoms": 1, "composites": 2, "parsers": 1}
+    assert {item["kind"] for item in report["merged"]} == {"literal", "atom", "composite"}
+    assert {item["kind"] for item in report["removed"]} == {"literal", "atom", "composite"}
+    root = next(item for item in compacted.composites if item.name == "ROOT")
+    assert root.pattern == "%{LEFT_CAPTURE:left}%{LEFT_SPACE}%{LEFT_CAPTURE:right}%{LEFT_SPACE}?"
+    literal = next(item for item in compacted.literals if item.name == "LEFT_SPACE")
+    assert literal.description.splitlines() == ["Left separator", "Right separator"]
+    assert [execute_parser(compacted, compacted.parsers[0], case.raw) for case in parser.evidence] == before
+    assert validate_snapshot(compacted)["ok"] is True
+
+    unchanged, second = compact_snapshot(compacted)
+    assert second["status"] == "unchanged"
+    assert unchanged.content_hash() == compacted.content_hash()
+
+
+def test_compaction_does_not_merge_permuted_literal_alternatives():
+    snapshot = publishable_compactable_snapshot()
+    literals = []
+    for item in snapshot.literals:
+        if item.name == "LEFT_SPACE":
+            item = item.model_copy(update={"values": [" ", "\t"]})
+        elif item.name == "RIGHT_SPACE":
+            item = item.model_copy(update={"values": ["\t", " "]})
+        literals.append(item)
+    snapshot = snapshot.model_copy(update={"literals": literals})
+
+    compacted, report = compact_snapshot(snapshot)
+
+    assert report["equivalence"]["ok"] is True
+    assert {item.name for item in compacted.literals} == {"LEFT_SPACE", "RIGHT_SPACE"}
+
+
+def test_capture_mutation_is_a_review_candidate_not_an_automatic_change():
+    snapshot = build_snapshot(
+        literals=[
+            Literal(name="LEFT_ACTION", values=["denied"], negative_examples=["allowed"], description="Left action"),
+            Literal(name="RIGHT_ACTION", values=["allowed"], negative_examples=["denied"], description="Right action"),
+        ],
+        composites=[Composite(
+            name="ROOT",
+            syntax="regex",
+            pattern="(?:left %{LEFT_ACTION:action}|right %{RIGHT_ACTION:action})",
+            positive_examples=["left denied", "right allowed"],
+            negative_examples=["left allowed"],
+            description="Contextual action",
+        )],
+        parsers=[ParserDefinition(
+            parser_id="test.capture_probe",
+            family="test",
+            layers=[make_layer(id="root", composite="ROOT")],
+            required_fields=["action"],
+            record_schema=[FieldSpec(name="action", source="$.action", description="Observed action")],
+            evidence=[
+                EvidenceCase(raw="left denied", expected={"action": "denied"}),
+                EvidenceCase(raw="right allowed", expected={"action": "allowed"}),
+            ],
+            negative_evidence=["left allowed"],
+            description="Capture probe parser",
+        )],
+        family_descriptions={"test": "Capture probe tests"},
+    )
+
+    report = run_dream(snapshot)
+
+    candidates = [item for item in report["candidates"] if item["kind"] == "capture_mutation"]
+    assert candidates
+    assert candidates[0]["references"]["mutated_raw"] == "left allowed"
+    assert report["read_only"] is True
+    assert report["can_apply"] is False
+
+
+def test_dream_recovery_report_separates_covered_and_unknown():
+    snapshot = compactable_snapshot()
+    covered = snapshot.parsers[0].evidence[0].raw
+
+    report = run_dream(snapshot, raws=[covered, covered, "totally unrelated"])
+
+    assert report["summary"]["recovery_observations"] == 3
+    assert report["summary"]["recovery_covered"] == 2
+    assert report["summary"]["recovery_unknown"] == 1
+    recovery = [item for item in report["candidates"] if item["origin"] == "recovery"]
+    assert len(recovery) == 1
+    assert recovery[0]["references"]["raw"] == "totally unrelated"
+
+
+def test_apply_compaction_publishes_equivalent_release(postgres_registry):
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+    before = postgres_registry.load_active()
+    raw = before.parsers[0].evidence[0].raw
+    expected = execute_parser(before, before.parsers[0], raw)["captures"]
+
+    applied = postgres_registry.apply_compaction()
+
+    assert applied["ok"] is True
+    assert applied["version"] == 2
+    after = postgres_registry.load_active()
+    assert (len(after.literals), len(after.atoms), len(after.composites)) == (1, 1, 2)
+    assert execute_parser(after, after.parsers[0], raw)["captures"] == expected
+    unchanged = postgres_registry.apply_compaction()
+    assert unchanged["status"] == "unchanged"
+    assert unchanged["version"] == 2
+
+
+def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgres_registry, monkeypatch):
+    from normalization.extraction import ExtractionRequirement, propose_requirement
+    from parser_registry.services.feedback import normalization_to_parser
+
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+    active = postgres_registry.load_active()
+    parser = active.parsers[0]
+    raw = "allowed\tdenied extra"
+    proposed = propose_requirement(active, ExtractionRequirement(
+        family_id=parser.family,
+        parser_id=parser.parser_id,
+        field="tail",
+        expected_contract={"type": "string", "nullable": True},
+        evidence={"sample_rows": [raw], "coverage": 1.0},
+        golden_tests=[{"raw": raw, "expected": {"tail": "extra"}}],
+        impact={"blocked_records": 1, "family_volume": 1, "consumer": "test.consumer", "priority": "normal"},
+        base_parser_release=active.version,
+    ))
+    assert proposed["ok"] is True, proposed
+    requirement_id = proposed["requirement"]["requirement_id"]
+    normalization_to_parser(
+        "extraction_requirement",
+        parser.parser_id,
+        "Нужен новый capture tail на новой RAW",
+        [raw],
+        "Извлечь tail как string и пройти golden tests",
+        details={"requirement_id": requirement_id},
+    )
+    postgres_registry.report_feedback("uncovered_raw", "Previous missing RAW", ["denied allowed"], blocking=True)
+    postgres_registry.report_feedback(
+        "normalization_review",
+        "Unrelated normalization review",
+        ["denied allowed"],
+        agent="normalization",
+        target_agent="parser",
+    )
+    calls = []
+
+    def fake_research(agent, raw, **kwargs):
+        calls.append(raw)
+        assert "extraction_requirement" in kwargs["guidance"]
+        assert '"field": "tail"' in kwargs["guidance"]
+        active = postgres_registry.load_active()
+        literal = active.literals[0].model_copy(update={"values": [" ", "\t"]})
+        parser = active.parsers[0]
+        root = next(item for item in active.composites if item.name == "ROOT")
+        root = root.model_copy(update={
+            "pattern": (
+                "%{LEFT_CAPTURE:left}%{LEFT_SPACE}%{RIGHT_CAPTURE:right}%{RIGHT_SPACE}?"
+                "(?:%{RIGHT_SPACE}%{EXTRA_CAPTURE:tail})?"
+            ),
+            "positive_examples": [*root.positive_examples, raw],
+        })
+        updated = parser.model_copy(update={
+            "evidence": [*parser.evidence, EvidenceCase(
+                raw=raw,
+                expected={"left": "allowed", "right": "denied", "tail": "extra"},
+            )],
+            "record_schema": [*parser.record_schema, FieldSpec(
+                name="tail",
+                source="$.tail",
+                required=False,
+                description="Optional trailing value",
+            )],
+        })
+        extra_atom = Atom(
+            name="EXTRA_VALUE",
+            pattern="[a-z]+",
+            positive_examples=["extra"],
+            negative_examples=["123"],
+            description="Trailing value",
+        )
+        extra_composite = Composite(
+            name="EXTRA_CAPTURE",
+            syntax="tree",
+            pattern="%{EXTRA_VALUE}",
+            positive_examples=["extra"],
+            negative_examples=["123"],
+            description="Trailing capture",
+        )
+        candidate = build_snapshot(
+            active,
+            literals=[literal],
+            atoms=[extra_atom],
+            composites=[root, extra_composite],
+            parsers=[updated],
+        )
+        draft = postgres_registry.save_draft(candidate)
+        published = postgres_registry.publish_draft(draft["draft_id"])
+        assert published["ok"] is True
+        return ParserResponse(
+            decision="reuse",
+            parser_id=parser.parser_id,
+            log_description="Observed capture format",
+            reason="Dream recovery",
+        ), 1
+
+    from parser_registry.entrypoints import dream as dream_entrypoint
+
+    monkeypatch.setattr(dream_entrypoint, "run_observation", fake_research)
+    localization_model = FakeLocalizationModel()
+    report = dream_entrypoint.apply_dream(
+        DreamRequest(),
+        ["denied allowed", "denied allowed"],
+        agent=object(),
+        localization_model=localization_model,
+    )
+
+    assert report["application"]["ok"] is True
+    assert report["application"]["recovery"]["covered_without_model"] == 3
+    assert report["application"]["recovery"]["researched"] == []
+    extraction = report["application"]["feedback"]["extraction"]
+    assert extraction["ok"] is True
+    assert len(extraction["items"][0]["research"]) == 1
+    assert extraction["items"][0]["status"] == "resolved"
+    assert calls == [raw]
+    assert report["application"]["verification"]["covered"] == 4
+    assert report["application"]["localization"]["model_calls"] == 1
+    assert report["application"]["draft_cleanup"]["deleted"]
+    assert postgres_registry.get_draft(saved["draft_id"]) is None
+    feedback = postgres_registry.list_feedback(None)
+    previous = next(item for item in feedback if item["category"] == "uncovered_raw")
+    extraction_feedback = next(item for item in feedback if item["category"] == "extraction_requirement")
+    unrelated = next(item for item in feedback if item["category"] == "normalization_review")
+    assert previous["status"] == "resolved"
+    assert extraction_feedback["status"] == "resolved"
+    assert unrelated["status"] == "open"
+
+
+def test_draft_cleanup_deletes_only_published_with_persisted_release(postgres_registry):
+    snapshot = publishable_compactable_snapshot()
+    published_draft = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(published_draft["draft_id"])["version"] == 1
+    active = postgres_registry.load_active()
+    unfinished = postgres_registry.save_draft(build_snapshot(
+        active,
+        family_descriptions={"test": "Unfinished draft work"},
+    ))
+
+    cleaned = postgres_registry.cleanup_drafts()
+
+    assert cleaned["ok"] is True
+    assert [item["draft_id"] for item in cleaned["deleted"]] == [published_draft["draft_id"]]
+    assert postgres_registry.get_draft(published_draft["draft_id"]) is None
+    assert postgres_registry.get_draft(unfinished["draft_id"])["status"] == "draft"
+    assert postgres_registry.load_active().version == 1
+    assert postgres_registry.cleanup_drafts()["deleted"] == []
+
+
+def test_localization_changes_only_descriptions_and_is_idempotent(postgres_registry):
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+    before = postgres_registry.load_active()
+    raw = before.parsers[0].evidence[0].raw
+    expected = execute_parser(before, before.parsers[0], raw)["captures"]
+    model = FakeLocalizationModel()
+
+    from parser_registry.entrypoints import dream as dream_entrypoint
+
+    localized = dream_entrypoint.apply_localization(model)
+
+    assert localized["ok"] is True
+    assert localized["version"] == 2
+    assert localized["model_calls"] == 1
+    assert localized["total_tokens"] == 150
+    after = postgres_registry.load_active()
+    assert after.parsers[0].description.startswith("Русское описание")
+    assert after.family_descriptions["test"].startswith("Русское описание")
+    assert after.composites[-1].pattern == before.composites[-1].pattern
+    assert execute_parser(after, after.parsers[0], raw)["captures"] == expected
+    unchanged = dream_entrypoint.apply_localization(model)
+    assert unchanged["status"] == "unchanged"
+    assert unchanged["version"] == 2
+    assert model.calls == 1
+
+
+def test_invalid_localization_does_not_publish(postgres_registry):
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+
+    from parser_registry.entrypoints import dream as dream_entrypoint
+
+    result = dream_entrypoint.apply_localization(FakeLocalizationModel(russian=False))
+
+    assert result["ok"] is False
+    assert "localization_not_russian" in result["error"]
+    assert postgres_registry.load_active().version == 1

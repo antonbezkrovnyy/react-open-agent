@@ -54,6 +54,29 @@ Cold corpus запускает agent на пустой Registry: он сам с�
 uv run python -m parser_registry.entrypoints.cli "<RAW-строка>"
 ```
 
+## Dream recovery и компактизация
+
+Read-only анализ активного release и corpus:
+
+```powershell
+uv run parser-dream --corpus data/artifact_cisco_firewall.log --json
+```
+
+Dream показывает дубликаты и неиспользуемые компоненты, конфликты типов, recovery-очередь и metamorphic capture probes. Probe — диагностический сигнал, а не доказательство дефекта и не разрешение менять grammar.
+
+Применение recovery и maintenance активного Registry:
+
+```powershell
+uv run parser-dream --corpus data/artifact_cisco_firewall.log --apply --output research/dream-applied.json
+uv run parser-dream --apply  # feedback, компактизация, переводы и очистка без corpus
+```
+
+Recovery сначала повторяет dispatch без модели и исследует только оставшиеся `unknown`/`ambiguous`. Для `extraction_requirement` Dream загружает typed requirement нормализатора, передаёт его в research и закрывает feedback только после проверки output contract и всех golden captures. Неподдерживаемые feedback остаются открытыми с `deferred`.
+
+Компактизация объединяет одинаковые Literal/Atom/Composite, перенаправляет ссылки, сохраняет описания/примеры и удаляет недостижимые компоненты. Локализация переводит только описания Literal/Atom/Composite/parser/Family через structured model response; grammar, captures и Evidence не меняются. До публикации старый и новый Registry сравниваются по всей parser Evidence: dispatch, `parser_id`, captures и residual должны совпасть. Затем выполняется обычная release validation и semantic indexing.
+
+После применения Dream удаляет только `published` drafts, для которых существует release с тем же content hash. Активные, rejected и stale drafts сохраняются. Семантическая атрибуция полей остаётся задачей нормализатора и mapper, а не Dream/parser.
+
 ## Проверка
 
 Быстрые unit- и characterization-тесты не требуют PostgreSQL:

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from parser_registry.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
 from parser_registry.domain.primitives import canonical_hash as canonical_hash
+from parser_registry.engine import compact_snapshot
 from parser_registry.services.publication import publish_draft as publish_release
 from parser_registry.services.publication import with_evidence_history as merge_release_history
 from parser_registry.services.research import save_research as save_research_result
@@ -53,6 +54,11 @@ def save_draft(snapshot: RegistrySnapshot, base_release: int | None = None) -> d
 def get_draft(draft_id: str) -> dict | None:
     with Session(engine()) as session:
         return drafts.get_draft(session, draft_id)
+
+
+def cleanup_drafts() -> dict:
+    with session_scope() as session:
+        return drafts.delete_published(session)
 
 
 def load_active() -> RegistrySnapshot:
@@ -148,7 +154,22 @@ def semantic_count() -> int:
         return len(session.scalars(select(SemanticEmbeddingRecord)).all())
 
 
-def run_dream(request=None) -> dict:
+def run_dream(request=None, raws: list[str] | None = None) -> dict:
     from parser_registry.services.dream import run_dream as _run_dream
 
-    return _run_dream(load_active(), request)
+    return _run_dream(load_active(), request, raws)
+
+
+def apply_compaction() -> dict:
+    snapshot = load_active()
+    compacted, compaction = compact_snapshot(snapshot)
+    if not compaction["changed"]:
+        return {"ok": True, "status": "unchanged", "version": snapshot.version, "compaction": compaction}
+    if not compaction["equivalence"]["ok"]:
+        return {"ok": False, "error": "compaction_equivalence_failed", "compaction": compaction}
+    saved = save_draft(
+        compacted.model_copy(update={"version": 0}),
+        base_release=snapshot.version,
+    )
+    published = publish_draft(saved["draft_id"])
+    return {**published, "compaction": compaction}

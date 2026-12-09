@@ -66,12 +66,16 @@ def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monk
     metrics = make_model_metrics()
     actual, research_id = run_observation(
         FakeAgent(), raw, show_response=False, show_tools=False, model_metrics=metrics,
+        guidance="Typed extraction requirement",
     )
     assert actual == expected
     assert research_id == 1
     assert metrics["total_tokens"] == 15
     assert postgres_registry.research_count() == 1
     events = [json.loads(line) for line in (tmp_path / "trace.jsonl").read_text().splitlines()]
+    started = next(event for event in events if event["event"] == "observation_start")
+    assert started["guidance"] == "Typed extraction requirement"
+    assert "Typed extraction requirement" in started["prompt"]
     assert events[-1]["event"] == "research_saved"
 
 

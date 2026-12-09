@@ -24,6 +24,7 @@ def run_observation(
     trace_path: Path | None = None,
     trace_context: dict | None = None,
     trace_metrics: dict | None = None,
+    guidance: str | None = None,
 ) -> tuple[ParserResponse, int]:
     if trace_path is None:
         trace_path = Path(os.getenv("PARSER_TRACE_PATH", "research/bricks.traces.jsonl"))
@@ -35,6 +36,12 @@ def run_observation(
             "или недостающий кирпичик, не переписывай совпавшие части.\n"
             + json.dumps(diagnosis, ensure_ascii=False)
         )
+    if guidance is not None:
+        prompt += (
+            "\n\nДополнительная typed задача Dream. Выполни её через минимальный draft; "
+            "не завершай reuse, пока требование не выполнено.\n"
+            + guidance
+        )
     trajectory.record(
         "observation_start",
         raw=raw,
@@ -42,6 +49,7 @@ def run_observation(
         prompt_version=PROMPT_VERSION,
         prompt_sha256=prompt_hash(prompt),
         diagnosis=diagnosis,
+        guidance=guidance,
     )
     try:
         response = run_step(

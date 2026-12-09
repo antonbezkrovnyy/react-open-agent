@@ -68,6 +68,7 @@ src/parser_registry/
 | Модуль | Ответственность |
 |---|---|
 | `build.py` | Сборка snapshot, разрешение зависимостей, near-miss evidence, обогащение схем. |
+| `compact.py` | Эквивалентная компактизация Literal/Atom/Composite, перенаправление ссылок и сравнение поведения Evidence. |
 | `dispatch.py` | Выбор парсера (covered/ambiguous/unknown) и LRU-кэш результатов. |
 | `execute.py` | Исполнение одного `ParserDefinition` по DAG слоёв. |
 | `layers.py` | Топологический порядок слоёв, JSON Pointer между слоями, контроль probe-остатков. |
@@ -89,7 +90,7 @@ src/parser_registry/
 | `db.py` | `SessionFactory`, Engine, `session_scope`, UTC-хелперы. |
 | `models.py` | Таблицы `parser_metadata`, `parser_releases`, `parser_drafts`, `parser_feedback`, `parser_semantic_embeddings`, `parser_research`. |
 | `releases.py` | Чтение активного релиза, истории и поиск по content hash. |
-| `drafts.py` | Сохранение и чтение черновиков. |
+| `drafts.py` | Сохранение и чтение черновиков; очистка только published drafts с подтверждённым release. |
 | `feedback.py` | Дедуплицированный feedback-репозиторий. |
 | `research.py` | Сохранение и чтение исследований. |
 | `semantic_index.py` | Эмбеддинги и состояние индекса. |
@@ -112,7 +113,7 @@ src/parser_registry/
 | `workbench_suggestions.py` | Подсказка следующих компонентов для продолжения разбора. |
 | `runtime.py` | Прикладной фасад над storage для CLI, агента и webui. |
 | `feedback.py` | Высокоуровневые сценарии feedback. |
-| `dream.py` | Read-only консолидационный отчёт. |
+| `dream.py` | Read-only консолидация, recovery-очередь и metamorphic capture probes; применение выполняется через entrypoint и обычную публикацию. |
 | `pack.py` | YAML-экспорт parser/Family. |
 
 ## `agent/`
@@ -142,6 +143,7 @@ src/parser_registry/
 |---|---|
 | `cli.py` | Запуск агента: `python -m parser_registry.entrypoints.cli`. |
 | `corpus.py` | Пакетный research и replay корпуса. |
+| `dream.py` | Read-only Dream, recovery, typed feedback, локализация описаний, безопасная компактизация и очистка published drafts через `--apply`. |
 | `visualize.py` | Offline HTML/SVG-визуализация активного Registry. |
 | `registry_visualize.html` | Шаблон отчёта. |
 

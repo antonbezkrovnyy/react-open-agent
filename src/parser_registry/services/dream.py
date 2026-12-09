@@ -6,6 +6,7 @@ from pydantic import Field
 
 from parser_registry.domain.models import RegistrySnapshot
 from parser_registry.domain.primitives import RegistryModel
+from parser_registry.engine import execute_observation, execute_parser
 from parser_registry.services.workbench_components import component_usage
 
 
@@ -44,9 +45,28 @@ class DreamRequest(RegistryModel):
     proposals: list[DreamProposal] = Field(default_factory=list)
 
 
+class LocalizationResponse(RegistryModel):
+    translations: dict[str, str]
+
+
+def localization_targets(snapshot: RegistrySnapshot) -> dict[str, str]:
+    targets = {}
+    for kind, items in (("literal", snapshot.literals), ("atom", snapshot.atoms), ("composite", snapshot.composites)):
+        for item in items:
+            if _english_only(item.description):
+                targets[f"{kind}:{item.name}"] = item.description
+    for parser in snapshot.parsers:
+        if _english_only(parser.description):
+            targets[f"parser:{parser.parser_id}"] = parser.description
+    for family, description in snapshot.family_descriptions.items():
+        if _english_only(description):
+            targets[f"family:{family}"] = description
+    return targets
+
+
 def _component_signature(item, kind: str):
     if kind == "literal":
-        return kind, tuple(sorted(item.values))
+        return kind, tuple(item.values)
     if kind == "atom":
         return kind, item.pattern
     return kind, item.syntax, item.pattern
@@ -54,6 +74,67 @@ def _component_signature(item, kind: str):
 
 def _english_only(description: str) -> bool:
     return bool(re.search(r"[A-Za-z]", description)) and not bool(re.search(r"[А-Яа-я]", description))
+
+
+def _capture_mutation_candidates(snapshot: RegistrySnapshot, limit: int = 100) -> list[dict]:
+    candidates = []
+    probes = 0
+    for parser in snapshot.parsers:
+        results = [(case.raw, execute_parser(snapshot, parser, case.raw)) for case in parser.evidence]
+        observed = {
+            field.name: sorted(
+                value
+                for _, result in results
+                for value in [result["captures"].get(field.name)]
+                if isinstance(value, str) and value
+            )
+            for field in parser.record_schema
+            if field.category == "dynamic"
+        }
+        parser_probes = 0
+        for raw, result in results:
+            for field in parser.record_schema:
+                if field.category != "dynamic":
+                    continue
+                original = result["captures"].get(field.name)
+                if not isinstance(original, str) or not original or raw.count(original) != 1:
+                    continue
+                alternatives = [value for value in observed.get(field.name, []) if value != original]
+                if not alternatives:
+                    continue
+                replacement = alternatives[0]
+                mutated = raw.replace(original, replacement, 1)
+                mutated_result = execute_parser(snapshot, parser, mutated)
+                probes += 1
+                parser_probes += 1
+                mismatch = mutated_result["ok"] and mutated_result["captures"].get(field.name) != replacement
+                if not mutated_result["ok"] or mismatch:
+                    candidates.append({
+                        "kind": "capture_mutation",
+                        "title": "Capture не устойчив к замене наблюдаемого значения",
+                        "entities": [f"{parser.parser_id}:{field.name}"],
+                        "reason": (
+                            "При замене одного значения на другое значение того же поля из Evidence "
+                            "parser отклонил RAW или вернул другой capture."
+                        ),
+                        "action": "Проверить границы capture через draft; один probe не является разрешением на изменение.",
+                        "references": {
+                            "raw": raw,
+                            "mutated_raw": mutated,
+                            "field": field.name,
+                            "expected": replacement,
+                            "actual": mutated_result["captures"].get(field.name),
+                            "error": mutated_result["error"],
+                        },
+                        "origin": "consolidation",
+                    })
+                if parser_probes >= 10 or probes >= limit:
+                    break
+            if parser_probes >= 10 or probes >= limit:
+                break
+        if probes >= limit:
+            break
+    return candidates
 
 
 def _collect(snapshot: RegistrySnapshot) -> tuple[list[dict], list[str]]:
@@ -146,11 +227,7 @@ def _collect(snapshot: RegistrySnapshot) -> tuple[list[dict], list[str]]:
                 "Согласовать тип или явно задокументировать различие; captures не менять автоматически.",
             )
 
-    english_descriptions = []
-    for kind, items in (("literal", snapshot.literals), ("atom", snapshot.atoms), ("composite", snapshot.composites)):
-        english_descriptions.extend(f"{kind}:{item.name}" for item in items if _english_only(item.description))
-    english_descriptions.extend(f"parser:{parser.parser_id}" for parser in snapshot.parsers if _english_only(parser.description))
-    english_descriptions.extend(f"family:{family}" for family in sorted(families) if _english_only(snapshot.family_descriptions.get(family, "")))
+    english_descriptions = sorted(localization_targets(snapshot))
     if english_descriptions:
         add(
             "localization",
@@ -159,6 +236,7 @@ def _collect(snapshot: RegistrySnapshot) -> tuple[list[dict], list[str]]:
             f"{len(english_descriptions)} описаний содержат английский текст без русского пояснения.",
             "Предложить русские описания через draft; имена, grammar, captures и Evidence не менять. После публикации пересчитать semantic index.",
         )
+    candidates.extend(_capture_mutation_candidates(snapshot))
     return candidates, english_descriptions
 
 
@@ -175,6 +253,7 @@ def _summary(candidates: list[dict], english_descriptions: list[str]) -> dict:
         "unused_components": counts["unused_component"],
         "missing_descriptions": counts["missing_description"],
         "field_type_conflicts": counts["field_type_conflict"],
+        "capture_mutation_candidates": counts["capture_mutation"],
         "localization": counts["localization"],
         "english_descriptions": len(english_descriptions),
     }
@@ -207,7 +286,36 @@ def _proposal_candidate(proposal: DreamProposal) -> dict:
     }
 
 
-def run_dream(snapshot: RegistrySnapshot, request: DreamRequest | None = None) -> dict:
+def recovery_report(snapshot: RegistrySnapshot, raws: list[str]) -> dict:
+    counts = {"observations": 0, "covered": 0, "unknown": 0, "ambiguous": 0}
+    candidates = []
+    for index, raw in enumerate(raws, 1):
+        selected = execute_observation(snapshot, raw)
+        status = selected["dispatch_status"]
+        counts["observations"] += 1
+        counts[status] += 1
+        if status == "covered":
+            continue
+        diagnosis = selected.get("diagnosis") or {}
+        candidates.append({
+            "kind": "recovery_needed",
+            "title": "RAW требует повторного исследования",
+            "entities": [f"observation:{index}"],
+            "reason": f"Active release вернул {status}: {selected.get('error')}.",
+            "action": "Сначала повторить dispatch после остальных изменений; модель вызывать только для оставшегося unknown/ambiguous.",
+            "references": {
+                "raw": raw,
+                "status": status,
+                "failed_stage": diagnosis.get("failed_stage"),
+                "failed_layer": diagnosis.get("failed_layer"),
+                "error": diagnosis.get("error", selected.get("error")),
+            },
+            "origin": "recovery",
+        })
+    return {"summary": counts, "candidates": candidates}
+
+
+def run_dream(snapshot: RegistrySnapshot, request: DreamRequest | None = None, raws: list[str] | None = None) -> dict:
     """Полный отчёт Dream: собственные находки плюс конкретные внешние предложения.
 
     `request.trigger` фиксирует инициатора: ручной запуск, сигнал нормализатора
@@ -216,11 +324,14 @@ def run_dream(snapshot: RegistrySnapshot, request: DreamRequest | None = None) -
     request = request or DreamRequest()
     candidates, english_descriptions = _collect(snapshot)
     candidates.extend(_proposal_candidate(proposal) for proposal in request.proposals)
+    recovery = recovery_report(snapshot, raws or [])
+    candidates.extend(recovery["candidates"])
     candidates = _numbered(candidates)
     summary = {
         **_summary(candidates, english_descriptions),
         "proposals": len(request.proposals),
         "normalization_proposals": sum(proposal.source == "normalization" for proposal in request.proposals),
+        **{f"recovery_{key}": value for key, value in recovery["summary"].items()},
     }
     return {
         "release": snapshot.version,

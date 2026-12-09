@@ -80,6 +80,26 @@ family_descriptions=None, enrich=True, literals=None)`:
 `validate_components(snapshot)` проверяет только компонентную часть — это
 быстрый режим для черновика.
 
+### Dream recovery и компактизация
+
+`parser-dream --corpus <RAW> --apply` сначала повторяет dispatch всего corpus без модели. Research запускается только для оставшихся `unknown`/`ambiguous`; после recovery выполняется финальный replay.
+
+`compact_snapshot` дополнительно сокращает ядро без изменения `parser_id` и имён captures:
+
+1. удаляет компоненты вне dependency closure всех parsers;
+2. объединяет Literal только с одинаковым порядком значений и Atom с одинаковым regex;
+3. перенаправляет `%{NAME}`-ссылки и итеративно объединяет ставшие одинаковыми Composite;
+4. сохраняет описания и positive/negative examples объединённых компонентов;
+5. сравнивает старый и новый dispatch, captures и residual на всей положительной и отрицательной parser Evidence.
+
+Публикация возможна только при успешном сравнении и затем проходит обычные `validate_snapshot`, stale-проверку и semantic indexing. Metamorphic capture probes в Dream являются только кандидатами для review и сами не меняют Registry.
+
+Дополнительные этапы `--apply`:
+
+- **Localization** переводит только описания Literal/Atom/Composite/parser/Family. Structured response обязан содержать ровно запрошенные IDs и русский текст; execution сравнивается на Evidence до публикации.
+- **Feedback inbox** обрабатывает coverage feedback через replay, а `extraction_requirement` — через typed requirement и research с guidance. Автоматическое resolve возможно только при правильном output contract и успешных golden captures. Остальные записи получают `deferred` и остаются открытыми.
+- **Draft cleanup** удаляет только `published` drafts после подтверждения release с тем же content hash. Активные, rejected и stale drafts не удаляются.
+
 ### Что видит пользователь
 
 `ValidationReport` со scopes `architecture`, `execution`, `semantic`,

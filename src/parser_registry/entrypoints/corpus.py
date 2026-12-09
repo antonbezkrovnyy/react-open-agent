@@ -207,7 +207,7 @@ def main() -> None:
             trigger="automatic",
             requested_by="corpus",
             note=f"run:{args.run_name}",
-        ))
+        ), lines)
         dream_path = Path("research") / f"{args.run_name}.dream.json"
         dream_path.write_text(json.dumps(dream, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         summary["dream"] = {

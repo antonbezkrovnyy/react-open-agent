@@ -8,6 +8,7 @@ from .build import (
     normalize_parser_metadata,
     resolved_composites,
 )
+from .compact import compact_snapshot, compaction_equivalence
 from .dispatch import clear_dispatch_cache, dispatch, execute_observation
 from .execute import execute_parser, failure, merge_captures
 from .fields import conditions_match, field_type_error, missing_capture, valid_timestamp
@@ -35,6 +36,8 @@ __all__ = [
     "ensure_near_miss_evidence",
     "compute_near_miss_evidence",
     "apply_near_miss_evidence",
+    "compact_snapshot",
+    "compaction_equivalence",
     "layers_for_parser",
     "ordered_layers",
     "pointer_value",

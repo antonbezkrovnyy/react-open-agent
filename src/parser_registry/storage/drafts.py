@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from parser_registry.domain.models import RegistrySnapshot
@@ -5,6 +6,7 @@ from parser_registry.domain.primitives import canonical_hash
 
 from .db import utc_datetime
 from .models import DraftRecord, MetadataRecord
+from .releases import find_by_content_hash
 
 
 def save_draft(session: Session, snapshot: RegistrySnapshot, base_release: int | None = None) -> dict:
@@ -61,3 +63,21 @@ def update_draft(session: Session, draft_id: str, status: str, report: dict) -> 
     record.status = status
     record.report = report
     record.updated_at = utc_datetime()
+
+
+def delete_published(session: Session) -> dict:
+    deleted = []
+    skipped = []
+    records = session.scalars(
+        select(DraftRecord).where(DraftRecord.status == "published").order_by(DraftRecord.created_at)
+    ).all()
+    for record in records:
+        snapshot = RegistrySnapshot.model_validate(record.payload)
+        release = find_by_content_hash(session, snapshot.content_hash())
+        if release is None:
+            skipped.append({"draft_id": record.draft_id, "reason": "published_release_missing"})
+            continue
+        deleted.append({"draft_id": record.draft_id, "release": release.version})
+        session.delete(record)
+    session.flush()
+    return {"ok": True, "deleted": deleted, "skipped": skipped}
