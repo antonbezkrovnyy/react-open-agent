@@ -88,14 +88,15 @@ src/parser_registry/
 | Модуль | Ответственность |
 |---|---|
 | `db.py` | `SessionFactory`, Engine, `session_scope`, UTC-хелперы. |
-| `models.py` | Таблицы `parser_metadata`, `parser_releases`, `parser_drafts`, `parser_feedback`, `parser_semantic_embeddings`, `parser_research`. |
+| `models.py` | Таблицы `parser_metadata`, `parser_releases`, `parser_drafts`, `parser_feedback`, `parser_semantic_embeddings`, `parser_research`, `parser_localized_descriptions`. У Research также `response_ru`/`report_ru`. |
 | `releases.py` | Чтение активного релиза, истории и поиск по content hash. |
 | `drafts.py` | Сохранение и чтение черновиков; очистка только published drafts с подтверждённым release. |
 | `feedback.py` | Дедуплицированный feedback-репозиторий. |
-| `research.py` | Сохранение и чтение исследований. |
+| `research.py` | Сохранение и чтение исследований, русские пользовательские копии. |
+| `localization.py` | Английские описания компонентов и полей для model/semantic index. |
 | `semantic_index.py` | Эмбеддинги и состояние индекса. |
 | `migrations.py` | Программный запуск Alembic. |
-| `migrations/versions/` | `0001_initial`, `0002_feedback_and_timestamps`. |
+| `migrations/versions/` | `0001_initial`, `0002_feedback_and_timestamps`, `0003_research_and_description_localization`. |
 
 ## `services/`
 
@@ -113,7 +114,7 @@ src/parser_registry/
 | `workbench_suggestions.py` | Подсказка следующих компонентов для продолжения разбора. |
 | `runtime.py` | Прикладной фасад над storage для CLI, агента и webui. |
 | `feedback.py` | Высокоуровневые сценарии feedback. |
-| `dream.py` | Read-only консолидация, recovery-очередь и metamorphic capture probes; применение выполняется через entrypoint и обычную публикацию. |
+| `dream.py` | Read-only консолидация, recovery-очередь, capture probes и bilingual Research/localization targets; применение через entrypoint и обычную публикацию. |
 | `pack.py` | YAML-экспорт parser/Family. |
 
 ## `agent/`

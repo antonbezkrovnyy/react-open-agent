@@ -30,7 +30,22 @@ def get_research(session: Session, research_id: int) -> dict | None:
     return {
         "response": ParserResponse.model_validate(record.response),
         "report": ResearchReport.model_validate(record.report) if record.report is not None else None,
+        "response_ru": record.response_ru,
+        "report_ru": record.report_ru,
     }
+
+
+def list_research(session: Session) -> list[ResearchRecord]:
+    return list(session.scalars(select(ResearchRecord).order_by(ResearchRecord.id)).all())
+
+
+def update_localization(session: Session, research_id: int, response_ru: dict, report_ru: dict | None) -> None:
+    record = session.get(ResearchRecord, research_id)
+    if record is None:
+        raise ValueError("research_not_found")
+    record.response_ru = response_ru
+    record.report_ru = report_ru
+    session.flush()
 
 
 def research_count(session: Session) -> int:

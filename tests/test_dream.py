@@ -11,26 +11,42 @@ from parser_registry.domain import (
     Literal,
     ParserDefinition,
     ParserResponse,
+    FormatFeature,
+    Pitfall,
     RegistrySnapshot,
+    ResearchReport,
+    StructureNode,
+    Uncertainty,
     make_layer,
 )
 from parser_registry.engine import build_snapshot, compact_snapshot, execute_parser, validate_snapshot
 
 
 class FakeLocalizationModel:
-    def __init__(self, russian=True):
+    def __init__(self, russian=True, raw=False, preserve=False):
         self.russian = russian
+        self.raw = raw
+        self.preserve = preserve
         self.calls = 0
 
     def invoke(self, messages):
         self.calls += 1
         targets = json.loads(messages[-1].content)
+        english = any(
+            isinstance(message.content, str) and message.content.startswith("Translate Parser Registry")
+            for message in messages[:-1]
+        )
         translations = {
-            identifier: f"Русское описание {identifier}" if self.russian else f"English description {identifier}"
+            identifier: (
+                targets[identifier] if self.preserve
+                else f"English description {identifier}" if english or not self.russian
+                else f"Русское описание {identifier}"
+            )
             for identifier in targets
         }
+        payload = translations if self.raw else {"translations": translations}
         return AIMessage(
-            content=json.dumps({"translations": translations}, ensure_ascii=False),
+            content=json.dumps(payload, ensure_ascii=False),
             usage_metadata={"input_tokens": 100, "output_tokens": 50, "total_tokens": 150},
         )
 
@@ -492,6 +508,7 @@ def test_localization_changes_only_descriptions_and_is_idempotent(postgres_regis
     assert after.composites[-1].pattern == before.composites[-1].pattern
     assert execute_parser(after, after.parsers[0], raw)["captures"] == expected
     unchanged = dream_entrypoint.apply_localization(model)
+    assert "status" in unchanged, unchanged
     assert unchanged["status"] == "unchanged"
     assert unchanged["version"] == 2
     assert model.calls == 1
@@ -509,3 +526,138 @@ def test_invalid_localization_does_not_publish(postgres_registry):
     assert result["ok"] is False
     assert "localization_not_russian" in result["error"]
     assert postgres_registry.load_active().version == 1
+
+
+def test_localization_restores_missing_english_for_model(postgres_registry):
+    snapshot = publishable_compactable_snapshot().model_copy(update={
+        "literals": [item.model_copy(update={"description": "Русское описание"}) for item in publishable_compactable_snapshot().literals],
+        "atoms": [item.model_copy(update={"description": "Русское описание"}) for item in publishable_compactable_snapshot().atoms],
+        "composites": [item.model_copy(update={"description": "Русское описание"}) for item in publishable_compactable_snapshot().composites],
+        "parsers": [item.model_copy(update={"description": "Русское описание"}) for item in publishable_compactable_snapshot().parsers],
+        "family_descriptions": {"test": "Русское описание"},
+    })
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+    model = FakeLocalizationModel()
+
+    from parser_registry.entrypoints import dream as dream_entrypoint
+    from parser_registry.services.semantic import documents
+
+    localized = dream_entrypoint.apply_localization(model)
+
+    assert localized["ok"] is True
+    assert localized["status"] == "unchanged"
+    assert localized["version"] == 1
+    assert localized["model_calls"] == 1
+    assert localized["english_descriptions"] > 0
+    english = postgres_registry.english_descriptions()
+    assert english
+    assert all("Русское описание" not in value for value in english.values())
+    assert any(value.startswith("English description") for value in english.values())
+    indexed = documents(postgres_registry.load_active(), english_texts=english)
+    assert any("Description: English description" in item["text"] for item in indexed)
+    unchanged = dream_entrypoint.apply_localization(model)
+    assert unchanged["status"] == "unchanged"
+    assert model.calls == 1
+
+
+def test_research_is_translated_into_russian_without_changing_original(postgres_registry):
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+    parser = postgres_registry.load_active().parsers[0]
+    response = ParserResponse(
+        decision="extend",
+        parser_id=parser.parser_id,
+        log_description="Observed ACL log",
+        reason="New grammar branch",
+        research_report=ResearchReport(
+            essence="Observed ACL action",
+            structure=[StructureNode(
+                path="$.action",
+                format="Action token",
+                transform="Extract literal",
+                confidence="observed",
+            )],
+            strategy=["Match action token"],
+            record_schema=[FieldSpec(name="action", source="$.action", description="ACL action")],
+            format_features=[FormatFeature(
+                property="Case sensitivity",
+                implication="Values are lowercase",
+                confidence="observed",
+            )],
+            pitfalls=[Pitfall(
+                name="Wrong delimiter",
+                mechanism="Parser rejects row",
+                remediation="Check colon",
+            )],
+            uncertainties=[Uncertainty(
+                claim="Vendor is inferred",
+                confidence="inferred",
+                required_context="Vendor documentation",
+            )],
+        ),
+    )
+    research_id = postgres_registry.save_research(response)["id"]
+    model = FakeLocalizationModel()
+
+    from parser_registry.entrypoints import dream as dream_entrypoint
+    from webui.server.registry import RegistryService
+
+    localized = dream_entrypoint.apply_localization(model)
+
+    assert localized["ok"] is True
+    assert localized["research"]["records"] == 1
+    assert localized["research"]["text_fields"] > 5
+    original = postgres_registry.get_research(research_id)
+    assert original["response"].log_description == "Observed ACL log"
+    assert original["report"].essence == "Observed ACL action"
+    assert original["response_ru"]["log_description"].startswith("Русское описание")
+    assert original["response_ru"]["reason"].startswith("Русское описание")
+    assert original["report_ru"]["essence"].startswith("Русское описание")
+    assert original["report_ru"]["strategy"][0].startswith("Русское описание")
+    assert original["report_ru"]["structure"][0]["format"] == "Action token"
+    assert original["report_ru"]["structure"][0]["transform"] == "Extract literal"
+    assert original["report_ru"]["record_schema"][0]["description"].startswith("Русское описание")
+    assert original["report_ru"]["format_features"][0]["property"].startswith("Русское описание")
+    assert original["report_ru"]["pitfalls"][0]["mechanism"].startswith("Русское описание")
+    assert original["report_ru"]["uncertainties"][0]["required_context"].startswith("Русское описание")
+    detail = RegistryService().research_detail(research_id)
+    assert detail["response"] == original["response_ru"]
+    assert detail["report"] == original["report_ru"]
+    unchanged = dream_entrypoint.apply_localization(model)
+    assert unchanged["research"]["status"] == "unchanged"
+    assert unchanged["research"]["records"] == 0
+
+
+def test_localization_accepts_unwrapped_model_response(postgres_registry):
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+
+    from parser_registry.entrypoints import dream as dream_entrypoint
+
+    result = dream_entrypoint.apply_localization(FakeLocalizationModel(raw=True))
+
+    assert result["ok"] is True
+    assert result["translated"]
+
+
+def test_localization_preserves_technical_identifiers():
+    from types import SimpleNamespace
+    from parser_registry.agent.metrics import make_model_metrics
+    from parser_registry.entrypoints.dream import _request_translations
+    from parser_registry.services.dream import research_localization_targets
+
+    targets = {"research:1:report.pitfalls.0.name": "resource_limit:max_parse_steps"}
+    translated = _request_translations(FakeLocalizationModel(preserve=True), targets, make_model_metrics())
+    assert translated == targets
+
+    record = SimpleNamespace(
+        id=1,
+        response={},
+        report={"structure": [{"path": "$.action", "format": "denied | permitted | est-allowed"}]},
+        response_ru=None,
+        report_ru=None,
+    )
+    assert research_localization_targets([record]) == {}

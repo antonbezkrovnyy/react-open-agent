@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Index, Integer, String, text
+from sqlalchemy import DateTime, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import JSON
@@ -75,9 +75,21 @@ class SemanticEmbeddingRecord(Base):
     vector: Mapped[list] = mapped_column(JSON_VALUE)
 
 
+class LocalizedDescriptionRecord(Base):
+    __tablename__ = "parser_localized_descriptions"
+    entity_kind: Mapped[str] = mapped_column(String, primary_key=True)
+    entity_id: Mapped[str] = mapped_column(String, primary_key=True)
+    field_name: Mapped[str] = mapped_column(String, primary_key=True)
+    text_en: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ResearchRecord(Base):
     __tablename__ = "parser_research"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     response: Mapped[dict] = mapped_column(JSON_VALUE)
     report: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
+    response_ru: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
+    report_ru: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

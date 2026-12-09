@@ -267,6 +267,10 @@ def create_app(service: RegistryService | None = None, normalization_service: No
     def dream_replay():
         return service.dream_replay()
 
+    @app.post("/api/dream/apply")
+    def dream_apply():
+        return service.dream_apply()
+
     @app.post("/api/workbench/next")
     def next_components(payload: PreviewInput):
         try:

@@ -35,6 +35,8 @@
    Layer.source — $raw для root или SourceRef(layer,path), где path — JSON Pointer внутри LayerResult.fields.
    Не создавай identity: связывай существующий результат напрямую через source.
    Заполняй description для всех компонентов, family_descriptions и log_description в Response.
+   Все человекочитаемые description и текстовые поля ResearchReport пиши на английском для model/semantic index.
+   Русские версии для UI создаёт Dream отдельно; не смешивай языки в одном тексте.
    record_schema для каждого FieldSpec: name, source, required, category=static/dynamic, type, role=terminal/intermediate, description и confidence.
    Используй allowed_when/required_when для conditional fields; 0 и false являются значениями, а не отсутствием.
    required_fields должен совпадать с required-частью record_schema. Static field содержит literal value; dynamic не содержит его.

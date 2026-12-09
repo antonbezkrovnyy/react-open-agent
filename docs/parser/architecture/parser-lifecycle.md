@@ -80,8 +80,8 @@ sequenceDiagram
    по опубликованному Registry.
 8. **Dream** (`entrypoints/dream.py`) повторно обрабатывает оставшиеся
    unknown/ambiguous и typed extraction feedback, выполняет metamorphic
-   capture probes, локализует описания, безопасно компактизирует
-   Literal/Atom/Composite и очищает published drafts через обычный release lifecycle.
+   capture probes, локализует описания и Research в обе стороны, безопасно
+   компактизирует Literal/Atom/Composite и очищает published drafts через обычный release lifecycle.
 
 ## Три исхода dispatch
 

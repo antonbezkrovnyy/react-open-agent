@@ -17,6 +17,9 @@ def test_parser_migrations_round_trip(postgres_registry):
     assert feedback_columns["created_at"].timezone is True
     index_names = {index["name"] for index in inspect(target).get_indexes("parser_feedback")}
     assert "uq_parser_feedback_open_dedup" in index_names
+    assert "parser_localized_descriptions" in inspect(target).get_table_names()
+    research_columns = {column["name"] for column in inspect(target).get_columns("parser_research")}
+    assert {"response_ru", "report_ru"}.issubset(research_columns)
 
     migrate(target, "0001")
     feedback_columns = {

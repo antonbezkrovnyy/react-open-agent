@@ -3,6 +3,7 @@ import os
 import re
 from collections import Counter
 from pathlib import Path
+from threading import Lock
 
 from parser_registry.services import runtime as registry_storage
 from parser_registry.engine import conditions_match, field_type_error
@@ -33,6 +34,7 @@ class RegistryService:
         self._snapshot = None
         self._observations = None
         self._summary = None
+        self._dream_lock = Lock()
 
     @property
     def snapshot(self):
@@ -326,13 +328,29 @@ class RegistryService:
         return registry_workbench.next_components(self.snapshot, definitions, raw, parser_id, component_name)
 
     def dream_report(self, trigger: str = "manual") -> dict:
-        from parser_registry.services.dream import DreamRequest, run_dream
-        return run_dream(self.snapshot, DreamRequest(trigger=trigger, requested_by="webui"))
+        from parser_registry.services.dream import DreamRequest
+        return registry_storage.run_dream(DreamRequest(trigger=trigger, requested_by="webui"))
 
     def dream_replay(self) -> dict:
         from parser_registry.engine import validate_snapshot
         report = validate_snapshot(self.snapshot)
         return {**report, "read_only": True, "changed": False}
+
+    def dream_apply(self) -> dict:
+        if not self._dream_lock.acquire(blocking=False):
+            return {"ok": False, "error": "dream_already_running", "read_only": False, "can_apply": True}
+        try:
+            from parser_registry.entrypoints.dream import apply_dream
+            from parser_registry.services.dream import DreamRequest
+
+            raws = [case.raw for parser in self.snapshot.parsers for case in parser.evidence]
+            return apply_dream(
+                DreamRequest(trigger="automatic", requested_by="webui"),
+                raws,
+            )
+        finally:
+            self._dream_lock.release()
+            self.refresh()
 
     def search_components(self, query: str, mode: str = "hybrid") -> dict:
         from parser_registry.services import workbench as registry_workbench
@@ -478,8 +496,8 @@ class RegistryService:
             records = session.scalars(select(registry_storage.ResearchRecord).order_by(registry_storage.ResearchRecord.id.desc())).all()
         items = []
         for record in records:
-            report = record.report or {}
-            response = record.response
+            report = record.report_ru or record.report or {}
+            response = record.response_ru or record.response
             items.append({
                 "id": record.id,
                 "created_at": record.created_at,
@@ -500,7 +518,12 @@ class RegistryService:
             record = session.scalar(select(registry_storage.ResearchRecord).where(registry_storage.ResearchRecord.id == research_id))
         if record is None:
             return None
-        return {"id": record.id, "created_at": record.created_at, "response": record.response, "report": record.report}
+        return {
+            "id": record.id,
+            "created_at": record.created_at,
+            "response": record.response_ru or record.response,
+            "report": record.report_ru if record.report_ru is not None else record.report,
+        }
 
     def feedback(self, agent: str | None = None, target_agent: str = "", status: str | None = None, category: str = "", query: str = "", own_only: bool = False) -> dict:
         items = registry_storage.list_feedback(status, agent=agent, target_agent=target_agent, category=category, query=query, inbox=not own_only)

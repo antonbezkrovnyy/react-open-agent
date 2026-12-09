@@ -9,7 +9,7 @@ from parser_registry.engine import compact_snapshot
 from parser_registry.services.publication import publish_draft as publish_release
 from parser_registry.services.publication import with_evidence_history as merge_release_history
 from parser_registry.services.research import save_research as save_research_result
-from parser_registry.storage import drafts, feedback as feedback_repository, releases, research
+from parser_registry.storage import drafts, feedback as feedback_repository, localization, releases, research
 from parser_registry.storage.db import SessionFactory, database_url, engine_for, utcnow as utcnow
 from parser_registry.storage.models import (
     JSON_VALUE as JSON_VALUE,
@@ -144,6 +144,28 @@ def get_research(research_id: int) -> dict | None:
         return research.get_research(session, research_id)
 
 
+def list_research_records() -> list:
+    with Session(engine()) as session:
+        return research.list_research(session)
+
+
+def localize_research(items: list[dict]) -> dict:
+    with session_scope() as session:
+        for item in items:
+            research.update_localization(session, item["research_id"], item["response_ru"], item["report_ru"])
+    return {"ok": True, "records": len(items)}
+
+
+def english_descriptions() -> dict:
+    with Session(engine()) as session:
+        return localization.english_texts(session)
+
+
+def save_english_descriptions(entries: list[dict]) -> dict:
+    with session_scope() as session:
+        return localization.upsert_english(session, entries)
+
+
 def research_count() -> int:
     with Session(engine()) as session:
         return research.research_count(session)
@@ -157,7 +179,13 @@ def semantic_count() -> int:
 def run_dream(request=None, raws: list[str] | None = None) -> dict:
     from parser_registry.services.dream import run_dream as _run_dream
 
-    return _run_dream(load_active(), request, raws)
+    return _run_dream(
+        load_active(),
+        request,
+        raws,
+        english_texts=english_descriptions(),
+        research_records=list_research_records(),
+    )
 
 
 def apply_compaction() -> dict:

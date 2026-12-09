@@ -2,7 +2,7 @@ import hashlib
 from importlib.resources import files
 
 
-PROMPT_VERSION = "registry-v1"
+PROMPT_VERSION = "registry-v2"
 
 
 def load_prompt(filename: str) -> str:

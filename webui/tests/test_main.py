@@ -93,6 +93,9 @@ class FakeService:
     def dream_replay(self):
         return {"ok": True, "issues": [], "evidence": 1763, "read_only": True, "changed": False}
 
+    def dream_apply(self):
+        return {"read_only": False, "can_apply": True, "application": {"ok": True}}
+
     def search_components(self, query, mode="hybrid"):
         return {"mode": mode, "items": [{"name": "WORD", "kind": "atom", "score": 1.0}]}
 
@@ -319,6 +322,9 @@ class WebUITest(unittest.TestCase):
         replay = self.client.post("/api/dream/replay").json()
         self.assertTrue(replay["ok"])
         self.assertFalse(replay["changed"])
+        applied = self.client.post("/api/dream/apply").json()
+        self.assertTrue(applied["application"]["ok"])
+        self.assertFalse(applied["read_only"])
         self.assertEqual(self.client.post("/api/workbench/search", json={"query": "word", "mode": "hybrid"}).json()["items"][0]["name"], "WORD")
         self.assertTrue(self.client.post("/api/workbench/probe", json={"raw": "hello"}).json()["complete"])
         analysis = self.client.post("/api/workbench/analyze", json={"raw": "hello"}).json()
@@ -420,6 +426,34 @@ class RegistryServiceTest(unittest.TestCase):
             result = service.drafts()
         self.assertEqual(load.call_count, 1)
         self.assertEqual(result["items"][0]["parser_ids"], ["test.codec"])
+
+    @patch("parser_registry.entrypoints.dream.apply_dream")
+    def test_dream_apply_uses_parser_evidence_and_refreshes(self, apply):
+        service = RegistryService()
+        service._snapshot = SimpleNamespace(parsers=[
+            SimpleNamespace(evidence=[SimpleNamespace(raw="raw-1"), SimpleNamespace(raw="raw-2")]),
+        ])
+        apply.return_value = {"application": {"ok": True}}
+
+        result = service.dream_apply()
+
+        self.assertEqual(result["application"]["ok"], True)
+        request, raws = apply.call_args.args
+        self.assertEqual(request.trigger, "automatic")
+        self.assertEqual(request.requested_by, "webui")
+        self.assertEqual(raws, ["raw-1", "raw-2"])
+        self.assertIsNone(service._snapshot)
+        self.assertTrue(service._dream_lock.acquire(blocking=False))
+        service._dream_lock.release()
+
+    def test_dream_apply_rejects_concurrent_run(self):
+        service = RegistryService()
+        service._dream_lock.acquire()
+        try:
+            result = service.dream_apply()
+        finally:
+            service._dream_lock.release()
+        self.assertEqual(result["error"], "dream_already_running")
 
     def test_quality_ignores_negative_evidence(self):
         service = RegistryService()

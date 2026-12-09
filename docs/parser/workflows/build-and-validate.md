@@ -96,7 +96,7 @@ family_descriptions=None, enrich=True, literals=None)`:
 
 Дополнительные этапы `--apply`:
 
-- **Localization** переводит только описания Literal/Atom/Composite/parser/Family. Structured response обязан содержать ровно запрошенные IDs и русский текст; execution сравнивается на Evidence до публикации.
+- **Localization** работает в обе стороны: English→Russian для UI и Russian→English при отсутствии модельного английского. Пользовательский текст остаётся в `description`; английские описания хранятся в `parser_localized_descriptions` и используются semantic index. Research сохраняет оригинальные `response`/`report` для модели и русские `response_ru`/`report_ru` для UI. Переводятся только человекочитаемые поля, не URLs, paths, parser_id, типы, structure grammar и source contracts. Structured response обязан содержать ровно запрошенные IDs и текст нужного языка; execution сравнивается на Evidence до публикации Registry.
 - **Feedback inbox** обрабатывает coverage feedback через replay, а `extraction_requirement` — через typed requirement и research с guidance. Автоматическое resolve возможно только при правильном output contract и успешных golden captures. Остальные записи получают `deferred` и остаются открытыми.
 - **Draft cleanup** удаляет только `published` drafts после подтверждения release с тем же content hash. Активные, rejected и stale drafts не удаляются.
 

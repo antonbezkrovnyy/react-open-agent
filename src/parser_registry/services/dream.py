@@ -64,6 +64,140 @@ def localization_targets(snapshot: RegistrySnapshot) -> dict[str, str]:
     return targets
 
 
+def english_description_targets(snapshot: RegistrySnapshot, stored: dict) -> dict[str, str]:
+    targets = {}
+
+    def add(kind: str, identifier: str, description: str) -> None:
+        if description.strip() and not stored.get((kind, identifier, "description"), "").strip():
+            targets[f"en:{kind}:{identifier}"] = description
+
+    for kind, items in (("literal", snapshot.literals), ("atom", snapshot.atoms), ("composite", snapshot.composites)):
+        for item in items:
+            add(kind, item.name, item.description)
+    for parser in snapshot.parsers:
+        add("parser", parser.parser_id, parser.description)
+        for field in parser.record_schema:
+            add("field", f"{parser.parser_id}:{field.name}", field.description)
+    for family, description in snapshot.family_descriptions.items():
+        add("family", family, description)
+    return targets
+
+
+def english_description_entries(snapshot: RegistrySnapshot, translations: dict[str, str], targets: dict[str, str] | None = None) -> list[dict]:
+    targets = english_description_targets(snapshot, {}) if targets is None else targets
+    entries = []
+    for identifier, description in targets.items():
+        _, kind, entity_id = identifier.split(":", 2)
+        text_en = description if _english_only(description) else translations[identifier]
+        entries.append({
+            "entity_kind": kind,
+            "entity_id": entity_id,
+            "field_name": "description",
+            "text_en": text_en,
+        })
+    return entries
+
+
+def _research_text_fields(response: dict, report: dict | None) -> list[tuple[str, str]]:
+    fields = []
+    for key in ("log_description", "reason"):
+        value = response.get(key)
+        if isinstance(value, str) and value.strip():
+            fields.append((f"response.{key}", value))
+    if report is None:
+        return fields
+    if isinstance(report.get("essence"), str):
+        fields.append(("report.essence", report["essence"]))
+    for key in ("strategy",):
+        for index, value in enumerate(report.get(key, [])):
+            fields.append((f"report.{key}.{index}", value))
+    for index, field in enumerate(report.get("record_schema", [])):
+        value = field.get("description")
+        if isinstance(value, str) and value.strip():
+            fields.append((f"report.record_schema.{index}.description", value))
+    for index, feature in enumerate(report.get("format_features", [])):
+        for key in ("property", "implication"):
+            value = feature.get(key)
+            if isinstance(value, str) and value.strip():
+                fields.append((f"report.format_features.{index}.{key}", value))
+    for index, pitfall in enumerate(report.get("pitfalls", [])):
+        for key in ("name", "mechanism", "remediation"):
+            value = pitfall.get(key)
+            if isinstance(value, str) and value.strip():
+                fields.append((f"report.pitfalls.{index}.{key}", value))
+    for index, uncertainty in enumerate(report.get("uncertainties", [])):
+        for key in ("claim", "required_context"):
+            value = uncertainty.get(key)
+            if isinstance(value, str) and value.strip():
+                fields.append((f"report.uncertainties.{index}.{key}", value))
+    return fields
+
+
+def research_needs_localization(record) -> bool:
+    return record.response_ru is None or (record.report is not None and record.report_ru is None)
+
+
+def _technical_research_text(value: str) -> bool:
+    stripped = value.strip()
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_.:-]*", stripped):
+        return True
+    alternatives = [part.strip() for part in stripped.split("|")]
+    return len(alternatives) > 1 and all(
+        re.fullmatch(r"[A-Za-z0-9_.:-]+", part) is not None
+        for part in alternatives
+    )
+
+
+def research_localization_targets(records: list) -> dict[str, str]:
+    targets = {}
+    for record in records:
+        if not research_needs_localization(record):
+            continue
+        for path, value in _research_text_fields(record.response, record.report):
+            if _english_only(value) and not _technical_research_text(value):
+                targets[f"research:{record.id}:{path}"] = value
+    return targets
+
+
+def _assign_research_value(response_ru: dict, report_ru: dict | None, path: str, value: str) -> None:
+    parts = path.split(".")
+    root = response_ru if parts.pop(0) == "response" else report_ru
+    if root is None:
+        raise ValueError("research_localization_root_missing")
+    current = root
+    for part in parts[:-1]:
+        current = current[int(part)] if part.isdigit() else current[part]
+    leaf = parts[-1]
+    if leaf.isdigit():
+        current[int(leaf)] = value
+    else:
+        current[leaf] = value
+
+
+def localized_research(records: list, translations: dict[str, str]) -> list[dict]:
+    import copy
+
+    result = []
+    for record in records:
+        if not research_needs_localization(record):
+            continue
+        response_ru = copy.deepcopy(record.response)
+        report_ru = copy.deepcopy(record.report)
+        text_fields = 0
+        for path, original in _research_text_fields(record.response, record.report):
+            identifier = f"research:{record.id}:{path}"
+            translated = translations.get(identifier, original)
+            _assign_research_value(response_ru, report_ru, path, translated)
+            text_fields += int(identifier in translations)
+        result.append({
+            "research_id": record.id,
+            "response_ru": response_ru,
+            "report_ru": report_ru,
+            "text_fields": text_fields,
+        })
+    return result
+
+
 def _component_signature(item, kind: str):
     if kind == "literal":
         return kind, tuple(item.values)
@@ -315,7 +449,13 @@ def recovery_report(snapshot: RegistrySnapshot, raws: list[str]) -> dict:
     return {"summary": counts, "candidates": candidates}
 
 
-def run_dream(snapshot: RegistrySnapshot, request: DreamRequest | None = None, raws: list[str] | None = None) -> dict:
+def run_dream(
+    snapshot: RegistrySnapshot,
+    request: DreamRequest | None = None,
+    raws: list[str] | None = None,
+    english_texts: dict | None = None,
+    research_records: list | None = None,
+) -> dict:
     """Полный отчёт Dream: собственные находки плюс конкретные внешние предложения.
 
     `request.trigger` фиксирует инициатора: ручной запуск, сигнал нормализатора
@@ -331,6 +471,8 @@ def run_dream(snapshot: RegistrySnapshot, request: DreamRequest | None = None, r
         **_summary(candidates, english_descriptions),
         "proposals": len(request.proposals),
         "normalization_proposals": sum(proposal.source == "normalization" for proposal in request.proposals),
+        "model_english_descriptions": 0 if english_texts is None else len(english_description_targets(snapshot, english_texts)),
+        "research_translations": 0 if research_records is None else sum(research_needs_localization(record) for record in research_records),
         **{f"recovery_{key}": value for key, value in recovery["summary"].items()},
     }
     return {

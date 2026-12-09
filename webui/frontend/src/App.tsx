@@ -138,7 +138,7 @@ export default function App() {
             {page === "releases" && <ReleasesPage />}
             {page === "knowledge" && <KnowledgePage />}
             {page === "quality" && <QualityPage overview={overview.data} />}
-            {page === "dream" && <DreamPage />}
+            {page === "dream" && <DreamPage onApplied={overview.reload} />}
             {page === "parser-feedback" && <FeedbackPage agent="parser" />}
             {page === "docs" && <DocumentationPage />}
           </>

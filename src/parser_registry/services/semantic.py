@@ -9,6 +9,7 @@ from openai import OpenAI
 from parser_registry.config import Settings
 from parser_registry.domain.models import RegistrySnapshot, SourceRef
 from parser_registry.domain.primitives import canonical_hash
+from parser_registry.storage import localization as localization_storage
 from parser_registry.storage import semantic_index as registry_storage
 
 
@@ -59,20 +60,25 @@ def encode_many(client, texts: list[str]) -> list[list[float]]:
     return [normalize_vector(list(item.embedding)) for item in response.data]
 
 
-def documents(snapshot: RegistrySnapshot, research_records=None) -> list[dict]:
+def documents(snapshot: RegistrySnapshot, research_records=None, english_texts=None) -> list[dict]:
+    english_texts = english_texts or {}
+
+    def english(kind: str, identifier: str, field_name: str, current: str) -> str:
+        return english_texts.get((kind, identifier, field_name), current)
+
     result = []
     for family, description in snapshot.family_descriptions.items():
         parser_ids = [parser.parser_id for parser in snapshot.parsers if parser.family == family]
         result.append({
             "kind": "family",
             "id": family,
-            "text": f"Family: {family}\nDescription: {description}\nParsers: {', '.join(parser_ids)}",
+            "text": f"Family: {family}\nDescription: {english('family', family, 'description', description)}\nParsers: {', '.join(parser_ids)}",
         })
     for parser in snapshot.parsers:
         text = "\n".join([
             f"Parser: {parser.parser_id}",
             f"Family: {parser.family}: {snapshot.family_descriptions.get(parser.family, '')}",
-            f"Description: {parser.description}",
+            f"Description: {english('parser', parser.parser_id, 'description', parser.description)}",
             f"Fields: {', '.join(field.name + ': ' + field.description for field in parser.record_schema)}",
             f"Applicability: {', '.join(condition.field for condition in parser.applicability)}",
             f"Layers: {', '.join(layer.composite or layer.codec or layer.kind for layer in parser.layers)}",
@@ -85,7 +91,7 @@ def documents(snapshot: RegistrySnapshot, research_records=None) -> list[dict]:
                 "text": "\n".join([
                     f"Field: {field.name}",
                     f"Parser: {parser.parser_id}; Family: {parser.family}",
-                    f"Description: {field.description}",
+                    f"Description: {english('field', f'{parser.parser_id}:{field.name}', 'description', field.description)}",
                     f"Source: {field.source}; Type: {field.type}; Role: {field.role}",
                     f"Required: {field.required}; Category: {field.category}",
                 ]),
@@ -129,19 +135,19 @@ def documents(snapshot: RegistrySnapshot, research_records=None) -> list[dict]:
         result.append({
             "kind": "literal",
             "id": literal.name,
-            "text": f"Literal: {literal.name}\nDescription: {literal.description}\nValues: {literal.values}\nNegative: {literal.negative_examples}",
+            "text": f"Literal: {literal.name}\nDescription: {english('literal', literal.name, 'description', literal.description)}\nValues: {literal.values}\nNegative: {literal.negative_examples}",
         })
     for atom in snapshot.atoms:
         result.append({
             "kind": "atom",
             "id": atom.name,
-            "text": f"Atom: {atom.name}\nDescription: {atom.description}\nPattern: {atom.pattern}\nPositive: {atom.positive_examples}\nNegative: {atom.negative_examples}",
+            "text": f"Atom: {atom.name}\nDescription: {english('atom', atom.name, 'description', atom.description)}\nPattern: {atom.pattern}\nPositive: {atom.positive_examples}\nNegative: {atom.negative_examples}",
         })
     for composite in snapshot.composites:
         result.append({
             "kind": "composite",
             "id": composite.name,
-            "text": f"Composite: {composite.name}\nDescription: {composite.description}\nPattern: {composite.pattern}\nDependencies: {sorted(composite.dependencies)}\nPositive: {composite.positive_examples}\nNegative: {composite.negative_examples}",
+            "text": f"Composite: {composite.name}\nDescription: {english('composite', composite.name, 'description', composite.description)}\nPattern: {composite.pattern}\nDependencies: {sorted(composite.dependencies)}\nPositive: {composite.positive_examples}\nNegative: {composite.negative_examples}",
         })
     for record in research_records or []:
         result.append({
@@ -175,7 +181,7 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
         return {"ok": True, "mode": "lexical", "indexed": 0}
     try:
         research_records = registry_storage.research_records(session)
-        items = documents(snapshot, research_records)
+        items = documents(snapshot, research_records, localization_storage.english_texts(session))
         state_hash = canonical_hash([
             {"kind": item["kind"], "id": item["id"], "content_hash": item["content_hash"]}
             for item in items
@@ -213,7 +219,7 @@ def lexical_score(query: str, text: str, name: str) -> float:
 def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], timeout=8.0) -> dict:
     with registry_storage.Session(registry_storage.engine()) as session:
         research_records = registry_storage.research_records(session)
-        all_documents = documents(snapshot, research_records)
+        all_documents = documents(snapshot, research_records, localization_storage.english_texts(session))
         lexical = LexicalFallback()
         mode = "lexical"
         query_vector = None
