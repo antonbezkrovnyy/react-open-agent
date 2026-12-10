@@ -98,12 +98,22 @@ class NormalizationRegistryService:
         return handler()
 
     def overview(self) -> dict:
+        from normalization.batch import normalization_queue
+        from normalization.feedback import list_feedback
+        from normalization.research import list_evidence, research_count
         return {
             "release": self.snapshot.version,
             "parser_release": self.parser_snapshot.version,
             "normalization_fields": len(self.snapshot.normalization_fields),
             "normalization_components": len(self.snapshot.normalization_components),
             "normalization_profiles": len(self.snapshot.normalization_profiles),
+            "value_sets": len(self.snapshot.value_sets),
+            "lookups": len(self.snapshot.lookups),
+            "transforms": len(self.snapshot.transforms),
+            "evidence": len(list_evidence(limit=100000)),
+            "research": research_count(),
+            "open_feedback": len(list_feedback("open")),
+            "research_queue": len(normalization_queue(self.parser_snapshot, self.snapshot)),
             "drafts_count": len(self.drafts()["items"]),
         }
 
@@ -209,13 +219,16 @@ class NormalizationRegistryService:
         return normalization_dream.consolidation_report(self.parser_snapshot, self.snapshot)
 
     def dream_replay(self) -> dict:
+        from normalization.semantic_maintenance import semantic_replay_equivalence
         parser_report = validate_snapshot(self.parser_snapshot)
         issues = validate_normalization(self.parser_snapshot, self.snapshot)
+        replay = semantic_replay_equivalence(self.parser_snapshot, self.snapshot, self.snapshot)
         return {
-            "ok": parser_report["ok"] and not issues,
+            "ok": parser_report["ok"] and not issues and replay["ok"],
             "issues": [*parser_report["issues"], *issues],
             "evidence": parser_report["evidence"],
             "normalization_evidence": sum(len(profile.evidence) for profile in self.snapshot.normalization_profiles),
+            "normalization_replay": replay,
             "read_only": True,
             "changed": False,
         }
@@ -277,3 +290,88 @@ class NormalizationRegistryService:
             "normalization_fields": len(record.payload.get("normalization_fields", [])),
             "normalization_profiles": len(record.payload.get("normalization_profiles", [])),
         } for record in records]}
+
+    def entities(self, kind: str, query: str = "", mode: str = "hybrid") -> dict:
+        from normalization.semantic import search_entities
+        return search_entities(self.snapshot, query, kind, mode)
+
+    def entity(self, kind: str, entity_id: str) -> dict:
+        from normalization.semantic import inspect_entity
+        return inspect_entity(self.snapshot, kind, entity_id)
+
+    def evidence_list(self, parser_id: str = "", limit: int = 100) -> dict:
+        from normalization.research import list_evidence
+        items = list_evidence(parser_id, limit)
+        return {"ok": True, "items": items, "total": len(items)}
+
+    def evidence(self, evidence_id: str) -> dict | None:
+        from normalization.research import get_evidence
+        return get_evidence(evidence_id)
+
+    def normalize_evidence(self, evidence_id: str) -> dict:
+        from normalization.research import get_evidence
+        from normalization.runtime import normalize
+        evidence = get_evidence(evidence_id)
+        if evidence is None:
+            return {"ok": False, "error": "normalization_evidence_not_found", "evidence_id": evidence_id}
+        result = normalize(
+            self.parser_snapshot,
+            self.snapshot,
+            evidence["parser_id"],
+            evidence["raw"],
+            context=evidence["context"],
+            captures=evidence["captures"],
+            trace=evidence["parser_trace"],
+        )
+        return {**result.model_dump(mode="json"), "evidence_id": evidence_id}
+
+    def research(self, parser_id: str = "", status: str = "", limit: int = 100) -> dict:
+        from normalization.research import list_research
+        items = list_research(parser_id, status, limit)
+        return {"ok": True, "items": items, "total": len(items)}
+
+    def research_detail(self, research_id: int) -> dict | None:
+        from normalization.research import get_research
+        return get_research(research_id)
+
+    def feedback(self, status: str | None = "open", category: str = "", query: str = "", target_agent: str = "", own_only: bool = False) -> dict:
+        from normalization.feedback import list_feedback
+        items = list_feedback(status or None, category, query)
+        if target_agent:
+            items = [item for item in items if item["target_agent"] == target_agent]
+        if own_only:
+            items = [item for item in items if not item["target_agent"]]
+        categories = sorted({item["category"] for item in list_feedback(None)})
+        return {"ok": True, "items": items, "total": len(items), "categories": categories}
+
+    def resolve_feedback(self, feedback_id: int, resolution: str) -> dict:
+        from normalization.feedback import resolve_feedback
+        return resolve_feedback(feedback_id, resolution)
+
+    def dream_apply(self) -> dict:
+        from normalization.dream import run_dream
+        previous = self.snapshot.version
+        result = run_dream(self.parser_snapshot, self.snapshot, apply=True)
+        published = result.get("application", {}).get("publication", {}).get("version", previous)
+        if published != previous:
+            self.refresh()
+        return result
+
+    def release(self, version: int) -> dict | None:
+        snapshot = normalization_storage.load_release(version)
+        if snapshot is None:
+            return None
+        return {
+            "version": snapshot.version,
+            "active": snapshot.version == self.snapshot.version,
+            "snapshot": snapshot.model_dump(mode="json"),
+        }
+
+    def release_diff(self, version: int) -> dict:
+        from normalization.schemas import NormalizationSnapshot
+        from normalization.workbench import diff_snapshots
+        snapshot = normalization_storage.load_release(version)
+        if snapshot is None:
+            return {"ok": False, "error": "normalization_release_not_found", "version": version}
+        previous = normalization_storage.load_release(version - 1) or NormalizationSnapshot()
+        return diff_snapshots(previous, snapshot, f"normalization-release:{version}")

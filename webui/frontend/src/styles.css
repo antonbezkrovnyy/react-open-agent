@@ -714,3 +714,27 @@ td, .event-row, .check-row { border-color: #2b3649; }
 .requirement-metrics { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 12px; color: #94a3b8; font-size: 11px; }
 .output-contract { margin-top: 14px; }
 .output-contract > p { margin: 10px 0; }
+
+
+.navigation { overflow-y: auto; scrollbar-width: thin; }
+.normalization-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); gap: 18px; align-items: start; }
+.normalization-main { min-width: 0; }
+.normalization-side { position: sticky; top: 20px; min-width: 0; }
+.normalization-input-grid { margin: 16px 0; }
+.normalization-evidence-list { margin-bottom: 14px; }
+.normalization-evidence-list .chip { min-height: 36px; border: 1px solid #475569; color: #cbd5e1; }
+.chip-active { color: #bbf7d0; border-color: #22c55e !important; background: #22c55e18; }
+.normalization-work-input { min-height: 520px; margin-top: 8px; resize: vertical; }
+.normalization-save-actions { margin-top: 14px; }
+.normalization-result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+.normalization-result-grid h3 { margin-top: 0; }
+.normalization-side .code-block { max-height: 420px; }
+.normalization-side .validation-result, .normalization-side .publish-result { margin-top: 14px; }
+@media (max-width: 1200px) {
+  .normalization-layout { grid-template-columns: 1fr; }
+  .normalization-side { position: static; }
+}
+@media (max-width: 700px) {
+  .normalization-result-grid { grid-template-columns: 1fr; }
+  .normalization-work-input { min-height: 400px; }
+}

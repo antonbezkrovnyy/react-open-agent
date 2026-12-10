@@ -22,11 +22,11 @@ LLM и embeddings не требуются для редактирования, �
 - **Исследования:** ResearchReport, структура, стратегия, RecordSchema, особенности формата, pitfalls и uncertainties; UI использует `response_ru`/`report_ru`, при отсутствии перевода — оригинальный текст; отдельная таблица Feedback.
 - **Качество:** конкретные нарушения required/conditional fields, RecordSchema, RAW substring и типов по положительным Evidence.
 - **Документация:** встроенный operator guide и полные спецификации.
-- **Нормализация:** отдельный workspace поверх read-only parser output; captures, normalized fields, типы, источники, lineage и unused captures видны раздельно. Профиль закреплён на parser release и schema hash.
+- **Нормализация:** отдельная группа NORMALIZATION REGISTRY в том же UI: обзор, workspace с полным draft lifecycle, собственные Evidence, Field Registry, immutable releases, Research, Extraction Requirements, Dream и Feedback. Captures, normalized fields, типы, источники, lineage и unused captures видны раздельно. Профиль закреплён на parser release и schema hash.
 - **Field Registry:** список FieldDefinition и NormalizationComponent, exact/semantic/hybrid поиск и parser usage; semantic режим может работать локально без embeddings. Блоки имеют абстрактные inputs, typed rules, content hash и ComponentBinding к captures конкретного parser.
 - **Normalizer → Parser:** typed Extraction Requirements с Evidence, golden tests, coverage, consumer/impact, grammar разложения и versioned lifecycle.
 - **Batch:** `normalization/src/normalization/batch.py` формирует missing/stale queue по family, вызывает generic normalization-agent, объединяет scoped work и создаёт один consolidated draft без автоматической публикации. Ошибки и model/token metrics сохраняются по каждому parser.
-- **Независимые Dream и Feedback:** Parser и Normalizer имеют собственные consolidation reports, regression replay и адресный Capability Feedback. Normalizer остаётся read-only; Parser Dream применяется только явной командой пользователя через release lifecycle.
+- **Независимые Dream и Feedback:** Parser и Normalizer имеют собственные consolidation reports, regression replay и адресный Capability Feedback. Оба применяются только явной командой пользователя. Normalizer Dream использует только собственную БД и Parser schema pins, не принимает corpus/datasets и публикует отдельный Normalization release после replay и validation.
 
 Интерфейс не привязан к Cisco: таблицы и детализация строятся из ParserDefinition, captures, RecordSchema и Evidence.
 
@@ -36,17 +36,20 @@ LLM и embeddings не требуются для редактирования, �
 
 ```bash
 docker compose up -d
-PYTHONPATH='.venv/Lib/site-packages' \
+PYTHONPATH='src;normalization/src;.venv/Lib/site-packages;webui/.venv/Lib/site-packages' \
 PARSER_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test' \
+NORMALIZATION_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test' \
 PARSER_SEMANTIC_MODE='lexical' \
-./.venv/Scripts/python.exe -m uvicorn webui.server.main:app --host 127.0.0.1 --port 8000
+NORMALIZATION_SEMANTIC_MODE='lexical' \
+webui/.venv/Scripts/python.exe -m uvicorn webui.server.main:app --host 127.0.0.1 --port 8000
 ```
 
-`PARSER_SEMANTIC_MODE=lexical` разрешает публикацию без embedding provider. Для настоящего semantic index уберите его и настройте рабочие `EMBED_*`.
+`PARSER_SEMANTIC_MODE=lexical` и `NORMALIZATION_SEMANTIC_MODE=lexical` разрешают поиск и публикацию без embedding provider. Для настоящих semantic indexes уберите их и настройте рабочие `EMBED_*`.
 
 Переменные данных:
 
-- `PARSER_DATABASE_URL` — активный Registry;
+- `PARSER_DATABASE_URL` — активный Parser Registry;
+- `NORMALIZATION_DATABASE_URL` — независимый Normalization Registry, Evidence, Research, Feedback и releases;
 - `PARSER_PROGRESS_PATH` — совместимый replay summary input, по умолчанию `research/quality-cold-replay-20261203.progress.jsonl`;
 - `PARSER_SUMMARY_PATH` — replay summary, по умолчанию `research/quality-cold-replay-20261203.replay.summary.json`.
 
@@ -82,10 +85,12 @@ Normalization workspace не редактирует grammar. Локальное 
 Backend:
 
 ```bash
-PYTHONPATH='.venv/Lib/site-packages' \
+PYTHONPATH='src;normalization/src;.venv/Lib/site-packages;webui/.venv/Lib/site-packages' \
 PARSER_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test' \
+NORMALIZATION_DATABASE_URL='postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test' \
 PARSER_SEMANTIC_MODE='lexical' \
-./.venv/Scripts/python.exe -m unittest discover -s webui/tests -p 'test_*.py' -v
+NORMALIZATION_SEMANTIC_MODE='lexical' \
+webui/.venv/Scripts/python.exe -m unittest discover -s webui/tests -p 'test_*.py' -v
 ```
 
 Frontend:
@@ -96,7 +101,7 @@ npm test
 npm run build
 ```
 
-Покрытие: API routes, total connection/execute, release diff, Literal serialization, очистка кэша при refresh, Parser/Normalization draft lifecycle, Field Registry, Extraction Requirements, раздельные Dream/Feedback и production build. Browser acceptance проверяет основные operator-сценарии и Solaris normalization без записи в основную БД.
+Покрытие: API routes, total connection/execute, release diff, Literal serialization, очистка кэша при refresh, Parser/Normalization draft lifecycle, Normalization Evidence/Research/releases, сохранение NormalizationComponent в preview contract, Field Registry, Extraction Requirements, раздельные Dream/Feedback и production build. Browser acceptance проверяет основные operator-сценарии и Solaris normalization без записи в основную БД.
 
 ## Документация в UI
 

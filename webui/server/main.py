@@ -63,6 +63,7 @@ class NormalizationDraftInput(BaseModel):
     value_sets: list[dict] = []
     lookups: list[dict] = []
     transforms: list[dict] = []
+    normalization_components: list[dict] = []
     normalization_profiles: list[dict] = []
 
 
@@ -192,6 +193,51 @@ def create_app(service: RegistryService | None = None, normalization_service: No
     def normalization_components(query: str = "", mode: str = "hybrid"):
         return normalization_service.components(query, mode)
 
+    @app.get("/api/normalization/entities/{kind}")
+    def normalization_entities(kind: str, query: str = "", mode: str = "hybrid"):
+        return normalization_service.entities(kind, query, mode)
+
+    @app.get("/api/normalization/entities/{kind}/{entity_id}")
+    def normalization_entity(kind: str, entity_id: str):
+        result = normalization_service.entity(kind, entity_id)
+        if not result.get("ok"):
+            raise HTTPException(status_code=404, detail="Normalization definition не найдено")
+        return result
+
+    @app.get("/api/normalization/evidence")
+    def normalization_evidence(parser_id: str = "", limit: int = Query(100, ge=1, le=500)):
+        return normalization_service.evidence_list(parser_id, limit)
+
+    @app.get("/api/normalization/evidence/{evidence_id}")
+    def normalization_evidence_detail(evidence_id: str):
+        result = normalization_service.evidence(evidence_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Normalization Evidence не найдено")
+        return result
+
+    @app.post("/api/normalization/evidence/{evidence_id}/normalize")
+    def normalization_execute_evidence(evidence_id: str):
+        return normalization_service.normalize_evidence(evidence_id)
+
+    @app.get("/api/normalization/research")
+    def normalization_research(parser_id: str = "", status: str = "", limit: int = Query(100, ge=1, le=500)):
+        return normalization_service.research(parser_id, status, limit)
+
+    @app.get("/api/normalization/research/{research_id}")
+    def normalization_research_detail(research_id: int):
+        result = normalization_service.research_detail(research_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Normalization Research не найден")
+        return result
+
+    @app.get("/api/normalization/feedback")
+    def normalization_feedback(status: str | None = "open", category: str = "", query: str = "", target_agent: str = "", own_only: bool = False):
+        return normalization_service.feedback(status, category, query, target_agent, own_only)
+
+    @app.post("/api/normalization/feedback/{feedback_id}/resolve")
+    def normalization_resolve_feedback(feedback_id: int, payload: FeedbackResolutionInput):
+        return normalization_service.resolve_feedback(feedback_id, payload.resolution)
+
     @app.get("/api/normalization/requirements")
     def normalization_requirements(status: str = "", parser_id: str = ""):
         return normalization_service.requirements(status=status, parser_id=parser_id)
@@ -218,6 +264,10 @@ def create_app(service: RegistryService | None = None, normalization_service: No
     @app.post("/api/normalization/dream/replay")
     def normalization_dream_replay():
         return normalization_service.dream_replay()
+
+    @app.post("/api/normalization/dream/apply")
+    def normalization_dream_apply():
+        return normalization_service.dream_apply()
 
     @app.post("/api/normalization/dream/suggest")
     def normalization_dream_suggest(payload: dict):
@@ -256,6 +306,21 @@ def create_app(service: RegistryService | None = None, normalization_service: No
     @app.post("/api/normalization/drafts/{draft_id}/publish")
     def normalization_publish_draft(draft_id: str):
         return normalization_service.publish(draft_id)
+
+    @app.get("/api/normalization/releases")
+    def normalization_releases():
+        return normalization_service.releases()
+
+    @app.get("/api/normalization/releases/{version}")
+    def normalization_release(version: int):
+        result = normalization_service.release(version)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Normalization release не найден")
+        return result
+
+    @app.get("/api/normalization/releases/{version}/diff")
+    def normalization_release_diff(version: int):
+        return normalization_service.release_diff(version)
 
     @app.get("/api/dream/report")
     def dream_report(trigger: str = "manual"):

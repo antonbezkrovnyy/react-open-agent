@@ -4,7 +4,7 @@ import { get, useApi } from "../api";
 import type { FeedbackItem } from "../types";
 import { Badge, CodeBlock, Empty, ErrorState, Loading, PageHeader, Panel, SearchBox } from "../ui";
 
-export default function FeedbackPage({ agent }: { agent: "parser" | "normalization" }) {
+export default function FeedbackPage({ agent, standalone = false }: { agent: "parser" | "normalization"; standalone?: boolean }) {
   const [status, setStatus] = useState("open");
   const [direction, setDirection] = useState("all");
   const [category, setCategory] = useState("");
@@ -14,7 +14,10 @@ export default function FeedbackPage({ agent }: { agent: "parser" | "normalizati
   const [actionError, setActionError] = useState<string | null>(null);
   const targetAgent = direction === "incoming" ? agent : "";
   const ownOnly = direction === "own";
-  const path = `/api/feedback?agent=${agent}&target_agent=${targetAgent}&own_only=${ownOnly}&status=${status === "all" ? "" : status}&category=${encodeURIComponent(category)}&query=${encodeURIComponent(query)}`;
+  const apiRoot = standalone ? "/api/normalization/feedback" : "/api/feedback";
+  const path = standalone
+    ? `${apiRoot}?target_agent=${targetAgent}&own_only=${ownOnly}&status=${status === "all" ? "" : status}&category=${encodeURIComponent(category)}&query=${encodeURIComponent(query)}`
+    : `${apiRoot}?agent=${agent}&target_agent=${targetAgent}&own_only=${ownOnly}&status=${status === "all" ? "" : status}&category=${encodeURIComponent(category)}&query=${encodeURIComponent(query)}`;
   const feedback = useApi<{ items: FeedbackItem[]; total: number; categories: string[] }>(path);
   const title = agent === "parser" ? "Parser Feedback" : "Normalizer Feedback";
 
@@ -27,7 +30,7 @@ export default function FeedbackPage({ agent }: { agent: "parser" | "normalizati
     setBusy(item.id);
     setActionError(null);
     try {
-      const result = await get<{ ok: boolean; error?: string }>(`/api/feedback/${item.id}/resolve`, {
+      const result = await get<{ ok: boolean; error?: string }>(`${apiRoot}/${item.id}/resolve`, {
         method: "POST",
         body: JSON.stringify({ resolution: text }),
       });

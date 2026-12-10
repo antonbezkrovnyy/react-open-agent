@@ -14,9 +14,17 @@ import ConnectionDialog from "./pages/ConnectionDialog";
 import RawDialog from "./pages/RawDialog";
 import EventDrawer from "./pages/EventDrawer";
 import FeedbackPage from "./pages/FeedbackPage";
+import NormalizationOverviewPage from "./pages/NormalizationOverviewPage";
+import NormalizationWorkspacePage from "./pages/NormalizationWorkspacePage";
+import NormalizationEvidencePage from "./pages/NormalizationEvidencePage";
+import NormalizationRegistryPage from "./pages/NormalizationRegistryPage";
+import NormalizationReleasesPage from "./pages/NormalizationReleasesPage";
+import NormalizationResearchPage from "./pages/NormalizationResearchPage";
+import NormalizationRequirementsPage from "./pages/NormalizationRequirementsPage";
+import NormalizationDreamPage from "./pages/NormalizationDreamPage";
 import { useApi } from "./api";
 import { liveInterval, setLiveInterval, type LiveInterval } from "./live";
-import type { Overview } from "./types";
+import type { NormalizationOverview, Overview } from "./types";
 import { ErrorState, Loading } from "./ui";
 
 const pages = [
@@ -30,12 +38,22 @@ const pages = [
   { id: "quality", group: "PARSER REGISTRY", label: "Качество", icon: ShieldCheck },
   { id: "dream", group: "PARSER REGISTRY", label: "Dream", icon: Moon },
   { id: "parser-feedback", group: "PARSER REGISTRY", label: "Feedback", icon: MessageSquareWarning },
+  { id: "normalization-overview", group: "NORMALIZATION REGISTRY", label: "Обзор", icon: Activity },
+  { id: "normalization", group: "NORMALIZATION REGISTRY", label: "Workspace", icon: SquarePen },
+  { id: "normalization-evidence", group: "NORMALIZATION REGISTRY", label: "Evidence", icon: FileText },
+  { id: "normalization-registry", group: "NORMALIZATION REGISTRY", label: "Field Registry", icon: Boxes },
+  { id: "normalization-releases", group: "NORMALIZATION REGISTRY", label: "Релизы", icon: GitBranch },
+  { id: "normalization-research", group: "NORMALIZATION REGISTRY", label: "Исследования", icon: History },
+  { id: "normalization-requirements", group: "NORMALIZATION REGISTRY", label: "Requirements", icon: ShieldCheck },
+  { id: "normalization-dream", group: "NORMALIZATION REGISTRY", label: "Dream", icon: Moon },
+  { id: "normalization-feedback", group: "NORMALIZATION REGISTRY", label: "Feedback", icon: MessageSquareWarning },
   { id: "docs", group: "СИСТЕМА", label: "Документация", icon: BookOpen },
 ];
 
 function currentPage() {
   const hash = window.location.hash.replace("#", "").split("/")[0];
   if (hash === "draft") return "editor";
+  if (hash === "normalization-draft") return "normalization";
   return pages.some((page) => page.id === hash) ? hash : "overview";
 }
 
@@ -48,6 +66,11 @@ export default function App() {
   const [rawOpen, setRawOpen] = useState(false);
   const [editorRaw, setEditorRaw] = useState<string | undefined>();
   const overview = useApi<Overview>("/api/overview");
+  const normalizationOverview = useApi<NormalizationOverview>("/api/normalization/overview");
+  const normalizationParserId = route.startsWith("#normalization/") ? decodeURIComponent(route.slice("#normalization/".length)) : undefined;
+  const normalizationDraftRoute = route.startsWith("#normalization-draft/") ? route.slice("#normalization-draft/".length).split("/") : [];
+  const normalizationDraftId = normalizationDraftRoute[0] ? decodeURIComponent(normalizationDraftRoute[0]) : undefined;
+  const normalizationDraftParserId = normalizationDraftRoute[1] ? decodeURIComponent(normalizationDraftRoute[1]) : undefined;
   const editorParserId = route.startsWith("#editor/") ? decodeURIComponent(route.slice("#editor/".length)) : undefined;
   const draftRoute = route.startsWith("#draft/") ? route.slice("#draft/".length).split("/") : [];
   const editorDraftId = draftRoute[0] ? decodeURIComponent(draftRoute[0]) : undefined;
@@ -80,8 +103,8 @@ export default function App() {
         <div className="brand">
           <div className="brand-mark"><Database size={23} /></div>
           <div>
-            <div className="brand-title">Реестр парсеров</div>
-            <div className="brand-subtitle">создание и проверка</div>
+            <div className="brand-title">Parser + Normalizer</div>
+            <div className="brand-subtitle">grammar и семантика событий</div>
           </div>
         </div>
         <nav className="navigation" aria-label="Основная навигация">
@@ -101,7 +124,7 @@ export default function App() {
         </nav>
         <div className="sidebar-footer">
           <span className="status-dot" />
-          <div className="sidebar-release-list"><span>Parser · R{overview.data?.release ?? "…"}</span></div>
+          <div className="sidebar-release-list"><span>Parser · R{overview.data?.release ?? "…"}</span><span>Normalizer · R{normalizationOverview.data?.release ?? "…"}</span></div>
         </div>
       </aside>
       <main className="main-content">
@@ -140,6 +163,17 @@ export default function App() {
             {page === "quality" && <QualityPage overview={overview.data} />}
             {page === "dream" && <DreamPage onApplied={overview.reload} />}
             {page === "parser-feedback" && <FeedbackPage agent="parser" />}
+            {page === "normalization-overview" && normalizationOverview.data && <NormalizationOverviewPage overview={normalizationOverview.data} navigate={navigate} />}
+            {page === "normalization-overview" && normalizationOverview.loading && <Loading />}
+            {page === "normalization-overview" && normalizationOverview.error && <ErrorState message={normalizationOverview.error} retry={normalizationOverview.reload} />}
+            {page === "normalization" && <NormalizationWorkspacePage key={`${normalizationParserId ?? "first"}-${normalizationDraftId ?? ""}`} parserId={normalizationDraftParserId ?? normalizationParserId} draftIdentifier={normalizationDraftId} onChanged={() => { normalizationOverview.reload(); overview.reload(); }} />}
+            {page === "normalization-evidence" && <NormalizationEvidencePage />}
+            {page === "normalization-registry" && <NormalizationRegistryPage />}
+            {page === "normalization-releases" && <NormalizationReleasesPage />}
+            {page === "normalization-research" && <NormalizationResearchPage />}
+            {page === "normalization-requirements" && <NormalizationRequirementsPage />}
+            {page === "normalization-dream" && <NormalizationDreamPage onApplied={() => { normalizationOverview.reload(); overview.reload(); }} />}
+            {page === "normalization-feedback" && <FeedbackPage agent="normalization" standalone />}
             {page === "docs" && <DocumentationPage />}
           </>
         )}

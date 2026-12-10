@@ -164,7 +164,9 @@ class FakeNormalizationService:
         }
 
     def preview(self, definitions, raw, parser_id, context):
-        return FakeService().normalization_preview(definitions, raw, parser_id, context)
+        result = FakeService().normalization_preview(definitions, raw, parser_id, context)
+        result["component_count"] = len(definitions.get("normalization_components", []))
+        return result
 
     def suggest(self, message, raw, parser_id, work, context):
         return FakeService().normalization_suggest(message, raw, parser_id, work, context)
@@ -213,6 +215,45 @@ class FakeNormalizationService:
 
     def publish(self, draft_id):
         return {"ok": True, "draft_id": draft_id, "version": 1, "status": "published"}
+
+    def entities(self, kind, query="", mode="hybrid"):
+        return {"ok": True, "items": [{"id": "outcome", "name": "outcome", "kind": kind, "parser_ids": ["test.auth"]}], "provider_mode": mode}
+
+    def entity(self, kind, entity_id):
+        return {"ok": True, "kind": kind, "id": entity_id, "entity": {"name": entity_id}, "parser_ids": ["test.auth"]}
+
+    def evidence_list(self, parser_id="", limit=100):
+        return {"ok": True, "items": [{"evidence_id": "e1", "parser_id": parser_id or "test.auth", "raw": "raw"}], "total": 1}
+
+    def evidence(self, evidence_id):
+        return {"evidence_id": evidence_id, "parser_id": "test.auth", "raw": "raw"}
+
+    def normalize_evidence(self, evidence_id):
+        return {"ok": True, "evidence_id": evidence_id, "normalized": {"outcome": "success"}, "lineage": []}
+
+    def research(self, parser_id="", status="", limit=100):
+        return {"ok": True, "items": [{"research_id": 7, "parser_id": parser_id or "test.auth", "status": status or "completed"}], "total": 1}
+
+    def research_detail(self, research_id):
+        return {"research_id": research_id, "response": {"text": "verified"}, "response_ru": {"text": "проверено"}}
+
+    def feedback(self, status="open", category="", query="", target_agent="", own_only=False):
+        return {"ok": True, "items": [{"id": 3, "agent": "normalization", "status": status or "open", "target_agent": target_agent}], "total": 1, "categories": ["missing_context"]}
+
+    def resolve_feedback(self, feedback_id, resolution):
+        return {"ok": True, "id": feedback_id, "status": "resolved"}
+
+    def dream_apply(self):
+        return {"release": 1, "application": {"ok": True, "publication": {"ok": True, "version": 1, "status": "published"}}}
+
+    def releases(self):
+        return {"items": [{"version": 1, "active": True, "parser_release": 51, "created_at": "2026-12-10T00:00:00+00:00"}]}
+
+    def release(self, version):
+        return {"version": version, "active": True, "snapshot": {"version": version, "normalization_fields": [], "normalization_profiles": []}}
+
+    def release_diff(self, version):
+        return {"ok": True, "draft_id": f"normalization-release:{version}", "counts": {"added": 1}, "entries": []}
 
 
 class WebUITest(unittest.TestCase):
@@ -395,6 +436,29 @@ class WebUITest(unittest.TestCase):
         self.assertTrue(self.client.post("/api/normalization/requirements/req1/actions", json={"action": "accept"}).json()["ok"])
         missing_parser = self.client.post("/api/normalization/preview", json={"raw": "raw", "parser_id": ""})
         self.assertEqual(missing_parser.status_code, 400)
+
+    def test_normalization_standalone_registry_routes(self):
+        preview = self.client.post("/api/normalization/preview", json={
+            "raw": "accepted raw",
+            "parser_id": "test.auth",
+            "normalization_components": [{"name": "shared", "inputs": [], "rules": []}],
+        })
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.json()["component_count"], 1)
+        self.assertEqual(self.client.get("/api/normalization/entities/field?query=outcome").json()["items"][0]["id"], "outcome")
+        self.assertEqual(self.client.get("/api/normalization/entities/field/outcome").json()["id"], "outcome")
+        self.assertEqual(self.client.get("/api/normalization/evidence?parser_id=test.auth").json()["total"], 1)
+        self.assertEqual(self.client.get("/api/normalization/evidence/e1").json()["evidence_id"], "e1")
+        self.assertTrue(self.client.post("/api/normalization/evidence/e1/normalize").json()["ok"])
+        self.assertEqual(self.client.get("/api/normalization/research").json()["items"][0]["research_id"], 7)
+        self.assertEqual(self.client.get("/api/normalization/research/7").json()["response_ru"]["text"], "проверено")
+        feedback = self.client.get("/api/normalization/feedback?status=open&own_only=true").json()
+        self.assertEqual(feedback["items"][0]["agent"], "normalization")
+        self.assertTrue(self.client.post("/api/normalization/feedback/3/resolve", json={"resolution": "verified"}).json()["ok"])
+        self.assertTrue(self.client.post("/api/normalization/dream/apply").json()["application"]["ok"])
+        self.assertEqual(self.client.get("/api/normalization/releases").json()["items"][0]["version"], 1)
+        self.assertEqual(self.client.get("/api/normalization/releases/1").json()["version"], 1)
+        self.assertEqual(self.client.get("/api/normalization/releases/1/diff").json()["counts"]["added"], 1)
 
     def test_releases_research_and_feedback(self):
         self.assertEqual(self.client.get("/api/releases").json()["items"][0]["version"], 14)

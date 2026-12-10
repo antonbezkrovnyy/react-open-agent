@@ -6,3 +6,4 @@ export * from "./research";
 export * from "./feedback";
 export * from "./workbench";
 export * from "./dream";
+export * from "./normalization";
