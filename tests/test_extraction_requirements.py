@@ -324,7 +324,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
 
 
 def test_workspace_requirement_is_linked_to_parser_inbox(postgres_registry):
-    from webui.server.normalization_service import NormalizationRegistryService
+    from web.server.normalization_service import NormalizationRegistryService
 
     base, implemented = parser_snapshots()
     service = NormalizationRegistryService()
@@ -383,7 +383,7 @@ def test_rejection_requires_reason_and_records_transition(postgres_registry):
 
 def test_requirements_expose_stale_active_parser_release_without_rewrite(postgres_registry):
     from normalization_registry import storage as normalization_storage
-    from webui.server.normalization_service import NormalizationRegistryService
+    from web.server.normalization_service import NormalizationRegistryService
 
     base, implemented = parser_snapshots()
     proposed = propose_requirement(base, requirement())

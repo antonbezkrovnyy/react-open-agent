@@ -1,6 +1,6 @@
 from langchain_core.messages import AIMessage
 
-from webui.server import advisor
+from web.server import advisor
 
 
 def test_advisor_has_no_save_or_publish_without_save_request(monkeypatch):

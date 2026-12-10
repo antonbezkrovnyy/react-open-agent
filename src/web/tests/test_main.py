@@ -4,8 +4,8 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from webui.server.main import create_app
-from webui.server.registry import RegistryService
+from web.server.main import create_app
+from web.server.registry import RegistryService
 from parser_registry.domain import Literal, ParserDefinition
 
 
@@ -282,7 +282,7 @@ class WebUITest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/quality").json()["totals"]["issues"], 0)
 
     def test_draft_lifecycle_routes(self):
-        with patch("webui.server.main.registry_tools.save_draft") as save:
+        with patch("web.server.main.registry_tools.save_draft") as save:
             save.invoke.return_value = {"ok": True, "draft_id": "d1", "base_release": 14}
             created = self.client.post("/api/drafts", json={"atoms": [], "composites": [], "parsers": []})
             self.assertEqual(created.json()["draft_id"], "d1")
@@ -303,7 +303,7 @@ class WebUITest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/drafts/d1/diff").json()["counts"]["added"], 1)
 
     def test_draft_validation_errors_are_client_errors(self):
-        with patch("webui.server.main.registry_tools.save_draft") as save:
+        with patch("web.server.main.registry_tools.save_draft") as save:
             save.invoke.side_effect = ValueError("invalid draft")
             created = self.client.post("/api/drafts", json={"parsers": []})
             updated = self.client.put("/api/drafts/d1", json={"parsers": []})
@@ -311,7 +311,7 @@ class WebUITest(unittest.TestCase):
         self.assertEqual(created.json()["detail"], "invalid draft")
         self.assertEqual(updated.status_code, 400)
         self.assertEqual(updated.json()["detail"], "invalid draft")
-        with patch("webui.server.main.registry_tools.save_draft") as save:
+        with patch("web.server.main.registry_tools.save_draft") as save:
             try:
                 ParserDefinition.model_validate({"parser_id": "bad", "family": "bad", "required_fields": []})
             except ValueError as error:
@@ -486,7 +486,7 @@ class RegistryServiceTest(unittest.TestCase):
         db = MagicMock()
         db.__enter__.return_value = db
         db.scalars.return_value.all.return_value = records
-        with patch("webui.server.registry.registry_storage.Session", return_value=db), patch("webui.server.registry.registry_storage.load_release", return_value=SimpleNamespace(parsers=[])) as load:
+        with patch("web.server.registry.registry_storage.Session", return_value=db), patch("web.server.registry.registry_storage.load_release", return_value=SimpleNamespace(parsers=[])) as load:
             result = service.drafts()
         self.assertEqual(load.call_count, 1)
         self.assertEqual(result["items"][0]["parser_ids"], ["test.codec"])
@@ -569,7 +569,7 @@ class NormalizationServiceTest(unittest.TestCase):
     def test_solaris_preview_fields_and_diff_use_real_registry_contract(self):
         from examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
         from normalization_registry.workbench import diff_snapshots, normalization_work
-        from webui.server.normalization_service import NormalizationRegistryService
+        from web.server.normalization_service import NormalizationRegistryService
 
         snapshot = build_solaris_normalization_snapshot()
         service = RegistryService()

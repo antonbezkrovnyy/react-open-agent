@@ -155,7 +155,7 @@ def test_dream_executes_each_profile_evidence_once_per_context(monkeypatch):
 
 
 def test_missing_capture_becomes_typed_requirement_through_parser_gate(postgres_registry):
-    from webui.server.normalization_service import NormalizationRegistryService
+    from web.server.normalization_service import NormalizationRegistryService
 
     parser_snapshot, snapshot = runtime_snapshot()
     profile = snapshot.normalization_profiles[0]

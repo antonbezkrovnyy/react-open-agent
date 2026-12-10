@@ -5,12 +5,10 @@ __pycache__/
 .cargo/
 .rustup/
 .tools/
-rust/**/target/
-webui/.venv/
-webui/frontend/node_modules/
-webui/frontend/dist/
-webui/frontend/*.tsbuildinfo
-webui/runtime/
+src/rust_log_data_plane/target/
+node_modules/
+*.tsbuildinfo
+src/web/runtime/
 .tmp_logicore*/
 generated/
 .pytest_cache/
@@ -23,12 +21,3 @@ site/
 .coverage
 htmlcov/
 .kimi-code/
-research/*
-!research/README.md
-
-# OpenWiki generated knowledge base and host-specific setup
-openwiki/*
-!openwiki/INSTRUCTIONS.md
-docs/openwiki-visualizer/
-AGENTS.md
-.github/workflows/openwiki-update.yml

@@ -602,7 +602,7 @@ def test_research_is_translated_into_russian_without_changing_original(postgres_
     model = FakeLocalizationModel()
 
     from parser_registry.entrypoints import dream as dream_entrypoint
-    from webui.server.registry import RegistryService
+    from web.server.registry import RegistryService
 
     localized = dream_entrypoint.apply_localization(model)
 
