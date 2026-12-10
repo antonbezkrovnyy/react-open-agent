@@ -322,7 +322,7 @@ def timestamp_snapshot():
     context = CONTEXT
     transform = TransformDefinition(
         name="bsd_no_year",
-        description="Completes BSD timestamp using explicit reference context",
+        description="Completes BSD timestamp with explicit context or current year in Moscow",
         input_type="string",
         output_type="timestamp",
         implementation="bsd_timestamp_no_year_v1",
@@ -332,8 +332,8 @@ def timestamp_snapshot():
             context=context,
         )],
         negative_examples=[TransformNegativeExample(
-            input="Oct 23 08:51:09",
-            error="missing_context:reference_time",
+            input="Feb 30 08:51:09",
+            error="invalid_bsd_timestamp",
         )],
     )
     parser = ParserDefinition(
@@ -388,16 +388,24 @@ def timestamp_snapshot():
     return parser_snapshot, normalization_snapshot
 
 
-def test_timestamp_requires_explicit_context_and_never_current_year():
+def test_timestamp_defaults_to_current_year_and_moscow(monkeypatch):
+    from datetime import datetime
+    from normalization import transforms
+
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 10, 12, 0, 0, tzinfo=tz)
+
+    monkeypatch.setattr(transforms, "datetime", FixedDateTime)
     parser_snapshot, normalization_snapshot = timestamp_snapshot()
     result = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", CONTEXT)
     assert result.ok is True
     assert result.normalized["event_time"] == "2026-10-23T08:51:09+03:00"
     assert result.lineage[0].context["reference_time"] == "2026-12-04T12:00:00+03:00"
-    missing = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09")
-    assert missing.ok is False
-    assert missing.normalized == {}
-    assert missing.errors[0] == "event_time_computed:missing_context:reference_time"
+    defaulted = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09")
+    assert defaulted.ok is True
+    assert defaulted.normalized["event_time"] == "2026-10-23T08:51:09+03:00"
     january = NormalizationContext(reference_time="2026-01-01T00:00:00+03:00", timezone="Europe/Moscow")
     rolled = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", january)
     assert rolled.normalized["event_time"] == "2025-10-23T08:51:09+03:00"
@@ -420,11 +428,12 @@ def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_refere
         )],
         negative_examples=[
             TransformNegativeExample(input="Feb 30 2023 13:21:55", error="invalid_bsd_timestamp", context=context),
-            TransformNegativeExample(input="Feb 12 2023 13:21:55", error="missing_context:timezone"),
+            TransformNegativeExample(input="Foo 12 2023 13:21:55", error="invalid_bsd_timestamp"),
         ],
     )
     result = run_transform(transform, "Feb 12 2023 13:21:55", context)
     assert result == "2023-02-12T13:21:55+03:00"
+    assert run_transform(transform, "Feb 12 2023 13:21:55", NormalizationContext()) == result
     assert transform.positive_examples[0].context.reference_time is None
     assert validate_normalization(runtime_snapshot()[0], NormalizationSnapshot(transforms=[transform])) == []
 
@@ -810,8 +819,8 @@ def test_multi_source_timestamp_parts_transform_with_and_without_year():
             ),
         ],
         negative_examples=[TransformNegativeExample(
-            input={"year": "2023", "month": "Feb", "day": "12", "time": "13:21:55"},
-            error="missing_context:timezone",
+            input={"year": "2023", "month": "Feb", "day": "32", "time": "13:21:55"},
+            error="invalid_timestamp_parts",
         )],
     )
     profile = NormalizationProfile(
@@ -841,6 +850,7 @@ def test_multi_source_timestamp_parts_transform_with_and_without_year():
     result = normalize(parser_snapshot, snapshot, parser.parser_id, raw, context)
     assert result.ok is True
     assert result.normalized["event_timestamp"] == "2023-02-12T13:21:55+03:00"
+    assert normalize(parser_snapshot, snapshot, parser.parser_id, raw).normalized["event_timestamp"] == result.normalized["event_timestamp"]
     assert result.lineage[0].source_values == {
         "$.year": "2023",
         "$.month": "Feb",

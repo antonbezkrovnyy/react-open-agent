@@ -78,7 +78,7 @@ Production build складывается в `webui/frontend/dist` и разда
 
 RAW остаётся immutable. Изменения в Parser workspace относятся только к ParserDefinition и компонентам.
 
-Normalization workspace не редактирует grammar. Локальное предложение маппинга → preview с lineage → сохранение normalization draft → diff → полная parser + normalization validation → публикация отдельного release. Parser schema drift требует явного revalidation; автоматического re-pin нет.
+Normalization workspace не редактирует grammar. Локальное предложение правил нормализации → preview с lineage → сохранение normalization draft → diff → полная parser + normalization validation → публикация отдельного release. Parser schema drift требует явного revalidation; автоматического re-pin нет. Preview показывает компактную таблицу значений, исходных значений и input/output типов, а lineage раскрывается по выбранной строке. Для unused captures показываются Parser description и явная причина — отсутствие правила нормализации в активном профиле. Для timestamp без года используется текущий год, без timezone — `Europe/Moscow`; явный context имеет приоритет.
 
 ## Проверки
 

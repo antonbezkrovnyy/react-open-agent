@@ -62,13 +62,13 @@ describe("Normalization workspace", () => {
       if (path === "/api/normalization/drafts") return apiResponse({ items: [] });
       if (path.includes("/api/normalization/parsers/test.auth")) return apiResponse({
         ok: true,
-        parser: { parser_id: "test.auth", evidence: [{ raw: "Accepted 22 host1", expected: {} }], example: "Accepted 22 host1" },
+        parser: { parser_id: "test.auth", evidence: [{ raw: "Accepted 22 host1", expected: {} }], example: "Accepted 22 host1", record_schema: [{ name: "hash1", source: "$.hash1", type: "hex", description: "First hash code of the pair" }] },
         parser_release: 51,
         normalization_release: 5,
         output_contract: { schema_version: "schema-1", fields: [] },
         normalization: { normalization_fields: [], value_sets: [], lookups: [], transforms: [], normalization_components: [component], normalization_profiles: [] },
       });
-      if (path === "/api/normalization/preview") return apiResponse({ ok: true, state_hash: "hash", parser_id: "test.auth", raw: "raw", captures: {}, normalized: {}, lineage: [], unused_captures: {}, errors: [], fields: {} });
+      if (path === "/api/normalization/preview") return apiResponse({ ok: true, state_hash: "hash", parser_id: "test.auth", raw: "raw", captures: { month: "Aug" }, normalized: { event_timestamp: "2026-08-02T10:31:10+03:00" }, lineage: [{ field: "event_timestamp", value: "2026-08-02T10:31:10+03:00", source_kind: "computed", source_values: { "$.month": "Aug" }, rule: "timestamp_rule", input_type: "json", output_type: "timestamp" }], unused_captures: { hash1: "0x0" }, errors: [], fields: { event_timestamp: { description: "Event time", type: "timestamp", source: null, kind: "computed" } } });
       return apiResponse({});
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -81,5 +81,14 @@ describe("Normalization workspace", () => {
       const body = JSON.parse(String(previewCall?.[1]?.body)) as { normalization_components: unknown[] };
       expect(body.normalization_components).toEqual([component]);
     });
+    expect(await screen.findByText("Event time")).toBeInTheDocument();
+    expect(screen.getByText("Aug")).toBeInTheDocument();
+    expect(screen.queryByText("timestamp_rule")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("event_timestamp"));
+    expect(await screen.findByText("timestamp_rule")).toBeInTheDocument();
+    expect(screen.getByText("Исходный тип")).toBeInTheDocument();
+    expect(screen.getByText("Конечный тип")).toBeInTheDocument();
+    expect(screen.getByText("First hash code of the pair")).toBeInTheDocument();
+    expect(screen.getByText(/В активном NormalizationProfile нет правила нормализации/)).toBeInTheDocument();
   });
 });

@@ -109,7 +109,7 @@ def test_temporal_compaction_is_deterministic_and_preserves_context(postgres_reg
     assert semantic_candidates(parser_snapshot, after) == []
 
 
-def test_temporal_compaction_blocks_instead_of_inventing_context():
+def test_temporal_compaction_uses_context_defaults():
     parser_snapshot, snapshot = temporal_snapshot()
     profile = snapshot.normalization_profiles[0]
     profile = profile.model_copy(update={
@@ -117,12 +117,11 @@ def test_temporal_compaction_blocks_instead_of_inventing_context():
     })
     snapshot = snapshot.model_copy(update={"normalization_profiles": [profile]})
     candidates = semantic_candidates(parser_snapshot, snapshot)
-    assert candidates[0]["context_error"] == "missing_timestamp_context"
-    assert candidates[0]["missing_context"] == ["timezone"]
+    assert "context_error" not in candidates[0]
     after, report = compact_semantic_structures(parser_snapshot, snapshot, candidates)
-    assert report["ok"] is False
-    assert report["error"] == "missing_timestamp_context"
-    assert after.content_hash() == snapshot.content_hash()
+    assert report["ok"] is True
+    assert after.normalization_profiles[0].evidence[0].context == NormalizationContext()
+    assert after.normalization_profiles[0].evidence[0].expected["event_timestamp"] == "2023-02-12T13:21:55+03:00"
 
 
 def test_replay_includes_stored_evidence(postgres_registry):
@@ -214,7 +213,7 @@ def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_r
     assert process_feedback(parser_snapshot, after)["resolved"] == [saved["id"]]
 
 
-def test_dream_missing_timestamp_context_blocks_without_model_calls(postgres_registry):
+def test_dream_timestamp_context_defaults_publish(postgres_registry):
     from normalization.dream import run_dream
     from normalization.storage import load_active
     from tests.test_normalization_dream_apply import FakeLocalizationModel
@@ -226,12 +225,11 @@ def test_dream_missing_timestamp_context_blocks_without_model_calls(postgres_reg
     snapshot = snapshot.model_copy(update={"normalization_profiles": [profile]})
     model = FakeLocalizationModel()
     report = run_dream(parser_snapshot, snapshot, apply=True, localization_model=model)
-    assert report["application"]["ok"] is False
-    assert report["application"]["semantic_compaction"]["error"] == "missing_timestamp_context"
-    assert report["application"]["localization"]["status"] == "skipped_semantic_compaction_failed"
+    assert report["application"]["ok"] is True, report["application"]
     assert report["application"]["discovery"]["model_calls"] == 0
-    assert model.calls == 0
-    assert load_active().version == 0
+    active = load_active()
+    assert active.version == 1
+    assert active.normalization_profiles[0].evidence[0].expected["event_timestamp"] == "2023-02-12T13:21:55+03:00"
 
 
 def test_repeated_dream_with_active_timestamp_is_noop(postgres_registry):

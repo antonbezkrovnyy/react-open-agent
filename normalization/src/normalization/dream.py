@@ -613,7 +613,7 @@ def run_dream(
         snapshot,
         candidate,
         require_timestamps=any(
-            item["kind"] == "missing_event_timestamp" and not item.get("context_error")
+            item["kind"] == "missing_event_timestamp"
             for item in selected_semantic
         ),
         canonical_fields={item["field"] for item in selected_semantic if item["kind"] == "semantic_value_drift"},

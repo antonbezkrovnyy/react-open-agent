@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { CheckCircle2, FileCheck2, GitBranch, Play, Save, Send, ShieldCheck, WandSparkles } from "lucide-react";
 import { get, useApi } from "../api";
 import type { NormalizationDiff, NormalizationDraft, NormalizationParserDetail, NormalizationPreview, NormalizationWork, ParserItem } from "../types";
@@ -172,7 +172,7 @@ export default function NormalizationWorkspacePage({ parserId, draftIdentifier, 
     {detail && <div className="normalization-layout">
       <div className="normalization-main">
         <Panel className="normalization-panel">
-          <div className="section-heading"><div><h2>Evidence и explicit context</h2><p>Для year-less timestamp нужны reference_time и timezone; Normalizer не подставляет текущее время.</p></div><Badge tone="info">{selectedParser}</Badge></div>
+          <div className="section-heading"><div><h2>Evidence и explicit context</h2><p>Если год отсутствует, используется текущий; без timezone применяется Europe/Moscow. Явно переданный context имеет приоритет.</p></div><Badge tone="info">{selectedParser}</Badge></div>
           {!!detail.parser.evidence?.length && <div className="chip-list normalization-evidence-list">{detail.parser.evidence.map((item, index) => <button key={index} className={raw === item.raw ? "chip chip-active" : "chip"} onClick={() => { setRaw(item.raw); setContextText(JSON.stringify(item.context ?? {}, null, 2)); }}>Evidence {index + 1}</button>)}</div>}
           <div className="form-grid normalization-input-grid"><label className="form-field form-field-wide">RAW через Parser<input className="code-input" value={raw} onChange={(event) => setRaw(event.target.value)} /></label><label className="form-field form-field-wide">NormalizationContext JSON<textarea className="code-input" rows={5} value={contextText} onChange={(event) => setContextText(event.target.value)} /></label></div>
           <div className="editor-actions"><button className="button button-primary" disabled={busy !== "" || !selectedParser || !raw} onClick={() => void runPreview()}><Play size={15} /> {busy === "preview" ? "Проверяем…" : "Preview normalization"}</button></div>
@@ -202,10 +202,28 @@ export default function NormalizationWorkspacePage({ parserId, draftIdentifier, 
         <Panel><div className="section-heading"><div><h2>Parser output contract</h2><p>Только captures и типы; grammar не редактируется</p></div></div><CodeBlock>{JSON.stringify(detail.output_contract, null, 2)}</CodeBlock></Panel>
       </aside>
     </div>}
-    {preview && <NormalizationResult preview={preview} />}
+    {preview && detail && <NormalizationResult preview={preview} parser={detail.parser} />}
   </>;
 }
 
-function NormalizationResult({ preview }: { preview: NormalizationPreview }) {
-  return <Panel className="normalization-panel"><div className="section-heading"><div><h2>Результат preview</h2><p>State hash {preview.state_hash}</p></div><Badge tone={preview.ok ? "success" : "danger"}>{preview.ok ? "passed" : "failed"}</Badge></div>{!!preview.errors.length && <div className="error-summary">{preview.errors.join("\n")}</div>}<div className="normalized-fields">{Object.entries(preview.normalized).map(([name, value]) => { const field = preview.fields[name]; const lineage = preview.lineage.find((item) => item.field === name); return <details className="normalized-field" key={name} open><summary><strong className="mono">{name}</strong><Badge tone="violet">{field?.type ?? lineage?.output_type ?? typeof value}</Badge><Badge tone="neutral">{field?.kind ?? lineage?.source_kind}</Badge></summary>{field?.description && <p>{field.description}</p>}<div className="normalized-value mono">{JSON.stringify(value)}</div>{lineage && <dl className="normalization-lineage"><div><dt>Rule</dt><dd className="mono">{lineage.rule}</dd></div><div><dt>Sources</dt><dd className="mono">{JSON.stringify(lineage.source_values)}</dd></div>{lineage.transform && <div><dt>Transform</dt><dd className="mono">{lineage.transform}</dd></div>}{lineage.lookup && <div><dt>Lookup</dt><dd className="mono">{lineage.lookup}</dd></div>}{lineage.component && <div><dt>Component</dt><dd className="mono">{lineage.component} / {lineage.component_instance}</dd></div>}</dl>}</details>; })}</div><div className="normalization-result-grid"><section><h3>Captures</h3><CodeBlock>{JSON.stringify(preview.captures, null, 2)}</CodeBlock></section><section><h3>Unused captures</h3><CodeBlock>{JSON.stringify(preview.unused_captures, null, 2)}</CodeBlock></section></div></Panel>;
+function displayValue(value: unknown): string {
+  if (value === undefined) return "—";
+  return typeof value === "string" ? value : JSON.stringify(value) ?? "—";
+}
+
+function NormalizationResult({ preview, parser }: { preview: NormalizationPreview; parser: NormalizationParserDetail["parser"] }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  return <Panel className="normalization-panel">
+    <div className="section-heading"><div><h2>Результат preview</h2><p>State hash {preview.state_hash}</p></div><Badge tone={preview.ok ? "success" : "danger"}>{preview.ok ? "passed" : "failed"}</Badge></div>
+    {!!preview.errors.length && <div className="error-summary">{preview.errors.join("\n")}</div>}
+    <div className="table-scroll"><table className="schema-table normalization-preview-table"><thead><tr><th>Поле</th><th>Значение</th><th>Исходное значение</th><th>Исходный тип</th><th>Конечный тип</th><th>Описание</th></tr></thead><tbody>{Object.entries(preview.normalized).map(([name, value]) => {
+      const field = preview.fields[name];
+      const lineage = preview.lineage.find((item) => item.field === name);
+      const source = lineage ? Object.values(lineage.source_values).map(displayValue).join(", ") : "—";
+      const expanded = selected === name;
+      return <Fragment key={name}><tr className={expanded ? "selected-row clickable-row" : "clickable-row"} onClick={() => setSelected(expanded ? null : name)} aria-expanded={expanded}><td><strong className="mono">{name}</strong><Badge tone="violet">{field?.type ?? lineage?.output_type ?? typeof value}</Badge></td><td className="normalization-value-cell mono">{displayValue(value)}</td><td className="normalization-source-cell mono">{source}</td><td><Badge tone="neutral">{lineage?.input_type ?? "—"}</Badge></td><td><Badge tone="violet">{field?.type ?? lineage?.output_type ?? typeof value}</Badge></td><td className="description-cell">{field?.description || "—"}</td></tr>{expanded && <tr className="expanded-row"><td colSpan={6}><div className="normalization-row-detail">{lineage ? <dl className="normalization-lineage"><div><dt>Rule</dt><dd className="mono">{lineage.rule}</dd></div><div><dt>Sources</dt><dd className="mono">{JSON.stringify(lineage.source_values)}</dd></div><div><dt>Types</dt><dd>{lineage.input_type} → {lineage.output_type}</dd></div>{lineage.transform && <div><dt>Transform</dt><dd className="mono">{lineage.transform}</dd></div>}{lineage.lookup && <div><dt>Lookup</dt><dd className="mono">{lineage.lookup}</dd></div>}{lineage.component && <div><dt>Component</dt><dd className="mono">{lineage.component} / {lineage.component_instance}</dd></div>}</dl> : <Empty>Для этого поля нет lineage</Empty>}</div></td></tr>}</Fragment>;
+    })}</tbody></table></div>
+    {!!Object.keys(preview.unused_captures).length && <section className="unused-captures-section"><h3>Unused captures</h3><p className="description">Эти значения доказаны Parser, но активный NormalizationProfile не назначает им отдельное normalized-поле.</p><div className="unused-captures-list">{Object.entries(preview.unused_captures).map(([name, value]) => { const parserField = parser.record_schema.find((field) => field.name === name || field.source === `$.${name}`); return <article className="unused-capture-item" key={name}><div className="editor-actions"><strong className="mono">{name}</strong><Badge tone="neutral">{parserField?.type ?? typeof value}</Badge><code>{displayValue(value)}</code></div><p>{parserField?.description || "Parser не предоставил дополнительное описание."}</p><small>В активном NormalizationProfile нет правила нормализации для этого capture. Значение остаётся доступным в Parser output и Evidence.</small></article>; })}</div></section>}
+    <details className="advanced-json"><summary>Captures JSON</summary><CodeBlock>{JSON.stringify(preview.captures, null, 2)}</CodeBlock></details>
+  </Panel>;
 }

@@ -42,7 +42,6 @@ def semantic_candidates(parser_snapshot: RegistrySnapshot, snapshot: Normalizati
             for rule in expand_profile_rules(snapshot, profile)[0]
         )
         temporal_sources = None
-        temporal_context_errors = []
         for case in profile.evidence:
             result = cached_normalize(parser_snapshot, snapshot, profile, case, evidence_results)
             if not result.ok:
@@ -60,10 +59,6 @@ def semantic_candidates(parser_snapshot: RegistrySnapshot, snapshot: Normalizati
                 continue
             if temporal_sources is None:
                 temporal_sources = sources
-            if case.context.timezone is None:
-                temporal_context_errors.append("timezone")
-            if result.captures.get("year") in (None, "") and case.context.reference_time is None:
-                temporal_context_errors.append("reference_time")
         if not has_timestamp and temporal_sources is not None:
             candidate = {
                 "kind": "missing_event_timestamp",
@@ -75,9 +70,6 @@ def semantic_candidates(parser_snapshot: RegistrySnapshot, snapshot: Normalizati
                 "transform": "timestamp_parts_v1" if "timestamp_parts_v1" in TRANSFORM_IMPLEMENTATIONS else "",
                 "sources": temporal_sources,
             }
-            if temporal_context_errors:
-                candidate["context_error"] = "missing_timestamp_context"
-                candidate["missing_context"] = sorted(set(temporal_context_errors))
             candidates.append(candidate)
     for field, field_values in values.items():
         by_lowercase = defaultdict(set)
@@ -154,15 +146,6 @@ def compact_semantic_structures(
         profiles.append(profile.model_copy(update={"rules": rules, "evidence": evidence}))
 
     timestamp_candidates = [candidate for candidate in candidates if candidate["kind"] == "missing_event_timestamp"]
-    if any(candidate.get("context_error") for candidate in timestamp_candidates):
-        return snapshot, {
-            "ok": False,
-            "status": "blocked",
-            "error": "missing_timestamp_context",
-            "parser_ids": sorted({parser_id for candidate in timestamp_candidates if candidate.get("context_error") for parser_id in candidate["parser_ids"]}),
-            "canonical_fields": canonical_fields,
-            "timestamp_profiles": 0,
-        }
     if timestamp_candidates:
         if not any(field.name == "event_timestamp" for field in fields):
             fields.append(FieldDefinition(
@@ -182,8 +165,8 @@ def compact_semantic_structures(
                 "context": {"timezone": "Europe/Moscow"},
             }],
             [{
-                "input": {"year": "2023", "month": "Feb", "day": "12", "time": "13:21:55"},
-                "error": "missing_context:timezone",
+                "input": {"year": "2023", "month": "Feb", "day": "32", "time": "13:21:55"},
+                "error": "invalid_timestamp_parts",
             }],
         )
         by_parser = {profile.parser_id: profile for profile in profiles}

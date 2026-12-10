@@ -9,6 +9,9 @@ class TransformError(ValueError):
     pass
 
 
+DEFAULT_TIMEZONE = "Europe/Moscow"
+
+
 def to_integer_v1(value: object, context: NormalizationContext) -> int:
     if isinstance(value, bool):
         raise TransformError("invalid_integer")
@@ -38,10 +41,6 @@ MONTHS = {
 def bsd_timestamp_no_year_v1(value: object, context: NormalizationContext) -> str:
     if not isinstance(value, str):
         raise TransformError("timestamp_requires_string")
-    if context.reference_time is None:
-        raise TransformError("missing_context:reference_time")
-    if context.timezone is None:
-        raise TransformError("missing_context:timezone")
     match = re.fullmatch(
         r"([A-Za-z]{3}) +([0-9]{1,2}) ([0-9]{2}):([0-9]{2}):([0-9]{2})",
         value,
@@ -49,10 +48,10 @@ def bsd_timestamp_no_year_v1(value: object, context: NormalizationContext) -> st
     if match is None or match.group(1) not in MONTHS:
         raise TransformError("invalid_bsd_timestamp")
     try:
-        zone = ZoneInfo(context.timezone)
+        zone = ZoneInfo(context.timezone or DEFAULT_TIMEZONE)
     except ZoneInfoNotFoundError as error:
         raise TransformError("invalid_context:timezone") from error
-    reference = context.reference_time.astimezone(zone)
+    reference = context.reference_time.astimezone(zone) if context.reference_time is not None else datetime.now(zone)
     month, day, hour, minute, second = (
         MONTHS[match.group(1)],
         int(match.group(2)),
@@ -61,6 +60,11 @@ def bsd_timestamp_no_year_v1(value: object, context: NormalizationContext) -> st
         int(match.group(5)),
     )
     candidates = []
+    if context.reference_time is None:
+        try:
+            return datetime(reference.year, month, day, hour, minute, second, tzinfo=zone).isoformat()
+        except ValueError:
+            raise TransformError("invalid_bsd_timestamp") from None
     for year in (reference.year - 1, reference.year, reference.year + 1):
         try:
             candidates.append(datetime(year, month, day, hour, minute, second, tzinfo=zone))
@@ -86,8 +90,6 @@ def bsd_timestamp_no_year_v1(value: object, context: NormalizationContext) -> st
 def bsd_timestamp_with_year_v1(value: object, context: NormalizationContext) -> str:
     if not isinstance(value, str):
         raise TransformError("timestamp_requires_string")
-    if context.timezone is None:
-        raise TransformError("missing_context:timezone")
     match = re.fullmatch(
         r"([A-Za-z]{3}) +([0-9]{1,2}) +([0-9]{4}) ([0-9]{2}):([0-9]{2}):([0-9]{2})",
         value,
@@ -95,7 +97,7 @@ def bsd_timestamp_with_year_v1(value: object, context: NormalizationContext) -> 
     if match is None or match.group(1) not in MONTHS:
         raise TransformError("invalid_bsd_timestamp")
     try:
-        zone = ZoneInfo(context.timezone)
+        zone = ZoneInfo(context.timezone or DEFAULT_TIMEZONE)
     except ZoneInfoNotFoundError as error:
         raise TransformError("invalid_context:timezone") from error
     try:
@@ -141,10 +143,8 @@ def timestamp_parts_v1(value: object, context: NormalizationContext) -> str:
     year = value.get("year")
     if year in (None, ""):
         return bsd_timestamp_no_year_v1(f"{month_value} {day} {time}", context)
-    if context.timezone is None:
-        raise TransformError("missing_context:timezone")
     try:
-        zone = ZoneInfo(context.timezone)
+        zone = ZoneInfo(context.timezone or DEFAULT_TIMEZONE)
         parsed = datetime(
             int(year),
             month,
