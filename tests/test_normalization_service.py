@@ -2,11 +2,11 @@ import json
 
 from sqlalchemy import inspect
 
-from normalization.database import engine, ensure_schema
-from normalization.research import get_research
-from normalization.schemas import NormalizationSnapshot
-from normalization.service import NormalizationService
-from normalization.workbench import normalization_work, publish_work, save_work
+from normalization_registry.database import engine, ensure_schema
+from normalization_registry.research import get_research
+from normalization_registry.schemas import NormalizationSnapshot
+from normalization_registry.service import NormalizationService
+from normalization_registry.workbench import normalization_work, publish_work, save_work
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -76,7 +76,7 @@ def test_failed_research_is_persistent_and_does_not_publish(postgres_registry):
 
 
 def test_independent_schema_uses_its_own_alembic_version(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'normalization.db'}"
+    url = f"sqlite:///{tmp_path / 'normalization_registry.db'}"
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", url)
     ensure_schema()
     tables = set(inspect(engine()).get_table_names())
@@ -87,11 +87,11 @@ def test_independent_schema_uses_its_own_alembic_version(tmp_path, monkeypatch):
 
 
 def test_cli_evidence_normalize_and_json_contract(postgres_registry, capsys, monkeypatch):
-    from normalization.cli import main
+    from normalization_registry.cli import main
 
     parser_snapshot, normalized = runtime_snapshot()
     monkeypatch.setattr(postgres_registry, "load_active", lambda: parser_snapshot)
-    from normalization import storage
+    from normalization_registry import storage
     saved = storage.save_draft(normalized, parser_release=parser_snapshot.version)
     assert storage.publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
 

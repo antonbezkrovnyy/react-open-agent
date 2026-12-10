@@ -1,6 +1,6 @@
-from normalization import batch as normalization_batch
-from normalization.batch import BATCH_NORMALIZATION_TASK, normalization_queue, run_normalization_batch
-from normalization.schemas import NormalizationSnapshot
+from normalization_registry import batch as normalization_batch
+from normalization_registry.batch import BATCH_NORMALIZATION_TASK, normalization_queue, run_normalization_batch
+from normalization_registry.schemas import NormalizationSnapshot
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -44,7 +44,7 @@ def test_batch_uses_fixed_generic_task_and_aggregates_metrics(monkeypatch, postg
 
 
 def test_batch_merges_scoped_work_without_dropping_previous_profiles(monkeypatch, postgres_registry):
-    from normalization.workbench import normalization_work
+    from normalization_registry.workbench import normalization_work
     from parser_registry.domain.contracts import parser_output_contract
 
     parser_snapshot, source_snapshot = runtime_snapshot()

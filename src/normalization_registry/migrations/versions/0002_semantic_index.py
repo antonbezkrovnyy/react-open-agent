@@ -1,6 +1,6 @@
 from alembic import op
 
-from normalization.database import Base
+from normalization_registry.database import Base
 
 
 revision = "0002"

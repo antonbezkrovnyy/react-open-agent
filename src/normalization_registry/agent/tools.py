@@ -2,11 +2,11 @@ from typing import Literal
 
 from langchain_core.tools import tool
 
-from normalization.agent.session import NormalizationSession
-from normalization.feedback import capability_problem
-from normalization.semantic import search_research as search_research_records
-from normalization.workbench import inspect_parser as inspect_one_parser
-from normalization.workbench import (
+from normalization_registry.agent.session import NormalizationSession
+from normalization_registry.feedback import capability_problem
+from normalization_registry.semantic import search_research as search_research_records
+from normalization_registry.workbench import inspect_parser as inspect_one_parser
+from normalization_registry.workbench import (
     inspect_definition as inspect_one_definition,
     search_components as search_component_definitions,
     search_fields as search_field_definitions,

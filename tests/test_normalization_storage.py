@@ -1,9 +1,9 @@
-from normalization.runtime import normalize
+from normalization_registry.runtime import normalize
 from tests.test_normalization import RAW, runtime_snapshot
 
 
 def test_normalization_release_lifecycle_is_separate_from_parser(postgres_registry):
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     saved = normalization_storage.save_draft(normalization_snapshot, parser_release=parser_snapshot.version)
@@ -28,8 +28,8 @@ def test_normalization_release_lifecycle_is_separate_from_parser(postgres_regist
 
 
 def test_component_binding_survives_draft_publish_and_reload(postgres_registry):
-    from normalization import storage as normalization_storage
-    from normalization.schemas import ComponentBinding, NormalizationComponent
+    from normalization_registry import storage as normalization_storage
+    from normalization_registry.schemas import ComponentBinding, NormalizationComponent
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     component = NormalizationComponent(
@@ -69,7 +69,7 @@ def test_component_binding_survives_draft_publish_and_reload(postgres_registry):
 
 
 def test_normalization_storage_uses_distinct_tables(postgres_registry):
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
 
     parser_tables = set(postgres_registry.Base.metadata.tables)
     normalization_tables = set(normalization_storage.Base.metadata.tables)

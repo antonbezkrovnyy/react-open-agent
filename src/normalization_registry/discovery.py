@@ -5,9 +5,9 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import Field, ValidationError
 
-from normalization.runtime import normalize
-from normalization.semantic_maintenance import semantic_candidates
-from normalization.schemas import NormalizationSnapshot
+from normalization_registry.runtime import normalize
+from normalization_registry.semantic_maintenance import semantic_candidates
+from normalization_registry.schemas import NormalizationSnapshot
 from parser_registry.agent.loop import unwrap_json_fence
 from parser_registry.agent.metrics import make_model_metrics, record_model_metrics
 from parser_registry.domain import RegistrySnapshot

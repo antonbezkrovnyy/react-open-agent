@@ -4,10 +4,10 @@ import re
 
 from sqlalchemy import select
 
-from normalization.extraction import raw_literal
-from normalization.runtime import expand_profile_rules
-from normalization.semantic_maintenance import cached_normalize, semantic_candidates
-from normalization.schemas import NormalizationSnapshot
+from normalization_registry.extraction import raw_literal
+from normalization_registry.runtime import expand_profile_rules
+from normalization_registry.semantic_maintenance import cached_normalize, semantic_candidates
+from normalization_registry.schemas import NormalizationSnapshot
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.domain import RegistrySnapshot
 
@@ -473,7 +473,7 @@ def refresh_parser_pins(parser_snapshot: RegistrySnapshot, snapshot: Normalizati
 
 
 def cleanup_published_drafts() -> dict:
-    from normalization.database import NormalizationDraftRecord, NormalizationReleaseRecord, session_scope
+    from normalization_registry.database import NormalizationDraftRecord, NormalizationReleaseRecord, session_scope
     with session_scope() as session:
         records = session.scalars(select(NormalizationDraftRecord).where(
             NormalizationDraftRecord.status == "published",
@@ -493,8 +493,8 @@ def cleanup_published_drafts() -> dict:
 
 
 def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot | None = None) -> dict:
-    from normalization.feedback import list_feedback, resolve_feedback
-    from normalization.storage import get_requirement
+    from normalization_registry.feedback import list_feedback, resolve_feedback
+    from normalization_registry.storage import get_requirement
     resolved = []
     deferred = []
     for item in list_feedback("open"):
@@ -522,7 +522,7 @@ def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: 
 
 
 def _record_run(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot, report: dict) -> None:
-    from normalization.database import NormalizationDreamRunRecord, session_scope, utcnow
+    from normalization_registry.database import NormalizationDreamRunRecord, session_scope, utcnow
     with session_scope() as session:
         session.add(NormalizationDreamRunRecord(
             applied=bool(report.get("application")),
@@ -542,11 +542,11 @@ def run_dream(
     discovery_model=None,
     force_discovery: bool = False,
 ) -> dict:
-    from normalization.batch import normalization_queue
-    from normalization.localization import apply_localization
-    from normalization.research import list_evidence, list_research
-    from normalization.runtime import validate_normalization
-    from normalization.storage import load_active, save_draft, publish_draft
+    from normalization_registry.batch import normalization_queue
+    from normalization_registry.localization import apply_localization
+    from normalization_registry.research import list_evidence, list_research
+    from normalization_registry.runtime import validate_normalization
+    from normalization_registry.storage import load_active, save_draft, publish_draft
     from parser_registry.engine import validate_snapshot
 
     analysis = consolidation_report(parser_snapshot, snapshot)
@@ -556,7 +556,7 @@ def run_dream(
     if not apply:
         return analysis
 
-    from normalization.discovery import discover_semantic_issues, merge_candidates
+    from normalization_registry.discovery import discover_semantic_issues, merge_candidates
     if force_discovery:
         discovery = discover_semantic_issues(parser_snapshot, snapshot, discovery_model or localization_model)
     else:
@@ -586,14 +586,14 @@ def run_dream(
     candidate, compaction = compact_definitions(snapshot)
     candidate, refreshed = refresh_parser_pins(parser_snapshot, candidate)
     compaction["refreshed_profiles"] = refreshed
-    from normalization.semantic_maintenance import compact_semantic_structures, semantic_replay_equivalence
+    from normalization_registry.semantic_maintenance import compact_semantic_structures, semantic_replay_equivalence
     selected_semantic = [item for item in analysis["candidates"] if item["kind"] in {"semantic_value_drift", "missing_event_timestamp"}]
     candidate, semantic = compact_semantic_structures(
         parser_snapshot,
         candidate,
         selected_semantic,
     )
-    from normalization.semantic_maintenance import extract_shared_components
+    from normalization_registry.semantic_maintenance import extract_shared_components
     candidate, semantic["components"] = extract_shared_components(candidate)
     if semantic["ok"]:
         candidate, localization = apply_localization(candidate, localization_model)

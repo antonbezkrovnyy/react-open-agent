@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from normalization import semantic
-from normalization.storage import load_active, load_release, publish_draft, save_draft
+from normalization_registry import semantic
+from normalization_registry.storage import load_active, load_release, publish_draft, save_draft
 from tests.test_normalization import runtime_snapshot
 
 
@@ -119,7 +119,7 @@ def test_lexical_fallback_is_explicit_without_embeddings(postgres_registry, monk
 def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
     semantic_provider(monkeypatch)
     parser_snapshot, snapshot = runtime_snapshot()
-    from normalization.research import capture_evidence, finish_research, start_research
+    from normalization_registry.research import capture_evidence, finish_research, start_research
     from tests.test_normalization import RAW
     evidence = capture_evidence(parser_snapshot, "test.auth", RAW)["evidence"]
     started = start_research(evidence, "Normalize peer endpoint", 0)
@@ -130,7 +130,7 @@ def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
         "work": {"raw": RAW, "large": "x" * (semantic.MAX_EMBEDDING_DOCUMENT_CHARS + 100)},
         "model_metrics": {},
     })
-    from normalization.database import NormalizationResearchRecord, Session, engine
+    from normalization_registry.database import NormalizationResearchRecord, Session, engine
     with Session(engine()) as session:
         records = session.query(NormalizationResearchRecord).all()
     document = next(item for item in semantic.documents(snapshot, records) if item["kind"] == "research")
@@ -148,7 +148,7 @@ def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
 
 def test_existing_database_upgrades_from_initial_schema_to_semantic_index(tmp_path, monkeypatch):
     from sqlalchemy import inspect
-    from normalization.database import engine, migrate
+    from normalization_registry.database import engine, migrate
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'normalization-upgrade.db'}")
     target = engine()
     migrate(target, "0001")

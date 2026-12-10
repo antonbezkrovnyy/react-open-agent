@@ -8,10 +8,6 @@ resolution-markers = [
 ]
 
 [manifest]
-members = [
-    "log-research-agent",
-    "parser-normalization",
-]
 overrides = [{ name = "regex", specifier = ">=2026.11.19" }]
 
 [[package]]
@@ -1166,17 +1162,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/ec/46/68dde5b6bc00c1296
 wheels = [
     { url = "https://files.pythonhosted.org/packages/90/96/04b8e52da071d28f5e21a805b19cb9390aa17a47462ac87f5e2696b9566d/paginate-0.5.7-py2.py3-none-any.whl", hash = "sha256:b885e2af73abcf01d9559fd5216b57ef722f8c42affbb63942377668e35c7591", size = 13746, upload-time = "2024-08-25T14:17:22.55Z" },
 ]
-
-[[package]]
-name = "parser-normalization"
-version = "1.0.0"
-source = { editable = "normalization" }
-dependencies = [
-    { name = "log-research-agent" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "log-research-agent", editable = "." }]
 
 [[package]]
 name = "pathspec"

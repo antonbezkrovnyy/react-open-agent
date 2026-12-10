@@ -3,14 +3,14 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from normalization.runtime import coerce_type
-from normalization.transforms import TransformError
-from normalization.schemas import FieldType
+from normalization_registry.runtime import coerce_type
+from normalization_registry.transforms import TransformError
+from normalization_registry.schemas import FieldType
 from parser_registry.domain.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.engine import execute_parser, validate_snapshot
 from parser_registry.domain import RegistrySnapshot
-from normalization.database import utcnow
+from normalization_registry.database import utcnow
 
 
 MAX_REQUIREMENT_RAW_CHARS = 10000
@@ -189,7 +189,7 @@ def propose_requirement(
     requirement: ExtractionRequirement,
     min_coverage: float = 0.8,
 ) -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
 
     payload = requirement.model_dump(mode="json") if isinstance(requirement, ExtractionRequirement) else requirement
     requirement = ExtractionRequirement.model_validate(payload).identified()
@@ -220,7 +220,7 @@ def accept_requirement(requirement_id: str, note: str = "") -> dict:
 
 
 def implement_requirement(requirement_id: str, parser_snapshot: RegistrySnapshot, note: str = "") -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     current = normalization_storage.get_requirement(requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
@@ -253,7 +253,7 @@ def implement_requirement(requirement_id: str, parser_snapshot: RegistrySnapshot
 
 
 def regression_pass_requirement(requirement_id: str, parser_snapshot: RegistrySnapshot, note: str = "") -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     current = normalization_storage.get_requirement(requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
@@ -270,7 +270,7 @@ def regression_pass_requirement(requirement_id: str, parser_snapshot: RegistrySn
 
 
 def activate_requirement(requirement_id: str, parser_snapshot: RegistrySnapshot, note: str = "") -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     current = normalization_storage.get_requirement(requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
@@ -283,7 +283,7 @@ def activate_requirement(requirement_id: str, parser_snapshot: RegistrySnapshot,
 
 
 def revalidate_requirement(requirement_id: str, parser_snapshot: RegistrySnapshot, note: str = "") -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     current = normalization_storage.get_requirement(requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
@@ -303,7 +303,7 @@ def revalidate_requirement(requirement_id: str, parser_snapshot: RegistrySnapsho
 def reject_requirement(requirement_id: str, note: str) -> dict:
     if not note.strip():
         return {"ok": False, "error": "rejection_note_required"}
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     current = normalization_storage.get_requirement(requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
@@ -319,7 +319,7 @@ def _transition(
     parser_release: int | None = None,
     note: str = "",
 ) -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     current = normalization_storage.get_requirement(requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}

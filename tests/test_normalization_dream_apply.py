@@ -2,7 +2,7 @@ import json
 
 from langchain_core.messages import AIMessage
 
-from normalization.database import (
+from normalization_registry.database import (
     NormalizationDraftRecord,
     NormalizationDreamRunRecord,
     NormalizationMetadataRecord,
@@ -11,9 +11,9 @@ from normalization.database import (
     engine,
     session_scope,
 )
-from normalization.dream import run_dream
-from normalization.runtime import normalize
-from normalization.storage import load_active, publish_draft, save_draft
+from normalization_registry.dream import run_dream
+from normalization_registry.runtime import normalize
+from normalization_registry.storage import load_active, publish_draft, save_draft
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -128,7 +128,7 @@ def test_dream_does_not_publish_when_replay_or_validation_fails(postgres_registr
         ))
         session.get(NormalizationMetadataRecord, "active_release").value = "1"
 
-    from normalization.feedback import list_feedback, report_feedback
+    from normalization_registry.feedback import list_feedback, report_feedback
     feedback = report_feedback("unsupported_transform", "timestamp transform is missing")
     applied = run_dream(parser_snapshot, candidate, apply=True, localization_model=FakeLocalizationModel())
     assert applied["application"]["ok"] is False
@@ -137,8 +137,8 @@ def test_dream_does_not_publish_when_replay_or_validation_fails(postgres_registr
 
 
 def test_dream_localizes_research_response_and_preserves_original(postgres_registry):
-    from normalization.research import finish_research, get_research, start_research
-    from normalization.service import NormalizationService
+    from normalization_registry.research import finish_research, get_research, start_research
+    from normalization_registry.service import NormalizationService
 
     parser_snapshot, snapshot = runtime_snapshot()
     service = NormalizationService(parser_snapshot, snapshot)

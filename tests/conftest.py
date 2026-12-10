@@ -20,8 +20,8 @@ def postgres_registry(monkeypatch):
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", url)
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "lexical")
     from parser_registry.services import runtime as registry_storage
-    from normalization import database as normalization_database
-    from normalization import storage as normalization_storage
+    from normalization_registry import database as normalization_database
+    from normalization_registry import storage as normalization_storage
     normalization_database.SCHEMA_READY.clear()
     target = registry_storage.engine()
     registry_storage.Base.metadata.drop_all(target)

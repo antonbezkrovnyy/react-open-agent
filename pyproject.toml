@@ -33,17 +33,15 @@ dev = [
 [tool.uv]
 override-dependencies = ["regex>=2026.11.19"]
 
-[tool.uv.workspace]
-members = ["normalization"]
-
 [project.scripts]
 parser-agent = "parser_registry.agent.cli:main"
 parser-corpus = "parser_registry.entrypoints.corpus:main"
 parser-dream = "parser_registry.entrypoints.dream:main"
 parser-visualize = "parser_registry.entrypoints.visualize:main"
+normalization-agent = "normalization_registry.cli:main"
 
 [tool.pytest.ini_options]
-pythonpath = ["src", ".", "normalization/src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
@@ -120,4 +118,4 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/parser_registry"]
+packages = ["src/parser_registry", "src/normalization_registry"]

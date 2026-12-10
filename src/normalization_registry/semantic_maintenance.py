@@ -3,8 +3,8 @@ from itertools import combinations
 from datetime import datetime
 import json
 
-from normalization.runtime import expand_profile_rules, normalize, run_transform
-from normalization.schemas import (
+from normalization_registry.runtime import expand_profile_rules, normalize, run_transform
+from normalization_registry.schemas import (
     ComponentBinding,
     FieldDefinition,
     MappingRule,
@@ -13,7 +13,7 @@ from normalization.schemas import (
     NormalizationSnapshot,
     TransformDefinition,
 )
-from normalization.transforms import TRANSFORM_IMPLEMENTATIONS
+from normalization_registry.transforms import TRANSFORM_IMPLEMENTATIONS
 from parser_registry.domain import RegistrySnapshot
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.domain.primitives import canonical_hash
@@ -302,7 +302,7 @@ def extract_shared_components(snapshot: NormalizationSnapshot) -> tuple[Normaliz
 
 
 def _cases(snapshot: NormalizationSnapshot):
-    from normalization.research import list_evidence
+    from normalization_registry.research import list_evidence
 
     cases = {}
     profile_ids = {profile.parser_id for profile in snapshot.normalization_profiles}

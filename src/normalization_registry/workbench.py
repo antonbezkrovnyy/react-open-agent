@@ -1,7 +1,7 @@
 from collections import Counter
 
-from normalization.runtime import expand_profile_rules, normalize, validate_normalization
-from normalization.schemas import (
+from normalization_registry.runtime import expand_profile_rules, normalize, validate_normalization
+from normalization_registry.schemas import (
     FieldDefinition,
     LookupDefinition,
     NormalizationComponent,
@@ -116,39 +116,39 @@ def field_usage(snapshot: NormalizationSnapshot) -> dict[str, list[str]]:
 
 
 def search_fields(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization.semantic import search_entities
+    from normalization_registry.semantic import search_entities
     if not query.strip():
         return {"mode": mode, "provider_mode": "lexical", "items": []}
     return search_entities(snapshot, query, "field", mode, limit)
 
 
 def search_components(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization.semantic import search_entities
+    from normalization_registry.semantic import search_entities
     return search_entities(snapshot, query, "component", mode, limit)
 
 
 def search_value_sets(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization.semantic import search_entities
+    from normalization_registry.semantic import search_entities
     return search_entities(snapshot, query, "value_set", mode, limit)
 
 
 def search_lookups(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization.semantic import search_entities
+    from normalization_registry.semantic import search_entities
     return search_entities(snapshot, query, "lookup", mode, limit)
 
 
 def search_transforms(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization.semantic import search_entities
+    from normalization_registry.semantic import search_entities
     return search_entities(snapshot, query, "transform", mode, limit)
 
 
 def search_profiles(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization.semantic import search_entities
+    from normalization_registry.semantic import search_entities
     return search_entities(snapshot, query, "profile", mode, limit)
 
 
 def inspect_definition(snapshot: NormalizationSnapshot, kind: str, entity_id: str) -> dict:
-    from normalization.semantic import inspect_entity
+    from normalization_registry.semantic import inspect_entity
     return inspect_entity(snapshot, kind, entity_id)
 
 
@@ -231,7 +231,7 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
 
 
 def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot, work: dict) -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
 
     validation = validate_work(parser_snapshot, normalization_snapshot, work)
     if not validation["ok"]:
@@ -249,7 +249,7 @@ def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Normali
 
 
 def publish_work(parser_snapshot: RegistrySnapshot, draft_id: str) -> dict:
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     return normalization_storage.publish_draft(draft_id, parser_snapshot=parser_snapshot)
 
 

@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from normalization.database import (
+from normalization_registry.database import (
     Base as Base,
     ExtractionRequirementRecord,
     JSON_VALUE as JSON_VALUE,
@@ -13,9 +13,9 @@ from normalization.database import (
     session_scope,
     utcnow,
 )
-from normalization.extraction import ExtractionRequirement, RequirementTransition
-from normalization.runtime import validate_normalization
-from normalization.schemas import NormalizationSnapshot
+from normalization_registry.extraction import ExtractionRequirement, RequirementTransition
+from normalization_registry.runtime import validate_normalization
+from normalization_registry.schemas import NormalizationSnapshot
 from parser_registry.engine import validate_snapshot
 from parser_registry.domain.primitives import canonical_hash
 from parser_registry.domain import RegistrySnapshot
@@ -163,7 +163,7 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
                 "evidence": parser_report["evidence"],
                 "normalization_evidence": sum(len(profile.evidence) for profile in snapshot.normalization_profiles),
             }
-            from normalization.semantic import index_snapshot
+            from normalization_registry.semantic import index_snapshot
             semantic_index = index_snapshot(session, snapshot)
             if not semantic_index.get("ok"):
                 session.rollback()
@@ -191,7 +191,7 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
             "evidence": parser_report["evidence"],
             "normalization_evidence": sum(len(profile.evidence) for profile in snapshot.normalization_profiles),
         }
-        from normalization.semantic import index_snapshot
+        from normalization_registry.semantic import index_snapshot
         semantic_index = index_snapshot(session, snapshot)
         if not semantic_index.get("ok"):
             session.rollback()

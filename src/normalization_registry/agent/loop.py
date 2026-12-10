@@ -4,16 +4,16 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
-from normalization.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
-from normalization.agent.prompts import NORMALIZATION_PROMPT
-from normalization.agent.response import NormalizationResponse
-from normalization.agent.session import NormalizationSession
-from normalization.agent.tools import build_tools
-from normalization.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
-from normalization.runtime import validate_normalization
-from normalization.schemas import NormalizationSnapshot
-from normalization.text import text_content
-from normalization.workbench import preview
+from normalization_registry.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
+from normalization_registry.agent.prompts import NORMALIZATION_PROMPT
+from normalization_registry.agent.response import NormalizationResponse
+from normalization_registry.agent.session import NormalizationSession
+from normalization_registry.agent.tools import build_tools
+from normalization_registry.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
+from normalization_registry.runtime import validate_normalization
+from normalization_registry.schemas import NormalizationSnapshot
+from normalization_registry.text import text_content
+from normalization_registry.workbench import preview
 from parser_registry.agent.metrics import make_model_metrics, record_model_metrics
 from parser_registry.domain import RegistrySnapshot
 
@@ -40,7 +40,7 @@ def run_suggest(
         from parser_registry.services import runtime as registry_storage
         parser_snapshot = registry_storage.load_active()
     if normalization_snapshot is None:
-        from normalization import storage as normalization_storage
+        from normalization_registry import storage as normalization_storage
         normalization_snapshot = normalization_storage.load_active()
     session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot)
     tools = build_tools(session)

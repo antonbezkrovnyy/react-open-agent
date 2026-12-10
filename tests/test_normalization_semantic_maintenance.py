@@ -1,4 +1,4 @@
-from normalization.schemas import (
+from normalization_registry.schemas import (
     FieldDefinition,
     MappingRule,
     NormalizationContext,
@@ -6,7 +6,7 @@ from normalization.schemas import (
     NormalizationProfile,
     NormalizationSnapshot,
 )
-from normalization.semantic_maintenance import (
+from normalization_registry.semantic_maintenance import (
     compact_semantic_structures,
     extract_shared_components,
     semantic_candidates,
@@ -125,7 +125,7 @@ def test_temporal_compaction_uses_context_defaults():
 
 
 def test_replay_includes_stored_evidence(postgres_registry):
-    from normalization.research import capture_evidence
+    from normalization_registry.research import capture_evidence
     parser_snapshot, snapshot = temporal_snapshot()
     parser_id = snapshot.normalization_profiles[0].parser_id
     raw = '{"event":{"payload":"permitted"},"meta":{"format":"text"},"year":"2023","month":"Feb","day":"13","time":"13:21:55"}'
@@ -142,7 +142,7 @@ def test_replay_includes_stored_evidence(postgres_registry):
 
 
 def test_shared_rules_are_extracted_into_one_component_with_replay(postgres_registry):
-    from normalization.runtime import validate_normalization
+    from normalization_registry.runtime import validate_normalization
     parser_snapshot, snapshot = runtime_snapshot()
     second = parser_snapshot.parsers[0].model_copy(update={"parser_id": "test.other"})
     parser_snapshot = parser_snapshot.model_copy(update={"parsers": [parser_snapshot.parsers[0], second]})
@@ -190,8 +190,8 @@ def test_shared_rules_reuse_an_existing_component_definition():
 
 
 def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_registry):
-    from normalization.dream import process_feedback
-    from normalization.feedback import report_feedback
+    from normalization_registry.dream import process_feedback
+    from normalization_registry.feedback import report_feedback
     parser_snapshot, snapshot = temporal_snapshot()
     second = parser_snapshot.parsers[0].model_copy(update={"parser_id": "test.other"})
     parser_snapshot = parser_snapshot.model_copy(update={"parsers": [parser_snapshot.parsers[0], second]})
@@ -214,8 +214,8 @@ def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_r
 
 
 def test_dream_timestamp_context_defaults_publish(postgres_registry):
-    from normalization.dream import run_dream
-    from normalization.storage import load_active
+    from normalization_registry.dream import run_dream
+    from normalization_registry.storage import load_active
     from tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()
     profile = snapshot.normalization_profiles[0]
@@ -233,8 +233,8 @@ def test_dream_timestamp_context_defaults_publish(postgres_registry):
 
 
 def test_repeated_dream_with_active_timestamp_is_noop(postgres_registry):
-    from normalization.dream import run_dream
-    from normalization.storage import load_active
+    from normalization_registry.dream import run_dream
+    from normalization_registry.storage import load_active
     from tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()
     model = FakeLocalizationModel()

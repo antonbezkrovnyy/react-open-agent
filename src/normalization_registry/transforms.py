@@ -2,7 +2,7 @@ from datetime import datetime
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from normalization.schemas import NormalizationContext
+from normalization_registry.schemas import NormalizationContext
 
 
 class TransformError(ValueError):

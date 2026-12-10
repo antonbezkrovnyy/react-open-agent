@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from normalization.database import (
+from normalization_registry.database import (
     NormalizationEvidenceRecord,
     NormalizationResearchRecord,
     Session,
@@ -9,7 +9,7 @@ from normalization.database import (
     session_scope,
     utcnow,
 )
-from normalization.schemas import NormalizationContext
+from normalization_registry.schemas import NormalizationContext
 from parser_registry.domain import RegistrySnapshot
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.domain.primitives import canonical_hash

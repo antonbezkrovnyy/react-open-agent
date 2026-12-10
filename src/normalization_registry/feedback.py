@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from normalization.database import (
+from normalization_registry.database import (
     NormalizationFeedbackRecord,
     Session,
     engine,

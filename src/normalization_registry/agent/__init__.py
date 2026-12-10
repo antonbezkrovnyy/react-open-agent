@@ -1,9 +1,9 @@
 from langchain.agents import create_agent
 
-from normalization.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
-from normalization.agent.prompts import NORMALIZATION_PROMPT, PROMPT_VERSION
-from normalization.workbench import normalization_work
-from normalization.schemas import NormalizationSnapshot
+from normalization_registry.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
+from normalization_registry.agent.prompts import NORMALIZATION_PROMPT, PROMPT_VERSION
+from normalization_registry.workbench import normalization_work
+from normalization_registry.schemas import NormalizationSnapshot
 from parser_registry.agent.model import make_model
 from parser_registry.domain import RegistrySnapshot
 
@@ -22,7 +22,7 @@ def suggest(
     allow_save: bool = False,
     allow_publish: bool = False,
 ) -> dict:
-    from normalization.agent.loop import run_suggest
+    from normalization_registry.agent.loop import run_suggest
     return run_suggest(
         message,
         raw,

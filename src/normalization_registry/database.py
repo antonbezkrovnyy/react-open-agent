@@ -15,7 +15,7 @@ from sqlalchemy.types import JSON
 
 
 JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
-DEFAULT_DATABASE_URL = "sqlite:///normalization.db"
+DEFAULT_DATABASE_URL = "sqlite:///normalization_registry.db"
 
 
 def utcnow() -> str:

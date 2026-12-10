@@ -1,8 +1,8 @@
 import copy
 import time
 
-from normalization import agent as normalization_agent
-from normalization.schemas import NormalizationSnapshot
+from normalization_registry import agent as normalization_agent
+from normalization_registry.schemas import NormalizationSnapshot
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.domain import RegistrySnapshot
 
@@ -51,7 +51,7 @@ def run_normalization_batch(
     save_draft: bool = False,
     limit: int | None = None,
 ) -> dict:
-    from normalization.workbench import build_normalization_snapshot, normalization_work, save_work
+    from normalization_registry.workbench import build_normalization_snapshot, normalization_work, save_work
 
     queue = normalization_queue(parser_snapshot, normalization_snapshot, family)
     if limit is not None:
@@ -69,7 +69,7 @@ def run_normalization_batch(
         try:
             if not parser.evidence:
                 raise ValueError("missing_parser_evidence")
-            from normalization.research import capture_evidence, finish_research, start_research
+            from normalization_registry.research import capture_evidence, finish_research, start_research
             captured = capture_evidence(parser_snapshot, parser_id, parser.evidence[0].raw)
             if not captured["ok"]:
                 raise ValueError(captured["error"])

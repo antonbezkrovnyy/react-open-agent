@@ -3,7 +3,7 @@ import json
 from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
-from normalization.agent.response import NormalizationResponse
+from normalization_registry.agent.response import NormalizationResponse
 from parser_registry.agent.loop import unwrap_json_fence
 
 

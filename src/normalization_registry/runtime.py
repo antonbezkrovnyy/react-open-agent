@@ -3,7 +3,7 @@ import ipaddress
 import json
 import math
 
-from normalization.schemas import (
+from normalization_registry.schemas import (
     BoundMappingRule,
     MappingRule,
     NormalizationContext,
@@ -13,7 +13,7 @@ from normalization.schemas import (
     Provenance,
     TransformDefinition,
 )
-from normalization.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
+from normalization_registry.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.engine import execute_parser, pointer_value
 from parser_registry.domain import RegistrySnapshot

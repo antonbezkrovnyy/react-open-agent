@@ -1,8 +1,8 @@
 import copy
 import json
 
-from normalization.feedback import capability_problem, report_feedback as report_normalization_feedback
-from normalization.schemas import (
+from normalization_registry.feedback import capability_problem, report_feedback as report_normalization_feedback
+from normalization_registry.schemas import (
     FieldDefinition,
     LookupDefinition,
     MappingRule,
@@ -12,8 +12,8 @@ from normalization.schemas import (
     TransformDefinition,
     ValueSet,
 )
-from normalization.transforms import TRANSFORM_IMPLEMENTATIONS
-from normalization.workbench import build_normalization_snapshot, preview, save_work, validate_work
+from normalization_registry.transforms import TRANSFORM_IMPLEMENTATIONS
+from normalization_registry.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_registry.domain import RegistrySnapshot
 from parser_registry.domain.contracts import parser_output_contract
 
@@ -301,7 +301,7 @@ class NormalizationSession:
         return result
 
     def request_extraction(self, requirement: dict, summary: str, blocking: bool = False) -> dict:
-        from normalization.extraction import ExtractionRequirement, propose_requirement
+        from normalization_registry.extraction import ExtractionRequirement, propose_requirement
         data = {
             **requirement,
             "family_id": self.target_parser.family,
@@ -361,6 +361,6 @@ class NormalizationSession:
             return {"ok": False, "error": "explicit_confirmation_required"}
         if draft_id not in self.saved_drafts:
             return {"ok": False, "error": "draft_not_created_by_this_normalization_session"}
-        from normalization.workbench import publish_work
+        from normalization_registry.workbench import publish_work
         self.publish_result = publish_work(self.parser_snapshot, draft_id)
         return self.publish_result

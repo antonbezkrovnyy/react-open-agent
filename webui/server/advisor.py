@@ -6,7 +6,7 @@ from typing import Literal
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 
-from normalization.text import text_content
+from normalization_registry.text import text_content
 from parser_registry.agent.model import make_model
 from parser_registry.agent.tools import execute, inspect, web_search
 

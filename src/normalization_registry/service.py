@@ -1,13 +1,13 @@
 from sqlalchemy import select
 
-from normalization import agent as normalization_agent
-from normalization import research as research_storage
-from normalization import storage
-from normalization.database import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationReleaseRecord, Session, engine
-from normalization.feedback import list_feedback, report_feedback, resolve_feedback
-from normalization.runtime import expand_profile_rules, normalize as normalize_record
-from normalization.schemas import NormalizationSnapshot
-from normalization.workbench import normalization_work, publish_work, save_work
+from normalization_registry import agent as normalization_agent
+from normalization_registry import research as research_storage
+from normalization_registry import storage
+from normalization_registry.database import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationReleaseRecord, Session, engine
+from normalization_registry.feedback import list_feedback, report_feedback, resolve_feedback
+from normalization_registry.runtime import expand_profile_rules, normalize as normalize_record
+from normalization_registry.schemas import NormalizationSnapshot
+from normalization_registry.workbench import normalization_work, publish_work, save_work
 from parser_registry.domain import RegistrySnapshot
 
 
@@ -75,19 +75,19 @@ class NormalizationService:
         return {"ok": True, "items": items, "total": len(items)}
 
     def search(self, kind: str, query: str = "", mode: str = "hybrid", limit: int = 12) -> dict:
-        from normalization.semantic import search_entities
+        from normalization_registry.semantic import search_entities
         return search_entities(self.snapshot, query, kind, mode, limit)
 
     def inspect(self, kind: str, entity_id: str) -> dict:
-        from normalization.semantic import inspect_entity
+        from normalization_registry.semantic import inspect_entity
         return inspect_entity(self.snapshot, kind, entity_id)
 
     def research_search(self, query: str = "", parser_id: str = "", limit: int = 12) -> dict:
-        from normalization.semantic import search_research
+        from normalization_registry.semantic import search_research
         return search_research(self.snapshot, query, parser_id, limit)
 
     def coverage(self) -> dict:
-        from normalization.batch import normalization_queue
+        from normalization_registry.batch import normalization_queue
         items = []
         for profile in self.snapshot.normalization_profiles:
             normalized_fields = set()
@@ -199,7 +199,7 @@ class NormalizationService:
         publish: bool = False,
         limit: int | None = None,
     ) -> dict:
-        from normalization.batch import run_normalization_batch
+        from normalization_registry.batch import run_normalization_batch
         if publish and not save:
             return {"ok": False, "error": "publish_requires_save"}
         result = run_normalization_batch(
@@ -287,7 +287,7 @@ class NormalizationService:
         }
 
     def requirement_action(self, requirement_id: str, action: str, note: str = "") -> dict:
-        from normalization import extraction
+        from normalization_registry import extraction
         handlers = {
             "accept": lambda: extraction.accept_requirement(requirement_id, note),
             "implement": lambda: extraction.implement_requirement(requirement_id, self.parser_snapshot, note),
@@ -328,7 +328,7 @@ class NormalizationService:
         } for record in records]}
 
     def dream(self, apply: bool = False, force_discovery: bool = False) -> dict:
-        from normalization.dream import run_dream
+        from normalization_registry.dream import run_dream
         previous = self.snapshot.version
         result = run_dream(self.parser_snapshot, self.snapshot, apply=apply, force_discovery=force_discovery)
         published_version = result.get("application", {}).get("publication", {}).get("version", previous)

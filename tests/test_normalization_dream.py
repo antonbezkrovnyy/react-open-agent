@@ -1,5 +1,5 @@
-from normalization.dream import consolidation_report
-from normalization.schemas import FieldDefinition
+from normalization_registry.dream import consolidation_report
+from normalization_registry.schemas import FieldDefinition
 from tests.test_normalization import runtime_snapshot
 
 
@@ -82,7 +82,7 @@ def test_normalization_dream_flags_schema_drift_without_rewriting_profile():
 
 
 def test_field_alias_cannot_shadow_another_canonical_name():
-    from normalization.runtime import validate_normalization
+    from normalization_registry.runtime import validate_normalization
 
     parser_snapshot, snapshot = runtime_snapshot()
     snapshot = snapshot.model_copy(update={
@@ -109,7 +109,7 @@ def test_solaris_dream_proposes_component_for_shared_rules_after_localization():
 
 
 def test_dream_finds_unused_duplicate_and_stale_components():
-    from normalization.schemas import ComponentBinding
+    from normalization_registry.schemas import ComponentBinding
     from tests.test_normalization import reusable_source_component
 
     parser_snapshot, snapshot = runtime_snapshot()
@@ -136,7 +136,7 @@ def test_dream_finds_unused_duplicate_and_stale_components():
 
 
 def test_dream_executes_each_profile_evidence_once_per_context(monkeypatch):
-    from normalization import runtime as normalization_runtime
+    from normalization_registry import runtime as normalization_runtime
 
     parser_snapshot, snapshot = runtime_snapshot()
     expected = consolidation_report(parser_snapshot, snapshot)

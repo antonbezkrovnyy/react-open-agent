@@ -2,8 +2,8 @@ import argparse
 import json
 from pathlib import Path
 
-from normalization.database import ensure_schema
-from normalization.service import NormalizationService
+from normalization_registry.database import ensure_schema
+from normalization_registry.service import NormalizationService
 
 
 def _json_object(value: str) -> dict:

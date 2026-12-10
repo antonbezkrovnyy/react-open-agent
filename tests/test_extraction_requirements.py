@@ -1,6 +1,6 @@
 import pytest
 
-from normalization.extraction import (
+from normalization_registry.extraction import (
     ExtractionRequirement,
     accept_requirement,
     activate_requirement,
@@ -105,8 +105,8 @@ def test_extraction_requirement_full_versioned_lifecycle(postgres_registry):
 
 
 def test_storage_rejects_lifecycle_shortcuts_and_payload_mutation(postgres_registry):
-    from normalization import storage as normalization_storage
-    from normalization.extraction import RequirementTransition
+    from normalization_registry import storage as normalization_storage
+    from normalization_registry.extraction import RequirementTransition
 
     base, implemented = parser_snapshots()
     proposed = propose_requirement(base, requirement())
@@ -169,7 +169,7 @@ def test_pre_gates_reject_unproven_duplicate_and_semantic_payload(postgres_regis
 
 
 def test_conflicting_requirement_is_rejected_instead_of_silently_deduplicated(postgres_registry):
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
 
     base, implemented = parser_snapshots()
     original = propose_requirement(base, requirement())
@@ -259,7 +259,7 @@ def test_capture_decomposition_requires_grammar_and_preserves_source(postgres_re
 
 
 def test_capture_decomposition_contract_rejects_missing_grammar_or_raw_preservation():
-    from normalization.extraction import ExpectedFieldContract
+    from normalization_registry.extraction import ExpectedFieldContract
 
     with pytest.raises(ValueError, match="grammar_required_for_capture_decomposition"):
         ExpectedFieldContract(type="integer", source_capture="$.protocol_token", keep_raw=True)
@@ -268,10 +268,10 @@ def test_capture_decomposition_contract_rejects_missing_grammar_or_raw_preservat
 
 
 def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(postgres_registry, monkeypatch):
-    from normalization import agent as normalization_agent
+    from normalization_registry import agent as normalization_agent
     from langchain_core.messages import AIMessage
-    from normalization.schemas import NormalizationSnapshot
-    from normalization.workbench import normalization_work
+    from normalization_registry.schemas import NormalizationSnapshot
+    from normalization_registry.workbench import normalization_work
 
     base, implemented = parser_snapshots()
     captured = {}
@@ -292,7 +292,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
             assert result["ok"] is True
             assert result["target_agent"] == "parser"
             captured["result"] = result
-            from normalization.agent.response import NormalizationResponse
+            from normalization_registry.agent.response import NormalizationResponse
             response = NormalizationResponse(
                 decision="blocked",
                 parser_id="test.count",
@@ -317,7 +317,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
     linked = next(item for item in incoming if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert linked["target_agent"] == "parser"
     assert linked["details"]["parser_id"] == "test.count"
-    from normalization.feedback import list_feedback
+    from normalization_registry.feedback import list_feedback
     outgoing = next(item for item in list_feedback("open", category="extraction_requirement") if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert outgoing["target_agent"] == "parser"
     assert outgoing["details"]["parser_id"] == "test.count"
@@ -345,7 +345,7 @@ def test_workspace_requirement_is_linked_to_parser_inbox(postgres_registry):
 
 
 def test_requirement_impact_requires_consumer_and_consistent_volume():
-    from normalization.extraction import RequirementImpact
+    from normalization_registry.extraction import RequirementImpact
 
     with pytest.raises(ValueError, match="consumer"):
         RequirementImpact.model_validate({
@@ -368,7 +368,7 @@ def test_requirement_impact_requires_consumer_and_consistent_volume():
 
 
 def test_rejection_requires_reason_and_records_transition(postgres_registry):
-    from normalization.extraction import reject_requirement
+    from normalization_registry.extraction import reject_requirement
 
     base, implemented = parser_snapshots()
     proposed = propose_requirement(base, requirement())
@@ -382,7 +382,7 @@ def test_rejection_requires_reason_and_records_transition(postgres_registry):
 
 
 def test_requirements_expose_stale_active_parser_release_without_rewrite(postgres_registry):
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
     from webui.server.normalization_service import NormalizationRegistryService
 
     base, implemented = parser_snapshots()
@@ -415,7 +415,7 @@ def test_requirements_expose_stale_active_parser_release_without_rewrite(postgre
 
 
 def test_rejected_requirement_reopens_with_versioned_history(postgres_registry):
-    from normalization.extraction import reject_requirement
+    from normalization_registry.extraction import reject_requirement
 
     base, implemented = parser_snapshots()
     proposed = propose_requirement(base, requirement())
@@ -468,7 +468,7 @@ def test_pre_gate_uses_typed_raw_literals_for_booleans(postgres_registry):
 
 
 def test_pre_gate_enforces_requirement_resource_limits(postgres_registry):
-    from normalization import storage as normalization_storage
+    from normalization_registry import storage as normalization_storage
 
     base, implemented = parser_snapshots()
     raw = "x" * 10001

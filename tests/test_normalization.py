@@ -9,9 +9,9 @@ from examples.solaris_normalization import (
     build_solaris_normalization_snapshot,
     solaris_release,
 )
-from normalization.runtime import normalize, renormalize, validate_normalization
+from normalization_registry.runtime import normalize, renormalize, validate_normalization
 from parser_registry.domain.contracts import parser_output_contract
-from normalization.schemas import (
+from normalization_registry.schemas import (
     ComponentBinding,
     FieldDefinition,
     LookupDefinition,
@@ -390,7 +390,7 @@ def timestamp_snapshot():
 
 def test_timestamp_defaults_to_current_year_and_moscow(monkeypatch):
     from datetime import datetime
-    from normalization import transforms
+    from normalization_registry import transforms
 
     class FixedDateTime(datetime):
         @classmethod
@@ -412,7 +412,7 @@ def test_timestamp_defaults_to_current_year_and_moscow(monkeypatch):
 
 
 def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_reference_time():
-    from normalization.runtime import run_transform
+    from normalization_registry.runtime import run_transform
 
     context = NormalizationContext(timezone="Europe/Moscow")
     transform = TransformDefinition(
@@ -734,7 +734,7 @@ def test_normalization_profile_requires_current_parser_schema_hash():
 
 def test_field_registry_semantic_search_is_local_without_embeddings(monkeypatch, postgres_registry):
     from parser_registry.services import semantic as registry_semantic
-    from normalization.workbench import search_fields
+    from normalization_registry.workbench import search_fields
 
     monkeypatch.setattr(registry_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
     parser_snapshot, normalization_snapshot = runtime_snapshot()
@@ -775,7 +775,7 @@ def test_parser_metadata_cannot_expose_raw_or_parser_internals(source):
 
 
 def test_solaris_protocol_is_derived_from_parser_capture_not_raw():
-    from normalization.transforms import TRANSFORM_IMPLEMENTATIONS
+    from normalization_registry.transforms import TRANSFORM_IMPLEMENTATIONS
 
     assert "ssh_version_v1" not in TRANSFORM_IMPLEMENTATIONS
     parser_snapshot = solaris_release()
