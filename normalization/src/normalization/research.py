@@ -190,20 +190,3 @@ def research_count() -> int:
     ensure_schema()
     with Session(engine()) as session:
         return len(session.scalars(select(NormalizationResearchRecord.id)).all())
-
-
-def find_reusable_research(task: str, parser_id: str, base_release: int, prefix: bool = False) -> dict | None:
-    ensure_schema()
-    with Session(engine()) as session:
-        records = session.scalars(select(NormalizationResearchRecord).where(
-            NormalizationResearchRecord.parser_id == parser_id,
-            NormalizationResearchRecord.base_release == base_release,
-            NormalizationResearchRecord.status == "completed",
-        ).order_by(NormalizationResearchRecord.id.desc())).all()
-    for record in records:
-        if record.task != task and not (prefix and record.task.startswith(task)):
-            continue
-        result = dict(record.response)
-        if result.get("ok") and result.get("validation", {}).get("ok") and result.get("work"):
-            return {"research_id": record.id, "reused": True, **result}
-    return None

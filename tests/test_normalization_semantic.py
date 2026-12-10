@@ -69,6 +69,12 @@ def test_search_and_inspect_cover_value_set_lookup_transform_component_and_profi
     ):
         result = semantic.search_entities(snapshot, query, kind, mode="hybrid")
         assert result["items"][0]["id"] == entity_id
+        if kind == "profile":
+            assert "evidence" not in result["items"][0]
+            assert result["items"][0]["evidence_count"] == 1
+        if kind == "transform":
+            assert "positive_examples" not in result["items"][0]
+            assert result["items"][0]["positive_example_count"] == 1
         inspected = semantic.inspect_entity(snapshot, kind, entity_id)
         assert inspected["ok"] is True
         assert inspected["parser_ids"] == ["test.auth"]
@@ -119,7 +125,7 @@ def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
     started = start_research(evidence, "Normalize peer endpoint", 0)
     finish_research(started["research_id"], {
         "ok": True,
-        "text": "Mapped source_port as an integer peer endpoint.",
+        "text": "Mapped source_port as an integer peer endpoint." + "x" * semantic.MAX_RESEARCH_RESULT_CHARS,
         "preview": {"raw": RAW, "normalized": {"source_port": 22}, "errors": []},
         "work": {"raw": RAW, "large": "x" * (semantic.MAX_EMBEDDING_DOCUMENT_CHARS + 100)},
         "model_metrics": {},
@@ -134,6 +140,8 @@ def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
     result = semantic.search_research(snapshot, "peer endpoint")
     assert result["provider_mode"] == "semantic"
     assert result["items"][0]["research_id"] == started["research_id"]
+    assert len(result["items"][0]["text"]) == semantic.MAX_RESEARCH_RESULT_CHARS
+    assert result["items"][0]["text_truncated"] is True
     scoped = semantic.search_research(snapshot, "peer endpoint", parser_id="other.parser")
     assert scoped["items"] == []
 

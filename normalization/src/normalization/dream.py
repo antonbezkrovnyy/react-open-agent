@@ -5,7 +5,7 @@ import re
 from sqlalchemy import select
 
 from normalization.extraction import raw_literal
-from normalization.runtime import expand_profile_rules, normalize
+from normalization.runtime import expand_profile_rules
 from normalization.semantic_maintenance import cached_normalize, semantic_candidates
 from normalization.schemas import NormalizationSnapshot
 from parser_registry.domain.contracts import parser_output_contract
@@ -472,51 +472,6 @@ def refresh_parser_pins(parser_snapshot: RegistrySnapshot, snapshot: Normalizati
     return snapshot.model_copy(update={"normalization_profiles": profiles}), sorted(refreshed)
 
 
-def _replay_cases(snapshot: NormalizationSnapshot) -> list[tuple[str, object]]:
-    from normalization.research import list_evidence
-    cases = []
-    for profile in snapshot.normalization_profiles:
-        cases.extend((profile.parser_id, case) for case in profile.evidence)
-    profile_ids = {profile.parser_id for profile in snapshot.normalization_profiles}
-    for evidence in list_evidence(limit=100000):
-        if evidence["parser_id"] not in profile_ids:
-            continue
-        from normalization.schemas import NormalizationEvidence
-        cases.append((evidence["parser_id"], NormalizationEvidence(
-            raw=evidence["raw"],
-            context=evidence["context"],
-            expected=evidence["expected"],
-            exact=bool(evidence["expected"]),
-        )))
-    unique = {}
-    for parser_id, case in cases:
-        unique[(parser_id, case.raw, _json(case.context.model_dump(mode="json")))] = (parser_id, case)
-    return list(unique.values())
-
-
-def replay_equivalence(
-    parser_snapshot: RegistrySnapshot,
-    before: NormalizationSnapshot,
-    after: NormalizationSnapshot,
-) -> dict:
-    checks = 0
-    issues = []
-    for parser_id, case in _replay_cases(before):
-        previous = normalize(parser_snapshot, before, parser_id, case.raw, case.context)
-        current = normalize(parser_snapshot, after, parser_id, case.raw, case.context)
-        checks += 1
-        if not previous.ok:
-            if current.ok:
-                continue
-            issues.append({"parser_id": parser_id, "raw": case.raw, "error": "inactive_baseline_changed", "before": previous.errors, "after": current.errors})
-            continue
-        comparable_before = previous.model_dump(mode="json", exclude={"lineage"})
-        comparable_after = current.model_dump(mode="json", exclude={"lineage"})
-        if comparable_before != comparable_after:
-            issues.append({"parser_id": parser_id, "raw": case.raw, "error": "normalization_behavior_changed"})
-    return {"ok": not issues, "checks": checks, "issues": issues}
-
-
 def cleanup_published_drafts() -> dict:
     from normalization.database import NormalizationDraftRecord, NormalizationReleaseRecord, session_scope
     with session_scope() as session:
@@ -584,7 +539,6 @@ def run_dream(
     snapshot: NormalizationSnapshot,
     apply: bool = False,
     localization_model=None,
-    researcher=None,
     discovery_model=None,
     force_discovery: bool = False,
 ) -> dict:
@@ -603,13 +557,12 @@ def run_dream(
         return analysis
 
     from normalization.discovery import discover_semantic_issues, merge_candidates
-    has_semantic_signal = any(item["kind"] in {"semantic_value_drift", "missing_event_timestamp"} for item in analysis["candidates"])
-    if force_discovery or has_semantic_signal:
+    if force_discovery:
         discovery = discover_semantic_issues(parser_snapshot, snapshot, discovery_model or localization_model)
     else:
         discovery = {
             "ok": True,
-            "status": "skipped_no_semantic_signal",
+            "status": "skipped_no_discovery_requested",
             "candidates": [],
             "model_calls": 0,
             "input_tokens": 0,
@@ -642,33 +595,29 @@ def run_dream(
     )
     from normalization.semantic_maintenance import extract_shared_components
     candidate, semantic["components"] = extract_shared_components(candidate)
-    candidate, localization = apply_localization(candidate, localization_model)
-    if selected_semantic:
-        equivalence = semantic_replay_equivalence(
-            parser_snapshot,
-            snapshot,
-            candidate,
-            require_timestamps=any(item["kind"] == "missing_event_timestamp" for item in selected_semantic),
-            default_context=next((item.get("context") for item in selected_semantic if item["kind"] == "missing_event_timestamp"), None),
-            canonical_fields={item["field"] for item in selected_semantic if item["kind"] == "semantic_value_drift"},
-        )
+    if semantic["ok"]:
+        candidate, localization = apply_localization(candidate, localization_model)
     else:
-        temporal_context = next(
-            (
-                case.context
-                for profile in snapshot.normalization_profiles
-                for case in profile.evidence
-                if case.context.timezone
-            ),
-            None,
-        )
-        equivalence = semantic_replay_equivalence(
-            parser_snapshot,
-            snapshot,
-            candidate,
-            default_context=temporal_context,
-            canonical_fields=set(),
-        )
+        localization = {
+            "ok": False,
+            "status": "skipped_semantic_compaction_failed",
+            "descriptions": 0,
+            "research": 0,
+            "model_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+        }
+    equivalence = semantic_replay_equivalence(
+        parser_snapshot,
+        snapshot,
+        candidate,
+        require_timestamps=any(
+            item["kind"] == "missing_event_timestamp" and not item.get("context_error")
+            for item in selected_semantic
+        ),
+        canonical_fields={item["field"] for item in selected_semantic if item["kind"] == "semantic_value_drift"},
+    )
     parser_report = validate_snapshot(parser_snapshot)
     issues = validate_normalization(parser_snapshot, candidate)
     publication = {"ok": True, "status": "unchanged", "version": snapshot.version}
@@ -677,10 +626,16 @@ def run_dream(
         publication = publish_draft(saved["draft_id"], parser_snapshot) if saved.get("ok") else saved
     elif issues or not parser_report["ok"]:
         publication = {"ok": False, "error": "normalization_validation_failed", "issues": [*parser_report["issues"], *issues]}
-    feedback = process_feedback(parser_snapshot, load_active())
+    normalization_verified = all([
+        semantic["ok"],
+        localization["ok"],
+        equivalence["ok"],
+        publication.get("ok", False),
+    ])
+    feedback = process_feedback(parser_snapshot, load_active() if normalization_verified else None)
     cleanup = cleanup_published_drafts()
     application = {
-        "ok": all([semantic["ok"], localization["ok"], equivalence["ok"], publication.get("ok", False), feedback["ok"], cleanup["ok"]]),
+        "ok": normalization_verified and feedback["ok"] and cleanup["ok"],
         "compaction": compaction,
         "discovery": discovery,
         "semantic_compaction": semantic,

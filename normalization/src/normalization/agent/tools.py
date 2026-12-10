@@ -23,7 +23,7 @@ EntityKind = Literal["field", "value_set", "lookup", "transform", "component", "
 ConflictPolicy = Literal["error", "require_equal", "first_wins", "last_wins"]
 
 
-def build_tools(session: NormalizationSession, allow_save: bool = False, allow_publish: bool = False) -> list:
+def build_tools(session: NormalizationSession) -> list:
     @tool
     def inspect_parser(parser_id: str) -> dict:
         """Показывает Layers, компоненты и Evidence ровно одного parser."""
@@ -188,18 +188,4 @@ def build_tools(session: NormalizationSession, allow_save: bool = False, allow_p
         request_extraction,
         report_capability_feedback,
     ]
-    if allow_save:
-        @tool
-        def save_draft(confirm: bool) -> dict:
-            """Сохраняет локальную work как draft только после полной validation; не публикует."""
-            return session.save(confirm)
-
-        tools.append(save_draft)
-    if allow_publish:
-        @tool
-        def publish_draft(draft_id: str, confirm: bool) -> dict:
-            """Публикует только draft, созданный этой сессией, через существующий release gate."""
-            return session.publish(draft_id, confirm)
-
-        tools.append(publish_draft)
     return tools

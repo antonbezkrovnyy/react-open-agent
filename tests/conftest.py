@@ -20,7 +20,9 @@ def postgres_registry(monkeypatch):
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", url)
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "lexical")
     from parser_registry.services import runtime as registry_storage
+    from normalization import database as normalization_database
     from normalization import storage as normalization_storage
+    normalization_database.SCHEMA_READY.clear()
     target = registry_storage.engine()
     registry_storage.Base.metadata.drop_all(target)
     normalization_storage.Base.metadata.drop_all(target)
@@ -35,3 +37,4 @@ def postgres_registry(monkeypatch):
     with target.begin() as connection:
         connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
         connection.exec_driver_sql("DROP TABLE IF EXISTS normalization_alembic_version")
+    normalization_database.SCHEMA_READY.clear()

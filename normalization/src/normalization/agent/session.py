@@ -89,16 +89,20 @@ class NormalizationSession:
             items[index] = serialized
         return reused
 
-    def _profile_data(self, profile: dict) -> dict:
+    def _profile_data(self, profile: dict, work: dict | None = None) -> dict:
         data = {
             **profile,
             "parser_id": self.parser_id,
             "parser_release": self.parser_snapshot.version,
             "parser_schema_version": parser_output_contract(self.target_parser, self.parser_snapshot.version).schema_version,
         }
+        source = self.work if work is None else work
         components = {
             item.name: item
-            for item in [*self.normalization_snapshot.normalization_components, *self.candidate().normalization_components]
+            for item in [
+                *self.normalization_snapshot.normalization_components,
+                *[NormalizationComponent.model_validate(item) for item in source.get("normalization_components", [])],
+            ]
         }
         for binding in data.get("components", []):
             component = components.get(binding.get("component", ""))
@@ -149,7 +153,7 @@ class NormalizationSession:
                 raw_profiles = definitions["normalization_profiles"]
                 if len(raw_profiles) != 1 or raw_profiles[0].get("parser_id", self.parser_id) != self.parser_id:
                     return {"ok": False, "error": "parser_scope_forbidden", "parser_id": self.parser_id}
-                profile = NormalizationProfile.model_validate(self._profile_data_for(updated, raw_profiles[0]))
+                profile = NormalizationProfile.model_validate(self._profile_data(raw_profiles[0], updated))
                 self._merge(updated, "normalization_profiles", self.parser_id, profile.model_dump(mode="json"))
                 counts["normalization_profiles"] = 1
         except Exception as error:
@@ -157,28 +161,6 @@ class NormalizationSession:
         self.work = updated
         self.changes.append({"operation": "upsert_definitions", "counts": counts})
         return {"ok": True, "counts": counts, "preview_required": True}
-
-    def _profile_data_for(self, work: dict, profile: dict) -> dict:
-        data = {
-            **profile,
-            "parser_id": self.parser_id,
-            "parser_release": self.parser_snapshot.version,
-            "parser_schema_version": parser_output_contract(self.target_parser, self.parser_snapshot.version).schema_version,
-        }
-        components = {
-            item.name: item
-            for item in [
-                *self.normalization_snapshot.normalization_components,
-                *[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
-            ]
-        }
-        for binding in data.get("components", []):
-            component = components.get(binding.get("component", ""))
-            if component is None:
-                raise ValueError(f"unknown_normalization_component:{binding.get('component', '')}")
-            if not binding.get("component_hash"):
-                binding["component_hash"] = component.component_hash
-        return data
 
     def upsert_component(self, component: dict) -> dict:
         try:

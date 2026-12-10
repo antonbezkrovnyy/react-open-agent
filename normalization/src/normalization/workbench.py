@@ -122,14 +122,6 @@ def search_fields(snapshot: NormalizationSnapshot, query: str, mode: str = "hybr
     return search_entities(snapshot, query, "field", mode, limit)
 
 
-def component_usage(snapshot: NormalizationSnapshot) -> dict[str, list[str]]:
-    usage = {component.name: [] for component in snapshot.normalization_components}
-    for profile in snapshot.normalization_profiles:
-        for binding in profile.components:
-            usage.setdefault(binding.component, []).append(profile.parser_id)
-    return {name: sorted(items) for name, items in usage.items()}
-
-
 def search_components(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
     from normalization.semantic import search_entities
     return search_entities(snapshot, query, "component", mode, limit)

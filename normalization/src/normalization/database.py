@@ -7,7 +7,7 @@ import threading
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Boolean, Integer, String, Text, create_engine, inspect
+from sqlalchemy import Boolean, Integer, String, Text, create_engine
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -20,10 +20,6 @@ DEFAULT_DATABASE_URL = "sqlite:///normalization.db"
 
 def utcnow() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def utc_datetime() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def database_url() -> str:
@@ -175,10 +171,10 @@ SCHEMA_READY = set()
 def ensure_schema() -> None:
     url = database_url()
     target = engine()
-    if url in SCHEMA_READY and inspect(target).has_table("normalization_alembic_version"):
+    if url in SCHEMA_READY:
         return
     with SCHEMA_LOCK:
-        if url in SCHEMA_READY and inspect(target).has_table("normalization_alembic_version"):
+        if url in SCHEMA_READY:
             return
         migrate(target)
         with Session(target) as session:

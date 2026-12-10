@@ -128,9 +128,12 @@ def test_dream_does_not_publish_when_replay_or_validation_fails(postgres_registr
         ))
         session.get(NormalizationMetadataRecord, "active_release").value = "1"
 
+    from normalization.feedback import list_feedback, report_feedback
+    feedback = report_feedback("unsupported_transform", "timestamp transform is missing")
     applied = run_dream(parser_snapshot, candidate, apply=True, localization_model=FakeLocalizationModel())
     assert applied["application"]["ok"] is False
     assert load_active().content_hash() == candidate.content_hash()
+    assert any(item["id"] == feedback["id"] for item in list_feedback("open"))
 
 
 def test_dream_localizes_research_response_and_preserves_original(postgres_registry):
@@ -160,3 +163,14 @@ def test_dream_localizes_research_response_and_preserves_original(postgres_regis
     repeated = run_dream(parser_snapshot, snapshot, apply=True, localization_model=model)
     assert repeated["application"]["localization"]["research"] == 0
     assert model.calls == calls
+
+
+def test_dream_skips_discovery_for_deterministic_semantic_candidate(postgres_registry):
+    from tests.test_normalization_semantic_maintenance import drift_snapshots
+    parser_snapshot, snapshot = drift_snapshots()
+    model = FakeLocalizationModel()
+    applied = run_dream(parser_snapshot, snapshot, apply=True, localization_model=model)
+    assert applied["summary"]["semantic_drift"] == 1
+    assert applied["application"]["discovery"]["status"] == "skipped_no_discovery_requested"
+    assert applied["application"]["discovery"]["model_calls"] == 0
+    assert applied["application"]["discovery"]["total_tokens"] == 0

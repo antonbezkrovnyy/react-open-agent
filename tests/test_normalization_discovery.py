@@ -1,8 +1,7 @@
 from langchain_core.messages import AIMessage
 
 from normalization.discovery import DreamDiscoveryResponse, discover_semantic_issues, merge_candidates
-from normalization.semantic_maintenance import research_semantic_candidates
-from normalization.workbench import normalization_work
+from normalization.semantic_maintenance import compact_semantic_structures
 from tests.test_normalization_semantic_maintenance import drift_snapshots, temporal_snapshot
 
 
@@ -39,20 +38,7 @@ def test_discovery_finds_case_drift_from_observations_not_prompt_instruction():
     assert drift["kind"] == "semantic_value_drift"
     assert drift["field"] == "network_protocol"
 
-    def researcher(task, raw, parser_id, work, parser_snapshot, normalization_snapshot, context):
-        work = normalization_work(normalization_snapshot, parser_id)
-        profile = work["normalization_profiles"][0]
-        profile["rules"] = [
-            {**rule, "source": rule["source"].lower()} if rule["name"] == "protocol_value" else rule
-            for rule in profile["rules"]
-        ]
-        profile["evidence"] = [{
-            **case,
-            "expected": {**case["expected"], "network_protocol": case["expected"]["network_protocol"].lower()},
-        } for case in profile["evidence"]]
-        return {"ok": True, "work": work, "validation": {"ok": True}, "model_metrics": {}}
-
-    after, _ = research_semantic_candidates(parser_snapshot, snapshot, result["candidates"], researcher=researcher, journal=False)
+    after, _ = compact_semantic_structures(parser_snapshot, snapshot, result["candidates"])
     repeated = discover_semantic_issues(parser_snapshot, after, model)
     assert repeated["candidates"] == []
 

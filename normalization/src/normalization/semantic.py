@@ -27,6 +27,7 @@ from parser_registry.services.semantic import (
 
 
 MAX_EMBEDDING_DOCUMENT_CHARS = 16000
+MAX_RESEARCH_RESULT_CHARS = 4000
 
 
 ENTITY_COLLECTIONS = {
@@ -259,6 +260,31 @@ def _exact_score(query: str, text: str, name: str, aliases: list[str] | None = N
     return lexical_score(query, text, name)
 
 
+def _search_result(inspected: dict, kind: str, score: float, exact: float, semantic_score: float | None) -> dict:
+    entity = inspected["entity"]
+    if kind == "profile":
+        entity = {
+            **{key: value for key, value in entity.items() if key not in {"evidence", "negative_evidence"}},
+            "evidence_count": len(entity.get("evidence", [])),
+            "negative_evidence_count": len(entity.get("negative_evidence", [])),
+        }
+    elif kind == "transform":
+        entity = {
+            **{key: value for key, value in entity.items() if key not in {"positive_examples", "negative_examples"}},
+            "positive_example_count": len(entity.get("positive_examples", [])),
+            "negative_example_count": len(entity.get("negative_examples", [])),
+        }
+    return {
+        **entity,
+        "kind": kind,
+        "id": inspected["id"],
+        "parser_ids": inspected["parser_ids"],
+        "score": round(score, 6),
+        "exact_score": round(exact, 6),
+        "semantic_score": semantic_score,
+    }
+
+
 def search_entities(
     snapshot: NormalizationSnapshot,
     query: str,
@@ -299,15 +325,7 @@ def search_entities(
                 score = max(exact, semantic_score if semantic_score is not None else float("-inf"))
             if query and score <= 0:
                 continue
-            results.append({
-                **inspected["entity"],
-                "kind": kind,
-                "id": document["id"],
-                "parser_ids": inspected["parser_ids"],
-                "score": round(score, 6),
-                "exact_score": round(exact, 6),
-                "semantic_score": semantic_score,
-            })
+            results.append(_search_result(inspected, kind, score, exact, semantic_score))
         results.sort(key=lambda item: (-item["score"], item["id"]))
         return {
             "ok": True,
@@ -358,7 +376,8 @@ def search_research(snapshot: NormalizationSnapshot, query: str, parser_id: str 
             "parser_id": record["parser_id"],
             "task": record["task"],
             "status": record["status"],
-            "text": response_text,
+            "text": response_text[:MAX_RESEARCH_RESULT_CHARS],
+            "text_truncated": len(response_text) > MAX_RESEARCH_RESULT_CHARS,
             "draft_id": record["draft_id"],
             "release": record["release"],
             "model_metrics": record["model_metrics"],
