@@ -723,7 +723,7 @@ def test_normalization_profile_requires_current_parser_schema_hash():
     assert any(issue["error"] == "parser_schema_version_mismatch" for issue in validate_normalization(changed_snapshot, normalization_snapshot))
 
 
-def test_field_registry_semantic_search_is_local_without_embeddings(monkeypatch):
+def test_field_registry_semantic_search_is_local_without_embeddings(monkeypatch, postgres_registry):
     from parser_registry.services import semantic as registry_semantic
     from normalization.workbench import search_fields
 
@@ -783,3 +783,68 @@ def test_solaris_protocol_is_derived_from_parser_capture_not_raw():
     assert result.normalized["protocol"] == "ssh"
     assert result.normalized["protocol_version"] == 2
     assert parser_snapshot.version == 51
+
+
+def test_multi_source_timestamp_parts_transform_with_and_without_year():
+    from tests.test_layers import dag_snapshot
+
+    parser_snapshot = dag_snapshot()
+    parser = parser_snapshot.parsers[0]
+    context = NormalizationContext(reference_time="2026-12-04T12:00:00+03:00", timezone="Europe/Moscow")
+    transform = TransformDefinition(
+        name="timestamp_parts",
+        description="Combines temporal captures into an ISO timestamp",
+        input_type="json",
+        output_type="timestamp",
+        implementation="timestamp_parts_v1",
+        positive_examples=[
+            TransformExample(
+                input={"year": "2023", "month": "Feb", "day": "12", "time": "13:21:55"},
+                expected="2023-02-12T13:21:55+03:00",
+                context=NormalizationContext(timezone="Europe/Moscow"),
+            ),
+            TransformExample(
+                input={"month": "Feb", "day": "12", "time": "13:21:55"},
+                expected="2026-02-12T13:21:55+03:00",
+                context=context,
+            ),
+        ],
+        negative_examples=[TransformNegativeExample(
+            input={"year": "2023", "month": "Feb", "day": "12", "time": "13:21:55"},
+            error="missing_context:timezone",
+        )],
+    )
+    profile = NormalizationProfile(
+        parser_id=parser.parser_id,
+        parser_release=parser_snapshot.version,
+        parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,
+        rules=[MappingRule(
+            name="event_timestamp_parts",
+            field="event_timestamp",
+            kind="computed",
+            source=None,
+            sources={"year": "$.year", "month": "$.month", "day": "$.day", "time": "$.time"},
+            transform=transform.name,
+        )],
+        required_fields=["event_timestamp"],
+        evidence=[{"raw": "placeholder"}],
+    )
+    raw = '{"event":{"payload":"denied"},"meta":{"format":"text"},"year":"2023","month":"Feb","day":"12","time":"13:21:55"}'
+    profile = profile.model_copy(update={
+        "evidence": [NormalizationEvidence(raw=raw, context=context, expected={"event_timestamp": "2023-02-12T13:21:55+03:00"})],
+    })
+    snapshot = NormalizationSnapshot(
+        normalization_fields=[FieldDefinition(name="event_timestamp", type="timestamp", description="Absolute event timestamp")],
+        transforms=[transform],
+        normalization_profiles=[profile],
+    )
+    result = normalize(parser_snapshot, snapshot, parser.parser_id, raw, context)
+    assert result.ok is True
+    assert result.normalized["event_timestamp"] == "2023-02-12T13:21:55+03:00"
+    assert result.lineage[0].source_values == {
+        "$.year": "2023",
+        "$.month": "Feb",
+        "$.day": "12",
+        "$.time": "13:21:55",
+    }
+    assert validate_normalization(parser_snapshot, snapshot) == []

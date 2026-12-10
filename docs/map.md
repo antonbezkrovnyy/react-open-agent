@@ -43,4 +43,4 @@ docs/
 ## Статус
 
 - Часть I, parser agent: пишется.
-- Часть II, normalization agent: запланирована.
+- Часть II, normalization agent: самостоятельный сервис с собственными Evidence, Research, Feedback, drafts/releases и Dream; см. `reference/normalization.md`.

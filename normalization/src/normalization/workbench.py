@@ -1,5 +1,4 @@
 from collections import Counter
-import json
 
 from normalization.runtime import expand_profile_rules, normalize, validate_normalization
 from normalization.schemas import (
@@ -14,7 +13,6 @@ from normalization.schemas import (
 )
 from parser_registry.engine import validate_snapshot
 from parser_registry.domain import RegistrySnapshot
-from parser_registry.services.semantic import lexical_score
 from parser_registry.services.workbench import component_items
 
 
@@ -118,42 +116,10 @@ def field_usage(snapshot: NormalizationSnapshot) -> dict[str, list[str]]:
 
 
 def search_fields(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    query = query.strip()
-    if not query:
+    from normalization.semantic import search_entities
+    if not query.strip():
         return {"mode": mode, "provider_mode": "lexical", "items": []}
-    if mode not in {"exact", "semantic", "hybrid"}:
-        return {"ok": False, "error": "invalid_search_mode"}
-    usage = field_usage(snapshot)
-    items = []
-    for field in snapshot.normalization_fields:
-        text = json.dumps(field.model_dump(mode="json"), ensure_ascii=False).lower()
-        lowered = query.lower()
-        if lowered == field.name.lower() or lowered in field.aliases:
-            exact = 1.0
-        elif lowered in field.name.lower() or any(lowered in alias.lower() for alias in field.aliases):
-            exact = 0.95
-        elif lowered in text:
-            exact = 0.75
-        else:
-            exact = lexical_score(query, text, field.name)
-        semantic_score = lexical_score(query, text, field.name) if mode in {"semantic", "hybrid"} else None
-        if mode == "exact" and exact <= 0:
-            continue
-        if mode == "semantic" and semantic_score <= 0:
-            continue
-        if mode == "hybrid" and exact <= 0 and semantic_score <= 0:
-            continue
-        score = max(exact, semantic_score if semantic_score is not None else float("-inf"))
-        items.append({
-            **field.model_dump(mode="json"),
-            "score": round(score, 6),
-            "exact_score": round(exact, 6),
-            "semantic_score": semantic_score,
-            "match": "exact" if exact > 0 and not semantic_score else "semantic" if exact <= 0 else "hybrid",
-            "parser_ids": usage.get(field.name, []),
-        })
-    items.sort(key=lambda item: (-item["score"], item["name"]))
-    return {"mode": mode, "provider_mode": "lexical", "items": items[:limit]}
+    return search_entities(snapshot, query, "field", mode, limit)
 
 
 def component_usage(snapshot: NormalizationSnapshot) -> dict[str, list[str]]:
@@ -165,28 +131,33 @@ def component_usage(snapshot: NormalizationSnapshot) -> dict[str, list[str]]:
 
 
 def search_components(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    if mode not in {"exact", "semantic", "hybrid"}:
-        return {"ok": False, "error": "invalid_search_mode"}
-    usage = component_usage(snapshot)
-    lowered = query.strip().lower()
-    items = []
-    for component in snapshot.normalization_components:
-        text = json.dumps(component.model_dump(mode="json"), ensure_ascii=False).lower()
-        exact = 1.0 if lowered and lowered == component.name.lower() else 0.75 if lowered and lowered in text else 0.0
-        semantic = lexical_score(query, text, component.name) if mode in {"semantic", "hybrid"} else None
-        if not lowered:
-            score = 0.0
-        else:
-            score = max(exact, semantic if semantic is not None else float("-inf"))
-        if lowered and score <= 0:
-            continue
-        items.append({
-            **component.model_dump(mode="json"),
-            "parser_ids": usage.get(component.name, []),
-            "score": round(score, 6),
-        })
-    items.sort(key=lambda item: (-item["score"], item["name"]))
-    return {"mode": mode if lowered else "list", "provider_mode": "lexical", "items": items[:limit]}
+    from normalization.semantic import search_entities
+    return search_entities(snapshot, query, "component", mode, limit)
+
+
+def search_value_sets(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
+    from normalization.semantic import search_entities
+    return search_entities(snapshot, query, "value_set", mode, limit)
+
+
+def search_lookups(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
+    from normalization.semantic import search_entities
+    return search_entities(snapshot, query, "lookup", mode, limit)
+
+
+def search_transforms(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
+    from normalization.semantic import search_entities
+    return search_entities(snapshot, query, "transform", mode, limit)
+
+
+def search_profiles(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
+    from normalization.semantic import search_entities
+    return search_entities(snapshot, query, "profile", mode, limit)
+
+
+def inspect_definition(snapshot: NormalizationSnapshot, kind: str, entity_id: str) -> dict:
+    from normalization.semantic import inspect_entity
+    return inspect_entity(snapshot, kind, entity_id)
 
 
 def preview(
@@ -253,6 +224,7 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
     normalization_issues = validate_normalization(parser_snapshot, candidate)
     return {
         "ok": parser_report["ok"] and not normalization_issues,
+        "state_hash": candidate.content_hash(),
         "issues": [*parser_report["issues"], *normalization_issues],
         "evidence": parser_report["evidence"],
         "normalization_evidence": sum(len(profile.evidence) for profile in candidate.normalization_profiles),

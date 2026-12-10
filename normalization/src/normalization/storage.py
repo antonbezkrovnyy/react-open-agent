@@ -1,15 +1,24 @@
-from contextlib import contextmanager
+from sqlalchemy import select
 
-from sqlalchemy import Integer, String, select
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
-
+from normalization.database import (
+    Base as Base,
+    ExtractionRequirementRecord,
+    JSON_VALUE as JSON_VALUE,
+    NormalizationDraftRecord,
+    NormalizationMetadataRecord,
+    NormalizationReleaseRecord,
+    Session,
+    engine,
+    ensure_schema,
+    session_scope,
+    utcnow,
+)
 from normalization.extraction import ExtractionRequirement, RequirementTransition
 from normalization.runtime import validate_normalization
 from normalization.schemas import NormalizationSnapshot
 from parser_registry.engine import validate_snapshot
 from parser_registry.domain.primitives import canonical_hash
 from parser_registry.domain import RegistrySnapshot
-from parser_registry.services.runtime import JSON_VALUE, engine, utcnow
 
 
 REQUIREMENT_TRANSITIONS = {
@@ -29,73 +38,6 @@ REQUIREMENT_IMMUTABLE_FIELDS = (
     "impact",
     "base_parser_release",
 )
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-class NormalizationMetadataRecord(Base):
-    __tablename__ = "normalization_metadata"
-    key: Mapped[str] = mapped_column(String, primary_key=True)
-    value: Mapped[str] = mapped_column(String)
-
-
-class NormalizationReleaseRecord(Base):
-    __tablename__ = "normalization_releases"
-    version: Mapped[int] = mapped_column(Integer, primary_key=True)
-    content_hash: Mapped[str] = mapped_column(String, unique=True)
-    payload: Mapped[dict] = mapped_column(JSON_VALUE)
-    parser_release: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[str] = mapped_column(String)
-
-
-class ExtractionRequirementRecord(Base):
-    __tablename__ = "extraction_requirements"
-    requirement_id: Mapped[str] = mapped_column(String, primary_key=True)
-    dedup_key: Mapped[str] = mapped_column(String)
-    parser_id: Mapped[str] = mapped_column(String)
-    field: Mapped[str] = mapped_column(String)
-    payload: Mapped[dict] = mapped_column(JSON_VALUE)
-    status: Mapped[str] = mapped_column(String)
-    revision: Mapped[int] = mapped_column(Integer)
-    base_parser_release: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[str] = mapped_column(String)
-    updated_at: Mapped[str] = mapped_column(String)
-
-
-class NormalizationDraftRecord(Base):
-    __tablename__ = "normalization_drafts"
-    draft_id: Mapped[str] = mapped_column(String, primary_key=True)
-    base_release: Mapped[int] = mapped_column(Integer)
-    parser_release: Mapped[int] = mapped_column(Integer)
-    payload: Mapped[dict] = mapped_column(JSON_VALUE)
-    status: Mapped[str] = mapped_column(String)
-    report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
-    created_at: Mapped[str] = mapped_column(String)
-    updated_at: Mapped[str] = mapped_column(String)
-
-
-def ensure_schema() -> None:
-    target = engine()
-    Base.metadata.create_all(target)
-    with Session(target) as session:
-        if session.get(NormalizationMetadataRecord, "active_release") is None:
-            session.add(NormalizationMetadataRecord(key="active_release", value="0"))
-        session.merge(NormalizationMetadataRecord(key="registry_format", value="normalization-v1"))
-        session.commit()
-
-
-@contextmanager
-def session_scope():
-    ensure_schema()
-    with Session(engine()) as session:
-        try:
-            yield session
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise
 
 
 def load_active() -> NormalizationSnapshot:
@@ -221,6 +163,12 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
                 "evidence": parser_report["evidence"],
                 "normalization_evidence": sum(len(profile.evidence) for profile in snapshot.normalization_profiles),
             }
+            from normalization.semantic import index_snapshot
+            semantic_index = index_snapshot(session, snapshot)
+            if not semantic_index.get("ok"):
+                session.rollback()
+                return {"ok": False, "error": "semantic_index_failed", "draft_id": draft_id, "semantic_index": semantic_index}
+            report["semantic_index"] = semantic_index
             draft.status = "published"
             draft.report = report
             draft.updated_at = utcnow()
@@ -243,6 +191,12 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
             "evidence": parser_report["evidence"],
             "normalization_evidence": sum(len(profile.evidence) for profile in snapshot.normalization_profiles),
         }
+        from normalization.semantic import index_snapshot
+        semantic_index = index_snapshot(session, snapshot)
+        if not semantic_index.get("ok"):
+            session.rollback()
+            return {"ok": False, "error": "semantic_index_failed", "draft_id": draft_id, "semantic_index": semantic_index}
+        report["semantic_index"] = semantic_index
         draft.status = "published"
         draft.report = report
         draft.updated_at = utcnow()

@@ -16,11 +16,13 @@ ConflictPolicy = Literal["error", "require_equal", "first_wins", "last_wins"]
 class SemanticValue(RegistryModel):
     value: object
     description: str = Field(min_length=1)
+    description_en: str = ""
 
 
 class ValueSet(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     description: str = Field(min_length=1)
+    description_en: str = ""
     values: list[SemanticValue] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -34,6 +36,7 @@ class ValueSet(RegistryModel):
 class FieldDefinition(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     description: str = Field(min_length=1)
+    description_en: str = ""
     type: FieldType
     examples: list[object] = Field(default_factory=list)
     aliases: list[str] = Field(default_factory=list)
@@ -53,6 +56,7 @@ class FieldDefinition(RegistryModel):
 class LookupDefinition(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     description: str = Field(min_length=1)
+    description_en: str = ""
     entries: dict[str, object] = Field(min_length=1)
     on_unknown: UnknownPolicy
 
@@ -85,6 +89,7 @@ class TransformNegativeExample(RegistryModel):
 class TransformDefinition(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     description: str = Field(min_length=1)
+    description_en: str = ""
     input_type: FieldType
     output_type: FieldType
     output_fields: dict[str, FieldType] = Field(default_factory=dict)
@@ -119,6 +124,7 @@ class MappingRule(RegistryModel):
     field: str = Field(pattern=NAME.pattern)
     kind: SourceKind
     source: object
+    sources: dict[str, str] | None = None
     lookup: str | None = None
     transform: str | None = None
     output: str | None = None
@@ -129,8 +135,20 @@ class MappingRule(RegistryModel):
     @model_validator(mode="after")
     def check_rule(self):
         if self.kind == "constant":
-            if self.lookup is not None or self.transform is not None or self.output is not None:
-                raise ValueError("constant rule cannot reference lookup or transform")
+            if self.lookup is not None or self.transform is not None or self.output is not None or self.sources is not None:
+                raise ValueError("constant rule cannot reference lookup, transform or sources")
+            return self
+        if self.sources is not None:
+            if self.kind != "computed":
+                raise ValueError("sources require kind=computed")
+            if self.source is not None:
+                raise ValueError("computed rule cannot combine source and sources")
+            if not self.sources or any(not source.startswith("$.") or len(source) == 2 for source in self.sources.values()):
+                raise ValueError("computed sources must be nonempty capture JSON Pointers")
+            if self.transform is None:
+                raise ValueError("computed rule requires transform reference")
+            if self.lookup is not None:
+                raise ValueError("lookup reference requires kind=lookup")
             return self
         if not isinstance(self.source, str) or not self.source:
             raise ValueError(f"{self.kind} rule requires a nonempty string source")
@@ -155,12 +173,14 @@ class MappingRule(RegistryModel):
 class NormalizationInput(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     description: str = Field(min_length=1)
+    description_en: str = ""
     type: FieldType
 
 
 class NormalizationComponent(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
     description: str = Field(min_length=1)
+    description_en: str = ""
     inputs: list[NormalizationInput] = Field(default_factory=list)
     rules: list[MappingRule] = Field(min_length=1)
     component_hash: str = ""
@@ -175,13 +195,15 @@ class NormalizationComponent(RegistryModel):
             raise ValueError("normalization component rule names must be unique")
         known = set(input_names)
         for rule in self.rules:
-            sources = list(rule.conditions)
-            if rule.kind in {"capture", "lookup", "computed"}:
-                sources.append(rule)
-            for item in sources:
-                input_name = item.source[2:].split("/", 1)[0] if item.source.startswith("$.") else ""
+            sources = [condition.source for condition in rule.conditions]
+            if rule.kind in {"capture", "lookup", "computed"} and isinstance(rule.source, str):
+                sources.append(rule.source)
+            if rule.sources:
+                sources.extend(rule.sources.values())
+            for source in sources:
+                input_name = source[2:].split("/", 1)[0] if source.startswith("$.") else ""
                 if input_name not in known:
-                    raise ValueError(f"component source must reference declared input: {item.source}")
+                    raise ValueError(f"component source must reference declared input: {source}")
         return self
 
     def identified(self) -> "NormalizationComponent":
@@ -190,8 +212,7 @@ class NormalizationComponent(RegistryModel):
     def content_hash(self) -> str:
         return canonical_hash({
             "name": self.name,
-            "description": self.description,
-            "inputs": [item.model_dump(mode="json") for item in self.inputs],
+            "inputs": [{"name": item.name, "type": item.type} for item in self.inputs],
             "rules": [item.model_dump(mode="json") for item in self.rules],
         })
 

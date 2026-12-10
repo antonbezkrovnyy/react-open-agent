@@ -1,6 +1,7 @@
 from langchain_core.messages import AIMessage
 
 from normalization import agent as normalization_agent
+from normalization.agent.response import NormalizationResponse
 from normalization.workbench import normalization_work
 from tests.test_normalization import RAW, runtime_snapshot
 
@@ -9,7 +10,29 @@ def fake_model(monkeypatch):
     monkeypatch.setattr(normalization_agent, "make_model", lambda: object())
 
 
-def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch):
+def accepted(tools, parser_id, reason, usage=None):
+    validation = tools["validate_draft"].invoke({})
+    assert validation["ok"] is True, validation
+    response = NormalizationResponse(
+        decision="extend",
+        parser_id=parser_id,
+        reason=reason,
+        state_hash=validation["state_hash"],
+    )
+    return AIMessage(content=response.model_dump_json(), **({} if usage is None else {"usage_metadata": usage}))
+
+
+def blocked(parser_id, reason):
+    response = NormalizationResponse(
+        decision="blocked",
+        parser_id=parser_id,
+        reason=reason,
+        limitations=[reason],
+    )
+    return AIMessage(content=response.model_dump_json())
+
+
+def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, postgres_registry):
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     captured = {}
 
@@ -46,9 +69,11 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch):
             assert preview["ok"] is True
             validation = tools["validate_draft"].invoke({})
             assert validation["ok"] is True
-            return {"messages": [AIMessage(
-                content="FieldDefinition переиспользован; Evidence и lineage проходят.",
-                usage_metadata={"input_tokens": 8, "output_tokens": 4, "total_tokens": 12},
+            return {"messages": [accepted(
+                tools,
+                "test.auth",
+                "FieldDefinition reused; Evidence and lineage pass.",
+                usage={"input_tokens": 8, "output_tokens": 4, "total_tokens": 12},
             )]}
 
     def create(model, tools, system_prompt, middleware=None):
@@ -68,16 +93,24 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch):
     assert work["normalization_fields"] == normalization_work(normalization_snapshot, "test.auth")["normalization_fields"]
     assert result["model_metrics"]["model_calls"] == 1
     assert result["model_metrics"]["total_tokens"] == 12
-    assert captured["config"] == {"recursion_limit": 50}
-    assert result["budget"] == {"recursion_limit": 50, "exceeded": False}
+    assert captured["config"] == {"recursion_limit": 100}
+    assert result["budget"] == {"recursion_limit": 100, "exceeded": False}
     names = [item.name for item in captured["tools"]]
     assert names == [
         "inspect_parser",
         "execute_parser",
         "search_fields",
         "search_components",
+        "inspect_definition",
+        "search_value_sets",
+        "search_lookups",
+        "search_transforms",
+        "search_profiles",
+        "search_research",
+        "upsert_definitions",
         "upsert_component",
         "upsert_field",
+        "upsert_value_set",
         "upsert_lookup",
         "upsert_transform",
         "upsert_profile",
@@ -89,7 +122,8 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch):
     ]
     assert "save_draft" not in names
     assert "publish_draft" not in names
-    assert captured["middleware"] == [normalization_agent.handle_normalization_tool_errors]
+    assert captured["middleware"][0] == normalization_agent.handle_normalization_tool_errors
+    assert isinstance(captured["middleware"][1], normalization_agent.NormalizationMetricsMiddleware)
     assert "save_draft" not in captured["prompt"] or "Сохранение" in captured["prompt"]
 
 
@@ -110,7 +144,7 @@ def test_agent_does_not_execute_arbitrary_transform_and_reports_capability(monke
             }})
             assert result["ok"] is False
             assert result["stop_required"] is True
-            return {"messages": [AIMessage(content="Остановлено: нужна зарегистрированная чистая реализация.")]}
+            return {"messages": [blocked("test.auth", "A registered pure transform implementation is required.")]}
 
     captured = {}
     fake_model(monkeypatch)
@@ -123,12 +157,13 @@ def test_agent_does_not_execute_arbitrary_transform_and_reports_capability(monke
         parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot,
     )
     assert "work" not in result
-    feedback = postgres_registry.list_feedback("open")
+    from normalization.feedback import list_feedback
+    feedback = list_feedback("open")
     assert any(item["category"] == "unsupported_transform" for item in feedback)
     assert all("exec_model_python" not in str(transform) for transform in result["preview"]["fields"].values())
 
 
-def test_agent_can_create_search_and_bind_reusable_component(monkeypatch):
+def test_agent_can_create_search_and_bind_reusable_component(monkeypatch, postgres_registry):
     from normalization.schemas import NormalizationComponent
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
@@ -168,7 +203,7 @@ def test_agent_can_create_search_and_bind_reusable_component(monkeypatch):
             assert preview["normalized"]["source_port"] == 22
             assert all(item["component"] == "generic_event_context" for item in preview["lineage"] if item["field"] in {"event", "source_port"})
             assert tools["validate_draft"].invoke({})["ok"] is True
-            return {"messages": [AIMessage(content="NormalizationComponent переиспользован через binding.")]}
+            return {"messages": [accepted(tools, "test.auth", "NormalizationComponent reused through a binding.")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
@@ -192,13 +227,9 @@ def test_agent_save_and_publish_use_existing_gates(monkeypatch, postgres_registr
     class FakeAgent:
         def invoke(self, payload, config=None):
             tools = {item.name: item for item in captured["tools"]}
-            missing = tools["publish_draft"].invoke({"draft_id": "not-local", "confirm": True})
-            assert missing["ok"] is False
-            saved = tools["save_draft"].invoke({"confirm": True})
-            assert saved["ok"] is True
-            published = tools["publish_draft"].invoke({"draft_id": saved["draft_id"], "confirm": True})
-            assert published["ok"] is True
-            return {"messages": [AIMessage(content="Draft прошёл существующие gates.")]}
+            assert "save_draft" not in tools
+            assert "publish_draft" not in tools
+            return {"messages": [accepted(tools, "test.auth", "Draft passed the release gates.")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
@@ -221,7 +252,7 @@ def test_agent_save_and_publish_use_existing_gates(monkeypatch, postgres_registr
 
 
 def test_capability_feedback_supports_all_required_categories(postgres_registry):
-    from parser_registry.services.feedback import CAPABILITY_CATEGORIES, capability_problem
+    from normalization.feedback import CAPABILITY_CATEGORIES, capability_problem, list_feedback
 
     assert CAPABILITY_CATEGORIES == {
         "missing_tool",
@@ -235,7 +266,7 @@ def test_capability_feedback_supports_all_required_categories(postgres_registry)
     for category in sorted(CAPABILITY_CATEGORIES):
         saved = capability_problem(category, "Проверка", "Ограничение", proposed_contract="Явный контракт")
         assert saved["ok"] is True
-    assert {item["category"] for item in postgres_registry.list_feedback("open")} == CAPABILITY_CATEGORIES
+    assert {item["category"] for item in list_feedback("open")} == CAPABILITY_CATEGORIES
 
 
 def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, postgres_registry):
@@ -245,11 +276,17 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
 
     class FakeAgent:
         def invoke(self, payload, config=None):
-            assert config == {"recursion_limit": 50}
+            assert config == {"recursion_limit": 100}
+            message = AIMessage(content="work", usage_metadata={"input_tokens": 8, "output_tokens": 4, "total_tokens": 12})
+            captured["middleware"][1].after_model({"messages": [message]}, None)
             raise GraphRecursionError("limit")
 
+    captured = {}
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: FakeAgent())
+    def create(model, tools, system_prompt, middleware=None):
+        captured["middleware"] = middleware
+        return FakeAgent()
+    monkeypatch.setattr(normalization_agent, "create_agent", create)
     result = normalization_agent.suggest(
         "Имитируй validation loop",
         RAW,
@@ -260,9 +297,11 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
     )
     assert result["ok"] is False
     assert result["error"] == "agent_recursion_limit"
-    assert result["budget"] == {"recursion_limit": 50, "exceeded": True}
-    assert result["model_metrics"]["model_calls"] == 0
-    feedback = postgres_registry.list_feedback("open", agent="normalization", category="validation_loop")
+    assert result["budget"] == {"recursion_limit": 100, "exceeded": True}
+    assert result["model_metrics"]["model_calls"] == 1
+    assert result["model_metrics"]["total_tokens"] == 12
+    from normalization.feedback import list_feedback
+    feedback = list_feedback("open", category="validation_loop")
     assert len(feedback) == 1
     assert feedback[0]["details"]["error"] == "agent_recursion_limit"
 
@@ -283,7 +322,7 @@ def test_failed_upsert_mapping_does_not_mutate_local_work(monkeypatch):
             assert validation["ok"] is True
             preview = tools["preview_normalization"].invoke({"raw": RAW})
             assert preview["normalized"]["event"] == "Accepted"
-            return {"messages": [AIMessage(content="Невалидный upsert отклонён без частичной mutation.")]}
+            return {"messages": [accepted(tools, "test.auth", "Invalid upsert rejected without partial mutation.")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
@@ -313,13 +352,14 @@ def test_repeated_failed_preview_stops_with_validation_loop_feedback(monkeypatch
             second = preview.invoke({"raw": RAW})
             assert first["stop_required"] is False
             assert second["stop_required"] is True
-            return {"messages": [AIMessage(content="Остановлено без третьего повторения.")]}
+            return {"messages": [blocked("test.auth", "Stopped before a third identical preview.")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest("Проверь missing source", RAW, "test.auth", work, parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot)
     assert result["ok"] is False
-    assert any(item["category"] == "validation_loop" for item in postgres_registry.list_feedback("open"))
+    from normalization.feedback import list_feedback
+    assert any(item["category"] == "validation_loop" for item in list_feedback("open"))
 
 
 def test_tool_exception_becomes_structured_message_and_capability_feedback(postgres_registry):
@@ -341,7 +381,130 @@ def test_tool_exception_becomes_structured_message_and_capability_feedback(postg
     assert payload["error"] == "tool_execution_failed"
     assert message.status == "error"
     assert message.tool_call_id == "call-error"
-    feedback = postgres_registry.list_feedback(None, agent="normalization", category="tool_execution_failed")
+    from normalization.feedback import list_feedback
+    feedback = list_feedback(None, category="tool_execution_failed")
     assert len(feedback) == 1
     assert feedback[0]["details"]["tool_name"] == "preview_normalization"
     assert "boom" in feedback[0]["details"]["error"]
+
+
+def test_agent_can_register_value_set_and_enforce_it_in_preview(monkeypatch):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {item.name: item for item in captured["tools"]}
+            created = tools["upsert_value_set"].invoke({"value_set": {
+                "name": "event_verdict",
+                "description": "Allowed event words",
+                "description_en": "Allowed event words",
+                "values": [
+                    {"value": "Accepted", "description": "Accepted event", "description_en": "Accepted event"},
+                    {"value": "Failed", "description": "Failed event", "description_en": "Failed event"},
+                ],
+            }})
+            assert created["ok"] is True
+            field = next(item for item in normalization_snapshot.normalization_fields if item.name == "event")
+            updated = tools["upsert_field"].invoke({"field": {
+                **field.model_dump(mode="json"),
+                "value_set": "event_verdict",
+            }})
+            assert updated["ok"] is True
+            assert tools["preview_normalization"].invoke({"raw": RAW})["ok"] is True
+            assert tools["validate_draft"].invoke({})["ok"] is True
+            return {"messages": [accepted(tools, "test.auth", "ValueSet registered and enforced.")]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    result = normalization_agent.suggest(
+        "Register the event ValueSet",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+    )
+    assert result["ok"] is True
+    assert {item["name"] for item in result["work"]["value_sets"]} == {"auth_outcome", "event_verdict"}
+    assert result["preview"]["normalized"]["event"] == "Accepted"
+
+
+def test_agent_upserts_complete_definition_bundle_atomically(monkeypatch, postgres_registry):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {item.name: item for item in captured["tools"]}
+            bundle = normalization_work(normalization_snapshot, "test.auth")
+            bundle["normalization_fields"] = [
+                {**field, "value_set": "event_verdict"} if field["name"] == "event" else field
+                for field in bundle["normalization_fields"]
+            ]
+            bundle["value_sets"].append({
+                "name": "event_verdict",
+                "description": "Event words",
+                "description_en": "Event words",
+                "values": [{"value": "Accepted", "description": "Accepted", "description_en": "Accepted"}],
+            })
+            updated = tools["upsert_definitions"].invoke({"definitions": bundle})
+            assert updated["ok"] is True, updated
+            assert updated["counts"]["normalization_fields"] == 5
+            assert updated["counts"]["normalization_profiles"] == 1
+            assert tools["preview_normalization"].invoke({"raw": RAW})["ok"] is True
+            assert tools["validate_draft"].invoke({})["ok"] is True
+            return {"messages": [accepted(tools, "test.auth", "Complete bundle verified.")]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    result = normalization_agent.suggest(
+        "Build the full bundle",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+    )
+    assert result["ok"] is True
+    assert len(result["changes"]) == 1
+    assert result["changes"][0]["operation"] == "upsert_definitions"
+    assert {item["name"] for item in result["work"]["value_sets"]} == {"auth_outcome", "event_verdict"}
+
+
+def test_premature_text_response_is_rejected_and_repaired_with_structured_response(monkeypatch, postgres_registry):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {"calls": 0}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            captured["calls"] += 1
+            tools = {item.name: item for item in captured["tools"]}
+            if captured["calls"] == 1:
+                return {"messages": [AIMessage(content="Found the collection names. Resubmitting atomically.")]}
+            recovery = payload["messages"][-1]
+            assert recovery.type == "human"
+            assert "invalid_structured_response" in recovery.content
+            return {"messages": [accepted(tools, "test.auth", "Structured response completed after recovery.")]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    result = normalization_agent.suggest(
+        "Complete the profile",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+    )
+    assert result["ok"] is True
+    assert result["completion_attempts"] == 2
+    assert result["response"]["decision"] == "extend"
+    assert result["response"]["state_hash"] == result["validation"]["state_hash"]
+
+
+def test_capability_feedback_accepts_custom_categories(postgres_registry):
+    from normalization.feedback import capability_problem, list_feedback
+    saved = capability_problem("search_backend", "Check reuse", "Search backend is unavailable")
+    assert saved["ok"] is True
+    assert list_feedback("open", category="search_backend")[0]["summary"] == "Search backend is unavailable"

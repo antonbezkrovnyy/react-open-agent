@@ -7,7 +7,11 @@ from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.domain import RegistrySnapshot
 
 
-BATCH_NORMALIZATION_TASK = """Построй или обнови NormalizationProfile для parser из входа. Сначала inspect_parser и прочитай описание события, описания captures и все Evidence. Перед новыми полями и группами rules используй search_fields и search_components для reuse. Используй атомарный upsert_profile, проверь preview_normalization и validate_draft. Не маппь captures ради количества, не сохраняй и не публикуй. Не используй специальные знания или инструкции для конкретного vendor: работай только с входными артефактами."""
+BATCH_NORMALIZATION_TASK = """Построй или обнови полный семантический NormalizationProfile для parser из входа. Сначала inspect_parser и прочитай описание события, описания captures и все Evidence, не только supplied RAW. Перед новыми полями и группами rules используй search_fields и search_components для reuse.
+
+Покрой все captures с документированным эксплуатационным смыслом: идентификаторы и время события, severity/priority, сетевые endpoints и interfaces, protocol, action и нормализованный outcome, counters, message/rule metadata и другие значимые поля, если они присутствуют в output contract. Приводи значения к подходящим типам и используй ValueSet, lookup и registered transforms там, где это нужно для смысла. Константы допустимы только при доказанном parser context. Не останавливайся на минимальном smoke-profile и не делай простой rename captures.
+
+Не маппь только ради количества: opaque hashes, служебные или полностью избыточные синтаксические фрагменты можно оставить unused, но для каждой такой группы укажи причину. Используй один атомарный upsert_definitions для всех новых определений и profile с полными positive/negative Evidence, затем preview_normalization и validate_draft; не создавай десятки полей серией одиночных tools. Не сохраняй и не публикуй из agent session: это делает batch controller после общей проверки. Не используй специальные знания или инструкции для конкретного vendor: работай только с входными артефактами."""
 
 
 def normalization_queue(
@@ -60,9 +64,17 @@ def run_normalization_batch(
     for item in queue:
         parser_id = item["parser_id"]
         parser = next(parser for parser in parser_snapshot.parsers if parser.parser_id == parser_id)
+        research_id = None
+        evidence_id = None
         try:
             if not parser.evidence:
                 raise ValueError("missing_parser_evidence")
+            from normalization.research import capture_evidence, finish_research, start_research
+            captured = capture_evidence(parser_snapshot, parser_id, parser.evidence[0].raw)
+            if not captured["ok"]:
+                raise ValueError(captured["error"])
+            evidence_id = captured["evidence"]["evidence_id"]
+            research_id = start_research(captured["evidence"], BATCH_NORMALIZATION_TASK, current.version)["research_id"]
             result = normalization_agent.suggest(
                 BATCH_NORMALIZATION_TASK,
                 parser.evidence[0].raw,
@@ -73,9 +85,13 @@ def run_normalization_batch(
             )
         except Exception as error:
             result = {"ok": False, "error": f"{type(error).__name__}: {error}"}
+        if research_id is not None:
+            finish_research(research_id, result)
         metrics = result.get("model_metrics", {})
         record = {
             **item,
+            "research_id": research_id,
+            "evidence_id": evidence_id,
             "ok": result.get("ok", False),
             "error": result.get("error"),
             "validation": result.get("validation"),

@@ -233,8 +233,10 @@ def expand_profile_rules(
 
         for rule in component.rules:
             data = rule.model_dump(mode="python")
-            if rule.kind in {"capture", "lookup", "computed"}:
+            if rule.kind in {"capture", "lookup", "computed"} and isinstance(rule.source, str):
                 data["source"] = bind(rule.source)
+            if rule.sources:
+                data["sources"] = {name: bind(source) for name, source in rule.sources.items()}
             data["conditions"] = [
                 {**condition.model_dump(mode="python"), "source": bind(condition.source)}
                 for condition in rule.conditions
@@ -368,14 +370,31 @@ def normalize(
                 input_value = value
                 source_values = {f"parser.{rule.source}": value}
             else:
-                value, error = _capture_value(parsed["captures"], rule.source)
-                input_value = copy.deepcopy(value)
-                source_values = {rule.source: value}
-                used_captures.add(rule.source)
-                if error is not None:
-                    if rule.required:
-                        raise TransformError(error)
-                    continue
+                if rule.sources:
+                    value = {}
+                    source_values = {}
+                    for name, source in rule.sources.items():
+                        item, error = _capture_value(parsed["captures"], source)
+                        used_captures.add(source)
+                        if error is not None:
+                            if rule.required:
+                                raise TransformError(error)
+                            value = None
+                            break
+                        value[name] = copy.deepcopy(item)
+                        source_values[source] = item
+                    if value is None:
+                        continue
+                    input_value = copy.deepcopy(value)
+                else:
+                    value, error = _capture_value(parsed["captures"], rule.source)
+                    input_value = copy.deepcopy(value)
+                    source_values = {rule.source: value}
+                    used_captures.add(rule.source)
+                    if error is not None:
+                        if rule.required:
+                            raise TransformError(error)
+                        continue
                 if rule.kind == "lookup":
                     lookup_name = rule.lookup
                     lookup = lookups.get(rule.lookup)

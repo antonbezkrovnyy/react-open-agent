@@ -292,7 +292,14 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
             assert result["ok"] is True
             assert result["target_agent"] == "parser"
             captured["result"] = result
-            return {"messages": [AIMessage(content="Requirement создан")]}
+            from normalization.agent.response import NormalizationResponse
+            response = NormalizationResponse(
+                decision="blocked",
+                parser_id="test.count",
+                reason="Extraction requirement created.",
+                limitations=["Parser must provide the missing capture."],
+            )
+            return {"messages": [AIMessage(content=response.model_dump_json())]}
 
     monkeypatch.setattr(normalization_agent, "make_model", lambda: object())
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
@@ -310,6 +317,10 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
     linked = next(item for item in incoming if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert linked["target_agent"] == "parser"
     assert linked["details"]["parser_id"] == "test.count"
+    from normalization.feedback import list_feedback
+    outgoing = next(item for item in list_feedback("open", category="extraction_requirement") if item["details"].get("requirement_id") == artifact["requirement_id"])
+    assert outgoing["target_agent"] == "parser"
+    assert outgoing["details"]["parser_id"] == "test.count"
 
 
 def test_workspace_requirement_is_linked_to_parser_inbox(postgres_registry):

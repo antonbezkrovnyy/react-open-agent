@@ -113,8 +113,56 @@ def bsd_timestamp_with_year_v1(value: object, context: NormalizationContext) -> 
     return parsed.isoformat()
 
 
+def lowercase_v1(value: object, context: NormalizationContext) -> str:
+    if not isinstance(value, str):
+        raise TransformError("lowercase_requires_string")
+    return value.lower()
+
+
+def timestamp_parts_v1(value: object, context: NormalizationContext) -> str:
+    if not isinstance(value, dict):
+        raise TransformError("timestamp_parts_require_object")
+    try:
+        month_value = value["month"]
+        day = int(value["day"])
+        time = value["time"]
+    except (KeyError, TypeError, ValueError) as error:
+        raise TransformError("invalid_timestamp_parts") from error
+    if isinstance(month_value, str) and month_value in MONTHS:
+        month = MONTHS[month_value]
+    else:
+        try:
+            month = int(month_value)
+        except (TypeError, ValueError) as error:
+            raise TransformError("invalid_timestamp_parts") from error
+    match = re.fullmatch(r"([0-9]{2}):([0-9]{2}):([0-9]{2})", time) if isinstance(time, str) else None
+    if match is None:
+        raise TransformError("invalid_timestamp_parts")
+    year = value.get("year")
+    if year in (None, ""):
+        return bsd_timestamp_no_year_v1(f"{month_value} {day} {time}", context)
+    if context.timezone is None:
+        raise TransformError("missing_context:timezone")
+    try:
+        zone = ZoneInfo(context.timezone)
+        parsed = datetime(
+            int(year),
+            month,
+            day,
+            int(match.group(1)),
+            int(match.group(2)),
+            int(match.group(3)),
+            tzinfo=zone,
+        )
+    except (ValueError, ZoneInfoNotFoundError) as error:
+        raise TransformError("invalid_timestamp_parts") from error
+    return parsed.isoformat()
+
+
 TRANSFORM_IMPLEMENTATIONS = {
+    "lowercase_v1": lowercase_v1,
     "to_integer_v1": to_integer_v1,
     "bsd_timestamp_no_year_v1": bsd_timestamp_no_year_v1,
     "bsd_timestamp_with_year_v1": bsd_timestamp_with_year_v1,
+    "timestamp_parts_v1": timestamp_parts_v1,
 }

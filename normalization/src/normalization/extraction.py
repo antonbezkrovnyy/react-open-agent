@@ -10,7 +10,7 @@ from parser_registry.domain.primitives import NAME, PARSER_ID, RegistryModel, ca
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.engine import execute_parser, validate_snapshot
 from parser_registry.domain import RegistrySnapshot
-from parser_registry.services.runtime import utcnow
+from normalization.database import utcnow
 
 
 MAX_REQUIREMENT_RAW_CHARS = 10000

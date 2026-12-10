@@ -5,6 +5,9 @@ description = "Normalization agent on top of Parser Registry output"
 requires-python = ">=3.14"
 dependencies = ["log-research-agent"]
 
+[project.scripts]
+normalization-agent = "normalization.cli:main"
+
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

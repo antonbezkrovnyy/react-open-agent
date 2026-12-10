@@ -15,7 +15,7 @@ def test_queue_contains_missing_and_stale_parsers_with_family_scope():
     assert normalization_queue(parser_snapshot, existing) == []
 
 
-def test_batch_uses_fixed_generic_task_and_aggregates_metrics(monkeypatch):
+def test_batch_uses_fixed_generic_task_and_aggregates_metrics(monkeypatch, postgres_registry):
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     normalization_snapshot = NormalizationSnapshot()
     captured = {}
@@ -43,7 +43,7 @@ def test_batch_uses_fixed_generic_task_and_aggregates_metrics(monkeypatch):
     }
 
 
-def test_batch_merges_scoped_work_without_dropping_previous_profiles(monkeypatch):
+def test_batch_merges_scoped_work_without_dropping_previous_profiles(monkeypatch, postgres_registry):
     from normalization.workbench import normalization_work
     from parser_registry.domain.contracts import parser_output_contract
 
