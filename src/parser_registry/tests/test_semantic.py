@@ -4,10 +4,10 @@ from pathlib import Path
 import subprocess
 import sys
 
-from examples.cisco_registry import build_cisco_snapshot, publish_cisco
+from parser_registry.tests.examples.cisco_registry import build_cisco_snapshot, publish_cisco
 from parser_registry.domain import FieldSpec, ParserResponse, ResearchReport, StructureNode
 from parser_registry.services.semantic import documents, search, search_many
-from tests.characterization_support import characterization_snapshot
+from parser_registry.tests.characterization_support import characterization_snapshot
 
 
 class FakeEmbeddings:

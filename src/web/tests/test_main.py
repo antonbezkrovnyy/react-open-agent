@@ -567,7 +567,7 @@ class RegistryServiceTest(unittest.TestCase):
 
 class NormalizationServiceTest(unittest.TestCase):
     def test_solaris_preview_fields_and_diff_use_real_registry_contract(self):
-        from examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
+        from normalization_registry.tests.examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
         from normalization_registry.workbench import diff_snapshots, normalization_work
         from web.server.normalization_service import NormalizationRegistryService
 

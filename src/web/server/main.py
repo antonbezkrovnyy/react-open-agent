@@ -509,7 +509,7 @@ def create_app(service: RegistryService | None = None, normalization_service: No
         return documentation_file(DOCS_DIR, path)
 
     @app.get("/research/{path:path}")
-    def research(path: str):
+    def research_file(path: str):
         return documentation_file(RESEARCH_DIR, path)
 
     if DIST.exists():

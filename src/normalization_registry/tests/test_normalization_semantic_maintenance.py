@@ -13,7 +13,7 @@ from normalization_registry.semantic_maintenance import (
     semantic_replay_equivalence,
 )
 from parser_registry.domain.contracts import parser_output_contract
-from tests.test_normalization import runtime_snapshot
+from normalization_registry.tests.test_normalization import runtime_snapshot
 
 
 CONTEXT = NormalizationContext(reference_time="2026-12-04T12:00:00+03:00", timezone="Europe/Moscow")
@@ -45,7 +45,7 @@ def drift_snapshots():
 
 
 def temporal_snapshot():
-    from tests.test_layers import dag_snapshot
+    from parser_registry.tests.test_layers import dag_snapshot
     parser_snapshot = dag_snapshot()
     parser = parser_snapshot.parsers[0]
     raw = '{"event":{"payload":"denied"},"meta":{"format":"text"},"year":"2023","month":"Feb","day":"12","time":"13:21:55"}'
@@ -216,7 +216,7 @@ def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_r
 def test_dream_timestamp_context_defaults_publish(postgres_registry):
     from normalization_registry.dream import run_dream
     from normalization_registry.storage import load_active
-    from tests.test_normalization_dream_apply import FakeLocalizationModel
+    from normalization_registry.tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()
     profile = snapshot.normalization_profiles[0]
     profile = profile.model_copy(update={
@@ -235,7 +235,7 @@ def test_dream_timestamp_context_defaults_publish(postgres_registry):
 def test_repeated_dream_with_active_timestamp_is_noop(postgres_registry):
     from normalization_registry.dream import run_dream
     from normalization_registry.storage import load_active
-    from tests.test_normalization_dream_apply import FakeLocalizationModel
+    from normalization_registry.tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()
     model = FakeLocalizationModel()
     first = run_dream(parser_snapshot, snapshot, apply=True, localization_model=model)

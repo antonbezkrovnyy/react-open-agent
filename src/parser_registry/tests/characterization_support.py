@@ -24,7 +24,7 @@ from parser_registry.domain import (
 JSON_RAW = '{"event":{"payload":"denied"},"meta":{"format":"text"}}'
 LITERAL_RAW = "permitted"
 MISSING_ACTION_RAW = '{"event":{},"meta":{"format":"text"}}'
-GOLDEN_ROOT = Path("fixtures/characterization")
+GOLDEN_ROOT = Path(__file__).resolve().parent / "fixtures" / "characterization"
 
 
 def characterization_snapshot():

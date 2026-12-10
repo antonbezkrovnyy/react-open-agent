@@ -6,7 +6,7 @@ from parser_registry.engine import build_snapshot, enrich_record_schemas, execut
 from parser_registry.domain import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, SourceRef, make_layer
 
 
-CORPUS = Path("data/artifact_cisco_firewall.log")
+CORPUS = Path(__file__).resolve().parents[1] / "data" / "artifact_cisco_firewall.log"
 
 
 def atom(name: str, pattern: str, positive: str | list[str], negative: str | list[str]) -> Atom:

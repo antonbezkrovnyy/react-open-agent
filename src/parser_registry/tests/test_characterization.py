@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 
 from parser_registry.engine import apply_near_miss_evidence, compute_near_miss_evidence, ensure_near_miss_evidence
-from tests.characterization_support import characterization_snapshot, runtime_cases, tool_cases
+from parser_registry.tests.characterization_support import characterization_snapshot, runtime_cases, tool_cases
 
 
-GOLDEN_ROOT = Path("fixtures/characterization")
+GOLDEN_ROOT = Path(__file__).resolve().parent / "fixtures" / "characterization"
 
 
 def normalized(payload):

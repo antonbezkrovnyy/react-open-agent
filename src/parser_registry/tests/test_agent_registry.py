@@ -2,7 +2,7 @@ import json
 
 from langchain_core.messages import AIMessage
 
-from examples.cisco_registry import publish_cisco
+from parser_registry.tests.examples.cisco_registry import publish_cisco
 from parser_registry.domain import ParserResponse
 
 

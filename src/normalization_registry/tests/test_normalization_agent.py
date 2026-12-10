@@ -3,7 +3,7 @@ from langchain_core.messages import AIMessage
 from normalization_registry import agent as normalization_agent
 from normalization_registry.agent.response import NormalizationResponse
 from normalization_registry.workbench import normalization_work
-from tests.test_normalization import RAW, runtime_snapshot
+from normalization_registry.tests.test_normalization import RAW, runtime_snapshot
 
 
 def fake_model(monkeypatch):

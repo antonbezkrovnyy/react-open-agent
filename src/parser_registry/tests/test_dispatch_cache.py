@@ -1,7 +1,7 @@
 import importlib
 
 from parser_registry.engine import clear_dispatch_cache, dispatch, validate_snapshot
-from tests.characterization_support import JSON_RAW, characterization_snapshot
+from parser_registry.tests.characterization_support import JSON_RAW, characterization_snapshot
 
 
 def test_dispatch_is_cached_by_content_and_returns_independent_results(monkeypatch):

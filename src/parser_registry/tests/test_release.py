@@ -5,7 +5,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from examples.cisco_registry import publish_cisco
+from parser_registry.tests.examples.cisco_registry import publish_cisco
 
 
 def test_fresh_process_full_cisco_replay(postgres_registry):
@@ -20,7 +20,7 @@ def test_fresh_process_full_cisco_replay(postgres_registry):
     environment["PARSER_AI_API_KEY"] = "offline-test"
     try:
         completed = subprocess.run(
-            [sys.executable, "-m", "parser_registry.entrypoints.corpus", "data/artifact_cisco_firewall.log", "--run-name", run_name],
+            [sys.executable, "-m", "parser_registry.entrypoints.corpus", str(Path(__file__).resolve().parent / "data" / "artifact_cisco_firewall.log"), "--run-name", run_name],
             cwd=Path.cwd(), env=environment, capture_output=True, text=True, timeout=120, check=False,
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr

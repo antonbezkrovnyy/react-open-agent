@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from normalization_registry import semantic
 from normalization_registry.storage import load_active, load_release, publish_draft, save_draft
-from tests.test_normalization import runtime_snapshot
+from normalization_registry.tests.test_normalization import runtime_snapshot
 
 
 class FakeEmbeddings:
@@ -120,7 +120,7 @@ def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
     semantic_provider(monkeypatch)
     parser_snapshot, snapshot = runtime_snapshot()
     from normalization_registry.research import capture_evidence, finish_research, start_research
-    from tests.test_normalization import RAW
+    from normalization_registry.tests.test_normalization import RAW
     evidence = capture_evidence(parser_snapshot, "test.auth", RAW)["evidence"]
     started = start_research(evidence, "Normalize peer endpoint", 0)
     finish_research(started["research_id"], {

@@ -2,7 +2,7 @@ from langchain_core.messages import AIMessage
 
 from normalization_registry.discovery import DreamDiscoveryResponse, discover_semantic_issues, merge_candidates
 from normalization_registry.semantic_maintenance import compact_semantic_structures
-from tests.test_normalization_semantic_maintenance import drift_snapshots, temporal_snapshot
+from normalization_registry.tests.test_normalization_semantic_maintenance import drift_snapshots, temporal_snapshot
 
 
 class FakeDiscoveryModel:
