@@ -25,7 +25,7 @@ services:
     ports:
       - "127.0.0.1:58080:8080"
     volumes:
-      - ./deploy/searxng:/etc/searxng
+      - ./searxng:/etc/searxng
 
 volumes:
   dag-v1-postgres-data:
