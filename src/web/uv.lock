@@ -701,13 +701,13 @@ wheels = [
 [[package]]
 name = "normalization-agent"
 version = "1.0.0"
-source = { editable = "../normalization_registry" }
+source = { editable = "../normalization_agent" }
 dependencies = [
     { name = "parser-agent" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "parser-agent", editable = "../parser_registry" }]
+requires-dist = [{ name = "parser-agent", editable = "../parser_agent" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -791,7 +791,7 @@ wheels = [
 [[package]]
 name = "parser-agent"
 version = "1.0.0"
-source = { editable = "../parser_registry" }
+source = { editable = "../parser_agent" }
 dependencies = [
     { name = "alembic" },
     { name = "httpx2" },
@@ -1508,8 +1508,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = "==0.165.0" },
-    { name = "normalization-agent", editable = "../normalization_registry" },
-    { name = "parser-agent", editable = "../parser_registry" },
+    { name = "normalization-agent", editable = "../normalization_agent" },
+    { name = "parser-agent", editable = "../parser_agent" },
     { name = "pyyaml", specifier = "==6.0.4" },
     { name = "uvicorn", specifier = "==0.54.0" },
 ]

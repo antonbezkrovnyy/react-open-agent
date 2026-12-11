@@ -50,7 +50,7 @@ def test_advisor_creates_and_inserts_literal_without_saving(monkeypatch):
 
 
 def test_advisor_saves_only_after_explicit_request_and_confirmation(monkeypatch):
-    from parser_registry.agent import tools as registry_tools
+    from parser_agent.agent import tools as registry_tools
 
     captured = {}
 

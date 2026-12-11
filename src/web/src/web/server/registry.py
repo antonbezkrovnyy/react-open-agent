@@ -5,8 +5,8 @@ from collections import Counter
 from pathlib import Path
 from threading import Lock
 
-from parser_registry.services import runtime as registry_storage
-from parser_registry.engine import conditions_match, field_type_error
+from parser_agent.services import runtime as registry_storage
+from parser_agent.engine import conditions_match, field_type_error
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -254,7 +254,7 @@ class RegistryService:
                     expanded.add(dependency)
                     pending.append(dependency)
         component_items = self.components()["items"]
-        from parser_registry.domain.contracts import parser_output_contract
+        from parser_agent.domain.contracts import parser_output_contract
         return {
             **self.parser_item(parser),
             "family_description": self.snapshot.family_descriptions.get(parser.family, ""),
@@ -310,29 +310,29 @@ class RegistryService:
             return {"ok": False, "error": "release_not_found", "version": version}
         if previous is None:
             return {"ok": True, "draft_id": f"release:{version}", "counts": {}, "entries": []}
-        from parser_registry.domain import RegistrySnapshot
+        from parser_agent.domain import RegistrySnapshot
         before = RegistrySnapshot.model_validate(previous.payload)
         after = RegistrySnapshot.model_validate(current.payload)
         return self.diff_snapshots(before, after, f"release:{version}")
 
     def execute(self, raw: str) -> dict:
-        from parser_registry.engine import execute_observation
+        from parser_agent.engine import execute_observation
         return execute_observation(self.snapshot, raw)
 
     def preview(self, definitions: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
-        from parser_registry.services import workbench as registry_workbench
+        from parser_agent.services import workbench as registry_workbench
         return registry_workbench.preview(self.snapshot, definitions, raw, parser_id, component_name)
 
     def next_components(self, definitions: dict, raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
-        from parser_registry.services import workbench as registry_workbench
+        from parser_agent.services import workbench as registry_workbench
         return registry_workbench.next_components(self.snapshot, definitions, raw, parser_id, component_name)
 
     def dream_report(self, trigger: str = "manual") -> dict:
-        from parser_registry.services.dream import DreamRequest
+        from parser_agent.services.dream import DreamRequest
         return registry_storage.run_dream(DreamRequest(trigger=trigger, requested_by="webui"))
 
     def dream_replay(self) -> dict:
-        from parser_registry.engine import validate_snapshot
+        from parser_agent.engine import validate_snapshot
         report = validate_snapshot(self.snapshot)
         return {**report, "read_only": True, "changed": False}
 
@@ -340,8 +340,8 @@ class RegistryService:
         if not self._dream_lock.acquire(blocking=False):
             return {"ok": False, "error": "dream_already_running", "read_only": False, "can_apply": True}
         try:
-            from parser_registry.entrypoints.dream import apply_dream
-            from parser_registry.services.dream import DreamRequest
+            from parser_agent.entrypoints.dream import apply_dream
+            from parser_agent.services.dream import DreamRequest
 
             raws = [case.raw for parser in self.snapshot.parsers for case in parser.evidence]
             return apply_dream(
@@ -353,15 +353,15 @@ class RegistryService:
             self.refresh()
 
     def search_components(self, query: str, mode: str = "hybrid") -> dict:
-        from parser_registry.services import workbench as registry_workbench
+        from parser_agent.services import workbench as registry_workbench
         return registry_workbench.search_components(self.snapshot, query, mode)
 
     def probe_components(self, raw: str) -> dict:
-        from parser_registry.services import workbench as registry_workbench
+        from parser_agent.services import workbench as registry_workbench
         return registry_workbench.probe_components(self.snapshot, raw)
 
     def analyze(self, raw: str, codec: str | None = None, path: str = "/message", include_advisor: bool = False) -> dict:
-        from parser_registry.services import workbench as registry_workbench
+        from parser_agent.services import workbench as registry_workbench
         result = registry_workbench.analyze(self.snapshot, raw, codec, path)
         if result.get("input_error"):
             result["advisor_error"] = result["input_error"]
@@ -484,7 +484,7 @@ class RegistryService:
         }
 
     def export_pack_yaml(self, parser_id: str | None = None, family: str | None = None) -> str | None:
-        from parser_registry.services.pack import export_pack
+        from parser_agent.services.pack import export_pack
         from sqlalchemy import select
         with registry_storage.Session(registry_storage.engine()) as session:
             research_records = session.scalars(select(registry_storage.ResearchRecord).order_by(registry_storage.ResearchRecord.id)).all()

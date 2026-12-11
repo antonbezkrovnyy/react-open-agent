@@ -22,8 +22,8 @@ dev = [
 package = false
 
 [tool.uv.sources]
-parser-agent = { path = "../parser_registry", editable = true }
-normalization-agent = { path = "../normalization_registry", editable = true }
+parser-agent = { path = "../parser_agent", editable = true }
+normalization-agent = { path = "../normalization_agent", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests_pytest"]

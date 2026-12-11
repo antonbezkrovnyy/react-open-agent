@@ -6,9 +6,9 @@ from typing import Literal
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 
-from normalization_registry.text import text_content
-from parser_registry.agent.model import make_model
-from parser_registry.agent.tools import execute, inspect, web_search
+from normalization_agent.text import text_content
+from parser_agent.agent.model import make_model
+from parser_agent.agent.tools import execute, inspect, web_search
 
 
 ADVISOR_PROMPT = """Ты консультант оператора Parser Registry. Отвечай по-русски обычным текстом, без JSON и markdown-таблиц.
@@ -35,15 +35,15 @@ def chat(message: str, raw: str, work: dict) -> dict:
     @tool
     def preview_current(raw: str, parser_id: str | None = None, component_name: str | None = None) -> dict:
         """Выполняет текущую несохранённую рабочую копию parser или component."""
-        from parser_registry.services import workbench as registry_workbench
-        from parser_registry.services.runtime import load_active
+        from parser_agent.services import workbench as registry_workbench
+        from parser_agent.services.runtime import load_active
         return registry_workbench.preview(load_active(), work, raw, parser_id, component_name)
 
     @tool
     def upsert_current_component(kind: Literal["literal", "atom", "composite"], component: dict, insert: bool = False) -> dict:
         """Создаёт/обновляет компонент рабочей копии и при insert=true добавляет его в текущий root."""
-        from parser_registry.domain import Atom, Composite
-        from parser_registry.domain import Literal as LiteralComponent
+        from parser_agent.domain import Atom, Composite
+        from parser_agent.domain import Literal as LiteralComponent
 
         before = copy.deepcopy(work)
         try:
@@ -126,7 +126,7 @@ def chat(message: str, raw: str, work: dict) -> dict:
             if confirm is not True:
                 return {"ok": False, "error": "explicit_confirmation_required"}
             nonlocal draft_result
-            from parser_registry.agent import tools as registry_tools
+            from parser_agent.agent import tools as registry_tools
             result = registry_tools.save_draft.invoke({
                 "literals": work.get("literals", []),
                 "atoms": work.get("atoms", []),

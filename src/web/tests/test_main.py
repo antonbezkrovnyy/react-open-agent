@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from web.server.main import create_app
 from web.server.registry import RegistryService
-from parser_registry.domain import Literal, ParserDefinition
+from parser_agent.domain import Literal, ParserDefinition
 
 
 class FakeService:
@@ -491,7 +491,7 @@ class RegistryServiceTest(unittest.TestCase):
         self.assertEqual(load.call_count, 1)
         self.assertEqual(result["items"][0]["parser_ids"], ["test.codec"])
 
-    @patch("parser_registry.entrypoints.dream.apply_dream")
+    @patch("parser_agent.entrypoints.dream.apply_dream")
     def test_dream_apply_uses_parser_evidence_and_refreshes(self, apply):
         service = RegistryService()
         service._snapshot = SimpleNamespace(parsers=[
@@ -567,8 +567,8 @@ class RegistryServiceTest(unittest.TestCase):
 
 class NormalizationServiceTest(unittest.TestCase):
     def test_solaris_preview_fields_and_diff_use_real_registry_contract(self):
-        from normalization_registry.tests.examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
-        from normalization_registry.workbench import diff_snapshots, normalization_work
+        from normalization_agent.tests.examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
+        from normalization_agent.workbench import diff_snapshots, normalization_work
         from web.server.normalization_service import NormalizationRegistryService
 
         snapshot = build_solaris_normalization_snapshot()
@@ -592,7 +592,7 @@ class NormalizationServiceTest(unittest.TestCase):
         outcome = next(item for item in fields if item["name"] == "outcome")
         self.assertEqual(len(outcome["parser_ids"]), 2)
 
-        from normalization_registry.schemas import NormalizationSnapshot
+        from normalization_agent.schemas import NormalizationSnapshot
         diff = diff_snapshots(NormalizationSnapshot(), snapshot, "normalization-test")
         self.assertEqual(diff["counts"], {"added": 13})
         self.assertFalse(any(entry["kind"] == "parser" for entry in diff["entries"]))

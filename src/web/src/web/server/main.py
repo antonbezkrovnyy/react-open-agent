@@ -7,8 +7,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
-from parser_registry.agent import tools as registry_tools
-from parser_registry.domain import ParserDefinition
+from parser_agent.agent import tools as registry_tools
+from parser_agent.domain import ParserDefinition
 from .registry import RegistryService
 from .normalization_service import NormalizationRegistryService
 

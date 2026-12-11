@@ -1,7 +1,7 @@
-from normalization_registry import storage as normalization_storage
-from parser_registry.services import runtime as registry_storage
-from normalization_registry.runtime import validate_normalization
-from parser_registry.engine import validate_snapshot
+from normalization_agent import storage as normalization_storage
+from parser_agent.services import runtime as registry_storage
+from normalization_agent.runtime import validate_normalization
+from parser_agent.engine import validate_snapshot
 
 
 class NormalizationRegistryService:
@@ -37,7 +37,7 @@ class NormalizationRegistryService:
         return {"items": items, "total": len(items), "current_parser_release": current_release}
 
     def create_requirement(self, payload: dict) -> dict:
-        from normalization_registry.extraction import ExtractionRequirement, propose_requirement
+        from normalization_agent.extraction import ExtractionRequirement, propose_requirement
         parser_id = payload.get("parser_id", "")
         parser = next((item for item in self.parser_snapshot.parsers if item.parser_id == parser_id), None)
         if parser is None:
@@ -56,7 +56,7 @@ class NormalizationRegistryService:
         if not result.get("ok"):
             return result
         artifact = result["requirement"]
-        from parser_registry.services.feedback import normalization_to_parser
+        from parser_agent.services.feedback import normalization_to_parser
         linked = normalization_to_parser(
             "extraction_requirement",
             parser_id,
@@ -83,7 +83,7 @@ class NormalizationRegistryService:
         }
 
     def requirement_action(self, requirement_id: str, action: str, note: str = "") -> dict:
-        from normalization_registry import extraction as extraction_requirements
+        from normalization_agent import extraction as extraction_requirements
         handlers = {
             "accept": lambda: extraction_requirements.accept_requirement(requirement_id, note),
             "implement": lambda: extraction_requirements.implement_requirement(requirement_id, self.parser_snapshot, note),
@@ -98,9 +98,9 @@ class NormalizationRegistryService:
         return handler()
 
     def overview(self) -> dict:
-        from normalization_registry.batch import normalization_queue
-        from normalization_registry.feedback import list_feedback
-        from normalization_registry.research import list_evidence, research_count
+        from normalization_agent.batch import normalization_queue
+        from normalization_agent.feedback import list_feedback
+        from normalization_agent.research import list_evidence, research_count
         return {
             "release": self.snapshot.version,
             "parser_release": self.parser_snapshot.version,
@@ -118,7 +118,7 @@ class NormalizationRegistryService:
         }
 
     def parser_detail(self, parser_id: str) -> dict:
-        from normalization_registry.workbench import inspect_parser, normalization_work
+        from normalization_agent.workbench import inspect_parser, normalization_work
         return {
             **inspect_parser(self.parser_snapshot, self.snapshot, parser_id),
             "normalization_release": self.snapshot.version,
@@ -126,11 +126,11 @@ class NormalizationRegistryService:
         }
 
     def preview(self, definitions: dict, raw: str, parser_id: str, context: dict) -> dict:
-        from normalization_registry.workbench import preview
+        from normalization_agent.workbench import preview
         return preview(self.parser_snapshot, self.snapshot, definitions, parser_id, raw, context)
 
     def suggest(self, message: str, raw: str, parser_id: str, work: dict, context: dict) -> dict:
-        from normalization_registry import agent as normalization_agent
+        from normalization_agent import agent as normalization_agent
         try:
             return normalization_agent.suggest(
                 message,
@@ -145,7 +145,7 @@ class NormalizationRegistryService:
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
 
     def fields(self, query: str = "", mode: str = "hybrid") -> dict:
-        from normalization_registry.workbench import field_usage, search_fields
+        from normalization_agent.workbench import field_usage, search_fields
         if query.strip():
             return search_fields(self.snapshot, query, mode)
         usage = field_usage(self.snapshot)
@@ -156,11 +156,11 @@ class NormalizationRegistryService:
         return {"mode": "list", "provider_mode": "lexical", "total": len(items), "items": items}
 
     def components(self, query: str = "", mode: str = "hybrid") -> dict:
-        from normalization_registry.workbench import search_components
+        from normalization_agent.workbench import search_components
         return search_components(self.snapshot, query, mode)
 
     def save(self, work: dict) -> dict:
-        from normalization_registry.workbench import save_work
+        from normalization_agent.workbench import save_work
         return save_work(self.parser_snapshot, self.snapshot, work)
 
     def drafts(self) -> dict:
@@ -184,7 +184,7 @@ class NormalizationRegistryService:
         return normalization_storage.get_draft(draft_id)
 
     def diff(self, draft_id: str) -> dict:
-        from normalization_registry.workbench import diff_snapshots
+        from normalization_agent.workbench import diff_snapshots
         draft = self.draft(draft_id)
         if draft is None:
             return {"ok": False, "error": "normalization_draft_not_found", "draft_id": draft_id}
@@ -208,18 +208,18 @@ class NormalizationRegistryService:
         }
 
     def publish(self, draft_id: str) -> dict:
-        from normalization_registry.workbench import publish_work
+        from normalization_agent.workbench import publish_work
         result = publish_work(self.parser_snapshot, draft_id)
         if result.get("ok"):
             self.refresh()
         return result
 
     def dream_report(self) -> dict:
-        from normalization_registry import dream as normalization_dream
+        from normalization_agent import dream as normalization_dream
         return normalization_dream.consolidation_report(self.parser_snapshot, self.snapshot)
 
     def dream_replay(self) -> dict:
-        from normalization_registry.semantic_maintenance import semantic_replay_equivalence
+        from normalization_agent.semantic_maintenance import semantic_replay_equivalence
         parser_report = validate_snapshot(self.parser_snapshot)
         issues = validate_normalization(self.parser_snapshot, self.snapshot)
         replay = semantic_replay_equivalence(self.parser_snapshot, self.snapshot, self.snapshot)
@@ -243,7 +243,7 @@ class NormalizationRegistryService:
             return {"ok": False, "error": "candidate_has_no_parser_scope", "text": "Сначала выберите parser в Normalization workspace; без scoped parser агент не вызывается."}
         parser_id = parser_ids[0]
         parser = next(item for item in self.parser_snapshot.parsers if item.parser_id == parser_id)
-        from normalization_registry.workbench import normalization_work
+        from normalization_agent.workbench import normalization_work
         message = (
             "Обработай кандидата Normalizer Dream. Проверяй только Normalization Registry; parser не редактируй. "
             "Дай диагноз, минимальное изменение, риски и проверку через preview/Evidence. Не сохраняй и не публикуй. "
@@ -292,25 +292,25 @@ class NormalizationRegistryService:
         } for record in records]}
 
     def entities(self, kind: str, query: str = "", mode: str = "hybrid") -> dict:
-        from normalization_registry.semantic import search_entities
+        from normalization_agent.semantic import search_entities
         return search_entities(self.snapshot, query, kind, mode)
 
     def entity(self, kind: str, entity_id: str) -> dict:
-        from normalization_registry.semantic import inspect_entity
+        from normalization_agent.semantic import inspect_entity
         return inspect_entity(self.snapshot, kind, entity_id)
 
     def evidence_list(self, parser_id: str = "", limit: int = 100) -> dict:
-        from normalization_registry.research import list_evidence
+        from normalization_agent.research import list_evidence
         items = list_evidence(parser_id, limit)
         return {"ok": True, "items": items, "total": len(items)}
 
     def evidence(self, evidence_id: str) -> dict | None:
-        from normalization_registry.research import get_evidence
+        from normalization_agent.research import get_evidence
         return get_evidence(evidence_id)
 
     def normalize_evidence(self, evidence_id: str) -> dict:
-        from normalization_registry.research import get_evidence
-        from normalization_registry.runtime import normalize
+        from normalization_agent.research import get_evidence
+        from normalization_agent.runtime import normalize
         evidence = get_evidence(evidence_id)
         if evidence is None:
             return {"ok": False, "error": "normalization_evidence_not_found", "evidence_id": evidence_id}
@@ -326,16 +326,16 @@ class NormalizationRegistryService:
         return {**result.model_dump(mode="json"), "evidence_id": evidence_id}
 
     def research(self, parser_id: str = "", status: str = "", limit: int = 100) -> dict:
-        from normalization_registry.research import list_research
+        from normalization_agent.research import list_research
         items = list_research(parser_id, status, limit)
         return {"ok": True, "items": items, "total": len(items)}
 
     def research_detail(self, research_id: int) -> dict | None:
-        from normalization_registry.research import get_research
+        from normalization_agent.research import get_research
         return get_research(research_id)
 
     def feedback(self, status: str | None = "open", category: str = "", query: str = "", target_agent: str = "", own_only: bool = False) -> dict:
-        from normalization_registry.feedback import list_feedback
+        from normalization_agent.feedback import list_feedback
         items = list_feedback(status or None, category, query)
         if target_agent:
             items = [item for item in items if item["target_agent"] == target_agent]
@@ -345,11 +345,11 @@ class NormalizationRegistryService:
         return {"ok": True, "items": items, "total": len(items), "categories": categories}
 
     def resolve_feedback(self, feedback_id: int, resolution: str) -> dict:
-        from normalization_registry.feedback import resolve_feedback
+        from normalization_agent.feedback import resolve_feedback
         return resolve_feedback(feedback_id, resolution)
 
     def dream_apply(self) -> dict:
-        from normalization_registry.dream import run_dream
+        from normalization_agent.dream import run_dream
         previous = self.snapshot.version
         result = run_dream(self.parser_snapshot, self.snapshot, apply=True)
         published = result.get("application", {}).get("publication", {}).get("version", previous)
@@ -368,8 +368,8 @@ class NormalizationRegistryService:
         }
 
     def release_diff(self, version: int) -> dict:
-        from normalization_registry.schemas import NormalizationSnapshot
-        from normalization_registry.workbench import diff_snapshots
+        from normalization_agent.schemas import NormalizationSnapshot
+        from normalization_agent.workbench import diff_snapshots
         snapshot = normalization_storage.load_release(version)
         if snapshot is None:
             return {"ok": False, "error": "normalization_release_not_found", "version": version}
