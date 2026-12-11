@@ -25,9 +25,6 @@ dev = [
     "pyright>=1.1.400",
     "pre-commit>=4.0",
     "import-linter>=2.0",
-    "mkdocs>=1.6",
-    "mkdocs-material>=9.6",
-    "mkdocstrings[python]>=0.27",
 ]
 
 [tool.uv]
@@ -53,10 +50,8 @@ target-version = "py314"
 line-length = 120
 extend-exclude = [
     "research",
-    "openwiki",
-    "rust",
     ".tmp_logicore*",
-    "webui/frontend/node_modules",
+    "src/web/frontend/node_modules",
 ]
 
 [tool.ruff.lint]
