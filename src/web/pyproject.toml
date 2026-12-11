@@ -1,13 +1,42 @@
 [project]
-name = "parser-registry-webui"
+name = "web"
 version = "1.0.0"
 description = "Operator UI for the Parser Registry and Normalization Registry"
 requires-python = ">=3.14"
 dependencies = [
+    "parser-agent",
+    "normalization-agent",
     "fastapi==0.165.0",
     "uvicorn==0.54.0",
     "PyYAML==6.0.4",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.15",
+    "pre-commit>=4.0",
+]
+
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+parser-agent = { path = "../parser_registry", editable = true }
+normalization-agent = { path = "../normalization_registry", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests_pytest"]
+pythonpath = ["src"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = [
+    "frontend/node_modules",
+    "tmp",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006"]

@@ -9,7 +9,7 @@ from parser_registry.services import runtime as registry_storage
 from parser_registry.engine import conditions_match, field_type_error
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 def parser_title(parser_id: str, parser=None) -> str:
     if parser is not None and parser.description.strip() and re.search(r"[А-Яа-я]", parser.description):
         sentence = parser.description.strip().split(". ", 1)[0]
@@ -26,10 +26,10 @@ def load_json(path: Path, default):
 class RegistryService:
     def __init__(self, progress_path: str | None = None, summary_path: str | None = None):
         self.progress_path = Path(progress_path or os.getenv(
-            "PARSER_PROGRESS_PATH", str(ROOT / "research/quality-cold-replay-20261203.progress.jsonl"),
+            "PARSER_PROGRESS_PATH", str(ROOT / "tmp/quality-cold-replay-20261203.progress.jsonl"),
         ))
         self.summary_path = Path(summary_path or os.getenv(
-            "PARSER_SUMMARY_PATH", str(ROOT / "research/quality-cold-replay-20261203.replay.summary.json"),
+            "PARSER_SUMMARY_PATH", str(ROOT / "tmp/quality-cold-replay-20261203.replay.summary.json"),
         ))
         self._snapshot = None
         self._observations = None

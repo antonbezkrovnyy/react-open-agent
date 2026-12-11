@@ -78,10 +78,10 @@ class NormalizationSuggestInput(AdvisorInput):
     context: dict = {}
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 DIST = ROOT / "frontend" / "dist"
-DOCS_DIR = ROOT.parent / "docs"
-RESEARCH_DIR = ROOT.parent / "research"
+DOCS_DIR = ROOT / "docs"
+RESEARCH_DIR = ROOT / "tmp"
 
 
 def documentation_file(root: Path, path: str) -> FileResponse:
