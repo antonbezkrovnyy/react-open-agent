@@ -1,4 +1,4 @@
-from parser_registry.tests.examples.cisco_registry import build_cisco_snapshot
+from tests.examples.cisco_registry import build_cisco_snapshot
 from parser_registry.engine import atom_pattern_issues, build_snapshot, execute_component, execute_parser, valid_timestamp, validate_snapshot
 from parser_registry.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, SourceRef, make_layer
 

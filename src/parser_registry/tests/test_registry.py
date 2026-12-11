@@ -1,6 +1,6 @@
 import pytest
 
-from parser_registry.tests.examples.cisco_registry import build_cisco_snapshot, publish_cisco
+from tests.examples.cisco_registry import build_cisco_snapshot, publish_cisco
 from parser_registry.engine import build_snapshot, dispatch, ensure_near_miss_evidence, execute_parser, validate_snapshot
 from parser_registry.domain import Composite
 

@@ -5,7 +5,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from parser_registry.tests.examples.cisco_registry import publish_cisco
+from tests.examples.cisco_registry import publish_cisco
 
 
 def test_fresh_process_full_cisco_replay(postgres_registry):

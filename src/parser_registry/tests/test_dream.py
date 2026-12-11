@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from langchain_core.messages import AIMessage
 
 from parser_registry.services.dream import DreamProposal, DreamRequest, consolidation_report, run_dream
@@ -335,6 +336,7 @@ def test_apply_compaction_publishes_equivalent_release(postgres_registry):
 
 
 def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgres_registry, monkeypatch):
+    pytest.importorskip("normalization_registry")
     from normalization_registry.extraction import ExtractionRequirement, propose_requirement
     from parser_registry.services.feedback import normalization_to_parser
 

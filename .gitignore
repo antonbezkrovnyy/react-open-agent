@@ -22,3 +22,4 @@ site/
 htmlcov/
 .kimi-code/
 research/
+tmp/
