@@ -327,28 +327,28 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Render active Parser Registry tree")
     parser.add_argument("--name", default="bricks-cisco")
     args = parser.parse_args()
-    summary_path = Path("research") / f"{args.name}.replay.summary.json"
+    summary_path = Path("tmp") / f"{args.name}.replay.summary.json"
     summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else None
     with session_scope() as session:
         snapshot = load_active(session)
     data = tree_data(
         snapshot,
         summary,
-        observations=progress_observations(Path("research") / f"{args.name}.progress.jsonl"),
+        observations=progress_observations(Path("tmp") / f"{args.name}.progress.jsonl"),
     )
     template = Path(__file__).with_name("registry_visualize.html").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     report = template.replace("__DATA__", payload).replace("__NAME__", html.escape(args.name))
-    output = Path("research") / f"{args.name}.html"
+    output = Path("tmp") / f"{args.name}.html"
     output.write_text(report, encoding="utf-8")
     svg = tree_svg(data)
     ET.fromstring(svg)
-    svg_path = Path("research/visualizations") / f"{args.name}-tree.svg"
+    svg_path = Path("tmp/visualizations") / f"{args.name}-tree.svg"
     svg_path.parent.mkdir(parents=True, exist_ok=True)
     svg_path.write_text(svg, encoding="utf-8")
     components = components_svg(data)
     ET.fromstring(components)
-    components_path = Path("research/visualizations") / f"{args.name}-components.svg"
+    components_path = Path("tmp/visualizations") / f"{args.name}-components.svg"
     components_path.write_text(components, encoding="utf-8")
     print(output)
     print(svg_path)

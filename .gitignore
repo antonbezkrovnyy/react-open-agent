@@ -21,5 +21,4 @@ site/
 .coverage
 htmlcov/
 .kimi-code/
-research/
 tmp/

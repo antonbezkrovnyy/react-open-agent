@@ -27,7 +27,7 @@ def run_observation(
     guidance: str | None = None,
 ) -> tuple[ParserResponse, int]:
     if trace_path is None:
-        trace_path = Path(os.getenv("PARSER_TRACE_PATH", "research/bricks.traces.jsonl"))
+        trace_path = Path(os.getenv("PARSER_TRACE_PATH", "tmp/bricks.traces.jsonl"))
     trajectory = TrajectoryRecorder(trace_path, trace_context)
     prompt = REGISTRY_RESEARCH_PROMPT.replace("{log}", raw)
     if diagnosis is not None:

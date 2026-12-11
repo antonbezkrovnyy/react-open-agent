@@ -98,8 +98,8 @@ def test_replay_does_not_construct_embedding_client(postgres_registry, tmp_path,
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    summary_path = Path("research/pytest-semantic-replay.replay.summary.json")
-    progress_path = Path("research/pytest-semantic-replay.progress.jsonl")
+    summary_path = Path("tmp/pytest-semantic-replay.replay.summary.json")
+    progress_path = Path("tmp/pytest-semantic-replay.progress.jsonl")
     try:
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
         assert summary["covered_this_run"] == 1

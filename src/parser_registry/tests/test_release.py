@@ -12,9 +12,9 @@ def test_fresh_process_full_cisco_replay(postgres_registry):
     publish_cisco()
     run_name = "pytest-bricks-replay"
     paths = [
-        Path("research") / f"{run_name}.progress.jsonl",
-        Path("research") / f"{run_name}.replay.summary.json",
-        Path("research") / f"{run_name}.initial.summary.json",
+        Path("tmp") / f"{run_name}.progress.jsonl",
+        Path("tmp") / f"{run_name}.replay.summary.json",
+        Path("tmp") / f"{run_name}.initial.summary.json",
     ]
     environment = dict(os.environ)
     environment["PARSER_AI_API_KEY"] = "offline-test"
@@ -42,10 +42,10 @@ def test_fresh_process_full_cisco_replay(postgres_registry):
 def test_tree_is_generated_from_active_release(postgres_registry, monkeypatch):
     publish_cisco()
     name = "pytest-bricks-tree"
-    summary_path = Path("research") / f"{name}.replay.summary.json"
-    html_path = Path("research") / f"{name}.html"
-    svg_path = Path("research/visualizations") / f"{name}-tree.svg"
-    components_path = Path("research/visualizations") / f"{name}-components.svg"
+    summary_path = Path("tmp") / f"{name}.replay.summary.json"
+    html_path = Path("tmp") / f"{name}.html"
+    svg_path = Path("tmp/visualizations") / f"{name}-tree.svg"
+    components_path = Path("tmp/visualizations") / f"{name}-components.svg"
     summary_path.write_text(json.dumps({
         "total_lines": 1763,
         "covered_this_run": 1763,

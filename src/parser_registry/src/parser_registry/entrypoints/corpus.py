@@ -41,7 +41,7 @@ def main() -> None:
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.run_name):
         parser.error("run-name может содержать только буквы, цифры, _ и -")
-    progress_path = Path("research") / f"{args.run_name}.progress.jsonl"
+    progress_path = Path("tmp") / f"{args.run_name}.progress.jsonl"
     if args.reset_progress:
         progress_path.unlink(missing_ok=True)
     source_lines = [line for line in args.file.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -208,7 +208,7 @@ def main() -> None:
             requested_by="corpus",
             note=f"run:{args.run_name}",
         ), lines)
-        dream_path = Path("research") / f"{args.run_name}.dream.json"
+        dream_path = Path("tmp") / f"{args.run_name}.dream.json"
         dream_path.write_text(json.dumps(dream, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         summary["dream"] = {
             "path": str(dream_path),
@@ -216,7 +216,7 @@ def main() -> None:
             "candidates": dream["summary"]["candidates"],
         }
     mode = "initial" if researched else "replay"
-    summary_path = Path("research") / f"{args.run_name}.{mode}.summary.json"
+    summary_path = Path("tmp") / f"{args.run_name}.{mode}.summary.json"
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     append_progress(progress_path, {"status": "completed", "mode": mode, "summary": summary})
     print(f"COMPLETE {json.dumps(summary, ensure_ascii=False)}", flush=True)
