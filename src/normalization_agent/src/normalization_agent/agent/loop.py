@@ -1,0 +1,201 @@
+import json
+
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.errors import GraphRecursionError
+from pydantic import ValidationError
+
+from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
+from normalization_agent.agent.prompts import NORMALIZATION_PROMPT
+from normalization_agent.agent.response import NormalizationResponse
+from normalization_agent.agent.session import NormalizationSession
+from normalization_agent.agent.tools import build_tools
+from normalization_agent.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
+from normalization_agent.runtime import validate_normalization
+from normalization_agent.schemas import NormalizationSnapshot
+from normalization_agent.text import text_content
+from normalization_agent.workbench import preview
+from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
+from parser_agent.domain import RegistrySnapshot
+
+
+MAX_COMPLETION_ATTEMPTS = 3
+
+
+def run_suggest(
+    message: str,
+    raw: str,
+    parser_id: str,
+    work: dict,
+    parser_snapshot: RegistrySnapshot | None = None,
+    normalization_snapshot: NormalizationSnapshot | None = None,
+    context: dict | None = None,
+    allow_save: bool = False,
+    allow_publish: bool = False,
+    agent_factory=None,
+    model_factory=None,
+    recursion_limit: int = 100,
+    system_prompt: str = NORMALIZATION_PROMPT,
+) -> dict:
+    if parser_snapshot is None:
+        from parser_agent.services import runtime as registry_storage
+        parser_snapshot = registry_storage.load_active()
+    if normalization_snapshot is None:
+        from normalization_agent import storage as normalization_storage
+        normalization_snapshot = normalization_storage.load_active()
+    session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot)
+    tools = build_tools(session)
+    metrics = make_model_metrics()
+    schema = json.dumps(NormalizationResponse.model_json_schema(), ensure_ascii=False)
+    agent = agent_factory(
+        model_factory(),
+        tools=tools,
+        system_prompt=system_prompt + "\n\nFinal response schema:\n" + schema,
+        middleware=[handle_normalization_tool_errors, NormalizationMetricsMiddleware(metrics)],
+    )
+    payload = {
+        "task": message,
+        "raw": raw,
+        "parser_id": parser_id,
+        "context": context or {},
+        "save_allowed": allow_save,
+        "publish_allowed": allow_publish,
+        "available_profile": bool(session.work.get("normalization_profiles")),
+    }
+    messages = [HumanMessage(content=json.dumps(payload, ensure_ascii=False))]
+    response_data = None
+    content = ""
+    preview_result = None
+    validation_result = None
+    completion_error = None
+    budget_exceeded = False
+    completion_attempts = 0
+    final_state = None
+
+    for attempt in range(1, MAX_COMPLETION_ATTEMPTS + 1):
+        completion_attempts = attempt
+        if metrics["model_calls"] >= recursion_limit:
+            budget_exceeded = True
+            completion_error = "agent_model_call_limit"
+            break
+        try:
+            final_state = agent.invoke(
+                {"messages": messages},
+                config={"recursion_limit": recursion_limit},
+            )
+        except GraphRecursionError:
+            budget_exceeded = True
+            completion_error = "agent_recursion_limit"
+            session.report(
+                "validation_loop",
+                "Normalizer достиг явного ReAct recursion limit",
+                "normalization_agent",
+                "agent_recursion_limit",
+                "Использовать атомарный upsert_definitions, сократить повторные preview или оставить разработчику минимальный repro.",
+            )
+            break
+        messages = final_state["messages"]
+        content = final_content(messages)
+        try:
+            candidate_response = parse_response(content)
+        except ValidationError as error:
+            completion_error = "invalid_structured_response"
+            messages = [*messages, HumanMessage(content=validation_recovery(error))]
+            continue
+        if candidate_response.parser_id != parser_id:
+            completion_error = "parser_scope_forbidden"
+            messages = [*messages, HumanMessage(content=completion_recovery(
+                completion_error,
+                "NormalizationResponse must reference exactly the scoped parser_id.",
+                expected=parser_id,
+                actual=candidate_response.parser_id,
+            ))]
+            continue
+        if candidate_response.decision == "blocked":
+            response_data = candidate_response
+            break
+        try:
+            actual_hash = session.candidate().content_hash()
+        except Exception as error:
+            completion_error = "invalid_work"
+            messages = [*messages, HumanMessage(content=completion_recovery(
+                completion_error,
+                "Fix the local work, run validate_draft and return the new state_hash.",
+                error=f"{type(error).__name__}: {error}",
+            ))]
+            continue
+        if candidate_response.state_hash != actual_hash:
+            completion_error = "state_hash_mismatch"
+            messages = [*messages, HumanMessage(content=completion_recovery(
+                completion_error,
+                "Run validate_draft for the current work and return its exact state_hash; do not describe future actions.",
+                actual_state_hash=actual_hash,
+                received_state_hash=candidate_response.state_hash,
+            ))]
+            continue
+        validation_result = session.validate()
+        preview_result = session.preview(raw, context)
+        if not validation_result["ok"] or not preview_result["ok"]:
+            completion_error = "normalization_validation_failed"
+            messages = [*messages, HumanMessage(content=completion_recovery(
+                completion_error,
+                "Repair the current work and Evidence, run validate_draft again and return the new state_hash.",
+                issues=validation_result["issues"],
+                preview_errors=preview_result["errors"],
+            ))]
+            continue
+        response_data = candidate_response
+        break
+
+    if metrics["model_calls"] == 0 and final_state is not None:
+        for item in final_state["messages"]:
+            if isinstance(item, AIMessage):
+                record_model_metrics(metrics, item)
+    if preview_result is None:
+        preview_result = preview(parser_snapshot, normalization_snapshot, session.work, parser_id, raw, context)
+    candidate = session.candidate()
+    normalization_issues = validate_normalization(parser_snapshot, candidate)
+    if validation_result is None:
+        validation_result = session.last_full_validation or {
+            "ok": False,
+            "issues": [{"kind": "validation", "error": completion_error or "full_validation_required"}],
+        }
+    accepted = response_data is not None and response_data.decision != "blocked"
+    valid = accepted and not budget_exceeded and preview_result["ok"] and not normalization_issues and validation_result["ok"]
+    if allow_publish and not allow_save:
+        valid = False
+        completion_error = "publish_requires_save"
+    if valid and allow_save:
+        draft_result = session.save(True)
+        if not draft_result.get("ok"):
+            valid = False
+            completion_error = "normalization_draft_not_created"
+        elif allow_publish:
+            publish_result = session.publish(draft_result["draft_id"], True)
+            if not publish_result.get("ok"):
+                valid = False
+                completion_error = "normalization_release_not_published"
+    if response_data is not None and response_data.decision == "blocked":
+        completion_error = "research_blocked"
+    result = {
+        "ok": valid,
+        "text": text_content(response_data.reason if response_data is not None else content),
+        "response": response_data.model_dump(mode="json") if response_data is not None else None,
+        "error": None if valid else completion_error,
+        "budget": {"recursion_limit": recursion_limit, "exceeded": budget_exceeded},
+        "completion_attempts": completion_attempts,
+        "preview": preview_result,
+        "validation": {
+            "ok": validation_result["ok"] and not normalization_issues,
+            "state_hash": validation_result.get("state_hash"),
+            "issues": [*validation_result["issues"], *normalization_issues],
+        },
+        "changes": session.changes,
+        "model_metrics": metrics,
+    }
+    if session.changes:
+        result["work"] = session.work
+    if session.draft_result is not None:
+        result["draft"] = session.draft_result
+    if session.publish_result is not None:
+        result["publish"] = session.publish_result
+    return result

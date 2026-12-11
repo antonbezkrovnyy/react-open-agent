@@ -336,8 +336,8 @@ def test_apply_compaction_publishes_equivalent_release(postgres_registry):
 
 
 def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgres_registry, monkeypatch):
-    pytest.importorskip("normalization_registry")
-    from normalization_registry.extraction import ExtractionRequirement, propose_requirement
+    pytest.importorskip("normalization_agent")
+    from normalization_agent.extraction import ExtractionRequirement, propose_requirement
     from parser_agent.services.feedback import normalization_to_parser
 
     snapshot = publishable_compactable_snapshot()

@@ -1,0 +1,388 @@
+import json
+import os
+import threading
+
+from openai import OpenAI
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from normalization_agent.database import (
+    NormalizationMetadataRecord,
+    NormalizationResearchRecord,
+    NormalizationSemanticEmbeddingRecord,
+    Session as DatabaseSession,
+    engine,
+    ensure_schema,
+)
+from normalization_agent.runtime import expand_profile_rules
+from normalization_agent.schemas import NormalizationSnapshot
+from parser_agent.config import Settings
+from parser_agent.domain.primitives import canonical_hash
+from parser_agent.services.semantic import (
+    encode,
+    encode_many,
+    lexical_score,
+    model_name,
+)
+
+
+MAX_EMBEDDING_DOCUMENT_CHARS = 16000
+MAX_RESEARCH_RESULT_CHARS = 4000
+
+
+ENTITY_COLLECTIONS = {
+    "field": "normalization_fields",
+    "value_set": "value_sets",
+    "lookup": "lookups",
+    "transform": "transforms",
+    "component": "normalization_components",
+    "profile": "normalization_profiles",
+}
+
+
+def _identifier(item, kind: str) -> str:
+    return item.parser_id if kind == "profile" else item.name
+
+
+def _usage(snapshot: NormalizationSnapshot) -> dict[str, dict[str, list[str]]]:
+    usage = {kind: {} for kind in ENTITY_COLLECTIONS}
+    fields = {field.name: field for field in snapshot.normalization_fields}
+    for profile in snapshot.normalization_profiles:
+        rules, _ = expand_profile_rules(snapshot, profile)
+        usage["profile"].setdefault(profile.parser_id, []).append(profile.parser_id)
+        for binding in profile.components:
+            usage["component"].setdefault(binding.component, []).append(profile.parser_id)
+        for rule in rules:
+            usage["field"].setdefault(rule.field, []).append(profile.parser_id)
+            field = fields.get(rule.field)
+            if field is not None and field.value_set:
+                usage["value_set"].setdefault(field.value_set, []).append(profile.parser_id)
+            if rule.lookup:
+                usage["lookup"].setdefault(rule.lookup, []).append(profile.parser_id)
+            if rule.transform:
+                usage["transform"].setdefault(rule.transform, []).append(profile.parser_id)
+    return {
+        kind: {name: sorted(set(parser_ids)) for name, parser_ids in items.items()}
+        for kind, items in usage.items()
+    }
+
+
+def inspect_entity(snapshot: NormalizationSnapshot, kind: str, entity_id: str) -> dict:
+    collection = ENTITY_COLLECTIONS.get(kind)
+    if collection is None:
+        return {"ok": False, "error": "unknown_normalization_entity_kind", "kind": kind}
+    item = next((item for item in getattr(snapshot, collection) if _identifier(item, kind) == entity_id), None)
+    if item is None:
+        return {"ok": False, "error": "normalization_entity_not_found", "kind": kind, "id": entity_id}
+    usage = _usage(snapshot)
+    result = {
+        "ok": True,
+        "kind": kind,
+        "id": entity_id,
+        "entity": item.model_dump(mode="json"),
+        "parser_ids": usage[kind].get(entity_id, []),
+    }
+    if kind == "value_set":
+        result["field_ids"] = [field.name for field in snapshot.normalization_fields if field.value_set == entity_id]
+    if kind == "profile":
+        result["lookup_ids"] = sorted({rule.lookup for rule in expand_profile_rules(snapshot, item)[0] if rule.lookup})
+        result["transform_ids"] = sorted({rule.transform for rule in expand_profile_rules(snapshot, item)[0] if rule.transform})
+        result["component_ids"] = [binding.component for binding in item.components]
+    return result
+
+
+def _english_data(value):
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            if key in {"description_en", "response_ru"}:
+                continue
+            result[key] = _english_data(item)
+        if "description_en" in value and value["description_en"]:
+            result["description"] = value["description_en"]
+        return result
+    if isinstance(value, list):
+        return [_english_data(item) for item in value]
+    return value
+
+
+def documents(snapshot: NormalizationSnapshot, research_records=None) -> list[dict]:
+    result = []
+    for kind, collection in ENTITY_COLLECTIONS.items():
+        for item in getattr(snapshot, collection):
+            entity_id = _identifier(item, kind)
+            inspected = inspect_entity(snapshot, kind, entity_id)
+            text = json.dumps(_english_data(inspected), ensure_ascii=False, sort_keys=True)
+            result.append({"kind": kind, "id": entity_id, "text": text})
+    for record in research_records or []:
+        response = record.response
+        preview = response.get("preview", {})
+        text = json.dumps(_english_data({
+            "research_id": record.id,
+            "parser_id": record.parser_id,
+            "task": record.task,
+            "status": record.status,
+            "text": response.get("text", ""),
+            "error": response.get("error", record.error),
+            "changes": response.get("changes", []),
+            "normalized": preview.get("normalized", {}),
+            "errors": preview.get("errors", []),
+            "validation": response.get("validation", {}),
+            "draft": response.get("draft", {}),
+            "publish": response.get("publish", {}),
+            "model_metrics": record.model_metrics,
+        }), ensure_ascii=False, sort_keys=True)
+        result.append({"kind": "research", "id": str(record.id), "text": text})
+    result = [{**item, "content_hash": canonical_hash(item["text"])} for item in result]
+    return [{**item, "text": item["text"][:MAX_EMBEDDING_DOCUMENT_CHARS]} for item in result]
+
+
+def _semantic_mode() -> str:
+    return os.getenv("NORMALIZATION_SEMANTIC_MODE", os.getenv("PARSER_SEMANTIC_MODE", "auto"))
+
+
+def embedding_client(timeout=30.0, max_retries=2):
+    if _semantic_mode() == "lexical":
+        return None
+    model = Settings.config_value("EMBED_API_MODEL")
+    base_url = Settings.config_value("EMBED_API_BASE_URL") or Settings.config_value("PARSER_AI_BASE_URL")
+    api_key = Settings.config_value("EMBED_API_KEY") or Settings.config_value("PARSER_AI_API_KEY")
+    if not model or not base_url or not api_key:
+        return None
+    return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=max_retries)
+
+
+def preflight() -> dict:
+    client = embedding_client()
+    if client is None:
+        if _semantic_mode() == "lexical":
+            return {"ok": True, "mode": "lexical"}
+        return {"ok": False, "error": "embedding_client_unavailable"}
+    try:
+        vector = encode(client, "Normalization Registry embedding preflight")
+        return {"ok": True, "mode": "semantic", "model": model_name(), "dimension": len(vector)}
+    except Exception as error:
+        return {"ok": False, "mode": "semantic", "model": model_name(), "error": type(error).__name__}
+
+
+def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, client=None) -> dict:
+    client = client or embedding_client()
+    if client is None:
+        return {"ok": True, "mode": "lexical", "indexed": 0}
+    try:
+        research_records = session.scalars(select(NormalizationResearchRecord)).all()
+        items = documents(snapshot, research_records)
+        state_hash = canonical_hash([
+            {"kind": item["kind"], "id": item["id"], "content_hash": item["content_hash"]}
+            for item in items
+        ])
+        state_key = f"semantic_index_state:{model_name()}"
+        state = session.get(NormalizationMetadataRecord, state_key)
+        if state is not None and state.value == state_hash:
+            return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
+        pending = []
+        for document in items:
+            existing = session.get(NormalizationSemanticEmbeddingRecord, (document["kind"], document["id"]))
+            if existing is None or existing.content_hash != document["content_hash"] or existing.model_name != model_name():
+                pending.append(document)
+        for start in range(0, len(pending), 64):
+            batch = pending[start:start + 64]
+            vectors = encode_many(client, [document["text"] for document in batch])
+            if len(vectors) != len(batch):
+                raise ValueError("embedding_provider_batch_size_mismatch")
+            for document, vector in zip(batch, vectors, strict=True):
+                key = (document["kind"], document["id"])
+                record = session.get(NormalizationSemanticEmbeddingRecord, key)
+                if record is None:
+                    record = NormalizationSemanticEmbeddingRecord(
+                        entity_kind=document["kind"],
+                        entity_id=document["id"],
+                        content_hash=document["content_hash"],
+                        model_name=model_name(),
+                        vector=vector,
+                    )
+                    session.add(record)
+                else:
+                    record.content_hash = document["content_hash"]
+                    record.model_name = model_name()
+                    record.vector = vector
+        if state is None:
+            session.add(NormalizationMetadataRecord(key=state_key, value=state_hash))
+        else:
+            state.value = state_hash
+        session.flush()
+        return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
+    except Exception as error:
+        return {"ok": False, "mode": "lexical_fallback", "error": type(error).__name__, "indexed": 0}
+
+
+INDEX_LOCK = threading.RLock()
+
+
+def index_snapshot(session: Session, snapshot: NormalizationSnapshot, client=None) -> dict:
+    with INDEX_LOCK:
+        return _index_snapshot_impl(session, snapshot, client)
+
+
+def _search_index(session: Session, snapshot: NormalizationSnapshot, query: str, provider_mode: str):
+    try:
+        client = embedding_client(timeout=8.0, max_retries=0)
+    except Exception as error:
+        return f"lexical_fallback:{type(error).__name__}", None, {}
+    if client is None:
+        return provider_mode, None, {}
+    try:
+        query_vector = encode(client, query)
+        with INDEX_LOCK:
+            indexed = index_snapshot(session, snapshot, client=client)
+            if not indexed.get("ok"):
+                session.rollback()
+                return f"lexical_fallback:{indexed.get('error', 'semantic_index_failed')}", None, {}
+            session.commit()
+            records = session.scalars(select(NormalizationSemanticEmbeddingRecord).where(
+                NormalizationSemanticEmbeddingRecord.model_name == model_name(),
+            )).all()
+            vectors = {(record.entity_kind, record.entity_id): record.vector for record in records}
+        return "semantic", query_vector, vectors
+    except Exception as error:
+        session.rollback()
+        return f"lexical_fallback:{type(error).__name__}", None, {}
+
+
+def _exact_score(query: str, text: str, name: str, aliases: list[str] | None = None) -> float:
+    lowered = query.lower()
+    if lowered == name.lower() or lowered in (aliases or []):
+        return 1.0
+    if lowered in name.lower() or any(lowered in alias.lower() for alias in aliases or []):
+        return 0.95
+    if lowered in text.lower():
+        return 0.75
+    return lexical_score(query, text, name)
+
+
+def _search_result(inspected: dict, kind: str, score: float, exact: float, semantic_score: float | None) -> dict:
+    entity = inspected["entity"]
+    if kind == "profile":
+        entity = {
+            **{key: value for key, value in entity.items() if key not in {"evidence", "negative_evidence"}},
+            "evidence_count": len(entity.get("evidence", [])),
+            "negative_evidence_count": len(entity.get("negative_evidence", [])),
+        }
+    elif kind == "transform":
+        entity = {
+            **{key: value for key, value in entity.items() if key not in {"positive_examples", "negative_examples"}},
+            "positive_example_count": len(entity.get("positive_examples", [])),
+            "negative_example_count": len(entity.get("negative_examples", [])),
+        }
+    return {
+        **entity,
+        "kind": kind,
+        "id": inspected["id"],
+        "parser_ids": inspected["parser_ids"],
+        "score": round(score, 6),
+        "exact_score": round(exact, 6),
+        "semantic_score": semantic_score,
+    }
+
+
+def search_entities(
+    snapshot: NormalizationSnapshot,
+    query: str,
+    kind: str,
+    mode: str = "hybrid",
+    limit: int = 12,
+) -> dict:
+    if kind not in ENTITY_COLLECTIONS:
+        return {"ok": False, "error": "unknown_normalization_entity_kind", "kind": kind}
+    if mode not in {"exact", "semantic", "hybrid"}:
+        return {"ok": False, "error": "invalid_search_mode"}
+    ensure_schema()
+    query = query.strip()
+    with DatabaseSession(engine()) as session:
+        research_records = session.scalars(select(NormalizationResearchRecord)).all()
+        all_documents = documents(snapshot, research_records)
+        items = [document for document in all_documents if document["kind"] == kind]
+        provider_mode = "lexical"
+        query_vector = None
+        vectors = {}
+        if query and mode in {"semantic", "hybrid"}:
+            provider_mode, query_vector, vectors = _search_index(session, snapshot, query, provider_mode)
+        results = []
+        for document in items:
+            inspected = inspect_entity(snapshot, kind, document["id"])
+            aliases = inspected["entity"].get("aliases", [])
+            exact = _exact_score(query, document["text"], document["id"], aliases) if query else 0.0
+            semantic_score = None
+            if query_vector is not None:
+                vector = vectors.get((kind, document["id"]))
+                if vector is not None:
+                    semantic_score = round(sum(left * right for left, right in zip(query_vector, vector)), 6)
+            if mode == "exact":
+                score = exact
+            elif mode == "semantic":
+                score = semantic_score if semantic_score is not None else lexical_score(query, document["text"], document["id"])
+            else:
+                score = max(exact, semantic_score if semantic_score is not None else float("-inf"))
+            if query and score <= 0:
+                continue
+            results.append(_search_result(inspected, kind, score, exact, semantic_score))
+        results.sort(key=lambda item: (-item["score"], item["id"]))
+        return {
+            "ok": True,
+            "mode": mode if query else "list",
+            "provider_mode": provider_mode,
+            "model": model_name(),
+            "items": results[:limit],
+        }
+
+
+def search_research(snapshot: NormalizationSnapshot, query: str, parser_id: str = "", limit: int = 12) -> dict:
+    ensure_schema()
+    query = query.strip()
+    provider_mode = "lexical"
+    query_vector = None
+    vectors = {}
+    with DatabaseSession(engine()) as session:
+        records = [{
+            "id": record.id,
+            "parser_id": record.parser_id,
+            "task": record.task,
+            "status": record.status,
+            "response": record.response,
+            "draft_id": record.draft_id,
+            "release": record.release,
+            "model_metrics": record.model_metrics,
+        } for record in session.scalars(select(NormalizationResearchRecord).order_by(
+            NormalizationResearchRecord.id.desc(),
+        )).all()]
+        if query:
+            provider_mode, query_vector, vectors = _search_index(session, snapshot, query, provider_mode)
+    if parser_id:
+        records = [record for record in records if record["parser_id"] == parser_id]
+    items = []
+    for record in records:
+        response_text = str(record["response"].get("text", ""))
+        text = f"{record['task']}\n{response_text}"
+        lexical = lexical_score(query, text, str(record["id"])) if query else 0.0
+        vector = vectors.get(("research", str(record["id"])))
+        semantic_score = None
+        if query_vector is not None and vector is not None:
+            semantic_score = round(sum(left * right for left, right in zip(query_vector, vector)), 6)
+        score = max(lexical, semantic_score if semantic_score is not None else float("-inf"))
+        if query and score <= 0:
+            continue
+        items.append({
+            "research_id": record["id"],
+            "parser_id": record["parser_id"],
+            "task": record["task"],
+            "status": record["status"],
+            "text": response_text[:MAX_RESEARCH_RESULT_CHARS],
+            "text_truncated": len(response_text) > MAX_RESEARCH_RESULT_CHARS,
+            "draft_id": record["draft_id"],
+            "release": record["release"],
+            "model_metrics": record["model_metrics"],
+            "score": score,
+            "semantic_score": semantic_score,
+        })
+    items.sort(key=lambda item: (-item["score"], -item["research_id"]))
+    return {"ok": True, "mode": "research", "provider_mode": provider_mode, "items": items[:limit]}
