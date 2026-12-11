@@ -1,7 +1,7 @@
 from normalization_registry import batch as normalization_batch
 from normalization_registry.batch import BATCH_NORMALIZATION_TASK, normalization_queue, run_normalization_batch
 from normalization_registry.schemas import NormalizationSnapshot
-from normalization_registry.tests.test_normalization import RAW, runtime_snapshot
+from tests.test_normalization import RAW, runtime_snapshot
 
 
 def test_queue_contains_missing_and_stale_parsers_with_family_scope():

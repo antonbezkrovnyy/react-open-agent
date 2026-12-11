@@ -1,7 +1,7 @@
 from parser_registry.domain.contracts import parser_output_contract
 from parser_registry.engine import execute_parser
 from parser_registry.domain import FieldSpec
-from normalization_registry.tests.test_normalization import RAW, runtime_snapshot
+from tests.test_normalization import RAW, runtime_snapshot
 
 
 def test_parser_execution_is_total_and_preserves_raw_on_reject():
@@ -40,7 +40,7 @@ def test_output_contract_is_versioned_typed_and_evidence_backed():
 
 
 def test_layered_rejection_returns_original_raw_not_intermediate_residual():
-    from parser_registry.tests.test_layers import dag_snapshot
+    from tests.parser_support import dag_snapshot
 
     snapshot = dag_snapshot()
     raw = '{"event":{"payload":"allowed"},"meta":{"format":"text"}}'

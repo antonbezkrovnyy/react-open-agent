@@ -1,5 +1,5 @@
 from normalization_registry.runtime import normalize
-from normalization_registry.tests.test_normalization import RAW, runtime_snapshot
+from tests.test_normalization import RAW, runtime_snapshot
 
 
 def test_normalization_release_lifecycle_is_separate_from_parser(postgres_registry):

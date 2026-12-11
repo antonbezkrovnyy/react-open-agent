@@ -1,6 +1,6 @@
 from normalization_registry.dream import consolidation_report
 from normalization_registry.schemas import FieldDefinition
-from normalization_registry.tests.test_normalization import runtime_snapshot
+from tests.test_normalization import runtime_snapshot
 
 
 def test_normalization_dream_finds_only_normalization_candidates():
@@ -99,7 +99,7 @@ def test_field_alias_cannot_shadow_another_canonical_name():
 
 
 def test_solaris_dream_proposes_component_for_shared_rules_after_localization():
-    from normalization_registry.tests.examples.solaris_normalization import build_solaris_normalization_snapshot, solaris_release
+    from tests.examples.solaris_normalization import build_solaris_normalization_snapshot, solaris_release
 
     report = consolidation_report(solaris_release(), build_solaris_normalization_snapshot())
     assert not [item for item in report["candidates"] if item["kind"] == "localization"]
@@ -110,7 +110,7 @@ def test_solaris_dream_proposes_component_for_shared_rules_after_localization():
 
 def test_dream_finds_unused_duplicate_and_stale_components():
     from normalization_registry.schemas import ComponentBinding
-    from normalization_registry.tests.test_normalization import reusable_source_component
+    from tests.test_normalization import reusable_source_component
 
     parser_snapshot, snapshot = runtime_snapshot()
     component = reusable_source_component()

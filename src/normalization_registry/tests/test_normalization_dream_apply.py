@@ -14,7 +14,7 @@ from normalization_registry.database import (
 from normalization_registry.dream import run_dream
 from normalization_registry.runtime import normalize
 from normalization_registry.storage import load_active, publish_draft, save_draft
-from normalization_registry.tests.test_normalization import RAW, runtime_snapshot
+from tests.test_normalization import RAW, runtime_snapshot
 
 
 class FakeLocalizationModel:
@@ -166,7 +166,7 @@ def test_dream_localizes_research_response_and_preserves_original(postgres_regis
 
 
 def test_dream_skips_discovery_for_deterministic_semantic_candidate(postgres_registry):
-    from normalization_registry.tests.test_normalization_semantic_maintenance import drift_snapshots
+    from tests.test_normalization_semantic_maintenance import drift_snapshots
     parser_snapshot, snapshot = drift_snapshots()
     model = FakeLocalizationModel()
     applied = run_dream(parser_snapshot, snapshot, apply=True, localization_model=model)

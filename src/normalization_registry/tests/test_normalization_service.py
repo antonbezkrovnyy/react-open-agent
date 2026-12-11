@@ -7,7 +7,7 @@ from normalization_registry.research import get_research
 from normalization_registry.schemas import NormalizationSnapshot
 from normalization_registry.service import NormalizationService
 from normalization_registry.workbench import normalization_work, publish_work, save_work
-from normalization_registry.tests.test_normalization import RAW, runtime_snapshot
+from tests.test_normalization import RAW, runtime_snapshot
 
 
 def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypatch):

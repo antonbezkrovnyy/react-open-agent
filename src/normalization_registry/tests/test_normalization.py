@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from normalization_registry.tests.examples.solaris_normalization import (
+from tests.examples.solaris_normalization import (
     ACCEPTED,
     FAILED,
     build_solaris_normalization_snapshot,
@@ -173,7 +173,7 @@ def test_parser_context_and_supplied_captures_cannot_be_forged():
 
 
 def test_supplied_captures_require_strict_types_not_python_bool_int_equality():
-    from parser_registry.tests.test_layers import dag_snapshot
+    from tests.parser_support import dag_snapshot
 
     parser_snapshot = dag_snapshot()
     parser = parser_snapshot.parsers[0]
@@ -439,7 +439,7 @@ def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_refere
 
 
 def test_nested_capture_mapping_preserves_sibling_unused_values_and_idempotence():
-    from parser_registry.tests.test_layers import dag_snapshot
+    from tests.parser_support import dag_snapshot
 
     parser_snapshot = dag_snapshot()
     parser = parser_snapshot.parsers[0]
@@ -795,7 +795,7 @@ def test_solaris_protocol_is_derived_from_parser_capture_not_raw():
 
 
 def test_multi_source_timestamp_parts_transform_with_and_without_year():
-    from parser_registry.tests.test_layers import dag_snapshot
+    from tests.parser_support import dag_snapshot
 
     parser_snapshot = dag_snapshot()
     parser = parser_snapshot.parsers[0]

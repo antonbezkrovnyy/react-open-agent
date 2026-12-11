@@ -208,7 +208,7 @@ def test_implementation_requires_new_release_and_real_capture(postgres_registry)
 
 
 def test_capture_decomposition_requires_grammar_and_preserves_source(postgres_registry):
-    from normalization_registry.tests.examples.solaris_normalization import ACCEPTED, solaris_release
+    from tests.examples.solaris_normalization import ACCEPTED, solaris_release
 
     implemented = solaris_release()
     parser = next(item for item in implemented.parsers if item.parser_id == ACCEPTED)
