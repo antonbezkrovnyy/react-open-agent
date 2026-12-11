@@ -163,7 +163,7 @@ def _load_extraction_requirement(item: dict):
     if not requirement_id:
         return None
     try:
-        storage = importlib.import_module("normalization_registry.storage")
+        storage = importlib.import_module("normalization_agent.storage")
 
         stored = storage.get_requirement(requirement_id)
         return stored["requirement"] if stored is not None else None

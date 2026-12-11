@@ -17,12 +17,12 @@ function Invoke-Step([string]$project, [scriptblock]$block) {
     }
 }
 
-Invoke-Step 'parser_registry' {
+Invoke-Step 'parser_agent' {
     uv run alembic -c alembic.ini upgrade head
     uv run pytest -q -m db
 }
 
-Invoke-Step 'normalization_registry' {
+Invoke-Step 'normalization_agent' {
     uv run pytest -q -m db
 }
 

@@ -12,14 +12,14 @@ function Invoke-Step([string]$project, [scriptblock]$block) {
     }
 }
 
-Invoke-Step 'parser_registry' {
+Invoke-Step 'parser_agent' {
     uv run ruff check src
     uv run pyright
     uv run lint-imports
     uv run pytest -q -m "not db"
 }
 
-Invoke-Step 'normalization_registry' {
+Invoke-Step 'normalization_agent' {
     uv run ruff check src
     uv run pytest -q -m "not db"
 }
