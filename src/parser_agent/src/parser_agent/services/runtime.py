@@ -1,0 +1,203 @@
+from contextlib import contextmanager
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from parser_agent.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
+from parser_agent.domain.primitives import canonical_hash as canonical_hash
+from parser_agent.engine import compact_snapshot
+from parser_agent.services.publication import publish_draft as publish_release
+from parser_agent.services.publication import with_evidence_history as merge_release_history
+from parser_agent.services.research import save_research as save_research_result
+from parser_agent.storage import drafts, feedback as feedback_repository, localization, releases, research
+from parser_agent.storage.db import SessionFactory, database_url, engine_for, utcnow as utcnow
+from parser_agent.storage.models import (
+    JSON_VALUE as JSON_VALUE,
+    Base as Base,
+    DraftRecord as DraftRecord,
+    FeedbackRecord as FeedbackRecord,
+    MetadataRecord as MetadataRecord,
+    ReleaseRecord as ReleaseRecord,
+    ResearchRecord as ResearchRecord,
+    SemanticEmbeddingRecord,
+)
+from parser_agent.services.semantic import index_snapshot as _index_snapshot
+
+
+def engine():
+    return engine_for(database_url())
+
+
+def ensure_schema() -> None:
+    SessionFactory(target_engine=engine(), session_class=Session).ensure_schema()
+
+
+def _factory() -> SessionFactory:
+    return SessionFactory(
+        target_engine=engine(),
+        session_class=Session,
+        schema_initializer=ensure_schema,
+    )
+
+
+@contextmanager
+def session_scope():
+    with _factory().session_scope() as session:
+        yield session
+
+
+def save_draft(snapshot: RegistrySnapshot, base_release: int | None = None) -> dict:
+    with session_scope() as session:
+        return drafts.save_draft(session, snapshot, base_release)
+
+
+def get_draft(draft_id: str) -> dict | None:
+    with Session(engine()) as session:
+        return drafts.get_draft(session, draft_id)
+
+
+def cleanup_drafts() -> dict:
+    with session_scope() as session:
+        return drafts.delete_published(session)
+
+
+def load_active() -> RegistrySnapshot:
+    ensure_schema()
+    with Session(engine()) as session:
+        return releases.load_active(session)
+
+
+def load_release(version: int) -> RegistrySnapshot | None:
+    with Session(engine()) as session:
+        return releases.load_release(session, version)
+
+
+def with_evidence_history(snapshot: RegistrySnapshot) -> RegistrySnapshot:
+    return merge_release_history(_factory(), snapshot)
+
+
+def publish_draft(draft_id: str) -> dict:
+    return publish_release(_factory(), draft_id, _index_snapshot)
+
+
+def counts() -> dict:
+    snapshot = load_active()
+    return {
+        "release": snapshot.version,
+        "literals": len(snapshot.literals),
+        "atoms": len(snapshot.atoms),
+        "composites": len(snapshot.composites),
+        "parsers": len(snapshot.parsers),
+        "families": len({item.family for item in snapshot.parsers}),
+        "semantic_embeddings": semantic_count(),
+        **feedback_counts(),
+    }
+
+
+def report_feedback(
+    category: str,
+    summary: str,
+    evidence: list[str] | None = None,
+    blocking: bool = False,
+    agent: str = "parser",
+    target_agent: str = "",
+    proposed_contract: str = "",
+    details: dict | None = None,
+) -> dict:
+    with session_scope() as session:
+        return feedback_repository.report_feedback(
+            session, category, summary, evidence, blocking, agent, target_agent, proposed_contract, details,
+        )
+
+
+def list_feedback(
+    status: str | None = "open",
+    agent: str | None = None,
+    target_agent: str = "",
+    category: str = "",
+    query: str = "",
+    inbox: bool = False,
+) -> list[dict]:
+    with Session(engine()) as session:
+        return feedback_repository.list_feedback(session, status, agent, target_agent, category, query, inbox)
+
+
+def resolve_feedback(feedback_id: int, resolution: str) -> dict:
+    with session_scope() as session:
+        return feedback_repository.resolve_feedback(session, feedback_id, resolution)
+
+
+def feedback_counts() -> dict:
+    open_items = list_feedback("open")
+    return {
+        "open_feedback": len(open_items),
+        "blocking_feedback": sum(item["blocking"] for item in open_items),
+    }
+
+
+def save_research(response: ParserResponse, report: ResearchReport | None = None) -> dict:
+    return save_research_result(_factory(), response, report, _index_snapshot)
+
+
+def get_research(research_id: int) -> dict | None:
+    with Session(engine()) as session:
+        return research.get_research(session, research_id)
+
+
+def list_research_records() -> list:
+    with Session(engine()) as session:
+        return research.list_research(session)
+
+
+def localize_research(items: list[dict]) -> dict:
+    with session_scope() as session:
+        for item in items:
+            research.update_localization(session, item["research_id"], item["response_ru"], item["report_ru"])
+    return {"ok": True, "records": len(items)}
+
+
+def english_descriptions() -> dict:
+    with Session(engine()) as session:
+        return localization.english_texts(session)
+
+
+def save_english_descriptions(entries: list[dict]) -> dict:
+    with session_scope() as session:
+        return localization.upsert_english(session, entries)
+
+
+def research_count() -> int:
+    with Session(engine()) as session:
+        return research.research_count(session)
+
+
+def semantic_count() -> int:
+    with Session(engine()) as session:
+        return len(session.scalars(select(SemanticEmbeddingRecord)).all())
+
+
+def run_dream(request=None, raws: list[str] | None = None) -> dict:
+    from parser_agent.services.dream import run_dream as _run_dream
+
+    return _run_dream(
+        load_active(),
+        request,
+        raws,
+        english_texts=english_descriptions(),
+        research_records=list_research_records(),
+    )
+
+
+def apply_compaction() -> dict:
+    snapshot = load_active()
+    compacted, compaction = compact_snapshot(snapshot)
+    if not compaction["changed"]:
+        return {"ok": True, "status": "unchanged", "version": snapshot.version, "compaction": compaction}
+    if not compaction["equivalence"]["ok"]:
+        return {"ok": False, "error": "compaction_equivalence_failed", "compaction": compaction}
+    saved = save_draft(
+        compacted.model_copy(update={"version": 0}),
+        base_release=snapshot.version,
+    )
+    published = publish_draft(saved["draft_id"])
+    return {**published, "compaction": compaction}
