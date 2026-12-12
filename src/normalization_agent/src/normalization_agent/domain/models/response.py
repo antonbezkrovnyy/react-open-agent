@@ -6,11 +6,14 @@ from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel
 
 
 class NormalizationResponse(RegistryModel):
-    decision: Literal["reuse", "extend", "new_profile", "blocked"]
-    parser_id: str = Field(pattern=PARSER_ID.pattern)
-    reason: str = Field(min_length=1)
-    state_hash: str = ""
-    limitations: list[str] = Field(default_factory=list)
+    """Финальный ответ нормализатора: доменный вердикт с доказательством валидации."""
+
+    decision: Literal["reuse", "extend", "new_profile", "blocked"] = Field(
+        description="Доменный вердикт: reuse|extend|new_profile|blocked")
+    parser_id: str = Field(pattern=PARSER_ID.pattern, description="Scoped parser_id задания")
+    reason: str = Field(min_length=1, description="Краткое обоснование вердикта по-английски")
+    state_hash: str = Field(default="", description="state_hash последнего успешного validate_draft; обязателен для принятых решений")
+    limitations: list[str] = Field(default_factory=list, description="Конкретные ограничения; обязательны для blocked")
 
     @model_validator(mode="after")
     def check_completion(self):

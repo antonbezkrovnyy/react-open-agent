@@ -20,8 +20,8 @@ Verdict = Literal["reuse", "extend", "new_profile", "blocked"]
 class CaseResult(RegistryModel):
     """Собранный submit-ом итог наблюдения: вердикт выведен кодом, не моделью."""
 
-    verdict: Verdict
-    parser_id: str = Field(pattern=PARSER_ID.pattern)
+    verdict: Verdict = Field(description="Доменный вердикт, выведенный деривацией по фактам")
+    parser_id: str = Field(pattern=PARSER_ID.pattern, description="Scoped parser_id наблюдения")
     normalization_release: int = Field(ge=0, description="Release, к которому относится итог")
     draft_id: str | None = Field(default=None, description="Черновик, из которого собран итог")
     normalized: dict[str, object] = Field(default_factory=dict, description="Детерминированный прогон профиля")

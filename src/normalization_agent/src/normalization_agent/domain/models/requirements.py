@@ -38,13 +38,15 @@ def raw_literal(value: object) -> str:
 
 
 class ExpectedFieldContract(RegistryModel):
-    type: FieldType
-    nullable: bool = False
-    minimum: float | None = None
-    maximum: float | None = None
-    grammar: str = Field(default="", max_length=2000)
-    source_capture: str | None = None
-    keep_raw: bool = False
+    """Контракт ожидаемого parser-поля: тип, границы, детерминированная grammar декомпозиции."""
+
+    type: FieldType = Field(description="Тип ожидаемого поля")
+    nullable: bool = Field(default=False, description="Допустимо ли отсутствие значения")
+    minimum: float | None = Field(default=None, description="Нижняя граница числового значения или None")
+    maximum: float | None = Field(default=None, description="Верхняя граница числового значения или None")
+    grammar: str = Field(default="", max_length=2000, description="Детерминированная grammar извлечения; обязательна при декомпозиции capture")
+    source_capture: str | None = Field(default=None, description="Capture JSON Pointer источника при декомпозиции существующего capture")
+    keep_raw: bool = Field(default=False, description="Сохранять исходный capture при декомпозиции (обязательно при source_capture)")
 
     @model_validator(mode="after")
     def check_syntax_boundary(self):
@@ -63,20 +65,26 @@ class ExpectedFieldContract(RegistryModel):
 
 
 class GoldenTest(RegistryModel):
-    raw: str = Field(min_length=1)
-    expected: dict[str, object] = Field(min_length=1)
+    """Golden-тест требования: raw-строка и ожидаемое извлечённое поле."""
+
+    raw: str = Field(min_length=1, description="Наблюдаемая строка")
+    expected: dict[str, object] = Field(min_length=1, description="Ожидаемые поля после parser-изменения")
 
 
 class RequirementEvidence(RegistryModel):
-    sample_rows: list[str] = Field(min_length=1)
-    coverage: float = Field(ge=0, le=1)
+    """Доказательство потребности: реальные строки выборки и покрытие семейства."""
+
+    sample_rows: list[str] = Field(min_length=1, description="Дословные наблюдаемые строки-примеры")
+    coverage: float = Field(ge=0, le=1, description="Доля строк семейства с признаком поля (0..1)")
 
 
 class RequirementImpact(RegistryModel):
-    blocked_records: int = Field(ge=1)
-    family_volume: int = Field(ge=1)
-    consumer: str = Field(min_length=1)
-    priority: Literal["low", "normal", "high"] = "normal"
+    """Влияние требования на потребителей: масштаб заблокированных записей и приоритет."""
+
+    blocked_records: int = Field(ge=1, description="Число заблокированных нормализацией записей")
+    family_volume: int = Field(ge=1, description="Объём семейства событий в выборке")
+    consumer: str = Field(min_length=1, description="Кто страдает без поля (конвейер/отчёт)")
+    priority: Literal["low", "normal", "high"] = Field(default="normal", description="Приоритет требования")
 
     @model_validator(mode="after")
     def check_volume(self):
@@ -88,27 +96,31 @@ class RequirementImpact(RegistryModel):
 
 
 class RequirementTransition(RegistryModel):
-    from_status: RequirementStatus
-    to_status: RequirementStatus
-    at: str
-    parser_release: int = Field(ge=0)
-    note: str = ""
+    """Запись state-machine: переход требования из статуса в статус."""
+
+    from_status: RequirementStatus = Field(description="Статус до перехода")
+    to_status: RequirementStatus = Field(description="Статус после перехода")
+    at: str = Field(description="Момент перехода (ISO-время)")
+    parser_release: int = Field(ge=0, description="Parser release на момент перехода")
+    note: str = Field(default="", description="Пояснение перехода")
 
 
 class ExtractionRequirement(RegistryModel):
-    requirement_id: str = ""
-    family_id: str = Field(min_length=1)
-    parser_id: str = Field(pattern=PARSER_ID.pattern)
-    field: str = Field(pattern=NAME.pattern)
-    expected_contract: ExpectedFieldContract
-    evidence: RequirementEvidence
-    golden_tests: list[GoldenTest] = Field(min_length=1)
-    impact: RequirementImpact
-    status: RequirementStatus = "proposed"
-    base_parser_release: int = Field(ge=0)
-    parser_release: int = Field(default=0, ge=0)
-    revision: int = Field(default=0, ge=0)
-    history: list[RequirementTransition] = Field(default_factory=list)
+    """Единица работы extraction-контура: «парсер не извлекает поле, вот доказательства и ожидаемый выход»."""
+
+    requirement_id: str = Field(default="", description="Content-id требования; заполняется через identified()")
+    family_id: str = Field(min_length=1, description="Идентификатор семейства событий источника")
+    parser_id: str = Field(pattern=PARSER_ID.pattern, description="Scoped parser_id, к которому относится требование")
+    field: str = Field(pattern=NAME.pattern, description="Имя ожидаемого parser-поля")
+    expected_contract: ExpectedFieldContract = Field(description="Контракт ожидаемого поля")
+    evidence: RequirementEvidence = Field(description="Доказательства потребности")
+    golden_tests: list[GoldenTest] = Field(min_length=1, description="Golden-тесты будущего parser-изменения")
+    impact: RequirementImpact = Field(description="Влияние на потребителей")
+    status: RequirementStatus = Field(default="proposed", description="Текущий статус state-machine")
+    base_parser_release: int = Field(ge=0, description="Parser release, на котором доказано требование")
+    parser_release: int = Field(default=0, ge=0, description="Parser release, внедривший поле (0 до implementation)")
+    revision: int = Field(default=0, ge=0, description="Ревизия требования в history")
+    history: list[RequirementTransition] = Field(default_factory=list, description="Журнал переходов статуса")
 
     def identified(self) -> "ExtractionRequirement":
         identity = canonical_hash({

@@ -1,3 +1,4 @@
+"""Кирпичи Normalization Registry: кирпичная идентичность (id/identified), mapping-контракт, snapshot."""
 from datetime import datetime
 from typing import Literal
 
@@ -14,16 +15,20 @@ ConflictPolicy = Literal["error", "require_equal", "first_wins", "last_wins"]
 
 
 class SemanticValue(RegistryModel):
-    value: object
-    description: str = Field(min_length=1)
-    description_en: str = ""
+    """Одно каноническое значение ValueSet с bilingual-описанием смысла."""
+
+    value: object = Field(description="Каноническое значение (строка, число, флаг)")
+    description: str = Field(min_length=1, description="Русское описание смысла значения для пользователя")
+    description_en: str = Field(default="", description="Английский исходник описания (до перевода Dream)")
 
 
 class ValueSet(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    description: str = Field(min_length=1)
-    description_en: str = ""
-    values: list[SemanticValue] = Field(min_length=1)
+    """Конечный словарь канонических значений с доказательствами эквивалентности."""
+
+    name: str = Field(pattern=NAME.pattern, description="Имя словаря (snake_case, уникально в реестре)")
+    description: str = Field(min_length=1, description="Русское описание, когда применять словарь")
+    description_en: str = Field(default="", description="Английский исходник описания (до перевода Dream)")
+    values: list[SemanticValue] = Field(min_length=1, description="Канонические значения, уникальные по сериализации")
     id: str = Field(default="", description="Content-hash; заполняется через identified()")
 
     @model_validator(mode="after")
@@ -40,13 +45,15 @@ class ValueSet(RegistryModel):
 
 
 class FieldDefinition(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    description: str = Field(min_length=1)
-    description_en: str = ""
-    type: FieldType
-    examples: list[object] = Field(default_factory=list)
-    aliases: list[str] = Field(default_factory=list)
-    value_set: str | None = None
+    """Нормализованное поле выходного контракта: имя, тип, описание, примеры, опциональный ValueSet."""
+
+    name: str = Field(pattern=NAME.pattern, description="Имя поля в normalized (snake_case, уникально в реестре)")
+    description: str = Field(min_length=1, description="Русское описание смысла поля")
+    description_en: str = Field(default="", description="Английский исходник описания (до перевода Dream)")
+    type: FieldType = Field(description="Тип значения normalized-поля")
+    examples: list[object] = Field(default_factory=list, description="Примеры канонических значений")
+    aliases: list[str] = Field(default_factory=list, description="Синонимы для поиска reuse; имя не может быть своим alias")
+    value_set: str | None = Field(default=None, description="Имя ValueSet с допустимыми значениями или None")
     id: str = Field(default="", description="Content-hash; заполняется через identified()")
 
     @model_validator(mode="after")
@@ -66,11 +73,13 @@ class FieldDefinition(RegistryModel):
 
 
 class LookupDefinition(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    description: str = Field(min_length=1)
-    description_en: str = ""
-    entries: dict[str, object] = Field(min_length=1)
-    on_unknown: UnknownPolicy
+    """Конечный mapping наблюдаемого значения в каноническое с политикой неизвестных значений."""
+
+    name: str = Field(pattern=NAME.pattern, description="Имя lookup (snake_case, уникально в реестре)")
+    description: str = Field(min_length=1, description="Русское описание, что отображает и откуда словарь")
+    description_en: str = Field(default="", description="Английский исходник описания (до перевода Dream)")
+    entries: dict[str, object] = Field(min_length=1, description="Наблюдаемое значение -> каноническое значение")
+    on_unknown: UnknownPolicy = Field(description="Поведение при неизвестном входе: error|unknown|passthrough")
     id: str = Field(default="", description="Content-hash; заполняется через identified()")
 
     def identified(self) -> "LookupDefinition":
@@ -80,40 +89,44 @@ class LookupDefinition(RegistryModel):
 
 
 class NormalizationContext(RegistryModel):
-    reference_time: datetime | None = None
-    timezone: str | None = None
-    timestamp_rollover: Literal["past", "future", "nearest"] = "past"
-    metadata: dict[str, object] = Field(default_factory=dict)
+    """Контекст наблюдения строки: опорное время, timezone, политика переноса года."""
 
-    @model_validator(mode="after")
-    def check_reference_time(self):
-        if self.reference_time is not None and self.reference_time.utcoffset() is None:
-            raise ValueError("reference_time must include a timezone offset")
-        return self
+    reference_time: datetime | None = Field(default=None, description="Опорный момент наблюдения с offset; якорь для timestamp")
+    timezone: str | None = Field(default=None, description="IANA-имя timezone источника (например, Europe/Moscow)")
+    timestamp_rollover: Literal["past", "future", "nearest"] = Field(
+        default="past", description="Как разрешать год без явного указания: past|future|nearest")
+    metadata: dict[str, object] = Field(default_factory=dict, description="Дополнительные доказательства контекста (source, device, facility)")
 
 
 class TransformExample(RegistryModel):
-    input: object
-    expected: object
-    context: NormalizationContext = Field(default_factory=NormalizationContext)
+    """Позитивный golden transform: вход -> ожидаемый выход при контексте."""
+
+    input: object = Field(description="Входное значение transform (или object для multi-source)")
+    expected: object = Field(description="Ожидаемый канонический выход")
+    context: NormalizationContext = Field(default_factory=NormalizationContext, description="Контекст наблюдения для примера")
 
 
 class TransformNegativeExample(RegistryModel):
-    input: object
-    error: str = Field(min_length=1)
-    context: NormalizationContext = Field(default_factory=NormalizationContext)
+    """Негативный golden transform: вход обязан падать с указанным кодом."""
+
+    input: object = Field(description="Входное значение, которое transform обязан отвергнуть")
+    error: str = Field(min_length=1, description="Ожидаемый код ошибки отказа")
+    context: NormalizationContext = Field(default_factory=NormalizationContext, description="Контекст наблюдения для примера")
 
 
 class TransformDefinition(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    description: str = Field(min_length=1)
-    description_en: str = ""
-    input_type: FieldType
-    output_type: FieldType
-    output_fields: dict[str, FieldType] = Field(default_factory=dict)
-    implementation: str = Field(min_length=1)
-    positive_examples: list[TransformExample] = Field(min_length=1)
-    negative_examples: list[TransformNegativeExample] = Field(min_length=1)
+    """Зарегистрированная детерминированная операция над captures с golden-примерами; implementation уже существует в реестре."""
+
+    name: str = Field(pattern=NAME.pattern, description="Имя transform (snake_case, уникально в реестре)")
+    description: str = Field(min_length=1, description="Русское описание преобразования")
+    description_en: str = Field(default="", description="Английский исходник описания (до перевода Dream)")
+    input_type: FieldType = Field(description="Тип входного значения")
+    output_type: FieldType = Field(description="Тип выходного значения; json обязателен при output_fields")
+    output_fields: dict[str, FieldType] = Field(
+        default_factory=dict, description="Схема полей выхода для output_type=json")
+    implementation: str = Field(min_length=1, description="Имя зарегистрированной реализации (код не выдумывается моделью)")
+    positive_examples: list[TransformExample] = Field(min_length=1, description="Golden-примеры успеха")
+    negative_examples: list[TransformNegativeExample] = Field(min_length=1, description="Golden-примеры отказа")
 
     id: str = Field(default="", description="Content-hash; заполняется через identified()")
 
@@ -136,10 +149,12 @@ class TransformDefinition(RegistryModel):
 
 
 class NormalizationCondition(RegistryModel):
-    source: str = Field(min_length=1)
-    equals: object = None
-    one_of: list[object] | None = None
-    present: bool | None = None
+    """Условие применимости MappingRule над capture JSON Pointer."""
+
+    source: str = Field(min_length=1, description="Capture JSON Pointer ($.path или $), на котором проверяется условие")
+    equals: object = Field(default=None, description="Требуемое точное значение или None")
+    one_of: list[object] | None = Field(default=None, description="Допустимые значения или None")
+    present: bool | None = Field(default=None, description="Требование присутствия/отсутствия значения или None")
 
     @model_validator(mode="after")
     def check_condition(self):
@@ -151,17 +166,20 @@ class NormalizationCondition(RegistryModel):
 
 
 class MappingRule(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    field: str = Field(pattern=NAME.pattern)
-    kind: SourceKind
-    source: object
-    sources: dict[str, str] | None = None
-    lookup: str | None = None
-    transform: str | None = None
-    output: str | None = None
-    conditions: list[NormalizationCondition] = Field(default_factory=list)
-    priority: int = 0
-    required: bool = True
+    """Правило mapping capture -> normalized-поле: constant/capture/lookup/computed/parser без доступа к RAW."""
+
+    name: str = Field(pattern=NAME.pattern, description="Имя правила, уникально внутри профиля")
+    field: str = Field(pattern=NAME.pattern, description="Целевое FieldDefinition.name")
+    kind: SourceKind = Field(description="Вид источника: capture|constant|lookup|computed|parser")
+    source: object = Field(description="Capture JSON Pointer, константа или parser metadata; null при sources для multi-source computed")
+    sources: dict[str, str] | None = Field(
+        default=None, description="logical_name -> capture JSON Pointer для multi-source computed (только при kind=computed)")
+    lookup: str | None = Field(default=None, description="Имя LookupDefinition (только при kind=lookup)")
+    transform: str | None = Field(default=None, description="Имя TransformDefinition (только при kind=computed)")
+    output: str | None = Field(default=None, description="Поле json-выхода transform для kind=computed")
+    conditions: list[NormalizationCondition] = Field(default_factory=list, description="Условия применимости (И-семантика)")
+    priority: int = Field(default=0, description="Порядок разрешения конфликтов: больше = раньше")
+    required: bool = Field(default=True, description="Обязательно ли поле при правиле; пропуск даёт ошибку, а не отсутствие значения")
 
     @model_validator(mode="after")
     def check_rule(self):
@@ -202,19 +220,23 @@ class MappingRule(RegistryModel):
 
 
 class NormalizationInput(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    description: str = Field(min_length=1)
-    description_en: str = ""
-    type: FieldType
+    """Абстрактный вход NormalizationComponent: logical_name + тип, не capture профиля."""
+
+    name: str = Field(pattern=NAME.pattern, description="Logical name входа компонента")
+    description: str = Field(min_length=1, description="Русское описание входа")
+    description_en: str = Field(default="", description="Английский исходник описания (до перевода Dream)")
+    type: FieldType = Field(description="Ожидаемый тип входа")
 
 
 class NormalizationComponent(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    description: str = Field(min_length=1)
-    description_en: str = ""
-    inputs: list[NormalizationInput] = Field(default_factory=list)
-    rules: list[MappingRule] = Field(min_length=1)
-    component_hash: str = ""
+    """Переиспользуемая группа MappingRule с абстрактными inputs; идентичность — content-hash состава."""
+
+    name: str = Field(pattern=NAME.pattern, description="Имя компонента (snake_case, уникально в реестре)")
+    description: str = Field(min_length=1, description="Русское описание составной группы правил")
+    description_en: str = Field(default="", description="Английский исходник описания (до перевода Dream)")
+    inputs: list[NormalizationInput] = Field(default_factory=list, description="Абстрактные входы; source'ы правил ссылаются только на них")
+    rules: list[MappingRule] = Field(min_length=1, description="Составные правила с именами unique внутри компонента")
+    component_hash: str = Field(default="", description="content_hash() состава; заполняется через identified()")
 
     @model_validator(mode="after")
     def check_component(self):
@@ -249,10 +271,12 @@ class NormalizationComponent(RegistryModel):
 
 
 class ComponentBinding(RegistryModel):
-    name: str = Field(pattern=NAME.pattern)
-    component: str = Field(pattern=NAME.pattern)
-    component_hash: str = ""
-    inputs: dict[str, str] = Field(default_factory=dict)
+    """Привязка компонента к профилю: logical_name входа -> capture JSON Pointer профиля."""
+
+    name: str = Field(pattern=NAME.pattern, description="Имя экземпляра связки внутри профиля")
+    component: str = Field(pattern=NAME.pattern, description="Имя NormalizationComponent")
+    component_hash: str = Field(default="", description="Ожидаемый component_hash компонента; пустой — любой")
+    inputs: dict[str, str] = Field(default_factory=dict, description="logical_name входа -> capture JSON Pointer профиля")
 
     @model_validator(mode="after")
     def check_bindings(self):
@@ -263,29 +287,35 @@ class ComponentBinding(RegistryModel):
 
 
 class BoundMappingRule(MappingRule):
-    component: str
-    component_instance: str
+    """Правило, развёрнутое из компонента: несёт происхождение (component/instance) для lineage."""
+
+    component: str = Field(description="Имя компонента-источника правила")
+    component_instance: str = Field(description="Имя ComponentBinding-экземпляра в профиле")
 
 
 class NormalizationEvidence(RegistryModel):
-    raw: str = Field(min_length=1)
-    context: NormalizationContext = Field(default_factory=NormalizationContext)
-    expected: dict[str, object] = Field(default_factory=dict)
-    lineage_required: bool = True
-    exact: bool = True
+    """Позитивное доказательство профиля: raw строка с ожидаемым normalized-результатом."""
+
+    raw: str = Field(min_length=1, description="Наблюдаемая строка (вход парсера)")
+    context: NormalizationContext = Field(default_factory=NormalizationContext, description="Контекст наблюдения строки")
+    expected: dict[str, object] = Field(default_factory=dict, description="Ожидаемые normalized-поля после применения профиля")
+    lineage_required: bool = Field(default=True, description="Требовать ли lineage для каждого ожидаемого поля")
+    exact: bool = Field(default=True, description="Сравнивать весь normalized или только перечисленные expected")
 
 
 class NormalizationDefinition(RegistryModel):
-    parser_id: str = Field(pattern=PARSER_ID.pattern)
-    parser_release: int = Field(ge=0)
-    parser_schema_version: str = ""
-    rules: list[MappingRule] = Field(default_factory=list)
-    components: list[ComponentBinding] = Field(default_factory=list)
-    required_fields: list[str] = Field(default_factory=list)
-    allowed_fields: list[str] = Field(default_factory=list)
-    conflict_policy: ConflictPolicy = "error"
-    evidence: list[NormalizationEvidence] = Field(min_length=1)
-    negative_evidence: list[str] = Field(default_factory=list)
+    """Профиль нормализации ровно одного parser_id: правила, связки компонентов, контракт полей, Evidence."""
+
+    parser_id: str = Field(pattern=PARSER_ID.pattern, description="Scoped parser_id; профиль применим только к нему")
+    parser_release: int = Field(ge=0, description="Версия parser release, под которой собран профиль")
+    parser_schema_version: str = Field(default="", description="Схема captures парсера на момент сборки профиля")
+    rules: list[MappingRule] = Field(default_factory=list, description="Прямые MappingRule профиля")
+    components: list[ComponentBinding] = Field(default_factory=list, description="Связки переиспользуемых компонентов")
+    required_fields: list[str] = Field(default_factory=list, description="Поля, обязательные в каждом normalized")
+    allowed_fields: list[str] = Field(default_factory=list, description="Закрытый контракт выхода: пустой — разрешены все известные поля")
+    conflict_policy: ConflictPolicy = Field(default="error", description="Разрешение конфликтов источников: error|require_equal|first_wins|last_wins")
+    evidence: list[NormalizationEvidence] = Field(min_length=1, description="Позитивные доказательства (>=1)")
+    negative_evidence: list[str] = Field(default_factory=list, description="Raw-строки, обязанные отвергаться профилем")
 
     @model_validator(mode="after")
     def check_profile(self):
@@ -305,13 +335,15 @@ class NormalizationDefinition(RegistryModel):
 
 
 class NormalizationSnapshot(RegistryModel):
-    version: int = Field(default=0, ge=0)
-    normalization_fields: list[FieldDefinition] = Field(default_factory=list)
-    value_sets: list[ValueSet] = Field(default_factory=list)
-    lookups: list[LookupDefinition] = Field(default_factory=list)
-    transforms: list[TransformDefinition] = Field(default_factory=list)
-    normalization_components: list[NormalizationComponent] = Field(default_factory=list)
-    normalization_profiles: list[NormalizationDefinition] = Field(default_factory=list)
+    """Снимок Normalization Registry: все кирпичи реестра нормализации одной версии."""
+
+    version: int = Field(default=0, ge=0, description="Monotonic-версия release (0 — рабочая копия)")
+    normalization_fields: list[FieldDefinition] = Field(default_factory=list, description="Кирпичи полей normalized")
+    value_sets: list[ValueSet] = Field(default_factory=list, description="Кирпичи словарей значений")
+    lookups: list[LookupDefinition] = Field(default_factory=list, description="Кирпичи lookup-ов")
+    transforms: list[TransformDefinition] = Field(default_factory=list, description="Кирпичи transform-ов")
+    normalization_components: list[NormalizationComponent] = Field(default_factory=list, description="Переиспользуемые группы правил")
+    normalization_profiles: list[NormalizationDefinition] = Field(default_factory=list, description="Профили, по одному на parser_id")
 
     def identified(self) -> "NormalizationSnapshot":
         """Пересчитает content-id каждого кирпича (компонент — через component_hash)."""
@@ -338,31 +370,35 @@ class NormalizationSnapshot(RegistryModel):
 
 
 class Provenance(RegistryModel):
-    field: str
-    value: object
-    source_kind: SourceKind
-    source_values: dict[str, object] = Field(default_factory=dict)
-    rule: str
-    transform: str | None = None
-    lookup: str | None = None
-    evidence: list[str] = Field(default_factory=list)
-    context: dict[str, object] = Field(default_factory=dict)
-    parser_id: str
-    input_type: str
-    output_type: str
-    coercion: str = "coerce_type"
-    component: str | None = None
-    component_instance: str | None = None
+    """Запись lineage: чем доказано каждое normalized-значение (правило, источник, transform/lookup, Evidence)."""
+
+    field: str = Field(description="Normalized-поле")
+    value: object = Field(description="Вычисленное значение")
+    source_kind: SourceKind = Field(description="Вид источника значения")
+    source_values: dict[str, object] = Field(default_factory=dict, description="Значения источников (logical_name -> значение)")
+    rule: str = Field(description="Имя применимого правила")
+    transform: str | None = Field(default=None, description="Использованный transform или None")
+    lookup: str | None = Field(default=None, description="Использованный lookup или None")
+    evidence: list[str] = Field(default_factory=list, description="Доказательства (capture-значения, ссылки на Evidence)")
+    context: dict[str, object] = Field(default_factory=dict, description="Части контекста, участвовавшие в вычислении")
+    parser_id: str = Field(description="Scoped parser_id источника")
+    input_type: str = Field(description="Тип входа правила")
+    output_type: str = Field(description="Тип выхода (типа поля)")
+    coercion: str = Field(default="coerce_type", description="Метка приведения типа")
+    component: str | None = Field(default=None, description="Компонент-источник правила или None")
+    component_instance: str | None = Field(default=None, description="Экземпляр связки в профиле или None")
 
 
 class NormalizationResult(RegistryModel):
-    ok: bool
-    parser_id: str
-    raw: str
-    context: NormalizationContext
-    captures: dict[str, object]
-    normalized: dict[str, object]
-    lineage: list[Provenance]
-    unused_captures: dict[str, object]
-    errors: list[str] = Field(default_factory=list)
-    parser_trace: list[dict] = Field(default_factory=list)
+    """Результат детерминированной нормализации строки: normalized + lineage + неиспользованные captures."""
+
+    ok: bool = Field(description="Истина, когда errors пуст и контракт профиля выполнен")
+    parser_id: str = Field(description="Scoped parser_id, применённый к строке")
+    raw: str = Field(description="Наблюдаемая строка дословно")
+    context: NormalizationContext = Field(description="Контекст наблюдения")
+    captures: dict[str, object] = Field(description="Captures парсера (единственный вход нормализатора)")
+    normalized: dict[str, object] = Field(description="Нормализованные поля по контракту профиля")
+    lineage: list[Provenance] = Field(description="Запись происхождения каждого normalized-значения")
+    unused_captures: dict[str, object] = Field(description="Captures, не использованные ни одним правилом (не ошибка, а факт)")
+    errors: list[str] = Field(default_factory=list, description="Коды отказов движка/гейтов")
+    parser_trace: list[dict] = Field(default_factory=list, description="Trace парсера как доказательство captures")
