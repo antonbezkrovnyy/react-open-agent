@@ -109,7 +109,9 @@ ignore_imports = [
     "normalization_agent.services.parser_registry -> parser_agent.services.runtime",
     # TODO(shared-kernel): LLM-механизмы и websearch парсера.
     "normalization_agent.agent -> parser_agent.agent.model",
+    "normalization_agent.agent -> parser_agent.agent.trajectory",
     "normalization_agent.agent.loop -> parser_agent.agent.metrics",
+    "normalization_agent.agent.loop -> parser_agent.agent.trajectory",
     "normalization_agent.agent.loop -> parser_agent.services.runtime",
     "normalization_agent.agent.middleware -> parser_agent.agent.metrics",
     "normalization_agent.agent.session -> parser_agent.services.feedback",

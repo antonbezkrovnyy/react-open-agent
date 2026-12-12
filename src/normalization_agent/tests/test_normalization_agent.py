@@ -527,6 +527,61 @@ def test_agent_limits_raise_domain_codes():
         check_agent_limits({"model_calls": 1}, 0, time.monotonic() - limits["deadline_seconds"] - 1, limits)
 
 
+def test_checkpoint_fires_every_interval_only_once():
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    from normalization_agent.agent.checkpoint import checkpoint_for_messages
+
+    messages = []
+    for index in range(10):
+        messages.append(AIMessage(content="", tool_calls=[
+            {"id": f"c{index}", "name": "search_fields", "args": {"query": f"q{index}"}, "type": "tool_call"},
+        ]))
+        messages.append(ToolMessage(content='{"ok": true}', tool_call_id=f"c{index}", name="search_fields"))
+    checkpoint = checkpoint_for_messages(messages)
+    assert checkpoint is not None
+    assert checkpoint["tool_calls"] == 10
+    assert "Attempt ledger" in checkpoint["prompt"] and "MEMORY" in checkpoint["prompt"]
+    # как middleware: вставленный промпт с маркером виден advance'у — повтор не дублируется
+    messages.append(HumanMessage(content=checkpoint["prompt"]))
+    assert checkpoint_for_messages(messages) is None
+
+
+def test_trajectory_records_prompt_hash_messages_and_summary(monkeypatch, tmp_path, postgres_registry):
+    import json
+
+    from normalization_agent.agent.prompts import PROMPT_VERSION, prompt_hash, system_prompt
+
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {}
+    trace_path = tmp_path / "run.trace.jsonl"
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {item.name: item for item in captured["tools"]}
+            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "Готово")]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Собери трассу", RAW, "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot,
+        trajectory_path=trace_path,
+    )
+    assert result["ok"] is True, result
+    rows = [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines()]
+    assert rows[0]["event"] == "trace_start"
+    assert rows[0]["prompt_version"] == PROMPT_VERSION
+    assert rows[0]["system_prompt_hash"] == prompt_hash(system_prompt())
+    assert any(row["event"] == "message" for row in rows)
+    assert any(row["event"] == "trace_end" and row["ok"] is True for row in rows)
+    assert rows[-1]["event"] == "trace_summary"
+
+
 def test_kill_guard_stops_repeated_mutating_failure(monkeypatch, postgres_registry):
     import json
 

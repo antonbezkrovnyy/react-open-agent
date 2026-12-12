@@ -6,6 +6,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
+from normalization_agent.agent.checkpoint import trajectory_checkpoint
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
 from normalization_agent.agent.limits import agent_limits, check_agent_limits
 from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
@@ -18,6 +19,7 @@ from normalization_agent.agent.text import text_content
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
+from parser_agent.agent.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 
 
@@ -133,6 +135,7 @@ def run_suggest(
     recursion_limit: int = 100,
     system_prompt: str | None = None,
     case_id: str | None = None,
+    trajectory: TrajectoryRecorder | None = None,
 ) -> dict:
     if parser_snapshot is None:
         from parser_agent.services import runtime as registry_storage
@@ -149,7 +152,7 @@ def run_suggest(
         model_factory(),
         tools=tools,
         system_prompt=system_prompt if system_prompt is not None else build_system_prompt(),
-        middleware=[handle_normalization_tool_errors, NormalizationMetricsMiddleware(metrics)],
+        middleware=[handle_normalization_tool_errors, NormalizationMetricsMiddleware(metrics), trajectory_checkpoint],
     )
     # единая точка сборки промпта: case-протокол и untrusted RAW идут модели явно,
     # а не допиской в system_prompt после создания агента
@@ -163,6 +166,8 @@ def run_suggest(
         available_profile=bool(session.work.get("normalization_profiles")),
         case_id=case_id,
     ))]
+    if trajectory is not None:
+        trajectory.record("step_start", parser_id=parser_id, case_id=case_id)
     response_data = None
     content = ""
     preview_result = None
@@ -207,6 +212,9 @@ def run_suggest(
             )
             break
         messages = final_state["messages"]
+        if trajectory is not None:
+            for item in messages[scanned:]:
+                trajectory.record_message("agent", item)
         try:
             _scan_tool_messages(messages[scanned:], run_state, mutating_tools)
         except RuntimeError as error:
@@ -427,4 +435,6 @@ def run_suggest(
         result["draft"] = session.draft_result
     if session.publish_result is not None:
         result["publish"] = session.publish_result
+    if trajectory is not None:
+        trajectory.record("trace_end", ok=valid, error=result["error"], completion_attempts=completion_attempts)
     return result

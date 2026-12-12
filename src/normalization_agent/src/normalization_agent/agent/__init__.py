@@ -1,10 +1,13 @@
+from pathlib import Path
+
 from langchain.agents import create_agent
 
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
-from normalization_agent.agent.prompts import PROMPT_VERSION, system_prompt
+from normalization_agent.agent.prompts import PROMPT_VERSION, prompt_hash, system_prompt
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.agent.model import make_model
+from parser_agent.agent.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 
 
@@ -22,24 +25,43 @@ def suggest(
     allow_save: bool = False,
     allow_publish: bool = False,
     case_id: str | None = None,
+    trajectory_path: str | Path | None = None,
 ) -> dict:
     from normalization_agent.agent.loop import run_suggest
-    return run_suggest(
-        message,
-        raw,
-        parser_id,
-        work,
-        parser_snapshot=parser_snapshot,
-        normalization_snapshot=normalization_snapshot,
-        context=context,
-        allow_save=allow_save,
-        allow_publish=allow_publish,
-        case_id=case_id,
-        agent_factory=create_agent,
-        model_factory=make_model,
-        recursion_limit=NORMALIZATION_AGENT_RECURSION_LIMIT,
-        system_prompt=system_prompt(),
-    )
+    assembled_prompt = system_prompt()
+    # трасса — источник решений (урок фазы 4 парсера): prompt-хэш в трассу, чтобы прогон воспроизводился
+    trajectory = None
+    if trajectory_path is not None:
+        trajectory = TrajectoryRecorder(Path(trajectory_path), context={
+            "agent": "normalization",
+            "task": message,
+            "parser_id": parser_id,
+            "case_id": case_id,
+            "prompt_version": PROMPT_VERSION,
+            "system_prompt_hash": prompt_hash(assembled_prompt),
+        })
+    try:
+        return run_suggest(
+            message,
+            raw,
+            parser_id,
+            work,
+            parser_snapshot=parser_snapshot,
+            normalization_snapshot=normalization_snapshot,
+            context=context,
+            allow_save=allow_save,
+            allow_publish=allow_publish,
+            case_id=case_id,
+            agent_factory=create_agent,
+            model_factory=make_model,
+            recursion_limit=NORMALIZATION_AGENT_RECURSION_LIMIT,
+            system_prompt=assembled_prompt,
+            trajectory=trajectory,
+        )
+    finally:
+        if trajectory is not None:
+            trajectory.record("trace_summary", **trajectory.summary())
+            trajectory.close()
 
 
 __all__ = [
