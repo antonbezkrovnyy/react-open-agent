@@ -1,0 +1,68 @@
+# agent/ — внешний контур: решение LLM
+
+Здесь живёт всё, что касается модели: сборка промптов, ReAct-цикл с гейтами,
+инструменты, Dream-оркестрация. Модель **не** публикует и **не** выносит
+вердикт: сохранение/публикация — контроллер (services), вердикт — деривация
+кода (`services.cases.build_result`).
+
+## Промпты (`prompts/`)
+
+Единая точка сборки — модель видит не .md-файлы, а собранные тексты:
+
+- `system_prompt()` — инструкция `registry_system.md` + JSON-схема
+  `NormalizationResponse`;
+- `observation_prompt(...)` — шаблон `registry_research.md`: задание, facts
+  (parser_id, profile, полномочия контроллера, case-протокол) и untrusted
+  наблюдаемая строка в `<log>`; маркеры `<log>`/`</log>` внутри данных
+  экранируются (`escape_log_markers`) — подделать границу нельзя;
+- `PROMPT_VERSION`, `prompt_hash` — хэш собранного промпта пишется в трассу;
+- golden-тесты пины именно собранные тексты
+  (`tests/test_prompt_golden.py`, перезапись `NORMALIZATION_WRITE_PROMPT_GOLDENS=1`).
+
+Правка доменной схемы меняет JSON-схему в system prompt и ловится golden-тестом.
+
+## Цикл (`loop.py` + `__init__.py`)
+
+`suggest(...)` (внешний API) -> `run_suggest`: ReAct-цикл LangChain агента с
+контуром ответственности:
+
+- **Бюджеты**: `limits.py` env-таблицей (`NORMALIZATION_AGENT_MAX_MODEL_CALLS`
+  / `MAX_TOOL_CALLS` / `DEADLINE_SECONDS`) + recursion limit; отказ бюджета —
+  structured stop с feedback, не зависание.
+- **Kill-guard**: `_scan_tool_messages` следит за повторами провалов; убийство
+  прогона — только за трекратно повторяющуюся **мутирующую** операцию
+  (`RegistryTool.mutates` — метаданные инструмента), read-only повторы дают
+  коррекцию. Код `repeated_failed_tool_operation`.
+- **Submit-гейт**: валидный финальный ответ не принимается, пока case
+  `status=="open"` — модель обязана вызвать `submit(case_id)`; post-loop
+  code-ритуал — safety-net, не основной путь.
+- **Runner-feedback контур**: провал runner-проверок → `runner_problem`
+  (blocking feedback), принятый ответ замыкает его `resolve_recovered`.
+- **Checkpoint**: `checkpoint.py` — каждые N tool-вызовов MEMORY-блок с
+  attempt ledger (лексика: inspect → search → upsert → preview → validate → submit).
+- **Трасса**: JSONL через `TrajectoryRecorder` (parser-seam): `trace_start` с
+  prompt-хэшем, сообщения, `trace_end`/`trace_summary`; `trajectory_path` в
+  `suggest`. Боевой smoke (`tmp/smoke_agent.py`) пишет трассу — ритуал приёмки.
+
+## Инструменты (`tools.py`)
+
+26 инструментов (`build_tools`): inspect/execute parser, search кирпичей +
+research + web_search (гарды обезличивания parser-сервиса SearXNG), upsert-ы
+рабочей копии, preview/validate, extraction-запрос, capability feedback,
+case-форма (`set_case`/`case_status`/`submit`). `save_draft`/`publish_draft`
+модели **не** передаются. Мутируемость — метаданные (`RegistryTool.mutates`),
+не множество имён в цикле; коды ошибок тулов — `TOOL_ERROR_CODES` (граница
+сверяет с `ERROR_CATALOG`).
+
+## Прочее
+
+| Файл | Роль |
+|---|---|
+| `session.py` | `NormalizationSession`: локальная work-копия, `saved_drafts`, `allow_save`/`allow_publish` |
+| `validation.py` | разбор и сверка финального `NormalizationResponse` (схема, scoped parser_id) |
+| `middleware.py` | метрики модели из `usage_metadata` (честный `token_usage_status` через parser-metrics) |
+| `discovery.py` | Dream-discovery: находки LLM как валидируемый контракт (`DreamDiscoveryResponse`) |
+| `dream.py` | Dream-оркестрация: discovery → компакты → localization → публикация только через общий гейт |
+| `localization.py` | ru-копии описаний через LLM (падение перевода не ломает dream) |
+| `batch.py` | прогон очереди покрытия agent-политикой (детерминированная очередь — services.batch) |
+| `text.py` | helper: текст сообщения LangChain (строка/блоки) |

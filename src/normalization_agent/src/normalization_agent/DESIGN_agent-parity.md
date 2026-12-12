@@ -189,3 +189,47 @@ value set; новый парсер без профиля; согласовани
 контракты, полный pytest с БД, затем боевой smoke с реальным LLM на чистой
 БД (сравнительная таблица метрик, как у парсера: peak input/output на вызов,
 всего токенов, попытки submit, форма ретрая, derived-вердикт).
+
+## Статус (2026-12, аудит по коммитам)
+
+**Фаза 1 — выполнена.** Кирпичи `id`/`identified()` + гейт `brick_id_mismatch`
+(`433acee`); case-form models/storage/services (`9479d4c`); case-инструменты
+`set_case/case_status/submit` с code-деривацией вердикта (`e75e281`); post-loop
+code-ритуал (`150c92e`); submit-гейт цикла + order-insensitive `content_hash`
+(`24ec25f`).
+
+**Фаза 1б — выполнена** (`cc4f716`): runner-контур (`runner_problem`/
+`resolve_recovered`), kill-guard только на мутациях (`RegistryTool.mutates`),
+GC забытых open-кейсов в `stale` (без миграции — plain String статус).
+
+**Фаза 2 — выполнена:**
+- 2а prompts-пакет: `system_prompt()`/`observation_prompt()`, `<log>`-граница
+  с экранированием, `PROMPT_VERSION=v3`, goldens + тест подделки границы
+  (`d9c4e39`);
+- 2б `limits.py` env-таблицей в цикле, коды бюджета в каталоге (`5c4ea10`);
+- 2в `checkpoint.py` + JSONL-трасса (`TrajectoryRecorder`, prompt-хэш в
+  `trace_start`, `trajectory_path` в `suggest`, смок пишет трассу) (`4890458`);
+- 2г research заводит observation-case, runtime-фасад case-имён (`ceb2f55`);
+- 2д `web_search` через общий SearXNG-сервис с гардами обезличивания, коды в
+  каталоге (`bb1559e`);
+- remainder: `check_domain_docs.py` + полная документированность домена
+  (`46fba54`); README+AGENTS всех слоёв + characterization golden движка
+  (`tests/fixtures/engine/normalize_result.json`) — финальный чанк фазы;
+- честный `mode`/атомарная переиндексация семантики и `token_usage_status`
+  оказались на месте раньше плана (seam `metrics`/`semantic` парсера);
+- compaction — сознательно **не** сделана (решение общее с парсером, владелец
+  отложил).
+
+**Отклонение от решения 3 (зафиксировано):** тесты используют общую
+`parser_test` БД, а не отдельную `normalization_test`. Причина: runtime-факт —
+нормализатор читает релизы парсера из той же БД (`services.parser_registry`),
+и фикстуры сеют оба контура вместе; изоляция достигнута раздельными таблицами
+(`normalization_*`) и раздельными alembic-версиями, conftest отказывается
+сбрасывать любую не-test БД. Отдельная БД добавила бы кросс-БД сидение,
+которого в runtime нет.
+
+**Приёмка:** каждый чанк — ruff + 5 контрактов + полный pytest (151) + web
+suite; после 2а–2д — боевой smoke на живой LLM (`SMOKE OK`, case
+`submitted`, вердикт `extend`, трасса 46 событий, ~30 с). Не сделан и ждёт
+решения владельца: сравнительная таблица метрик smoke (как у парсера) и
+прогон `new_profile` на вендорном профиле.

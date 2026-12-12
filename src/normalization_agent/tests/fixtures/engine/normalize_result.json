@@ -1,0 +1,186 @@
+{
+  "captures": {
+    "event": "Accepted",
+    "host": "host1",
+    "port": "22"
+  },
+  "context": {
+    "metadata": {},
+    "reference_time": null,
+    "timestamp_rollover": "past",
+    "timezone": null
+  },
+  "errors": [],
+  "lineage": [
+    {
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null,
+      "context": {
+        "metadata": {},
+        "reference_time": null,
+        "timestamp_rollover": "past",
+        "timezone": null
+      },
+      "evidence": [
+        "Accepted 22 host1"
+      ],
+      "field": "event",
+      "input_type": "string",
+      "lookup": null,
+      "output_type": "string",
+      "parser_id": "test.auth",
+      "rule": "event_direct",
+      "source_kind": "capture",
+      "source_values": {
+        "$.event": "Accepted"
+      },
+      "transform": null,
+      "value": "Accepted"
+    },
+    {
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null,
+      "context": {
+        "metadata": {},
+        "reference_time": null,
+        "timestamp_rollover": "past",
+        "timezone": null
+      },
+      "evidence": [
+        "Accepted 22 host1"
+      ],
+      "field": "auth_method",
+      "input_type": "string",
+      "lookup": null,
+      "output_type": "string",
+      "parser_id": "test.auth",
+      "rule": "method_constant",
+      "source_kind": "constant",
+      "source_values": {
+        "constant": "publickey"
+      },
+      "transform": null,
+      "value": "publickey"
+    },
+    {
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null,
+      "context": {
+        "metadata": {},
+        "reference_time": null,
+        "timestamp_rollover": "past",
+        "timezone": null
+      },
+      "evidence": [
+        "Accepted 22 host1"
+      ],
+      "field": "outcome",
+      "input_type": "string",
+      "lookup": "auth_result_words",
+      "output_type": "string",
+      "parser_id": "test.auth",
+      "rule": "outcome_lookup",
+      "source_kind": "lookup",
+      "source_values": {
+        "$.event": "Accepted"
+      },
+      "transform": null,
+      "value": "success"
+    },
+    {
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null,
+      "context": {
+        "metadata": {},
+        "reference_time": null,
+        "timestamp_rollover": "past",
+        "timezone": null
+      },
+      "evidence": [
+        "Accepted 22 host1"
+      ],
+      "field": "parser_id",
+      "input_type": "string",
+      "lookup": null,
+      "output_type": "string",
+      "parser_id": "test.auth",
+      "rule": "parser_metadata",
+      "source_kind": "parser",
+      "source_values": {
+        "parser.parser_id": "test.auth"
+      },
+      "transform": null,
+      "value": "test.auth"
+    },
+    {
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null,
+      "context": {
+        "metadata": {},
+        "reference_time": null,
+        "timestamp_rollover": "past",
+        "timezone": null
+      },
+      "evidence": [
+        "Accepted 22 host1"
+      ],
+      "field": "source_port",
+      "input_type": "string",
+      "lookup": null,
+      "output_type": "integer",
+      "parser_id": "test.auth",
+      "rule": "port_computed",
+      "source_kind": "computed",
+      "source_values": {
+        "$.port": "22"
+      },
+      "transform": "to_integer",
+      "value": 22
+    }
+  ],
+  "normalized": {
+    "auth_method": "publickey",
+    "event": "Accepted",
+    "outcome": "success",
+    "parser_id": "test.auth",
+    "source_port": 22
+  },
+  "ok": true,
+  "parser_id": "test.auth",
+  "parser_trace": [
+    {
+      "captures": {
+        "event": "Accepted",
+        "host": "host1",
+        "port": "22"
+      },
+      "codec": null,
+      "composite": "AUTH_LINE",
+      "confidence": "confirmed",
+      "error": null,
+      "failed_input": null,
+      "failing_path": [],
+      "input": "Accepted 22 host1",
+      "kind": "pattern",
+      "layer": "root",
+      "matched": "Accepted 22 host1",
+      "matched_prefix": "Accepted 22 host1",
+      "mode": "fullmatch",
+      "ok": true,
+      "remaining_input": "",
+      "residual": "",
+      "source": "$raw",
+      "stage": 0,
+      "trace": []
+    }
+  ],
+  "raw": "Accepted 22 host1",
+  "unused_captures": {
+    "host": "host1"
+  }
+}
