@@ -131,7 +131,7 @@ def runtime_snapshot(on_unknown="error"):
     normalization_snapshot = NormalizationSnapshot(**{
         key: data[key]
         for key in ("normalization_fields", "value_sets", "lookups", "transforms", "normalization_profiles")
-    })
+    }).identified()
     return parser_snapshot, normalization_snapshot
 
 
@@ -382,7 +382,7 @@ def timestamp_snapshot():
             required_fields=["event_time"],
             evidence=[NormalizationEvidence(raw="Oct 23 08:51:09", context=context, expected={"event_time": "2026-10-23T08:51:09+03:00"})],
         )],
-    )
+    ).identified()
     return parser_snapshot, normalization_snapshot
 
 
@@ -433,7 +433,7 @@ def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_refere
     assert result == "2023-02-12T13:21:55+03:00"
     assert run_transform(transform, "Feb 12 2023 13:21:55", NormalizationContext()) == result
     assert transform.positive_examples[0].context.reference_time is None
-    assert validate_normalization(runtime_snapshot()[0], NormalizationSnapshot(transforms=[transform])) == []
+    assert validate_normalization(runtime_snapshot()[0], NormalizationSnapshot(transforms=[transform]).identified()) == []
 
 
 def test_nested_capture_mapping_preserves_sibling_unused_values_and_idempotence():
@@ -452,7 +452,7 @@ def test_nested_capture_mapping_preserves_sibling_unused_values_and_idempotence(
             required_fields=["event_payload"],
             evidence=[NormalizationEvidence(raw=raw, expected={"event_payload": "denied"})],
         )],
-    )
+    ).identified()
     result = normalize(parser_snapshot, normalization_snapshot, parser.parser_id, raw)
     assert result.ok is True
     assert result.normalized == {"event_payload": "denied"}
@@ -844,7 +844,7 @@ def test_multi_source_timestamp_parts_transform_with_and_without_year():
         normalization_fields=[FieldDefinition(name="event_timestamp", type="timestamp", description="Absolute event timestamp")],
         transforms=[transform],
         normalization_profiles=[profile],
-    )
+    ).identified()
     result = normalize(parser_snapshot, snapshot, parser.parser_id, raw, context)
     assert result.ok is True
     assert result.normalized["event_timestamp"] == "2023-02-12T13:21:55+03:00"

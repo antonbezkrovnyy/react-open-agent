@@ -143,6 +143,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     # ── движок: validate (issues нормализационного снапшота) ──────────────────
     _spec("duplicate_normalization_profile", "Два profile на один parser_id",
           "Один profile на parser — объедини правила", llm=True),
+    _spec("brick_id_mismatch", "content-id кирпича не совпал с содержимым (поле id устарело или пусто)",
+          "Пересохрани кирпич через upsert — identified() пересчитает id", llm=True),
     _spec("normalization_parser_not_found", "profile ссылается на parser, которого нет в release",
           "Удали profile или возьми parser из active release", llm=True),
     _spec("parser_release_mismatch", "profile припинен не к active parser release",

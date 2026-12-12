@@ -3,7 +3,9 @@ from types import SimpleNamespace
 
 from normalization_agent.agent.tools import TOOL_ERROR_CODES, build_tools
 from normalization_agent.domain import ERROR_CATALOG, explain_error
+from normalization_agent.domain.models.registry import FieldDefinition, NormalizationSnapshot
 from normalization_agent.domain.models.tool_results import ToolResult
+from normalization_agent.engine.validate import validate_normalization
 
 # Коды границы LLM, которые обязаны быть в каталоге (пин от дрейфа формулировок).
 BOUNDARY_CODES = [
@@ -90,3 +92,22 @@ def test_mutability_is_tool_metadata_not_a_name_set():
 def test_tool_results_pass_through_tool_result_envelope():
     # результат каждого тула валидируется конвертом; маркер схемы доходит до модели
     assert ToolResult.model_validate({"ok": True, "items": []}).model_dump(mode="json")["schema_version"] == "1.0"
+
+
+def test_brick_content_id_is_semantic_stable():
+    field = FieldDefinition(name="event", description="Observed event", type="string").identified()
+    assert field.id
+    # описание — документация: id не меняется; тип — смысл: меняется
+    assert field.identified().id == field.id
+    assert field.model_copy(update={"description": "Other words"}).identified().id == field.id
+    assert field.model_copy(update={"type": "integer"}).identified().id != field.id
+
+
+def test_validate_flags_stale_brick_id():
+    from tests.test_normalization import runtime_snapshot
+
+    forged = FieldDefinition(name="event", description="Observed event", type="string").identified()
+    forged = forged.model_copy(update={"id": "0" * 64})
+    parser_snapshot, _ = runtime_snapshot()
+    issues = validate_normalization(parser_snapshot, NormalizationSnapshot(normalization_fields=[forged]))
+    assert [issue["error"] for issue in issues] == ["brick_id_mismatch"]

@@ -226,4 +226,4 @@ def build_solaris_normalization_snapshot() -> NormalizationSnapshot:
         value_sets=sorted(value_sets(), key=lambda item: item.name),
         lookups=lookups(),
         normalization_profiles=profiles(base),
-    )
+    ).identified()

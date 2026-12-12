@@ -50,7 +50,7 @@ def build_normalization_snapshot(
         transforms=sorted(merged(base.transforms, transforms).values(), key=lambda item: item.name),
         normalization_components=sorted(merged(base.normalization_components, normalization_components).values(), key=lambda item: item.name),
         normalization_profiles=sorted(merged(base.normalization_profiles, normalization_profiles, "parser_id").values(), key=lambda item: item.parser_id),
-    )
+    ).identified()
 
 
 def normalization_work(snapshot: NormalizationSnapshot, parser_id: str) -> dict:

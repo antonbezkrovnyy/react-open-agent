@@ -45,7 +45,7 @@ def test_dream_compacts_localizes_replays_and_second_run_is_noop(postgres_regist
     snapshot = snapshot.model_copy(update={
         "lookups": [*snapshot.lookups, lookup.model_copy(update={"name": "lookup_copy"})],
         "transforms": [*snapshot.transforms, transform_copy],
-    })
+    }).identified()
     publish_initial(parser_snapshot, snapshot)
     snapshot = load_active()
     before = normalize(parser_snapshot, snapshot, "test.auth", RAW)

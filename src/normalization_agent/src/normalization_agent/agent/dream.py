@@ -78,6 +78,7 @@ def run_dream(
         selected_semantic,
     )
     candidate, semantic["components"] = extract_shared_components(candidate)
+    candidate = candidate.identified()
     if semantic["ok"]:
         candidate, localization = apply_localization(candidate, localization_model)
     else:

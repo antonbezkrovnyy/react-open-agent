@@ -24,6 +24,7 @@ class ValueSet(RegistryModel):
     description: str = Field(min_length=1)
     description_en: str = ""
     values: list[SemanticValue] = Field(min_length=1)
+    id: str = Field(default="", description="Content-hash; заполняется через identified()")
 
     @model_validator(mode="after")
     def check_values(self):
@@ -31,6 +32,11 @@ class ValueSet(RegistryModel):
         if len(set(serialized)) != len(serialized):
             raise ValueError("semantic values must be unique")
         return self
+
+    def identified(self) -> "ValueSet":
+        return self.model_copy(update={
+            "id": canonical_hash({"name": self.name, "values": [item.value for item in self.values]}),
+        })
 
 
 class FieldDefinition(RegistryModel):
@@ -41,6 +47,7 @@ class FieldDefinition(RegistryModel):
     examples: list[object] = Field(default_factory=list)
     aliases: list[str] = Field(default_factory=list)
     value_set: str | None = None
+    id: str = Field(default="", description="Content-hash; заполняется через identified()")
 
     @model_validator(mode="after")
     def check_aliases(self):
@@ -52,6 +59,11 @@ class FieldDefinition(RegistryModel):
             raise ValueError("field name cannot be its own alias")
         return self
 
+    def identified(self) -> "FieldDefinition":
+        return self.model_copy(update={
+            "id": canonical_hash({"name": self.name, "type": self.type, "value_set": self.value_set}),
+        })
+
 
 class LookupDefinition(RegistryModel):
     name: str = Field(pattern=NAME.pattern)
@@ -59,6 +71,12 @@ class LookupDefinition(RegistryModel):
     description_en: str = ""
     entries: dict[str, object] = Field(min_length=1)
     on_unknown: UnknownPolicy
+    id: str = Field(default="", description="Content-hash; заполняется через identified()")
+
+    def identified(self) -> "LookupDefinition":
+        return self.model_copy(update={
+            "id": canonical_hash({"name": self.name, "entries": self.entries, "on_unknown": self.on_unknown}),
+        })
 
 
 class NormalizationContext(RegistryModel):
@@ -97,11 +115,24 @@ class TransformDefinition(RegistryModel):
     positive_examples: list[TransformExample] = Field(min_length=1)
     negative_examples: list[TransformNegativeExample] = Field(min_length=1)
 
+    id: str = Field(default="", description="Content-hash; заполняется через identified()")
+
     @model_validator(mode="after")
     def check_output(self):
         if self.output_fields and self.output_type != "json":
             raise ValueError("output_fields require output_type=json")
         return self
+
+    def identified(self) -> "TransformDefinition":
+        return self.model_copy(update={
+            "id": canonical_hash({
+                "name": self.name,
+                "implementation": self.implementation,
+                "input_type": self.input_type,
+                "output_type": self.output_type,
+                "output_fields": self.output_fields,
+            }),
+        })
 
 
 class NormalizationCondition(RegistryModel):
@@ -281,6 +312,16 @@ class NormalizationSnapshot(RegistryModel):
     transforms: list[TransformDefinition] = Field(default_factory=list)
     normalization_components: list[NormalizationComponent] = Field(default_factory=list)
     normalization_profiles: list[NormalizationDefinition] = Field(default_factory=list)
+
+    def identified(self) -> "NormalizationSnapshot":
+        """Пересчитает content-id каждого кирпича (компонент — через component_hash)."""
+        return self.model_copy(update={
+            "normalization_fields": [item.identified() for item in self.normalization_fields],
+            "value_sets": [item.identified() for item in self.value_sets],
+            "lookups": [item.identified() for item in self.lookups],
+            "transforms": [item.identified() for item in self.transforms],
+            "normalization_components": [item.identified() for item in self.normalization_components],
+        })
 
     def content_hash(self) -> str:
         return canonical_hash({

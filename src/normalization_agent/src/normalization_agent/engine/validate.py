@@ -45,6 +45,15 @@ def validate_normalization(parser_snapshot: RegistrySnapshot, normalization_snap
     for component in normalization_snapshot.normalization_components:
         if not component.component_hash or component.component_hash != component.content_hash():
             add("invalid_component_hash", name=component.name)
+    for kind, collection in (
+        ("field", normalization_snapshot.normalization_fields),
+        ("value_set", normalization_snapshot.value_sets),
+        ("lookup", normalization_snapshot.lookups),
+        ("transform", normalization_snapshot.transforms),
+    ):
+        for item in collection:
+            if not item.id or item.id != item.identified().id:
+                add("brick_id_mismatch", kind=kind, name=item.name)
     aliases = {}
     field_names = set(fields)
     for field in normalization_snapshot.normalization_fields:
