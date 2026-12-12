@@ -105,7 +105,7 @@ class NormalizationRegistryService:
     def overview(self) -> dict:
         from normalization_agent.batch import normalization_queue
         from normalization_agent.storage.feedback import list_feedback
-        from normalization_agent.research import list_evidence, research_count
+        from normalization_agent.storage.research import list_evidence, research_count
         return {
             "release": self.snapshot.version,
             "parser_release": self.parser_snapshot.version,
@@ -297,24 +297,24 @@ class NormalizationRegistryService:
         } for record in records]}
 
     def entities(self, kind: str, query: str = "", mode: str = "hybrid") -> dict:
-        from normalization_agent.semantic import search_entities
+        from normalization_agent.services.semantic import search_entities
         return search_entities(self.snapshot, query, kind, mode)
 
     def entity(self, kind: str, entity_id: str) -> dict:
-        from normalization_agent.semantic import inspect_entity
+        from normalization_agent.services.semantic import inspect_entity
         return inspect_entity(self.snapshot, kind, entity_id)
 
     def evidence_list(self, parser_id: str = "", limit: int = 100) -> dict:
-        from normalization_agent.research import list_evidence
+        from normalization_agent.storage.research import list_evidence
         items = list_evidence(parser_id, limit)
         return {"ok": True, "items": items, "total": len(items)}
 
     def evidence(self, evidence_id: str) -> dict | None:
-        from normalization_agent.research import get_evidence
+        from normalization_agent.storage.research import get_evidence
         return get_evidence(evidence_id)
 
     def normalize_evidence(self, evidence_id: str) -> dict:
-        from normalization_agent.research import get_evidence
+        from normalization_agent.storage.research import get_evidence
         from normalization_agent.engine.normalize import normalize
         evidence = get_evidence(evidence_id)
         if evidence is None:
@@ -331,12 +331,12 @@ class NormalizationRegistryService:
         return {**result.model_dump(mode="json"), "evidence_id": evidence_id}
 
     def research(self, parser_id: str = "", status: str = "", limit: int = 100) -> dict:
-        from normalization_agent.research import list_research
+        from normalization_agent.storage.research import list_research
         items = list_research(parser_id, status, limit)
         return {"ok": True, "items": items, "total": len(items)}
 
     def research_detail(self, research_id: int) -> dict | None:
-        from normalization_agent.research import get_research
+        from normalization_agent.storage.research import get_research
         return get_research(research_id)
 
     def feedback(self, status: str | None = "open", category: str = "", query: str = "", target_agent: str = "", own_only: bool = False) -> dict:

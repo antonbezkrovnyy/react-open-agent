@@ -1,15 +1,20 @@
+"""Семантика нормализатора: documents/индексация/поиск сущностей и research.
+
+Механизм эмбеддингов берётся у парсера (TODO shared-kernel), таблицы — через
+storage.semantic_index. Падение провайдера никогда не ломает поиск: честный
+lexical fallback с указанием причины.
+"""
 import json
 import os
 import threading
 
 from openai import OpenAI
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from normalization_agent.storage.db import Session as DatabaseSession, engine, ensure_schema
-from normalization_agent.storage.models import NormalizationMetadataRecord, NormalizationResearchRecord, NormalizationSemanticEmbeddingRecord
-from normalization_agent.engine.normalize import expand_profile_rules
 from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.engine.normalize import expand_profile_rules
+from normalization_agent.storage import semantic_index
+from normalization_agent.storage.db import Session as DatabaseSession, engine, ensure_schema
 from parser_agent.config import Settings
 from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.services.semantic import (
@@ -164,20 +169,17 @@ def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, clie
     if client is None:
         return {"ok": True, "mode": "lexical", "indexed": 0}
     try:
-        research_records = session.scalars(select(NormalizationResearchRecord)).all()
-        items = documents(snapshot, research_records)
+        items = documents(snapshot, semantic_index.research_records(session))
         state_hash = canonical_hash([
             {"kind": item["kind"], "id": item["id"], "content_hash": item["content_hash"]}
             for item in items
         ])
-        state_key = f"semantic_index_state:{model_name()}"
-        state = session.get(NormalizationMetadataRecord, state_key)
-        if state is not None and state.value == state_hash:
+        if semantic_index.index_state(session, model_name()) == state_hash:
             return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
         pending = []
         for document in items:
-            existing = session.get(NormalizationSemanticEmbeddingRecord, (document["kind"], document["id"]))
-            if existing is None or existing.content_hash != document["content_hash"] or existing.model_name != model_name():
+            existing = semantic_index.find_embedding(session, document["kind"], document["id"], model_name())
+            if existing is None or existing.content_hash != document["content_hash"]:
                 pending.append(document)
         for start in range(0, len(pending), 64):
             batch = pending[start:start + 64]
@@ -185,25 +187,8 @@ def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, clie
             if len(vectors) != len(batch):
                 raise ValueError("embedding_provider_batch_size_mismatch")
             for document, vector in zip(batch, vectors, strict=True):
-                key = (document["kind"], document["id"])
-                record = session.get(NormalizationSemanticEmbeddingRecord, key)
-                if record is None:
-                    record = NormalizationSemanticEmbeddingRecord(
-                        entity_kind=document["kind"],
-                        entity_id=document["id"],
-                        content_hash=document["content_hash"],
-                        model_name=model_name(),
-                        vector=vector,
-                    )
-                    session.add(record)
-                else:
-                    record.content_hash = document["content_hash"]
-                    record.model_name = model_name()
-                    record.vector = vector
-        if state is None:
-            session.add(NormalizationMetadataRecord(key=state_key, value=state_hash))
-        else:
-            state.value = state_hash
+                semantic_index.upsert_embedding(session, document, model_name(), vector)
+        semantic_index.set_index_state(session, model_name(), state_hash)
         session.flush()
         return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
     except Exception as error:
@@ -233,9 +218,10 @@ def _search_index(session: Session, snapshot: NormalizationSnapshot, query: str,
                 session.rollback()
                 return f"lexical_fallback:{indexed.get('error', 'semantic_index_failed')}", None, {}
             session.commit()
-            records = session.scalars(select(NormalizationSemanticEmbeddingRecord).where(
-                NormalizationSemanticEmbeddingRecord.model_name == model_name(),
-            )).all()
+            records = [
+                record for record in semantic_index.all_embeddings(session)
+                if record.model_name == model_name()
+            ]
             vectors = {(record.entity_kind, record.entity_id): record.vector for record in records}
         return "semantic", query_vector, vectors
     except Exception as error:
@@ -293,8 +279,7 @@ def search_entities(
     ensure_schema()
     query = query.strip()
     with DatabaseSession(engine()) as session:
-        research_records = session.scalars(select(NormalizationResearchRecord)).all()
-        all_documents = documents(snapshot, research_records)
+        all_documents = documents(snapshot, semantic_index.research_records(session))
         items = [document for document in all_documents if document["kind"] == kind]
         provider_mode = "lexical"
         query_vector = None
@@ -346,9 +331,8 @@ def search_research(snapshot: NormalizationSnapshot, query: str, parser_id: str 
             "draft_id": record.draft_id,
             "release": record.release,
             "model_metrics": record.model_metrics,
-        } for record in session.scalars(select(NormalizationResearchRecord).order_by(
-            NormalizationResearchRecord.id.desc(),
-        )).all()]
+        } for record in semantic_index.research_records(session)]
+        records.sort(key=lambda record: -record["id"])
         if query:
             provider_mode, query_vector, vectors = _search_index(session, snapshot, query, provider_mode)
     if parser_id:

@@ -79,15 +79,15 @@ class NormalizationService:
         return {"ok": True, "items": items, "total": len(items)}
 
     def search(self, kind: str, query: str = "", mode: str = "hybrid", limit: int = 12) -> dict:
-        from normalization_agent.semantic import search_entities
+        from normalization_agent.services.semantic import search_entities
         return search_entities(self.snapshot, query, kind, mode, limit)
 
     def inspect(self, kind: str, entity_id: str) -> dict:
-        from normalization_agent.semantic import inspect_entity
+        from normalization_agent.services.semantic import inspect_entity
         return inspect_entity(self.snapshot, kind, entity_id)
 
     def research_search(self, query: str = "", parser_id: str = "", limit: int = 12) -> dict:
-        from normalization_agent.semantic import search_research
+        from normalization_agent.services.semantic import search_research
         return search_research(self.snapshot, query, parser_id, limit)
 
     def coverage(self) -> dict:

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from normalization_agent import semantic
+from normalization_agent.services import semantic
 from normalization_agent.storage.releases import load_active, load_release
 from normalization_agent.storage.drafts import save_draft
 from normalization_agent.services.publication import publish_draft

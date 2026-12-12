@@ -117,39 +117,39 @@ def field_usage(snapshot: NormalizationSnapshot) -> dict[str, list[str]]:
 
 
 def search_fields(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization_agent.semantic import search_entities
+    from normalization_agent.services.semantic import search_entities
     if not query.strip():
         return {"mode": mode, "provider_mode": "lexical", "items": []}
     return search_entities(snapshot, query, "field", mode, limit)
 
 
 def search_components(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization_agent.semantic import search_entities
+    from normalization_agent.services.semantic import search_entities
     return search_entities(snapshot, query, "component", mode, limit)
 
 
 def search_value_sets(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization_agent.semantic import search_entities
+    from normalization_agent.services.semantic import search_entities
     return search_entities(snapshot, query, "value_set", mode, limit)
 
 
 def search_lookups(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization_agent.semantic import search_entities
+    from normalization_agent.services.semantic import search_entities
     return search_entities(snapshot, query, "lookup", mode, limit)
 
 
 def search_transforms(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization_agent.semantic import search_entities
+    from normalization_agent.services.semantic import search_entities
     return search_entities(snapshot, query, "transform", mode, limit)
 
 
 def search_profiles(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization_agent.semantic import search_entities
+    from normalization_agent.services.semantic import search_entities
     return search_entities(snapshot, query, "profile", mode, limit)
 
 
 def inspect_definition(snapshot: NormalizationSnapshot, kind: str, entity_id: str) -> dict:
-    from normalization_agent.semantic import inspect_entity
+    from normalization_agent.services.semantic import inspect_entity
     return inspect_entity(snapshot, kind, entity_id)
 
 

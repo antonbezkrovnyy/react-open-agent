@@ -68,7 +68,7 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
                 "evidence": parser_report["evidence"],
                 "normalization_evidence": sum(len(profile.evidence) for profile in snapshot.normalization_profiles),
             }
-            from normalization_agent.semantic import index_snapshot
+            from normalization_agent.services.semantic import index_snapshot
             semantic_index = index_snapshot(session, snapshot)
             if not semantic_index.get("ok"):
                 session.rollback()
@@ -96,7 +96,7 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
             "evidence": parser_report["evidence"],
             "normalization_evidence": sum(len(profile.evidence) for profile in snapshot.normalization_profiles),
         }
-        from normalization_agent.semantic import index_snapshot
+        from normalization_agent.services.semantic import index_snapshot
         semantic_index = index_snapshot(session, snapshot)
         if not semantic_index.get("ok"):
             session.rollback()

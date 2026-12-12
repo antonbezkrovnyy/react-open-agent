@@ -4,7 +4,7 @@ from langchain_core.tools import tool
 
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.storage.feedback import capability_problem
-from normalization_agent.semantic import search_research as search_research_records
+from normalization_agent.services.semantic import search_research as search_research_records
 from normalization_agent.workbench import inspect_parser as inspect_one_parser
 from normalization_agent.workbench import (
     inspect_definition as inspect_one_definition,
