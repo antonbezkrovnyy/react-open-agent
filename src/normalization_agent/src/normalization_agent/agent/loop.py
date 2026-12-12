@@ -63,11 +63,12 @@ def run_suggest(
         "available_profile": bool(session.work.get("normalization_profiles")),
     }
     if case_id is not None:
-        # открытое наблюдение: слоты заполняются set_case, итог собирает submit
+        # открытое наблюдение: модель ведёт форму (set_case), итог собирает код после валидного сейва
         payload["case_id"] = case_id
         system_prompt = system_prompt + (
-            f"\n\nObservation case {case_id} is open for this run: keep its form current "
-            "(set_case for reason/limitations, attach the draft) and complete the run with submit."
+            f"\n\nObservation case {case_id} is open for this run: keep its form current with "
+            "set_case (reason, limitations). After a valid run the system finalizes the observation "
+            "itself - do not fabricate the verdict."
         )
     messages = [HumanMessage(content=json.dumps(payload, ensure_ascii=False))]
     response_data = None
@@ -172,6 +173,7 @@ def run_suggest(
     if allow_publish and not allow_save:
         valid = False
         completion_error = "publish_requires_save"
+    draft_result = None
     if valid and allow_save:
         draft_result = session.save(True)
         if not draft_result.get("ok"):
@@ -182,6 +184,18 @@ def run_suggest(
             if not publish_result.get("ok"):
                 valid = False
                 completion_error = "normalization_release_not_published"
+
+    observation = None
+    if case_id is not None:
+        # ритуал наблюдения кодом: приложить сохранённый черновик и собрать вердикт
+        from normalization_agent.services import cases as case_service
+        if valid and draft_result is not None and draft_result.get("ok"):
+            case_service.attach_draft(case_id, draft_result["draft_id"])
+            case = case_service.get_case(case_id)
+            # вердикт собирается только из заполненной формы: незакрытые слоты оставляют case открытым
+            if case is not None and case["status"] != "submitted" and not case_service.case_status(case_id)["outstanding"]:
+                case_service.mark_submitted(case_id, case_service.build_result(case))
+        observation = case_service.get_case(case_id)
     if response_data is not None and response_data.decision == "blocked":
         completion_error = "research_blocked"
     result = {
@@ -189,6 +203,7 @@ def run_suggest(
         "text": text_content(response_data.reason if response_data is not None else content),
         "response": response_data.model_dump(mode="json") if response_data is not None else None,
         "error": None if valid else completion_error,
+        "case": observation,
         "budget": {"recursion_limit": recursion_limit, "exceeded": budget_exceeded},
         "completion_attempts": completion_attempts,
         "preview": preview_result,
