@@ -39,6 +39,9 @@ KNOWN_ERROR_CODES = {
     "capture condition requires equals, one_of or present",
     "unknown response must not reference a parser",
     "accepted response requires parser_id",
+    "parser_id_family_mismatch",
+    "duplicate_component_name",
+    "duplicate_parser_id",
     
     # engine/layers.py
     "missing_source_path",

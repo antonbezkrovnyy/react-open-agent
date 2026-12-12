@@ -7,6 +7,7 @@ from parser_agent.domain import (
     FieldSpec,
     Literal,
     ParserDefinition,
+    RegistrySnapshot,
     SourceRef,    make_layer,
 )
 
@@ -197,6 +198,41 @@ def test_layer_contract_rejects_invalid_graphs_and_legacy_mixing():
             required_fields=["action"],
             evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],
             negative_evidence=["allow"],
+        )
+
+
+def test_parser_id_must_start_with_family():
+    with pytest.raises(ValueError, match="parser_id_family_mismatch"):
+        ParserDefinition(
+            parser_id="test.orphan",
+            family="other",
+            layers=[make_layer(id="action", composite="ACTION_VALUE")],
+            required_fields=["action"],
+            evidence=[EvidenceCase(raw="denied", expected={"action": "denied"})],
+            negative_evidence=["allow"],
+        )
+
+
+def test_snapshot_rejects_duplicate_names_and_ids():
+    base = dag_snapshot()
+    duplicate_name = Literal(
+        name="ACTION_VALUE",
+        values=["denied"],
+        negative_examples=["allowed"],
+    )
+    with pytest.raises(ValueError, match="duplicate_component_name:ACTION_VALUE"):
+        RegistrySnapshot.model_validate({
+            **base.model_dump(mode="json"),
+            "literals": [*base.model_dump(mode="json")["literals"], duplicate_name.model_dump(mode="json")],
+        })
+    parser = base.parsers[0]
+    with pytest.raises(ValueError, match="duplicate_parser_id:test.json_dag"):
+        RegistrySnapshot(
+            family_descriptions=base.family_descriptions,
+            literals=base.literals,
+            atoms=base.atoms,
+            composites=base.composites,
+            parsers=[parser, parser.model_copy(update={"description": "copy"})],
         )
 
 

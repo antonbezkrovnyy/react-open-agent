@@ -77,6 +77,7 @@ def test_parser_preview_highlights_decoded_json_source():
 def test_codec_only_preview_infers_required_fields():
     parser = json_parser().model_dump(mode="json")
     parser["parser_id"] = "preview.codec"
+    parser["family"] = "preview"
     parser["layers"] = [parser["layers"][0]]
     parser["required_fields"] = []
     parser["record_schema"] = []

@@ -25,25 +25,34 @@ provenance: ни один промпт URL обратно не подаёт), `c
 без читателя ещё и шумят в `canonical_hash`). Попутно закрыта дыра: ветка `json`
 в `field_type_error` (раньше `type="json"` не проверялся).
 
-## 2. CaptureCondition — под вопросом
+## 2. CaptureCondition — решено (2026-12-12)
 
-**Сомнение:** не уверен, что CaptureCondition нужен.
+**Сомнение (2026-12-11):** не уверен, что CaptureCondition нужен — «если в реестре
+нет парсеров с непустым applicability, модель кажется мёртвой».
 
-**Что показал анализ кода (2026-12-11):**
+**Решение:** оставляем — посылка устарела. Эталонный cisco-реестр использует модель
+системно (`app=ASA`, `host present`, `hit_kind="first hit"`, `interval_seconds
+present`): парсеры одной грамматики разведены именно conditions'ами, без них dispatch
+на корпусе был бы `ambiguous` навсегда («первый match» запрещён `agent/validation.py`).
+Исполняется на каждой строке (`_applicability_error`, `not_applicable:…`), входит в
+`ParserOutputContract`. Из трёх предикатов `one_of` в эталонном реестре не используется
+(живёт в юнит-тестах) — оставлен как минимальная union-форма: без неё N значений =
+N парсеров-побратимов.
 
-Исполняется на каждой строке: `engine/execute.py::_applicability_error` отклоняет
-парсер (`not_applicable:…`), если captures не удовлетворяют условию
-(equals / one_of / present). Назначение — развести парсеры одной семьи с одинаковой
-грамматикой и разным смыслом (например `hit-mode=deny` vs `permit`); без него dispatch
-даёт `ambiguous` навсегда, а «выбор первого match» запрещён (`agent/validation.py`).
-Участвует в `schema_version` контракта, отдаётся в UI и в тул `inspect`.
+## 3. EvidenceCase.expected — решено (2026-12-12)
 
-Если сейчас в реестре нет парсеров с непустым applicability, модель кажется мёртвой,
-но нужна с первым же конфликтом грамматик.
-
-**Открытый вопрос:** оставляем как есть (резервный механизм) или упрощаем.
+Описание обещало «пусто = только факт совпадения», но пустой `expected` при
+непустых `required_fields` (а они `min_length=1`) гарантированно ловит
+`missing_expected_captures` — легальной пустой формы не было. Исправлено: форма —
+`min_length=1` (пустой dict запрещён модели), описание — честное. Покрытие
+`required_fields` остаётся проверкой `validate` (issue `missing_expected_captures`
+— recoverable-подсказка LLM, превращать её в жёсткий конструкторский error нельзя).
 
 ## Остальные модели реестра
 
 Вопросов нет (Literal, Atom, Composite, слои, ParserDefinition, RegistrySnapshot,
-ResearchReport, ParserResponse).
+ResearchReport, ParserResponse). Из слоёв вычищено (2026-12-12): `params` перенесён
+из `LayerBase` в `CodecLayer` (читался только codec-веткой `engine/execute.py`,
+у pattern-слоёв молча игнорировался); вырезана мёртвая ветка `codec == "regex"`
+из `engine/pipeline.py` (хвост эпохи regex-композитов: в закрытом наборе
+`CodecLayer.codec` её нет, из domain'а недостижима).

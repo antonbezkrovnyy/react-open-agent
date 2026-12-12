@@ -149,15 +149,6 @@ def test_json_resource_error_is_pure():
 # --- try_parse -------------------------------------------------------------
 
 def test_try_parse_dispatch_and_errors():
-    regex = try_parse(
-        "regex",
-        "denied 12",
-        {"pattern": "%{ACTION:action} %{COUNT:count}", "patterns": {"ACTION": "denied", "COUNT": r"\d+"}},
-    )
-    assert regex["ok"] is True
-    assert regex["fields"] == {"action": "denied", "count": "12"}
-    assert try_parse("regex", "x", {"pattern": "%{A}"})["error"].startswith("invalid_pattern_params")
-    assert try_parse("regex", "x", {"pattern": 1, "patterns": {}})["error"].startswith("invalid_pattern_params")
     assert try_parse("cef", "x", {"p": 1})["error"].startswith("unsupported_params")
     assert try_parse("nope", "x")["error"].startswith("unsupported_codec")
     assert try_parse("json", '{"a":1}')["ok"] is True

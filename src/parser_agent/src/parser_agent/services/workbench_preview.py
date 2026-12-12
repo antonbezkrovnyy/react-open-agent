@@ -26,7 +26,7 @@ def preview_model(model: type[ModelT], item: dict, raw: str) -> ModelT:
         if not data.get("parser_id"):
             data["parser_id"] = "preview.event"
         if not data.get("family"):
-            data["family"] = "preview"
+            data["family"] = str(data["parser_id"]).split(".")[0]
         if not data.get("required_fields"):
             layers = [layer if isinstance(layer, dict) else layer.model_dump(mode="json") for layer in data.get("layers", [])]
             codec_layer = next((layer for layer in layers if layer.get("source") == "$raw" and layer.get("kind") == "codec"), None)
@@ -48,7 +48,11 @@ def preview_model(model: type[ModelT], item: dict, raw: str) -> ModelT:
                         for name, value in decoded["fields"].items()
                     ]
         if not data.get("evidence"):
-            data["evidence"] = [{"raw": raw or "preview", "expected": {}}]
+            # Заглушка-кейс: preview не валидирует expected, но форма требует непустой.
+            data["evidence"] = [{
+                "raw": raw or "preview",
+                "expected": {name: "" for name in data.get("required_fields") or ["preview"]},
+            }]
         if not data.get("negative_evidence"):
             data["negative_evidence"] = ["preview-negative"]
     return model.model_validate(data)

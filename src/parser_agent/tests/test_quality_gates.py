@@ -99,7 +99,7 @@ def test_capture_collision_stops_execution():
             make_layer(id="second", composite="SECOND", source=SourceRef(layer="first", path="/body")),
         ],
         required_fields=["value"],
-        evidence=[{"raw": "onealpha", "expected": {}}],
+        evidence=[{"raw": "onealpha", "expected": {"value": ""}}],
         negative_evidence=["twoalpha"],
     )
     snapshot = build_snapshot(literals=[one], atoms=[text], composites=[first, second], parsers=[parser])
@@ -165,10 +165,11 @@ def test_history_does_not_downgrade_expected_values():
     from parser_agent.engine import merge_parser_evidence
     snapshot = build_cisco_snapshot()
     parser = snapshot.parsers[0]
-    previous = parser.model_copy(update={
-        "evidence": [parser.evidence[0].model_copy(update={"expected": {}})],
-    })
     expected = execute_parser(snapshot, parser, parser.evidence[0].raw)["captures"]
+    partial = {name: expected[name] for name in parser.required_fields[:1]}
+    previous = parser.model_copy(update={
+        "evidence": [parser.evidence[0].model_copy(update={"expected": partial})],
+    })
     current = parser.model_copy(update={
         "evidence": [parser.evidence[0].model_copy(update={
             "expected": {name: expected[name] for name in parser.required_fields},

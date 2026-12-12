@@ -120,7 +120,6 @@ class LayerBase(RegistryModel):
     id: str = Field(pattern=r"[a-z][a-z0-9_]*$", description="Уникальный идентификатор слоя в парсере")
     source: str | SourceRef = Field(default="$raw", description="Источник: '$raw' (корень) или ссылка на другой слой")
     mode: TypingLiteral["fullmatch", "probe"] = Field(default="fullmatch", description="Режим: полное совпадение или probe-разведка")
-    params: dict = Field(default_factory=dict, description="Параметры (зависят от типа слоя)")
 
 
 class PatternLayer(LayerBase):
@@ -137,6 +136,7 @@ class CodecLayer(LayerBase):
     kind: TypingLiteral["codec"] = Field(default="codec", description="Дискриминатор (фиксирован)")
     codec: TypingLiteral["cef", "csv", "kv", "json"] = Field(description="Формат контейнера")
     composite: None = Field(default=None, description="Отсутствует (дискриминатор)")
+    params: dict = Field(default_factory=dict, description="Параметры кодека (закрытый набор для каждого формата, сверяет pipeline)")
 
     @model_validator(mode="after")
     def check_probe(self):
@@ -159,7 +159,10 @@ class EvidenceCase(RegistryModel):
     """Один тестовый кейс парсера: raw-строка + ожидаемые поля."""
 
     raw: str = Field(min_length=1, description="Исходная строка")
-    expected: dict[str, object] = Field(default_factory=dict, description="Ожидаемые поля (пусто = только факт совпадения)")
+    expected: dict[str, object] = Field(
+        min_length=1,
+        description="Ожидаемые поля и значения (сверяются движком; покрытие required_fields проверяет validate)",
+    )
 
 
 class CaptureCondition(RegistryModel):
@@ -192,6 +195,8 @@ class ParserDefinition(RegistryModel):
 
     @model_validator(mode="after")
     def check_parser(self):
+        if not self.parser_id.startswith(self.family):
+            raise ValueError(f"parser_id_family_mismatch:{self.parser_id}:family={self.family}")
         if not self.layers:
             raise ValueError("parser requires layers")
         if self.layers:
@@ -239,6 +244,20 @@ class RegistrySnapshot(RegistryModel):
     atoms: list[Atom] = Field(default_factory=list, description="Все атомы реестра")
     composites: list[Composite] = Field(default_factory=list, description="Все композиты реестра")
     parsers: list[ParserDefinition] = Field(default_factory=list, description="Все парсеры реестра")
+
+    @model_validator(mode="after")
+    def check_registry(self):
+        # Имена кирпичиков — одно пространство имён (ссылки %{NAME}), дубли делают
+        # резолв недетерминированным; parser_id — ключ кэша dispatch и идентичность.
+        names = [item.name for item in (*self.literals, *self.atoms, *self.composites)]
+        duplicated = sorted({name for name in names if names.count(name) > 1})
+        if duplicated:
+            raise ValueError(f"duplicate_component_name:{duplicated[0]}")
+        identifiers = [parser.parser_id for parser in self.parsers]
+        duplicated_ids = sorted({item for item in identifiers if identifiers.count(item) > 1})
+        if duplicated_ids:
+            raise ValueError(f"duplicate_parser_id:{duplicated_ids[0]}")
+        return self
 
     def content_hash(self) -> str:
         return canonical_hash({

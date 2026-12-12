@@ -3,7 +3,7 @@ import json
 import re
 from typing import Any
 
-from parser_agent.engine.matchers.atoms import execute_pattern
+
 
 
 EXTENSION_KEY_RE = re.compile(r"([A-Za-z][A-Za-z0-9_]*)=")
@@ -384,18 +384,6 @@ def parse_json(raw: str, params: dict[str, Any]) -> dict:
 
 def try_parse(codec: str, raw: str, params: dict[str, Any] | None = None) -> dict:
     params = params or {}
-    if codec == "regex":
-        if set(params) != {"pattern", "patterns"}:
-            return failure(raw, "invalid_pattern_params: ожидаются pattern и patterns")
-        if not isinstance(params["pattern"], str) or not isinstance(params["patterns"], dict):
-            return failure(raw, "invalid_pattern_params: pattern — строка, patterns — объект ИМЯ → regex")
-        result = execute_pattern(params["pattern"], raw, params["patterns"])
-        return {
-            "ok": result["ok"],
-            "fields": result["captures"],
-            "residual": result["residual"],
-            "error": result["error"],
-        }
     if codec == "cef":
         if params:
             return failure(raw, f"unsupported_params:{sorted(params)}:для cef параметры не требуются")
@@ -406,5 +394,5 @@ def try_parse(codec: str, raw: str, params: dict[str, Any] | None = None) -> dic
         return parse_kv(raw, params)
     if codec == "json":
         return parse_json(raw, params)
-    return failure(raw, f"unsupported_codec:{codec}:expected=regex|cef|csv|kv|json")
+    return failure(raw, f"unsupported_codec:{codec}:expected=cef|csv|kv|json")
 

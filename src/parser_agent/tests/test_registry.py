@@ -168,6 +168,7 @@ def test_parser_without_captures_is_rejected():
     )
     invalid = parser.model_copy(update={
         "parser_id": "test.empty_captures",
+        "family": "test",
         "layers": [parser.layers[0].model_copy(update={"composite": "EMPTY_CAPTURE"})],
         "evidence": [parser.evidence[0].model_copy(update={"raw": "10.0.0.1"})],
     })

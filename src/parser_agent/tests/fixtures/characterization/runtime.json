@@ -337,7 +337,6 @@
             "id": "action",
             "kind": "pattern",
             "mode": "fullmatch",
-            "params": {},
             "source": {
               "layer": "json",
               "path": "/event/payload"
@@ -349,7 +348,6 @@
             "id": "format",
             "kind": "pattern",
             "mode": "fullmatch",
-            "params": {},
             "source": {
               "layer": "json",
               "path": "/meta/format"
@@ -431,7 +429,6 @@
             "id": "action",
             "kind": "pattern",
             "mode": "fullmatch",
-            "params": {},
             "source": "$raw"
           }
         ],
