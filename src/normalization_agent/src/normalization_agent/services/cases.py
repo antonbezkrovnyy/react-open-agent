@@ -1,0 +1,196 @@
+"""Оркестрация формы наблюдения: заведение, слоты, деривация вердикта.
+
+`verdict` — не данные модели: он выводится из фактов (прогон normalize на active
+release + наличие черновика относительно base_release). Форма хранит только то,
+что знает модель: reason, limitations. Вердикты доменные:
+reuse / extend / new_profile / blocked (DESIGN_agent-parity, зеркало case-form).
+"""
+from uuid import uuid4
+
+from normalization_agent.domain.models.case import CaseForm, CaseResult, ObservationCase
+from normalization_agent.domain.models.registry import NormalizationContext
+from normalization_agent.engine.normalize import normalize
+from normalization_agent.services import parser_registry
+from normalization_agent.storage import cases as case_repository
+from normalization_agent.storage.db import Session as SessionFactory
+from normalization_agent.storage.db import engine, session_scope
+from normalization_agent.storage.drafts import get_draft
+from normalization_agent.storage.feedback import list_feedback
+from normalization_agent.storage.releases import load_active, load_release
+
+REQUIRED_SLOTS = ("reason",)
+DRAFT_VERDICTS = ("extend", "new_profile")
+
+
+def start_case(parser_id: str, raw: str, context: dict | None = None) -> dict:
+    snapshot = load_active()
+    parser_snapshot = parser_registry.load_active()
+    with session_scope() as session:
+        return case_repository.create_case(
+            session,
+            uuid4().hex,
+            parser_id,
+            raw,
+            NormalizationContext.model_validate(context or {}).model_dump(mode="json"),
+            snapshot.version,
+            parser_snapshot.version,
+        )
+
+
+def get_case(case_id: str) -> dict | None:
+    with SessionFactory(engine()) as session:
+        return case_repository.get_case(session, case_id)
+
+
+def pending_draft(case: dict) -> dict | None:
+    """Черновик наблюдения, если он ещё не опубликован/отклонён (факт деривации)."""
+    form = CaseForm.model_validate(case["form"])
+    if form.draft_id is None:
+        return None
+    draft = get_draft(form.draft_id)
+    return draft if draft is not None and draft["status"] == "draft" else None
+
+
+def fill_form(
+    case_id: str,
+    *,
+    draft_id: str | None = None,
+    reason: str | None = None,
+    limitations: str | None = None,
+) -> dict:
+    case = get_case(case_id)
+    if case is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    if case["status"] == "submitted":
+        return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
+    if draft_id is not None and get_draft(draft_id) is None:
+        return {"ok": False, "error": "normalization_draft_not_found", "draft_id": draft_id}
+    form = CaseForm.model_validate(case["form"])
+    updates = {
+        key: value
+        for key, value in {
+            "draft_id": draft_id,
+            "reason": reason,
+            "limitations": limitations,
+        }.items()
+        if value is not None
+    }
+    form = form.model_copy(update=updates)
+    with session_scope() as session:
+        updated = case_repository.update_form(session, case_id, form.model_dump(mode="json"))
+    if updated is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    return {"ok": True, "case": updated}
+
+
+def attach_draft(case_id: str, draft_id: str) -> dict:
+    return fill_form(case_id, draft_id=draft_id)
+
+
+def derive_verdict(case: dict) -> dict:
+    """verdict выводится кодом: coverage active release + черновик относительно base_release."""
+    snapshot = load_active()
+    parser_snapshot = parser_registry.load_active()
+    result = normalize(parser_snapshot, snapshot, case["parser_id"], case["raw"], case["context"])
+    if pending_draft(case) is not None:
+        base = load_release(case["base_release"])
+        had_profile = base is not None and any(
+            item.parser_id == case["parser_id"] for item in base.normalization_profiles
+        )
+        verdict = "extend" if had_profile else "new_profile"
+    elif result.ok:
+        verdict = "reuse"
+    else:
+        verdict = "blocked"
+    return {
+        "verdict": verdict,
+        "parser_id": case["parser_id"],
+        "normalize_errors": result.errors,
+    }
+
+
+def build_result(case: dict) -> CaseResult:
+    """Итог наблюдения: фактический прогон (draft-snapshot при наличии работы)."""
+    verdict = derive_verdict(case)
+    draft = pending_draft(case)
+    snapshot = draft["snapshot"] if draft is not None else load_active()
+    result = normalize(
+        parser_registry.load_active(), snapshot, case["parser_id"], case["raw"], case["context"],
+    )
+    blocking = [
+        item["id"] for item in list_feedback("open")
+        if item["blocking"]
+    ] if verdict["verdict"] == "blocked" else []
+    return CaseResult(
+        verdict=verdict["verdict"],
+        parser_id=case["parser_id"],
+        normalization_release=load_active().version,
+        draft_id=None if draft is None else draft["draft_id"],
+        normalized=result.normalized,
+        blocking_feedback_ids=blocking,
+    )
+
+
+def case_status(case_id: str) -> dict:
+    case = get_case(case_id)
+    if case is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    form = CaseForm.model_validate(case["form"])
+    verdict = derive_verdict(case)
+    filled = {
+        "reason": bool((form.reason or "").strip()),
+        "draft": pending_draft(case) is not None,
+    }
+    outstanding = [slot for slot in REQUIRED_SLOTS if not filled[slot]]
+    if verdict["verdict"] in DRAFT_VERDICTS and not filled["draft"]:
+        outstanding.append("draft")
+    next_action = f"set_case(case_id='{case_id}', {outstanding[0]}=...)" if outstanding else f"submit(case_id='{case_id}')"
+    return {
+        "ok": True,
+        "case_id": case_id,
+        "status": case["status"],
+        "verdict_preview": verdict,
+        "filled": filled,
+        "outstanding": outstanding,
+        "next_action": next_action,
+    }
+
+
+def mark_submitted(case_id: str, result: CaseResult) -> dict:
+    case = get_case(case_id)
+    if case is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    if case["status"] == "submitted":
+        return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
+    form = CaseForm.model_validate(case["form"]).model_copy(update={"submitted_result": result})
+    # инвариант формы проверяется на доменной модели до записи: submitted ⇔ result
+    ObservationCase.model_validate({
+        key: case[key]
+        for key in ("case_id", "parser_id", "raw", "base_release", "parser_release")
+    } | {
+        "context": case["context"],
+        "status": "submitted",
+        "form": form.model_dump(),
+    })
+    with session_scope() as session:
+        updated = case_repository.update_form(
+            session, case_id, form.model_dump(mode="json"), status="submitted",
+        )
+    if updated is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    return {"ok": True, "case": updated}
+
+
+def attach_research(case_id: str, research_id: int) -> dict:
+    with session_scope() as session:
+        updated = case_repository.update_form(session, case_id, None, research_id=research_id)
+    return {"ok": updated is not None, "case": updated}
+
+
+def case_was_submitted(case_id: str, result: CaseResult) -> bool:
+    case = get_case(case_id)
+    return (
+        case is not None
+        and case["status"] == "submitted"
+        and case["form"].get("submitted_result") == result.model_dump(mode="json")
+    )

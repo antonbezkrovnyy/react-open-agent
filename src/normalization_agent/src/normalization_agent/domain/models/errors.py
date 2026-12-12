@@ -270,6 +270,10 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("invalid_normalization_feedback_target", "target_agent feedback вне закрытого набора",
           "target: parser или normalization", llm=True),
     # ── services: publication / semantic / research / runtime ─────────────────
+    _spec("case_not_found", "Наблюдение (case) с таким case_id отсутствует",
+          "Проверь case_id или заведи наблюдение заново", llm=True),
+    _spec("case_already_submitted", "Форма наблюдения уже собрана submit-ом; повторный submit невозможен",
+          "Работай с результатом случая, не с формой", llm=True),
     _spec("normalization_draft_not_found", "draft нормализации отсутствует",
           "Пересоздай draft через save_work", llm=True),
     _spec("stale_normalization_draft", "base_release draft устарел — active release ушёл вперёд",

@@ -1,0 +1,59 @@
+"""Форма наблюдения (Case): нормализованная запись собирается слотами, вердикт выводит код.
+
+`ObservationCase` — живой объект наблюдения: система знает форму с начала прогона,
+инструменты заполняют слоты (`CaseForm`), `verdict` в форме не объявлен — его
+выводит деривация по фактам (active release vs base_release vs черновик).
+Вердикты доменные: reuse / extend / new_profile / blocked.
+"""
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel
+
+from .registry import NormalizationContext
+
+
+Verdict = Literal["reuse", "extend", "new_profile", "blocked"]
+
+
+class CaseResult(RegistryModel):
+    """Собранный submit-ом итог наблюдения: вердикт выведен кодом, не моделью."""
+
+    verdict: Verdict
+    parser_id: str = Field(pattern=PARSER_ID.pattern)
+    normalization_release: int = Field(ge=0, description="Release, к которому относится итог")
+    draft_id: str | None = Field(default=None, description="Черновик, из которого собран итог")
+    normalized: dict[str, object] = Field(default_factory=dict, description="Детерминированный прогон профиля")
+    blocking_feedback_ids: list[int] = Field(default_factory=list, description="Открытые blocking feedback при blocked")
+
+
+class CaseForm(RegistryModel):
+    """Заполняемая часть формы наблюдения: только то, что знает модель."""
+
+    draft_id: str | None = Field(default=None, description="Черновик, привязанный к наблюдению")
+    reason: str | None = Field(default=None, description="Обоснование вердикта")
+    limitations: str | None = Field(default=None, description="Ограничения и недоказанные смыслы")
+    submitted_result: CaseResult | None = Field(default=None, description="Собранный submit-ом итог; None до submission")
+
+
+class ObservationCase(RegistryModel):
+    """Наблюдение за одной строкой parser: форма + позиционные данные прогона."""
+
+    case_id: str = Field(min_length=1, description="Стабильный идентификатор случая")
+    parser_id: str = Field(pattern=PARSER_ID.pattern, description="Целевой parser наблюдения")
+    raw: str = Field(min_length=1, description="Наблюдаемая строка (не изменяется)")
+    context: NormalizationContext = Field(default_factory=NormalizationContext, description="Контекст прогона (reference_time, timezone)")
+    base_release: int = Field(ge=0, description="Normalization release, с которого началось наблюдение (база деривации)")
+    parser_release: int = Field(ge=0, description="Parser release наблюдения (профиль привязан к нему)")
+    status: Literal["open", "submitted"] = Field(default="open", description="Фаза формы: заполняется / собрана submit-ом")
+    research_id: int | None = Field(default=None, description="Сохранённое исследование после submit")
+    form: CaseForm = Field(default_factory=CaseForm, description="Заполненные слоты")
+
+    @model_validator(mode="after")
+    def check_submission_shape(self):
+        if self.status == "submitted" and self.form.submitted_result is None:
+            raise ValueError("submitted case requires result")
+        if self.status != "submitted" and self.form.submitted_result is not None:
+            raise ValueError("result requires submitted status")
+        return self

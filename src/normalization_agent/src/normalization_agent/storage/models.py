@@ -5,6 +5,20 @@ from sqlalchemy.orm import Mapped, mapped_column
 from normalization_agent.storage.db import Base, JSON_VALUE
 
 
+class NormalizationCaseRecord(Base):
+    __tablename__ = "normalization_cases"
+    case_id: Mapped[str] = mapped_column(String, primary_key=True)
+    parser_id: Mapped[str] = mapped_column(String)
+    raw: Mapped[str] = mapped_column(Text)
+    base_release: Mapped[int] = mapped_column(Integer)
+    parser_release: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String, default="open")
+    research_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
 class NormalizationMetadataRecord(Base):
     __tablename__ = "normalization_metadata"
     key: Mapped[str] = mapped_column(String, primary_key=True)

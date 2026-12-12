@@ -1,0 +1,95 @@
+"""Case-form наблюдения: вердикт выводит код (normalize + diff), форма знает только слоты."""
+import pytest
+
+import normalization_agent.services.parser_registry as parser_registry_shim
+from normalization_agent.domain.models.registry import FieldDefinition
+from normalization_agent.services.cases import (
+    attach_draft,
+    build_result,
+    case_status,
+    case_was_submitted,
+    derive_verdict,
+    fill_form,
+    mark_submitted,
+    start_case,
+)
+from normalization_agent.services.publication import publish_draft
+from normalization_agent.storage.drafts import save_draft
+from tests.test_normalization import RAW, runtime_snapshot
+
+
+def publish_initial(parser_snapshot, snapshot):
+    saved = save_draft(snapshot, parser_release=parser_snapshot.version)
+    assert publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
+
+
+@pytest.fixture
+def published(monkeypatch, postgres_registry):
+    parser_snapshot, snapshot = runtime_snapshot()
+    monkeypatch.setattr(parser_registry_shim, "load_active", lambda: parser_snapshot)
+    publish_initial(parser_snapshot, snapshot)
+    return parser_snapshot, snapshot
+
+
+def test_reuse_verdict_guidance_and_submission(published):
+    case = start_case("test.auth", RAW)
+    assert case["status"] == "open"
+    assert case["base_release"] == 1
+    assert derive_verdict(case)["verdict"] == "reuse"
+
+    status = case_status(case["case_id"])
+    assert status["outstanding"] == ["reason"]
+    assert status["next_action"].startswith("set_case")
+
+    filled = fill_form(case["case_id"], reason="Active release покрывает строку")["case"]
+    assert filled["status"] == "open"
+    assert case_status(case["case_id"])["next_action"].startswith("submit")
+
+    result = build_result(filled)
+    assert result.verdict == "reuse"
+    assert result.normalized
+    assert mark_submitted(case["case_id"], result)["case"]["status"] == "submitted"
+    assert case_was_submitted(case["case_id"], result)
+    assert mark_submitted(case["case_id"], result)["error"] == "case_already_submitted"
+    assert fill_form(case["case_id"], reason="задним числом")["error"] == "case_already_submitted"
+
+
+def test_blocked_without_work_then_new_profile_with_draft(published):
+    parser_snapshot, snapshot = published
+    case = start_case("test.missing", RAW)
+    verdict = derive_verdict(case)
+    assert verdict["verdict"] == "blocked"
+    assert "parser_not_found" in verdict["normalize_errors"]
+
+    saved = save_draft(snapshot, parser_release=parser_snapshot.version)
+    attached = attach_draft(case["case_id"], saved["draft_id"])["case"]
+    # профиля не было ни в base, ни в active: наблюдение просит новый profile
+    assert derive_verdict(attached)["verdict"] == "new_profile"
+
+
+def test_extend_when_base_profile_exists(published):
+    parser_snapshot, snapshot = published
+    case = start_case("test.auth", RAW)
+    extended = snapshot.model_copy(update={
+        "normalization_fields": [
+            *snapshot.normalization_fields,
+            FieldDefinition(name="extra_field", description="Extra observation", type="string"),
+        ],
+    }).identified()
+    saved = save_draft(extended, parser_release=parser_snapshot.version)
+    attached = attach_draft(case["case_id"], saved["draft_id"])["case"]
+
+    assert derive_verdict(attached)["verdict"] == "extend"
+    # extend требует черновик — он приложен; ждём только reason
+    assert case_status(case["case_id"])["outstanding"] == ["reason"]
+
+    result = build_result(attached)
+    assert result.verdict == "extend"
+    assert result.draft_id == saved["draft_id"]
+    assert mark_submitted(case["case_id"], result)["ok"] is True
+
+
+def test_form_errors_are_codes(published):
+    assert fill_form("absent-case", reason="x")["error"] == "case_not_found"
+    case = start_case("test.auth", RAW)
+    assert attach_draft(case["case_id"], "absent-draft")["error"] == "normalization_draft_not_found"
