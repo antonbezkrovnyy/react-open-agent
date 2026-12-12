@@ -99,14 +99,18 @@ flowchart TD
     DISPATCH -->|unknown| AGENT[LLM-агент]
 
     subgraph Агентный цикл
-        AGENT --> INSPECT[inspect:<br/>реестр и причины непокрытия]
+        AGENT --> CASE[case-форма:<br/>серверная форма наблюдения<br/>case_id в начале задания]
+        CASE --> INSPECT[inspect:<br/>реестр и причины непокрытия]
         INSPECT --> SEARCH[web_search:<br/>документация формата<br/>SearXNG, RAW обезличен]
         SEARCH --> EXEC[execute:<br/>пробные кирпичики на строке]
         EXEC --> DRAFT[save_draft → validate_draft]
         DRAFT --> PUBLISH[publish_draft]
+        PUBLISH --> FILL[set_case:<br/>описание, обоснование,<br/>research-отчёт в форму]
+        FILL --> SUBMIT[submit:<br/>гейт + итог собирает система]
     end
 
-    PUBLISH --> RELEASE[Новый релиз реестра]
+    SUBMIT -->|submitted| RELEASE[Новый релиз реестра]
+    PUBLISH --> RELEASE
     RELEASE --> DISPATCH
     FIELDS --> FEEDBACK[feedback: если не хватило<br/>инструмента/понимания]
 ```
@@ -122,6 +126,9 @@ flowchart TD
   (типы string/ip/timestamp/json/…), applicability-условия, diagnosis при неуспехе.
 - **Research-отчёты** — что агент узнал о незнакомом формате: структура, стратегия,
   pitfalls, uncertainties с уровнем уверенности.
+- **Case-формы** — на сервере остаётся форма наблюдения (слоты модели, пришённый
+  research, собранный submit-ом ответ, выведенный вердикт) — аудит «что знала модель
+  и что вывела система».
 - **Feedback-записи** — о чём агенту не хватило (см. «Киллер-фичи»).
 
 ## Киллер-фичи
@@ -133,8 +140,11 @@ flowchart TD
 
 ### 2. LLM только там, где детерминизма нет
 Всё, что реестр уже умеет, обрабатывает обычный код без LLM-вызовов (dispatch + кэш).
-Модель включается лишь на незнакомом формате и обязана вернуть результат через
-структурированный `ParserResponse` с валидацией каждого шага.
+Модель включается лишь на незнакомом формате и заполняет **case-форму** (описание
+строки, обоснование, research-отчёт); итоговый `ParserResponse` собирает `submit` —
+`decision` и `parser_id` **выводятся из фактов** (dispatch active release + diff
+черновика с базовым релизом), а не диктуются моделью. Каждый шаг — через
+валидируемые инструменты с кодами ошибок из доменного каталога.
 
 ### 3. Feedback — агент сообщает разработчику о своих трудностях
 Это канал **«агент → разработчик»** (не обмен между агентами): агент фиксирует, где ему
@@ -188,7 +198,8 @@ feedback — внутренний канал «агент → разработч
 | **Tree-matcher** | собственный мини-язык паттернов (Ref/Seq/Alt/Opt/Repeat) с защитой от backtracking |
 | **Workbench** | интерактивный интерфейс управления реестром для UI (поиск, компоненты, suggestions); часть операторского веб-интерфейса (`web`) |
 | **Semantic** | эмбеддинги снапшота для «похожих парсеров» (Postgres + lexical fallback — поиск по подстрокам при недоступности эмбеддингов) |
-| **ParserResponse** | структурированный ответ LLM-агента: решение (reuse/extend/new_branch/unknown) + parser_id + research-отчёт |
+| **ParserResponse** | структурированный итог наблюдения: решение (reuse/extend/new_branch/unknown) + parser_id + research-отчёт; собирается submit-ом из case-формы, decision выводит система |
+| **Case (форма наблюдения)** | серверная форма одного наблюдения (`parser_cases`): слоты модели + производный вердикт; завершается submit-гейтом |
 | **Системный промпт** | базовая инструкция LLM-агента (`agent/prompts/`): правила работы + JSON-схема ожидаемого ответа |
 | **Dream** | активный review-режим: собирает сигналы и предлагает улучшения, ничего не применяя |
 | **Draft → validate → publish** | цикл изменений реестра: черновик → проверка → атомарная публикация |
@@ -213,7 +224,7 @@ flowchart TD
         EP["entrypoints / agent<br/>CLI, LLM-цикл, тулы"]
     end
     subgraph оркестрация["Оркестрация"]
-        SVC["services<br/>runtime, publication, semantic, dream, workbench"]
+        SVC["services<br/>runtime, publication, semantic, cases, dream, workbench"]
     end
     subgraph базовые["Базовые слои"]
         ENG["engine<br/>детерминированное исполнение"]
@@ -251,9 +262,9 @@ flowchart TD
 |---|---|
 | `src/parser_agent/domain/` | модели реестра (кирпичики, парсеры, снапшот) — контракт всего |
 | `src/parser_agent/engine/` | детерминированное исполнение: dispatch, execute, matchers, валидация |
-| `src/parser_agent/services/` | оркестрация: runtime, publication, semantic, dream, workbench |
-| `src/parser_agent/storage/` | Postgres: релизы, drafts, feedback, research, эмбеддинги |
-| `src/parser_agent/agent/` | LLM-цикл: инструменты, лимиты, траектории |
+| `src/parser_agent/services/` | оркестрация: runtime, publication, semantic, dream, workbench, cases (форма наблюдения) |
+| `src/parser_agent/storage/` | Postgres: релизы, drafts, feedback, research, cases, эмбеддинги |
+| `src/parser_agent/agent/` | LLM-цикл: инструменты, лимиты, траектории, промпты (сборка в `prompts/`, пины в golden-тестах) |
 | `src/parser_agent/entrypoints/` | CLI: разовый прогон, корпус, dream, визуализация |
 | `tests/` | тесты, включая characterization-тесты (golden-фикстуры поведения: любое изменение «случайного» поведения роняет фикстуры — это осознанный контракт) |
 
