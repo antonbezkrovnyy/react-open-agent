@@ -20,7 +20,7 @@ def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypat
     assert evidence["captures"] == {"event": "Accepted", "port": "22", "host": "host1"}
     assert service.ingest("test.auth", RAW, expected=evidence["expected"])["deduplicated"] is True
 
-    def researcher(task, raw, parser_id, work, parser_snapshot, normalization_snapshot, context, allow_save, allow_publish):
+    def researcher(task, raw, parser_id, work, parser_snapshot, normalization_snapshot, context, allow_save, allow_publish, case_id=None):
         candidate = normalization_work(normalized, parser_id)
         saved = save_work(parser_snapshot, normalization_snapshot, candidate)
         published = publish_work(parser_snapshot, saved["draft_id"])
@@ -73,6 +73,30 @@ def test_failed_research_is_persistent_and_does_not_publish(postgres_registry):
     assert stored["status"] == "failed"
     assert stored["error"] == "RuntimeError: research stopped"
     assert service.status()["release"] == 0
+
+
+def test_research_wires_observation_case(postgres_registry):
+    from normalization_agent.services import cases as case_service
+
+    parser_snapshot, _ = runtime_snapshot()
+    service = NormalizationService(parser_snapshot, NormalizationSnapshot())
+    evidence = service.ingest("test.auth", RAW)["evidence"]
+
+    def researcher(*args, case_id, **kwargs):
+        # имитируем живой цикл: модель вела форму, submit собрал итог кодом
+        filled = case_service.fill_form(case_id, reason="blocked: profile missing")
+        done = case_service.mark_submitted(case_id, case_service.build_result(filled["case"]))
+        return {"ok": True, "text": "case wired", "case": done["case"],
+                "validation": {"ok": True, "issues": []}}
+
+    researched = service.research(evidence["evidence_id"], "Observe the row", researcher=researcher)
+    assert researched["ok"] is True
+    assert researched["case_id"]
+    case = service.get_case(researched["case_id"])
+    assert case["status"] == "submitted"
+    assert case["research_id"] == researched["research_id"]
+    assert case["form"]["submitted_result"]["verdict"] == "blocked"
+    assert service.research_detail(researched["research_id"])["status"] == "completed"
 
 
 def test_independent_schema_uses_its_own_alembic_version(tmp_path, monkeypatch):

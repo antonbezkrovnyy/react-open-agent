@@ -1,5 +1,6 @@
 from sqlalchemy import select
 
+from normalization_agent.services import cases as case_service
 from normalization_agent.services import parser_registry
 from normalization_agent.services import research as research_service
 from normalization_agent.storage import research as research_storage
@@ -169,6 +170,8 @@ class NormalizationService:
             return {"ok": False, "error": "stale_normalization_evidence", "evidence_id": evidence_id}
         if publish and not save:
             return {"ok": False, "error": "publish_requires_save"}
+        # наблюдение заведено до исследования (ритуал парсера): case знает base-релизы прогона
+        case = case_service.start_case(evidence["parser_id"], evidence["raw"], evidence["context"])
         started = research_storage.start_research(evidence, task, self.snapshot.version)
         research_id = started["research_id"]
         try:
@@ -182,22 +185,53 @@ class NormalizationService:
                 context=evidence["context"],
                 allow_save=save,
                 allow_publish=publish,
+                case_id=case["case_id"],
             )
         except Exception as error:
             research_storage.fail_research(research_id, error)
-            return {"ok": False, "research_id": research_id, "error": f"{type(error).__name__}: {error}"}
+            return {"ok": False, "research_id": research_id, "case_id": case["case_id"],
+                    "error": f"{type(error).__name__}: {error}"}
         if save and not result.get("draft", {}).get("ok"):
             result = {**result, "ok": False, "error": "normalization_draft_not_created"}
         if publish and not result.get("publish", {}).get("ok"):
             result = {**result, "ok": False, "error": result.get("publish", {}).get("error", "normalization_release_not_published")}
         research_storage.finish_research(research_id, result)
+        if (result.get("case") or {}).get("status") == "submitted":
+            # замкнутый ритуал:research цепляется к собранному наблюдению
+            case_service.attach_research(case["case_id"], research_id)
         if result.get("publish", {}).get("ok"):
             self.refresh()
-        return {"research_id": research_id, **result}
+        return {"research_id": research_id, "case_id": case["case_id"], **result}
 
     def research_list(self, parser_id: str = "", status: str = "", limit: int = 100) -> dict:
         items = research_storage.list_research(parser_id, status, limit)
         return {"ok": True, "items": items, "total": len(items)}
+
+    # --- наблюдение (case-form): имена — зеркало runtime-фасада парсера ---
+
+    def start_case(self, parser_id: str, raw: str, context: dict | None = None) -> dict:
+        return case_service.start_case(parser_id, raw, context)
+
+    def get_case(self, case_id: str) -> dict | None:
+        return case_service.get_case(case_id)
+
+    def fill_case(self, case_id: str, **slots) -> dict:
+        return case_service.fill_form(case_id, **slots)
+
+    def attach_case_draft(self, case_id: str, draft_id: str) -> dict:
+        return case_service.attach_draft(case_id, draft_id)
+
+    def case_status(self, case_id: str) -> dict:
+        return case_service.case_status(case_id)
+
+    def mark_case_submitted(self, case_id: str, result) -> dict:
+        return case_service.mark_submitted(case_id, result)
+
+    def attach_case_research(self, case_id: str, research_id: int) -> dict:
+        return case_service.attach_research(case_id, research_id)
+
+    def case_was_submitted(self, case_id: str, result) -> bool:
+        return case_service.case_was_submitted(case_id, result)
 
     def research_detail(self, research_id: int) -> dict | None:
         return research_storage.get_research(research_id)
