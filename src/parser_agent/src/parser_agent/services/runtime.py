@@ -184,6 +184,53 @@ def run_dream(request=None, raws: list[str] | None = None) -> dict:
     )
 
 
+def start_case(raw: str) -> dict:
+    from parser_agent.services import cases
+
+    return cases.start_case(raw)
+
+
+def get_case(case_id: str) -> dict | None:
+    from parser_agent.services import cases
+
+    return cases.get_case(case_id)
+
+
+def fill_case(case_id: str, **slots) -> dict:
+    from parser_agent.services import cases
+
+    return cases.fill_form(case_id, **slots)
+
+
+def attach_case_draft(case_id: str, draft_id: str) -> dict:
+    from parser_agent.services import cases
+
+    return cases.attach_draft(case_id, draft_id)
+
+
+def case_status(case_id: str) -> dict:
+    from parser_agent.services import cases
+
+    return cases.case_status(case_id)
+
+
+def mark_case_submitted(case_id: str, response) -> dict:
+    from parser_agent.services import cases
+
+    return cases.mark_submitted(case_id, response)
+
+
+def attach_case_research(case_id: str, research_id: int) -> dict:
+    from parser_agent.services import cases
+
+    return cases.attach_research(case_id, research_id)
+
+
+def case_was_submitted(case_id: str, response) -> bool:
+    from parser_agent.services import cases
+
+    return cases.case_was_submitted(case_id, response)
+
 def apply_compaction() -> dict:
     snapshot = load_active()
     compacted, compaction = compact_snapshot(snapshot)

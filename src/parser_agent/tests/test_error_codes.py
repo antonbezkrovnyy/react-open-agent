@@ -132,6 +132,14 @@ def test_feedback_tool_argument_guards():
     assert resolve["error"] == "feedback_id_and_resolution_required"
 
 
+def test_storage_exception_codes_are_declared():
+    # поднимается репозиториями/хранилищем как исключение-код (не ответ данных)
+    from parser_agent.domain import ERROR_CATALOG
+
+    for code in ["draft_version_must_be_zero", "active_release_metadata_missing"]:
+        assert code in ERROR_CATALOG
+
+
 def test_storage_repository_guards_raise_closed_codes():
     with pytest.raises(ValueError, match="feedback_agent_must_be_parser_or_normalization"):
         report_feedback(None, "категория", "сводка", agent="bogus")

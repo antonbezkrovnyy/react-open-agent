@@ -9,6 +9,8 @@
   ParserResponse (вердикт агента).
 - `contracts.py` — контракт выхода парсера (производная модель, считается кодом).
 - `tool_results.py` — конверт результатов тулов агента.
+- `errors.py` — каталог кодов ошибок (ErrorSpec/ERROR_CATALOG): единый источник
+  правды о смыслах и recovery; KNOWN_ERROR_CODES скриптов генерируется отсюда.
 - `issues.py` — язык диагностики валидации (модели) + рантайм-контракты движка
   (TypedDict: ExecutionResult/ParserMatch/DispatchResult).
 
@@ -31,6 +33,8 @@ from .registry import (
     SourceRef,
     make_layer,
 )
+from .case import CaseForm, ObservationCase
+from .errors import ERROR_CATALOG, ErrorSpec, explain_error
 from .research import (
     FormatFeature,
     ParserResponse,
@@ -68,4 +72,11 @@ __all__ = [
     "Uncertainty",
     "ResearchReport",
     "ParserResponse",
+    # каталог кодов ошибок
+    "ErrorSpec",
+    "ERROR_CATALOG",
+    "explain_error",
+    # форма наблюдения
+    "CaseForm",
+    "ObservationCase",
 ]

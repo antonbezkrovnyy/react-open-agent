@@ -1,103 +1,24 @@
 """Детерминированная проверка контракта кодов ошибок.
 
-Проверяет, что все известные коды ошибок (захардкожены как known-good список)
-присутствуют в тестах или golden-фикстурах. Это защита от того, что код ошибки
-изменили/удалили, а тесты не обновили.
+Каталог живёт в домене (`domain/models/errors.py`, ERROR_CATALOG) — скрипт
+генерирует KNOWN_ERROR_CODES оттуда, поэтому рассинхрон «код в коде vs код в
+каталоге» закрыт по построению. Проверки:
 
-Использование:
-    python scripts/check_error_codes.py [--verbose]
+1. каждый llm-код (доходит до модели) обязан иметь recovery — блокирует прогон;
+2. каждый код каталога обязан буквально встречаться в тестах/golden-фикстурах —
+   предупреждение (не блокирует, но указывает на незакрытый контракт).
 
-Коды ошибок — публичный контракт: они сериализуются в БД и доходят до LLM
-как recoverable-подсказки. Если код есть в коде, но его нет ни в тестах,
-ни в фикстурах — это нарушение контракта.
+Запуск: python scripts/check_error_codes.py [-v]  (или: just error-codes)
 """
-
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-# Known-good список кодов ошибок из доменных валидаторов и движка
-# (обновляй при добавлении новых кодов в код)
-KNOWN_ERROR_CODES = {
-    # domain/models/registry.py, domain/models/research.py
-    "contract_source_mismatch",
-    "raw must be dynamic and required",
-    "dispatch message id must be required",
-    "layer ids must be unique",
-    "parser layers require exactly one $raw root",
-    "invalid_layer_source",
-    "unknown_source_layer",
-    "layer_dependency_cycle",
-    "required_fields must be unique",
-    "literal values must be nonempty",
-    "literal values must be unique",
-    "literal values and negative examples must be disjoint",
-    "source path must be empty or JSON Pointer",
-    "probe codec currently supports only json",
-    "capture condition requires equals, one_of or present",
-    "unknown response must not reference a parser",
-    "accepted response requires parser_id",
-    "parser_id_family_mismatch",
-    "duplicate_component_name",
-    "duplicate_parser_id",
-    
-    # engine/validate.py
-    "invalid_identity_or_dependency_pins",
+from parser_agent.domain import ERROR_CATALOG  # noqa: E402
 
-    # engine/layers.py
-    "missing_source_path",
-    "invalid_source",
-    "missing_source_layer",
-    "invalid_source_type",
-    "uncovered_probe_remainder",
-    "ambiguous_remainder_consumers",
-    
-    # engine/matchers/tree.py
-    "invalid_tree_dsl:empty_sequence",
-    "invalid_tree_dsl:expected_bounded_repetition",
-    "invalid_tree_dsl:invalid_repetition_range",
-    "invalid_tree_dsl:multiple_quantifiers",
-    "invalid_tree_dsl:only_non_capturing_groups",
-    "invalid_tree_dsl:unclosed_group",
-    "composite_mismatch",
-    
-    # engine/pipeline.py (CEF)
-    "invalid_cef_prefix",
-    "invalid_extension_key_at",
-    "duplicate_extension_key",
-    "unterminated_quoted_value",
-    "invalid_character_after_quoted_value",
-    
-    # services/feedback.py
-    "category_and_summary_required",
-    "feedback_id_and_resolution_required",
-    
-    # services/runtime.py
-    "compaction_equivalence_failed",
-    
-    # storage/feedback.py
-    "feedback_agent_must_be_parser_or_normalization",
-    "feedback_target_agent_must_be_parser_or_normalization",
-    
-    # services/semantic.py
-    "embedding_provider_batch_size_mismatch",
-    "embedding_provider_returned_zero_vector",
-    
-    # services/dream.py / localization
-    "english_description_empty",
-    "localization_identifier_mismatch",
-    "localization_response_not_object",
-    "research_localization_root_missing",
-    "research_not_found",
-    
-    # engine/matchers/atoms.py (resource limits)
-    "resource_limit:max_json_depth",
-    "resource_limit:max_json_fields",
-    # engine/matchers/codecs.py, engine/pipeline.py (JSON)
-    "reserved_field_collision",
-}
+# Каталог генерируется из домена: новый код ошибки = новая запись ERROR_CATALOG.
+KNOWN_ERROR_CODES = set(ERROR_CATALOG)
 
 # Каталог с тестами
 TESTS_DIR = Path(__file__).parent.parent / "tests"
@@ -149,7 +70,22 @@ def find_codes_in_tests() -> set[str]:
     return codes
 
 
+def check_recovery() -> list[str]:
+    """llm-коды обязаны иметь recovery — это блокирующая проверка."""
+    return [
+        spec.code for spec in ERROR_CATALOG.values()
+        if spec.llm and not spec.recovery.strip()
+    ]
+
+
 def main(verbose: bool = False) -> int:
+    broken_recovery = check_recovery()
+    if broken_recovery:
+        print(f"❌ {len(broken_recovery)} llm-кодов без recovery (публичный контракт нарушен):")
+        for code in sorted(broken_recovery):
+            print(f"  - {code}")
+        return 1
+
     test_codes = find_codes_in_tests()
 
     missing = KNOWN_ERROR_CODES - test_codes
@@ -165,7 +101,7 @@ def main(verbose: bool = False) -> int:
     if missing:
         print(f"\n⚠️  Предупреждение: {len(missing)} кодов ошибок нет в тестах.")
         print("Это не блокирует прогон, но указывает на незакрытый контракт.")
-        print("Добавь тесты или golden-фикстуры для этих кодов, или обнови KNOWN_ERROR_CODES.")
+        print("Добавь тесты или golden-фикстуры для этих кодов, или обнови ERROR_CATALOG.")
         return 0  # Не блокируем, но предупреждаем
 
     print("✅ Контракт кодов ошибок соблюдён: все известные коды покрыты тестами.")

@@ -15,7 +15,7 @@ storage такое и зачем; этот файл — как здесь мен
 | Изменение `models.py` — только со своей alembic-ревизией; дрейф моделей и `versions/` не переживёт round-trip. `downgrade` обязателен и исполняемый | `test_migrations.py` (вверх/вниз/вверх) |
 | Время — `DateTime(timezone=True)` + `utc_datetime()`; наивных datetime и строковых дат в колонках нет | миграция 0002, ревью |
 | Исключения — только сломанный инвариант, всегда кодом (`draft_version_must_be_zero`, `active_release_metadata_missing`, guard-коды feedback/localization/research), никогда прозой; данные проверяет домен, не raise | `just error-codes`, ревью |
-| Guard-коды репозиториев — публичный контракт (уходят в отчёты/тесты): меняешь состав — синхронизируй KNOWN_ERROR_CODES и тесты обоих агентов | `just error-codes`, `test_error_codes.py` |
+| Guard-коды репозиториев — публичный контракт (уходят в отчёты/тесты): меняешь состав — синхронизируй `ERROR_CATALOG` и тесты обоих агентов | `just error-codes`, `test_error_codes.py` |
 | Новые таблицы/функции появляются вместе с потребителем в services (выше — только через фасад `runtime`); «на всякий случай» запрещено, потребитель умер — имя уходит (см. аудит runtime) | grep-ревью |
 | Дедуп feedback — по подписи канонического хэша `(agent, target_agent, category, summary)`: состав подписи меняет семантику слияния повторов во всех агентах | `test_feedback_agents.py`, web UI |
 

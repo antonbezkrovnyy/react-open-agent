@@ -41,6 +41,7 @@ normalization_agent до таблиц не доходят, их путь обр�
 | `parser_semantic_embeddings` | векторы документов индекса | PK `(entity_kind, entity_id, model_name)` + `content_hash` — инкрементальность upsert |
 | `parser_localized_descriptions` | английские зеркала описаний | PK `(kind, id, field)` + content_hash |
 | `parser_research` | ответы исследования (+ локализованные `_ru`) | PK id |
+| `parser_cases` | формы наблюдения: слоты + собранный submit-ом ответ | PK `case_id`; форма при чтении проходит `CaseForm.model_validate` |
 
 ## Форма и границы
 
@@ -86,7 +87,7 @@ Round-trip (вверх/вниз/вверх) — тестируемый конт�
 | Файл | Что в нём |
 |---|---|
 | `db.py` | движки (кэш), `SessionFactory`, `session_scope`, `utc_datetime` |
-| `models.py` | семь таблиц; `JSON_VALUE` = JSON с JSONB-вариантом для Postgres |
+| `models.py` | восемь таблиц; `JSON_VALUE` = JSON с JSONB-вариантом для Postgres |
 | `migrations.py` | alembic из кода: upgrade head / downgrade до ревизии |
 | `releases.py` | активный указатель, загрузка снапшотов, история, поиск по hash |
 | `drafts.py` | save (хэш=id), get, update статуса, чистка опубликованных |

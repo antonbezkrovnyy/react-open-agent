@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
+from .tools import MUTATING_TOOLS
 from .trajectory import TrajectoryRecorder
 from .validation import check_response
 
@@ -28,20 +29,17 @@ def validation_error_details(error: ValidationError) -> list[dict]:
     return json.loads(error.json())
 
 
-def validation_error_response(error: ValidationError) -> str:
+def validation_error_response(
+    error: ValidationError,
+    code: str = "invalid_response",
+    message: str = "Исправь только ParserResponse по схеме; не повторяй исследование.",
+) -> str:
     details = [{
         "parameter": ".".join(str(part) for part in item["loc"]) or "arguments",
         "problem": item["msg"],
         "received": repr(item.get("input"))[:500],
     } for item in validation_error_details(error)]
-    return error_response(
-        "invalid_response",
-        "Исправь только ParserResponse по схеме; не повторяй исследование.",
-        invalid_parameters=details,
-    )
-
-
-MUTATING_TOOLS = {"save_draft", "publish_draft"}
+    return error_response(code, message, invalid_parameters=details)
 
 
 @dataclass
@@ -55,6 +53,7 @@ class _RunState:
     notified_tool_operations: set[str] = field(default_factory=set)
     mutation_generation: int = 0
     pending_correction: str | None = None
+    submitted_response: dict | None = None
 
 
 def _check_limits(state: _RunState) -> None:
@@ -71,12 +70,17 @@ def _tool_payload(message: ToolMessage) -> dict:
 
 
 def _guard_repeated_failure(state: _RunState, name: str, signature: str) -> None:
+    """Повтор провала с теми же аргументами — коррективный сигнал модели.
+
+    Убивать прогон вправе только повтор МУТИРУЮЩЕЙ операции: провал read-only
+    инструмента — диагностические данные, а не отказ агента.
+    """
     generation = state.failed_tool_operations.get(signature)
     if generation != state.mutation_generation:
         state.failed_tool_operations[signature] = state.mutation_generation
         state.notified_tool_operations.discard(signature)
         return
-    if signature in state.notified_tool_operations:
+    if name in MUTATING_TOOLS and signature in state.notified_tool_operations:
         raise RuntimeError("repeated_failed_tool_operation")
     state.notified_tool_operations.add(signature)
     state.pending_correction = (
@@ -107,6 +111,9 @@ def _handle_tool_result(
             state.notified_tool_operations.discard(signature)
             if name in MUTATING_TOOLS:
                 state.mutation_generation += 1
+    if payload.get("submitted") is True and payload.get("response") is not None:
+        # Форма собрана submit-ом: итоговый ответ пришёл из case, цикл завершён.
+        state.submitted_response = payload["response"]
     if show_tools and not compact_tools:
         print(f"Tool result: {message.content}", flush=True)
 
@@ -166,15 +173,25 @@ def _consume_stream(
         for source, update in chunk["data"].items():
             if source not in ("model", "tools"):
                 continue
-            _handle_message(
-                source,
-                update["messages"][-1],
-                state,
-                trajectory,
-                show_tools,
-                compact_tools,
-                model_metrics,
-            )
+            if source == "model":
+                messages = [update["messages"][-1]]
+            else:
+                # узел tools отдаёт по одному ToolMessage на каждый параллельный
+                # вызов — учитывать обязаны все, иначе pending-операции утекают
+                messages = list(update["messages"])
+            for message in messages:
+                _handle_message(
+                    source,
+                    message,
+                    state,
+                    trajectory,
+                    show_tools,
+                    compact_tools,
+                    model_metrics,
+                )
+        if state.submitted_response is not None:
+            # submit закрыл форму — дальнейшие шаги модели не нужны
+            break
     return final_state
 
 
@@ -258,22 +275,26 @@ def run_step(
         final_state = _consume_stream(
             agent, messages, state, trajectory, show_tools, compact_tools, model_metrics,
         )
-        if final_state is None:
-            raise RuntimeError("Агент не вернул финальное состояние")
-        if state.pending_correction is not None:
-            messages = list(final_state["messages"])
-            messages.append(HumanMessage(content=state.pending_correction))
-            state.pending_correction = None
-            continue
-        try:
-            response = ParserResponse.model_validate_json(unwrap_json_fence(_final_content(final_state) or ""))
-        except ValidationError as error:
-            messages = _validation_recovery(error, final_state, raw, trajectory, runner_feedback_ids)
-            continue
-        issue = check_response(response, raw)
-        if issue:
-            messages = _issue_recovery(issue, final_state, raw, trajectory, runner_feedback_ids)
-            continue
+        if state.submitted_response is not None:
+            # форма собрана submit-ом: ответ уже прошёл раннер-гейт в инструменте
+            response = ParserResponse.model_validate(state.submitted_response)
+        else:
+            if final_state is None:
+                raise RuntimeError("Агент не вернул финальное состояние")
+            if state.pending_correction is not None:
+                messages = list(final_state["messages"])
+                messages.append(HumanMessage(content=state.pending_correction))
+                state.pending_correction = None
+                continue
+            try:
+                response = ParserResponse.model_validate_json(unwrap_json_fence(_final_content(final_state) or ""))
+            except ValidationError as error:
+                messages = _validation_recovery(error, final_state, raw, trajectory, runner_feedback_ids)
+                continue
+            issue = check_response(response, raw)
+            if issue:
+                messages = _issue_recovery(issue, final_state, raw, trajectory, runner_feedback_ids)
+                continue
         feedback.resolve_recovered(runner_feedback_ids, "ParserResponse прошёл Registry schema, execution и persistence checks.")
         if trajectory is not None:
             trajectory.record("response_accepted", response=response.model_dump(mode="json"))

@@ -26,7 +26,7 @@ def check_response(response: ParserResponse, raw: str) -> dict | None:
             "Добавь research_report без executable parser JSON и повтори проверку.",
         )
     if response.decision == "unknown":
-        open_feedback = runtime.list_feedback("open")
+        open_feedback = runtime.list_feedback("open", agent="parser")
         if any(item["blocking"] and raw in item["evidence"] for item in open_feedback):
             return None
         return problem(

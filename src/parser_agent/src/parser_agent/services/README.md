@@ -44,7 +44,8 @@ web и `normalization_agent` импортируют `runtime` под алиас�
 
 | Файл | Что в нём |
 |---|---|
-| `runtime.py` | фасад: соединение, draft/release/research/feedback/localization операции, `run_dream`, `apply_compaction`, `counts` |
+| `runtime.py` | фасад: соединение, draft/release/research/feedback/localization/case операции, `run_dream`, `apply_compaction`, `counts` |
+| `cases.py` | форма наблюдения: заведение case, слоты, деривация `decision`/`parser_id` (dispatch + diff с base_release), submit-гейт |
 | `publication.py` | `publish_draft` (путь релиза), `with_evidence_history`, контракт `SemanticIndexer` |
 | `research.py` | сохранение исследования + пересчёт семантики в одной транзакции |
 | `semantic.py` | тексты документов, embedding-индекс, поиск, preflight, лексический фолбэк |
@@ -153,7 +154,7 @@ RAW-строк и наблюдаемых значений web search не вид
 
 Каталог строковых кодов слоя (`draft_not_found`, `stale_draft`,
 `registry_validation_failed`, `semantic_index_failed`, `unsafe_query`,
-`searxng_unavailable`, …) живёт в `KNOWN_ERROR_CODES` и закрыт тестами
+`searxng_unavailable`, …) живёт в `ERROR_CATALOG` домена и закрыт тестами
 (`just error-codes`). Дисциплина одна: публичные операции возвращают словарь
 с `ok`, исключение из движка/хранилища наружу не выпускается там, где его
 можно выразить кодом; запись релиза и индекс атомарны (fail индекса —

@@ -6,11 +6,11 @@ from langchain_core.messages import HumanMessage
 
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
-from parser_agent.services.runtime import save_research
+from parser_agent.services import runtime
 from .trajectory import TrajectoryRecorder
 
 from .loop import run_step
-from .prompts import PROMPT_VERSION, REGISTRY_RESEARCH_PROMPT, prompt_hash
+from .prompts import PROMPT_VERSION, observation_prompt, prompt_hash
 
 
 def run_observation(
@@ -28,8 +28,10 @@ def run_observation(
 ) -> tuple[ParserResponse, int]:
     if trace_path is None:
         trace_path = Path(os.getenv("PARSER_TRACE_PATH", "tmp/bricks.traces.jsonl"))
-    trajectory = TrajectoryRecorder(trace_path, trace_context)
-    prompt = REGISTRY_RESEARCH_PROMPT.replace("{log}", raw)
+    case = runtime.start_case(raw)
+    trajectory_context = {"case_id": case["case_id"], **(trace_context or {})}
+    trajectory = TrajectoryRecorder(trace_path, trajectory_context)
+    prompt = observation_prompt(raw, case["case_id"])
     if diagnosis is not None:
         prompt += (
             "\n\nДетерминированная diagnosis для непокрытой RAW. Изменяй только failed layer "
@@ -48,6 +50,7 @@ def run_observation(
         prompt=prompt,
         prompt_version=PROMPT_VERSION,
         prompt_sha256=prompt_hash(prompt),
+        system_prompt_sha256=getattr(agent, "system_prompt_sha256", None),
         diagnosis=diagnosis,
         guidance=guidance,
     )
@@ -62,7 +65,10 @@ def run_observation(
             model_metrics=model_metrics,
             trajectory=trajectory,
         )
-        saved = save_research(response)
+        saved = runtime.save_research(response)
+        if runtime.case_was_submitted(case["case_id"], response):
+            runtime.attach_case_research(case["case_id"], saved["id"])
+            trajectory.record("case_submitted", case_id=case["case_id"], research_id=saved["id"])
         trajectory.record("research_saved", research_id=saved["id"])
     except Exception as error:
         trajectory.record("trace_error", error=f"{type(error).__name__}: {error}")

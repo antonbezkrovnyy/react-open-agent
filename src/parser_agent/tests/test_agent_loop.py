@@ -47,14 +47,48 @@ def exchange(state: _RunState, name: str, identifier: str, content: str, **args)
     _handle_message("tools", ToolMessage(content=content, tool_call_id=identifier, name=name), state, None, False, False, None)
 
 
-def test_repeated_failure_asks_for_correction_then_stops():
+def test_repeated_readonly_failure_asks_correction_without_stopping():
+    # Провал read-only инструмента — диагностические данные: коррекция, но не отказ.
     state = run_state()
     exchange(state, "inspect", "c1", '{"ok": false, "error": "boom"}', raw="x")
     exchange(state, "inspect", "c1", '{"ok": false, "error": "boom"}', raw="x")
     assert state.pending_correction is not None
     assert "inspect" in state.pending_correction
+    exchange(state, "inspect", "c1", '{"ok": false, "error": "boom"}', raw="x")
+    assert state.pending_correction is not None
+
+
+def test_repeated_mutation_failure_stops_run():
+    state = run_state()
+    exchange(state, "save_draft", "d1", '{"ok": false, "error": "invalid_draft"}')
+    exchange(state, "save_draft", "d1", '{"ok": false, "error": "invalid_draft"}')
+    assert state.pending_correction is not None
     with pytest.raises(RuntimeError, match="repeated_failed_tool_operation"):
-        exchange(state, "inspect", "c1", '{"ok": false, "error": "boom"}', raw="x")
+        exchange(state, "save_draft", "d1", '{"ok": false, "error": "invalid_draft"}')
+
+
+def test_parallel_tool_results_are_all_processed():
+    from parser_agent.agent.loop import _consume_stream
+
+    calls = [
+        {"name": "inspect", "args": {"raw": "a"}, "id": "c1"},
+        {"name": "inspect", "args": {"raw": "b"}, "id": "c2"},
+    ]
+
+    class FakeAgent:
+        def stream(self, state, **kwargs):
+            yield {"type": "updates", "data": {"model": {"messages": [AIMessage(content="", tool_calls=calls)]}}}
+            yield {"type": "updates", "data": {"tools": {"messages": [
+                ToolMessage(content='{"ok": true}', tool_call_id="c1", name="inspect"),
+                ToolMessage(content='{"ok": false, "error": "boom"}', tool_call_id="c2", name="inspect"),
+            ]}}}
+            yield {"type": "values", "data": {"messages": []}}
+
+    state = run_state()
+    _consume_stream(FakeAgent(), [], state, None, False, False, None)
+    assert state.tool_calls == 2
+    # ни одна pending-операция не утекла: учтены оба параллельных результата
+    assert state.pending_tool_operations == {}
 
 
 def test_repeated_failure_is_allowed_after_a_registry_mutation():

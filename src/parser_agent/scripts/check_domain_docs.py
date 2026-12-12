@@ -11,7 +11,7 @@ from pydantic.fields import FieldInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from parser_agent.domain.models import contracts, issues, primitives, registry, research, tool_results  # noqa: E402
+from parser_agent.domain.models import case, contracts, errors, issues, primitives, registry, research, tool_results  # noqa: E402
 
 # Модели/поля без description по согласованию (служебные поля-дискриминаторы,
 # union-поля, описанные в докстринге модели).
@@ -47,7 +47,7 @@ def check_model(model):
 def main():
     problems = []
     seen = set()
-    for module in (registry, research, contracts, tool_results, issues, primitives):
+    for module in (registry, research, contracts, tool_results, issues, errors, case, primitives):
         for model in collect_models(module):
             if model in seen:
                 continue

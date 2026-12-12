@@ -38,6 +38,18 @@ class DraftRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class CaseRecord(Base):
+    __tablename__ = "parser_cases"
+    case_id: Mapped[str] = mapped_column(String, primary_key=True)
+    raw: Mapped[str] = mapped_column(Text)
+    base_release: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String, default="open")
+    research_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class FeedbackRecord(Base):
     __tablename__ = "parser_feedback"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

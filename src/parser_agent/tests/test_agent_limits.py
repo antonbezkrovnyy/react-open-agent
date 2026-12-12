@@ -26,19 +26,24 @@ class TwoToolsAgent:
         yield {"type": "values", "data": {"messages": [message]}}
 
 
-class RepeatedFailedToolAgent:
-    def stream(self, *args, **kwargs):
-        call = {"name": "execute", "args": {"raw": "same"}, "id": "call-1"}
-        model = AIMessage(content="not-json", tool_calls=[call])
-        tool = ToolMessage(
-            content='{"ok":false,"error":"no_match"}',
-            tool_call_id="call-1",
-            name="execute",
-            status="error",
-        )
-        yield {"type": "updates", "data": {"model": {"messages": [model]}}}
-        yield {"type": "updates", "data": {"tools": {"messages": [tool]}}}
-        yield {"type": "values", "data": {"messages": [model, tool]}}
+def repeated_failure_agent(name: str, error: str):
+    """Модель, упорно зовущая один тул с теми же аргументами и получающая отказ."""
+
+    class RepeatedFailedToolAgent:
+        def stream(self, *args, **kwargs):
+            call = {"name": name, "args": {"raw": "same"}, "id": "call-1"}
+            model = AIMessage(content="not-json", tool_calls=[call])
+            tool = ToolMessage(
+                content=f'{{"ok":false,"error":"{error}"}}',
+                tool_call_id="call-1",
+                name=name,
+                status="error",
+            )
+            yield {"type": "updates", "data": {"model": {"messages": [model]}}}
+            yield {"type": "updates", "data": {"tools": {"messages": [tool]}}}
+            yield {"type": "values", "data": {"messages": [model, tool]}}
+
+    return RepeatedFailedToolAgent()
 
 
 class UnknownResponseAgent:
@@ -105,10 +110,11 @@ def test_tool_call_budget_stops(postgres_registry, monkeypatch, tmp_path):
         )
 
 
-def test_repeated_identical_failed_tool_operation_stops(postgres_registry, monkeypatch, tmp_path):
+def test_repeated_identical_failed_mutation_stops(postgres_registry, monkeypatch, tmp_path):
+    # Убивает прогон только повтор мутирующей операции (loop._guard_repeated_failure).
     with pytest.raises(RuntimeError, match="repeated_failed_tool_operation"):
         observation.run_observation(
-            RepeatedFailedToolAgent(),
+            repeated_failure_agent("save_draft", "invalid_draft"),
             "new raw",
             show_response=False,
             show_tools=False,
@@ -118,6 +124,19 @@ def test_repeated_identical_failed_tool_operation_stops(postgres_registry, monke
         item["category"] == "research_failed"
         for item in postgres_registry.list_feedback("open")
     )
+
+
+def test_repeated_identical_failed_readonly_never_stops_run(postgres_registry, monkeypatch, tmp_path):
+    # Провал read-only — диагностика, не отказ: цикл шлёт коррекцию, пока не кончится бюджет.
+    monkeypatch.setenv("PARSER_AGENT_MAX_MODEL_CALLS", "4")
+    with pytest.raises(RuntimeError, match="agent_model_call_limit"):
+        observation.run_observation(
+            repeated_failure_agent("execute", "no_match"),
+            "new raw",
+            show_response=False,
+            show_tools=False,
+            trace_path=tmp_path / "trace.jsonl",
+        )
 
 
 def test_model_budget_is_per_observation_not_corpus_total(postgres_registry, monkeypatch):

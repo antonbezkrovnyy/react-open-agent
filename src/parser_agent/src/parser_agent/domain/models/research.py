@@ -78,7 +78,7 @@ class ParserResponse(RegistryModel):
     parser_id: str | None = Field(default=None, description="Идентификатор парсера (обязателен при decision ≠ unknown)")
     log_description: str = Field(default="", description="Описание лога")
     reason: str = Field(min_length=1, description="Обоснование решения")
-    research_report: ResearchReport | None = Field(default=None, description="Отчёт исследования (для decision='unknown')")
+    research_report: ResearchReport | None = Field(default=None, description="Отчёт исследования: обязателен при decision='extend'/'new_branch', отсутствует при 'unknown', необязателен при 'reuse'")
 
     @model_validator(mode="after")
     def check_decision(self):

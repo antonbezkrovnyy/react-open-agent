@@ -123,6 +123,9 @@
     "target_agent": ""
   },
   "inspect": {
+    "atom_patterns": {
+      "FORMAT_TOKEN": "[a-z]+"
+    },
     "atoms": [
       "FORMAT_TOKEN"
     ],
@@ -159,6 +162,7 @@
         ]
       }
     ],
+    "ok": true,
     "parser_id": "test.json_dag",
     "parsers": [
       {
@@ -243,6 +247,7 @@
     "status": "draft"
   },
   "validate_draft": {
+    "draft_id": "draft-characterization",
     "evidence": 2,
     "issues": [],
     "not_checked": [

@@ -1,0 +1,150 @@
+"""Форма наблюдения (Case): деривация вердикта и submit-гейт (DESIGN_case-form).
+
+Без БД — доменные инварианты формы; с БД — протокол через тулы: start →
+заполнение → submit, включая unknown и extend с обязательным report.
+"""
+import pytest
+from pydantic import ValidationError
+
+from parser_agent.domain import CaseForm, ObservationCase, ParserResponse, ResearchReport, StructureNode
+from tests.examples.cisco_registry import publish_cisco
+
+
+def test_submitted_status_requires_response():
+    with pytest.raises(ValidationError, match="submitted case requires response"):
+        ObservationCase(case_id="c1", raw="x", base_release=0, status="submitted")
+
+
+def test_response_requires_submitted_status():
+    form = CaseForm.model_construct(submitted_response=object())
+    with pytest.raises(ValidationError, match="response requires submitted status"):
+        ObservationCase(case_id="c1", raw="x", base_release=0, status="open", form=form)
+
+
+def test_fresh_form_is_empty_and_open():
+    case = ObservationCase(case_id="c1", raw="x", base_release=3)
+    assert case.status == "open"
+    assert case.form == CaseForm()
+
+
+# ── протокол через тулы (БД) ──────────────────────────────────────────────────
+
+
+@pytest.fixture
+def cisco(postgres_registry):
+    publish_cisco()
+    return postgres_registry
+
+
+def covered_raw(registry):
+    return registry.load_active().parsers[0].evidence[0].raw
+
+
+def report_matching(parser):
+    """Report с output contract, совпадающим с executable record_schema."""
+    return ResearchReport(
+        essence="Наблюдаемая ASA-запись с известным output contract",
+        structure=[
+            StructureNode(path="$", format="Одна RAW строка", confidence="observed"),
+            *[StructureNode(path=field.source, format="Наблюдаемое значение", confidence="observed")
+              for field in parser.record_schema],
+        ],
+        record_schema=parser.record_schema,
+    )
+
+
+def test_reuse_flow_derives_decision_from_dispatch(cisco):
+    from parser_agent.agent.tools import case_status, set_case, submit
+
+    raw = covered_raw(cisco)
+    parser_id = cisco.load_active().parsers[0].parser_id
+    started = cisco.start_case(raw)
+    case_id = started["case_id"]
+
+    preview = case_status.invoke({"case_id": case_id})
+    assert preview["verdict_preview"] == {"decision": "reuse", "parser_id": parser_id, "dispatch_status": "covered"}
+    assert set(preview["outstanding"]) == {"log_description", "reason"}
+    assert "set_case" in preview["next_action"]
+
+    incomplete = submit.invoke({"case_id": case_id})
+    assert incomplete["ok"] is False and incomplete["error"] == "case_form_incomplete"
+
+    filled = set_case.invoke({"case_id": case_id, "log_description": "ASA deny line", "reason": "dispatch covered"})
+    assert filled["ok"] is True
+
+    ready = case_status.invoke({"case_id": case_id})
+    assert ready["outstanding"] == [] and "submit(" in ready["next_action"]
+
+    done = submit.invoke({"case_id": case_id})
+    assert done["ok"] is True and done["submitted"] is True
+    assert done["decision"] == "reuse" and done["parser_id"] == parser_id
+    assert cisco.case_was_submitted(case_id, ParserResponse.model_validate(done["response"]))
+
+    again = submit.invoke({"case_id": case_id})
+    assert again["ok"] is False and again["error"] == "case_already_submitted"
+
+
+def test_unknown_flow_requires_blocking_feedback_before_submit(cisco):
+    from parser_agent.agent.tools import feedback, set_case, submit
+
+    raw = "totally unstructured line with no format at all"
+    case_id = cisco.start_case(raw)["case_id"]
+
+    preview = cisco.case_status(case_id)
+    assert preview["verdict_preview"] == {"decision": "unknown", "parser_id": None, "dispatch_status": "unknown"}
+
+    set_case.invoke({"case_id": case_id, "log_description": "Unrecognised line", "reason": "no parser covers it"})
+    blocked = submit.invoke({"case_id": case_id})
+    assert blocked["ok"] is False and blocked["error"] == "missing_unknown_feedback"
+
+    reported = feedback.invoke({
+        "action": "report", "category": "insufficient_evidence", "summary": "format not covered",
+        "evidence": [raw], "blocking": True,
+    })
+    assert reported["ok"] is True
+
+    done = submit.invoke({"case_id": case_id})
+    assert done["ok"] is True and done["decision"] == "unknown" and done["parser_id"] is None
+
+
+def test_extend_flow_derives_extend_and_requires_report(cisco):
+    from parser_agent.agent.tools import save_draft, set_case, submit
+
+    snapshot = cisco.load_active()
+    raw = snapshot.parsers[0].evidence[0].raw
+    parser = snapshot.parsers[0]
+    case_id = cisco.start_case(raw)["case_id"]
+
+    revised = parser.model_copy(update={"description": "Extended after the case started"})
+    saved = save_draft.invoke({"parsers": [revised.model_dump(mode="json")], "case_id": case_id})
+    assert saved["ok"] is True and saved["case_attached"] is True
+    published = cisco.publish_draft(saved["draft_id"])
+    assert published["ok"] is True
+
+    preview = cisco.case_status(case_id)
+    assert preview["verdict_preview"]["decision"] == "extend"
+    assert "report" in preview["outstanding"]
+
+    set_case.invoke({"case_id": case_id, "log_description": "ASA deny line", "reason": "branch extended"})
+    without_report = submit.invoke({"case_id": case_id})
+    assert without_report["error"] == "case_form_incomplete" and "report" in without_report["outstanding"]
+
+    set_case.invoke({"case_id": case_id, "report": report_matching(parser).model_dump(mode="json")})
+    done = submit.invoke({"case_id": case_id})
+    assert done["ok"] is True and done["decision"] == "extend" and done["parser_id"] == parser.parser_id
+
+    stored = cisco.get_case(case_id)
+    assert stored["status"] == "submitted"
+    assert stored["form"]["draft_id"] == saved["draft_id"]
+    assert stored["form"]["submitted_response"]["decision"] == "extend"
+
+
+def test_form_tools_reject_missing_and_unknown_case(cisco):
+    from parser_agent.agent.tools import case_status, set_case, submit
+
+    for tool in (case_status, set_case, submit):
+        arguments = {"case_id": "missing-case"}
+        if tool is set_case:
+            arguments["reason"] = "noop"
+        result = tool.invoke(arguments)
+        assert result["ok"] is False and result["error"] == "case_not_found"

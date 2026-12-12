@@ -73,7 +73,7 @@ def checkpoint_for_messages(messages: list, interval: int = 10) -> dict | None:
         "Контрольная точка исследования. Сначала выведи короткий блок MEMORY: "
         "текущая Family/parser, failed layer, что уже испробовано и отклонено, "
         "какая новая информация получена и какое одно следующее действие минимально необходимо. "
-        "Сверь путь с search → execute → diagnose → minimal revision → validate → save → execute. "
+        "Сверь путь с inspect → execute → diagnose → minimal revision → save → validate → publish → execute. "
         "Если путь неверен, измени его; не повторяй attempts без новой информации. "
         f"Attempt ledger: {ledger}"
     )
