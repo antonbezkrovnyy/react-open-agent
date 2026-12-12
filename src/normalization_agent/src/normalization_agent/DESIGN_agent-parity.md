@@ -229,7 +229,20 @@ GC забытых open-кейсов в `stale` (без миграции — plai
 которого в runtime нет.
 
 **Приёмка:** каждый чанк — ruff + 5 контрактов + полный pytest (151) + web
-suite; после 2а–2д — боевой smoke на живой LLM (`SMOKE OK`, case
-`submitted`, вердикт `extend`, трасса 46 событий, ~30 с). Не сделан и ждёт
-решения владельца: сравнительная таблица метрик smoke (как у парсера) и
-прогон `new_profile` на вендорном профиле.
+suite; после 2а–2д — боевой smoke на живой LLM. Финальный smoke-приёмка
+(чистая БД, solaris evidence, таблица метрик из трассы):
+
+| Метрика | Значение |
+|---|---|
+| ok / decision / derived verdict | true / `extend` / `extend` (case `submitted`) |
+| model calls / peak input / peak output | 20 / 36 637 / 1 601 |
+| total tokens / status | 497 333 / `available` (метрики цикла == трассе) |
+| submit attempts / completion attempts | 1 / 1 (`budget_exceeded=false`) |
+| trace | 73 события, 13 инструментов, duplicates=3 (read-only re-check перед submit, kill-guard корректно молчит) |
+| feedback-ящик после прогона | пуст |
+| время | ~55 с |
+
+Пик input 36.6K при ~25K на вызов в среднем — аргумент в пользу compaction,
+но решение общее с парсером и отложено владельцем (см. «Известные долги»).
+Ждёт решения владельца: прогон `new_profile` на вендорном профиле и
+cross-agent pipeline smoke.
