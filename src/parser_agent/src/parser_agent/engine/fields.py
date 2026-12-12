@@ -1,5 +1,6 @@
 from datetime import datetime
 import ipaddress
+import json
 import re
 
 from parser_agent.domain.models import FieldSpec
@@ -54,6 +55,17 @@ def field_type_error(field: FieldSpec, value) -> str | None:
         valid = isinstance(value, str) and re.fullmatch(r"0x[0-9A-Fa-f]+", value) is not None
     elif field.type == "boolean":
         valid = isinstance(value, bool) or (isinstance(value, str) and value in {"true", "false"})
+    elif field.type == "json":
+        if isinstance(value, (dict, list)):
+            valid = True
+        elif isinstance(value, str):
+            try:
+                json.loads(value)
+                valid = True
+            except ValueError:
+                valid = False
+        else:
+            valid = False
     if not valid:
         return f"invalid_field_type:{field.name}:expected={field.type}"
     return None

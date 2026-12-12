@@ -33,14 +33,12 @@ def valid_report():
                 category="static",
                 value="106100",
                 description="Stable message identifier",
-                confidence="observed",
             ),
             FieldSpec(
                 name="action",
                 source="$.action",
                 category="dynamic",
                 description="Observed action value",
-                confidence="observed",
             ),
         ],
         format_features=[FormatFeature(
@@ -64,8 +62,8 @@ def valid_report():
 
 def test_research_report_has_no_executable_parser_or_decision():
     report = valid_report()
-    assert report.record_schema[0].role == "terminal"
-    assert report.record_schema[0].confidence == "observed"
+    assert report.record_schema[0].category == "static"
+    assert report.record_schema[1].category == "dynamic"
     assert not hasattr(report, "parser")
     assert not hasattr(report, "decision")
     with pytest.raises(ValueError):

@@ -2,7 +2,7 @@
 
 Записано 2026-12-11 в ходе разбора доменного слоя. Вернуться к решению позже.
 
-## 1. FieldSpec — под вопросом
+## 1. FieldSpec — решено (2026-12-12)
 
 **Сомнение:** не уверен, что FieldSpec вообще нужен. С другой стороны, он используется
 в двух местах: `ParserDefinition.record_schema` (ядро) и `ResearchReport.record_schema`
@@ -17,13 +17,13 @@
 - `required` — синхронизация с `required_fields` (`schema_required_mismatch`), вход в `ParserOutputContract`;
 - язык сверки отчёта с парсером: `research_schema_mismatch` (`agent/validation.py`).
 
-Не исполняется логикой (кандидаты на упрощение):
-- `role` (terminal/intermediate) — только текст в semantic/UI;
-- `sources` — только provenance (URL документации);
-- `confidence` — потребителей в движке не найдено.
+Не исполняется логикой: `role` (только эхо в semantic/UI), `sources` (write-only
+provenance: ни один промпт URL обратно не подаёт), `confidence` (гейтов нет).
 
-**Открытый вопрос:** нужен ли FieldSpec целиком; если оставляем — резать ли
-`role` / `sources` / `confidence`.
+**Решение (2026-12-12):** модель остаётся — она исполняема и это контракт выхода.
+`role` / `confidence` / `sources` вырезаны (читателей нет; заполняемые LLM поля
+без читателя ещё и шумят в `canonical_hash`). Попутно закрыта дыра: ветка `json`
+в `field_type_error` (раньше `type="json"` не проверялся).
 
 ## 2. CaptureCondition — под вопросом
 

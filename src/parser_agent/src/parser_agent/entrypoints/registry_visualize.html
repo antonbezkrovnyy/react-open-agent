@@ -47,7 +47,7 @@ function treeNode(node){
 }
 function applicability(parser){return (parser.applicability||[]).map(condition=>`<span class="stage">${esc(condition.field)}${condition.equals?` = ${esc(condition.equals)}`:condition.one_of?` in ${esc(condition.one_of.join("/"))}`:` present=${esc(condition.present)}`}</span>`).join("")}
 function schemaTable(parser){
- return `<div class="table-wrap"><table><thead><tr><th>Field</th><th>Source</th><th>Contract</th><th>Description</th></tr></thead><tbody>${(parser.record_schema||[]).map(field=>`<tr><td><code>${esc(field.name)}</code></td><td class="value">${esc(field.source)}</td><td>${field.required?"required":"optional"} · ${esc(field.category)} · ${esc(field.type)} · ${esc(field.role)}</td><td>${esc(field.description)}</td></tr>`).join("")}</tbody></table></div>`;
+ return `<div class="table-wrap"><table><thead><tr><th>Field</th><th>Source</th><th>Contract</th><th>Description</th></tr></thead><tbody>${(parser.record_schema||[]).map(field=>`<tr><td><code>${esc(field.name)}</code></td><td class="value">${esc(field.source)}</td><td>${field.required?"required":"optional"} · ${esc(field.category)} · ${esc(field.type)}</td><td>${esc(field.description)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function capturesTable(parser){
  const captures=parser.example_captures||{};

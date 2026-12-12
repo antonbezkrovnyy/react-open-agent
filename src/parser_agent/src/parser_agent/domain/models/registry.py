@@ -7,7 +7,7 @@ from typing import Annotated, Literal as TypingLiteral
 
 from pydantic import Field, model_validator
 
-from .primitives import CONFIDENCE, NAME, PARSER_ID, RegistryModel, canonical_hash
+from .primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
 
 
 class Literal(RegistryModel):
@@ -95,11 +95,8 @@ class FieldSpec(RegistryModel):
     required: bool = Field(default=True, description="Обязательность поля")
     category: TypingLiteral["static", "dynamic"] = Field(default="dynamic", description="Статическое (константа) или динамическое (из regex)")
     type: TypingLiteral["string", "integer", "ip", "hex", "timestamp", "boolean", "json"] = Field(default="string", description="Тип значения")
-    role: TypingLiteral["terminal", "intermediate"] = Field(default="terminal", description="Терминальное (в выход) или промежуточное")
     description: str = Field(default="", description="Описание поля")
     value: str | None = Field(default=None, description="Фиксированное значение (для category='static')")
-    confidence: CONFIDENCE = Field(default="inferred", description="Уровень уверенности")
-    sources: list[str] = Field(default_factory=list, description="Альтернативные источники")
     allowed_when: dict[str, list[str]] = Field(default_factory=dict, description="Условия дозволенности: поле → значения")
     required_when: dict[str, list[str]] = Field(default_factory=dict, description="Условия обязательности: поле → значения")
 

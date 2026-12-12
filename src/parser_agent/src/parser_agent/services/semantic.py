@@ -92,7 +92,7 @@ def documents(snapshot: RegistrySnapshot, research_records=None, english_texts=N
                     f"Field: {field.name}",
                     f"Parser: {parser.parser_id}; Family: {parser.family}",
                     f"Description: {english('field', f'{parser.parser_id}:{field.name}', 'description', field.description)}",
-                    f"Source: {field.source}; Type: {field.type}; Role: {field.role}",
+                    f"Source: {field.source}; Type: {field.type}",
                     f"Required: {field.required}; Category: {field.category}",
                 ]),
             })

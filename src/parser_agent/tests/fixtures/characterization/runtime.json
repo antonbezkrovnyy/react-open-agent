@@ -365,56 +365,44 @@
           {
             "allowed_when": {},
             "category": "dynamic",
-            "confidence": "inferred",
             "description": "Observed action",
             "name": "action",
             "required": true,
             "required_when": {},
-            "role": "terminal",
             "source": "$.action",
-            "sources": [],
             "type": "string",
             "value": null
           },
           {
             "allowed_when": {},
             "category": "dynamic",
-            "confidence": "inferred",
             "description": "Observed format",
             "name": "format",
             "required": true,
             "required_when": {},
-            "role": "terminal",
             "source": "$.format",
-            "sources": [],
             "type": "string",
             "value": null
           },
           {
             "allowed_when": {},
             "category": "dynamic",
-            "confidence": "inferred",
             "description": "JSON event branch",
             "name": "event",
             "required": false,
             "required_when": {},
-            "role": "terminal",
             "source": "$.event",
-            "sources": [],
             "type": "json",
             "value": null
           },
           {
             "allowed_when": {},
             "category": "dynamic",
-            "confidence": "inferred",
             "description": "JSON metadata branch",
             "name": "meta",
             "required": false,
             "required_when": {},
-            "role": "terminal",
             "source": "$.meta",
-            "sources": [],
             "type": "json",
             "value": null
           }
@@ -456,14 +444,11 @@
           {
             "allowed_when": {},
             "category": "dynamic",
-            "confidence": "inferred",
             "description": "Observed action",
             "name": "action",
             "required": true,
             "required_when": {},
-            "role": "terminal",
             "source": "$.action",
-            "sources": [],
             "type": "string",
             "value": null
           }

@@ -22,8 +22,8 @@ def sample_snapshot():
         layers=[{"id": "root", "source": "$raw", "kind": "pattern", "mode": "fullmatch", "composite": "ROOT"}],
         required_fields=["marker", "value"],
         record_schema=[
-            FieldSpec(name="marker", source="$.marker", type="string", role="terminal"),
-            FieldSpec(name="value", source="$.value", type="hex", role="terminal"),
+            FieldSpec(name="marker", source="$.marker", type="string"),
+            FieldSpec(name="value", source="$.value", type="hex"),
         ],
         evidence=[{"raw": "on0x0  disconnected", "expected": {"marker": "on", "value": "0x0"}}],
         negative_evidence=["not a match"],

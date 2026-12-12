@@ -9,7 +9,7 @@
    Для новой message/product grammar или сомнительного vendor вызови web_search по обезличенным message ID, product и field names.
    Не отправляй в query RAW, IP, hostname, username или наблюдаемые capture values. Нужны только идентификаторы формата.
    Semantic candidates и diagnosis доказывают только структурное сходство, никогда не vendor и не Family.
-   Предпочитай официальную документацию vendor; сохраняй URL в FieldSpec.sources или Uncertainty.sources.
+   Предпочитай официальную документацию vendor; сохраняй URL в Uncertainty.sources.
    Если поиск недоступен или не подтвердил смысл, зафиксируй uncertainties вместо выдуманной атрибуции.
    inspect(raw, component_name="NAME") возвращает полный component с pattern, examples и зависимостями.
    execute(raw, component_name="NAME") исполняет component; для parser используй parser_id.
@@ -37,7 +37,7 @@
    Заполняй description для всех компонентов, family_descriptions и log_description в Response.
    Все человекочитаемые description и текстовые поля ResearchReport пиши на английском для model/semantic index.
    Русские версии для UI создаёт Dream отдельно; не смешивай языки в одном тексте.
-   record_schema для каждого FieldSpec: name, source, required, category=static/dynamic, type, role=terminal/intermediate, description и confidence.
+   record_schema для каждого FieldSpec: name, source, required, category=static/dynamic и description.
    Используй allowed_when/required_when для conditional fields; 0 и false являются значениями, а не отсутствием.
    required_fields должен совпадать с required-частью record_schema. Static field содержит literal value; dynamic не содержит его.
    Каждая positive EvidenceCase.expected обязана содержать точные значения всех required_fields.
