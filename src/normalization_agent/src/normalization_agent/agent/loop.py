@@ -6,8 +6,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
-from normalization_agent.agent.prompts import NORMALIZATION_PROMPT
-from normalization_agent.domain.models.response import NormalizationResponse
+from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
 from normalization_agent.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
@@ -120,7 +119,7 @@ def run_suggest(
     agent_factory=None,
     model_factory=None,
     recursion_limit: int = 100,
-    system_prompt: str = NORMALIZATION_PROMPT,
+    system_prompt: str | None = None,
     case_id: str | None = None,
 ) -> dict:
     if parser_snapshot is None:
@@ -134,31 +133,24 @@ def run_suggest(
     tools = build_tools(session)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = make_model_metrics()
-    schema = json.dumps(NormalizationResponse.model_json_schema(), ensure_ascii=False)
     agent = agent_factory(
         model_factory(),
         tools=tools,
-        system_prompt=system_prompt + "\n\nFinal response schema:\n" + schema,
+        system_prompt=system_prompt if system_prompt is not None else build_system_prompt(),
         middleware=[handle_normalization_tool_errors, NormalizationMetricsMiddleware(metrics)],
     )
-    payload = {
-        "task": message,
-        "raw": raw,
-        "parser_id": parser_id,
-        "context": context or {},
-        "save_allowed": allow_save,
-        "publish_allowed": allow_publish,
-        "available_profile": bool(session.work.get("normalization_profiles")),
-    }
-    if case_id is not None:
-        # открытое наблюдение: модель ведёт форму (set_case), итог собирает код после валидного сейва
-        payload["case_id"] = case_id
-        system_prompt = system_prompt + (
-            f"\n\nObservation case {case_id} is open for this run: keep its form current with "
-            "set_case (reason, limitations) and finish by calling submit(case_id). The verdict is "
-            "derived by code from facts - do not fabricate it."
-        )
-    messages = [HumanMessage(content=json.dumps(payload, ensure_ascii=False))]
+    # единая точка сборки промпта: case-протокол и untrusted RAW идут модели явно,
+    # а не допиской в system_prompt после создания агента
+    messages = [HumanMessage(content=observation_prompt(
+        message,
+        raw,
+        parser_id,
+        context=context or {},
+        save_allowed=allow_save,
+        publish_allowed=allow_publish,
+        available_profile=bool(session.work.get("normalization_profiles")),
+        case_id=case_id,
+    ))]
     response_data = None
     content = ""
     preview_result = None
