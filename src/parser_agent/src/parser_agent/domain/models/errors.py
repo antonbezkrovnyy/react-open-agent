@@ -189,7 +189,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("missing_unknown_feedback", "unknown без открытой blocking Feedback с этой RAW",
           "feedback(action=report, blocking=true, evidence=[RAW])", llm=True),
     _spec("research_schema_mismatch", "ResearchReport.record_schema расходится с executable record_schema",
-          "Синхронизируй output contract через set_case(report_record_schema=...); второй вариант схемы запрещён", llm=True),
+          "Синхронизируй output contract через set_case(report_record_schema=...), чиня поля из details; "
+          "отчёт целиком не пересылай; второй вариант схемы запрещён", llm=True),
     _spec("parser_execution_failed", "Указанный parser не разобрал RAW",
           "Исправь draft и повтори validate/publish", llm=True),
     _spec("ambiguous_parser_selection", "RAW не выбирает этот parser однозначно",

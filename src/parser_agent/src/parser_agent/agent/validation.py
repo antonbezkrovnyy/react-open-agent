@@ -58,7 +58,8 @@ def check_response(response: ParserResponse, raw: str) -> dict | None:
         return problem(
             "research_schema_mismatch",
             "ResearchReport.record_schema отличается от executable ParserDefinition.record_schema.",
-            "Синхронизируй output contract через set_case(report_record_schema=...); не создавай второй вариант схемы.",
+            "Синхронизируй output contract через set_case(report_record_schema=...), чиня поля из details; "
+            "отчёт целиком не пересылай; не создавай второй вариант схемы.",
             schema_drift(response.research_report.record_schema, parser.record_schema),
         )
     result = execute_parser(snapshot, parser, raw)
