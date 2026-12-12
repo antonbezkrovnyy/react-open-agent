@@ -30,7 +30,7 @@ Services — оркестрирующий слой: из смысла движк
 | Кто | Чем |
 |---|---|
 | `agent/tools.py` | `runtime` (руки агента), `semantic.search`, `websearch.searxng_search` |
-| `agent/loop`, `agent/observation` | `feedback` (self-reporting), `runtime.save_research` |
+| `agent/loop`, `agent/observation` | `feedback` (runner-проблемы fallback-путём), `runtime` case-операции (`start_case`, `attach_case_research`) и `save_research` |
 | `entrypoints/dream` | `runtime` + `dream.*` (LLM-циклы живут здесь, не в services) |
 | `entrypoints/corpus` | `runtime`, `feedback`, `semantic.preflight`, `DreamRequest` |
 | `entrypoints/visualize` | `runtime.load_active` (HTML-дерево реестра) |
@@ -154,7 +154,8 @@ RAW-строк и наблюдаемых значений web search не вид
 
 Каталог строковых кодов слоя (`draft_not_found`, `stale_draft`,
 `registry_validation_failed`, `semantic_index_failed`, `unsafe_query`,
-`searxng_unavailable`, …) живёт в `ERROR_CATALOG` домена и закрыт тестами
+`searxng_unavailable`, case-группа `case_not_found`/`case_form_incomplete`/
+`report_section_without_report`, …) живёт в `ERROR_CATALOG` домена и закрыт тестами
 (`just error-codes`). Дисциплина одна: публичные операции возвращают словарь
 с `ok`, исключение из движка/хранилища наружу не выпускается там, где его
 можно выразить кодом; запись релиза и индекс атомарны (fail индекса —
