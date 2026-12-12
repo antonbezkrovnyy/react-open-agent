@@ -213,6 +213,20 @@ def test_parser_id_must_start_with_family():
         )
 
 
+def test_component_validation_ignores_release_stamp_but_catches_pin_drift():
+    from parser_agent.engine import component_validation_issues
+    snapshot = dag_snapshot()
+    base_issues = component_validation_issues(snapshot)
+    assert component_validation_issues(snapshot.model_copy(update={"version": 7})) == base_issues
+    drifted = snapshot.model_copy(update={
+        "composites": [
+            item.model_copy(update={"id": "0" * 64}) if item.name == "ACTION_VALUE" else item
+            for item in snapshot.composites
+        ],
+    })
+    assert {"kind": "structure", "error": "invalid_identity_or_dependency_pins"} in component_validation_issues(drifted)
+
+
 def test_snapshot_rejects_duplicate_names_and_ids():
     base = dag_snapshot()
     duplicate_name = Literal(

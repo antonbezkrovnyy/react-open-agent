@@ -43,6 +43,9 @@ KNOWN_ERROR_CODES = {
     "duplicate_component_name",
     "duplicate_parser_id",
     
+    # engine/validate.py
+    "invalid_identity_or_dependency_pins",
+
     # engine/layers.py
     "missing_source_path",
     "invalid_source",

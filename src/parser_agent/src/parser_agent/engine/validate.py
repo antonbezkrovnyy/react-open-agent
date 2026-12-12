@@ -110,7 +110,10 @@ def component_validation_issues(snapshot: RegistrySnapshot) -> list[dict]:
     issues = []
     try:
         normalized = build_snapshot(snapshot, enrich=False)
-        if normalized.content_hash() != snapshot.content_hash():
+        # version — метаданные публикации (publication считает content_hash до штампа),
+        # поэтому сверяем пины и идентичность при равных version, а не номер релиза.
+        stored = snapshot.model_copy(update={"version": normalized.version})
+        if normalized.content_hash() != stored.content_hash():
             issues.append({"kind": "structure", "error": "invalid_identity_or_dependency_pins"})
     except Exception as error:
         return [{"kind": "structure", "error": str(error)}]
