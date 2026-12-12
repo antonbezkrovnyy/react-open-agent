@@ -125,7 +125,7 @@ def test_temporal_compaction_uses_context_defaults():
 
 
 def test_replay_includes_stored_evidence(postgres_registry):
-    from normalization_agent.research import capture_evidence
+    from normalization_agent.services.research import capture_evidence
     parser_snapshot, snapshot = temporal_snapshot()
     parser_id = snapshot.normalization_profiles[0].parser_id
     raw = '{"event":{"payload":"permitted"},"meta":{"format":"text"},"year":"2023","month":"Feb","day":"13","time":"13:21:55"}'

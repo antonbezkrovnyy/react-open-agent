@@ -121,7 +121,8 @@ def test_lexical_fallback_is_explicit_without_embeddings(postgres_registry, monk
 def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
     semantic_provider(monkeypatch)
     parser_snapshot, snapshot = runtime_snapshot()
-    from normalization_agent.research import capture_evidence, finish_research, start_research
+    from normalization_agent.storage.research import finish_research, start_research
+    from normalization_agent.services.research import capture_evidence
     from tests.test_normalization import RAW
     evidence = capture_evidence(parser_snapshot, "test.auth", RAW)["evidence"]
     started = start_research(evidence, "Normalize peer endpoint", 0)

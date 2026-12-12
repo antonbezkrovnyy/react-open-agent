@@ -1,41 +1,26 @@
+"""Репозиторий evidence и research-прогонов нормализации (только БД, без движка).
+
+Запуск парсера и сборка evidence — в services.research; здесь хранение и журнал
+research-задач (start/finish — идемпотентный финал с захваченным статусом).
+"""
 from sqlalchemy import select
 
 from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
 from normalization_agent.storage.models import NormalizationEvidenceRecord, NormalizationResearchRecord
-from normalization_agent.domain.models.registry import NormalizationContext
-from parser_agent.domain import RegistrySnapshot
-from parser_agent.domain.models.contracts import parser_output_contract
-from parser_agent.domain.models.primitives import canonical_hash
-from parser_agent.engine import execute_parser
 
 
-def capture_evidence(
-    parser_snapshot: RegistrySnapshot,
+def insert_evidence(
+    evidence_id: str,
     parser_id: str,
+    parser_release: int,
+    parser_schema_version: str,
     raw: str,
-    context: NormalizationContext | dict | None = None,
-    expected: dict | None = None,
-    source: str = "parser",
+    captures: dict,
+    parser_trace: list,
+    context: dict,
+    expected: dict,
+    source: str,
 ) -> dict:
-    context = NormalizationContext.model_validate(context or {})
-    parser = next((item for item in parser_snapshot.parsers if item.parser_id == parser_id), None)
-    if parser is None:
-        return {"ok": False, "error": "parser_not_found", "parser_id": parser_id}
-    parsed = execute_parser(parser_snapshot, parser, raw)
-    if not parsed["ok"]:
-        return {"ok": False, "error": "parser_context_not_proven", "detail": parsed["error"], "captures": parsed["captures"]}
-    schema_version = parser_output_contract(parser, parser_snapshot.version).schema_version
-    identity = {
-        "parser_id": parser_id,
-        "parser_release": parser_snapshot.version,
-        "parser_schema_version": schema_version,
-        "raw": raw,
-        "captures": parsed["captures"],
-        "context": context.model_dump(mode="json"),
-        "expected": expected or {},
-    }
-    evidence_id = canonical_hash(identity)
-    now = utcnow()
     with session_scope() as session:
         record = session.get(NormalizationEvidenceRecord, evidence_id)
         deduplicated = record is not None
@@ -43,15 +28,15 @@ def capture_evidence(
             record = NormalizationEvidenceRecord(
                 evidence_id=evidence_id,
                 parser_id=parser_id,
-                parser_release=parser_snapshot.version,
-                parser_schema_version=schema_version,
+                parser_release=parser_release,
+                parser_schema_version=parser_schema_version,
                 raw=raw,
-                captures=parsed["captures"],
-                parser_trace=parsed["trace"],
-                context=context.model_dump(mode="json"),
-                expected=expected or {},
+                captures=captures,
+                parser_trace=parser_trace,
+                context=context,
+                expected=expected,
                 source=source,
-                created_at=now,
+                created_at=utcnow(),
             )
             session.add(record)
             session.flush()

@@ -1,7 +1,8 @@
 from sqlalchemy import select
 
 from normalization_agent import agent as normalization_agent
-from normalization_agent import research as research_storage
+from normalization_agent.services import research as research_service
+from normalization_agent.storage import research as research_storage
 from normalization_agent.storage.db import ensure_schema
 from normalization_agent.storage.releases import load_active
 from normalization_agent.storage.requirements import get_requirement, list_requirements
@@ -62,7 +63,7 @@ class NormalizationService:
         context: dict | None = None,
         expected: dict | None = None,
     ) -> dict:
-        return research_storage.capture_evidence(
+        return research_service.capture_evidence(
             self.parser_snapshot,
             parser_id,
             raw,

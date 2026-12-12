@@ -302,7 +302,7 @@ def extract_shared_components(snapshot: NormalizationSnapshot) -> tuple[Normaliz
 
 
 def _cases(snapshot: NormalizationSnapshot):
-    from normalization_agent.research import list_evidence
+    from normalization_agent.storage.research import list_evidence
 
     cases = {}
     profile_ids = {profile.parser_id for profile in snapshot.normalization_profiles}

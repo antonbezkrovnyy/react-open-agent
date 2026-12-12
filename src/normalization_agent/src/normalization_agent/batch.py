@@ -69,7 +69,8 @@ def run_normalization_batch(
         try:
             if not parser.evidence:
                 raise ValueError("missing_parser_evidence")
-            from normalization_agent.research import capture_evidence, finish_research, start_research
+            from normalization_agent.storage.research import finish_research, start_research
+            from normalization_agent.services.research import capture_evidence
             captured = capture_evidence(parser_snapshot, parser_id, parser.evidence[0].raw)
             if not captured["ok"]:
                 raise ValueError(captured["error"])
