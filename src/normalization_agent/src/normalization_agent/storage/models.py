@@ -1,42 +1,8 @@
-from contextlib import contextmanager
-from datetime import datetime, timezone
-from functools import lru_cache
-import os
-from pathlib import Path
-import threading
+"""ORM-таблицы нормализатора. Форма данных — в доменных моделях, здесь только хранилище."""
+from sqlalchemy import Boolean, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
 
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import Boolean, Integer, String, Text, create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.engine import Engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
-from sqlalchemy.types import JSON
-
-
-JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
-DEFAULT_DATABASE_URL = "sqlite:///normalization_agent.db"
-
-
-def utcnow() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def database_url() -> str:
-    return os.getenv("NORMALIZATION_DATABASE_URL", DEFAULT_DATABASE_URL)
-
-
-@lru_cache(maxsize=4)
-def engine_for(url: str) -> Engine:
-    return create_engine(url, pool_pre_ping=True)
-
-
-def engine() -> Engine:
-    return engine_for(database_url())
-
-
-class Base(DeclarativeBase):
-    pass
+from normalization_agent.storage.db import Base, JSON_VALUE
 
 
 class NormalizationMetadataRecord(Base):
@@ -150,48 +116,3 @@ class NormalizationSemanticEmbeddingRecord(Base):
     content_hash: Mapped[str] = mapped_column(String)
     model_name: Mapped[str] = mapped_column(String)
     vector: Mapped[list] = mapped_column(JSON_VALUE)
-
-
-def migrate(target: Engine, revision: str = "head") -> None:
-    config = Config()
-    config.set_main_option("script_location", str(Path(__file__).resolve().parent / "migrations"))
-    config.set_main_option("version_table", "normalization_alembic_version")
-    with target.begin() as connection:
-        config.attributes["connection"] = connection
-        if revision == "base":
-            command.downgrade(config, revision)
-        else:
-            command.upgrade(config, revision)
-
-
-SCHEMA_LOCK = threading.RLock()
-SCHEMA_READY = set()
-
-
-def ensure_schema() -> None:
-    url = database_url()
-    target = engine()
-    if url in SCHEMA_READY:
-        return
-    with SCHEMA_LOCK:
-        if url in SCHEMA_READY:
-            return
-        migrate(target)
-        with Session(target) as session:
-            if session.get(NormalizationMetadataRecord, "active_release") is None:
-                session.add(NormalizationMetadataRecord(key="active_release", value="0"))
-            session.merge(NormalizationMetadataRecord(key="registry_format", value="normalization-v2"))
-            session.commit()
-        SCHEMA_READY.add(url)
-
-
-@contextmanager
-def session_scope():
-    ensure_schema()
-    with Session(engine()) as session:
-        try:
-            yield session
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise

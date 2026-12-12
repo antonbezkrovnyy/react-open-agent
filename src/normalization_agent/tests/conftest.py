@@ -20,21 +20,21 @@ def postgres_registry(monkeypatch):
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", url)
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "lexical")
     from parser_agent.services import runtime as registry_storage
-    from normalization_agent import database as normalization_database
-    from normalization_agent import storage as normalization_storage
-    normalization_database.SCHEMA_READY.clear()
+    from normalization_agent.storage import db as normalization_db
+    from normalization_agent.storage.models import Base
+    normalization_db.SCHEMA_READY.clear()
     target = registry_storage.engine()
     registry_storage.Base.metadata.drop_all(target)
-    normalization_storage.Base.metadata.drop_all(target)
+    Base.metadata.drop_all(target)
     with target.begin() as connection:
         connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
         connection.exec_driver_sql("DROP TABLE IF EXISTS normalization_alembic_version")
     registry_storage.Base.metadata.create_all(target)
-    normalization_storage.Base.metadata.create_all(target)
+    Base.metadata.create_all(target)
     yield registry_storage
     registry_storage.Base.metadata.drop_all(target)
-    normalization_storage.Base.metadata.drop_all(target)
+    Base.metadata.drop_all(target)
     with target.begin() as connection:
         connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
         connection.exec_driver_sql("DROP TABLE IF EXISTS normalization_alembic_version")
-    normalization_database.SCHEMA_READY.clear()
+    normalization_db.SCHEMA_READY.clear()

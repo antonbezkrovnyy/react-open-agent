@@ -6,13 +6,13 @@ from pydantic import ValidationError
 
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
 from normalization_agent.agent.prompts import NORMALIZATION_PROMPT
-from normalization_agent.agent.response import NormalizationResponse
+from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
 from normalization_agent.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
-from normalization_agent.runtime import validate_normalization
-from normalization_agent.schemas import NormalizationSnapshot
-from normalization_agent.text import text_content
+from normalization_agent.engine.validate import validate_normalization
+from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.agent.text import text_content
 from normalization_agent.workbench import preview
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 from parser_agent.domain import RegistrySnapshot
@@ -40,8 +40,8 @@ def run_suggest(
         from parser_agent.services import runtime as registry_storage
         parser_snapshot = registry_storage.load_active()
     if normalization_snapshot is None:
-        from normalization_agent import storage as normalization_storage
-        normalization_snapshot = normalization_storage.load_active()
+        from normalization_agent.storage.releases import load_active
+        normalization_snapshot = load_active()
     session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot)
     tools = build_tools(session)
     metrics = make_model_metrics()

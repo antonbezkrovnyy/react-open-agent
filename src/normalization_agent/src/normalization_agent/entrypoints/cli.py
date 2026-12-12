@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from normalization_agent.database import ensure_schema
+from normalization_agent.storage.db import ensure_schema
 from normalization_agent.service import NormalizationService
 
 

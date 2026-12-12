@@ -1,7 +1,8 @@
 from alembic import context
 from sqlalchemy import create_engine
 
-from normalization_agent.database import Base, database_url
+from normalization_agent.storage.db import database_url
+from normalization_agent.storage.models import Base
 
 
 config = context.config

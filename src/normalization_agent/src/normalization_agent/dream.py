@@ -4,10 +4,10 @@ import re
 
 from sqlalchemy import select
 
-from normalization_agent.extraction import raw_literal
-from normalization_agent.runtime import expand_profile_rules
+from normalization_agent.domain.models.requirements import raw_literal
+from normalization_agent.engine.normalize import expand_profile_rules
 from normalization_agent.semantic_maintenance import cached_normalize, semantic_candidates
-from normalization_agent.schemas import NormalizationSnapshot
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain import RegistrySnapshot
 
@@ -473,7 +473,8 @@ def refresh_parser_pins(parser_snapshot: RegistrySnapshot, snapshot: Normalizati
 
 
 def cleanup_published_drafts() -> dict:
-    from normalization_agent.database import NormalizationDraftRecord, NormalizationReleaseRecord, session_scope
+    from normalization_agent.storage.db import session_scope
+    from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationReleaseRecord
     with session_scope() as session:
         records = session.scalars(select(NormalizationDraftRecord).where(
             NormalizationDraftRecord.status == "published",
@@ -493,8 +494,8 @@ def cleanup_published_drafts() -> dict:
 
 
 def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot | None = None) -> dict:
-    from normalization_agent.feedback import list_feedback, resolve_feedback
-    from normalization_agent.storage import get_requirement
+    from normalization_agent.storage.feedback import list_feedback, resolve_feedback
+    from normalization_agent.storage.requirements import get_requirement
     resolved = []
     deferred = []
     for item in list_feedback("open"):
@@ -522,7 +523,8 @@ def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: 
 
 
 def _record_run(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot, report: dict) -> None:
-    from normalization_agent.database import NormalizationDreamRunRecord, session_scope, utcnow
+    from normalization_agent.storage.db import session_scope, utcnow
+    from normalization_agent.storage.models import NormalizationDreamRunRecord
     with session_scope() as session:
         session.add(NormalizationDreamRunRecord(
             applied=bool(report.get("application")),
@@ -545,8 +547,10 @@ def run_dream(
     from normalization_agent.batch import normalization_queue
     from normalization_agent.localization import apply_localization
     from normalization_agent.research import list_evidence, list_research
-    from normalization_agent.runtime import validate_normalization
-    from normalization_agent.storage import load_active, save_draft, publish_draft
+    from normalization_agent.engine.validate import validate_normalization
+    from normalization_agent.storage.releases import load_active
+    from normalization_agent.storage.drafts import save_draft
+    from normalization_agent.services.publication import publish_draft
     from parser_agent.engine import validate_snapshot
 
     analysis = consolidation_report(parser_snapshot, snapshot)

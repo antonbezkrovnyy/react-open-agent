@@ -2,11 +2,14 @@ from sqlalchemy import select
 
 from normalization_agent import agent as normalization_agent
 from normalization_agent import research as research_storage
-from normalization_agent import storage
-from normalization_agent.database import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationReleaseRecord, Session, engine
-from normalization_agent.feedback import list_feedback, report_feedback, resolve_feedback
-from normalization_agent.runtime import expand_profile_rules, normalize as normalize_record
-from normalization_agent.schemas import NormalizationSnapshot
+from normalization_agent.storage.db import ensure_schema
+from normalization_agent.storage.releases import load_active
+from normalization_agent.storage.requirements import get_requirement, list_requirements
+from normalization_agent.storage.db import Session, engine
+from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationReleaseRecord
+from normalization_agent.storage.feedback import list_feedback, report_feedback, resolve_feedback
+from normalization_agent.engine.normalize import expand_profile_rules, normalize as normalize_record
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.workbench import normalization_work, publish_work, save_work
 from parser_agent.domain import RegistrySnapshot
 
@@ -31,7 +34,7 @@ class NormalizationService:
     @property
     def snapshot(self) -> NormalizationSnapshot:
         if self._snapshot is None:
-            self._snapshot = storage.load_active()
+            self._snapshot = load_active()
         return self._snapshot
 
     def refresh(self) -> None:
@@ -236,7 +239,7 @@ class NormalizationService:
         return result
 
     def drafts(self) -> dict:
-        storage.ensure_schema()
+        ensure_schema()
         with Session(engine()) as session:
             records = session.scalars(select(NormalizationDraftRecord).order_by(
                 NormalizationDraftRecord.updated_at.desc(),
@@ -251,7 +254,7 @@ class NormalizationService:
         } for record in records]}
 
     def releases(self) -> dict:
-        storage.ensure_schema()
+        ensure_schema()
         with Session(engine()) as session:
             records = session.scalars(select(NormalizationReleaseRecord).order_by(
                 NormalizationReleaseRecord.version.desc(),
@@ -265,7 +268,7 @@ class NormalizationService:
         } for record in records]}
 
     def requirements(self, status: str = "", parser_id: str = "") -> dict:
-        items = storage.list_requirements(status=status, parser_id=parser_id)
+        items = list_requirements(status=status, parser_id=parser_id)
         current_release = self.parser_snapshot.version
         items = [{
             **item,
@@ -276,7 +279,7 @@ class NormalizationService:
         return {"ok": True, "items": items, "total": len(items), "current_parser_release": current_release}
 
     def requirement(self, requirement_id: str) -> dict | None:
-        stored = storage.get_requirement(requirement_id)
+        stored = get_requirement(requirement_id)
         if stored is None:
             return None
         return {
@@ -312,7 +315,7 @@ class NormalizationService:
         return resolve_feedback(feedback_id, resolution)
 
     def dream_runs(self, limit: int = 100) -> dict:
-        storage.ensure_schema()
+        ensure_schema()
         with Session(engine()) as session:
             records = session.scalars(select(NormalizationDreamRunRecord).order_by(
                 NormalizationDreamRunRecord.id.desc(),

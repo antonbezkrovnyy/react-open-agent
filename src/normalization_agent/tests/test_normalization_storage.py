@@ -1,18 +1,20 @@
-from normalization_agent.runtime import normalize
+from normalization_agent.engine.normalize import normalize
 from tests.test_normalization import RAW, runtime_snapshot
 
 
 def test_normalization_release_lifecycle_is_separate_from_parser(postgres_registry):
-    from normalization_agent import storage as normalization_storage
+    from normalization_agent.storage.releases import load_active
+    from normalization_agent.storage.drafts import save_draft
+    from normalization_agent.services.publication import publish_draft
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
-    saved = normalization_storage.save_draft(normalization_snapshot, parser_release=parser_snapshot.version)
+    saved = save_draft(normalization_snapshot, parser_release=parser_snapshot.version)
     assert saved["base_release"] == 0
-    published = normalization_storage.publish_draft(saved["draft_id"], parser_snapshot=parser_snapshot)
+    published = publish_draft(saved["draft_id"], parser_snapshot=parser_snapshot)
     assert published["ok"] is True
     assert published["version"] == 1
 
-    active = normalization_storage.load_active()
+    active = load_active()
     assert active.version == 1
     assert active.content_hash() == normalization_snapshot.content_hash()
     assert normalize(parser_snapshot, active, "test.auth", RAW).ok is True
@@ -20,16 +22,18 @@ def test_normalization_release_lifecycle_is_separate_from_parser(postgres_regist
     assert postgres_registry.counts()["release"] == 0
 
     changed_parser = parser_snapshot.model_copy(update={"version": 1})
-    second = normalization_storage.save_draft(normalization_snapshot, parser_release=0)
-    stale = normalization_storage.publish_draft(second["draft_id"], parser_snapshot=changed_parser)
+    second = save_draft(normalization_snapshot, parser_release=0)
+    stale = publish_draft(second["draft_id"], parser_snapshot=changed_parser)
     assert stale["ok"] is False
     assert stale["error"] == "stale_parser_release"
-    assert normalization_storage.load_active().version == 1
+    assert load_active().version == 1
 
 
 def test_component_binding_survives_draft_publish_and_reload(postgres_registry):
-    from normalization_agent import storage as normalization_storage
-    from normalization_agent.schemas import ComponentBinding, NormalizationComponent
+    from normalization_agent.storage.releases import load_active
+    from normalization_agent.storage.drafts import save_draft
+    from normalization_agent.services.publication import publish_draft
+    from normalization_agent.domain.models.registry import ComponentBinding, NormalizationComponent
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     component = NormalizationComponent(
@@ -58,10 +62,10 @@ def test_component_binding_survives_draft_publish_and_reload(postgres_registry):
         "normalization_components": [component],
         "normalization_profiles": [profile],
     })
-    saved = normalization_storage.save_draft(candidate, parser_release=parser_snapshot.version)
-    published = normalization_storage.publish_draft(saved["draft_id"], parser_snapshot=parser_snapshot)
+    saved = save_draft(candidate, parser_release=parser_snapshot.version)
+    published = publish_draft(saved["draft_id"], parser_snapshot=parser_snapshot)
     assert published["ok"] is True
-    active = normalization_storage.load_active()
+    active = load_active()
     assert active.content_hash() == candidate.content_hash()
     assert active.normalization_components[0].component_hash == component.component_hash
     assert active.normalization_profiles[0].components[0].inputs["port"] == "$.port"
@@ -69,10 +73,10 @@ def test_component_binding_survives_draft_publish_and_reload(postgres_registry):
 
 
 def test_normalization_storage_uses_distinct_tables(postgres_registry):
-    from normalization_agent import storage as normalization_storage
+    from normalization_agent.storage.models import Base
 
     parser_tables = set(postgres_registry.Base.metadata.tables)
-    normalization_tables = set(normalization_storage.Base.metadata.tables)
+    normalization_tables = set(Base.metadata.tables)
     assert parser_tables.isdisjoint(normalization_tables)
     assert normalization_tables == {
         "normalization_metadata",

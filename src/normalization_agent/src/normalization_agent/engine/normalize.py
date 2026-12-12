@@ -3,7 +3,7 @@ import ipaddress
 import json
 import math
 
-from normalization_agent.schemas import (
+from normalization_agent.domain.models.registry import (
     BoundMappingRule,
     MappingRule,
     NormalizationContext,
@@ -13,7 +13,7 @@ from normalization_agent.schemas import (
     Provenance,
     TransformDefinition,
 )
-from normalization_agent.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
+from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser, pointer_value
 from parser_agent.domain import RegistrySnapshot
@@ -53,13 +53,13 @@ def _unused_captures(captures: dict, used_sources: set[str]) -> dict:
     return unused
 
 
-def _same_value(left: object, right: object) -> bool:
+def same_value(left: object, right: object) -> bool:
     if type(left) is not type(right):
         return False
     if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_same_value(left[key], right[key]) for key in left)
+        return left.keys() == right.keys() and all(same_value(left[key], right[key]) for key in left)
     if isinstance(left, list):
-        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right))
+        return len(left) == len(right) and all(same_value(a, b) for a, b in zip(left, right))
     return left == right
 
 
@@ -167,9 +167,9 @@ def _conditions_match(rule: MappingRule, captures: dict) -> tuple[bool, set[str]
         present = error is None and value is not None and value != ""
         if condition.present is not None and present != condition.present:
             return False, used
-        if condition.equals is not None and (error is not None or not _same_value(value, condition.equals)):
+        if condition.equals is not None and (error is not None or not same_value(value, condition.equals)):
             return False, used
-        if condition.one_of is not None and (error is not None or not any(_same_value(value, item) for item in condition.one_of)):
+        if condition.one_of is not None and (error is not None or not any(same_value(value, item) for item in condition.one_of)):
             return False, used
     return True, used
 
@@ -276,9 +276,9 @@ def normalize(
             errors=[f"parser_context_not_proven:{parsed['error']}"],
             parser_trace=parsed["trace"],
         )
-    if captures is not None and not _same_value(captures, parsed["captures"]):
+    if captures is not None and not same_value(captures, parsed["captures"]):
         return _result(parser_id, raw, context, parsed["captures"], errors=["captures_parser_mismatch"], parser_trace=parsed["trace"])
-    if trace is not None and not _same_value(trace, parsed["trace"]):
+    if trace is not None and not same_value(trace, parsed["trace"]):
         return _result(parser_id, raw, context, parsed["captures"], errors=["parser_trace_mismatch"], parser_trace=parsed["trace"])
     matching_profiles = [item for item in normalization_snapshot.normalization_profiles if item.parser_id == parser_id]
     if len(matching_profiles) > 1:
@@ -422,7 +422,7 @@ def normalize(
                 value_set = value_sets.get(field.value_set)
                 if value_set is None:
                     raise TransformError(f"unknown_value_set:{field.value_set}")
-                if not any(_same_value(value, item.value) for item in value_set.values):
+                if not any(same_value(value, item.value) for item in value_set.values):
                     raise TransformError(f"value_not_allowed:{field.name}:{value}")
         except TransformError as error:
             errors.append(f"{rule.name}:{error}")
@@ -432,7 +432,7 @@ def normalize(
                 errors.append(f"field_conflict:{rule.field}:{rule.name}")
                 continue
             if profile.conflict_policy == "require_equal":
-                if not _same_value(normalized[rule.field], value):
+                if not same_value(normalized[rule.field], value):
                     errors.append(f"field_conflict:{rule.field}:{rule.name}")
                 continue
             if profile.conflict_policy == "first_wins":
@@ -485,159 +485,3 @@ def renormalize(parser_snapshot: RegistrySnapshot, normalization_snapshot: Norma
         captures=previous.captures,
         trace=previous.parser_trace,
     )
-
-
-def validate_normalization(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot) -> list[dict]:
-    issues = []
-
-    def add(error: str, **details):
-        issues.append({"kind": "normalization", "error": error, **details})
-
-    fields = {item.name: item for item in normalization_snapshot.normalization_fields}
-    value_sets = {item.name: item for item in normalization_snapshot.value_sets}
-    lookups = {item.name: item for item in normalization_snapshot.lookups}
-    transforms = {item.name: item for item in normalization_snapshot.transforms}
-    components = {item.name: item for item in normalization_snapshot.normalization_components}
-    parsers = {item.parser_id: item for item in parser_snapshot.parsers}
-    for collection_name, collection, mapping in (
-        ("normalization_fields", normalization_snapshot.normalization_fields, fields),
-        ("value_sets", normalization_snapshot.value_sets, value_sets),
-        ("lookups", normalization_snapshot.lookups, lookups),
-        ("transforms", normalization_snapshot.transforms, transforms),
-        ("normalization_components", normalization_snapshot.normalization_components, components),
-    ):
-        if len(collection) != len(mapping):
-            add(f"duplicate_{collection_name}")
-    profile_ids = [profile.parser_id for profile in normalization_snapshot.normalization_profiles]
-    duplicate_parser_ids = {parser_id for parser_id in profile_ids if profile_ids.count(parser_id) > 1}
-    if duplicate_parser_ids:
-        add("duplicate_normalization_profile", parser_ids=sorted(duplicate_parser_ids))
-    for component in normalization_snapshot.normalization_components:
-        if not component.component_hash or component.component_hash != component.content_hash():
-            add("invalid_component_hash", name=component.name)
-    aliases = {}
-    field_names = set(fields)
-    for field in normalization_snapshot.normalization_fields:
-        if field.value_set is not None and field.value_set not in value_sets:
-            add("unknown_value_set", field=field.name, name=field.value_set)
-        for alias in field.aliases:
-            if alias in field_names or (alias in aliases and aliases[alias] != field.name):
-                add("field_alias_conflict", field=field.name, name=alias)
-            aliases[alias] = field.name
-        if field.value_set in value_sets:
-            for item in value_sets[field.value_set].values:
-                try:
-                    coerce_type(field.type, item.value)
-                except TransformError:
-                    add("value_set_type_mismatch", field=field.name, name=field.value_set)
-    for transform in normalization_snapshot.transforms:
-        if transform.implementation not in TRANSFORM_IMPLEMENTATIONS:
-            add("unsupported_transform", name=transform.name)
-            continue
-        for case in transform.positive_examples:
-            try:
-                actual = run_transform(transform, case.input, case.context)
-            except TransformError as error:
-                add("transform_positive_evidence", name=transform.name, error_detail=str(error))
-            else:
-                if not _same_value(actual, case.expected):
-                    add("transform_positive_mismatch", name=transform.name, expected=case.expected, actual=actual)
-        for case in transform.negative_examples:
-            try:
-                run_transform(transform, case.input, case.context)
-            except TransformError as error:
-                if str(error) != case.error:
-                    add("transform_negative_error_mismatch", name=transform.name, expected=case.error, actual=str(error))
-            else:
-                add("transform_negative_evidence", name=transform.name)
-    for profile in normalization_snapshot.normalization_profiles:
-        if profile.parser_id in duplicate_parser_ids:
-            continue
-        if profile.parser_id not in parsers:
-            add("normalization_parser_not_found", parser_id=profile.parser_id)
-            continue
-        if profile.parser_release != parser_snapshot.version:
-            add(
-                "parser_release_mismatch",
-                parser_id=profile.parser_id,
-                expected=profile.parser_release,
-                actual=parser_snapshot.version,
-            )
-            continue
-        schema_version = parser_output_contract(parsers[profile.parser_id], parser_snapshot.version).schema_version
-        if not profile.parser_schema_version:
-            add("parser_schema_version_required", parser_id=profile.parser_id)
-            continue
-        if profile.parser_schema_version != schema_version:
-            add(
-                "parser_schema_version_mismatch",
-                parser_id=profile.parser_id,
-                expected=profile.parser_schema_version,
-                actual=schema_version,
-            )
-            continue
-        rules, expansion_errors = expand_profile_rules(normalization_snapshot, profile)
-        if expansion_errors:
-            for error in expansion_errors:
-                add("component_binding_error", parser_id=profile.parser_id, error_detail=error)
-            continue
-        mapped_fields = set()
-        for rule in rules:
-            mapped_fields.add(rule.field)
-            field = fields.get(rule.field)
-            if field is None:
-                add("unknown_field", parser_id=profile.parser_id, field=rule.field)
-                continue
-            if rule.lookup is not None and rule.lookup not in lookups:
-                add("unknown_lookup", parser_id=profile.parser_id, field=rule.field, name=rule.lookup)
-            if rule.transform is not None and rule.transform not in transforms:
-                add("unknown_transform", parser_id=profile.parser_id, field=rule.field, name=rule.transform)
-            if rule.transform in transforms and rule.output is not None:
-                transform = transforms[rule.transform]
-                if rule.output not in transform.output_fields:
-                    add("unknown_transform_output", parser_id=profile.parser_id, field=rule.field, name=rule.output)
-                elif transform.output_fields[rule.output] != field.type:
-                    add("transform_field_type_mismatch", parser_id=profile.parser_id, field=rule.field)
-            if profile.allowed_fields and rule.field not in profile.allowed_fields:
-                add("forbidden_normalized_field", parser_id=profile.parser_id, field=rule.field)
-        for required in profile.required_fields:
-            if required not in mapped_fields:
-                add("required_field_has_no_mapping", parser_id=profile.parser_id, field=required)
-        for allowed in profile.allowed_fields:
-            if allowed not in fields:
-                add("unknown_allowed_field", parser_id=profile.parser_id, field=allowed)
-        evidenced_fields = {
-            name
-            for case in profile.evidence
-            for name in case.expected
-        }
-        for field in sorted(mapped_fields - evidenced_fields):
-            add("missing_normalized_evidence", parser_id=profile.parser_id, field=field)
-        for case in profile.evidence:
-            result = normalize(parser_snapshot, normalization_snapshot, profile.parser_id, case.raw, case.context)
-            if not result.ok:
-                add("normalization_positive_evidence", parser_id=profile.parser_id, raw=case.raw, errors=result.errors)
-                continue
-            for name, expected in case.expected.items():
-                if name not in result.normalized or not _same_value(result.normalized[name], expected):
-                    add(
-                        "normalized_value_mismatch",
-                        parser_id=profile.parser_id,
-                        raw=case.raw,
-                        field=name,
-                        expected=expected,
-                        actual=result.normalized.get(name),
-                    )
-            if case.exact:
-                for name in sorted(set(result.normalized) - set(case.expected)):
-                    add("unexpected_normalized_field", parser_id=profile.parser_id, raw=case.raw, field=name)
-            if case.lineage_required:
-                lineage_fields = {item.field for item in result.lineage}
-                for name in result.normalized:
-                    if name not in lineage_fields:
-                        add("missing_lineage", parser_id=profile.parser_id, raw=case.raw, field=name)
-        for raw in profile.negative_evidence:
-            result = normalize(parser_snapshot, normalization_snapshot, profile.parser_id, raw)
-            if result.ok:
-                add("normalization_negative_evidence", parser_id=profile.parser_id, raw=raw)
-    return issues

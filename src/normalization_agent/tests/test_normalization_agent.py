@@ -1,7 +1,7 @@
 from langchain_core.messages import AIMessage
 
 from normalization_agent import agent as normalization_agent
-from normalization_agent.agent.response import NormalizationResponse
+from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.workbench import normalization_work
 from tests.test_normalization import RAW, runtime_snapshot
 
@@ -157,14 +157,14 @@ def test_agent_does_not_execute_arbitrary_transform_and_reports_capability(monke
         parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot,
     )
     assert "work" not in result
-    from normalization_agent.feedback import list_feedback
+    from normalization_agent.storage.feedback import list_feedback
     feedback = list_feedback("open")
     assert any(item["category"] == "unsupported_transform" for item in feedback)
     assert all("exec_model_python" not in str(transform) for transform in result["preview"]["fields"].values())
 
 
 def test_agent_can_create_search_and_bind_reusable_component(monkeypatch, postgres_registry):
-    from normalization_agent.schemas import NormalizationComponent
+    from normalization_agent.domain.models.registry import NormalizationComponent
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     captured = {}
@@ -246,13 +246,13 @@ def test_agent_save_and_publish_use_existing_gates(monkeypatch, postgres_registr
     assert result["publish"]["ok"] is True
     assert result["publish"]["status"] == "published"
     assert result["publish"]["version"] == 1
-    from normalization_agent import storage as normalization_storage
-    assert normalization_storage.load_active().version == 1
+    from normalization_agent.storage.releases import load_active
+    assert load_active().version == 1
     assert postgres_registry.load_active().version == 0
 
 
 def test_capability_feedback_supports_all_required_categories(postgres_registry):
-    from normalization_agent.feedback import CAPABILITY_CATEGORIES, capability_problem, list_feedback
+    from normalization_agent.storage.feedback import CAPABILITY_CATEGORIES, capability_problem, list_feedback
 
     assert CAPABILITY_CATEGORIES == {
         "missing_tool",
@@ -300,7 +300,7 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
     assert result["budget"] == {"recursion_limit": 100, "exceeded": True}
     assert result["model_metrics"]["model_calls"] == 1
     assert result["model_metrics"]["total_tokens"] == 12
-    from normalization_agent.feedback import list_feedback
+    from normalization_agent.storage.feedback import list_feedback
     feedback = list_feedback("open", category="validation_loop")
     assert len(feedback) == 1
     assert feedback[0]["details"]["error"] == "agent_recursion_limit"
@@ -358,7 +358,7 @@ def test_repeated_failed_preview_stops_with_validation_loop_feedback(monkeypatch
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest("Проверь missing source", RAW, "test.auth", work, parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot)
     assert result["ok"] is False
-    from normalization_agent.feedback import list_feedback
+    from normalization_agent.storage.feedback import list_feedback
     assert any(item["category"] == "validation_loop" for item in list_feedback("open"))
 
 
@@ -381,7 +381,7 @@ def test_tool_exception_becomes_structured_message_and_capability_feedback(postg
     assert payload["error"] == "tool_execution_failed"
     assert message.status == "error"
     assert message.tool_call_id == "call-error"
-    from normalization_agent.feedback import list_feedback
+    from normalization_agent.storage.feedback import list_feedback
     feedback = list_feedback(None, category="tool_execution_failed")
     assert len(feedback) == 1
     assert feedback[0]["details"]["tool_name"] == "preview_normalization"
@@ -504,7 +504,7 @@ def test_premature_text_response_is_rejected_and_repaired_with_structured_respon
 
 
 def test_capability_feedback_accepts_custom_categories(postgres_registry):
-    from normalization_agent.feedback import capability_problem, list_feedback
+    from normalization_agent.storage.feedback import capability_problem, list_feedback
     saved = capability_problem("search_backend", "Check reuse", "Search backend is unavailable")
     assert saved["ok"] is True
     assert list_feedback("open", category="search_backend")[0]["summary"] == "Search backend is unavailable"

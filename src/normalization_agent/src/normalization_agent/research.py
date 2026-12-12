@@ -1,15 +1,8 @@
 from sqlalchemy import select
 
-from normalization_agent.database import (
-    NormalizationEvidenceRecord,
-    NormalizationResearchRecord,
-    Session,
-    engine,
-    ensure_schema,
-    session_scope,
-    utcnow,
-)
-from normalization_agent.schemas import NormalizationContext
+from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.models import NormalizationEvidenceRecord, NormalizationResearchRecord
+from normalization_agent.domain.models.registry import NormalizationContext
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.primitives import canonical_hash

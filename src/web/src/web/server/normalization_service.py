@@ -1,6 +1,10 @@
-from normalization_agent import storage as normalization_storage
+from normalization_agent.storage.db import Session, engine
+from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationReleaseRecord
+from normalization_agent.storage.releases import load_active, load_release
+from normalization_agent.storage.drafts import get_draft
+from normalization_agent.storage.requirements import get_requirement, list_requirements
 from parser_agent.services import runtime as registry_storage
-from normalization_agent.runtime import validate_normalization
+from normalization_agent.engine.validate import validate_normalization
 from parser_agent.engine import validate_snapshot
 
 
@@ -18,7 +22,7 @@ class NormalizationRegistryService:
     @property
     def snapshot(self):
         if self._snapshot is None:
-            self._snapshot = normalization_storage.load_active()
+            self._snapshot = load_active()
         return self._snapshot
 
     def refresh(self):
@@ -26,7 +30,7 @@ class NormalizationRegistryService:
         self._snapshot = None
 
     def requirements(self, status: str = "", parser_id: str = "") -> dict:
-        items = normalization_storage.list_requirements(status=status, parser_id=parser_id)
+        items = list_requirements(status=status, parser_id=parser_id)
         current_release = self.parser_snapshot.version
         items = [{
             **item,
@@ -37,7 +41,8 @@ class NormalizationRegistryService:
         return {"items": items, "total": len(items), "current_parser_release": current_release}
 
     def create_requirement(self, payload: dict) -> dict:
-        from normalization_agent.extraction import ExtractionRequirement, propose_requirement
+        from normalization_agent.domain.models.requirements import ExtractionRequirement
+        from normalization_agent.extraction import propose_requirement
         parser_id = payload.get("parser_id", "")
         parser = next((item for item in self.parser_snapshot.parsers if item.parser_id == parser_id), None)
         if parser is None:
@@ -73,7 +78,7 @@ class NormalizationRegistryService:
         return {**result, "feedback_id": linked["id"], "target_agent": "parser"}
 
     def requirement(self, requirement_id: str) -> dict | None:
-        result = normalization_storage.get_requirement(requirement_id)
+        result = get_requirement(requirement_id)
         if result is None:
             return None
         return {
@@ -99,7 +104,7 @@ class NormalizationRegistryService:
 
     def overview(self) -> dict:
         from normalization_agent.batch import normalization_queue
-        from normalization_agent.feedback import list_feedback
+        from normalization_agent.storage.feedback import list_feedback
         from normalization_agent.research import list_evidence, research_count
         return {
             "release": self.snapshot.version,
@@ -165,11 +170,11 @@ class NormalizationRegistryService:
 
     def drafts(self) -> dict:
         from sqlalchemy import select
-        with normalization_storage.Session(normalization_storage.engine()) as session:
+        with Session(engine()) as session:
             records = session.scalars(
-                select(normalization_storage.NormalizationDraftRecord)
-                .where(normalization_storage.NormalizationDraftRecord.status == "draft")
-                .order_by(normalization_storage.NormalizationDraftRecord.updated_at.desc())
+                select(NormalizationDraftRecord)
+                .where(NormalizationDraftRecord.status == "draft")
+                .order_by(NormalizationDraftRecord.updated_at.desc())
             ).all()
         return {"items": [{
             "draft_id": record.draft_id,
@@ -181,7 +186,7 @@ class NormalizationRegistryService:
         } for record in records]}
 
     def draft(self, draft_id: str) -> dict | None:
-        return normalization_storage.get_draft(draft_id)
+        return get_draft(draft_id)
 
     def diff(self, draft_id: str) -> dict:
         from normalization_agent.workbench import diff_snapshots
@@ -277,10 +282,10 @@ class NormalizationRegistryService:
 
     def releases(self) -> dict:
         from sqlalchemy import select
-        with normalization_storage.Session(normalization_storage.engine()) as session:
+        with Session(engine()) as session:
             records = session.scalars(
-                select(normalization_storage.NormalizationReleaseRecord)
-                .order_by(normalization_storage.NormalizationReleaseRecord.version.desc())
+                select(NormalizationReleaseRecord)
+                .order_by(NormalizationReleaseRecord.version.desc())
             ).all()
         return {"items": [{
             "version": record.version,
@@ -310,7 +315,7 @@ class NormalizationRegistryService:
 
     def normalize_evidence(self, evidence_id: str) -> dict:
         from normalization_agent.research import get_evidence
-        from normalization_agent.runtime import normalize
+        from normalization_agent.engine.normalize import normalize
         evidence = get_evidence(evidence_id)
         if evidence is None:
             return {"ok": False, "error": "normalization_evidence_not_found", "evidence_id": evidence_id}
@@ -335,7 +340,7 @@ class NormalizationRegistryService:
         return get_research(research_id)
 
     def feedback(self, status: str | None = "open", category: str = "", query: str = "", target_agent: str = "", own_only: bool = False) -> dict:
-        from normalization_agent.feedback import list_feedback
+        from normalization_agent.storage.feedback import list_feedback
         items = list_feedback(status or None, category, query)
         if target_agent:
             items = [item for item in items if item["target_agent"] == target_agent]
@@ -345,7 +350,7 @@ class NormalizationRegistryService:
         return {"ok": True, "items": items, "total": len(items), "categories": categories}
 
     def resolve_feedback(self, feedback_id: int, resolution: str) -> dict:
-        from normalization_agent.feedback import resolve_feedback
+        from normalization_agent.storage.feedback import resolve_feedback
         return resolve_feedback(feedback_id, resolution)
 
     def dream_apply(self) -> dict:
@@ -358,7 +363,7 @@ class NormalizationRegistryService:
         return result
 
     def release(self, version: int) -> dict | None:
-        snapshot = normalization_storage.load_release(version)
+        snapshot = load_release(version)
         if snapshot is None:
             return None
         return {
@@ -368,10 +373,10 @@ class NormalizationRegistryService:
         }
 
     def release_diff(self, version: int) -> dict:
-        from normalization_agent.schemas import NormalizationSnapshot
+        from normalization_agent.domain.models.registry import NormalizationSnapshot
         from normalization_agent.workbench import diff_snapshots
-        snapshot = normalization_storage.load_release(version)
+        snapshot = load_release(version)
         if snapshot is None:
             return {"ok": False, "error": "normalization_release_not_found", "version": version}
-        previous = normalization_storage.load_release(version - 1) or NormalizationSnapshot()
+        previous = load_release(version - 1) or NormalizationSnapshot()
         return diff_snapshots(previous, snapshot, f"normalization-release:{version}")

@@ -1,7 +1,8 @@
 from collections import Counter
 
-from normalization_agent.runtime import expand_profile_rules, normalize, validate_normalization
-from normalization_agent.schemas import (
+from normalization_agent.engine.normalize import expand_profile_rules, normalize
+from normalization_agent.engine.validate import validate_normalization
+from normalization_agent.domain.models.registry import (
     FieldDefinition,
     LookupDefinition,
     NormalizationComponent,
@@ -231,7 +232,7 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
 
 
 def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot, work: dict) -> dict:
-    from normalization_agent import storage as normalization_storage
+    from normalization_agent.storage.drafts import save_draft
 
     validation = validate_work(parser_snapshot, normalization_snapshot, work)
     if not validation["ok"]:
@@ -245,12 +246,12 @@ def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Normali
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
         normalization_profiles=[NormalizationProfile.model_validate(item) for item in work.get("normalization_profiles", [])],
     )
-    return normalization_storage.save_draft(candidate, parser_release=parser_snapshot.version)
+    return save_draft(candidate, parser_release=parser_snapshot.version)
 
 
 def publish_work(parser_snapshot: RegistrySnapshot, draft_id: str) -> dict:
-    from normalization_agent import storage as normalization_storage
-    return normalization_storage.publish_draft(draft_id, parser_snapshot=parser_snapshot)
+    from normalization_agent.services.publication import publish_draft
+    return publish_draft(draft_id, parser_snapshot=parser_snapshot)
 
 
 def diff_snapshots(active: NormalizationSnapshot, candidate: NormalizationSnapshot, identifier: str) -> dict:

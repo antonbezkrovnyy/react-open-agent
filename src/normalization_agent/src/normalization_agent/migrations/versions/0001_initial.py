@@ -1,6 +1,6 @@
 from alembic import op
 
-from normalization_agent.database import Base
+from normalization_agent.storage.models import Base
 
 
 revision = "0001"

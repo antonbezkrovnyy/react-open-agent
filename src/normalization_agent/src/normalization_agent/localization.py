@@ -3,8 +3,9 @@ import re
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from normalization_agent.database import NormalizationResearchRecord, session_scope
-from normalization_agent.schemas import NormalizationSnapshot
+from normalization_agent.storage.db import session_scope
+from normalization_agent.storage.models import NormalizationResearchRecord
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 
@@ -112,7 +113,7 @@ def localized_snapshot(snapshot: NormalizationSnapshot, ru: dict[str, str], en: 
 
 
 def _research_records() -> list:
-    from normalization_agent.database import Session, engine
+    from normalization_agent.storage.db import Session, engine
     from sqlalchemy import select
     with Session(engine()) as session:
         return list(session.scalars(select(NormalizationResearchRecord).order_by(NormalizationResearchRecord.id)).all())

@@ -1,4 +1,4 @@
-from normalization_agent.schemas import (
+from normalization_agent.domain.models.registry import (
     FieldDefinition,
     MappingRule,
     NormalizationContext,
@@ -142,7 +142,7 @@ def test_replay_includes_stored_evidence(postgres_registry):
 
 
 def test_shared_rules_are_extracted_into_one_component_with_replay(postgres_registry):
-    from normalization_agent.runtime import validate_normalization
+    from normalization_agent.engine.validate import validate_normalization
     parser_snapshot, snapshot = runtime_snapshot()
     second = parser_snapshot.parsers[0].model_copy(update={"parser_id": "test.other"})
     parser_snapshot = parser_snapshot.model_copy(update={"parsers": [parser_snapshot.parsers[0], second]})
@@ -191,7 +191,7 @@ def test_shared_rules_reuse_an_existing_component_definition():
 
 def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_registry):
     from normalization_agent.dream import process_feedback
-    from normalization_agent.feedback import report_feedback
+    from normalization_agent.storage.feedback import report_feedback
     parser_snapshot, snapshot = temporal_snapshot()
     second = parser_snapshot.parsers[0].model_copy(update={"parser_id": "test.other"})
     parser_snapshot = parser_snapshot.model_copy(update={"parsers": [parser_snapshot.parsers[0], second]})
@@ -215,7 +215,7 @@ def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_r
 
 def test_dream_timestamp_context_defaults_publish(postgres_registry):
     from normalization_agent.dream import run_dream
-    from normalization_agent.storage import load_active
+    from normalization_agent.storage.releases import load_active
     from tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()
     profile = snapshot.normalization_profiles[0]
@@ -234,7 +234,7 @@ def test_dream_timestamp_context_defaults_publish(postgres_registry):
 
 def test_repeated_dream_with_active_timestamp_is_noop(postgres_registry):
     from normalization_agent.dream import run_dream
-    from normalization_agent.storage import load_active
+    from normalization_agent.storage.releases import load_active
     from tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()
     model = FakeLocalizationModel()

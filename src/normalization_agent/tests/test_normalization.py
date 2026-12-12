@@ -9,9 +9,10 @@ from tests.examples.solaris_normalization import (
     build_solaris_normalization_snapshot,
     solaris_release,
 )
-from normalization_agent.runtime import normalize, renormalize, validate_normalization
+from normalization_agent.engine.normalize import normalize, renormalize
+from normalization_agent.engine.validate import validate_normalization
 from parser_agent.domain.models.contracts import parser_output_contract
-from normalization_agent.schemas import (
+from normalization_agent.domain.models.registry import (
     ComponentBinding,
     FieldDefinition,
     LookupDefinition,
@@ -387,7 +388,7 @@ def timestamp_snapshot():
 
 def test_timestamp_defaults_to_current_year_and_moscow(monkeypatch):
     from datetime import datetime
-    from normalization_agent import transforms
+    from normalization_agent.engine import transforms
 
     class FixedDateTime(datetime):
         @classmethod
@@ -409,7 +410,7 @@ def test_timestamp_defaults_to_current_year_and_moscow(monkeypatch):
 
 
 def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_reference_time():
-    from normalization_agent.runtime import run_transform
+    from normalization_agent.engine.normalize import run_transform
 
     context = NormalizationContext(timezone="Europe/Moscow")
     transform = TransformDefinition(
@@ -772,7 +773,7 @@ def test_parser_metadata_cannot_expose_raw_or_parser_internals(source):
 
 
 def test_solaris_protocol_is_derived_from_parser_capture_not_raw():
-    from normalization_agent.transforms import TRANSFORM_IMPLEMENTATIONS
+    from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
 
     assert "ssh_version_v1" not in TRANSFORM_IMPLEMENTATIONS
     parser_snapshot = solaris_release()

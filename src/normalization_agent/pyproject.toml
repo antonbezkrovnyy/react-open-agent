@@ -5,7 +5,7 @@ requires-python = ">=3.14"
 dependencies = ["parser-agent"]
 
 [project.scripts]
-normalization-agent = "normalization_agent.cli:main"
+normalization-agent = "normalization_agent.entrypoints.cli:main"
 
 [dependency-groups]
 dev = [
@@ -14,6 +14,7 @@ dev = [
     "ruff>=0.15",
     "pyright>=1.1.400",
     "pre-commit>=4.0",
+    "import-linter>=2.1",
 ]
 
 [tool.uv.sources]
@@ -50,6 +51,80 @@ venv = ".venv"
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
+
+[tool.importlinter]
+# parser_agent — второй корень: швы в его internals проверяются контрактом ниже
+# (import-linter не умеет запрещать подпакеты внешних пакетов).
+root_packages = ["normalization_agent", "parser_agent"]
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["normalization_agent.domain"]
+forbidden_modules = [
+    "normalization_agent.engine",
+    "normalization_agent.storage",
+    "normalization_agent.services",
+    "normalization_agent.agent",
+    "normalization_agent.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Engine does not depend on outer layers"
+type = "forbidden"
+source_modules = ["normalization_agent.engine"]
+forbidden_modules = [
+    "normalization_agent.storage",
+    "normalization_agent.services",
+    "normalization_agent.agent",
+    "normalization_agent.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Storage does not depend on application layers"
+type = "forbidden"
+source_modules = ["normalization_agent.storage"]
+forbidden_modules = [
+    "normalization_agent.engine",
+    "normalization_agent.services",
+    "normalization_agent.agent",
+    "normalization_agent.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services do not depend on adapters above them"
+type = "forbidden"
+source_modules = ["normalization_agent.services"]
+forbidden_modules = ["normalization_agent.agent", "normalization_agent.entrypoints"]
+
+# Соседний пакет: нормализатор читает парсер только через библиотечные seams.
+# Каждый ignore_imports — greppable долг общего ядра (TODO shared-kernel), см. DESIGN_agent-parity.md.
+[[tool.importlinter.contracts]]
+name = "Only seams reach into parser-agent internals"
+type = "forbidden"
+source_modules = ["normalization_agent"]
+forbidden_modules = ["parser_agent.services", "parser_agent.agent"]
+ignore_imports = [
+    # единый библиотечный seam чтения active release парсеров
+    "normalization_agent.services.parser_registry -> parser_agent.services.runtime",
+    # TODO(shared-kernel): LLM-механизмы и websearch парсера; discovery/localization/service/
+    # semantic/workbench — ещё не разнесены по слоям, после переезда ваиверы переедут за ними.
+    "normalization_agent.agent -> parser_agent.agent.model",
+    "normalization_agent.agent.loop -> parser_agent.agent.metrics",
+    "normalization_agent.agent.loop -> parser_agent.services.runtime",
+    "normalization_agent.agent.middleware -> parser_agent.agent.metrics",
+    "normalization_agent.agent.session -> parser_agent.services.feedback",
+    "normalization_agent.agent.validation -> parser_agent.agent.loop",
+    "normalization_agent.discovery -> parser_agent.agent.loop",
+    "normalization_agent.discovery -> parser_agent.agent.metrics",
+    "normalization_agent.discovery -> parser_agent.agent.model",
+    "normalization_agent.localization -> parser_agent.agent.loop",
+    "normalization_agent.localization -> parser_agent.agent.metrics",
+    "normalization_agent.localization -> parser_agent.agent.model",
+    "normalization_agent.semantic -> parser_agent.services.semantic",
+    "normalization_agent.service -> parser_agent.services.runtime",
+    "normalization_agent.workbench -> parser_agent.services.workbench",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/normalization_agent"]

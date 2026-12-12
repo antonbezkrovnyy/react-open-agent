@@ -2,18 +2,13 @@ import json
 
 from langchain_core.messages import AIMessage
 
-from normalization_agent.database import (
-    NormalizationDraftRecord,
-    NormalizationDreamRunRecord,
-    NormalizationMetadataRecord,
-    NormalizationReleaseRecord,
-    Session,
-    engine,
-    session_scope,
-)
+from normalization_agent.storage.db import Session, engine, session_scope
+from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationMetadataRecord, NormalizationReleaseRecord
 from normalization_agent.dream import run_dream
-from normalization_agent.runtime import normalize
-from normalization_agent.storage import load_active, publish_draft, save_draft
+from normalization_agent.engine.normalize import normalize
+from normalization_agent.storage.releases import load_active
+from normalization_agent.storage.drafts import save_draft
+from normalization_agent.services.publication import publish_draft
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -128,7 +123,7 @@ def test_dream_does_not_publish_when_replay_or_validation_fails(postgres_registr
         ))
         session.get(NormalizationMetadataRecord, "active_release").value = "1"
 
-    from normalization_agent.feedback import list_feedback, report_feedback
+    from normalization_agent.storage.feedback import list_feedback, report_feedback
     feedback = report_feedback("unsupported_transform", "timestamp transform is missing")
     applied = run_dream(parser_snapshot, candidate, apply=True, localization_model=FakeLocalizationModel())
     assert applied["application"]["ok"] is False

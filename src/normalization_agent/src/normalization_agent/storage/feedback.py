@@ -1,13 +1,7 @@
 from sqlalchemy import select
 
-from normalization_agent.database import (
-    NormalizationFeedbackRecord,
-    Session,
-    engine,
-    ensure_schema,
-    session_scope,
-    utcnow,
-)
+from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.models import NormalizationFeedbackRecord
 from parser_agent.domain.models.primitives import canonical_hash
 
 

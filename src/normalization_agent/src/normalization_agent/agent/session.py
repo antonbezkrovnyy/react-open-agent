@@ -1,8 +1,8 @@
 import copy
 import json
 
-from normalization_agent.feedback import capability_problem, report_feedback as report_normalization_feedback
-from normalization_agent.schemas import (
+from normalization_agent.storage.feedback import capability_problem, report_feedback as report_normalization_feedback
+from normalization_agent.domain.models.registry import (
     FieldDefinition,
     LookupDefinition,
     MappingRule,
@@ -12,7 +12,7 @@ from normalization_agent.schemas import (
     TransformDefinition,
     ValueSet,
 )
-from normalization_agent.transforms import TRANSFORM_IMPLEMENTATIONS
+from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
 from normalization_agent.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
@@ -301,7 +301,8 @@ class NormalizationSession:
         return result
 
     def request_extraction(self, requirement: dict, summary: str, blocking: bool = False) -> dict:
-        from normalization_agent.extraction import ExtractionRequirement, propose_requirement
+        from normalization_agent.domain.models.requirements import ExtractionRequirement
+        from normalization_agent.extraction import propose_requirement
         data = {
             **requirement,
             "family_id": self.target_parser.family,

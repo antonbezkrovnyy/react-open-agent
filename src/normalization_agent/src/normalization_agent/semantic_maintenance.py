@@ -3,8 +3,8 @@ from itertools import combinations
 from datetime import datetime
 import json
 
-from normalization_agent.runtime import expand_profile_rules, normalize, run_transform
-from normalization_agent.schemas import (
+from normalization_agent.engine.normalize import expand_profile_rules, normalize, run_transform
+from normalization_agent.domain.models.registry import (
     ComponentBinding,
     FieldDefinition,
     MappingRule,
@@ -13,7 +13,7 @@ from normalization_agent.schemas import (
     NormalizationSnapshot,
     TransformDefinition,
 )
-from normalization_agent.transforms import TRANSFORM_IMPLEMENTATIONS
+from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.primitives import canonical_hash

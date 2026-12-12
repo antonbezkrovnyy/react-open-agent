@@ -1,7 +1,9 @@
 from types import SimpleNamespace
 
 from normalization_agent import semantic
-from normalization_agent.storage import load_active, load_release, publish_draft, save_draft
+from normalization_agent.storage.releases import load_active, load_release
+from normalization_agent.storage.drafts import save_draft
+from normalization_agent.services.publication import publish_draft
 from tests.test_normalization import runtime_snapshot
 
 
@@ -130,7 +132,8 @@ def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
         "work": {"raw": RAW, "large": "x" * (semantic.MAX_EMBEDDING_DOCUMENT_CHARS + 100)},
         "model_metrics": {},
     })
-    from normalization_agent.database import NormalizationResearchRecord, Session, engine
+    from normalization_agent.storage.db import Session, engine
+    from normalization_agent.storage.models import NormalizationResearchRecord
     with Session(engine()) as session:
         records = session.query(NormalizationResearchRecord).all()
     document = next(item for item in semantic.documents(snapshot, records) if item["kind"] == "research")
@@ -148,7 +151,8 @@ def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
 
 def test_existing_database_upgrades_from_initial_schema_to_semantic_index(tmp_path, monkeypatch):
     from sqlalchemy import inspect
-    from normalization_agent.database import engine, migrate
+    from normalization_agent.storage.db import engine
+    from normalization_agent.storage.migrations import migrate
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'normalization-upgrade.db'}")
     target = engine()
     migrate(target, "0001")

@@ -2,9 +2,9 @@ import json
 
 from sqlalchemy import inspect
 
-from normalization_agent.database import engine, ensure_schema
+from normalization_agent.storage.db import engine, ensure_schema
 from normalization_agent.research import get_research
-from normalization_agent.schemas import NormalizationSnapshot
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.service import NormalizationService
 from normalization_agent.workbench import normalization_work, publish_work, save_work
 from tests.test_normalization import RAW, runtime_snapshot
@@ -87,13 +87,14 @@ def test_independent_schema_uses_its_own_alembic_version(tmp_path, monkeypatch):
 
 
 def test_cli_evidence_normalize_and_json_contract(postgres_registry, capsys, monkeypatch):
-    from normalization_agent.cli import main
+    from normalization_agent.entrypoints.cli import main
 
     parser_snapshot, normalized = runtime_snapshot()
     monkeypatch.setattr(postgres_registry, "load_active", lambda: parser_snapshot)
-    from normalization_agent import storage
-    saved = storage.save_draft(normalized, parser_release=parser_snapshot.version)
-    assert storage.publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
+    from normalization_agent.storage.drafts import save_draft
+    from normalization_agent.services.publication import publish_draft
+    saved = save_draft(normalized, parser_release=parser_snapshot.version)
+    assert publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
 
     assert main(["ingest", "--parser-id", "test.auth", "--raw", RAW]) == 0
     payload = json.loads(capsys.readouterr().out)

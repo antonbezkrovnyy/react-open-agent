@@ -1,7 +1,7 @@
 import pytest
 
+from normalization_agent.domain.models.requirements import ExtractionRequirement
 from normalization_agent.extraction import (
-    ExtractionRequirement,
     accept_requirement,
     activate_requirement,
     implement_requirement,
@@ -104,13 +104,13 @@ def test_extraction_requirement_full_versioned_lifecycle(postgres_registry):
 
 
 def test_storage_rejects_lifecycle_shortcuts_and_payload_mutation(postgres_registry):
-    from normalization_agent import storage as normalization_storage
-    from normalization_agent.extraction import RequirementTransition
+    from normalization_agent.storage.requirements import get_requirement, update_requirement
+    from normalization_agent.domain.models.requirements import RequirementTransition
 
     base, implemented = parser_snapshots()
     proposed = propose_requirement(base, requirement())
     requirement_id = proposed["requirement"]["requirement_id"]
-    current = normalization_storage.get_requirement(requirement_id)["requirement"]
+    current = get_requirement(requirement_id)["requirement"]
     shortcut = current.model_copy(update={
         "status": "active",
         "revision": current.revision + 1,
@@ -121,11 +121,11 @@ def test_storage_rejects_lifecycle_shortcuts_and_payload_mutation(postgres_regis
             parser_release=current.parser_release,
         )],
     })
-    assert normalization_storage.update_requirement(shortcut)["error"] == "invalid_requirement_transition"
-    assert normalization_storage.get_requirement(requirement_id)["requirement"].status == "evidence_validated"
+    assert update_requirement(shortcut)["error"] == "invalid_requirement_transition"
+    assert get_requirement(requirement_id)["requirement"].status == "evidence_validated"
 
     accept_requirement(requirement_id)
-    accepted = normalization_storage.get_requirement(requirement_id)["requirement"]
+    accepted = get_requirement(requirement_id)["requirement"]
     mutated = accepted.model_copy(update={
         "status": "implemented",
         "parser_release": implemented.version,
@@ -138,8 +138,8 @@ def test_storage_rejects_lifecycle_shortcuts_and_payload_mutation(postgres_regis
             parser_release=implemented.version,
         )],
     })
-    assert normalization_storage.update_requirement(mutated)["error"] == "requirement_payload_mutation_forbidden"
-    assert normalization_storage.get_requirement(requirement_id)["requirement"].status == "accepted"
+    assert update_requirement(mutated)["error"] == "requirement_payload_mutation_forbidden"
+    assert get_requirement(requirement_id)["requirement"].status == "accepted"
 
 
 def test_pre_gates_reject_unproven_duplicate_and_semantic_payload(postgres_registry):
@@ -168,7 +168,7 @@ def test_pre_gates_reject_unproven_duplicate_and_semantic_payload(postgres_regis
 
 
 def test_conflicting_requirement_is_rejected_instead_of_silently_deduplicated(postgres_registry):
-    from normalization_agent import storage as normalization_storage
+    from normalization_agent.storage.requirements import list_requirements
 
     base, implemented = parser_snapshots()
     original = propose_requirement(base, requirement())
@@ -184,7 +184,7 @@ def test_conflicting_requirement_is_rejected_instead_of_silently_deduplicated(po
     assert conflict["ok"] is False
     assert conflict["error"] == "requirement_conflict"
     assert conflict["existing_requirement_id"] == original["requirement"]["requirement_id"]
-    stored = normalization_storage.list_requirements()
+    stored = list_requirements()
     assert len(stored) == 1
     assert stored[0]["expected_contract"]["grammar"] == ""
     assert stored[0]["status"] == "evidence_validated"
@@ -258,7 +258,7 @@ def test_capture_decomposition_requires_grammar_and_preserves_source(postgres_re
 
 
 def test_capture_decomposition_contract_rejects_missing_grammar_or_raw_preservation():
-    from normalization_agent.extraction import ExpectedFieldContract
+    from normalization_agent.domain.models.requirements import ExpectedFieldContract
 
     with pytest.raises(ValueError, match="grammar_required_for_capture_decomposition"):
         ExpectedFieldContract(type="integer", source_capture="$.protocol_token", keep_raw=True)
@@ -269,7 +269,7 @@ def test_capture_decomposition_contract_rejects_missing_grammar_or_raw_preservat
 def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(postgres_registry, monkeypatch):
     from normalization_agent import agent as normalization_agent
     from langchain_core.messages import AIMessage
-    from normalization_agent.schemas import NormalizationSnapshot
+    from normalization_agent.domain.models.registry import NormalizationSnapshot
     from normalization_agent.workbench import normalization_work
 
     base, implemented = parser_snapshots()
@@ -291,7 +291,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
             assert result["ok"] is True
             assert result["target_agent"] == "parser"
             captured["result"] = result
-            from normalization_agent.agent.response import NormalizationResponse
+            from normalization_agent.domain.models.response import NormalizationResponse
             response = NormalizationResponse(
                 decision="blocked",
                 parser_id="test.count",
@@ -316,7 +316,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
     linked = next(item for item in incoming if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert linked["target_agent"] == "parser"
     assert linked["details"]["parser_id"] == "test.count"
-    from normalization_agent.feedback import list_feedback
+    from normalization_agent.storage.feedback import list_feedback
     outgoing = next(item for item in list_feedback("open", category="extraction_requirement") if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert outgoing["target_agent"] == "parser"
     assert outgoing["details"]["parser_id"] == "test.count"
@@ -344,7 +344,7 @@ def test_workspace_requirement_is_linked_to_parser_inbox(postgres_registry):
 
 
 def test_requirement_impact_requires_consumer_and_consistent_volume():
-    from normalization_agent.extraction import RequirementImpact
+    from normalization_agent.domain.models.requirements import RequirementImpact
 
     with pytest.raises(ValueError, match="consumer"):
         RequirementImpact.model_validate({
@@ -381,7 +381,7 @@ def test_rejection_requires_reason_and_records_transition(postgres_registry):
 
 
 def test_requirements_expose_stale_active_parser_release_without_rewrite(postgres_registry):
-    from normalization_agent import storage as normalization_storage
+    from normalization_agent.storage.requirements import get_requirement
     from web.server.normalization_service import NormalizationRegistryService
 
     base, implemented = parser_snapshots()
@@ -401,7 +401,7 @@ def test_requirements_expose_stale_active_parser_release_without_rewrite(postgre
     assert stale["stale_active"] is True
     assert stale["parser_release"] == 1
     assert stale["current_parser_release"] == 2
-    assert normalization_storage.get_requirement(requirement_id)["requirement"].status == "active"
+    assert get_requirement(requirement_id)["requirement"].status == "active"
     revalidated = service.requirement_action(requirement_id, "revalidate", "Проверить новый parser release")
     assert revalidated["ok"] is True
     assert revalidated["requirement"]["status"] == "accepted"
@@ -467,7 +467,7 @@ def test_pre_gate_uses_typed_raw_literals_for_booleans(postgres_registry):
 
 
 def test_pre_gate_enforces_requirement_resource_limits(postgres_registry):
-    from normalization_agent import storage as normalization_storage
+    from normalization_agent.storage.requirements import list_requirements
 
     base, implemented = parser_snapshots()
     raw = "x" * 10001
@@ -480,7 +480,7 @@ def test_pre_gate_enforces_requirement_resource_limits(postgres_registry):
     result = propose_requirement(base, oversized)
     assert result["ok"] is False
     assert "golden_raw_too_large" in result["errors"]
-    assert normalization_storage.list_requirements() == []
+    assert list_requirements() == []
 
     oversized_sample = ExtractionRequirement.model_validate({
         **requirement().model_dump(mode="json"),
@@ -490,4 +490,4 @@ def test_pre_gate_enforces_requirement_resource_limits(postgres_registry):
     assert sample_result["ok"] is False
     assert "sample_raw_too_large" in sample_result["errors"]
     assert "golden_raw_too_large" not in sample_result["errors"]
-    assert normalization_storage.list_requirements() == []
+    assert list_requirements() == []

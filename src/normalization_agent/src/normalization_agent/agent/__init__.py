@@ -3,7 +3,7 @@ from langchain.agents import create_agent
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
 from normalization_agent.agent.prompts import NORMALIZATION_PROMPT, PROMPT_VERSION
 from normalization_agent.workbench import normalization_work
-from normalization_agent.schemas import NormalizationSnapshot
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.agent.model import make_model
 from parser_agent.domain import RegistrySnapshot
 

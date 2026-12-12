@@ -1,0 +1,71 @@
+"""Репозиторий черновиков нормализации: хэш-id, статусы, репорты отказов."""
+from parser_agent.domain.models.primitives import canonical_hash
+
+from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.models import (
+    NormalizationDraftRecord,
+    NormalizationMetadataRecord,
+)
+
+
+def save_draft(snapshot: NormalizationSnapshot, base_release: int | None = None, parser_release: int = 0) -> dict:
+    if snapshot.version != 0:
+        raise ValueError("normalization draft version must be zero")
+    with session_scope() as session:
+        if base_release is None:
+            metadata = session.get(NormalizationMetadataRecord, "active_release")
+            base_release = int(metadata.value)
+        identifier = canonical_hash({
+            "base_release": base_release,
+            "parser_release": parser_release,
+            "snapshot": snapshot.model_dump(mode="json"),
+        })
+        record = session.get(NormalizationDraftRecord, identifier)
+        if record is None:
+            now = utcnow()
+            record = NormalizationDraftRecord(
+                draft_id=identifier,
+                base_release=base_release,
+                parser_release=parser_release,
+                payload=snapshot.model_dump(mode="json"),
+                status="draft",
+                report={},
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(record)
+            session.flush()
+        return {
+            "ok": True,
+            "draft_id": identifier,
+            "status": record.status,
+            "base_release": record.base_release,
+            "parser_release": record.parser_release,
+        }
+
+
+def get_draft(draft_id: str) -> dict | None:
+    ensure_schema()
+    with Session(engine()) as session:
+        record = session.get(NormalizationDraftRecord, draft_id)
+        if record is None:
+            return None
+        return {
+            "draft_id": record.draft_id,
+            "base_release": record.base_release,
+            "parser_release": record.parser_release,
+            "status": record.status,
+            "report": record.report,
+            "snapshot": NormalizationSnapshot.model_validate(record.payload),
+            "updated_at": record.updated_at,
+        }
+
+
+def reject_draft(draft_id: str, status: str, report: dict) -> dict:
+    with session_scope() as session:
+        record = session.get(NormalizationDraftRecord, draft_id)
+        record.status = status
+        record.report = report
+        record.updated_at = utcnow()
+    return {"ok": False, "draft_id": draft_id, **report}

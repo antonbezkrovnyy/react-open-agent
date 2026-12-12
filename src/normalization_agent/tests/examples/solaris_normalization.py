@@ -2,7 +2,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from normalization_agent.schemas import (
+from normalization_agent.domain.models.registry import (
     FieldDefinition,
     MappingRule,
     NormalizationEvidence,

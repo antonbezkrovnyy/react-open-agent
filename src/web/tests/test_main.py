@@ -592,7 +592,7 @@ class NormalizationServiceTest(unittest.TestCase):
         outcome = next(item for item in fields if item["name"] == "outcome")
         self.assertEqual(len(outcome["parser_ids"]), 2)
 
-        from normalization_agent.schemas import NormalizationSnapshot
+        from normalization_agent.domain.models.registry import NormalizationSnapshot
         diff = diff_snapshots(NormalizationSnapshot(), snapshot, "normalization-test")
         self.assertEqual(diff["counts"], {"added": 13})
         self.assertFalse(any(entry["kind"] == "parser" for entry in diff["entries"]))

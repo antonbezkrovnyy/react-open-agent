@@ -6,16 +6,10 @@ from openai import OpenAI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from normalization_agent.database import (
-    NormalizationMetadataRecord,
-    NormalizationResearchRecord,
-    NormalizationSemanticEmbeddingRecord,
-    Session as DatabaseSession,
-    engine,
-    ensure_schema,
-)
-from normalization_agent.runtime import expand_profile_rules
-from normalization_agent.schemas import NormalizationSnapshot
+from normalization_agent.storage.db import Session as DatabaseSession, engine, ensure_schema
+from normalization_agent.storage.models import NormalizationMetadataRecord, NormalizationResearchRecord, NormalizationSemanticEmbeddingRecord
+from normalization_agent.engine.normalize import expand_profile_rules
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.config import Settings
 from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.services.semantic import (
