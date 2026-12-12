@@ -153,6 +153,20 @@ def run_suggest(
                 preview_errors=preview_result["errors"],
             ))]
             continue
+        if case_id is not None:
+            # протокол case-form: валидный ответ принимается только когда наблюдение закрыто submit-ом
+            from normalization_agent.services import cases as case_service
+            open_case = case_service.get_case(case_id)
+            if open_case is not None and open_case["status"] != "submitted":
+                completion_error = "case_form_incomplete"
+                messages = [*messages, HumanMessage(content=completion_recovery(
+                    "case_form_incomplete",
+                    "Call submit(case_id) first - it stores the session draft and derives the verdict from facts. "
+                    "If it reports missing slots, fill them with set_case and submit again. "
+                    "Only then return the final response.",
+                    case_id=case_id,
+                ))]
+                continue
         response_data = candidate_response
         break
 
@@ -176,20 +190,32 @@ def run_suggest(
         completion_error = "publish_requires_save"
     draft_result = None
     if valid and allow_save:
-        # submit уже мог сохранить черновик этой сессии - второй save не нужен
-        draft_result = (
-            {"ok": True, "draft_id": sorted(session.saved_drafts)[0]}
-            if session.saved_drafts
-            else session.save(True)
-        )
+        from normalization_agent.storage.releases import load_active
+        if session.saved_drafts:
+            # submit уже мог сохранить черновик этой сессии - второй save не нужен
+            draft_result = {"ok": True, "draft_id": sorted(session.saved_drafts)[0]}
+        elif session.candidate().content_hash() != load_active().content_hash():
+            draft_result = session.save(True)
+        else:
+            # reuse без изменений относительно active release: черновик не заводим
+            draft_result = {"ok": True, "draft_id": None}
         if not draft_result.get("ok"):
             valid = False
             completion_error = "normalization_draft_not_created"
         elif allow_publish:
-            publish_result = session.publish(draft_result["draft_id"], True)
-            if not publish_result.get("ok"):
-                valid = False
-                completion_error = "normalization_release_not_published"
+            if draft_result.get("draft_id"):
+                publish_result = session.publish(draft_result["draft_id"], True)
+                if not publish_result.get("ok"):
+                    valid = False
+                    completion_error = "normalization_release_not_published"
+            else:
+                # черновика нет, а active release уже равен содержимому: публикация == unchanged
+                session.publish_result = {
+                    "ok": True,
+                    "status": "unchanged",
+                    "version": load_active().version,
+                    "issues": [],
+                }
 
     observation = None
     if case_id is not None:
@@ -199,7 +225,8 @@ def run_suggest(
             # safety net: submit модели мог не случиться; открытую заполненную форму закрывает код
             case = case_service.get_case(case_id)
             if case is not None and case["status"] != "submitted":
-                case_service.attach_draft(case_id, draft_result["draft_id"])
+                if draft_result.get("draft_id"):
+                    case_service.attach_draft(case_id, draft_result["draft_id"])
                 # вердикт собирается только из заполненной формы: незакрытые слоты оставляют case открытым
                 if not case_service.case_status(case_id)["outstanding"]:
                     case_service.mark_submitted(case_id, case_service.build_result(case_service.get_case(case_id)))

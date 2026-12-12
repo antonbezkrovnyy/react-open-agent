@@ -324,13 +324,16 @@ class NormalizationSnapshot(RegistryModel):
         })
 
     def content_hash(self) -> str:
+        # идентичность = содержимое: порядок внутри коллекций не значим
+        def dumps(items, key):
+            return sorted((item.model_dump(mode="json") for item in items), key=lambda item: item[key])
         return canonical_hash({
-            "normalization_fields": [item.model_dump(mode="json") for item in self.normalization_fields],
-            "value_sets": [item.model_dump(mode="json") for item in self.value_sets],
-            "lookups": [item.model_dump(mode="json") for item in self.lookups],
-            "transforms": [item.model_dump(mode="json") for item in self.transforms],
-            "normalization_components": [item.model_dump(mode="json") for item in self.normalization_components],
-            "normalization_profiles": [item.model_dump(mode="json") for item in self.normalization_profiles],
+            "normalization_fields": dumps(self.normalization_fields, "name"),
+            "value_sets": dumps(self.value_sets, "name"),
+            "lookups": dumps(self.lookups, "name"),
+            "transforms": dumps(self.transforms, "name"),
+            "normalization_components": dumps(self.normalization_components, "name"),
+            "normalization_profiles": dumps(self.normalization_profiles, "parser_id"),
         })
 
 

@@ -511,3 +511,57 @@ def test_capability_feedback_accepts_custom_categories(postgres_registry):
     saved = capability_problem("search_backend", "Check reuse", "Search backend is unavailable")
     assert saved["ok"] is True
     assert list_feedback("open", category="search_backend")[0]["summary"] == "Search backend is unavailable"
+
+
+def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgres_registry):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    import normalization_agent.services.parser_registry as parser_registry_shim
+    monkeypatch.setattr(parser_registry_shim, "load_active", lambda: parser_snapshot)
+    from normalization_agent.services.cases import get_case, start_case
+    from normalization_agent.services.publication import publish_draft
+    from normalization_agent.storage.drafts import save_draft
+
+    saved = save_draft(normalization_snapshot, parser_release=parser_snapshot.version)
+    assert publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
+    case = start_case("test.auth", RAW)
+
+    fake_model(monkeypatch)
+    captured = {}
+    turns = {"n": 0}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            turns["n"] += 1
+            tools = {item.name: item for item in captured["tools"]}
+            if turns["n"] == 1:
+                # модель пытается уйти валидным ответом без submit - гейт не пропустит
+                return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row")]}
+            tools["set_case"].invoke({"case_id": case["case_id"], "reason": "active release covers the row"})
+            submitted = tools["submit"].invoke({"case_id": case["case_id"]})
+            assert submitted["ok"] is True, submitted
+            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row")]}
+
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Проверь покрытие строки активным релизом",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot,
+        allow_save=True,
+        case_id=case["case_id"],
+    )
+    assert turns["n"] == 2, "гейт не должен пускать ответ без закрытого наблюдения"
+    assert result["ok"] is True, result
+    final = get_case(case["case_id"])
+    assert final["status"] == "submitted"
+    # reuse: работа не менялась - черновик не заведён, вердикт выведен кодом
+    assert final["form"]["submitted_result"] == {
+        "verdict": "reuse", "parser_id": "test.auth", "normalization_release": 1,
+        "draft_id": None, "normalized": final["form"]["submitted_result"]["normalized"],
+        "blocking_feedback_ids": [],
+    }
+    assert "draft" not in result, "reuse без изменений не заводит черновик"
