@@ -1,5 +1,6 @@
-from normalization_agent import batch as normalization_batch
-from normalization_agent.batch import BATCH_NORMALIZATION_TASK, normalization_queue, run_normalization_batch
+from normalization_agent.agent import batch as normalization_batch
+from normalization_agent.agent.batch import BATCH_NORMALIZATION_TASK, run_normalization_batch
+from normalization_agent.services.batch import normalization_queue
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from tests.test_normalization import RAW, runtime_snapshot
 

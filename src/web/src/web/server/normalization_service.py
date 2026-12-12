@@ -103,7 +103,7 @@ class NormalizationRegistryService:
         return handler()
 
     def overview(self) -> dict:
-        from normalization_agent.batch import normalization_queue
+        from normalization_agent.services.batch import normalization_queue
         from normalization_agent.storage.feedback import list_feedback
         from normalization_agent.storage.research import list_evidence, research_count
         return {

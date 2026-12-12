@@ -1,9 +1,15 @@
+"""Batch-прогон покрытия: очередь диспетча + agent.suggest на каждый парсер.
+
+Живёт в agent-слое, потому что зовёт LLM (suggest) на каждый element очереди;
+детерминированная очередь — services.batch. Публикация result-черновика — за
+вызывающим (entrypoints), здесь только накопление work и сохранение draft.
+"""
 import copy
 import time
 
 from normalization_agent import agent as normalization_agent
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from parser_agent.domain.models.contracts import parser_output_contract
+from normalization_agent.services.batch import normalization_queue
 from parser_agent.domain import RegistrySnapshot
 
 
@@ -12,36 +18,6 @@ BATCH_NORMALIZATION_TASK = """Построй или обнови полный с
 Покрой все captures с документированным эксплуатационным смыслом: идентификаторы и время события, severity/priority, сетевые endpoints и interfaces, protocol, action и нормализованный outcome, counters, message/rule metadata и другие значимые поля, если они присутствуют в output contract. Приводи значения к подходящим типам и используй ValueSet, lookup и registered transforms там, где это нужно для смысла. Константы допустимы только при доказанном parser context. Не останавливайся на минимальном smoke-profile и не делай простой rename captures.
 
 Не маппь только ради количества: opaque hashes, служебные или полностью избыточные синтаксические фрагменты можно оставить unused, но для каждой такой группы укажи причину. Используй один атомарный upsert_definitions для всех новых определений и profile с полными positive/negative Evidence, затем preview_normalization и validate_draft; не создавай десятки полей серией одиночных tools. Не сохраняй и не публикуй из agent session: это делает batch controller после общей проверки. Не используй специальные знания или инструкции для конкретного vendor: работай только с входными артефактами."""
-
-
-def normalization_queue(
-    parser_snapshot: RegistrySnapshot,
-    normalization_snapshot: NormalizationSnapshot,
-    family: str = "",
-) -> list[dict]:
-    items = []
-    profiles = {profile.parser_id: profile for profile in normalization_snapshot.normalization_profiles}
-    for parser in sorted(parser_snapshot.parsers, key=lambda item: item.parser_id):
-        if family and parser.family != family:
-            continue
-        profile = profiles.get(parser.parser_id)
-        schema_version = parser_output_contract(parser, parser_snapshot.version).schema_version
-        reason = ""
-        if profile is None:
-            reason = "missing"
-        elif profile.parser_release != parser_snapshot.version or profile.parser_schema_version != schema_version:
-            reason = "stale"
-        if not reason:
-            continue
-        items.append({
-            "parser_id": parser.parser_id,
-            "family": parser.family,
-            "reason": reason,
-            "evidence": len(parser.evidence),
-            "parser_release": parser_snapshot.version,
-            "parser_schema_version": schema_version,
-        })
-    return items
 
 
 def run_normalization_batch(

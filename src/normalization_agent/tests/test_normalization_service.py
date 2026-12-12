@@ -5,7 +5,7 @@ from sqlalchemy import inspect
 from normalization_agent.storage.db import engine, ensure_schema
 from normalization_agent.storage.research import get_research
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from normalization_agent.service import NormalizationService
+from normalization_agent.services.runtime import NormalizationService
 from normalization_agent.services.workbench import normalization_work, publish_work, save_work
 from tests.test_normalization import RAW, runtime_snapshot
 

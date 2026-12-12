@@ -544,7 +544,7 @@ def run_dream(
     discovery_model=None,
     force_discovery: bool = False,
 ) -> dict:
-    from normalization_agent.batch import normalization_queue
+    from normalization_agent.services.batch import normalization_queue
     from normalization_agent.localization import apply_localization
     from normalization_agent.storage.research import list_evidence, list_research
     from normalization_agent.engine.validate import validate_normalization

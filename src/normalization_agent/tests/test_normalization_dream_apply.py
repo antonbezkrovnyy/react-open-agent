@@ -133,7 +133,7 @@ def test_dream_does_not_publish_when_replay_or_validation_fails(postgres_registr
 
 def test_dream_localizes_research_response_and_preserves_original(postgres_registry):
     from normalization_agent.storage.research import finish_research, get_research, start_research
-    from normalization_agent.service import NormalizationService
+    from normalization_agent.services.runtime import NormalizationService
 
     parser_snapshot, snapshot = runtime_snapshot()
     service = NormalizationService(parser_snapshot, snapshot)

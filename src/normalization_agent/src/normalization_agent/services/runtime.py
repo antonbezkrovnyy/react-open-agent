@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from normalization_agent import agent as normalization_agent
+from normalization_agent.services import parser_registry
 from normalization_agent.services import research as research_service
 from normalization_agent.storage import research as research_storage
 from normalization_agent.storage.db import ensure_schema
@@ -28,8 +28,7 @@ class NormalizationService:
     @property
     def parser_snapshot(self) -> RegistrySnapshot:
         if self._parser_snapshot is None:
-            from parser_agent.services import runtime as parser_storage
-            self._parser_snapshot = parser_storage.load_active()
+            self._parser_snapshot = parser_registry.load_active()
         return self._parser_snapshot
 
     @property
@@ -91,7 +90,7 @@ class NormalizationService:
         return search_research(self.snapshot, query, parser_id, limit)
 
     def coverage(self) -> dict:
-        from normalization_agent.batch import normalization_queue
+        from normalization_agent.services.batch import normalization_queue
         items = []
         for profile in self.snapshot.normalization_profiles:
             normalized_fields = set()
@@ -158,10 +157,11 @@ class NormalizationService:
         self,
         evidence_id: str,
         task: str,
+        researcher,
         save: bool = False,
         publish: bool = False,
-        researcher=None,
     ) -> dict:
+        # researcher внедряется сверху (entrypoints/agent): services не знает про LLM.
         evidence = self.evidence(evidence_id)
         if evidence is None:
             return {"ok": False, "error": "normalization_evidence_not_found", "evidence_id": evidence_id}
@@ -172,8 +172,7 @@ class NormalizationService:
         started = research_storage.start_research(evidence, task, self.snapshot.version)
         research_id = started["research_id"]
         try:
-            suggest = researcher or normalization_agent.suggest
-            result = suggest(
+            result = researcher(
                 task,
                 evidence["raw"],
                 evidence["parser_id"],
@@ -195,33 +194,6 @@ class NormalizationService:
         if result.get("publish", {}).get("ok"):
             self.refresh()
         return {"research_id": research_id, **result}
-
-    def research_batch(
-        self,
-        family: str = "",
-        save: bool = False,
-        publish: bool = False,
-        limit: int | None = None,
-    ) -> dict:
-        from normalization_agent.batch import run_normalization_batch
-        if publish and not save:
-            return {"ok": False, "error": "publish_requires_save"}
-        result = run_normalization_batch(
-            self.parser_snapshot,
-            self.snapshot,
-            family=family,
-            save_draft=save,
-            limit=limit,
-        )
-        if publish and result.get("ok") and result.get("draft"):
-            publication = self.publish_draft(result["draft"]["draft_id"])
-            result["publish"] = publication
-            if not publication.get("ok"):
-                result["ok"] = False
-        elif publish:
-            result["ok"] = False
-            result["error"] = "batch_release_not_published"
-        return result
 
     def research_list(self, parser_id: str = "", status: str = "", limit: int = 100) -> dict:
         items = research_storage.list_research(parser_id, status, limit)

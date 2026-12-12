@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from normalization_agent.storage.db import ensure_schema
-from normalization_agent.service import NormalizationService
+from normalization_agent.services.runtime import NormalizationService
 
 
 def _json_object(value: str) -> dict:
@@ -99,6 +99,30 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def run_batch(service: NormalizationService, family: str, save: bool, publish: bool, limit: int | None) -> dict:
+    """LLM batch — агентский слой; публикация собранного draft — библиотечный гейт."""
+    from normalization_agent.agent.batch import run_normalization_batch
+
+    if publish and not save:
+        return {"ok": False, "error": "publish_requires_save"}
+    result = run_normalization_batch(
+        service.parser_snapshot,
+        service.snapshot,
+        family=family,
+        save_draft=save,
+        limit=limit,
+    )
+    if publish and result.get("ok") and result.get("draft"):
+        publication = service.publish_draft(result["draft"]["draft_id"])
+        result["publish"] = publication
+        if not publication.get("ok"):
+            result["ok"] = False
+    elif publish:
+        result["ok"] = False
+        result["error"] = "batch_release_not_published"
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "init":
@@ -130,9 +154,16 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "evidence":
             result = service.evidence(args.evidence_id) or {"ok": False, "error": "normalization_evidence_not_found"}
         elif args.command == "research":
-            result = service.research(args.evidence_id, args.task, save=args.save, publish=args.publish)
+            from normalization_agent import agent as normalization_agent
+            result = service.research(
+                args.evidence_id,
+                args.task,
+                researcher=normalization_agent.suggest,
+                save=args.save,
+                publish=args.publish,
+            )
         elif args.command == "batch":
-            result = service.research_batch(args.family, save=args.save, publish=args.publish, limit=args.limit)
+            result = run_batch(service, args.family, args.save, args.publish, args.limit)
         elif args.command == "research-search":
             result = service.research_search(args.query, args.parser_id, args.limit)
         elif args.command == "research-list":
