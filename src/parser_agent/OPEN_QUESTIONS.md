@@ -48,6 +48,16 @@ N парсеров-побратимов.
 `required_fields` остаётся проверкой `validate` (issue `missing_expected_captures`
 — recoverable-подсказка LLM, превращать её в жёсткий конструкторский error нельзя).
 
+**Дополнение (2026-12-12, бой case-form):** пустой `expected` снова легален, но
+как **транзитная**, не финальная форма: `_fill_expected_evidence` в сборке
+(`engine/build.py`) дописывает захваты прогоном парсера по raw до validate,
+непустые значения не переписываются никогда (иначе evidence перестанет пинить
+поведение). Причина: модель и так копировала в expected ровно вывод `execute` —
+те же байты ценой 18K output-токенов одним tool-call (упёрлось в лимит 16 384
+у модели-кандидата). Выводимые байты считает код, а не пересказывает LLM
+(§7 DESIGN_case-form). Неразобранная строка остаётся пустой — validate честно
+возвращает `missing_expected_captures`/`positive_evidence`.
+
 ## Остальные модели реестра
 
 Вопросов нет (Literal, Atom, Composite, слои, ParserDefinition, RegistrySnapshot,

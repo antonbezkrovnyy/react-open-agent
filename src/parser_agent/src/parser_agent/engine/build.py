@@ -40,6 +40,36 @@ def enrich_record_schemas(snapshot: RegistrySnapshot) -> RegistrySnapshot:
         parsers.append(parser.model_copy(update={"record_schema": schema}))
     return snapshot.model_copy(update={"parsers": parsers})
 
+def _fill_expected_evidence(
+    snapshot: RegistrySnapshot,
+    executor: Callable[[RegistrySnapshot, ParserDefinition, str], ExecutionResult] = execute_parser,
+) -> RegistrySnapshot:
+    """Пустой expected — выводимое поле: прогон парсера по raw даёт точные захваты.
+
+    Заполняются только пустые expected (модель доверяет вывод системы); непустые
+    не переписываются никогда — иначе evidence перестанет пинить поведение.
+    Неразобранная строка остаётся пустой: validate честно вернёт
+    missing_expected_captures и positive_evidence.
+    """
+    parsers = []
+    for parser in snapshot.parsers:
+        evidence = list(parser.evidence)
+        changed = False
+        for index, case in enumerate(evidence):
+            if case.expected:
+                continue
+            result = executor(snapshot, parser, case.raw)
+            if not result["ok"]:
+                continue
+            derived = {name: result["captures"][name] for name in parser.required_fields if name in result["captures"]}
+            if not derived:
+                continue
+            evidence[index] = case.model_copy(update={"expected": derived})
+            changed = True
+        parsers.append(parser.model_copy(update={"evidence": evidence}) if changed else parser)
+    return snapshot.model_copy(update={"parsers": parsers})
+
+
 def merge_parser_evidence(previous: ParserDefinition, current: ParserDefinition) -> ParserDefinition:
     evidence = list(previous.evidence)
     positions = {case.raw: index for index, case in enumerate(evidence)}
@@ -184,7 +214,7 @@ def build_snapshot(
     _check_composite_patterns(snapshot)
     if not enrich:
         return snapshot
-    return enrich_record_schemas(ensure_near_miss_evidence(snapshot))
+    return enrich_record_schemas(ensure_near_miss_evidence(_fill_expected_evidence(snapshot)))
 
 def resolved_composites(composites: dict[str, Composite], resolved: dict[str, str]) -> list[Composite]:
     result = []

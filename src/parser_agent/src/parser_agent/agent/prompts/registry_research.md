@@ -41,7 +41,7 @@
    record_schema для каждого FieldSpec: name, source, required, category=static/dynamic и description.
    Используй allowed_when/required_when для conditional fields; 0 и false являются значениями, а не отсутствием.
    required_fields должен совпадать с required-частью record_schema. Static field содержит literal value; dynamic не содержит его.
-   Каждая positive EvidenceCase.expected обязана содержать точные значения всех required_fields.
+   В positive EvidenceCase передавай raw с пустым expected: точные значения допишет движок прогоном парсера; захваты руками не пересказывай.
    CaptureCondition разделяет applicability по значениям capture и наличию поля (например app, host, hit-mode).
    Если stable варианты имеют разный смысл или dispatch contract, сохраняй отдельные ParserDefinition даже при общей grammar.
    Не объединяй semantic variants только потому, что им подходит один regex.
@@ -52,6 +52,7 @@
 4. Проверяй промежуточные компоненты через validate_draft(draft_id, scope="components").
    Не создавай probe/dummy ParserDefinitions ради validation или execute компонента.
    Всегда продолжай последний draft_id: передавай только изменённые компоненты, не генерируй заново весь Registry.
+   Каждый save_draft — минимальная связка изменений (группа кирпичиков либо один parser), не весь реестр одним вызовом; parser сей отдельным вызовом после его кирпичей.
    Перед publish вызови validate_draft(draft_id, scope="release"): examples и Evidence всех зависимых parsers.
    Прежняя Evidence сохраняется append-only: сузить grammar и потерять старые строки нельзя.
    Для несовместимой формы создай отдельную parser-ветку, а не заменяй старую более узкой.

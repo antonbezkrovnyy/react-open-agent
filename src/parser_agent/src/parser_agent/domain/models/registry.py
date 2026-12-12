@@ -160,8 +160,11 @@ class EvidenceCase(RegistryModel):
 
     raw: str = Field(min_length=1, description="Исходная строка")
     expected: dict[str, object] = Field(
-        min_length=1,
-        description="Ожидаемые поля и значения (сверяются движком; покрытие required_fields проверяет validate)",
+        default_factory=dict,
+        description=(
+            "Ожидаемые поля и значения (сверяются движком; покрытие required_fields проверяет validate); "
+            "пустой dict означает «вывести»: сборка дописывает значения прогоном парсера по raw"
+        ),
     )
 
 

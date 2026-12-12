@@ -102,6 +102,25 @@ def test_parser_evidence_survives_replacement_and_release_history(postgres_regis
     assert len(restored.evidence) == len(parser.evidence) + 1
 
 
+def test_empty_expected_is_derived_and_filled_never_rewritten():
+    from parser_agent.domain import EvidenceCase
+    snapshot = build_cisco_snapshot()
+    parser = next(item for item in snapshot.parsers if item.parser_id == "cisco.106023.ports.asa_hostless")
+    pinned = parser.evidence[0]
+    new_raw = pinned.raw.replace("13.253.52.235", "203.0.113.11")
+    assert execute_parser(snapshot, parser, new_raw)["ok"] is True
+    revised = parser.model_copy(update={"evidence": [pinned, EvidenceCase(raw=new_raw, expected={})]})
+
+    merged = build_snapshot(snapshot, parsers=[revised])
+    current = next(item for item in merged.parsers if item.parser_id == parser.parser_id)
+
+    derived = next(case for case in current.evidence if case.raw == new_raw)
+    result = execute_parser(snapshot, parser, new_raw)
+    assert derived.expected == {name: result["captures"][name] for name in parser.required_fields}
+    # Непустой expected не переписывается: evidence пинит поведение, а не пересказывает прогон.
+    assert next(case for case in current.evidence if case.raw == pinned.raw).expected == pinned.expected
+
+
 def test_near_miss_enrichment_is_idempotent():
     snapshot = build_cisco_snapshot()
     once = ensure_near_miss_evidence(snapshot)
