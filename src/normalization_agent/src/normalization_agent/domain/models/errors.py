@@ -274,6 +274,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Проверь case_id или заведи наблюдение заново", llm=True),
     _spec("case_already_submitted", "Форма наблюдения уже собрана submit-ом; повторный submit невозможен",
           "Работай с результатом случая, не с формой", llm=True),
+    _spec("case_form_incomplete", "В форме наблюдения не заполнены обязательные слоты",
+          "Заполни outstanding-слоты через set_case, затем submit", llm=True),
     _spec("normalization_draft_not_found", "draft нормализации отсутствует",
           "Пересоздай draft через save_work", llm=True),
     _spec("stale_normalization_draft", "base_release draft устарел — active release ушёл вперёд",

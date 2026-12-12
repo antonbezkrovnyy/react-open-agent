@@ -21,6 +21,7 @@ def suggest(
     context: dict | None = None,
     allow_save: bool = False,
     allow_publish: bool = False,
+    case_id: str | None = None,
 ) -> dict:
     from normalization_agent.agent.loop import run_suggest
     return run_suggest(
@@ -33,6 +34,7 @@ def suggest(
         context=context,
         allow_save=allow_save,
         allow_publish=allow_publish,
+        case_id=case_id,
         agent_factory=create_agent,
         model_factory=make_model,
         recursion_limit=NORMALIZATION_AGENT_RECURSION_LIMIT,

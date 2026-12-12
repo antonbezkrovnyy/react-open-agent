@@ -86,6 +86,8 @@ def test_mutability_is_tool_metadata_not_a_name_set():
         "upsert_mapping",
         "request_extraction",
         "report_capability_feedback",
+        "set_case",
+        "submit",
     }
 
 

@@ -35,6 +35,7 @@ def run_suggest(
     model_factory=None,
     recursion_limit: int = 100,
     system_prompt: str = NORMALIZATION_PROMPT,
+    case_id: str | None = None,
 ) -> dict:
     if parser_snapshot is None:
         from parser_agent.services import runtime as registry_storage
@@ -61,6 +62,13 @@ def run_suggest(
         "publish_allowed": allow_publish,
         "available_profile": bool(session.work.get("normalization_profiles")),
     }
+    if case_id is not None:
+        # открытое наблюдение: слоты заполняются set_case, итог собирает submit
+        payload["case_id"] = case_id
+        system_prompt = system_prompt + (
+            f"\n\nObservation case {case_id} is open for this run: keep its form current "
+            "(set_case for reason/limitations, attach the draft) and complete the run with submit."
+        )
     messages = [HumanMessage(content=json.dumps(payload, ensure_ascii=False))]
     response_data = None
     content = ""

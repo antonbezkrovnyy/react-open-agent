@@ -119,6 +119,9 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "validate_draft",
         "request_extraction",
         "report_capability_feedback",
+        "set_case",
+        "case_status",
+        "submit",
     ]
     assert "save_draft" not in names
     assert "publish_draft" not in names

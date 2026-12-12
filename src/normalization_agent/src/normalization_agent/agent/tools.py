@@ -5,6 +5,7 @@ from langchain_core.tools import StructuredTool
 
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.domain.models.tool_results import ToolResult
+from normalization_agent.services import cases as case_service
 from normalization_agent.storage.feedback import capability_problem
 from normalization_agent.services.semantic import search_research as search_research_records
 from normalization_agent.services.workbench import inspect_parser as inspect_one_parser
@@ -41,6 +42,10 @@ TOOL_ERROR_CODES = {
     "explicit_confirmation_required",
     "draft_not_created_by_this_normalization_session",
     "tool_execution_failed",
+    "case_not_found",
+    "case_already_submitted",
+    "case_form_incomplete",
+    "normalization_draft_not_found",
 }
 
 
@@ -208,6 +213,42 @@ def build_tools(session: NormalizationSession) -> list:
             blocking=blocking,
         )
 
+    @registry_tool(mutates=True)
+    def set_case(
+        case_id: str,
+        draft_id: str = "",
+        reason: str = "",
+        limitations: str = "",
+    ) -> dict:
+        """Заполняет слоты формы наблюдения: обоснование вердикта, ограничения, привязка черновика."""
+        return case_service.fill_form(
+            case_id,
+            draft_id=draft_id or None,
+            reason=reason or None,
+            limitations=limitations or None,
+        )
+
+    @registry_tool()
+    def case_status(case_id: str) -> dict:
+        """Заполненность формы наблюдения, превью вердикта и следующий шаг."""
+        return case_service.case_status(case_id)
+
+    @registry_tool(mutates=True)
+    def submit(case_id: str) -> dict:
+        """Собирает итог наблюдения: вердикт выводит код (normalize + diff), не модель."""
+        status = case_service.case_status(case_id)
+        if not status["ok"]:
+            return status
+        if status["outstanding"]:
+            return {
+                "ok": False,
+                "error": "case_form_incomplete",
+                "case_id": case_id,
+                "outstanding": status["outstanding"],
+            }
+        case = case_service.get_case(case_id)
+        return case_service.mark_submitted(case_id, case_service.build_result(case))
+
     tools = [
         inspect_parser,
         execute_parser,
@@ -231,5 +272,8 @@ def build_tools(session: NormalizationSession) -> list:
         validate_draft,
         request_extraction,
         report_capability_feedback,
+        set_case,
+        case_status,
+        submit,
     ]
     return tools

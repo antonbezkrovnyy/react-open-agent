@@ -1,7 +1,10 @@
 """Case-form наблюдения: вердикт выводит код (normalize + diff), форма знает только слоты."""
+from types import SimpleNamespace
+
 import pytest
 
 import normalization_agent.services.parser_registry as parser_registry_shim
+from normalization_agent.agent.tools import build_tools
 from normalization_agent.domain.models.registry import FieldDefinition
 from normalization_agent.services.cases import (
     attach_draft,
@@ -93,3 +96,27 @@ def test_form_errors_are_codes(published):
     assert fill_form("absent-case", reason="x")["error"] == "case_not_found"
     case = start_case("test.auth", RAW)
     assert attach_draft(case["case_id"], "absent-draft")["error"] == "normalization_draft_not_found"
+
+
+def test_case_tools_drive_form_to_submission(published):
+    tools = {
+        item.name: item
+        for item in build_tools(SimpleNamespace(parser_id="test.auth", message="", raw=RAW, work={}))
+    }
+    case = start_case("test.auth", RAW)
+
+    incomplete = tools["submit"].invoke({"case_id": case["case_id"]})
+    assert incomplete["error"] == "case_form_incomplete"
+    assert incomplete["outstanding"] == ["reason"]
+
+    status = tools["case_status"].invoke({"case_id": case["case_id"]})
+    assert status["ok"] and status["filled"]["reason"] is False
+
+    filled = tools["set_case"].invoke({"case_id": case["case_id"], "reason": "release covers the row"})
+    assert filled["ok"]
+
+    done = tools["submit"].invoke({"case_id": case["case_id"]})
+    assert done["ok"] and done["case"]["status"] == "submitted"
+    # конверт ToolResult доходит до модели тул-результатом
+    assert done["schema_version"] == "1.0"
+    assert done["case"]["form"]["submitted_result"]["verdict"] == "reuse"
