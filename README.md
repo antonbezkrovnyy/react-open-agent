@@ -60,10 +60,16 @@ storage — персистентность, services — оркестрацию,
 - Межагентские требования: `agent_core.exchange` (`ExchangeRequest` /
   `ExchangeResponse`, идемпотентный `signature()`); adoption агентами — с
   приходом mapper.
-- «Сон» (`dream`) у нормализатора двухфазный: **сначала компактификация ядра
-  реестра, затем отработка почты**; триггер — по времени или объёму входа
-  (`agent_core.dream_trigger`). Публикация сна — только через гейт
-  replay-эквивалентности.
+- «Сон» (`dream`) есть у обоих агентов, публикация — только через гейт.
+  Нормализатор: двухфазный — **сначала компактификация ядра реестра, затем
+  отработка почты**; триггер — по времени или объёму входа
+  (`agent_core.dream_trigger`); публикация за гейтом replay-эквивалентности.
+  Парсер (`entrypoints/dream.py`): триггер — инициатор (`manual` / сигнал
+  `normalization` / `automatic` после corpus-прогона при `PARSER_DREAM_AUTO`);
+  применение = recovery по inbox → typed feedback → компактизация (гейт
+  `compaction_equivalence_failed`) → локализация → верификация coverage всех
+  RAW на active release; всё зелёное — иначе не применяется. Расхождение с
+  двухфазным порядком — долг в `src/parser_agent/AGENTS.md`.
 - История наблюдения сжимается `compaction_middleware` только в model-запросе
   (env `*_AGENT_COMPACT_KEEP_ROUNDS` / `..._PREVIEW`); трасса и история — полные.
 
