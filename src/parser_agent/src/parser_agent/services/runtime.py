@@ -4,19 +4,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from parser_agent.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
-from parser_agent.domain.models.primitives import canonical_hash as canonical_hash
 from parser_agent.engine import compact_snapshot
 from parser_agent.services.publication import publish_draft as publish_release
 from parser_agent.services.publication import with_evidence_history as merge_release_history
 from parser_agent.services.research import save_research as save_research_result
 from parser_agent.storage import drafts, feedback as feedback_repository, localization, releases, research
-from parser_agent.storage.db import SessionFactory, database_url, engine_for, utcnow as utcnow
+from parser_agent.storage.db import SessionFactory, database_url, engine_for
 from parser_agent.storage.models import (
-    JSON_VALUE as JSON_VALUE,
     Base as Base,
     DraftRecord as DraftRecord,
-    FeedbackRecord as FeedbackRecord,
-    MetadataRecord as MetadataRecord,
     ReleaseRecord as ReleaseRecord,
     ResearchRecord as ResearchRecord,
     SemanticEmbeddingRecord,

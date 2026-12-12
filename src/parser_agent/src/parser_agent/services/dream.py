@@ -393,19 +393,6 @@ def _summary(candidates: list[dict], english_descriptions: list[str]) -> dict:
     }
 
 
-def consolidation_report(snapshot: RegistrySnapshot) -> dict:
-    candidates, english_descriptions = _collect(snapshot)
-    candidates = _numbered(candidates)
-    return {
-        "release": snapshot.version,
-        "read_only": True,
-        "can_apply": False,
-        "summary": _summary(candidates, english_descriptions),
-        "candidates": candidates,
-        "note": DREAM_NOTE,
-    }
-
-
 def _proposal_candidate(proposal: DreamProposal) -> dict:
     return {
         "kind": proposal.kind,

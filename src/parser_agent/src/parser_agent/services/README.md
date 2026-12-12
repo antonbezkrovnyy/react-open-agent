@@ -33,6 +33,7 @@ Services — оркестрирующий слой: из смысла движк
 | `agent/loop`, `agent/observation` | `feedback` (self-reporting), `runtime.save_research` |
 | `entrypoints/dream` | `runtime` + `dream.*` (LLM-циклы живут здесь, не в services) |
 | `entrypoints/corpus` | `runtime`, `feedback`, `semantic.preflight`, `DreamRequest` |
+| `entrypoints/visualize` | `runtime.load_active` (HTML-дерево реестра) |
 | web server (`src/web`) | `runtime`, `workbench`, `dream.DreamRequest`, `pack.export_pack` |
 | `normalization_agent` | `runtime` (алиас `registry_storage`), `semantic`, `workbench.component_items`, `feedback.normalization_to_parser` |
 

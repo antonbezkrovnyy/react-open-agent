@@ -170,6 +170,14 @@ def documents(snapshot: RegistrySnapshot, research_records=None, english_texts=N
     return [{**item, "content_hash": canonical_hash(item["text"])} for item in result]
 
 
+def error_detail(error: Exception) -> str:
+    """Имя исключения для lexical_fallback; если сообщение — код без шума, то и код."""
+    message = str(error).strip()
+    if re.fullmatch(r"[A-Za-z0-9_:.-]{1,80}", message):
+        return f"{type(error).__name__}:{message}"
+    return type(error).__name__
+
+
 def preflight() -> dict:
     client = embedding_client()
     if client is None:
@@ -209,7 +217,7 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
         registry_storage.set_index_state(session, model_name(), state_hash)
         return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
     except Exception as error:
-        return {"ok": False, "mode": "lexical_fallback", "error": type(error).__name__, "indexed": 0}
+        return {"ok": False, "mode": "lexical_fallback", "error": error_detail(error), "indexed": 0}
 
 
 def lexical_score(query: str, text: str, name: str) -> float:
@@ -245,7 +253,7 @@ def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], ti
                     mode = "semantic"
             except Exception as error:
                 session.rollback()
-                mode = f"lexical_fallback:{type(error).__name__}"
+                mode = f"lexical_fallback:{error_detail(error)}"
         results = []
         for request in requests:
             kinds = request.get("kinds")

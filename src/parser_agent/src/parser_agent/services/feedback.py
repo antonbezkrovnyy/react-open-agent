@@ -4,17 +4,6 @@ from parser_agent.storage import feedback as feedback_repository
 from parser_agent.storage.db import session_scope
 
 
-CAPABILITY_CATEGORIES = {
-    "missing_tool",
-    "overbroad_tool",
-    "unclear_tool_contract",
-    "missing_context",
-    "missing_evidence",
-    "unsupported_transform",
-    "validation_loop",
-}
-
-
 def _report(
     category: str,
     summary: str,

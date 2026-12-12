@@ -3,7 +3,7 @@ import json
 import pytest
 from langchain_core.messages import AIMessage
 
-from parser_agent.services.dream import DreamProposal, DreamRequest, consolidation_report, run_dream
+from parser_agent.services.dream import DreamProposal, DreamRequest, run_dream
 from parser_agent.domain import (
     Atom,
     Composite,
@@ -77,7 +77,7 @@ def test_dream_report_finds_reduction_and_actualization_candidates():
         composites=[Composite(name="ROOT", pattern="%{SP}", dependencies={"SP": "hash"}, positive_examples=[" "], negative_examples=["x"], description="Root")],
         parsers=[parser("custom.one", "string"), parser("custom.two", "integer")],
     )
-    report = consolidation_report(snapshot)
+    report = run_dream(snapshot)
     assert report["release"] == 7
     assert report["read_only"] is True
     assert report["can_apply"] is False
@@ -104,7 +104,7 @@ def test_dream_report_accepts_clean_snapshot():
         composites=[Composite(name="ROOT", pattern="%{SP}", dependencies={"SP": "hash"}, positive_examples=[" "], negative_examples=["x"], description="Корень")],
         parsers=[parser("custom.one", "string")],
     )
-    report = consolidation_report(snapshot)
+    report = run_dream(snapshot)
     assert report["candidates"] == []
     assert report["summary"]["candidates"] == 0
 

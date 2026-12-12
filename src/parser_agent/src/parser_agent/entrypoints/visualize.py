@@ -6,8 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from parser_agent.domain.models import RegistrySnapshot
-from parser_agent.storage.db import session_scope
-from parser_agent.storage.releases import load_active
+from parser_agent.services import runtime
 
 
 def tree_data(snapshot: RegistrySnapshot, summary: dict | None, observations: list[dict] | None = None) -> dict:
@@ -329,8 +328,7 @@ def main() -> None:
     args = parser.parse_args()
     summary_path = Path("tmp") / f"{args.name}.replay.summary.json"
     summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else None
-    with session_scope() as session:
-        snapshot = load_active(session)
+    snapshot = runtime.load_active()
     data = tree_data(
         snapshot,
         summary,
