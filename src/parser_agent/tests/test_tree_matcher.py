@@ -176,7 +176,9 @@ def test_tree_bounded_repetition_and_empty_match_rejection():
     )
     assert execute_component(snapshot, "DIGITS", "12")["ok"] is True
     assert execute_component(snapshot, "DIGITS", "123")["ok"] is True
-    assert execute_component(snapshot, "DIGITS", "1")["ok"] is False
+    mismatch = execute_component(snapshot, "DIGITS", "1")
+    assert mismatch["ok"] is False
+    assert mismatch["error"] == "composite_mismatch"  # базовый код отказа композита
     assert execute_component(snapshot, "DIGITS", "1234")["ok"] is False
     assert execute_component(snapshot, "MAYBE_SPACE", "")["error"] == "empty_match"
 

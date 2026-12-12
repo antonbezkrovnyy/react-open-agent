@@ -168,6 +168,7 @@ def test_probe_rejects_missing_suffix_and_uncovered_remainder():
     without_suffix_layer = probe_snapshot(include_suffix=False)
     result = execute_parser(without_suffix_layer, without_suffix_layer.parsers[0], RAW)
     assert result["ok"] is False
+    assert result["error"].startswith("uncovered_probe_remainder")  # код из каталога, суффикс — имя слоя
     assert result["error"] == "uncovered_probe_remainder:json"
     assert result["failed_layer"] == "json"
 
@@ -176,6 +177,7 @@ def test_probe_rejects_multiple_remainder_consumers():
     snapshot = probe_snapshot(duplicate_suffix=True)
     result = execute_parser(snapshot, snapshot.parsers[0], RAW)
     assert result["ok"] is False
+    assert result["error"].startswith("ambiguous_remainder_consumers")  # код из каталога, суффикс — имя слоя
     assert result["error"] == "ambiguous_remainder_consumers:json"
     assert result["failed_layer"] == "json"
 

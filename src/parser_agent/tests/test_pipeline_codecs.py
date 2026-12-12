@@ -34,7 +34,9 @@ def test_cef_header_escaping_and_failures():
     assert parse_cef("not-a-cef")["error"].startswith("invalid_cef_prefix")
     assert parse_cef("CEF:0|a|b")["error"].startswith("invalid_cef_header")
     assert parse_cef("CEF:|a|b|c|d|e|f|k=v")["error"].startswith("invalid_cef_version")
-    assert parse_cef('CEF:0|a|b|c|d|e|f|k="open')["error"].startswith("invalid_cef_extension:unterminated_quoted_value")
+    unterminated = parse_cef('CEF:0|a|b|c|d|e|f|k="open')["error"]
+    assert "unterminated_quoted_value" in unterminated  # код из каталога, префикс — пространство кодека
+    assert unterminated.startswith("invalid_cef_extension:unterminated_quoted_value")
     assert parse_cef("CEF:0|a|b|c|d|e|f|device_vendor=x")["error"].startswith("cef_field_collision")
 
 

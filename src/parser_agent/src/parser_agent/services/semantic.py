@@ -60,6 +60,14 @@ def encode_many(client, texts: list[str]) -> list[list[float]]:
     return [normalize_vector(list(item.embedding)) for item in response.data]
 
 
+def encode_batch(client, batch: list[dict]) -> list[list[float]]:
+    """Эмбеддинги пачки документов; поставщик обязан вернуть вектор на каждый документ."""
+    vectors = encode_many(client, [document["text"] for document in batch])
+    if len(vectors) != len(batch):
+        raise ValueError("embedding_provider_batch_size_mismatch")
+    return vectors
+
+
 def documents(snapshot: RegistrySnapshot, research_records=None, english_texts=None) -> list[dict]:
     english_texts = english_texts or {}
 
@@ -195,9 +203,7 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
                 pending.append(document)
         for start in range(0, len(pending), 64):
             batch = pending[start:start + 64]
-            vectors = encode_many(client, [document["text"] for document in batch])
-            if len(vectors) != len(batch):
-                raise ValueError("embedding_provider_batch_size_mismatch")
+            vectors = encode_batch(client, batch)
             for document, vector in zip(batch, vectors, strict=True):
                 registry_storage.upsert_embedding(session, document, model_name(), vector)
         registry_storage.set_index_state(session, model_name(), state_hash)

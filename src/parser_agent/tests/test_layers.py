@@ -101,6 +101,7 @@ def test_missing_and_wrong_type_sources_identify_failed_layer():
     result = execute_parser(snapshot, snapshot.parsers[0], missing)
     assert result["ok"] is False
     assert result["failed_layer"] == "action"
+    assert result["error"].startswith("missing_source_path")  # код из каталога, суффикс — путь
     assert result["error"] == "missing_source_path:/event/payload"
 
     parser = snapshot.parsers[0].model_copy(update={
@@ -116,6 +117,7 @@ def test_missing_and_wrong_type_sources_identify_failed_layer():
     wrong_type = execute_parser(snapshot, parser, RAW)
     assert wrong_type["ok"] is False
     assert wrong_type["failed_layer"] == "action"
+    assert wrong_type["error"].startswith("invalid_source_type")  # код из каталога, суффиксы — слой и ожидаемый тип
     assert wrong_type["error"] == "invalid_source_type:action:expected_string"
 
 
@@ -167,7 +169,7 @@ def test_array_source_path_executes():
 
 
 def test_layer_contract_rejects_invalid_graphs_and_legacy_mixing():
-    with pytest.raises(ValueError, match="JSON Pointer"):
+    with pytest.raises(ValueError, match="source path must be empty or JSON Pointer"):
         SourceRef(layer="json", path="event.payload")
     with pytest.raises(ValueError, match="unknown_source_layer"):
         dag_snapshot(layers=[
@@ -229,18 +231,21 @@ def test_component_validation_ignores_release_stamp_but_catches_pin_drift():
 
 def test_snapshot_rejects_duplicate_names_and_ids():
     base = dag_snapshot()
-    duplicate_name = Literal(
+    duplicate_name_literal = Literal(
         name="ACTION_VALUE",
         values=["denied"],
         negative_examples=["allowed"],
     )
-    with pytest.raises(ValueError, match="duplicate_component_name:ACTION_VALUE"):
+    with pytest.raises(ValueError) as duplicate_name:
         RegistrySnapshot.model_validate({
             **base.model_dump(mode="json"),
-            "literals": [*base.model_dump(mode="json")["literals"], duplicate_name.model_dump(mode="json")],
+            "literals": [*base.model_dump(mode="json")["literals"], duplicate_name_literal.model_dump(mode="json")],
         })
+    # код из каталога — префикс; суффикс — имя дубликата
+    assert "duplicate_component_name" in str(duplicate_name.value)
+    assert "duplicate_component_name:ACTION_VALUE" in str(duplicate_name.value)
     parser = base.parsers[0]
-    with pytest.raises(ValueError, match="duplicate_parser_id:test.json_dag"):
+    with pytest.raises(ValueError) as duplicate_id:
         RegistrySnapshot(
             family_descriptions=base.family_descriptions,
             literals=base.literals,
@@ -248,6 +253,8 @@ def test_snapshot_rejects_duplicate_names_and_ids():
             composites=base.composites,
             parsers=[parser, parser.model_copy(update={"description": "copy"})],
         )
+    assert "duplicate_parser_id" in str(duplicate_id.value)
+    assert "duplicate_parser_id:test.json_dag" in str(duplicate_id.value)
 
 
 def test_layers_survive_postgres_publication(postgres_registry):
