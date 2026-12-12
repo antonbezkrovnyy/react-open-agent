@@ -107,20 +107,19 @@ forbidden_modules = ["parser_agent.services", "parser_agent.agent"]
 ignore_imports = [
     # единый библиотечный seam чтения active release парсеров
     "normalization_agent.services.parser_registry -> parser_agent.services.runtime",
-    # TODO(shared-kernel): LLM-механизмы и websearch парсера; discovery/localization/service/
-    # semantic/workbench — ещё не разнесены по слоям, после переезда ваиверы переедут за ними.
+    # TODO(shared-kernel): LLM-механизмы и websearch парсера.
     "normalization_agent.agent -> parser_agent.agent.model",
     "normalization_agent.agent.loop -> parser_agent.agent.metrics",
     "normalization_agent.agent.loop -> parser_agent.services.runtime",
     "normalization_agent.agent.middleware -> parser_agent.agent.metrics",
     "normalization_agent.agent.session -> parser_agent.services.feedback",
     "normalization_agent.agent.validation -> parser_agent.agent.loop",
-    "normalization_agent.discovery -> parser_agent.agent.loop",
-    "normalization_agent.discovery -> parser_agent.agent.metrics",
-    "normalization_agent.discovery -> parser_agent.agent.model",
-    "normalization_agent.localization -> parser_agent.agent.loop",
-    "normalization_agent.localization -> parser_agent.agent.metrics",
-    "normalization_agent.localization -> parser_agent.agent.model",
+    "normalization_agent.agent.discovery -> parser_agent.agent.loop",
+    "normalization_agent.agent.discovery -> parser_agent.agent.metrics",
+    "normalization_agent.agent.discovery -> parser_agent.agent.model",
+    "normalization_agent.agent.localization -> parser_agent.agent.loop",
+    "normalization_agent.agent.localization -> parser_agent.agent.metrics",
+    "normalization_agent.agent.localization -> parser_agent.agent.model",
     "normalization_agent.services.semantic -> parser_agent.services.semantic",
     "normalization_agent.services.workbench -> parser_agent.services.workbench",
 ]

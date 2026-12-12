@@ -1,8 +1,9 @@
 from langchain_core.messages import AIMessage
 
-from normalization_agent.discovery import DreamDiscoveryResponse, discover_semantic_issues, merge_candidates
-from normalization_agent.semantic_maintenance import compact_semantic_structures
-from tests.test_normalization_semantic_maintenance import drift_snapshots, temporal_snapshot
+from normalization_agent.agent.discovery import discover_semantic_issues, merge_candidates
+from normalization_agent.domain.models.dream import DreamDiscoveryResponse
+from normalization_agent.services.maintenance import compact_semantic_structures
+from tests.test_normalization_maintenance import drift_snapshots, temporal_snapshot
 
 
 class FakeDiscoveryModel:

@@ -189,7 +189,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "feedback-resolve":
             result = service.resolve_feedback(args.feedback_id, args.resolution)
         elif args.command == "dream":
-            result = service.dream(apply=args.apply, force_discovery=args.discover)
+            from normalization_agent.agent.dream import run_dream
+            result = service.dream(apply=args.apply, force_discovery=args.discover, runner=run_dream)
         elif args.command == "dream-list":
             result = service.dream_runs(args.limit)
         else:

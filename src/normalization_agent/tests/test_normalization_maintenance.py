@@ -6,7 +6,7 @@ from normalization_agent.domain.models.registry import (
     NormalizationProfile,
     NormalizationSnapshot,
 )
-from normalization_agent.semantic_maintenance import (
+from normalization_agent.services.maintenance import (
     compact_semantic_structures,
     extract_shared_components,
     semantic_candidates,
@@ -190,7 +190,7 @@ def test_shared_rules_reuse_an_existing_component_definition():
 
 
 def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_registry):
-    from normalization_agent.dream import process_feedback
+    from normalization_agent.services.dream import process_feedback
     from normalization_agent.storage.feedback import report_feedback
     parser_snapshot, snapshot = temporal_snapshot()
     second = parser_snapshot.parsers[0].model_copy(update={"parser_id": "test.other"})
@@ -214,7 +214,7 @@ def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_r
 
 
 def test_dream_timestamp_context_defaults_publish(postgres_registry):
-    from normalization_agent.dream import run_dream
+    from normalization_agent.agent.dream import run_dream
     from normalization_agent.storage.releases import load_active
     from tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()
@@ -233,7 +233,7 @@ def test_dream_timestamp_context_defaults_publish(postgres_registry):
 
 
 def test_repeated_dream_with_active_timestamp_is_noop(postgres_registry):
-    from normalization_agent.dream import run_dream
+    from normalization_agent.agent.dream import run_dream
     from normalization_agent.storage.releases import load_active
     from tests.test_normalization_dream_apply import FakeLocalizationModel
     parser_snapshot, snapshot = temporal_snapshot()

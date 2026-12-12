@@ -303,11 +303,16 @@ class NormalizationService:
             "created_at": record.created_at,
         } for record in records]}
 
-    def dream(self, apply: bool = False, force_discovery: bool = False) -> dict:
-        from normalization_agent.dream import run_dream
+    def dream(self, apply: bool = False, force_discovery: bool = False, runner=None) -> dict:
+        # runner внедряется сверху (entrypoints -> agent.dream.run_dream): services не знает про LLM-слой.
+        if not apply:
+            from normalization_agent.services.dream import dream_report
+            return dream_report(self.parser_snapshot, self.snapshot)
+        if runner is None:
+            return {"ok": False, "error": "dream_runner_required"}
         previous = self.snapshot.version
-        result = run_dream(self.parser_snapshot, self.snapshot, apply=apply, force_discovery=force_discovery)
+        result = runner(self.parser_snapshot, self.snapshot, apply=True, force_discovery=force_discovery)
         published_version = result.get("application", {}).get("publication", {}).get("version", previous)
-        if apply and published_version != previous:
+        if published_version != previous:
             self.refresh()
         return result

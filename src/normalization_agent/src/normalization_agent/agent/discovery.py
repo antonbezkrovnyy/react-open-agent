@@ -1,32 +1,22 @@
+"""Discovery-стадия dream: LLM ищет доказанные семантические проблемы вObservations.
+
+Observations строятся детерминированно (engine.normalize), модель только
+объясняет находки в закрытой схеме DreamDiscoveryResponse; находки без
+подтверждения наблюдениями отбрасываются, кандидаты дедуплицируются.
+"""
 from collections import defaultdict
 import json
-from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import Field, ValidationError
+from pydantic import ValidationError
 
-from normalization_agent.engine.normalize import normalize
-from normalization_agent.semantic_maintenance import semantic_candidates
+from normalization_agent.domain.models.dream import DreamDiscoveryResponse
 from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.engine.normalize import normalize
+from normalization_agent.services.maintenance import semantic_candidates
 from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.domain.models.primitives import RegistryModel
-
-
-class DreamFinding(RegistryModel):
-    kind: Literal["semantic_value_drift", "missing_event_timestamp", "contract_issue"]
-    summary: str = Field(min_length=1)
-    evidence: list[str] = Field(min_length=1)
-    action: str = Field(min_length=1)
-    parser_ids: list[str] = Field(min_length=1)
-    field: str = ""
-    canonical_form: str = ""
-
-
-class DreamDiscoveryResponse(RegistryModel):
-    summary: str = Field(min_length=1)
-    findings: list[DreamFinding] = Field(default_factory=list)
 
 
 DISCOVERY_PROMPT = """You are the Discovery stage of Normalizer Dream.

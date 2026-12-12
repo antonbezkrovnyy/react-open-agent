@@ -1,4 +1,4 @@
-from normalization_agent.dream import consolidation_report
+from normalization_agent.services.dream import consolidation_report
 from normalization_agent.domain.models.registry import FieldDefinition
 from tests.test_normalization import runtime_snapshot
 

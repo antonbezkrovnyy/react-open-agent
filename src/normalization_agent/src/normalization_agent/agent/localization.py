@@ -1,10 +1,16 @@
+"""Локализация описаний реестра и research-журналя через LLM (ru/en).
+
+Тексты — недоверенные данные: промпт требует ровно JSON translations с теми же
+ключами, ответ валидируется по языку и размеру. Падение перевода не ломает
+dream: возвращаем исходный snapshot с ok=False и причиной.
+"""
 import json
 import re
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from normalization_agent.storage import localization as localization_storage
 from normalization_agent.storage.db import session_scope
-from normalization_agent.storage.models import NormalizationResearchRecord
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
@@ -112,13 +118,6 @@ def localized_snapshot(snapshot: NormalizationSnapshot, ru: dict[str, str], en: 
     })
 
 
-def _research_records() -> list:
-    from normalization_agent.storage.db import Session, engine
-    from sqlalchemy import select
-    with Session(engine()) as session:
-        return list(session.scalars(select(NormalizationResearchRecord).order_by(NormalizationResearchRecord.id)).all())
-
-
 def apply_localization(snapshot: NormalizationSnapshot, model=None) -> tuple[NormalizationSnapshot, dict]:
     metrics = make_model_metrics()
     descriptions = _descriptions(snapshot)
@@ -134,11 +133,15 @@ def apply_localization(snapshot: NormalizationSnapshot, model=None) -> tuple[Nor
         if not description_en and _english(description)
     }
     research_targets = {}
-    research_records = _research_records()
-    for record in research_records:
-        text = record.response.get("text", "")
-        if _english(text) and (not record.response_ru or record.response_ru.get("source_text") != text):
-            research_targets[f"research:{record.id}"] = text
+    from normalization_agent.storage.db import Session, engine
+    with Session(engine()) as session:
+        research_records = localization_storage.research_records(session)
+        research_targets = {
+            f"research:{record.id}": record.response.get("text", "")
+            for record in research_records
+            if _english(record.response.get("text", ""))
+            and (not record.response_ru or record.response_ru.get("source_text") != record.response.get("text", ""))
+        }
     try:
         if ru_targets or en_targets or research_targets:
             if model is None:
@@ -150,16 +153,10 @@ def apply_localization(snapshot: NormalizationSnapshot, model=None) -> tuple[Nor
         en.update(en_copies)
         candidate = localized_snapshot(snapshot, ru, en)
         with session_scope() as session:
-            for record in research_records:
-                identifier = f"research:{record.id}"
-                if identifier not in research_ru:
-                    continue
-                current = session.get(NormalizationResearchRecord, record.id)
-                current.response_ru = {
-                    "text": research_ru[identifier],
-                    "source_text": record.response["text"],
-                }
-                current.updated_at = record.updated_at
+            for identifier, text in research_ru.items():
+                research_id = int(identifier.split(":", 1)[1])
+                record = next(record for record in research_records if f"research:{record.id}" == identifier)
+                localization_storage.set_response_ru(session, research_id, text, record.response["text"], record.updated_at)
         return candidate, {
             "ok": True,
             "status": "localized" if ru or en or research_ru else "unchanged",

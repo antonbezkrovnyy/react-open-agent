@@ -4,7 +4,7 @@ from langchain_core.messages import AIMessage
 
 from normalization_agent.storage.db import Session, engine, session_scope
 from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationMetadataRecord, NormalizationReleaseRecord
-from normalization_agent.dream import run_dream
+from normalization_agent.agent.dream import run_dream
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.storage.releases import load_active
 from normalization_agent.storage.drafts import save_draft
@@ -161,7 +161,7 @@ def test_dream_localizes_research_response_and_preserves_original(postgres_regis
 
 
 def test_dream_skips_discovery_for_deterministic_semantic_candidate(postgres_registry):
-    from tests.test_normalization_semantic_maintenance import drift_snapshots
+    from tests.test_normalization_maintenance import drift_snapshots
     parser_snapshot, snapshot = drift_snapshots()
     model = FakeLocalizationModel()
     applied = run_dream(parser_snapshot, snapshot, apply=True, localization_model=model)

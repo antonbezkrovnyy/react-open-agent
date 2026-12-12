@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from normalization_agent.domain.models.requirements import raw_literal
 from normalization_agent.engine.normalize import expand_profile_rules
-from normalization_agent.semantic_maintenance import cached_normalize, semantic_candidates
+from normalization_agent.services.maintenance import cached_normalize, semantic_candidates
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain import RegistrySnapshot
@@ -522,7 +522,7 @@ def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: 
     return {"ok": True, "resolved": resolved, "deferred": deferred}
 
 
-def _record_run(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot, report: dict) -> None:
+def record_dream_run(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot, report: dict) -> None:
     from normalization_agent.storage.db import session_scope, utcnow
     from normalization_agent.storage.models import NormalizationDreamRunRecord
     with session_scope() as session:
@@ -536,123 +536,13 @@ def _record_run(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapsh
         ))
 
 
-def run_dream(
-    parser_snapshot: RegistrySnapshot,
-    snapshot: NormalizationSnapshot,
-    apply: bool = False,
-    localization_model=None,
-    discovery_model=None,
-    force_discovery: bool = False,
-) -> dict:
+def dream_report(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot) -> dict:
+    """Read-only сводка dream: compact-отчёт + фактические объёмы хранилища и очереди."""
     from normalization_agent.services.batch import normalization_queue
-    from normalization_agent.localization import apply_localization
     from normalization_agent.storage.research import list_evidence, list_research
-    from normalization_agent.engine.validate import validate_normalization
-    from normalization_agent.storage.releases import load_active
-    from normalization_agent.storage.drafts import save_draft
-    from normalization_agent.services.publication import publish_draft
-    from parser_agent.engine import validate_snapshot
 
     analysis = consolidation_report(parser_snapshot, snapshot)
     analysis["summary"]["stored_evidence"] = len(list_evidence(limit=100000))
     analysis["summary"]["research_records"] = len(list_research(limit=100000))
     analysis["summary"]["research_queue"] = len(normalization_queue(parser_snapshot, snapshot))
-    if not apply:
-        return analysis
-
-    from normalization_agent.discovery import discover_semantic_issues, merge_candidates
-    if force_discovery:
-        discovery = discover_semantic_issues(parser_snapshot, snapshot, discovery_model or localization_model)
-    else:
-        discovery = {
-            "ok": True,
-            "status": "skipped_no_discovery_requested",
-            "candidates": [],
-            "model_calls": 0,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "total_tokens": 0,
-        }
-    if not discovery["ok"]:
-        analysis["read_only"] = False
-        analysis["can_apply"] = True
-        analysis["application"] = {
-            "ok": False,
-            "discovery": discovery,
-            "publication": {"ok": True, "status": "unchanged", "version": snapshot.version},
-            "deferred_research": normalization_queue(parser_snapshot, snapshot),
-        }
-        analysis["summary"]["applied_ok"] = False
-        _record_run(parser_snapshot, snapshot, analysis)
-        return analysis
-    merge_candidates(analysis, discovery["candidates"])
-
-    candidate, compaction = compact_definitions(snapshot)
-    candidate, refreshed = refresh_parser_pins(parser_snapshot, candidate)
-    compaction["refreshed_profiles"] = refreshed
-    from normalization_agent.semantic_maintenance import compact_semantic_structures, semantic_replay_equivalence
-    selected_semantic = [item for item in analysis["candidates"] if item["kind"] in {"semantic_value_drift", "missing_event_timestamp"}]
-    candidate, semantic = compact_semantic_structures(
-        parser_snapshot,
-        candidate,
-        selected_semantic,
-    )
-    from normalization_agent.semantic_maintenance import extract_shared_components
-    candidate, semantic["components"] = extract_shared_components(candidate)
-    if semantic["ok"]:
-        candidate, localization = apply_localization(candidate, localization_model)
-    else:
-        localization = {
-            "ok": False,
-            "status": "skipped_semantic_compaction_failed",
-            "descriptions": 0,
-            "research": 0,
-            "model_calls": 0,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "total_tokens": 0,
-        }
-    equivalence = semantic_replay_equivalence(
-        parser_snapshot,
-        snapshot,
-        candidate,
-        require_timestamps=any(
-            item["kind"] == "missing_event_timestamp"
-            for item in selected_semantic
-        ),
-        canonical_fields={item["field"] for item in selected_semantic if item["kind"] == "semantic_value_drift"},
-    )
-    parser_report = validate_snapshot(parser_snapshot)
-    issues = validate_normalization(parser_snapshot, candidate)
-    publication = {"ok": True, "status": "unchanged", "version": snapshot.version}
-    if semantic["ok"] and localization["ok"] and equivalence["ok"] and parser_report["ok"] and not issues and candidate.content_hash() != snapshot.content_hash():
-        saved = save_draft(candidate.model_copy(update={"version": 0}), base_release=snapshot.version, parser_release=parser_snapshot.version)
-        publication = publish_draft(saved["draft_id"], parser_snapshot) if saved.get("ok") else saved
-    elif issues or not parser_report["ok"]:
-        publication = {"ok": False, "error": "normalization_validation_failed", "issues": [*parser_report["issues"], *issues]}
-    normalization_verified = all([
-        semantic["ok"],
-        localization["ok"],
-        equivalence["ok"],
-        publication.get("ok", False),
-    ])
-    feedback = process_feedback(parser_snapshot, load_active() if normalization_verified else None)
-    cleanup = cleanup_published_drafts()
-    application = {
-        "ok": normalization_verified and feedback["ok"] and cleanup["ok"],
-        "compaction": compaction,
-        "discovery": discovery,
-        "semantic_compaction": semantic,
-        "localization": localization,
-        "equivalence": equivalence,
-        "publication": publication,
-        "feedback": feedback,
-        "draft_cleanup": cleanup,
-        "deferred_research": normalization_queue(parser_snapshot, snapshot),
-    }
-    analysis["read_only"] = False
-    analysis["can_apply"] = True
-    analysis["application"] = application
-    analysis["summary"]["applied_ok"] = application["ok"]
-    _record_run(parser_snapshot, snapshot, analysis)
     return analysis

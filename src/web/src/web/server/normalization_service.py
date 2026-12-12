@@ -220,11 +220,11 @@ class NormalizationRegistryService:
         return result
 
     def dream_report(self) -> dict:
-        from normalization_agent import dream as normalization_dream
-        return normalization_dream.consolidation_report(self.parser_snapshot, self.snapshot)
+        from normalization_agent.services.dream import dream_report
+        return dream_report(self.parser_snapshot, self.snapshot)
 
     def dream_replay(self) -> dict:
-        from normalization_agent.semantic_maintenance import semantic_replay_equivalence
+        from normalization_agent.services.maintenance import semantic_replay_equivalence
         parser_report = validate_snapshot(self.parser_snapshot)
         issues = validate_normalization(self.parser_snapshot, self.snapshot)
         replay = semantic_replay_equivalence(self.parser_snapshot, self.snapshot, self.snapshot)
@@ -354,7 +354,7 @@ class NormalizationRegistryService:
         return resolve_feedback(feedback_id, resolution)
 
     def dream_apply(self) -> dict:
-        from normalization_agent.dream import run_dream
+        from normalization_agent.agent.dream import run_dream
         previous = self.snapshot.version
         result = run_dream(self.parser_snapshot, self.snapshot, apply=True)
         published = result.get("application", {}).get("publication", {}).get("version", previous)
