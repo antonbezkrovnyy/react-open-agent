@@ -101,7 +101,9 @@ def test_form_errors_are_codes(published):
 def test_case_tools_drive_form_to_submission(published):
     tools = {
         item.name: item
-        for item in build_tools(SimpleNamespace(parser_id="test.auth", message="", raw=RAW, work={}))
+        for item in build_tools(SimpleNamespace(
+            parser_id="test.auth", message="", raw=RAW, work={}, saved_drafts=set(), allow_save=False,
+        ))
     }
     case = start_case("test.auth", RAW)
 
@@ -120,3 +122,28 @@ def test_case_tools_drive_form_to_submission(published):
     # конверт ToolResult доходит до модели тул-результатом
     assert done["schema_version"] == "1.0"
     assert done["case"]["form"]["submitted_result"]["verdict"] == "reuse"
+
+
+def test_submit_takes_session_draft_and_derives_extend(published):
+    parser_snapshot, snapshot = published
+    extended = snapshot.model_copy(update={
+        "normalization_fields": [
+            *snapshot.normalization_fields,
+            FieldDefinition(name="extra_field", description="Extra observation", type="string"),
+        ],
+    }).identified()
+    saved = save_draft(extended, parser_release=parser_snapshot.version)
+    # черновик есть у сессии, но allow_save=False: submit берёт сохранённое, не экономит права
+    session = SimpleNamespace(
+        parser_id="test.auth", message="", raw=RAW, work={},
+        saved_drafts={saved["draft_id"]}, allow_save=False,
+    )
+    tools = {item.name: item for item in build_tools(session)}
+    case = start_case("test.auth", RAW)
+    tools["set_case"].invoke({"case_id": case["case_id"], "reason": "profile needs the new field"})
+
+    done = tools["submit"].invoke({"case_id": case["case_id"]})
+    assert done["ok"] and done["case"]["status"] == "submitted"
+    result = done["case"]["form"]["submitted_result"]
+    assert result["verdict"] == "extend"
+    assert result["draft_id"] == saved["draft_id"]

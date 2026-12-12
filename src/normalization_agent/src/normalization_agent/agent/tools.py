@@ -46,6 +46,7 @@ TOOL_ERROR_CODES = {
     "case_already_submitted",
     "case_form_incomplete",
     "normalization_draft_not_found",
+    "normalization_draft_not_created",
 }
 
 
@@ -235,10 +236,23 @@ def build_tools(session: NormalizationSession) -> list:
 
     @registry_tool(mutates=True)
     def submit(case_id: str) -> dict:
-        """Собирает итог наблюдения: вердикт выводит код (normalize + diff), не модель."""
+        """Собирает итог наблюдения: черновик берётся из сессии, вердикт выводит код, не модель."""
         status = case_service.case_status(case_id)
         if not status["ok"]:
             return status
+        case = case_service.get_case(case_id)
+        if case["form"].get("draft_id") is None:
+            draft_id = sorted(session.saved_drafts)[0] if session.saved_drafts else None
+            if draft_id is None and getattr(session, "allow_save", False):
+                saved = session.save(True)
+                draft_id = saved.get("draft_id") if saved.get("ok") else None
+                if draft_id is None:
+                    return {"ok": False, "error": "normalization_draft_not_created", "case_id": case_id}
+            if draft_id is not None:
+                attached = case_service.attach_draft(case_id, draft_id)
+                if not attached["ok"]:
+                    return attached
+                status = case_service.case_status(case_id)
         if status["outstanding"]:
             return {
                 "ok": False,
@@ -246,8 +260,7 @@ def build_tools(session: NormalizationSession) -> list:
                 "case_id": case_id,
                 "outstanding": status["outstanding"],
             }
-        case = case_service.get_case(case_id)
-        return case_service.mark_submitted(case_id, case_service.build_result(case))
+        return case_service.mark_submitted(case_id, case_service.build_result(case_service.get_case(case_id)))
 
     tools = [
         inspect_parser,

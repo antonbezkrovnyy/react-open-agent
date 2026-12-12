@@ -44,6 +44,7 @@ def run_suggest(
         from normalization_agent.storage.releases import load_active
         normalization_snapshot = load_active()
     session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot)
+    session.allow_save = allow_save
     tools = build_tools(session)
     metrics = make_model_metrics()
     schema = json.dumps(NormalizationResponse.model_json_schema(), ensure_ascii=False)
@@ -67,8 +68,8 @@ def run_suggest(
         payload["case_id"] = case_id
         system_prompt = system_prompt + (
             f"\n\nObservation case {case_id} is open for this run: keep its form current with "
-            "set_case (reason, limitations). After a valid run the system finalizes the observation "
-            "itself - do not fabricate the verdict."
+            "set_case (reason, limitations) and finish by calling submit(case_id). The verdict is "
+            "derived by code from facts - do not fabricate it."
         )
     messages = [HumanMessage(content=json.dumps(payload, ensure_ascii=False))]
     response_data = None
@@ -175,7 +176,12 @@ def run_suggest(
         completion_error = "publish_requires_save"
     draft_result = None
     if valid and allow_save:
-        draft_result = session.save(True)
+        # submit уже мог сохранить черновик этой сессии - второй save не нужен
+        draft_result = (
+            {"ok": True, "draft_id": sorted(session.saved_drafts)[0]}
+            if session.saved_drafts
+            else session.save(True)
+        )
         if not draft_result.get("ok"):
             valid = False
             completion_error = "normalization_draft_not_created"
@@ -190,11 +196,13 @@ def run_suggest(
         # ритуал наблюдения кодом: приложить сохранённый черновик и собрать вердикт
         from normalization_agent.services import cases as case_service
         if valid and draft_result is not None and draft_result.get("ok"):
-            case_service.attach_draft(case_id, draft_result["draft_id"])
+            # safety net: submit модели мог не случиться; открытую заполненную форму закрывает код
             case = case_service.get_case(case_id)
-            # вердикт собирается только из заполненной формы: незакрытые слоты оставляют case открытым
-            if case is not None and case["status"] != "submitted" and not case_service.case_status(case_id)["outstanding"]:
-                case_service.mark_submitted(case_id, case_service.build_result(case))
+            if case is not None and case["status"] != "submitted":
+                case_service.attach_draft(case_id, draft_result["draft_id"])
+                # вердикт собирается только из заполненной формы: незакрытые слоты оставляют case открытым
+                if not case_service.case_status(case_id)["outstanding"]:
+                    case_service.mark_submitted(case_id, case_service.build_result(case_service.get_case(case_id)))
         observation = case_service.get_case(case_id)
     if response_data is not None and response_data.decision == "blocked":
         completion_error = "research_blocked"
