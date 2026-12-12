@@ -7,11 +7,18 @@ default:
     @just --list
 
 # Полный прогон: линт + контракты слоёв + документация домена + тесты
+# ВАЖНО: pytest гоняем строго одним процессом — все БД-тесты делят parser_test,
+# параллельные прогоны сбрасывают базу друг у друга (ложные FAILED/ERROR).
 test:
     uv run ruff check .
     uv run lint-imports
     @python scripts/check_domain_docs.py
     uv run pytest -x
+
+# Ускоренный прогон: без БД, параллельные воркеры pytest-xdist
+# (БД-тесты здесь выключены — они делят parser_test и гонятся только через just db)
+test-fast:
+    uv run pytest -m "not db" -n auto -q
 
 # Быстрый прогон без полного pytest (разработка)
 check:
@@ -35,7 +42,7 @@ domain-docs:
 characterization:
     uv run pytest tests/test_characterization.py -v
 
-# Тесты с БД (нужен поднятый compose-стек)
+# Тесты с БД (нужен поднятый compose-стек; только одним прогоном — см. test)
 db:
     uv run pytest -m db -v
 

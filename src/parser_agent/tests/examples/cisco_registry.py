@@ -1,4 +1,5 @@
 import json
+from functools import lru_cache
 from pathlib import Path
 
 from parser_agent.services import runtime as registry_storage
@@ -218,12 +219,14 @@ def parser_definition(
         required_fields=required,
         record_schema=schema,
         description=f"Parser for semantic variant {parser_id}",
-        evidence=[EvidenceCase(raw=raw)],
+        # Сид-кейс: expected перестирается прогоном корпуса ниже (build_cisco_snapshot).
+        evidence=[EvidenceCase(raw=raw, expected={name: "" for name in required})],
         negative_evidence=["unrelated log line"],
     )
 
 
-def build_cisco_snapshot() -> RegistrySnapshot:
+@lru_cache(maxsize=1)
+def _assemble_cisco_snapshot() -> RegistrySnapshot:
     raws = CORPUS.read_text(encoding="utf-8").splitlines()
     first = raws[0]
     port = next(raw for raw in raws if "Deny tcp src" in raw)
@@ -328,6 +331,13 @@ def build_cisco_snapshot() -> RegistrySnapshot:
         for parser in snapshot.parsers
     ]
     return enrich_record_schemas(snapshot.model_copy(update={"parsers": parsers}))
+
+
+def build_cisco_snapshot() -> RegistrySnapshot:
+    """Сборка корпуса с coverage-прогоном — самая дорогая операция тестов (~минута),
+    а зовут её десятки раз. Собираем один раз на процесс; наружу — глубокая копия:
+    RegistryModel не frozen, общий снапшот мутировать нельзя."""
+    return _assemble_cisco_snapshot().model_copy(deep=True)
 
 
 def publish_cisco() -> dict:
