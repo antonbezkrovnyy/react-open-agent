@@ -11,7 +11,7 @@ from normalization_agent.schemas import NormalizationSnapshot
 from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.domain.primitives import RegistryModel
+from parser_agent.domain.models.primitives import RegistryModel
 
 
 class DreamFinding(RegistryModel):

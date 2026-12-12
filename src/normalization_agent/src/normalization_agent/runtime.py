@@ -14,7 +14,7 @@ from normalization_agent.schemas import (
     TransformDefinition,
 )
 from normalization_agent.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser, pointer_value
 from parser_agent.domain import RegistrySnapshot
 

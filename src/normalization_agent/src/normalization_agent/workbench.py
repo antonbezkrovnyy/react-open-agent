@@ -95,7 +95,7 @@ def inspect_parser(parser_snapshot: RegistrySnapshot, normalization_snapshot: No
         if key in {"name", "source", "required", "type", "description", "category", "value"}
         or (key in {"allowed_when", "required_when"} and value not in (None, "", [], {}))
     } for field in parser.record_schema]
-    from parser_agent.domain.contracts import parser_output_contract
+    from parser_agent.domain.models.contracts import parser_output_contract
     return {
         "ok": True,
         "parser": parser_data,

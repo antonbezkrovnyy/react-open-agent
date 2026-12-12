@@ -254,7 +254,7 @@ class RegistryService:
                     expanded.add(dependency)
                     pending.append(dependency)
         component_items = self.components()["items"]
-        from parser_agent.domain.contracts import parser_output_contract
+        from parser_agent.domain.models.contracts import parser_output_contract
         return {
             **self.parser_item(parser),
             "family_description": self.snapshot.family_descriptions.get(parser.family, ""),

@@ -3,7 +3,7 @@ import time
 
 from normalization_agent import agent as normalization_agent
 from normalization_agent.schemas import NormalizationSnapshot
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain import RegistrySnapshot
 
 

@@ -8,7 +8,7 @@ from normalization_agent.extraction import raw_literal
 from normalization_agent.runtime import expand_profile_rules
 from normalization_agent.semantic_maintenance import cached_normalize, semantic_candidates
 from normalization_agent.schemas import NormalizationSnapshot
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain import RegistrySnapshot
 
 

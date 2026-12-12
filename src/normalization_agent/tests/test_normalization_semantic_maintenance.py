@@ -12,7 +12,7 @@ from normalization_agent.semantic_maintenance import (
     semantic_candidates,
     semantic_replay_equivalence,
 )
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from tests.test_normalization import runtime_snapshot
 
 

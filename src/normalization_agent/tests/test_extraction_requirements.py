@@ -24,7 +24,6 @@ def parser_snapshots():
         atoms=[Atom(name="COUNT", pattern=r"[0-9]+", positive_examples=["22"], negative_examples=["many"], description="Count")],
         composites=[Composite(
             name="ACTION_COUNT",
-            syntax="tree",
             pattern="%{ACTION:action}%{SP}%{COUNT}",
             positive_examples=[RAW],
             negative_examples=["allowed 22"],

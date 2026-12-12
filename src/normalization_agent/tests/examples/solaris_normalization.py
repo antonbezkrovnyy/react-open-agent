@@ -12,7 +12,7 @@ from normalization_agent.schemas import (
     SemanticValue,
     ValueSet,
 )
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser
 from parser_agent.domain import Atom, Composite, FieldSpec, Literal, RegistrySnapshot
 
@@ -49,7 +49,6 @@ def solaris_release() -> RegistrySnapshot:
     ).identified()
     protocol = Composite(
         name="SSH_PROTOCOL",
-        syntax="tree",
         pattern="%{SSH_PREFIX}%{SSH_PROTOCOL_REVISION:protocol_revision}",
         dependencies={"SSH_PREFIX": prefix.id, "SSH_PROTOCOL_REVISION": revision.id},
         positive_examples=["ssh2"],

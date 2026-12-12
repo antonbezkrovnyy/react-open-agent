@@ -17,7 +17,7 @@ from normalization_agent.database import (
 from normalization_agent.runtime import expand_profile_rules
 from normalization_agent.schemas import NormalizationSnapshot
 from parser_agent.config import Settings
-from parser_agent.domain.primitives import canonical_hash
+from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.services.semantic import (
     encode,
     encode_many,

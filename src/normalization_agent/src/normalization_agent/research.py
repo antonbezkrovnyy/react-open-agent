@@ -11,8 +11,8 @@ from normalization_agent.database import (
 )
 from normalization_agent.schemas import NormalizationContext
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.domain.contracts import parser_output_contract
-from parser_agent.domain.primitives import canonical_hash
+from parser_agent.domain.models.contracts import parser_output_contract
+from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.engine import execute_parser
 
 

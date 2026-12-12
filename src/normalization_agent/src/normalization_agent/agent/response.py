@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from parser_agent.domain.primitives import PARSER_ID, RegistryModel
+from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel
 
 
 class NormalizationResponse(RegistryModel):

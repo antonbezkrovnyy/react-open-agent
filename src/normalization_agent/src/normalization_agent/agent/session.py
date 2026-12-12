@@ -15,7 +15,7 @@ from normalization_agent.schemas import (
 from normalization_agent.transforms import TRANSFORM_IMPLEMENTATIONS
 from normalization_agent.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 
 
 class NormalizationSession:

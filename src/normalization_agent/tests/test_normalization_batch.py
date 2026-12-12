@@ -45,7 +45,7 @@ def test_batch_uses_fixed_generic_task_and_aggregates_metrics(monkeypatch, postg
 
 def test_batch_merges_scoped_work_without_dropping_previous_profiles(monkeypatch, postgres_registry):
     from normalization_agent.workbench import normalization_work
-    from parser_agent.domain.contracts import parser_output_contract
+    from parser_agent.domain.models.contracts import parser_output_contract
 
     parser_snapshot, source_snapshot = runtime_snapshot()
     second = parser_snapshot.parsers[0].model_copy(update={"parser_id": "test.other"})

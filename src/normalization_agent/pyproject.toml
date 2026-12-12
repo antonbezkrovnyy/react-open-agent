@@ -21,7 +21,7 @@ parser-agent = { path = "../parser_agent", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "../web/src"]
 addopts = "--strict-markers"
 markers = [
     "db: integration tests that reset the isolated parser_test database",

@@ -17,7 +17,7 @@ from normalization_agent.extraction import ExtractionRequirement, RequirementTra
 from normalization_agent.runtime import validate_normalization
 from normalization_agent.schemas import NormalizationSnapshot
 from parser_agent.engine import validate_snapshot
-from parser_agent.domain.primitives import canonical_hash
+from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.domain import RegistrySnapshot
 
 

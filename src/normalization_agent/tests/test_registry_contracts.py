@@ -1,4 +1,4 @@
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser
 from parser_agent.domain import FieldSpec
 from tests.test_normalization import RAW, runtime_snapshot
@@ -47,7 +47,7 @@ def test_layered_rejection_returns_original_raw_not_intermediate_residual():
     result = execute_parser(snapshot, snapshot.parsers[0], raw)
     assert result["status"] == "rejected"
     assert result["failed_layer"] == "action"
-    assert result["error"].startswith("no_match")
+    assert result["error"] == "composite_mismatch"
     assert result["raw"] == raw
     assert result["residual"] == "allowed"
     assert result["residual"] != result["raw"]

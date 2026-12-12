@@ -6,8 +6,8 @@ from pydantic import Field, model_validator
 from normalization_agent.runtime import coerce_type
 from normalization_agent.transforms import TransformError
 from normalization_agent.schemas import FieldType
-from parser_agent.domain.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
+from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser, validate_snapshot
 from parser_agent.domain import RegistrySnapshot
 from normalization_agent.database import utcnow

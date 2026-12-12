@@ -8,7 +8,7 @@ from normalization_agent.database import (
     session_scope,
     utcnow,
 )
-from parser_agent.domain.primitives import canonical_hash
+from parser_agent.domain.models.primitives import canonical_hash
 
 
 CAPABILITY_CATEGORIES = {

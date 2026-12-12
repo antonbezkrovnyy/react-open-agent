@@ -10,7 +10,7 @@ from tests.examples.solaris_normalization import (
     solaris_release,
 )
 from normalization_agent.runtime import normalize, renormalize, validate_normalization
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from normalization_agent.schemas import (
     ComponentBinding,
     FieldDefinition,
@@ -74,7 +74,6 @@ def definitions(on_unknown="error"):
         atoms=[Atom(name="PORT", pattern=r"[0-9]{1,5}", positive_examples=["22"], negative_examples=["many"], description="Port")],
         composites=[Composite(
             name="AUTH_LINE",
-            syntax="tree",
             pattern="%{ACTION:event}%{SP}%{PORT:port}%{SP}%{HOST:host}",
             positive_examples=[RAW],
             negative_examples=["Failed 22 host1"],
@@ -356,7 +355,6 @@ def timestamp_snapshot():
         composites=[
             Composite(
                 name="BSD_NO_YEAR",
-                syntax="tree",
                 pattern="%{OCT}%{SP}%{DAY23}%{SP}%{CLOCK}",
                 positive_examples=["Oct 23 08:51:09"],
                 negative_examples=["not a timestamp"],
@@ -364,7 +362,6 @@ def timestamp_snapshot():
             ),
             Composite(
                 name="TIMESTAMP_LINE",
-                syntax="tree",
                 pattern="%{BSD_NO_YEAR:timestamp}",
                 positive_examples=["Oct 23 08:51:09"],
                 negative_examples=["not a timestamp"],
