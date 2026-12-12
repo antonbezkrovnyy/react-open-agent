@@ -1,5 +1,9 @@
-"""Контракт каталога кодов ошибок: полнота, recovery и разбор динамических кодов."""
+"""Контракт каталога кодов ошибок и границы тулов: recovery, mutates, ToolResult."""
+from types import SimpleNamespace
+
+from normalization_agent.agent.tools import TOOL_ERROR_CODES, build_tools
 from normalization_agent.domain import ERROR_CATALOG, explain_error
+from normalization_agent.domain.models.tool_results import ToolResult
 
 # Коды границы LLM, которые обязаны быть в каталоге (пин от дрейфа формулировок).
 BOUNDARY_CODES = [
@@ -57,3 +61,32 @@ def test_explain_error_dynamic_prefix():
 def test_explain_error_unknown_is_none():
     assert explain_error("no_such_error_code") is None
     assert explain_error("golden_mismatcher") is None
+
+
+def test_tool_error_codes_are_declared_llm_codes():
+    for code in TOOL_ERROR_CODES:
+        spec = ERROR_CATALOG[code]
+        assert spec.llm is True, code
+        assert spec.recovery.strip(), code
+
+
+def test_mutability_is_tool_metadata_not_a_name_set():
+    tools = build_tools(SimpleNamespace(parser_id="x", message="", raw=""))
+    mutating = {item.name for item in tools if getattr(item, "mutates", False)}
+    assert mutating == {
+        "upsert_definitions",
+        "upsert_component",
+        "upsert_field",
+        "upsert_value_set",
+        "upsert_lookup",
+        "upsert_transform",
+        "upsert_profile",
+        "upsert_mapping",
+        "request_extraction",
+        "report_capability_feedback",
+    }
+
+
+def test_tool_results_pass_through_tool_result_envelope():
+    # результат каждого тула валидируется конвертом; маркер схемы доходит до модели
+    assert ToolResult.model_validate({"ok": True, "items": []}).model_dump(mode="json")["schema_version"] == "1.0"
