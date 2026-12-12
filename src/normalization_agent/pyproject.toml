@@ -123,6 +123,7 @@ ignore_imports = [
     "normalization_agent.agent.localization -> parser_agent.agent.metrics",
     "normalization_agent.agent.localization -> parser_agent.agent.model",
     "normalization_agent.services.semantic -> parser_agent.services.semantic",
+    "normalization_agent.agent.tools -> parser_agent.services.websearch",
     "normalization_agent.services.workbench -> parser_agent.services.workbench",
 ]
 

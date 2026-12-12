@@ -1,8 +1,11 @@
+from types import SimpleNamespace
+
 import pytest
 from langchain_core.messages import AIMessage
 
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent.limits import agent_limits, check_agent_limits
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.services.workbench import normalization_work
 from tests.test_normalization import RAW, runtime_snapshot
@@ -112,6 +115,7 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "search_transforms",
         "search_profiles",
         "search_research",
+        "web_search",
         "upsert_definitions",
         "upsert_component",
         "upsert_field",
@@ -525,6 +529,30 @@ def test_agent_limits_raise_domain_codes():
         check_agent_limits({"model_calls": 1}, limits["max_tool_calls"] + 1, time.monotonic(), limits)
     with pytest.raises(RuntimeError, match="agent_deadline_exceeded"):
         check_agent_limits({"model_calls": 1}, 0, time.monotonic() - limits["deadline_seconds"] - 1, limits)
+
+
+def test_web_search_guards_reject_raw_and_delegate_success(monkeypatch):
+    """Гарды обезличивания — те же, что у парсера (общий сервис), сеть не трогается."""
+    from normalization_agent.agent import tools as tools_module
+    from normalization_agent.agent.tools import TOOL_ERROR_CODES, build_tools
+
+    assert {"empty_query", "unsafe_query", "invalid_limit", "searxng_unavailable"} <= TOOL_ERROR_CODES
+    session = SimpleNamespace(
+        parser_id="test.auth", message="", raw="", candidate=lambda: NormalizationSnapshot(),
+        allow_save=False, saved_drafts=set(),
+    )
+    web_search = {item.name: item for item in build_tools(session)}["web_search"]
+    assert web_search.mutates is False
+    assert web_search.invoke({"query": ""})["error"] == "empty_query"
+    # гарды: IP и мультистрока/длина >300 (как в parser test_web_search) — до любой сети
+    assert web_search.invoke({"query": "solaris sshd 192.0.2.1 denied"})["error"] == "unsafe_query"
+    assert web_search.invoke({"query": "Junos denied\n<134>Oct 21 host sshd[1]: Accepted"})["error"] == "unsafe_query"
+    assert web_search.invoke({"query": "solaris sshd auth.info message id", "limit": 11})["error"] == "invalid_limit"
+    monkeypatch.setattr(
+        tools_module, "searxng_search",
+        lambda query, limit: {"ok": True, "query": query, "count": 0, "results": []},
+    )
+    assert web_search.invoke({"query": "solaris sshd auth.info", "limit": 3})["ok"] is True
 
 
 def test_checkpoint_fires_every_interval_only_once():

@@ -19,6 +19,7 @@ from normalization_agent.services.workbench import (
     search_value_sets as search_value_set_definitions,
 )
 from parser_agent.engine import execute_parser as run_parser
+from parser_agent.services.websearch import searxng_search
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
@@ -48,6 +49,11 @@ TOOL_ERROR_CODES = {
     "case_stale",
     "normalization_draft_not_found",
     "normalization_draft_not_created",
+    # коды гардов web search (сервис парсера, единый источник гардов)
+    "empty_query",
+    "unsafe_query",
+    "invalid_limit",
+    "searxng_unavailable",
 }
 
 
@@ -131,6 +137,11 @@ def build_tools(session: NormalizationSession) -> list:
     def search_research(query: str, parser_id: str = "") -> dict:
         """Ищет прошлые Normalization Research для reuse решений и ограничений."""
         return search_research_records(session.candidate(), query, parser_id)
+
+    @registry_tool()
+    def web_search(query: str, limit: int = 5) -> dict:
+        """Ищет документацию вендора через SearXNG только по обезличенным идентификаторам (message ID, product, field names), не по RAW."""
+        return searxng_search(query, limit)
 
     @registry_tool(mutates=True)
     def upsert_definitions(definitions: dict) -> dict:
@@ -278,6 +289,7 @@ def build_tools(session: NormalizationSession) -> list:
         search_transforms,
         search_profiles,
         search_research,
+        web_search,
         upsert_definitions,
         upsert_component,
         upsert_field,

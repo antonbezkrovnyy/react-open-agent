@@ -294,6 +294,13 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Сначала search — работай с доказанными именами", llm=True),
     _spec("invalid_search_mode", "mode поиска вне exact|semantic|hybrid",
           "mode: exact|semantic|hybrid", llm=True),
+    # web search: гарды обезличивания (сервис парсера — единый источник)
+    _spec("empty_query", "web search: пустой запрос",
+          "Пердай короткие обезличенные идентификаторы", llm=True),
+    _spec("unsafe_query", "web search: запрос содержит RAW/IP/наблюдаемые значения или слишком длинный",
+          "Перепиши запрос только идентификаторами формата: message ID, product, field names", llm=True),
+    _spec("invalid_limit", "web search: limit вне 1..10", "limit: от 1 до 10", llm=True),
+    _spec("searxng_unavailable", "SearXNG недоступен", "Продолжай без web search; зафиксируй feedback при необходимости", llm=True),
     _spec("embedding_client_unavailable", "embedding-клиент не настроен (не lexical-режим)", ""),
     _spec("embedding_provider_batch_size_mismatch", "embedding-провайдер вернул не то число векторов", ""),
     _spec("parser_context_not_proven", "evidence не доказывает parser контекст",
