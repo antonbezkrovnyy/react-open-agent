@@ -1,4 +1,5 @@
 import json
+import time
 from dataclasses import dataclass, field
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -6,6 +7,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
+from normalization_agent.agent.limits import agent_limits, check_agent_limits
 from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
@@ -24,6 +26,7 @@ MAX_COMPLETION_ATTEMPTS = 3
 
 @dataclass
 class _RunState:
+    tool_calls: int = 0
     pending_tool_operations: dict[str, tuple[str, str]] = field(default_factory=dict)
     failed_tool_operations: dict[str, int] = field(default_factory=dict)
     notified_tool_operations: set[str] = field(default_factory=set)
@@ -85,6 +88,7 @@ def _scan_tool_messages(messages: list, state: _RunState, mutating: set[str]) ->
     for message in messages:
         if isinstance(message, AIMessage):
             for call in message.tool_calls:
+                state.tool_calls += 1
                 state.pending_tool_operations[call["id"] or ""] = (call["name"], json.dumps({
                     "name": call["name"],
                     "args": call["args"],
@@ -104,6 +108,14 @@ def _report_runner(
     """Раннер-гейт зафиксировал провал: blocking-фидбек; принятый ответ замкнёт resolve_recovered."""
     reported = runner_problem(code, message, recovery, evidence=[raw], details=details)
     runner_feedback_ids.append(reported["id"])
+
+
+def _limits_stop(metrics: dict, tool_calls: int, started: float, limits: dict) -> str | None:
+    try:
+        check_agent_limits(metrics, tool_calls, started, limits)
+    except RuntimeError as error:
+        return str(error)
+    return None
 
 
 def run_suggest(
@@ -162,12 +174,21 @@ def run_suggest(
     run_state = _RunState()
     runner_feedback_ids: list[int] = []
     scanned = len(messages)
+    limits = agent_limits()
+    started = time.monotonic()
 
     for attempt in range(1, MAX_COMPLETION_ATTEMPTS + 1):
         completion_attempts = attempt
-        if metrics["model_calls"] >= recursion_limit:
+        exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
+        if exceeded is not None:
             budget_exceeded = True
-            completion_error = "agent_model_call_limit"
+            completion_error = exceeded
+            _report_runner(
+                runner_feedback_ids, exceeded,
+                "Бюджет цикла нормализации исчерпан.",
+                "Частичный результат лучше зависшего: зафиксируй feedback или blocked.",
+                raw, {"model_calls": metrics["model_calls"], "tool_calls": run_state.tool_calls},
+            )
             break
         try:
             final_state = agent.invoke(
@@ -198,6 +219,17 @@ def run_suggest(
             )
             break
         scanned = len(messages)
+        exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
+        if exceeded is not None:
+            budget_exceeded = True
+            completion_error = exceeded
+            _report_runner(
+                runner_feedback_ids, exceeded,
+                "Бюджет цикла нормализации исчерпан по ходу прогона.",
+                "Частичный результат лучше зависшего: зафиксируй feedback или blocked.",
+                raw, {"model_calls": metrics["model_calls"], "tool_calls": run_state.tool_calls},
+            )
+            break
         if run_state.pending_correction is not None:
             # коррекция guard'а важнее ответа модели: прогон ещё не чист (урок парсера, kill-guard)
             messages = [*messages, HumanMessage(content=run_state.pending_correction)]
@@ -378,7 +410,7 @@ def run_suggest(
         "response": response_data.model_dump(mode="json") if response_data is not None else None,
         "error": None if valid else completion_error,
         "case": observation,
-        "budget": {"recursion_limit": recursion_limit, "exceeded": budget_exceeded},
+        "budget": {"recursion_limit": recursion_limit, "exceeded": budget_exceeded, "limits": limits},
         "completion_attempts": completion_attempts,
         "preview": preview_result,
         "validation": {

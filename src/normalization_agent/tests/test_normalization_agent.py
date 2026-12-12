@@ -1,6 +1,8 @@
+import pytest
 from langchain_core.messages import AIMessage
 
 from normalization_agent import agent as normalization_agent
+from normalization_agent.agent.limits import agent_limits, check_agent_limits
 from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.services.workbench import normalization_work
 from tests.test_normalization import RAW, runtime_snapshot
@@ -94,7 +96,10 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
     assert result["model_metrics"]["model_calls"] == 1
     assert result["model_metrics"]["total_tokens"] == 12
     assert captured["config"] == {"recursion_limit": 100}
-    assert result["budget"] == {"recursion_limit": 100, "exceeded": False}
+    assert result["budget"] == {
+        "recursion_limit": 100, "exceeded": False, "limits": result["budget"]["limits"],
+    }
+    assert result["budget"]["limits"] == agent_limits()
     names = [item.name for item in captured["tools"]]
     assert names == [
         "inspect_parser",
@@ -300,7 +305,10 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
     )
     assert result["ok"] is False
     assert result["error"] == "agent_recursion_limit"
-    assert result["budget"] == {"recursion_limit": 100, "exceeded": True}
+    assert result["budget"] == {
+        "recursion_limit": 100, "exceeded": True, "limits": result["budget"]["limits"],
+    }
+    assert result["budget"]["limits"] == agent_limits()
     assert result["model_metrics"]["model_calls"] == 1
     assert result["model_metrics"]["total_tokens"] == 12
     from normalization_agent.storage.feedback import list_feedback
@@ -504,6 +512,19 @@ def test_premature_text_response_is_rejected_and_repaired_with_structured_respon
     assert result["completion_attempts"] == 2
     assert result["response"]["decision"] == "extend"
     assert result["response"]["state_hash"] == result["validation"]["state_hash"]
+
+
+def test_agent_limits_raise_domain_codes():
+    import time
+
+    limits = agent_limits()
+    assert set(limits) == {"max_model_calls", "max_tool_calls", "deadline_seconds"}
+    with pytest.raises(RuntimeError, match="agent_model_call_limit"):
+        check_agent_limits({"model_calls": limits["max_model_calls"] + 1}, 0, time.monotonic(), limits)
+    with pytest.raises(RuntimeError, match="agent_tool_call_limit"):
+        check_agent_limits({"model_calls": 1}, limits["max_tool_calls"] + 1, time.monotonic(), limits)
+    with pytest.raises(RuntimeError, match="agent_deadline_exceeded"):
+        check_agent_limits({"model_calls": 1}, 0, time.monotonic() - limits["deadline_seconds"] - 1, limits)
 
 
 def test_kill_guard_stops_repeated_mutating_failure(monkeypatch, postgres_registry):
