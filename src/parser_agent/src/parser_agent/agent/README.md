@@ -85,8 +85,10 @@ run_observation(observation.py)
   report с blocking, список открытых, закрытие с resolution.
 - **`explain(code)`** — смысл и минимальное recovery кода ошибки из каталога
   (`domain/models/errors.py`); незнакомый код → `unknown_error_code`.
-- **`set_case(case_id, log_description?, reason?, report?)`** — заполняет слоты
-  формы наблюдения (mutating).
+- **`set_case(case_id, log_description?, reason?, report?, report_record_schema?)`** —
+  заполняет слоты формы наблюдения (mutating); `report_record_schema` — секционная
+  правка output contract (retry после `research_schema_mismatch` без переотправки
+  всего отчёта; `details` ошибки называют расходящиеся поля).
 - **`case_status(case_id)`** — что заполнено, чего не хватает, следующее действие.
 - **`submit(case_id)`** (mutating) — собирает `ParserResponse` из формы:
   `decision`/`parser_id` выводит система (dispatch active release + diff с

@@ -83,6 +83,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Наблюдение завершено; новое наблюдение — новый case", llm=True),
     _spec("case_form_incomplete", "Форма заполнена не до конца",
           "Заполни перечисленные слоты и повтори submit", llm=True),
+    _spec("report_section_without_report", "Секция отчёта при отсутствии самого отчёта",
+          "Сначала заполни весь report (set_case с report=...), затем правь отдельные секции", llm=True),
     _spec("submitted case requires response", "Внутренний инвариант: submitted-статус без собранного ответа", ""),
     _spec("response requires submitted status", "Внутренний инвариант: ответ в форме без статуса submitted", ""),
     # ── движок: identity/структура и слои ────────────────────────────────────
@@ -187,7 +189,7 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("missing_unknown_feedback", "unknown без открытой blocking Feedback с этой RAW",
           "feedback(action=report, blocking=true, evidence=[RAW])", llm=True),
     _spec("research_schema_mismatch", "ResearchReport.record_schema расходится с executable record_schema",
-          "Синхронизируй output contract; второй вариант схемы запрещён", llm=True),
+          "Синхронизируй output contract через set_case(report_record_schema=...); второй вариант схемы запрещён", llm=True),
     _spec("parser_execution_failed", "Указанный parser не разобрал RAW",
           "Исправь draft и повтори validate/publish", llm=True),
     _spec("ambiguous_parser_selection", "RAW не выбирает этот parser однозначно",

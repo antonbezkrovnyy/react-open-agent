@@ -3,6 +3,18 @@ from parser_agent.engine import dispatch, execute_parser
 from parser_agent.services import runtime
 
 
+def schema_drift(report_schema: list, parser_schema: list) -> dict:
+    """Расхождение output contract по именам полей: ретрай становится точечным,
+    а не вслепую — модель чинит конкретные поля через report_record_schema."""
+    report = {field.name: field.model_dump(mode="json") for field in report_schema}
+    parser = {field.name: field.model_dump(mode="json") for field in parser_schema}
+    return {
+        "missing": sorted(parser.keys() - report.keys()),
+        "extra": sorted(report.keys() - parser.keys()),
+        "conflicting": sorted(name for name in report.keys() & parser.keys() if report[name] != parser[name]),
+    }
+
+
 def problem(error: str, message: str, recovery: str, details: dict | None = None) -> dict:
     return {
         "error": error,
@@ -46,7 +58,8 @@ def check_response(response: ParserResponse, raw: str) -> dict | None:
         return problem(
             "research_schema_mismatch",
             "ResearchReport.record_schema отличается от executable ParserDefinition.record_schema.",
-            "Синхронизируй output contract; не создавай второй вариант схемы.",
+            "Синхронизируй output contract через set_case(report_record_schema=...); не создавай второй вариант схемы.",
+            schema_drift(response.research_report.record_schema, parser.record_schema),
         )
     result = execute_parser(snapshot, parser, raw)
     if not result["ok"]:

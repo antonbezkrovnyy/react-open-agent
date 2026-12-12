@@ -1,10 +1,10 @@
 import functools
 import json
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from langchain_core.tools import StructuredTool
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from parser_agent.domain import ERROR_CATALOG, CaseForm, ParserResponse, ResearchReport, explain_error
 from parser_agent.services import runtime
@@ -17,7 +17,7 @@ from parser_agent.engine import (
     validate_components,
     validate_snapshot,
 )
-from parser_agent.domain.models import Atom, Composite, ParserDefinition
+from parser_agent.domain.models import Atom, Composite, FieldSpec, ParserDefinition
 from parser_agent.domain.models import Literal as LiteralComponent
 from parser_agent.domain.models.tool_results import ToolResult
 from parser_agent.services.semantic import search as semantic_search
@@ -343,6 +343,7 @@ def set_case(
     log_description: str | None = None,
     reason: str | None = None,
     report: ResearchReport | None = None,
+    report_record_schema: Annotated[list[FieldSpec] | None, Field(min_length=1)] = None,
 ) -> dict:
     """Заполняет слоты формы наблюдения; черновик привязывается save_draft(case_id=...).
 
@@ -351,8 +352,17 @@ def set_case(
         log_description: описание наблюдаемой RAW: формат и признаки без догадок.
         reason: обоснование вердикта.
         report: отчёт исследования; обязателен при extend/new_branch.
+        report_record_schema: синхронизация output contract без переотправки всего
+            отчёта — после research_schema_mismatch правь только схему, details ошибки
+            называют расходящиеся поля.
     """
-    return runtime.fill_case(case_id, log_description=log_description, reason=reason, report=report)
+    return runtime.fill_case(
+        case_id,
+        log_description=log_description,
+        reason=reason,
+        report=report,
+        report_record_schema=report_record_schema,
+    )
 
 
 @registry_tool()
@@ -444,4 +454,5 @@ TOOL_ERROR_CODES = {
     "case_not_found",
     "case_already_submitted",
     "case_form_incomplete",
+    "report_section_without_report",
 }

@@ -139,6 +139,47 @@ def test_extend_flow_derives_extend_and_requires_report(cisco):
     assert stored["form"]["submitted_response"]["decision"] == "extend"
 
 
+def test_report_section_repairs_schema_mismatch_without_resent_report(cisco):
+    """Секция report_record_schema чинит output contract точечно (фаза 4-lite):
+    гейт называет расходящиеся поля, ретрай не переотправляет весь отчёт."""
+    from parser_agent.agent.tools import set_case, submit
+
+    parser = cisco.load_active().parsers[0]
+    case_id = cisco.start_case(parser.evidence[0].raw)["case_id"]
+    broken = report_matching(parser)
+    dropped = broken.record_schema[-1]
+    broken = broken.model_copy(update={"record_schema": broken.record_schema[:-1]})
+
+    set_case.invoke({"case_id": case_id, "log_description": "ASA deny line", "reason": "contract check"})
+    set_case.invoke({"case_id": case_id, "report": broken.model_dump(mode="json")})
+    rejected = submit.invoke({"case_id": case_id})
+    assert rejected["ok"] is False and rejected["error"] == "research_schema_mismatch"
+    assert rejected["details"] == {"missing": [dropped.name], "extra": [], "conflicting": []}
+
+    repaired = set_case.invoke({
+        "case_id": case_id,
+        "report_record_schema": [item.model_dump(mode="json") for item in parser.record_schema],
+    })
+    assert repaired["ok"] is True
+    stored = cisco.get_case(case_id)
+    assert stored["form"]["report"]["essence"] == broken.essence  # merge: остальные секции целы
+
+    done = submit.invoke({"case_id": case_id})
+    assert done["ok"] is True and done["decision"] == "reuse"
+
+
+def test_report_section_without_report_is_rejected(cisco):
+    from parser_agent.agent.tools import set_case
+
+    parser = cisco.load_active().parsers[0]
+    case_id = cisco.start_case(parser.evidence[0].raw)["case_id"]
+    orphan = set_case.invoke({
+        "case_id": case_id,
+        "report_record_schema": [item.model_dump(mode="json") for item in parser.record_schema],
+    })
+    assert orphan["ok"] is False and orphan["error"] == "report_section_without_report"
+
+
 def test_form_tools_reject_missing_and_unknown_case(cisco):
     from parser_agent.agent.tools import case_status, set_case, submit
 

@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from parser_agent.domain import CaseForm, ResearchReport
+from parser_agent.domain import CaseForm, FieldSpec, ResearchReport
 from parser_agent.engine import dispatch
 from parser_agent.storage import cases as case_repository
 
@@ -36,6 +36,7 @@ def fill_form(
     log_description: str | None = None,
     reason: str | None = None,
     report=None,
+    report_record_schema: list | None = None,
 ) -> dict:
     case = get_case(case_id)
     if case is None:
@@ -46,6 +47,18 @@ def fill_form(
     if isinstance(report, dict):
         # LangChain может принести report словарём: форма хранит только валидную модель
         report = ResearchReport.model_validate(report)
+    if report_record_schema is not None:
+        # Секционный merge (фаза 4): правка output contract без переотправки всего
+        # отчёта. Схема заменяется целиком и валидируется вместе с отчётом —
+        # contract_source_mismatch за секционные правки тоже отвечает.
+        base = report if report is not None else form.report
+        if base is None:
+            return {"ok": False, "error": "report_section_without_report", "case_id": case_id}
+        schema = [
+            FieldSpec.model_validate(item) if isinstance(item, dict) else item
+            for item in report_record_schema
+        ]
+        report = ResearchReport.model_validate({**base.model_dump(), "record_schema": [item.model_dump() for item in schema]})
     updates = {
         key: value
         for key, value in {
