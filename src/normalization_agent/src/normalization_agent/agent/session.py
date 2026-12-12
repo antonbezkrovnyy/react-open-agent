@@ -302,7 +302,7 @@ class NormalizationSession:
 
     def request_extraction(self, requirement: dict, summary: str, blocking: bool = False) -> dict:
         from normalization_agent.domain.models.requirements import ExtractionRequirement
-        from normalization_agent.extraction import propose_requirement
+        from normalization_agent.services.extraction import propose_requirement
         data = {
             **requirement,
             "family_id": self.target_parser.family,

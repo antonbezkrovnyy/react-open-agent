@@ -1,7 +1,7 @@
 import pytest
 
 from normalization_agent.domain.models.requirements import ExtractionRequirement
-from normalization_agent.extraction import (
+from normalization_agent.services.extraction import (
     accept_requirement,
     activate_requirement,
     implement_requirement,
@@ -367,7 +367,7 @@ def test_requirement_impact_requires_consumer_and_consistent_volume():
 
 
 def test_rejection_requires_reason_and_records_transition(postgres_registry):
-    from normalization_agent.extraction import reject_requirement
+    from normalization_agent.services.extraction import reject_requirement
 
     base, implemented = parser_snapshots()
     proposed = propose_requirement(base, requirement())
@@ -414,7 +414,7 @@ def test_requirements_expose_stale_active_parser_release_without_rewrite(postgre
 
 
 def test_rejected_requirement_reopens_with_versioned_history(postgres_registry):
-    from normalization_agent.extraction import reject_requirement
+    from normalization_agent.services.extraction import reject_requirement
 
     base, implemented = parser_snapshots()
     proposed = propose_requirement(base, requirement())

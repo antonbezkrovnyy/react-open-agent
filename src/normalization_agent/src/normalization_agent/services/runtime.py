@@ -263,7 +263,7 @@ class NormalizationService:
         }
 
     def requirement_action(self, requirement_id: str, action: str, note: str = "") -> dict:
-        from normalization_agent import extraction
+        from normalization_agent.services import extraction
         handlers = {
             "accept": lambda: extraction.accept_requirement(requirement_id, note),
             "implement": lambda: extraction.implement_requirement(requirement_id, self.parser_snapshot, note),

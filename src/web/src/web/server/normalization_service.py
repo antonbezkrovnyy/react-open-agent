@@ -42,7 +42,7 @@ class NormalizationRegistryService:
 
     def create_requirement(self, payload: dict) -> dict:
         from normalization_agent.domain.models.requirements import ExtractionRequirement
-        from normalization_agent.extraction import propose_requirement
+        from normalization_agent.services.extraction import propose_requirement
         parser_id = payload.get("parser_id", "")
         parser = next((item for item in self.parser_snapshot.parsers if item.parser_id == parser_id), None)
         if parser is None:
@@ -88,7 +88,7 @@ class NormalizationRegistryService:
         }
 
     def requirement_action(self, requirement_id: str, action: str, note: str = "") -> dict:
-        from normalization_agent import extraction as extraction_requirements
+        from normalization_agent.services import extraction as extraction_requirements
         handlers = {
             "accept": lambda: extraction_requirements.accept_requirement(requirement_id, note),
             "implement": lambda: extraction_requirements.implement_requirement(requirement_id, self.parser_snapshot, note),

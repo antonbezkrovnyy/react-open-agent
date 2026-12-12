@@ -1,76 +1,19 @@
-"""Extraction-контур: пред-гейты требования к парсеру и переходы state-machine.
+"""State-machine extraction-требований: propose и разрешённые переходы статусов.
 
-Модель требования — в domain.models.requirements, хранение — в storage.requirements;
-здесь только правила «можно ли принимать требование» и «разрешён ли переход».
+Гейты — engine.gates (только списки ошибок), хранение — storage.requirements
+(проверка revision, неизменяемость payload, history-only append). Здесь —
+решения «какой переход допустим при текущем факте схемы парсера».
 """
-from normalization_agent.engine.normalize import coerce_type
-from normalization_agent.engine.transforms import TransformError
 from normalization_agent.domain.models.requirements import (
-    MAX_REQUIREMENT_GOLDEN_TESTS,
-    MAX_REQUIREMENT_RAW_CHARS,
-    MAX_REQUIREMENT_SAMPLE_ROWS,
     ExtractionRequirement,
     RequirementStatus,
     RequirementTransition,
-    raw_literal,
 )
-from parser_agent.domain.models.contracts import parser_output_contract
-from parser_agent.engine import execute_parser, validate_snapshot
+from normalization_agent.engine.gates import golden_errors, pre_gate_errors
 from parser_agent.domain import RegistrySnapshot
+from parser_agent.domain.models.contracts import parser_output_contract
+from parser_agent.engine import validate_snapshot
 from normalization_agent.storage.db import utcnow
-
-
-def _pre_gate_errors(parser_snapshot: RegistrySnapshot, requirement: ExtractionRequirement, min_coverage: float) -> list[str]:
-    errors = []
-    if len(requirement.golden_tests) > MAX_REQUIREMENT_GOLDEN_TESTS:
-        errors.append("too_many_golden_tests")
-    if len(requirement.evidence.sample_rows) > MAX_REQUIREMENT_SAMPLE_ROWS:
-        errors.append("too_many_sample_rows")
-    if any(len(case.raw) > MAX_REQUIREMENT_RAW_CHARS for case in requirement.golden_tests):
-        errors.append("golden_raw_too_large")
-    if any(len(raw) > MAX_REQUIREMENT_RAW_CHARS for raw in requirement.evidence.sample_rows):
-        errors.append("sample_raw_too_large")
-    parser = next((item for item in parser_snapshot.parsers if item.parser_id == requirement.parser_id), None)
-    if parser is None:
-        return ["parser_not_found"]
-    if parser.family != requirement.family_id:
-        errors.append("family_mismatch")
-    if requirement.base_parser_release != parser_snapshot.version:
-        errors.append("base_parser_release_mismatch")
-    contract_fields = {field.name for field in parser.record_schema}
-    if requirement.field in contract_fields:
-        errors.append("field_already_extracted")
-    source_capture = requirement.expected_contract.source_capture
-    if source_capture is not None:
-        source_name = source_capture[2:].split("/", 1)[0].replace("~1", "/").replace("~0", "~")
-        if source_name not in contract_fields:
-            errors.append("source_capture_not_in_output_contract")
-    if requirement.evidence.coverage < min_coverage:
-        errors.append("coverage_below_threshold")
-    golden_raws = [case.raw for case in requirement.golden_tests]
-    if not set(golden_raws).issubset(requirement.evidence.sample_rows):
-        errors.append("golden_tests_must_be_evidence_samples")
-    for case in requirement.golden_tests:
-        if requirement.field not in case.expected:
-            errors.append("golden_field_missing")
-            continue
-        value = case.expected[requirement.field]
-        if value is None:
-            errors.append("golden_value_missing")
-            continue
-        if raw_literal(value) not in case.raw:
-            errors.append("expected_value_not_in_raw")
-        try:
-            typed_value = coerce_type(requirement.expected_contract.type, value)
-        except TransformError:
-            errors.append("expected_type_mismatch")
-            continue
-        if isinstance(typed_value, (int, float)) and not isinstance(typed_value, bool):
-            if requirement.expected_contract.minimum is not None and typed_value < requirement.expected_contract.minimum:
-                errors.append("expected_value_below_minimum")
-            if requirement.expected_contract.maximum is not None and typed_value > requirement.expected_contract.maximum:
-                errors.append("expected_value_above_maximum")
-    return list(dict.fromkeys(errors))
 
 
 def propose_requirement(
@@ -82,26 +25,10 @@ def propose_requirement(
 
     payload = requirement.model_dump(mode="json") if isinstance(requirement, ExtractionRequirement) else requirement
     requirement = ExtractionRequirement.model_validate(payload).identified()
-    errors = _pre_gate_errors(parser_snapshot, requirement, min_coverage)
+    errors = pre_gate_errors(parser_snapshot, requirement, min_coverage)
     if errors:
         return {"ok": False, "error": "requirement_pre_gate_failed", "errors": errors}
     return save_requirement(requirement, parser_snapshot.version)
-
-
-def _golden_errors(parser_snapshot: RegistrySnapshot, requirement: ExtractionRequirement) -> list[str]:
-    parser = next((item for item in parser_snapshot.parsers if item.parser_id == requirement.parser_id), None)
-    if parser is None:
-        return ["parser_not_found"]
-    errors = []
-    for case in requirement.golden_tests:
-        result = execute_parser(parser_snapshot, parser, case.raw)
-        if not result["ok"]:
-            errors.append(f"golden_rejected:{result['error']}")
-            continue
-        for name, expected in case.expected.items():
-            if result["captures"].get(name) != expected:
-                errors.append(f"golden_mismatch:{name}")
-    return errors
 
 
 def accept_requirement(requirement_id: str, note: str = "") -> dict:
@@ -135,7 +62,7 @@ def implement_requirement(requirement_id: str, parser_snapshot: RegistrySnapshot
         source_name = expected.source_capture[2:].split("/", 1)[0].replace("~1", "/").replace("~0", "~")
         if source_name not in output_fields:
             return {"ok": False, "error": "raw_capture_not_preserved", "source_capture": expected.source_capture}
-    errors = _golden_errors(parser_snapshot, requirement)
+    errors = golden_errors(parser_snapshot, requirement)
     if errors:
         return {"ok": False, "error": "golden_tests_failed", "errors": errors}
     return _transition(requirement_id, "accepted", "implemented", parser_snapshot.version, note)
@@ -152,7 +79,7 @@ def regression_pass_requirement(requirement_id: str, parser_snapshot: RegistrySn
     report = validate_snapshot(parser_snapshot)
     if not report["ok"]:
         return {"ok": False, "error": "parser_regression_failed", "issues": report["issues"]}
-    errors = _golden_errors(parser_snapshot, requirement)
+    errors = golden_errors(parser_snapshot, requirement)
     if errors:
         return {"ok": False, "error": "golden_tests_failed", "errors": errors}
     return _transition(requirement_id, "implemented", "regression_passed", parser_snapshot.version, note)
