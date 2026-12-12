@@ -1,3 +1,10 @@
+"""Append-only JSONL-трасса прогона агента (переехала из parser_agent без изменений).
+
+Общий формат умышленный: трассы обоих агентов читаются одними инструментами,
+сверка метрик (пик токенов, попытки submit, дубликаты tool-вызовов) — одна
+реализация на всех.
+"""
+
 from datetime import datetime, timezone
 import hashlib
 import json

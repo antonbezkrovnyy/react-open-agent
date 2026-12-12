@@ -3,6 +3,27 @@ revision = 3
 requires-python = ">=3.14"
 
 [[package]]
+name = "agent-core"
+version = "0.1.0"
+source = { editable = "../agent_core" }
+dependencies = [
+    { name = "langchain" },
+    { name = "langchain-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "langchain", specifier = ">=1.0" },
+    { name = "langchain-core", specifier = ">=1.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "ruff", specifier = ">=0.15" },
+]
+
+[[package]]
 name = "alembic"
 version = "1.20.1"
 source = { registry = "https://pypi.org/simple" }
@@ -703,11 +724,15 @@ name = "normalization-agent"
 version = "1.0.0"
 source = { editable = "../normalization_agent" }
 dependencies = [
+    { name = "agent-core" },
     { name = "parser-agent" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "parser-agent", editable = "../parser_agent" }]
+requires-dist = [
+    { name = "agent-core", editable = "../agent_core" },
+    { name = "parser-agent", editable = "../parser_agent" },
+]
 
 [package.metadata.requires-dev]
 dev = [
@@ -794,6 +819,7 @@ name = "parser-agent"
 version = "1.0.0"
 source = { editable = "../parser_agent" }
 dependencies = [
+    { name = "agent-core" },
     { name = "alembic" },
     { name = "httpx2" },
     { name = "langchain" },
@@ -810,6 +836,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agent-core", editable = "../agent_core" },
     { name = "alembic", specifier = ">=1.14,<2" },
     { name = "httpx2", specifier = ">=2.16.2,<3" },
     { name = "langchain", specifier = ">=1.5.2" },
@@ -1493,6 +1520,7 @@ name = "web"
 version = "1.0.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "agent-core" },
     { name = "fastapi" },
     { name = "normalization-agent" },
     { name = "parser-agent" },
@@ -1509,6 +1537,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agent-core", editable = "../agent_core" },
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "normalization-agent", editable = "../normalization_agent" },
     { name = "parser-agent", editable = "../parser_agent" },

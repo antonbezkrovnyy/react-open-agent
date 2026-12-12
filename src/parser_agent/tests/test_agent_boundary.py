@@ -14,7 +14,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from parser_agent.agent import middleware, tools
-from parser_agent.agent.prompts import escape_log_markers
+from agent_core.prompting import escape_log_markers
 from parser_agent.domain import ERROR_CATALOG, RegistrySnapshot
 
 

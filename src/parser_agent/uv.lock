@@ -6,6 +6,27 @@ requires-python = ">=3.14"
 overrides = [{ name = "regex", specifier = ">=2026.11.19" }]
 
 [[package]]
+name = "agent-core"
+version = "0.1.0"
+source = { editable = "../agent_core" }
+dependencies = [
+    { name = "langchain" },
+    { name = "langchain-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "langchain", specifier = ">=1.0" },
+    { name = "langchain-core", specifier = ">=1.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "ruff", specifier = ">=0.15" },
+]
+
+[[package]]
 name = "alembic"
 version = "1.20.1"
 source = { registry = "https://pypi.org/simple" }
@@ -912,6 +933,7 @@ name = "parser-agent"
 version = "1.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "agent-core" },
     { name = "alembic" },
     { name = "httpx2" },
     { name = "langchain" },
@@ -939,6 +961,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agent-core", editable = "../agent_core" },
     { name = "alembic", specifier = ">=1.14,<2" },
     { name = "httpx2", specifier = ">=2.16.2,<3" },
     { name = "langchain", specifier = ">=1.5.2" },

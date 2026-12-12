@@ -91,6 +91,38 @@ def test_parallel_tool_results_are_all_processed():
     assert state.pending_tool_operations == {}
 
 
+def test_custom_stream_chunks_route_by_kind(tmp_path):
+    """compaction-фолды (kind=compaction) и checkpoint-лидеры — один custom-канал;
+    трасса обязана различать их, иначе свёртка станет невидимой в бою."""
+    from agent_core.trajectory import TrajectoryRecorder
+    from parser_agent.agent.loop import _consume_stream
+
+    class FakeAgent:
+        def stream(self, state, **kwargs):
+            yield {"type": "custom", "data": {"kind": "compaction", "folded": 3}}
+            yield {"type": "custom", "data": {"tool_calls": 10, "marker": "TRAJECTORY_CHECKPOINT:10", "attempts": []}}
+            yield {"type": "values", "data": {"messages": []}}
+
+    trace = tmp_path / "custom.traces.jsonl"
+    recorder = TrajectoryRecorder(trace)
+    state = run_state()
+    _consume_stream(FakeAgent(), [], state, recorder, False, False, None)
+    recorder.close()
+    rows = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+    compaction = next(row for row in rows if row["event"] == "compaction")
+    assert compaction["folded"] == 3
+    checkpoint = next(row for row in rows if row["event"] == "trajectory_checkpoint")
+    assert checkpoint["tool_calls"] == 10
+
+
+def test_compaction_settings_defaults(monkeypatch):
+    from parser_agent.agent.limits import compaction_settings
+
+    monkeypatch.delenv("PARSER_AGENT_COMPACT_KEEP_ROUNDS", raising=False)
+    monkeypatch.delenv("PARSER_AGENT_COMPACT_PREVIEW", raising=False)
+    assert compaction_settings() == {"keep_rounds": 6, "preview_chars": 160}
+
+
 def test_repeated_failure_is_allowed_after_a_registry_mutation():
     state = run_state()
     exchange(state, "inspect", "c1", '{"ok": false, "error": "boom"}', raw="x")

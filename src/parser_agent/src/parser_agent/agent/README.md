@@ -17,7 +17,7 @@ LLM**: собрать agent из модели, инструментов и middl
 create_agent(                     # langchain.agents
   model        = make_model(),    # ChatDeepSeek, temperature=0, streaming
   tools        = REGISTRY_TOOLS,  # инструменты реестра кирпичиков
-  middleware   = [handle_tool_errors, trajectory_checkpoint],
+  middleware   = [handle_tool_errors, trajectory_checkpoint, compaction_middleware(...)],
   system_prompt= prompts.system_prompt(),  # инструкция + JSON-схема ParserResponse; golden-тест
 )
 ```
@@ -66,10 +66,14 @@ run_observation(observation.py)
 | `validation.py` | `check_response` — детерминированные runner-проверки `ParserResponse` против active release (вызываются submit-ом и fallback-путём цикла); `schema_drift` — расхождение output contract в `details` отказа |
 | `middleware.py` | `handle_tool_errors` — ловит исключения инструментов, превращает в ToolMessage со `status="error"` и recoverable-JSON |
 | `checkpoint.py` | `trajectory_checkpoint` — каждые N tool-вызовов вставляет prompt «Контрольная точка» (MEMORY-блок + attempt ledger) и пишет чекпойнт в трассу через stream_writer |
-| `limits.py` | лимиты цикла + `check_agent_limits` (см. таблицу env) |
+| `limits.py` | лимиты цикла + `check_agent_limits` + `compaction_settings` (см. таблицу env) |
+| compaction (из `agent_core.compaction`) | сворачивает tool-результаты старше `PARSER_AGENT_COMPACT_KEEP_ROUNDS` раундов в дайджест на уровне model-запроса (`request.override`); история/checkpoint-ledger/трасса остаются полными, факт свёртки едет в трассу (`compaction`-событие) через custom-канал stream |
 | `metrics.py` | бюджет model-вызовов и токенов из `usage_metadata` (`token_usage_status`: unavailable/partial/available) |
-| `trajectory.py` | `TrajectoryRecorder` — append-only JSONL-трасса: события, сообщения, tool-вызовы, дедупликация по sha256(name+args), `summary()` |
-| `prompts/` | `registry_system.md` (системный), `registry_research.md` (исследовательский, `{log}`-плейсхолдер); **сборка в одну точку**: `system_prompt()`, `observation_prompt(raw, case_id)`, `escape_log_markers`; `PROMPT_VERSION`, `prompt_hash` (sha256 — пишется в трассу); собранные тексты пинит `test_prompt_golden.py` |
+| `prompts/` | `registry_system.md` (системный), `registry_research.md` (исследовательский, `{log}`-плейсхолдер); **сборка в одну точку**: `system_prompt()`, `observation_prompt(raw, case_id)`; `PROMPT_VERSION`; механизмы (`escape_log_markers`, `prompt_hash`) — общее ядро `agent_core.prompting`, реэкспортируются отсюда; собранные тексты пинит `test_prompt_golden.py` |
+
+Трасса прогона (`TrajectoryRecorder`, `agent_core.trajectory` из общего ядра
+`src/agent_core`) — append-only JSONL: события, сообщения, tool-вызовы,
+дедупликация по sha256(name+args), `summary()`.
 
 ## Инструменты (`REGISTRY_TOOLS`)
 
@@ -111,6 +115,8 @@ run_observation(observation.py)
 | `PARSER_AGENT_MAX_TOOL_CALLS` | 80 | `RuntimeError("agent_tool_call_limit")` |
 | `PARSER_AGENT_DEADLINE_SECONDS` | 600 | `RuntimeError("agent_deadline_exceeded")` |
 | `PARSER_TRACE_PATH` | `tmp/bricks.traces.jsonl` | куда пишет трассу TrajectoryRecorder |
+| `PARSER_AGENT_COMPACT_KEEP_ROUNDS` | 6 | свёртка tool-результатов старше N раундов в model-запросе (0 — сворачивать все; выключить — число больше раундов прогона) |
+| `PARSER_AGENT_COMPACT_PREVIEW` | 160 | символов дайджеста в свёрнутом tool-результате |
 
 Коды ошибок (`agent_model_call_limit`, `repeated_failed_tool_operation`,
 `invalid_response`, `missing_log_description`, `parser_execution_failed`
@@ -126,8 +132,8 @@ run_observation(observation.py)
 - тесты: `test_agent_loop.py`, `test_agent_limits.py`, `test_agent_registry.py`,
   `test_agent_boundary.py` (контракт границы LLM без модели), `test_case_form.py`
   (протокол формы), `test_prompt_golden.py` (собранные промпты),
-  `test_checkpoint.py`, `test_trajectory.py`, `test_error_codes.py`,
-  characterization-тесты (мокают `agent.tools`).
+  `test_checkpoint.py`, `test_error_codes.py`,
+  characterization-тесты (мокают `agent.tools`). Тесты трассы — в `src/agent_core`.
 
 ## Запуск
 

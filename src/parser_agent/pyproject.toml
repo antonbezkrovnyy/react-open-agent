@@ -3,6 +3,7 @@ name = "parser-agent"
 version = "1.0.0"
 requires-python = ">=3.14"
 dependencies = [
+    "agent-core",
     "langchain>=1.5.2",
     "langchain-deepseek>=1.2.1",
     "langgraph>=1.2.24",
@@ -30,6 +31,10 @@ dev = [
 
 [tool.uv]
 override-dependencies = ["regex>=2026.11.19"]
+
+[tool.uv.sources]
+# общее ядро механизмов (DESIGN_agent-parity, «Что общее»)
+agent-core = { path = "../agent_core", editable = true }
 
 [project.scripts]
 parser-agent = "parser_agent.agent.cli:main"

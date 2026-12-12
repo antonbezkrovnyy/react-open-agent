@@ -301,7 +301,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
             return {"messages": [AIMessage(content=response.model_dump_json())]}
 
     monkeypatch.setattr(normalization_agent, "make_model", lambda: object())
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     normalization_agent.suggest(
         "Запроси capture count",
         RAW,

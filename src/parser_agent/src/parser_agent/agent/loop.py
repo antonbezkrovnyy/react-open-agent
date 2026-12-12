@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from .tools import MUTATING_TOOLS
-from .trajectory import TrajectoryRecorder
+from agent_core.trajectory import TrajectoryRecorder
 from .validation import check_response
 
 from .limits import agent_limits, check_agent_limits
@@ -165,7 +165,11 @@ def _consume_stream(
         _check_limits(state)
         if chunk["type"] == "custom":
             if trajectory is not None:
-                trajectory.record("trajectory_checkpoint", **chunk["data"])
+                data = chunk["data"]
+                if isinstance(data, dict) and data.get("kind") == "compaction":
+                    trajectory.record("compaction", folded=data["folded"])
+                else:
+                    trajectory.record("trajectory_checkpoint", **data)
             continue
         if chunk["type"] == "values":
             final_state = chunk["data"]

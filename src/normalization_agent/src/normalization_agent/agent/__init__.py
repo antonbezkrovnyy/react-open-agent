@@ -1,17 +1,25 @@
 from pathlib import Path
 
 from langchain.agents import create_agent
+from langgraph.checkpoint.memory import InMemorySaver
 
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
 from normalization_agent.agent.prompts import PROMPT_VERSION, prompt_hash, system_prompt
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.agent.model import make_model
-from parser_agent.agent.trajectory import TrajectoryRecorder
+from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 
 
 NORMALIZATION_AGENT_RECURSION_LIMIT = 100
+
+
+def _make_agent(model, **kwargs):
+    """Прод-сборка агента: InMemorySaver нужен НЕ для возобновления, а для
+    читаемости kill-а: после GraphRecursionError partial-история достаётся из
+    checkpointer (иначе трасса прогона остаётся слепой)."""
+    return create_agent(model, checkpointer=InMemorySaver(), **kwargs)
 
 
 def suggest(
@@ -52,7 +60,7 @@ def suggest(
             allow_save=allow_save,
             allow_publish=allow_publish,
             case_id=case_id,
-            agent_factory=create_agent,
+            agent_factory=_make_agent,
             model_factory=make_model,
             recursion_limit=NORMALIZATION_AGENT_RECURSION_LIMIT,
             system_prompt=assembled_prompt,

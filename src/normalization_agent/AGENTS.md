@@ -73,11 +73,17 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 
 ## Известные долги (зафиксировано, не делать молча)
 
-- **Seams к parser_agent** (`model`, `metrics`, `trajectory`, `websearch`,
-  `semantic`, `runtime`, `workbench`, primitives) — greppable долг общего ядра
+- **Seams к parser_agent** (`model`, `metrics`, `websearch`, `semantic`,
+  `runtime`, `workbench`, primitives) — greppable долг общего ядра
   (`TODO(shared-kernel)` в pyproject), вынесение в общий пакет — общее решение.
-- **Compaction истории наблюдения** — не делать молча: у парсера отложена
-  владельцем; трассы обоих агентов копятся в одном формате, решение общее.
+  **Уже вынесено в `src/agent_core`** (trajectory, механизмы промптов, движки
+  чекеров, compaction): общее ядро механизмов — общий пакет, а не шов в чужой пакет.
+- **Compaction истории наблюдения — реализована обоими агентами (2026-12).**
+  Механика — `agent_core.compaction` (fold только в model-запросе, история и
+  трасса полные), конфиг — env-таблица каждого агента
+  (`NORMALIZATION_AGENT_COMPACT_KEEP_ROUNDS` default 6 / `..._PREVIEW` default
+  160; выключить — значение больше раундов прогона). Факт свёртки — событие
+  `compaction` в трассе. Ждёт боевого замера экономии на равных прогонах.
 - **`check_error_codes` показывает непокрытые коды (warning)** — новые коды
   пинать bare-литералом сразу, старый долг не наращивать.
 - **Фидбеки модели после живых прогонов** — смотреть ящик

@@ -1,7 +1,9 @@
-import hashlib
 import json
-import re
 from importlib.resources import files
+
+# Механизмы промпта (хэш, <log>-граница) — общее ядро; prompts остаётся
+# публичной точкой агента: cli/observation/тесты импортируют их отсюда.
+from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 
 from parser_agent.domain.models import ParserResponse
 
@@ -13,21 +15,8 @@ def load_prompt(filename: str) -> str:
     return files(__package__).joinpath(filename).read_text(encoding="utf-8")
 
 
-def prompt_hash(prompt: str) -> str:
-    return hashlib.sha256(prompt.encode("utf-8")).hexdigest()
-
-
 REGISTRY_RESEARCH_PROMPT = load_prompt("registry_research.md")
 REGISTRY_SYSTEM_PROMPT = load_prompt("registry_system.md")
-
-# Граница <log> — единственная защита от инъекции из данных: маркеры внутри RAW
-# экранируются обратным слэшем, модель видит raw дословно, но подделать закрытие
-# блока не может.
-LOG_MARKER = re.compile(r"</?log>")
-
-
-def escape_log_markers(raw: str) -> str:
-    return LOG_MARKER.sub(lambda match: match.group(0)[0] + "\\" + match.group(0)[1:], raw)
 
 
 def system_prompt() -> str:

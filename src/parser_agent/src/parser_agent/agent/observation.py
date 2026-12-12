@@ -7,7 +7,7 @@ from langchain_core.messages import HumanMessage
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from parser_agent.services import runtime
-from .trajectory import TrajectoryRecorder
+from agent_core.trajectory import TrajectoryRecorder
 
 from .loop import run_step
 from .prompts import PROMPT_VERSION, observation_prompt, prompt_hash

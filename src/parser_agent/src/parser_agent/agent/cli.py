@@ -1,8 +1,11 @@
 import argparse
 
+from agent_core.compaction import compaction_middleware
 from langchain.agents import create_agent
+from langgraph.config import get_stream_writer
 
 from .checkpoint import trajectory_checkpoint
+from .limits import compaction_settings
 from .middleware import handle_tool_errors
 from .model import make_model
 from .observation import run_observation
@@ -10,12 +13,28 @@ from .prompts import prompt_hash, system_prompt as assemble_system_prompt
 from .tools import REGISTRY_TOOLS
 
 
+def _emit_fold(folds: int) -> None:
+    """on_fold живёт вне loop (агент один на CLI), поэтому факт свёртки едет
+    тем же custom-каналом, что checkpoint; вне stream-контекста — no-op."""
+    try:
+        get_stream_writer()({"kind": "compaction", "folded": folds})
+    except Exception:
+        pass
+
+
 def make_agent():
     prompt = assemble_system_prompt()
+    compaction = compaction_settings()
     agent = create_agent(
         make_model(),
         tools=REGISTRY_TOOLS,
-        middleware=[handle_tool_errors, trajectory_checkpoint],
+        middleware=[
+            handle_tool_errors,
+            trajectory_checkpoint,
+            compaction_middleware(
+                compaction["keep_rounds"], compaction["preview_chars"], on_fold=_emit_fold
+            ),
+        ],
         system_prompt=prompt,
     )
     # Хэш системного промпта в trajectory: трасса становится воспроизводимой

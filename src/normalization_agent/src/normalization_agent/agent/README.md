@@ -29,6 +29,10 @@
 - **Бюджеты**: `limits.py` env-таблицей (`NORMALIZATION_AGENT_MAX_MODEL_CALLS`
   / `MAX_TOOL_CALLS` / `DEADLINE_SECONDS`) + recursion limit; отказ бюджета —
   structured stop с feedback, не зависание.
+- **Compaction**: `agent_core.compaction` сворачивает tool-результаты старше
+  `NORMALIZATION_AGENT_COMPACT_KEEP_ROUNDS` (default 6) в дайджест
+  `..._COMPACT_PREVIEW` символов только в model-запросе; история и трасса —
+  полные, факт — событие `compaction` в трассе.
 - **Kill-guard**: `_scan_tool_messages` следит за повторами провалов; убийство
   прогона — только за трекратно повторяющуюся **мутирующую** операцию
   (`RegistryTool.mutates` — метаданные инструмента), read-only повторы дают
@@ -40,9 +44,13 @@
   (blocking feedback), принятый ответ замыкает его `resolve_recovered`.
 - **Checkpoint**: `checkpoint.py` — каждые N tool-вызовов MEMORY-блок с
   attempt ledger (лексика: inspect → search → upsert → preview → validate → submit).
-- **Трасса**: JSONL через `TrajectoryRecorder` (parser-seam): `trace_start` с
+- **Трасса**: JSONL через `TrajectoryRecorder` (`agent_core.trajectory`, общее
+  ядро; раньше — seam в пакет парсера): `trace_start` с
   prompt-хэшем, сообщения, `trace_end`/`trace_summary`; `trajectory_path` в
-  `suggest`. Боевой smoke (`tmp/smoke_agent.py`) пишет трассу — ритуал приёмки.
+  `suggest`. Kill не слепой: `GraphRecursionError` не привозит сообщений,
+  partial-история достаётся из prod-checkpointer (`InMemorySaver`, thread на
+  attempt) и ложится в трассу (`recursion_partial_recovered`/`recursion_stop`).
+  Боевой smoke (`tmp/smoke_agent.py`) пишет трассу — ритуал приёмки.
 
 ## Инструменты (`tools.py`)
 

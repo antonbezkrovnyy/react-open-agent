@@ -5,10 +5,13 @@ JSON-схема ответа) и `observation_prompt(...)` (задание + э�
 в <log>). Golden-тесты пинов именно собранные тексты; `prompt_hash` пишется в
 трассу. Правка доменной схемы меняет системный промпт и ловится тестом.
 """
-import hashlib
 import json
-import re
 from importlib.resources import files
+
+# Механизмы промпта (хэш, <log>-граница) — общее ядро agent_core; prompts
+# остаётся публичной точкой агента. Вход нормализатора — чужие логи, вектор
+# инъекций важнее, чем у парсера: экранирование обязательно для любого raw.
+from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 
 from normalization_agent.domain.models.response import NormalizationResponse
 
@@ -20,21 +23,8 @@ def load_prompt(filename: str) -> str:
     return files(__package__).joinpath(filename).read_text(encoding="utf-8")
 
 
-def prompt_hash(prompt: str) -> str:
-    return hashlib.sha256(prompt.encode("utf-8")).hexdigest()
-
-
 REGISTRY_RESEARCH_PROMPT = load_prompt("registry_research.md")
 REGISTRY_SYSTEM_PROMPT = load_prompt("registry_system.md")
-
-# Граница <log> — единственная защита от инъекции из данных: маркеры внутри RAW
-# экранируются обратным слэшем, модель видит raw дословно, но подделать закрытие
-# блока не может. Вход нормализатора — чужие логи, вектор инъекций важнее, чем у парсера.
-LOG_MARKER = re.compile(r"</?log>")
-
-
-def escape_log_markers(raw: str) -> str:
-    return LOG_MARKER.sub(lambda match: match.group(0)[0] + "\\" + match.group(0)[1:], raw)
 
 
 def system_prompt() -> str:

@@ -4,6 +4,7 @@ version = "1.0.0"
 description = "Operator UI for the Parser Registry and Normalization Registry"
 requires-python = ">=3.14"
 dependencies = [
+    "agent-core",
     "parser-agent",
     "normalization-agent",
     "fastapi==0.165.0",
@@ -22,6 +23,7 @@ dev = [
 package = false
 
 [tool.uv.sources]
+agent-core = { path = "../agent_core", editable = true }
 parser-agent = { path = "../parser_agent", editable = true }
 normalization-agent = { path = "../normalization_agent", editable = true }
 

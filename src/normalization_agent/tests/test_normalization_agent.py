@@ -81,7 +81,7 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
                 usage={"input_tokens": 8, "output_tokens": 4, "total_tokens": 12},
             )]}
 
-    def create(model, tools, system_prompt, middleware=None):
+    def create(model, tools, system_prompt, middleware=None, **_):
         captured["tools"] = tools
         captured["prompt"] = system_prompt
         captured["middleware"] = middleware
@@ -160,7 +160,7 @@ def test_agent_does_not_execute_arbitrary_transform_and_reports_capability(monke
 
     captured = {}
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
         "Добавь произвольный Transform",
         RAW,
@@ -218,7 +218,7 @@ def test_agent_can_create_search_and_bind_reusable_component(monkeypatch, postgr
             return {"messages": [accepted(tools, "test.auth", "NormalizationComponent reused through a binding.")]}
 
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
         "Переиспользуй generic_event_context",
         RAW,
@@ -244,7 +244,7 @@ def test_agent_save_and_publish_use_existing_gates(monkeypatch, postgres_registr
             return {"messages": [accepted(tools, "test.auth", "Draft passed the release gates.")]}
 
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
         "Сохрани и опубликуй проверенную нормализацию",
         RAW,
@@ -295,7 +295,7 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
 
     captured = {}
     fake_model(monkeypatch)
-    def create(model, tools, system_prompt, middleware=None):
+    def create(model, tools, system_prompt, middleware=None, **_):
         captured["middleware"] = middleware
         return FakeAgent()
     monkeypatch.setattr(normalization_agent, "create_agent", create)
@@ -321,6 +321,118 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
     assert feedback[0]["details"]["error"] == "agent_recursion_limit"
 
 
+def test_recursion_kill_recovers_partial_trace(monkeypatch, postgres_registry, tmp_path):
+    """GraphRecursionError не привозит сообщения с исключением (усл. кросс-агент
+    smoke 2026-12: слепой kill). Partial-история обязана попадать в трассу."""
+    import json
+
+    from langgraph.errors import GraphRecursionError
+    from langchain_core.messages import ToolMessage
+
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+
+    class FakeSnapshot:
+        values = {"messages": [
+            AIMessage(content="работаю", usage_metadata={"input_tokens": 9, "output_tokens": 3, "total_tokens": 12}),
+            ToolMessage(content="{}", tool_call_id="call-1", name="inspect_normalization"),
+        ]}
+
+    class FakeAgent:
+        checkpointer = object()  # прод-агент собирается с InMemorySaver
+
+        def invoke(self, payload, config=None):
+            assert "configurable" in config, "для recovery нужен thread на attempt"
+            raise GraphRecursionError("limit")
+
+        def get_state(self, config):
+            return FakeSnapshot()
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None, **_: FakeAgent(),
+    )
+    trace = tmp_path / "kill.traces.jsonl"
+    result = normalization_agent.suggest(
+        "Имитируй слепой kill",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+        trajectory_path=trace,
+    )
+    assert result["error"] == "agent_recursion_limit"
+    rows = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+    assert any(row["event"] == "recursion_partial_recovered" and row["messages"] == 2 for row in rows)
+    assert any(row["event"] == "recursion_stop" and row["recovered_messages"] == 2 for row in rows)
+    assert sum(1 for row in rows if row["event"] == "message") == 2
+    from normalization_agent.storage.feedback import list_feedback
+    assert any(item["details"]["error"] == "agent_recursion_limit" for item in list_feedback("open", category="validation_loop"))
+
+
+def test_compaction_settings_defaults(monkeypatch):
+    from normalization_agent.agent.limits import compaction_settings
+
+    monkeypatch.delenv("NORMALIZATION_AGENT_COMPACT_KEEP_ROUNDS", raising=False)
+    monkeypatch.delenv("NORMALIZATION_AGENT_COMPACT_PREVIEW", raising=False)
+    assert compaction_settings() == {"keep_rounds": 6, "preview_chars": 160}
+
+
+def test_compaction_middleware_is_wired_with_env_config(monkeypatch, postgres_registry):
+    """Прогон нормализатора собирается с kernel-compaction: старые tool-результаты
+    сворачиваются в дайджест на уровне model-запроса (история и трасса — полные)."""
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+    from langgraph.errors import GraphRecursionError
+
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            raise GraphRecursionError("limit")
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("middleware", middleware) and FakeAgent())
+    monkeypatch.setenv("NORMALIZATION_AGENT_COMPACT_KEEP_ROUNDS", "1")
+    normalization_agent.suggest(
+        "Проверь compaction-wiring",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+    )
+    assert sum(1 for mw in captured["middleware"] if getattr(mw, "name", "") == "compact_before_model") == 1
+    compact = captured["middleware"][-1]
+
+    def round_messages():
+        messages = [HumanMessage(content="start")]
+        for index in range(3):
+            messages.append(AIMessage(content="", tool_calls=[{"name": "inspect_parser", "args": {}, "id": f"c{index}", "type": "tool_call"}]))
+            messages.append(ToolMessage(content="y" * 500, tool_call_id=f"c{index}", name="inspect_parser"))
+        return messages
+
+    seen = {}
+
+    def handler(request):
+        seen["messages"] = request.messages
+        return "resp"
+
+    class FakeRequest:
+        def __init__(self, messages):
+            self.messages = messages
+
+        def override(self, **overrides):
+            return FakeRequest(overrides["messages"])
+
+    compact.wrap_model_call(FakeRequest(round_messages()), handler)
+    # keep_rounds=1: два старых tool-результата — дайджест, последний — дословно
+    tool_messages = [m for m in seen["messages"] if isinstance(m, ToolMessage)]
+    assert all(str(m.content).startswith("[compacted]") for m in tool_messages[:2])
+    assert str(tool_messages[2].content) == "y" * 500
+
+
 def test_failed_upsert_mapping_does_not_mutate_local_work(monkeypatch):
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     captured = {}
@@ -340,7 +452,7 @@ def test_failed_upsert_mapping_does_not_mutate_local_work(monkeypatch):
             return {"messages": [accepted(tools, "test.auth", "Invalid upsert rejected without partial mutation.")]}
 
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
         "Проверь атомарность mapping",
         RAW,
@@ -370,7 +482,7 @@ def test_repeated_failed_preview_stops_with_validation_loop_feedback(monkeypatch
             return {"messages": [blocked("test.auth", "Stopped before a third identical preview.")]}
 
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest("Проверь missing source", RAW, "test.auth", work, parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot)
     assert result["ok"] is False
     from normalization_agent.storage.feedback import list_feedback
@@ -431,7 +543,7 @@ def test_agent_can_register_value_set_and_enforce_it_in_preview(monkeypatch):
             return {"messages": [accepted(tools, "test.auth", "ValueSet registered and enforced.")]}
 
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
         "Register the event ValueSet",
         RAW,
@@ -472,7 +584,7 @@ def test_agent_upserts_complete_definition_bundle_atomically(monkeypatch, postgr
             return {"messages": [accepted(tools, "test.auth", "Complete bundle verified.")]}
 
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
         "Build the full bundle",
         RAW,
@@ -503,7 +615,7 @@ def test_premature_text_response_is_rejected_and_repaired_with_structured_respon
             return {"messages": [accepted(tools, "test.auth", "Structured response completed after recovery.")]}
 
     fake_model(monkeypatch)
-    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent())
+    monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
         "Complete the profile",
         RAW,
@@ -592,7 +704,7 @@ def test_trajectory_records_prompt_hash_messages_and_summary(monkeypatch, tmp_pa
     fake_model(monkeypatch)
     monkeypatch.setattr(
         normalization_agent, "create_agent",
-        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
     )
     result = normalization_agent.suggest(
         "Собери трассу", RAW, "test.auth",
@@ -638,7 +750,7 @@ def test_kill_guard_stops_repeated_mutating_failure(monkeypatch, postgres_regist
     fake_model(monkeypatch)
     monkeypatch.setattr(
         normalization_agent, "create_agent",
-        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
     )
     result = normalization_agent.suggest(
         "Сломай upsert", RAW, "test.auth",
@@ -667,7 +779,7 @@ def test_runner_feedback_closes_after_recovery(monkeypatch, postgres_registry):
     fake_model(monkeypatch)
     monkeypatch.setattr(
         normalization_agent, "create_agent",
-        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
     )
     result = normalization_agent.suggest(
         "Ответь валидно со второй попытки", RAW, "test.auth",
@@ -720,7 +832,7 @@ def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgre
 
     monkeypatch.setattr(
         normalization_agent, "create_agent",
-        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
     )
     result = normalization_agent.suggest(
         "Проверь покрытие строки активным релизом",

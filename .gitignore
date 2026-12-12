@@ -22,3 +22,5 @@ site/
 htmlcov/
 .kimi-code/
 tmp/
+# рантайм-артефакт sqlite-дефолта хранилища нормализатора
+src/normalization_agent/normalization_agent.db

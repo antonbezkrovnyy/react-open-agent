@@ -1,14 +1,16 @@
 import json
 import time
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
+from agent_core.compaction import compaction_middleware
 from normalization_agent.agent.checkpoint import trajectory_checkpoint
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
-from normalization_agent.agent.limits import agent_limits, check_agent_limits
+from normalization_agent.agent.limits import agent_limits, check_agent_limits, compaction_settings
 from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
@@ -19,7 +21,7 @@ from normalization_agent.agent.text import text_content
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
-from parser_agent.agent.trajectory import TrajectoryRecorder
+from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 
 
@@ -112,6 +114,28 @@ def _report_runner(
     runner_feedback_ids.append(reported["id"])
 
 
+def _recover_partial_messages(agent, config: dict, trajectory: TrajectoryRecorder | None) -> int:
+    """После GraphRecursionError сообщения в исключение не приезжают.
+
+    Боевой кросс-агент smoke (2026-12) показал слепую трассу на kill: ни одного
+    message-события. Partial-история достаётся из checkpointer прод-агента
+    (InMemorySaver, thread на прогон); fake-агенты тестов без checkpointer
+    остаются no-op — контракт invoke не меняется.
+    """
+    if getattr(agent, "checkpointer", None) is None:
+        return 0
+    try:
+        snapshot = agent.get_state(config)
+    except Exception:
+        return 0
+    partial = (snapshot.values or {}).get("messages") or []
+    if trajectory is not None:
+        for item in partial:
+            trajectory.record_message("agent", item)
+        trajectory.record("recursion_partial_recovered", messages=len(partial))
+    return len(partial)
+
+
 def _limits_stop(metrics: dict, tool_calls: int, started: float, limits: dict) -> str | None:
     try:
         check_agent_limits(metrics, tool_calls, started, limits)
@@ -148,11 +172,22 @@ def run_suggest(
     tools = build_tools(session)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = make_model_metrics()
+
+    def _on_compaction(folds: int) -> None:
+        if trajectory is not None:
+            trajectory.record("compaction", folded=folds)
+
+    compaction = compaction_settings()
     agent = agent_factory(
         model_factory(),
         tools=tools,
         system_prompt=system_prompt if system_prompt is not None else build_system_prompt(),
-        middleware=[handle_normalization_tool_errors, NormalizationMetricsMiddleware(metrics), trajectory_checkpoint],
+        middleware=[
+            handle_normalization_tool_errors,
+            NormalizationMetricsMiddleware(metrics),
+            trajectory_checkpoint,
+            compaction_middleware(compaction["keep_rounds"], compaction["preview_chars"], on_fold=_on_compaction),
+        ],
     )
     # единая точка сборки промпта: case-протокол и untrusted RAW идут модели явно,
     # а не допиской в system_prompt после создания агента
@@ -195,14 +230,19 @@ def run_suggest(
                 raw, {"model_calls": metrics["model_calls"], "tool_calls": run_state.tool_calls},
             )
             break
+        config: dict = {"recursion_limit": recursion_limit}
+        if getattr(agent, "checkpointer", None) is not None:
+            # thread на attempt: recovery-after-kill читает partial этого же прогона,
+            # а completion-attempts не наследуют канал друг друга
+            config["configurable"] = {"thread_id": f"normalization-{uuid4().hex}"}
         try:
-            final_state = agent.invoke(
-                {"messages": messages},
-                config={"recursion_limit": recursion_limit},
-            )
+            final_state = agent.invoke({"messages": messages}, config=config)
         except GraphRecursionError:
             budget_exceeded = True
             completion_error = "agent_recursion_limit"
+            recovered = _recover_partial_messages(agent, config, trajectory)
+            if trajectory is not None:
+                trajectory.record("recursion_stop", recursion_limit=recursion_limit, recovered_messages=recovered)
             session.report(
                 "validation_loop",
                 "Normalizer достиг явного ReAct recursion limit",

@@ -2,7 +2,7 @@
 name = "normalization-agent"
 version = "1.0.0"
 requires-python = ">=3.14"
-dependencies = ["parser-agent"]
+dependencies = ["agent-core", "parser-agent"]
 
 [project.scripts]
 normalization-agent = "normalization_agent.entrypoints.cli:main"
@@ -18,6 +18,8 @@ dev = [
 ]
 
 [tool.uv.sources]
+# общее ядро механизмов (DESIGN_agent-parity, «Что общее»)
+agent-core = { path = "../agent_core", editable = true }
 parser-agent = { path = "../parser_agent", editable = true }
 
 [tool.pytest.ini_options]
@@ -108,10 +110,9 @@ ignore_imports = [
     # единый библиотечный seam чтения active release парсеров
     "normalization_agent.services.parser_registry -> parser_agent.services.runtime",
     # TODO(shared-kernel): LLM-механизмы и websearch парсера.
+    # (trajectory переехала в agent_core — шов закрыт, 2026-12)
     "normalization_agent.agent -> parser_agent.agent.model",
-    "normalization_agent.agent -> parser_agent.agent.trajectory",
     "normalization_agent.agent.loop -> parser_agent.agent.metrics",
-    "normalization_agent.agent.loop -> parser_agent.agent.trajectory",
     "normalization_agent.agent.loop -> parser_agent.services.runtime",
     "normalization_agent.agent.middleware -> parser_agent.agent.metrics",
     "normalization_agent.agent.session -> parser_agent.services.feedback",

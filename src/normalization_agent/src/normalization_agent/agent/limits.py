@@ -20,6 +20,19 @@ def agent_limits() -> dict:
     }
 
 
+def compaction_settings() -> dict:
+    """Свёртка старых tool-результатов в model-запросе (механика — agent_core.compaction).
+
+    Раунды, старше keep_rounds, уходят модели дайджестом; персистентная история
+    и трасса остаются полными. Выключить — значение заведомо больше числа
+    раундов прогона (например, 1000); env принимает только положительные.
+    """
+    return {
+        "keep_rounds": positive_limit("NORMALIZATION_AGENT_COMPACT_KEEP_ROUNDS", 6),
+        "preview_chars": positive_limit("NORMALIZATION_AGENT_COMPACT_PREVIEW", 160),
+    }
+
+
 def check_agent_limits(budget_metrics: dict, tool_calls: int, started: float, limits: dict) -> None:
     if budget_metrics["model_calls"] > limits["max_model_calls"]:
         raise RuntimeError("agent_model_call_limit")
