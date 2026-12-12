@@ -12,12 +12,14 @@ source = { editable = "../agent_core" }
 dependencies = [
     { name = "langchain" },
     { name = "langchain-core" },
+    { name = "pydantic" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "langchain", specifier = ">=1.0" },
     { name = "langchain-core", specifier = ">=1.0" },
+    { name = "pydantic", specifier = ">=2.0" },
 ]
 
 [package.metadata.requires-dev]
