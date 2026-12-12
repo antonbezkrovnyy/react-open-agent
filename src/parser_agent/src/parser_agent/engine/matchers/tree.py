@@ -1,5 +1,7 @@
 import re
+import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TypeAlias
 
@@ -134,6 +136,17 @@ class ResourceLimit(Exception):
     pass
 
 
+# Кэш leaf-сканов: (текст паттерна, источник, offset) -> все концы слайсов, где
+# атом fullmatch'ит с этого offset. Результат — чистая функция ключа (текст
+# regexa однозначно задаёт семантику), а coverage прогоняет те же строки всеми
+# парсерами: в рамках процесса ключи повторяются тысячами.
+_ENDS_CACHE: "OrderedDict[tuple, tuple]" = OrderedDict()
+_ENDS_LOCK = threading.Lock()
+_ENDS_CACHE_LIMIT = 4096
+# для длинных источников хэширование ключа и удержание строк дороже выгоды
+_ENDS_MAX_SOURCE = 4096
+
+
 class Executor:
     def __init__(
         self,
@@ -164,6 +177,40 @@ class Executor:
             raise ResourceLimit("max_parse_steps")
         if time.monotonic() > self.deadline:
             raise ResourceLimit("parse_deadline")
+
+    def leaf_ends(self, compiled, offset: int) -> tuple:
+        # Все концы слайсов self.input от offset, где атомный regex fullmatch'ит.
+        # Число попыток сохранено тиками на обоих путях, поэтому учёт шагов и
+        # дедлайнов (tick) не меняется: холодный проход тикает, чередуя с
+        # fullmatch; тёплый — проигрывает те же тики после чтения кэша.
+        # Прерванный ResourceLimit ничего не кэширует, повтор вызова сканирует
+        # заново — как до кэша.
+        key = (compiled.pattern, self.input, offset)
+        with _ENDS_LOCK:
+            ends = _ENDS_CACHE.get(key)
+            if ends is not None:
+                _ENDS_CACHE.move_to_end(key)
+        if ends is not None:
+            for _ in range(len(self.input) - offset):
+                self.tick()
+            return ends
+        ends = []
+        for end in range(offset + 1, len(self.input) + 1):
+            self.tick()
+            try:
+                matched = compiled.fullmatch(self.input[offset:end], timeout=1)
+            except Exception:
+                matched = None
+            if matched:
+                ends.append(end)
+        ends = tuple(ends)
+        if len(self.input) <= _ENDS_MAX_SOURCE:
+            with _ENDS_LOCK:
+                _ENDS_CACHE[key] = ends
+                _ENDS_CACHE.move_to_end(key)
+                while len(_ENDS_CACHE) > _ENDS_CACHE_LIMIT:
+                    _ENDS_CACHE.popitem(last=False)
+        return ends
 
     def deduplicate(self, matches: list[Match]) -> list[Match]:
         unique = {}
@@ -233,14 +280,8 @@ class Executor:
             except Exception:
                 compiled = None
             if compiled is not None:
-                for end in range(offset + 1, len(self.input) + 1):
-                    self.tick()
-                    try:
-                        matched = compiled.fullmatch(self.input[offset:end], timeout=1)
-                    except Exception:
-                        matched = None
-                    if matched:
-                        matches.append(Match(end, {}, node_path, ((name, offset, end),)))
+                for end in self.leaf_ends(compiled, offset):
+                    matches.append(Match(end, {}, node_path, ((name, offset, end),)))
         if not matches:
             self.failures.append(Failure(node_path, offset, name, self.input[offset:]))
         if node.capture is not None:

@@ -275,3 +275,34 @@ def test_tree_capture_collision_and_resource_limit():
     )
     assert limited["ok"] is False
     assert limited["error"] == "resource_limit:max_parse_steps"
+
+
+def test_leaf_ends_memoized_without_changing_matches_or_step_accounting():
+    import regex
+
+    from parser_agent.engine.matchers import tree as tree_module
+
+    tree_module._ENDS_CACHE.clear()
+
+    class CountingPattern:
+        # оборотка, по которой видно, что тёплый проход не зовёт fullmatch
+        def __init__(self, inner):
+            self.inner = inner
+            self.pattern = inner.pattern
+            self.calls = 0
+
+        def fullmatch(self, value, timeout=None):
+            self.calls += 1
+            return self.inner.fullmatch(value, timeout=timeout)
+
+    source = "123/456 x"
+    first = CountingPattern(regex.compile(r"[0-9]{1,3}"))
+    executor_a = tree_module.Executor(source, {}, {}, 10_000, 1000, 1000, 5)
+    ends_a = executor_a.leaf_ends(first, 0)
+    second = CountingPattern(regex.compile(r"[0-9]{1,3}"))
+    executor_b = tree_module.Executor(source, {}, {}, 10_000, 1000, 1000, 5)
+    ends_b = executor_b.leaf_ends(second, 0)
+    assert ends_a == ends_b == (1, 2, 3)
+    assert first.calls == len(source)  # холодный: по одной пробе на каждый срез
+    assert second.calls == 0  # тёплый: ни одной пробы regex'ом
+    assert executor_b.steps == executor_a.steps  # учёт попыток идентичен
