@@ -35,8 +35,9 @@
 2. **Режим отказа — явный, не деградация** (так уже делает `service.py`):
    провальная запись — `ok:false` + `errors` кодами; частичный `normalized`
    допускается как диагностика, но не как успех; в release без полного прогона
-   evidence гейт не пускает ничего. Тихой подмены unknown-значениями «чтобы
-   прошло» нет — unknown наружу идёт только как unknown+blocking feedback.
+   evidence гейт не пускает ничего. Тихой подмены значений «чтобы прошло» нет:
+   недоопределённое значение — либо честно `blocked` с blocking feedback, либо
+   явная ошибка в errors.
 3. **Профиль жёстко привязан к парсеру**: `parser_id` + `parser_release` —
    часть идентичности профиля (с этим и приходит `stale_draft`/`stale_evidence`
    логика: новый релиз парсера делает профиль черновиком-к-пересмотру, а не
@@ -79,15 +80,17 @@ value set; новый парсер без профиля; согласовани
 - Модель заполняет слоты (`reason`, `limitations`, research-отчёт), работает
   инструментами (`inspect`, `execute`, `save_draft`, `validate_draft`,
   `publish_draft`, `feedback`, `explain`, `set_case`, `case_status`, `submit`).
-- **`decision` выводит система** (`derive_verdict`): profile на этот
-  `parser_id`+release есть в active release и не менялся с base_release →
-  `reuse`; появился → `new_branch`; изменён → `extend`; dispatch (подбор
-  profile) не покрыл → `unknown` и обязателен открытый blocking feedback.
+- **`decision` выводит система** (`derive_verdict`), словарь доменный (см.
+  «Решения», п.1): profile на этот `parser_id`+release есть в active release и
+  не менялся с base_release → `reuse`; появился за время кейса → `new_profile`;
+  изменён → `extend`; нормализация невозможна (не покрыто / неизвестное
+  значение без документированного смысла / релиз парсера не стыкуется) →
+  `blocked` с обязательным открытым blocking feedback.
 - **`state_hash` берётся из валидированного черновика в БД**, не из слов модели.
 - **Submit-гейт** (runner-проверки внутри submit): правила ссылаются на
   объявленные inputs (уже есть в валидаторах), evidence прогнаны движком,
   lineage покрывает `required_fields`, `negative_evidence` не матчится,
-  `unknown` — только с blocking feedback. Отказ гейта несёт `details` с
+  `blocked` — только с открытым blocking feedback. Отказ гейта несёт `details` с
   точным расхождением и recovery с точечным починочным вызовом (урок боев
   3–4 парсера: не переотправлять отчёт, чинить секцию).
 - **Derive evidence**: пустой `NormalizationEvidence.expected` дописывается
@@ -148,11 +151,16 @@ value set; новый парсер без профиля; согласовани
 
 ## Решения до старта (зафиксировать в коде вместе с фазой 1)
 
-1. **Вердикты**: `reuse / extend / new_branch / unknown` вместо
-   `reuse / extend / new_profile / blocked` (blocked → unknown с blocking
-   feedback; new_profile → new_branch). Миграция фикстур и тестов.
-2. Unknown без открытой blocking feedback — невалиден и не сабмитится (гейт,
-   не опция).
+1. **Вердикты — доменные, унифицируется механизм, не словарь** (решение
+   владельца 2026-12-12): `reuse / extend / new_profile / blocked`.
+   Не мигрируем на терминологию парсера — `branch` здесь не про что, а
+   `blocked` («не могу вывести смысл, пока не случится X») точнее `unknown`
+   («не могу разобрать строку»): парсинг — механика, нормализация — семантика.
+   Униформа в том, что вердикт **выводится системой** (dispatch профиля +
+   diff с base_release), а не диктуется моделью, и что `blocked` симметричен
+   unknown-гейту парсера.
+2. `blocked` без открытой blocking feedback — невалиден и не сабмитится
+   (гейт, не опция) — зеркало unknown-правила парсера.
 3. Тестовая БД — изолированная `normalization_test` по образцу `parser_test`;
    conftest-сброс; БД-тесты под маркером.
 
