@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TypeAlias
 
 from parser_agent.domain.models import Composite
-from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE, execute_pattern
+from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE, compile_pattern
 
 
 @dataclass(frozen=True)
@@ -226,11 +226,21 @@ class Executor:
                 (*match.spans, (name, offset, match.end)),
             ) for match in matches]
         else:
-            for end in range(offset + 1, len(self.input) + 1):
-                self.tick()
-                result = execute_pattern(name, self.input[offset:end], self.definitions)
-                if result["ok"]:
-                    matches.append(Match(end, {}, node_path, ((name, offset, end),)))
+            # Compile hoist: сборка regex кэшируется на весь проход, а не на каждую пробу
+            # (execute_pattern пересобирал ключ кэша definitions на каждом срезе).
+            try:
+                compiled = compile_pattern(f"%{{{name}}}", self.definitions)
+            except Exception:
+                compiled = None
+            if compiled is not None:
+                for end in range(offset + 1, len(self.input) + 1):
+                    self.tick()
+                    try:
+                        matched = compiled.fullmatch(self.input[offset:end], timeout=1)
+                    except Exception:
+                        matched = None
+                    if matched:
+                        matches.append(Match(end, {}, node_path, ((name, offset, end),)))
         if not matches:
             self.failures.append(Failure(node_path, offset, name, self.input[offset:]))
         if node.capture is not None:
