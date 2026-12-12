@@ -5,7 +5,7 @@ from parser_agent.domain.models.issues import ExecutionResult
 from parser_agent.domain.models import ParserDefinition, RegistrySnapshot, SourceRef
 
 from .fields import conditions_match, field_type_error, missing_capture
-from .layers import layer_input, layers_for_parser, ordered_layers, probe_coverage_error
+from .layers import layer_input, ordered_layers, probe_coverage_error
 from .matchers.codecs import probe_json, try_parse
 from .matchers.components import execute_component
 
@@ -84,7 +84,7 @@ def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: st
     trace = []
     results = {}
     current = raw
-    layers = ordered_layers(layers_for_parser(parser))
+    layers = ordered_layers(parser.layers)
     for index, layer in enumerate(layers):
         current, source_error = layer_input(layer, raw, results)
         if source_error:

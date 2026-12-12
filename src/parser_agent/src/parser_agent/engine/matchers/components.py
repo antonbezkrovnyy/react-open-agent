@@ -3,7 +3,6 @@ import re
 from parser_agent.domain.models import Atom, Composite, RegistrySnapshot
 
 from .atoms import (
-    BUILTIN_PATTERNS,
     PATTERN_REFERENCE,
     compile_pattern,
     execute_pattern,
@@ -15,7 +14,6 @@ from .tree import Alt, Opt, Ref, Repeat, Seq, execute_composite, parse_pattern, 
 
 
 __all__ = [
-    "BUILTIN_PATTERNS",
     "PATTERN_REFERENCE",
     "catch_all_composite",
     "compile_pattern",

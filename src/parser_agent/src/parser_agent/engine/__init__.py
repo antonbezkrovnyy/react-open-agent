@@ -12,7 +12,7 @@ from .compact import compact_snapshot, compaction_equivalence
 from .dispatch import clear_dispatch_cache, dispatch, execute_observation
 from .execute import execute_parser, failure, merge_captures
 from .fields import conditions_match, field_type_error, missing_capture, valid_timestamp
-from .layers import layer_input, layers_for_parser, ordered_layers, pointer_value, probe_coverage_error
+from .layers import layer_input, ordered_layers, pointer_value, probe_coverage_error
 from .matchers.codecs import probe_json
 from .matchers.components import catch_all_composite, component_map, definitions, execute_component
 from .validate import (
@@ -38,7 +38,6 @@ __all__ = [
     "apply_near_miss_evidence",
     "compact_snapshot",
     "compaction_equivalence",
-    "layers_for_parser",
     "ordered_layers",
     "pointer_value",
     "layer_input",

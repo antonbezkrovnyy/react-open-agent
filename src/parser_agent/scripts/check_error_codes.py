@@ -95,6 +95,8 @@ KNOWN_ERROR_CODES = {
     # engine/matchers/atoms.py (resource limits)
     "resource_limit:max_json_depth",
     "resource_limit:max_json_fields",
+    # engine/matchers/codecs.py, engine/pipeline.py (JSON)
+    "reserved_field_collision",
 }
 
 # Каталог с тестами

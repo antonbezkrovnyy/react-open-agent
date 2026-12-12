@@ -1,5 +1,6 @@
 import pytest
 
+from parser_agent.engine import probe_json
 from parser_agent.engine.pipeline import (
     cef_unescape,
     json_resource_error,
@@ -62,7 +63,6 @@ def test_csv_positional_and_labeled():
     assert positional["fields"] == {"column_1": "a", "column_2": "b"}
     labeled = parse_csv("src=1.2.3.4,dst=5.6.7.8", {"label_separator": "="})
     assert labeled["fields"] == {"src": "1.2.3.4", "dst": "5.6.7.8"}
-    assert labeled["evidence"] == {"columns": 2, "labeled_fields": 2, "positional_fields": 0}
 
 
 def test_csv_names_prefix_and_stripping():
@@ -106,7 +106,6 @@ def test_csv_rejects_unknown_and_invalid_params():
 def test_kv_defaults_and_custom_separators():
     result = parse_kv("a=1,b=2", {})
     assert result["fields"] == {"a": "1", "b": "2"}
-    assert result["evidence"] == {"pairs": 2, "positional_fields": 0}
     custom = parse_kv("a:1;b:2", {"pair_separator": ";", "key_value_separator": ":"})
     assert custom["fields"] == {"a": "1", "b": "2"}
 
@@ -115,7 +114,6 @@ def test_kv_positionals_and_duplicates():
     assert parse_kv("a=1,bare", {})["error"].startswith("missing_kv_separator")
     positional = parse_kv("a=1,bare", {"allow_positionals": True})
     assert positional["fields"] == {"a": "1", "column_2": "bare"}
-    assert positional["evidence"]["positional_fields"] == 1
     assert parse_kv("a=1,a=2", {})["error"].startswith("duplicate_field:a")
     assert parse_kv("a=1,a=2", {"duplicate_policy": "last"})["fields"] == {"a": "2"}
 
@@ -133,13 +131,18 @@ def test_kv_empty_values_and_expected_pairs():
 def test_json_codec_object_and_limits():
     ok = parse_json('{"a": 1}', {})
     assert ok["fields"] == {"a": 1}
-    assert ok["evidence"] == {"fields": 1}
     assert parse_json("[1,2]", {})["error"] == "json_object_expected"
     assert parse_json("{", {})["error"].startswith("invalid_json")
     assert parse_json('{"a": {"b": {"c": 1}}}', {"max_depth": 2})["error"] == "resource_limit:max_json_depth"
     assert parse_json('{"a": 1, "b": 2}', {"max_fields": 1})["error"] == "resource_limit:max_json_fields"
     assert parse_json("{}", {"max_depth": 0})["error"] == "invalid_json_resource_limits"
     assert parse_json("{}", {"other": 1})["error"].startswith("unsupported_params")
+
+
+def test_json_rejects_dollar_keys_in_both_paths():
+    # $-ключи столкнулись бы со служебными $input/$body/$remainder/$span
+    assert parse_json('{"$body": 1}', {})["error"] == "reserved_field_collision"
+    assert probe_json('{"$body": 1}')["error"] == "reserved_field_collision"
 
 
 def test_json_resource_error_is_pure():

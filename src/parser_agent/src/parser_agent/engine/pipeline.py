@@ -260,13 +260,11 @@ def parse_csv(raw: str, params: dict[str, Any]) -> dict:
     if "field_names" in params and len(row) != len(params["field_names"]):
         return failure(raw, f"field_names_mismatch:expected={len(params['field_names'])}:actual={len(row)}")
     fields = {}
-    labeled = 0
     for index, cell in enumerate(row, 1):
         key = positional_key(params, index)
         value = cell
         if label_separator and label_separator in cell:
             key, value = cell.split(label_separator, 1)
-            labeled += 1
         elif label_separator and not allow_positionals:
             return failure(raw, f"missing_csv_label:column={index}:value={cell!r}")
         key = key.strip() if strip_keys else key
@@ -278,13 +276,7 @@ def parse_csv(raw: str, params: dict[str, Any]) -> dict:
         duplicate_error = assign_field(fields, key, value, duplicate_policy)
         if duplicate_error:
             return failure(raw, duplicate_error)
-    return {
-        "ok": True,
-        "fields": fields,
-        "residual": "",
-        "error": None,
-        "evidence": {"columns": len(row), "labeled_fields": labeled, "positional_fields": len(row) - labeled},
-    }
+    return {"ok": True, "fields": fields, "residual": "", "error": None}
 
 
 def parse_kv(raw: str, params: dict[str, Any]) -> dict:
@@ -314,14 +306,12 @@ def parse_kv(raw: str, params: dict[str, Any]) -> dict:
     if "expected_pairs" in params and len(row) != params["expected_pairs"]:
         return failure(raw, f"unexpected_pairs:expected={params['expected_pairs']}:actual={len(row)}")
     fields = {}
-    positional = 0
     for index, cell in enumerate(row, 1):
         if key_value_separator not in cell:
             if not allow_positionals:
                 return failure(raw, f"missing_kv_separator:column={index}:value={cell!r}")
             key = positional_key(params, index)
             value = cell
-            positional += 1
         else:
             key, value = cell.split(key_value_separator, 1)
         key = key.strip() if strip_keys else key
@@ -333,13 +323,7 @@ def parse_kv(raw: str, params: dict[str, Any]) -> dict:
         duplicate_error = assign_field(fields, key, value, duplicate_policy)
         if duplicate_error:
             return failure(raw, duplicate_error)
-    return {
-        "ok": True,
-        "fields": fields,
-        "residual": "",
-        "error": None,
-        "evidence": {"pairs": len(row), "positional_fields": positional},
-    }
+    return {"ok": True, "fields": fields, "residual": "", "error": None}
 
 
 def json_resource_error(value: Any, max_depth: int = 64, max_fields: int = 10000) -> str | None:
@@ -379,7 +363,10 @@ def parse_json(raw: str, params: dict[str, Any]) -> dict:
     resource_error = json_resource_error(value, max_depth, max_fields)
     if resource_error:
         return failure(raw, resource_error)
-    return {"ok": True, "fields": value, "residual": "", "error": None, "evidence": {"fields": len(value)}}
+    if any(key.startswith("$") for key in value):
+        # $-ключи столкнулись бы со служебными $input/$body/$remainder/$span
+        return failure(raw, "reserved_field_collision")
+    return {"ok": True, "fields": value, "residual": "", "error": None}
 
 
 def try_parse(codec: str, raw: str, params: dict[str, Any] | None = None) -> dict:

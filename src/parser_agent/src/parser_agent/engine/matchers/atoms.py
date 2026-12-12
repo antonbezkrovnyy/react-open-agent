@@ -3,13 +3,11 @@ from functools import lru_cache
 import regex
 
 
-BUILTIN_PATTERNS = {}
 PATTERN_REFERENCE = regex.compile(r"%\{([A-Za-z0-9_]+)(?::([A-Za-z_][A-Za-z0-9_]*))?\}")
 
 
 def compile_pattern(pattern: str, patterns: dict[str, str]) -> regex.Pattern:
-    definitions = {**BUILTIN_PATTERNS, **patterns}
-    return _compile_pattern_cached(pattern, tuple(sorted(definitions.items())))
+    return _compile_pattern_cached(pattern, tuple(sorted(patterns.items())))
 
 
 @lru_cache(maxsize=4096)
@@ -23,9 +21,7 @@ def _compile_pattern_cached(pattern: str, definition_items: tuple[tuple[str, str
             nonlocal changed
             name, capture = match.groups()
             if name not in definitions:
-                raise ValueError(
-                    f"unknown_pattern:{name}; добавьте его в patterns или используйте встроенное имя"
-                )
+                raise ValueError(f"unknown_pattern:{name}")
             changed = True
             body = definitions[name]
             if body.startswith("^"):
@@ -67,44 +63,9 @@ def run_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
 
 
 def execute_pattern(pattern: str, input_value: str, patterns: dict[str, str]) -> dict:
-    if pattern in BUILTIN_PATTERNS or pattern in patterns:
+    if pattern in patterns:
         pattern = f"%{{{pattern}}}"
     return run_pattern(pattern, input_value, patterns)
-
-
-def diagnose_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
-    try:
-        compiled = compile_pattern(pattern, patterns)
-        match = compiled.match(value, partial=True, timeout=1)
-    except Exception as error:
-        return {
-            "ok": False,
-            "captures": {},
-            "matched": "",
-            "residual": value,
-            "partial": False,
-            "span": None,
-            "error": str(error),
-        }
-    if not match:
-        return {
-            "ok": False,
-            "captures": {},
-            "matched": "",
-            "residual": value,
-            "partial": False,
-            "span": None,
-            "error": "no_match",
-        }
-    return {
-        "ok": True,
-        "captures": {key: item for key, item in match.groupdict().items() if item is not None},
-        "matched": match.group(0),
-        "residual": value[match.end():],
-        "partial": match.partial,
-        "span": [match.start(), match.end()],
-        "error": None,
-    }
 
 
 def probe_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
@@ -126,7 +87,7 @@ def probe_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
 
 
 def search_pattern(pattern: str, value: str, patterns: dict[str, str], timeout_seconds: float = 1.0) -> dict:
-    if pattern in BUILTIN_PATTERNS or pattern in patterns:
+    if pattern in patterns:
         pattern = f"%{{{pattern}}}"
     try:
         compiled = compile_pattern(pattern, patterns)

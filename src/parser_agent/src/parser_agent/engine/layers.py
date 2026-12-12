@@ -1,8 +1,5 @@
-from parser_agent.domain.models import Layer, ParserDefinition, SourceRef
+from parser_agent.domain.models import Layer, SourceRef
 
-
-def layers_for_parser(parser: ParserDefinition) -> list[Layer]:
-    return list(parser.layers)
 
 def ordered_layers(layers: list[Layer]) -> list[Layer]:
     pending = list(layers)

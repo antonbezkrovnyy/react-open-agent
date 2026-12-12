@@ -6,9 +6,8 @@ RAW-строка». У движка нет I/O: ни базы, ни LLM, ни с
 вызовов и процессные кэши; одни и те же аргументы на том же снапшоте дают один
 и тот же ответ. Из пакетов проекта ему разрешены только `domain` и `config` —
 сторожит import-linter («Engine does not depend on outer layers»).
-Описание каждой функции — в коде; здесь — суть слоя; правила правки —
-корневой `AGENTS.md` пакета (`src/parser_agent/AGENTS.md`), для домена —
-`domain/AGENTS.md`.
+Описание каждой функции — в коде; здесь — суть слоя; как менять — в
+`AGENTS.md` рядом (общие правила пакета — корневой `AGENTS.md`).
 
 ## Зона ответственности
 
@@ -106,8 +105,10 @@ recoverable-подсказка). Хвост probe-слоя обязан съес
   закрытым набором ошибок), CSV/KV (closed set параметров на кодек:
   `delimiter`, `duplicate_policy`, positionals…; молчаливый дефолт вместо
   опечатки в имени параметра — ошибка `unsupported_params`), JSON (root обязан
-  быть объектом; `probe_json` дополнительно отбраковывает `$`-ключи, чтобы не
-  сталкиваться со служебными `$body`/`$remainder`).
+  быть объектом; обе дорожки — `parse_json` и `probe_json` — отбраковывают
+   `$`-ключи, иначе они молча
+  топят служебные `$body`/`$remainder`); результат кодека несёт только
+   `fields` — «статистика разбора» не контракт).
 
 ## Бюджеты: движку нельзя зависнуть
 
@@ -176,6 +177,7 @@ captures и residual всех evidence-строк «до» и «после» с�
 
 Пути — от `src/parser_agent`: `tests/test_layers.py`, `test_probe_layers.py`,
 `test_tree_matcher.py` (DSL и Executor), `test_pipeline_codecs.py` (кодеки),
-`test_dispatch_cache.py`, `test_error_codes.py` (каталог кодов),
+`test_dispatch_cache.py`, `test_security_limits.py` (бюджет raw, лимиты JSON),
+`test_error_codes.py` (каталог кодов),
 `test_release.py` (full-cisco replay), characterization `runtime.json`/
 `tools.json` (запечатлённое поведение, включая тики и trace).

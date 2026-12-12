@@ -195,16 +195,20 @@ class Executor:
                 self.tick()
             return ends
         ends = []
+        scan_failed = False
         for end in range(offset + 1, len(self.input) + 1):
             self.tick()
             try:
                 matched = compiled.fullmatch(self.input[offset:end], timeout=1)
             except Exception:
                 matched = None
+                scan_failed = True
             if matched:
                 ends.append(end)
         ends = tuple(ends)
-        if len(self.input) <= _ENDS_MAX_SOURCE:
+        # в кэш — только детерминированный скан: сбой regex (таймаут) на срезе
+        # сделал бы записью артефакт, а не функцию от ключа
+        if not scan_failed and len(self.input) <= _ENDS_MAX_SOURCE:
             with _ENDS_LOCK:
                 _ENDS_CACHE[key] = ends
                 _ENDS_CACHE.move_to_end(key)
