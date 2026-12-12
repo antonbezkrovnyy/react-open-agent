@@ -2,15 +2,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import engine as engine
-from .models import MetadataRecord
-from .models import ResearchRecord as ResearchRecord
+from .models import MetadataRecord, ResearchRecord
 from .models import SemanticEmbeddingRecord as SemanticEmbeddingRecord
 
 
 __all__ = [
     "Session",
     "engine",
-    "ResearchRecord",
     "SemanticEmbeddingRecord",
     "research_records",
     "find_embedding",

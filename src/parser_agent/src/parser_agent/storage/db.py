@@ -74,10 +74,6 @@ def engine() -> Engine:
     return default_session_factory().engine
 
 
-def ensure_schema() -> None:
-    default_session_factory().ensure_schema()
-
-
 @contextmanager
 def session_scope() -> Iterator[Session]:
     with default_session_factory().session_scope() as session:
@@ -86,7 +82,3 @@ def session_scope() -> Iterator[Session]:
 
 def utc_datetime() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def utcnow() -> str:
-    return utc_datetime().isoformat()

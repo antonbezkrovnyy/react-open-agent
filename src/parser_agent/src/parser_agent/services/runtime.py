@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from parser_agent.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
@@ -169,7 +169,7 @@ def research_count() -> int:
 
 def semantic_count() -> int:
     with Session(engine()) as session:
-        return len(session.scalars(select(SemanticEmbeddingRecord)).all())
+        return session.scalar(select(func.count()).select_from(SemanticEmbeddingRecord))
 
 
 def run_dream(request=None, raws: list[str] | None = None) -> dict:

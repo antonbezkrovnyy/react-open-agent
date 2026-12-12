@@ -11,11 +11,11 @@ from .releases import find_by_content_hash
 
 def save_draft(session: Session, snapshot: RegistrySnapshot, base_release: int | None = None) -> dict:
     if snapshot.version != 0:
-        raise ValueError("draft version must be zero")
+        raise ValueError("draft_version_must_be_zero")
     if base_release is None:
         metadata = session.get(MetadataRecord, "active_release")
         if metadata is None:
-            raise RuntimeError("active_release metadata is missing")
+            raise RuntimeError("active_release_metadata_missing")
         base_release = int(metadata.value)
     identifier = canonical_hash({
         "base_release": base_release,

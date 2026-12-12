@@ -61,7 +61,7 @@ def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: Semant
         if draft is None:
             return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
         if metadata is None:
-            raise RuntimeError("active_release metadata is missing")
+            raise RuntimeError("active_release_metadata_missing")
         current_version = int(metadata.value)
         if draft.base_release != current_version:
             report = {

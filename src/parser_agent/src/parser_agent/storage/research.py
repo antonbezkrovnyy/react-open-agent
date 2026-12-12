@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from parser_agent.domain.models import ParserResponse, ResearchReport
@@ -49,4 +49,4 @@ def update_localization(session: Session, research_id: int, response_ru: dict, r
 
 
 def research_count(session: Session) -> int:
-    return len(session.scalars(select(ResearchRecord)).all())
+    return session.scalar(select(func.count()).select_from(ResearchRecord))

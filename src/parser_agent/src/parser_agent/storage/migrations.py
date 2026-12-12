@@ -15,7 +15,5 @@ def migrate(target: Engine, revision: str = "head") -> None:
         config.attributes["connection"] = connection
         if revision == "head":
             command.upgrade(config, revision)
-        elif revision == "base":
-            command.downgrade(config, revision)
         else:
             command.downgrade(config, revision)

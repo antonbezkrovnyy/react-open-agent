@@ -1,7 +1,6 @@
 from parser_agent.domain.models import ParserResponse
 from parser_agent.engine import dispatch, execute_parser
-from parser_agent.storage import feedback as feedback_repository, releases
-from parser_agent.storage.db import session_scope
+from parser_agent.services import runtime
 
 
 def problem(error: str, message: str, recovery: str, details: dict | None = None) -> dict:
@@ -27,8 +26,7 @@ def check_response(response: ParserResponse, raw: str) -> dict | None:
             "Добавь research_report без executable parser JSON и повтори проверку.",
         )
     if response.decision == "unknown":
-        with session_scope() as session:
-            open_feedback = feedback_repository.list_feedback(session, "open")
+        open_feedback = runtime.list_feedback("open")
         if any(item["blocking"] and raw in item["evidence"] for item in open_feedback):
             return None
         return problem(
@@ -36,8 +34,7 @@ def check_response(response: ParserResponse, raw: str) -> dict | None:
             "Unknown требует open blocking Feedback с этой RAW и причиной.",
             "Вызови feedback(action=report, blocking=true, evidence=[RAW]).",
         )
-    with session_scope() as session:
-        snapshot = releases.load_active(session)
+    snapshot = runtime.load_active()
     parser = next((item for item in snapshot.parsers if item.parser_id == response.parser_id), None)
     if parser is None:
         return problem(
