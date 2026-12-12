@@ -2,7 +2,7 @@ from langchain_core.messages import AIMessage
 
 from normalization_agent import agent as normalization_agent
 from normalization_agent.domain.models.response import NormalizationResponse
-from normalization_agent.workbench import normalization_work
+from normalization_agent.services.workbench import normalization_work
 from tests.test_normalization import RAW, runtime_snapshot
 
 

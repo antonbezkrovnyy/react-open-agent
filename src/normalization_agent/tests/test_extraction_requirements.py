@@ -270,7 +270,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
     from normalization_agent import agent as normalization_agent
     from langchain_core.messages import AIMessage
     from normalization_agent.domain.models.registry import NormalizationSnapshot
-    from normalization_agent.workbench import normalization_work
+    from normalization_agent.services.workbench import normalization_work
 
     base, implemented = parser_snapshots()
     captured = {}

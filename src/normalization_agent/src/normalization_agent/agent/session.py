@@ -13,7 +13,7 @@ from normalization_agent.domain.models.registry import (
     ValueSet,
 )
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
-from normalization_agent.workbench import build_normalization_snapshot, preview, save_work, validate_work
+from normalization_agent.services.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 
@@ -362,6 +362,6 @@ class NormalizationSession:
             return {"ok": False, "error": "explicit_confirmation_required"}
         if draft_id not in self.saved_drafts:
             return {"ok": False, "error": "draft_not_created_by_this_normalization_session"}
-        from normalization_agent.workbench import publish_work
+        from normalization_agent.services.workbench import publish_work
         self.publish_result = publish_work(self.parser_snapshot, draft_id)
         return self.publish_result

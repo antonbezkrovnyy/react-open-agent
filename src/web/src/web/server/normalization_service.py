@@ -123,7 +123,7 @@ class NormalizationRegistryService:
         }
 
     def parser_detail(self, parser_id: str) -> dict:
-        from normalization_agent.workbench import inspect_parser, normalization_work
+        from normalization_agent.services.workbench import inspect_parser, normalization_work
         return {
             **inspect_parser(self.parser_snapshot, self.snapshot, parser_id),
             "normalization_release": self.snapshot.version,
@@ -131,7 +131,7 @@ class NormalizationRegistryService:
         }
 
     def preview(self, definitions: dict, raw: str, parser_id: str, context: dict) -> dict:
-        from normalization_agent.workbench import preview
+        from normalization_agent.services.workbench import preview
         return preview(self.parser_snapshot, self.snapshot, definitions, parser_id, raw, context)
 
     def suggest(self, message: str, raw: str, parser_id: str, work: dict, context: dict) -> dict:
@@ -150,7 +150,7 @@ class NormalizationRegistryService:
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
 
     def fields(self, query: str = "", mode: str = "hybrid") -> dict:
-        from normalization_agent.workbench import field_usage, search_fields
+        from normalization_agent.services.workbench import field_usage, search_fields
         if query.strip():
             return search_fields(self.snapshot, query, mode)
         usage = field_usage(self.snapshot)
@@ -161,11 +161,11 @@ class NormalizationRegistryService:
         return {"mode": "list", "provider_mode": "lexical", "total": len(items), "items": items}
 
     def components(self, query: str = "", mode: str = "hybrid") -> dict:
-        from normalization_agent.workbench import search_components
+        from normalization_agent.services.workbench import search_components
         return search_components(self.snapshot, query, mode)
 
     def save(self, work: dict) -> dict:
-        from normalization_agent.workbench import save_work
+        from normalization_agent.services.workbench import save_work
         return save_work(self.parser_snapshot, self.snapshot, work)
 
     def drafts(self) -> dict:
@@ -189,7 +189,7 @@ class NormalizationRegistryService:
         return get_draft(draft_id)
 
     def diff(self, draft_id: str) -> dict:
-        from normalization_agent.workbench import diff_snapshots
+        from normalization_agent.services.workbench import diff_snapshots
         draft = self.draft(draft_id)
         if draft is None:
             return {"ok": False, "error": "normalization_draft_not_found", "draft_id": draft_id}
@@ -213,7 +213,7 @@ class NormalizationRegistryService:
         }
 
     def publish(self, draft_id: str) -> dict:
-        from normalization_agent.workbench import publish_work
+        from normalization_agent.services.workbench import publish_work
         result = publish_work(self.parser_snapshot, draft_id)
         if result.get("ok"):
             self.refresh()
@@ -248,7 +248,7 @@ class NormalizationRegistryService:
             return {"ok": False, "error": "candidate_has_no_parser_scope", "text": "Сначала выберите parser в Normalization workspace; без scoped parser агент не вызывается."}
         parser_id = parser_ids[0]
         parser = next(item for item in self.parser_snapshot.parsers if item.parser_id == parser_id)
-        from normalization_agent.workbench import normalization_work
+        from normalization_agent.services.workbench import normalization_work
         message = (
             "Обработай кандидата Normalizer Dream. Проверяй только Normalization Registry; parser не редактируй. "
             "Дай диагноз, минимальное изменение, риски и проверку через preview/Evidence. Не сохраняй и не публикуй. "
@@ -374,7 +374,7 @@ class NormalizationRegistryService:
 
     def release_diff(self, version: int) -> dict:
         from normalization_agent.domain.models.registry import NormalizationSnapshot
-        from normalization_agent.workbench import diff_snapshots
+        from normalization_agent.services.workbench import diff_snapshots
         snapshot = load_release(version)
         if snapshot is None:
             return {"ok": False, "error": "normalization_release_not_found", "version": version}

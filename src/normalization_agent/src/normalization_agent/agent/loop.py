@@ -13,7 +13,7 @@ from normalization_agent.agent.validation import completion_recovery, final_cont
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.agent.text import text_content
-from normalization_agent.workbench import preview
+from normalization_agent.services.workbench import preview
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 from parser_agent.domain import RegistrySnapshot
 

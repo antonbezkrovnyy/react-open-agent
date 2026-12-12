@@ -11,7 +11,7 @@ from normalization_agent.storage.models import NormalizationDraftRecord, Normali
 from normalization_agent.storage.feedback import list_feedback, report_feedback, resolve_feedback
 from normalization_agent.engine.normalize import expand_profile_rules, normalize as normalize_record
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from normalization_agent.workbench import normalization_work, publish_work, save_work
+from normalization_agent.services.workbench import normalization_work, publish_work, save_work
 from parser_agent.domain import RegistrySnapshot
 
 

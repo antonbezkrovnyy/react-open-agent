@@ -51,7 +51,7 @@ def run_normalization_batch(
     save_draft: bool = False,
     limit: int | None = None,
 ) -> dict:
-    from normalization_agent.workbench import build_normalization_snapshot, normalization_work, save_work
+    from normalization_agent.services.workbench import build_normalization_snapshot, normalization_work, save_work
 
     queue = normalization_queue(parser_snapshot, normalization_snapshot, family)
     if limit is not None:

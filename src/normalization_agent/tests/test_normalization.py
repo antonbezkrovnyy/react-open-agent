@@ -732,7 +732,7 @@ def test_normalization_profile_requires_current_parser_schema_hash():
 
 def test_field_registry_semantic_search_is_local_without_embeddings(monkeypatch, postgres_registry):
     from parser_agent.services import semantic as registry_semantic
-    from normalization_agent.workbench import search_fields
+    from normalization_agent.services.workbench import search_fields
 
     monkeypatch.setattr(registry_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
     parser_snapshot, normalization_snapshot = runtime_snapshot()
