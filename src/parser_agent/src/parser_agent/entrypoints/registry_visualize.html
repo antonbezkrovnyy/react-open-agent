@@ -38,7 +38,7 @@ function brick(name){
  const kind=literals[name]?"Literal":atoms[name]?"Atom":"Composite";
  const pattern=item.pattern??item.values.join(" | ");
  const children=Object.keys(item.dependencies||{}).map(child=>`<div class="children">↳ ${esc(child)}${brick(child)}</div>`).join("");
- return `<div class="brick"><h4>${esc(name)} <span class="badge ${kind.toLowerCase()}">${kind}${item.syntax?` · ${esc(item.syntax)}`:""}</span></h4><p class="muted">${esc(item.description)}</p><pre>${esc(pattern)}</pre><details><summary>Positive / negative examples</summary><p><strong>Positive:</strong> ${item.positive_examples.map(esc).join(" · ")}</p><p><strong>Negative:</strong> ${item.negative_examples.map(esc).join(" · ")}</p></details>${children}</div>`;
+ return `<div class="brick"><h4>${esc(name)} <span class="badge ${kind.toLowerCase()}">${kind}</span></h4><p class="muted">${esc(item.description)}</p><pre>${esc(pattern)}</pre><details><summary>Positive / negative examples</summary><p><strong>Positive:</strong> ${item.positive_examples.map(esc).join(" · ")}</p><p><strong>Negative:</strong> ${item.negative_examples.map(esc).join(" · ")}</p></details>${children}</div>`;
 }
 function treeNode(node){
  const label=node.parser_id?`<button class="tree-leaf" data-id="${esc(node.parser_id)}" onclick="showParser(this.dataset.id)">${esc(node.title)}</button>`:`<span class="tree-label">${esc(node.title)}</span>`;

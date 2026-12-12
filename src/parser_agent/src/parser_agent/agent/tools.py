@@ -14,7 +14,7 @@ from parser_agent.engine import (
 )
 from parser_agent.domain.models import Atom, Composite, ParserDefinition
 from parser_agent.domain.models import Literal as LiteralComponent
-from parser_agent.domain.tool_results import ToolResult
+from parser_agent.domain.models.tool_results import ToolResult
 from parser_agent.services.semantic import search as semantic_search
 from parser_agent.services.websearch import searxng_search
 

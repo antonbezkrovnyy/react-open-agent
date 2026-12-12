@@ -1,7 +1,7 @@
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from parser_agent.domain.primitives import canonical_hash
+from parser_agent.domain.models.primitives import canonical_hash
 
 from .db import utc_datetime
 from .models import FeedbackRecord

@@ -1,5 +1,8 @@
 from parser_agent.domain.models import (
     CONFIDENCE,
+    NAME,
+    PARSER_ID,
+    RegistryModel,
     Atom,
     CaptureCondition,
     CodecLayer,
@@ -19,8 +22,8 @@ from parser_agent.domain.models import (
     SourceRef,
     StructureNode,
     Uncertainty,
+    canonical_hash,
 )
-from parser_agent.domain.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
 
 
 __all__ = [

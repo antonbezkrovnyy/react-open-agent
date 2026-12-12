@@ -8,7 +8,7 @@ from openai import OpenAI
 
 from parser_agent.config import Settings
 from parser_agent.domain.models import RegistrySnapshot, SourceRef
-from parser_agent.domain.primitives import canonical_hash
+from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.storage import localization as localization_storage
 from parser_agent.storage import semantic_index as registry_storage
 

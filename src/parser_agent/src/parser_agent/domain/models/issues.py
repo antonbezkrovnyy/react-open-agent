@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Literal, Required, TypedDict
 
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field
 
 from .primitives import RegistryModel
 
@@ -31,22 +31,28 @@ class IssueKind(str, Enum):
 
 
 class Issue(RegistryModel):
+    """Диагностика валидации: тип проблемы + произвольные детали."""
+
     model_config = ConfigDict(extra="allow")
 
-    kind: IssueKind
+    kind: IssueKind = Field(description="Тип проблемы (из IssueKind)")
 
 
 class ValidationScope(RegistryModel):
-    ok: bool
-    checks: list[str]
+    """Область проверки: ok + список проверок."""
+
+    ok: bool = Field(description="Прошли ли проверки в этой области")
+    checks: list[str] = Field(description="Список проверок")
 
 
 class ValidationReport(RegistryModel):
-    ok: bool
-    issues: list[Issue]
-    evidence: int
-    scopes: dict[str, ValidationScope]
-    not_checked: list[str]
+    """Итог проверки парсера."""
+
+    ok: bool = Field(description="Нет ли проблем вообще")
+    issues: list[Issue] = Field(description="Все обнаруженные проблемы")
+    evidence: int = Field(description="Количество evidence-кейсов")
+    scopes: dict[str, ValidationScope] = Field(description="Области проверки (architecture, execution, semantic, documentation)")
+    not_checked: list[str] = Field(description="Что не проверялось")
 
 
 class ExecutionResult(TypedDict):

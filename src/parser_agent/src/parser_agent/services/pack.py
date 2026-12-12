@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import yaml
 
 from parser_agent.domain.models import RegistrySnapshot
-from parser_agent.domain.primitives import canonical_hash
+from parser_agent.domain.models.primitives import canonical_hash
 
 
 PACK_FORMAT = "parser-pack-v1"

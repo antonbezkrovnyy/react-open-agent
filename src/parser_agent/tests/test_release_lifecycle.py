@@ -22,7 +22,6 @@ def release_snapshot():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
-            syntax="regex",
             pattern="%{ACTION:action}",
             description="Captures action value",
             positive_examples=["denied"],
@@ -75,7 +74,6 @@ def test_unreachable_components_block_publication_until_removed(postgres_registr
         negative_examples=["y"],
     )], composites=[Composite(
         name="UNUSED_COMPOSITE",
-        syntax="regex",
         pattern="%{UNUSED_ATOM}",
         description="Unused parent composite",
         positive_examples=["x"],

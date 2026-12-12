@@ -65,7 +65,7 @@ def _compact_pass(snapshot: RegistrySnapshot) -> tuple[RegistrySnapshot, list[di
             elif kind == "atom":
                 signature = (kind, item.pattern)
             else:
-                signature = (kind, item.syntax, _rewrite_pattern(item.pattern, aliases))
+                signature = (kind, _rewrite_pattern(item.pattern, aliases))
             groups[signature].append(item)
 
         compacted_items = []

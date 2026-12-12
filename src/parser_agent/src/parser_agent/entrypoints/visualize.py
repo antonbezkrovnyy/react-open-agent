@@ -301,7 +301,7 @@ def components_svg(data: dict) -> str:
             if kind == "parser":
                 subtitle = f'{item["count"]} строк · {len(item["record_schema"])} fields'
             elif kind == "composite":
-                subtitle = f'{item["syntax"]} · {len(item["dependencies"])} dependencies'
+                subtitle = f'{len(item["dependencies"])} dependencies'
             else:
                 subtitle = item["kind"]
             description = item.get("description", "")

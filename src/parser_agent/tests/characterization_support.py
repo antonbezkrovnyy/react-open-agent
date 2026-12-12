@@ -99,7 +99,6 @@ def characterization_snapshot():
         composites=[
             Composite(
                 name="ACTION_VALUE",
-                syntax="regex",
                 pattern="%{ACTION:action}",
                 description="Captures an action",
                 positive_examples=["denied", "permitted"],
@@ -107,7 +106,6 @@ def characterization_snapshot():
             ),
             Composite(
                 name="FORMAT_VALUE",
-                syntax="regex",
                 pattern="%{FORMAT_TOKEN:format}",
                 description="Captures a format",
                 positive_examples=["text"],

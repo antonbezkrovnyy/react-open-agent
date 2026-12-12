@@ -2,11 +2,10 @@ from collections.abc import Callable
 
 from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE
 
-from parser_agent.domain.issues import ExecutionResult
+from parser_agent.domain.models.issues import ExecutionResult
 from parser_agent.domain.models import Atom, Composite, FieldSpec, Literal, ParserDefinition, RegistrySnapshot
 
 from .execute import execute_parser
-from .matchers.components import component_map
 from .matchers.tree import parse_pattern
 
 
@@ -149,16 +148,9 @@ def _resolve_dependencies(
     return resolved
 
 
-def _check_tree_references(snapshot: RegistrySnapshot) -> None:
-    components = component_map(snapshot)
+def _check_composite_patterns(snapshot: RegistrySnapshot) -> None:
     for composite in snapshot.composites:
-        if composite.syntax != "tree":
-            continue
         parse_pattern(composite.pattern)
-        for match in PATTERN_REFERENCE.finditer(composite.pattern):
-            target = components[match.group(1)]
-            if hasattr(target, "syntax") and target.syntax != "tree":
-                raise ValueError(f"tree_reference_requires_tree_composite:{target.name}")
 
 
 def build_snapshot(
@@ -189,7 +181,7 @@ def build_snapshot(
         composites=sorted(resolved_composites(composite_map, resolved), key=lambda item: item.name),
         parsers=sorted(parser_map.values(), key=lambda item: item.parser_id),
     )
-    _check_tree_references(snapshot)
+    _check_composite_patterns(snapshot)
     if not enrich:
         return snapshot
     return enrich_record_schemas(ensure_near_miss_evidence(snapshot))

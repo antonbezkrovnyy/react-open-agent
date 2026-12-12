@@ -23,16 +23,22 @@
               },
               "codec": null,
               "composite": "ACTION_VALUE",
+              "confidence": "confirmed",
               "error": null,
+              "failed_input": null,
+              "failing_path": [],
               "input": "permitted",
               "kind": "pattern",
               "layer": "action",
               "matched": "permitted",
+              "matched_prefix": "permitted",
               "mode": "fullmatch",
               "ok": true,
+              "remaining_input": "",
               "residual": "",
               "source": "$raw",
-              "stage": 0
+              "stage": 0,
+              "trace": []
             }
           ]
         }
@@ -58,16 +64,22 @@
               },
               "codec": null,
               "composite": "ACTION_VALUE",
+              "confidence": "confirmed",
               "error": null,
+              "failed_input": null,
+              "failing_path": [],
               "input": "permitted",
               "kind": "pattern",
               "layer": "action",
               "matched": "permitted",
+              "matched_prefix": "permitted",
               "mode": "fullmatch",
               "ok": true,
+              "remaining_input": "",
               "residual": "",
               "source": "$raw",
-              "stage": 0
+              "stage": 0,
+              "trace": []
             }
           ]
         }
@@ -145,19 +157,25 @@
           },
           "codec": null,
           "composite": "ACTION_VALUE",
+          "confidence": "confirmed",
           "error": null,
+          "failed_input": null,
+          "failing_path": [],
           "input": "denied",
           "kind": "pattern",
           "layer": "action",
           "matched": "denied",
+          "matched_prefix": "denied",
           "mode": "fullmatch",
           "ok": true,
+          "remaining_input": "",
           "residual": "",
           "source": {
             "layer": "json",
             "path": "/event/payload"
           },
-          "stage": 1
+          "stage": 1,
+          "trace": []
         },
         {
           "captures": {
@@ -165,19 +183,25 @@
           },
           "codec": null,
           "composite": "FORMAT_VALUE",
+          "confidence": "confirmed",
           "error": null,
+          "failed_input": null,
+          "failing_path": [],
           "input": "text",
           "kind": "pattern",
           "layer": "format",
           "matched": "text",
+          "matched_prefix": "text",
           "mode": "fullmatch",
           "ok": true,
+          "remaining_input": "",
           "residual": "",
           "source": {
             "layer": "json",
             "path": "/meta/format"
           },
-          "stage": 2
+          "stage": 2,
+          "trace": []
         }
       ]
     },
@@ -238,7 +262,7 @@
           "ACTION": "cfa58c0714f8d7ab056aa1df76c5df73297eaaf7a2c39bf3d4b4bc7140501938"
         },
         "description": "Captures an action",
-        "id": "340d6960127a5d2855788951231f5ad8e2b7e3b534846e04683f8e11415ff7e3",
+        "id": "cfadaf8065b3baadbe2030bd539325a6abe0a32d36dcc5d5eb4310f713ee2f63",
         "name": "ACTION_VALUE",
         "negative_examples": [
           "allow"
@@ -247,15 +271,14 @@
         "positive_examples": [
           "denied",
           "permitted"
-        ],
-        "syntax": "regex"
+        ]
       },
       {
         "dependencies": {
           "FORMAT_TOKEN": "e743bd3f53df0cee75c1416fbd71e3519e856784ca11e6389d84a7a2c3024bf8"
         },
         "description": "Captures a format",
-        "id": "6496c05faac544ba1afca690cb63aea12692e4b869c6d1e48e502e0f7147c186",
+        "id": "7c9d43b47dd915ce60eec4da6326e1d249172a9b0e15efae2d695bf108bea932",
         "name": "FORMAT_VALUE",
         "negative_examples": [
           "123"
@@ -263,8 +286,7 @@
         "pattern": "%{FORMAT_TOKEN:format}",
         "positive_examples": [
           "text"
-        ],
-        "syntax": "regex"
+        ]
       }
     ],
     "family_descriptions": {
@@ -601,19 +623,25 @@
         },
         "codec": null,
         "composite": "ACTION_VALUE",
+        "confidence": "confirmed",
         "error": null,
+        "failed_input": null,
+        "failing_path": [],
         "input": "denied",
         "kind": "pattern",
         "layer": "action",
         "matched": "denied",
+        "matched_prefix": "denied",
         "mode": "fullmatch",
         "ok": true,
+        "remaining_input": "",
         "residual": "",
         "source": {
           "layer": "json",
           "path": "/event/payload"
         },
-        "stage": 1
+        "stage": 1,
+        "trace": []
       },
       {
         "captures": {
@@ -621,19 +649,25 @@
         },
         "codec": null,
         "composite": "FORMAT_VALUE",
+        "confidence": "confirmed",
         "error": null,
+        "failed_input": null,
+        "failing_path": [],
         "input": "text",
         "kind": "pattern",
         "layer": "format",
         "matched": "text",
+        "matched_prefix": "text",
         "mode": "fullmatch",
         "ok": true,
+        "remaining_input": "",
         "residual": "",
         "source": {
           "layer": "json",
           "path": "/meta/format"
         },
-        "stage": 2
+        "stage": 2,
+        "trace": []
       }
     ]
   },

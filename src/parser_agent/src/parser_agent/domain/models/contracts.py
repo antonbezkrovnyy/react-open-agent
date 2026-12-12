@@ -2,26 +2,30 @@ from typing import Literal
 
 from pydantic import Field
 
-from parser_agent.domain.models import ParserDefinition
-from parser_agent.domain.primitives import RegistryModel, canonical_hash
+from .registry import ParserDefinition
+from .primitives import RegistryModel, canonical_hash
 
 
 class ParserOutputField(RegistryModel):
-    name: str
-    type: str
-    required: bool
-    nullable: bool
-    coverage: float = Field(ge=0, le=1)
+    """Поле контракта выхода парсера."""
+
+    name: str = Field(description="Имя поля")
+    type: str = Field(description="Тип поля")
+    required: bool = Field(description="Обязательность")
+    nullable: bool = Field(description="Может быть null")
+    coverage: float = Field(ge=0, le=1, description="Доля evidence-кейсов, покрывших поле")
 
 
 class ParserOutputContract(RegistryModel):
-    parser_id: str
-    family: str
-    parser_release: int = Field(ge=0)
-    schema_version: str
-    outcomes: list[Literal["parsed", "rejected"]] = ["parsed", "rejected"]
-    evidence: int = Field(ge=0)
-    fields: list[ParserOutputField]
+    """Производный контракт: что парсер реально выдаёт (считается по ParserDefinition)."""
+
+    parser_id: str = Field(description="Парсер")
+    family: str = Field(description="Семья")
+    parser_release: int = Field(ge=0, description="Номер релиза")
+    schema_version: str = Field(description="Хэш схемы (от полей парсера)")
+    outcomes: list[Literal["parsed", "rejected"]] = Field(description="Возможные исходы")
+    evidence: int = Field(ge=0, description="Количество evidence-кейсов")
+    fields: list[ParserOutputField] = Field(description="Поля контракта")
 
 
 def parser_output_contract(parser: ParserDefinition, parser_release: int) -> ParserOutputContract:

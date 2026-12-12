@@ -1,10 +1,8 @@
 import json
 import time
 
-from parser_agent.engine.matchers.atoms import search_pattern
-
 from parser_agent.domain.models import RegistrySnapshot
-from parser_agent.engine import definitions, dispatch
+from parser_agent.engine import dispatch, execute_component
 from parser_agent.services.semantic import lexical_score, search as semantic_search, search_many as semantic_search_many
 
 from .workbench_components import component_items, component_usage
@@ -75,19 +73,20 @@ def probe_components(snapshot: RegistrySnapshot, raw: str, limit: int = 30, dead
         remaining = deadline_seconds - (time.monotonic() - started)
         if remaining <= 0:
             break
-        result = search_pattern(component.name, raw, definitions(snapshot), min(0.3, remaining))
+        result = execute_component(
+            snapshot, component.name, raw, mode="search", deadline_seconds=min(0.3, remaining),
+        )
         if result.get("ok"):
             matches.append({
                 "name": component.name,
                 "kind": "composite",
                 "description": component.description,
-                "syntax": component.syntax,
                 "matched": result["matched"],
                 "span": result["span"],
                 "captures": result["captures"],
                 "alternatives": result.get("alternatives", 1),
             })
-        elif result.get("error") not in {"no_match", "composite_mismatch"}:
+        elif result.get("error") not in {"no_match", "composite_mismatch", "ambiguous_probe"}:
             errors.append({"name": component.name, "error": result.get("error")})
     useful = [item for item in matches if not any(
         other is not item

@@ -1,7 +1,7 @@
 from typing import cast
 
 from parser_agent.config import Settings
-from parser_agent.domain.issues import ExecutionResult
+from parser_agent.domain.models.issues import ExecutionResult
 from parser_agent.domain.models import ParserDefinition, RegistrySnapshot, SourceRef
 
 from .fields import conditions_match, field_type_error, missing_capture

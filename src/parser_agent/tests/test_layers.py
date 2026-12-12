@@ -60,7 +60,6 @@ def dag_snapshot(layers=None):
         composites=[
             Composite(
                 name="ACTION_VALUE",
-                syntax="regex",
                 pattern="%{ACTION:action}",
                 description="Captures action value",
                 positive_examples=["denied"],
@@ -68,7 +67,6 @@ def dag_snapshot(layers=None):
             ),
             Composite(
                 name="FORMAT_VALUE",
-                syntax="regex",
                 pattern="%{TEXT:format}",
                 description="Captures format value",
                 positive_examples=["text"],
@@ -153,7 +151,6 @@ def test_array_source_path_executes():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
-            syntax="regex",
             pattern="%{ACTION:action}",
             description="Captures action",
             positive_examples=["denied"],

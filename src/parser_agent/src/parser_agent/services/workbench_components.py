@@ -40,7 +40,6 @@ def component_items(snapshot: RegistrySnapshot, name: str, kind: str) -> dict | 
         "name": item.name,
         "kind": kind,
         "description": item.description,
-        "syntax": getattr(item, "syntax", None),
         "pattern": getattr(item, "pattern", None),
         "values": getattr(item, "values", None),
         "dependencies": getattr(item, "dependencies", {}),

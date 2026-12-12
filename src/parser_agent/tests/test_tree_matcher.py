@@ -30,7 +30,6 @@ def tree_snapshot():
         )],
         composites=[Composite(
             name="ACTION_ENTRY",
-            syntax="tree",
             pattern="%{ACTION:action}(?:%{SPACE}%{COUNT:count})?",
             description="Action with optional numeric count",
             positive_examples=["denied", "denied 12"],
@@ -56,7 +55,6 @@ def test_tree_sequence_optional_and_nested_references():
             *snapshot.composites,
             Composite(
                 name="ACTION_ONLY",
-                syntax="tree",
                 pattern="%{ACTION:action}",
                 description="Nested action reference",
                 positive_examples=["denied"],
@@ -64,7 +62,6 @@ def test_tree_sequence_optional_and_nested_references():
             ),
             Composite(
                 name="NESTED_ENTRY",
-                syntax="tree",
                 pattern="%{ACTION_ONLY}%{SPACE}%{COUNT:count}",
                 description="Nested action and count",
                 positive_examples=["denied 12"],
@@ -119,7 +116,6 @@ def test_tree_rejects_ambiguous_parse():
         composites=[
             Composite(
                 name="LEFT",
-                syntax="tree",
                 pattern="%{ACTION:action}",
                 description="Left branch",
                 positive_examples=["denied"],
@@ -127,7 +123,6 @@ def test_tree_rejects_ambiguous_parse():
             ),
             Composite(
                 name="RIGHT",
-                syntax="tree",
                 pattern="%{ACTION:action}",
                 description="Right branch",
                 positive_examples=["denied"],
@@ -135,7 +130,6 @@ def test_tree_rejects_ambiguous_parse():
             ),
             Composite(
                 name="AMBIGUOUS",
-                syntax="tree",
                 pattern="(?:%{LEFT}|%{RIGHT})",
                 description="Overlapping alternatives",
                 positive_examples=["denied"],
@@ -166,7 +160,6 @@ def test_tree_bounded_repetition_and_empty_match_rejection():
         composites=[
             Composite(
                 name="DIGITS",
-                syntax="tree",
                 pattern="%{DIGIT}{2,3}",
                 description="Two or three digits",
                 positive_examples=["12", "123"],
@@ -174,7 +167,6 @@ def test_tree_bounded_repetition_and_empty_match_rejection():
             ),
             Composite(
                 name="MAYBE_SPACE",
-                syntax="tree",
                 pattern="%{SPACE}?",
                 description="Optional space",
                 positive_examples=[" "],
@@ -201,35 +193,13 @@ def test_tree_rejects_raw_fragments_and_legacy_references():
             literals=[literal],
             composites=[Composite(
                 name="INVALID",
-                syntax="tree",
                 pattern="%{ACTION} denied",
                 description="Invalid raw fragment",
                 positive_examples=["denied"],
                 negative_examples=["allow"],
             )],
         )
-    with pytest.raises(ValueError, match="tree_reference_requires_tree_composite"):
-        build_snapshot(
-            literals=[literal],
-            composites=[
-                Composite(
-                    name="LEGACY",
-                    syntax="regex",
-                    pattern="%{ACTION}",
-                    description="Legacy reference",
-                    positive_examples=["denied"],
-                    negative_examples=["allow"],
-                ),
-                Composite(
-                    name="TREE",
-                    syntax="tree",
-                    pattern="%{LEGACY}",
-                    description="Invalid legacy reference from tree",
-                    positive_examples=["denied"],
-                    negative_examples=["allow"],
-                ),
-            ],
-        )
+
 
 
 def test_tree_parser_passes_validation_and_postgres_publication(postgres_registry):
@@ -273,7 +243,6 @@ def test_tree_capture_collision_and_resource_limit():
         composites=[
             Composite(
                 name="ACTION_ONLY",
-                syntax="tree",
                 pattern="%{ACTION:action}",
                 description="Action reference",
                 positive_examples=["denied"],
@@ -281,7 +250,6 @@ def test_tree_capture_collision_and_resource_limit():
             ),
             Composite(
                 name="TWO_ACTIONS",
-                syntax="tree",
                 pattern="%{ACTION_ONLY}%{SPACE}%{ACTION_ONLY}",
                 description="Two actions with the same capture name",
                 positive_examples=["denied denied"],

@@ -62,7 +62,7 @@ def test_strict_pri_boundaries():
 def test_catch_all_is_rejected_even_when_execution_matches():
     raw_text = Atom(name="RAW_TEXT", pattern=".+", positive_examples=["abc"], negative_examples=[""])
     composite = Composite(
-        name="RAW_MESSAGE", syntax="regex", pattern="%{RAW_TEXT:message}",
+        name="RAW_MESSAGE", pattern="%{RAW_TEXT:message}",
         positive_examples=["abc"], negative_examples=[""],
     )
     parser = ParserDefinition(
@@ -82,12 +82,13 @@ def test_catch_all_is_rejected_even_when_execution_matches():
 
 def test_capture_collision_stops_execution():
     text = Atom(name="TEXT", pattern="[A-Za-z]+", positive_examples=["alpha"], negative_examples=["123"])
+    one = Literal(name="ONE", values=["one"], negative_examples=["two"], description="Static marker")
     first = Composite(
-        name="FIRST", syntax="regex", pattern="(?P<value>one)%{TEXT:body}",
+        name="FIRST", pattern="%{ONE:value}%{TEXT:body}",
         positive_examples=["onealpha"], negative_examples=["twoalpha"],
     )
     second = Composite(
-        name="SECOND", syntax="regex", pattern="%{TEXT:value}",
+        name="SECOND", pattern="%{TEXT:value}",
         positive_examples=["alpha"], negative_examples=["one"],
     )
     parser = ParserDefinition(
@@ -101,7 +102,7 @@ def test_capture_collision_stops_execution():
         evidence=[{"raw": "onealpha", "expected": {}}],
         negative_evidence=["twoalpha"],
     )
-    snapshot = build_snapshot(atoms=[text], composites=[first, second], parsers=[parser])
+    snapshot = build_snapshot(literals=[one], atoms=[text], composites=[first, second], parsers=[parser])
     result = execute_parser(snapshot, parser, "onealpha")
     assert result["ok"] is False
     assert result["error"].startswith("capture_collision:value")
@@ -204,7 +205,6 @@ def timestamp_snapshot():
         composites=[
             Composite(
                 name="BSD_DATETIME",
-                syntax="tree",
                 pattern="%{MONTH}%{SPACE}%{DAY}%{SPACE}%{YEAR}%{SPACE}%{TIME}",
                 description="BSD datetime components",
                 positive_examples=["Feb 12 2023 13:00:30"],
@@ -212,7 +212,6 @@ def timestamp_snapshot():
             ),
             Composite(
                 name="TIMESTAMP_ROOT",
-                syntax="tree",
                 pattern="%{BSD_DATETIME:timestamp}",
                 description="Timestamp capture",
                 positive_examples=["Feb 12 2023 13:00:30"],

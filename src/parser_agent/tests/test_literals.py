@@ -37,7 +37,6 @@ def action_snapshot():
         literals=[action_literal()],
         composites=[Composite(
             name="ASA_ACTION_TEXT",
-            syntax="regex",
             pattern="%{ASA_ACTION:action}",
             description="Captures one ASA action",
             positive_examples=["denied", "permitted"],
@@ -46,27 +45,6 @@ def action_snapshot():
         parsers=[parser],
         family_descriptions={"asa": "ASA lexical examples"},
     )
-
-
-def test_composite_syntax_must_be_explicit():
-    snapshot = action_snapshot()
-    implicit = Composite(
-        name="ASA_ACTION_TEXT",
-        pattern="%{ASA_ACTION:action}",
-        description="Captures one ASA action",
-        positive_examples=["denied", "permitted"],
-        negative_examples=["allow"],
-    )
-    snapshot = snapshot.model_copy(update={"composites": [implicit]})
-    report = validate_snapshot(snapshot)
-    assert any(issue["error"] == "implicit_composite_syntax" for issue in report["issues"])
-    explicit = snapshot.composites[0].model_copy(update={"syntax": "regex"})
-    snapshot = build_snapshot(snapshot, composites=[explicit])
-    report = validate_snapshot(snapshot)
-    assert report["ok"] is True
-    assert report["issues"] == []
-    assert report["evidence"] == 2
-    assert all(scope["ok"] for scope in report["scopes"].values())
 
 
 def test_literal_fullmatch_and_composite_reference():

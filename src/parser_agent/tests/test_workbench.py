@@ -7,13 +7,12 @@ def snapshot():
     space = Literal(name="SP", values=[" "], negative_examples=["_"])
     count = Atom(name="COUNT", pattern="[0-9]+", positive_examples=["12"], negative_examples=["many"])
     composites = [Composite(
-        name=name,
-        syntax=syntax,
+        name="ACTION_COUNT_TREE",
         pattern="%{ACTION:action}%{SP}%{COUNT:count}",
         dependencies={"ACTION": "action-hash", "SP": "space-hash", "COUNT": "count-hash"},
         positive_examples=["Deny 12"],
         negative_examples=["Deny many"],
-    ) for name, syntax in (("ACTION_COUNT_TREE", "tree"), ("ACTION_COUNT_REGEX", "regex"))]
+    )]
     parser = ParserDefinition(
         parser_id="custom.event",
         family="custom",
@@ -97,7 +96,6 @@ def test_preview_accepts_new_composite_before_evidence_configuration():
     result = registry_workbench.preview(snapshot(), {
         "composites": [{
             "name": "NEW_ROOT",
-            "syntax": "tree",
             "pattern": "%{ACTION:action}%{SP}%{COUNT:count}",
             "positive_examples": [],
             "negative_examples": [],
@@ -150,7 +148,7 @@ def test_next_components_reports_empty_residual():
 def test_probe_finds_existing_composites_inside_raw():
     result = registry_workbench.probe_components(snapshot(), "noise Deny 12 suffix")
     assert result["complete"] is True
-    assert {item["name"] for item in result["items"]} == {"ACTION_COUNT_TREE", "ACTION_COUNT_REGEX"}
+    assert {item["name"] for item in result["items"]} == {"ACTION_COUNT_TREE"}
     assert all(item["matched"] == "Deny 12" for item in result["items"])
     assert all(item["span"] == [6, 13] for item in result["items"])
 
@@ -164,7 +162,7 @@ def test_hybrid_search_combines_exact_and_semantic(monkeypatch):
     assert item["semantic_score"] == 0.8
     assert item["match"] == "hybrid"
     assert item["parsers_count"] == 1
-    assert item["composites_count"] == 2
+    assert item["composites_count"] == 1
 
 
 def test_hybrid_search_uses_exact_results_when_provider_falls_back(monkeypatch):
@@ -178,7 +176,7 @@ def test_hybrid_search_uses_exact_results_when_provider_falls_back(monkeypatch):
 
 def test_analysis_separates_unrelated_probe_matches(monkeypatch):
     current = snapshot()
-    unrelated = Composite(name="UNRELATED_PAIR", syntax="regex", pattern="%{COUNT:left}:%{COUNT:right}", positive_examples=["12:34"], negative_examples=["none"])
+    unrelated = Composite(name="UNRELATED_PAIR", pattern="%{COUNT:left}%{COLON}%{COUNT:right}", positive_examples=["12:34"], negative_examples=["none"])
     current = current.model_copy(update={
         "literals": [*current.literals, Literal(name="COLON", values=[":"], negative_examples=[";"])],
         "composites": [*current.composites, unrelated],
@@ -190,7 +188,7 @@ def test_analysis_separates_unrelated_probe_matches(monkeypatch):
     monkeypatch.setattr(registry_workbench, "semantic_search_many", fake_search_many)
     result = registry_workbench.analyze(current, "Deny 12:34")
     assert {item["name"] for item in result["components"]} == {"ACTION_COUNT_TREE"}
-    assert {item["name"] for item in result["other_components"]} == {"ACTION_COUNT_REGEX", "UNRELATED_PAIR"}
+    assert {item["name"] for item in result["other_components"]} == {"UNRELATED_PAIR"}
     assert result["probe_complete"] is True
 
 
@@ -199,7 +197,7 @@ def test_analysis_uses_decoded_json_field(monkeypatch):
     result = registry_workbench.analyze(snapshot(), '{"message":"noise Deny 12 suffix"}', codec="json", path="/message")
     assert result["input"] == "noise Deny 12 suffix"
     assert {item["name"] for item in result["components"]} == {"ACTION_COUNT_TREE"}
-    assert {item["name"] for item in result["other_components"]} == {"ACTION_COUNT_REGEX"}
+    assert result["other_components"] == []
     assert result["components"][0]["span"] == [6, 13]
 
 

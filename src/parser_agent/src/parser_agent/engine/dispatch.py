@@ -3,7 +3,7 @@ from copy import deepcopy
 from threading import RLock
 
 from parser_agent.config import Settings
-from parser_agent.domain.issues import DispatchResult, ExecutionResult, ParserMatch
+from parser_agent.domain.models.issues import DispatchResult, ExecutionResult, ParserMatch
 from parser_agent.domain.models import ParserDefinition, RegistrySnapshot
 
 from .execute import execute_parser

@@ -110,7 +110,6 @@ def probe_snapshot(include_suffix=True, duplicate_suffix=False):
         composites=[
             Composite(
                 name="SYSLOG_PREFIX",
-                syntax="tree",
                 pattern="%{LANGLE}%{PRI_VALUE:pri}%{RANGLE}%{SPACE}",
                 description="Syslog prefix with trailing space",
                 positive_examples=["<123> "],
@@ -118,7 +117,6 @@ def probe_snapshot(include_suffix=True, duplicate_suffix=False):
             ),
             Composite(
                 name="ACTION_VALUE",
-                syntax="tree",
                 pattern="%{ACTION:action}",
                 description="Captures nested action",
                 positive_examples=["denied"],
@@ -126,7 +124,6 @@ def probe_snapshot(include_suffix=True, duplicate_suffix=False):
             ),
             Composite(
                 name="ASA_SUFFIX",
-                syntax="tree",
                 pattern="%{SPACE}%{PERCENT}%{ASA}%{DASH}%{SEVERITY:severity}%{DASH}%{MSG_ID:msg_id}",
                 description="ASA suffix with severity and message ID",
                 positive_examples=[" %ASA-4-106100"],
@@ -183,7 +180,7 @@ def test_probe_rejects_multiple_remainder_consumers():
     assert result["failed_layer"] == "json"
 
 
-def test_legacy_pattern_probe_returns_exact_remainder():
+def test_composite_probe_returns_exact_remainder():
     snapshot = build_snapshot(
         literals=[Literal(
             name="ACTION",
@@ -192,15 +189,14 @@ def test_legacy_pattern_probe_returns_exact_remainder():
             negative_examples=["allow"],
         )],
         composites=[Composite(
-            name="LEGACY_ACTION",
-            syntax="regex",
+            name="TREE_ACTION",
             pattern="%{ACTION:action}",
-            description="Legacy action prefix",
+            description="Tree action prefix",
             positive_examples=["denied"],
             negative_examples=["allow"],
         )],
     )
-    result = execute_component(snapshot, "LEGACY_ACTION", "denied extra", mode="probe")
+    result = execute_component(snapshot, "TREE_ACTION", "denied extra", mode="probe")
     assert result["ok"] is True
     assert result["captures"] == {"action": "denied"}
     assert result["residual"] == " extra"

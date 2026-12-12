@@ -66,19 +66,25 @@
         },
         "codec": null,
         "composite": "ACTION_VALUE",
+        "confidence": "confirmed",
         "error": null,
+        "failed_input": null,
+        "failing_path": [],
         "input": "denied",
         "kind": "pattern",
         "layer": "action",
         "matched": "denied",
+        "matched_prefix": "denied",
         "mode": "fullmatch",
         "ok": true,
+        "remaining_input": "",
         "residual": "",
         "source": {
           "layer": "json",
           "path": "/event/payload"
         },
-        "stage": 1
+        "stage": 1,
+        "trace": []
       },
       {
         "captures": {
@@ -86,19 +92,25 @@
         },
         "codec": null,
         "composite": "FORMAT_VALUE",
+        "confidence": "confirmed",
         "error": null,
+        "failed_input": null,
+        "failing_path": [],
         "input": "text",
         "kind": "pattern",
         "layer": "format",
         "matched": "text",
+        "matched_prefix": "text",
         "mode": "fullmatch",
         "ok": true,
+        "remaining_input": "",
         "residual": "",
         "source": {
           "layer": "json",
           "path": "/meta/format"
         },
-        "stage": 2
+        "stage": 2,
+        "trace": []
       }
     ]
   },

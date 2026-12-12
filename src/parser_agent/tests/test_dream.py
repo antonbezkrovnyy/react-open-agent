@@ -190,19 +190,18 @@ def compactable_snapshot() -> RegistrySnapshot:
                  description="Unused atom"),
         ],
         composites=[
-            Composite(name="LEFT_CAPTURE", syntax="tree", pattern="%{LEFT_VALUE}",
+            Composite(name="LEFT_CAPTURE", pattern="%{LEFT_VALUE}",
                       positive_examples=["denied", "allowed"], negative_examples=["unknown"], description="Left capture"),
-            Composite(name="RIGHT_CAPTURE", syntax="tree", pattern="%{RIGHT_VALUE}",
+            Composite(name="RIGHT_CAPTURE", pattern="%{RIGHT_VALUE}",
                       positive_examples=["allowed", "denied"], negative_examples=["unknown"], description="Right capture"),
             Composite(
                 name="ROOT",
-                syntax="tree",
                 pattern="%{LEFT_CAPTURE:left}%{LEFT_SPACE}%{RIGHT_CAPTURE:right}%{RIGHT_SPACE}?",
                 positive_examples=["denied allowed", "allowed denied"],
                 negative_examples=["denied", "unknown unknown"],
                 description="Root captures",
             ),
-            Composite(name="UNUSED_COMPOSITE", syntax="tree", pattern="%{UNUSED_ATOM}",
+            Composite(name="UNUSED_COMPOSITE", pattern="%{UNUSED_ATOM}",
                       positive_examples=["x"], negative_examples=["y"], description="Unused composite"),
         ],
         parsers=[parser],
@@ -267,11 +266,13 @@ def test_capture_mutation_is_a_review_candidate_not_an_automatic_change():
         literals=[
             Literal(name="LEFT_ACTION", values=["denied"], negative_examples=["allowed"], description="Left action"),
             Literal(name="RIGHT_ACTION", values=["allowed"], negative_examples=["denied"], description="Right action"),
+            Literal(name="LEFT_PREFIX", values=["left"], negative_examples=["right"], description="Left context word"),
+            Literal(name="RIGHT_PREFIX", values=["right"], negative_examples=["left"], description="Right context word"),
+            Literal(name="SP", values=[" "], negative_examples=["_"], description="Space"),
         ],
         composites=[Composite(
             name="ROOT",
-            syntax="regex",
-            pattern="(?:left %{LEFT_ACTION:action}|right %{RIGHT_ACTION:action})",
+            pattern="%{LEFT_PREFIX}%{SP}%{LEFT_ACTION:action}|%{RIGHT_PREFIX}%{SP}%{RIGHT_ACTION:action}",
             positive_examples=["left denied", "right allowed"],
             negative_examples=["left allowed"],
             description="Contextual action",
@@ -412,7 +413,6 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
         )
         extra_composite = Composite(
             name="EXTRA_CAPTURE",
-            syntax="tree",
             pattern="%{EXTRA_VALUE}",
             positive_examples=["extra"],
             negative_examples=["123"],
@@ -604,7 +604,7 @@ def test_research_is_translated_into_russian_without_changing_original(postgres_
     model = FakeLocalizationModel()
 
     from parser_agent.entrypoints import dream as dream_entrypoint
-    from web.server.registry import RegistryService
+    from parser_agent.services import runtime as parser_runtime
 
     localized = dream_entrypoint.apply_localization(model)
 
@@ -624,9 +624,9 @@ def test_research_is_translated_into_russian_without_changing_original(postgres_
     assert original["report_ru"]["format_features"][0]["property"].startswith("Русское описание")
     assert original["report_ru"]["pitfalls"][0]["mechanism"].startswith("Русское описание")
     assert original["report_ru"]["uncertainties"][0]["required_context"].startswith("Русское описание")
-    detail = RegistryService().research_detail(research_id)
-    assert detail["response"] == original["response_ru"]
-    assert detail["report"] == original["report_ru"]
+    detail = parser_runtime.get_research(research_id)
+    assert detail["response_ru"] == original["response_ru"]
+    assert detail["report_ru"] == original["report_ru"]
     unchanged = dream_entrypoint.apply_localization(model)
     assert unchanged["research"]["status"] == "unchanged"
     assert unchanged["research"]["records"] == 0

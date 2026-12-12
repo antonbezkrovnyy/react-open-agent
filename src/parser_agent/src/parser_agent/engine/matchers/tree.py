@@ -3,7 +3,8 @@ import time
 from dataclasses import dataclass
 from typing import TypeAlias
 
-from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE, execute_pattern 
+from parser_agent.domain.models import Composite
+from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE, execute_pattern
 
 
 @dataclass(frozen=True)
@@ -214,9 +215,7 @@ class Executor:
                 if self.input.startswith(value, offset):
                     end = offset + len(value)
                     matches.append(Match(end, {}, node_path, ((name, offset, end),)))
-        elif hasattr(component, "syntax"):
-            if component.syntax != "tree":
-                raise ValueError(f"tree_reference_requires_tree_composite:{name}")
+        elif isinstance(component, Composite):
             if name not in self.patterns:
                 self.patterns[name] = parse_pattern(component.pattern)
             matches = self.evaluate(self.patterns[name], offset, node_path)
@@ -391,6 +390,55 @@ def execute_composite(
             "confidence": "confirmed",
             "trace": [],
         }
+    except ResourceLimit as error:
+        return failure_result(name, raw, executor.failures, f"resource_limit:{error}")
+    except ValueError as error:
+        return failure_result(name, raw, executor.failures, str(error))
+
+
+def search_composite(
+    name: str,
+    raw: str,
+    components: dict,
+    definitions: dict[str, str],
+    max_steps: int = 10000,
+    max_candidates: int = 1000,
+    max_backtracks: int = 1000,
+    deadline_seconds: float = 1.0,
+) -> dict:
+    """Левейшее вхождение паттерна в raw (аналог regex.search для атомов)."""
+    executor = Executor(
+        raw,
+        components,
+        definitions,
+        max_steps,
+        max_candidates,
+        max_backtracks,
+        deadline_seconds,
+    )
+    try:
+        node = parse_pattern(components[name].pattern)
+        for offset in range(len(raw)):
+            probes = executor.deduplicate([
+                match for match in executor.evaluate(node, offset, ()) if match.end > offset
+            ])
+            if not probes:
+                continue
+            longest = max(probe.end for probe in probes)
+            probes = [probe for probe in probes if probe.end == longest]
+            if len(probes) != 1:
+                return failure_result(name, raw, executor.failures, "ambiguous_probe")
+            probe = probes[0]
+            return {
+                "ok": True,
+                "captures": probe.captures,
+                "matched": raw[offset:probe.end],
+                "residual": raw[probe.end:],
+                "span": [offset, probe.end],
+                "error": None,
+                "trace": [],
+            }
+        return failure_result(name, raw, executor.failures, "no_match")
     except ResourceLimit as error:
         return failure_result(name, raw, executor.failures, f"resource_limit:{error}")
     except ValueError as error:

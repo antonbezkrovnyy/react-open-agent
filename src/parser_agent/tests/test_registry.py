@@ -8,7 +8,7 @@ from parser_agent.domain import Composite
 def test_cisco_has_three_groups_five_variants_and_full_coverage():
     snapshot = build_cisco_snapshot()
     assert len(snapshot.atoms) == 13
-    assert len(snapshot.literals) == 1
+    assert len(snapshot.literals) == 30  # ASA_APP + лексикон tree-статики
     assert len(snapshot.composites) == 7
     assert len(snapshot.parsers) == 11
     assert {parser.family for parser in snapshot.parsers} == {"cisco.106023", "cisco.106100", "ipssi"}
@@ -41,7 +41,7 @@ def test_release_is_loaded_in_a_new_process_without_revisions(postgres_registry)
     snapshot = postgres_registry.load_active()
     assert snapshot.version == 1
     assert postgres_registry.counts() == {
-        "release": 1, "literals": 1, "atoms": 13, "composites": 7, "parsers": 11,
+        "release": 1, "literals": 30, "atoms": 13, "composites": 7, "parsers": 11,
         "families": 3, "semantic_embeddings": 0, "open_feedback": 0, "blocking_feedback": 0,
     }
     assert all(not hasattr(item, "revision") for item in [*snapshot.atoms, *snapshot.composites, *snapshot.parsers])
@@ -112,12 +112,12 @@ def test_near_miss_enrichment_is_idempotent():
 def test_unknown_dependencies_and_cycles_are_rejected():
     with pytest.raises(ValueError, match="unknown_dependency"):
         build_snapshot(composites=[Composite(
-            name="A", syntax="regex", pattern="%{MISSING}", positive_examples=["x"], negative_examples=["y"],
+            name="A", pattern="%{MISSING}", positive_examples=["x"], negative_examples=["y"],
         )])
     with pytest.raises(ValueError, match="dependency_cycle"):
         build_snapshot(composites=[
-            Composite(name="A", syntax="regex", pattern="%{B}", positive_examples=["x"], negative_examples=["y"]),
-            Composite(name="B", syntax="regex", pattern="%{A}", positive_examples=["x"], negative_examples=["y"]),
+            Composite(name="A", pattern="%{B}", positive_examples=["x"], negative_examples=["y"]),
+            Composite(name="B", pattern="%{A}", positive_examples=["x"], negative_examples=["y"]),
         ])
 
 
@@ -163,7 +163,7 @@ def test_parser_without_captures_is_rejected():
     with pytest.raises(ValidationError):
         ParserDefinition.model_validate(payload)
     empty = Composite(
-        name="EMPTY_CAPTURE", syntax="regex", pattern="%{IP_TOKEN}",
+        name="EMPTY_CAPTURE", pattern="%{IP_TOKEN}",
         positive_examples=["10.0.0.1"], negative_examples=["not-ip"],
     )
     invalid = parser.model_copy(update={

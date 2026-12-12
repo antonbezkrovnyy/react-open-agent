@@ -47,7 +47,6 @@ def composite(name: str, pattern: str, positive: str, negative: str = "not a pay
     }
     return Composite(
         name=name,
-        syntax="regex",
         pattern=pattern,
         description=descriptions.get(name, name.replace("_", " ").lower()),
         positive_examples=[positive],
@@ -86,46 +85,86 @@ def cisco_composites(raws: list[str]) -> list[Composite]:
     return [
         composite(
             "HIT_STAMPS",
-            r"\s+\[%{HEX_TOKEN:hit_first_hex},\s*%{HEX_TOKEN:hit_last_hex}\]",
+            "%{SP}%{LBRACKET}%{HEX_TOKEN:hit_first_hex}%{COMMA}%{SP}?%{HEX_TOKEN:hit_last_hex}%{RBRACKET}",
             " [0x0, 0x0]",
             " [bad]",
         ),
         composite(
             "SYSLOG_RFC3164",
-            r"<%{SYSLOG_PRI:pri}>%{SYSLOG_MONTH:ts_month}\s+%{SYSLOG_DAY:ts_day}\s+%{SYSLOG_YEAR:ts_year}\s+%{SYSLOG_TIME:ts_time}\s*(?:%{HOST_TOKEN:host}\s+)?:\s+%{REMAINDER:asa_msg}",
+            "%{LT}%{SYSLOG_PRI:pri}%{GT}%{SYSLOG_MONTH:ts_month}%{SP}%{SYSLOG_DAY:ts_day}%{SP}%{SYSLOG_YEAR:ts_year}%{SP}%{SYSLOG_TIME:ts_time}%{SP}?(?:%{HOST_TOKEN:host}%{SP})?%{COLON}%{SP}%{REMAINDER:asa_msg}",
             first,
             "not syslog",
         ),
         composite(
             "SYSLOG_NOYEAR_TAG",
-            r"<%{SYSLOG_PRI:pri}>%{SYSLOG_MONTH:ts_month}\s+%{SYSLOG_DAY:ts_day}\s+%{SYSLOG_TIME:ts_time}\s+%{HOST_TOKEN:host}\s+%{HOST_TOKEN:app}:\s*%{REMAINDER:kv_body}",
+            "%{LT}%{SYSLOG_PRI:pri}%{GT}%{SYSLOG_MONTH:ts_month}%{SP}%{SYSLOG_DAY:ts_day}%{SP}%{SYSLOG_TIME:ts_time}%{SP}%{HOST_TOKEN:host}%{SP}%{HOST_TOKEN:app}%{COLON}%{SP}%{REMAINDER:kv_body}",
             kv,
             first,
         ),
         composite(
             "ASA_106023_PORTS",
-            r"\%%{ASA_APP:app}-%{INT_TOKEN:asa_severity}-(?P<asa_msg_id>106023):\s+Deny\s+%{WORD_TOKEN:protocol}\s+src\s+%{IFACE_TOKEN:src_if}:%{IP_TOKEN:src_ip}/%{INT_TOKEN:src_port}\s+dst\s+%{IFACE_TOKEN:dst_if}:%{IP_TOKEN:dst_ip}/%{INT_TOKEN:dst_port}\s+by\s+access-group\s+\"%{QUOTED_TOKEN:acl_name}\"(?:%{HIT_STAMPS})?",
+            "%{PERCENT}%{ASA_APP:app}%{DASH}%{INT_TOKEN:asa_severity}%{DASH}%{MSG_ID_106023:asa_msg_id}%{COLON}%{SP}%{DENY}%{SP}%{WORD_TOKEN:protocol}%{SP}%{SRC}%{SP}%{IFACE_TOKEN:src_if}%{COLON}%{IP_TOKEN:src_ip}%{SLASH}%{INT_TOKEN:src_port}%{SP}%{DST}%{SP}%{IFACE_TOKEN:dst_if}%{COLON}%{IP_TOKEN:dst_ip}%{SLASH}%{INT_TOKEN:dst_port}%{SP}%{BY}%{SP}%{ACCESS_GROUP}%{SP}%{DQUOTE}%{QUOTED_TOKEN:acl_name}%{DQUOTE}(?:%{HIT_STAMPS})?",
             body(port),
             body(icmp),
         ),
         composite(
             "ASA_106023_ICMP",
-            r"\%%{ASA_APP:app}-%{INT_TOKEN:asa_severity}-(?P<asa_msg_id>106023):\s+Deny\s+%{WORD_TOKEN:protocol}\s+src\s+%{IFACE_TOKEN:src_if}:%{IP_TOKEN:src_ip}\s+dst\s+%{IFACE_TOKEN:dst_if}:%{IP_TOKEN:dst_ip}\s+\(type\s+%{INT_TOKEN:icmp_type},\s*code\s+%{INT_TOKEN:icmp_code}\)\s+by\s+access-group\s+\"%{QUOTED_TOKEN:acl_name}\"(?:%{HIT_STAMPS})?",
+            "%{PERCENT}%{ASA_APP:app}%{DASH}%{INT_TOKEN:asa_severity}%{DASH}%{MSG_ID_106023:asa_msg_id}%{COLON}%{SP}%{DENY}%{SP}%{WORD_TOKEN:protocol}%{SP}%{SRC}%{SP}%{IFACE_TOKEN:src_if}%{COLON}%{IP_TOKEN:src_ip}%{SP}%{DST}%{SP}%{IFACE_TOKEN:dst_if}%{COLON}%{IP_TOKEN:dst_ip}%{SP}%{LPAREN}%{TYPE_KW}%{SP}%{INT_TOKEN:icmp_type}%{COMMA}%{SP}?%{CODE_KW}%{SP}%{INT_TOKEN:icmp_code}%{RPAREN}%{SP}%{BY}%{SP}%{ACCESS_GROUP}%{SP}%{DQUOTE}%{QUOTED_TOKEN:acl_name}%{DQUOTE}(?:%{HIT_STAMPS})?",
             body(icmp),
             body(port),
         ),
         composite(
             "ASA_106023_NUMBERED",
-            r"\%%{ASA_APP:app}-%{INT_TOKEN:asa_severity}-(?P<asa_msg_id>106023):\s+Deny\s+protocol\s+%{INT_TOKEN:protocol}\s+src\s+%{IFACE_TOKEN:src_if}:%{IP_TOKEN:src_ip}\s+dst\s+%{IFACE_TOKEN:dst_if}:%{IP_TOKEN:dst_ip}\s+by\s+access-group\s+\"%{QUOTED_TOKEN:acl_name}\"(?:%{HIT_STAMPS})?",
+            "%{PERCENT}%{ASA_APP:app}%{DASH}%{INT_TOKEN:asa_severity}%{DASH}%{MSG_ID_106023:asa_msg_id}%{COLON}%{SP}%{DENY}%{SP}%{PROTOCOL_KW}%{SP}%{INT_TOKEN:protocol}%{SP}%{SRC}%{SP}%{IFACE_TOKEN:src_if}%{COLON}%{IP_TOKEN:src_ip}%{SP}%{DST}%{SP}%{IFACE_TOKEN:dst_if}%{COLON}%{IP_TOKEN:dst_ip}%{SP}%{BY}%{SP}%{ACCESS_GROUP}%{SP}%{DQUOTE}%{QUOTED_TOKEN:acl_name}%{DQUOTE}(?:%{HIT_STAMPS})?",
             body(numbered),
             body(icmp),
         ),
         composite(
             "ASA_106100_ACCESS_LIST",
-            r"\%%{ASA_APP:app}-%{INT_TOKEN:asa_severity}-(?P<asa_msg_id>106100):\s+access-list\s+%{WORD_TOKEN:acl_name}\s+denied\s+%{WORD_TOKEN:protocol}\s+%{IFACE_TOKEN:src_if}/%{IP_TOKEN:src_ip}\(%{INT_TOKEN:src_port}\)\s+->\s+%{IFACE_TOKEN:dst_if}/%{IP_TOKEN:dst_ip}\(%{INT_TOKEN:dst_port}\)\s+hit-cnt\s+%{INT_TOKEN:hit_cnt}\s+(?:(?P<hit_kind>first hit)|(?P<interval_seconds>\d+)-second interval)\s+\[%{HEX_TOKEN:hit_first_hex},\s*%{HEX_TOKEN:hit_last_hex}\]",
+            "%{PERCENT}%{ASA_APP:app}%{DASH}%{INT_TOKEN:asa_severity}%{DASH}%{MSG_ID_106100:asa_msg_id}%{COLON}%{SP}%{ACCESS_LIST}%{SP}%{WORD_TOKEN:acl_name}%{SP}%{DENIED}%{SP}%{WORD_TOKEN:protocol}%{SP}%{IFACE_TOKEN:src_if}%{SLASH}%{IP_TOKEN:src_ip}%{LPAREN}%{INT_TOKEN:src_port}%{RPAREN}%{SP}%{ARROW}%{SP}%{IFACE_TOKEN:dst_if}%{SLASH}%{IP_TOKEN:dst_ip}%{LPAREN}%{INT_TOKEN:dst_port}%{RPAREN}%{SP}%{HIT_CNT_KW}%{SP}%{INT_TOKEN:hit_cnt}%{SP}(?:%{FIRST_HIT:hit_kind}|%{INT_TOKEN:interval_seconds}%{SECOND_INTERVAL})%{HIT_STAMPS}",
             body(first),
             body(port),
         ),
+    ]
+
+
+CISCO_LEXICON = [
+    ("SP", [" "], ["_"], "Single separating space"),
+    ("LT", ["<"], [">"], "Opening angle bracket of the syslog priority"),
+    ("GT", [">"], ["<"], "Closing angle bracket of the syslog priority"),
+    ("COLON", [":"], [";"], "Colon separator"),
+    ("COMMA", [","], [";"], "Comma separator"),
+    ("LBRACKET", ["["], ["]"], "Opening square bracket of hit stamps"),
+    ("RBRACKET", ["]"], ["["], "Closing square bracket of hit stamps"),
+    ("LPAREN", ["("], [")"], "Opening parenthesis of the ICMP clause"),
+    ("RPAREN", [")"], ["("], "Closing parenthesis of the ICMP clause"),
+    ("DQUOTE", ['"'], ["'"], "Double quote around the ACL name"),
+    ("PERCENT", ["%"], ["\\"], "Percent marker that opens an ASA message"),
+    ("DASH", ["-"], ["_"], "Dash between ASA fields"),
+    ("SLASH", ["/"], ["\\"], "Slash between interface, address and port"),
+    ("ARROW", ["->"], ["<-"], "Arrow between source and destination of a denied flow"),
+    ("DENY", ["Deny"], ["Permit"], "Deny verb of the ASA drop message"),
+    ("SRC", ["src"], ["dst"], "Source endpoint marker"),
+    ("DST", ["dst"], ["src"], "Destination endpoint marker"),
+    ("BY", ["by"], ["BY"], "By-marker before the access-group clause"),
+    ("ACCESS_GROUP", ["access-group"], ["access-list"], "Access-group keyword of the drop message"),
+    ("ACCESS_LIST", ["access-list"], ["access-group"], "Access-list keyword of the denied-flow message"),
+    ("DENIED", ["denied"], ["Deny"], "Denied verb of the access-list message"),
+    ("TYPE_KW", ["type"], ["code"], "Type keyword of the ICMP clause"),
+    ("CODE_KW", ["code"], ["type"], "Code keyword of the ICMP clause"),
+    ("PROTOCOL_KW", ["protocol"], ["Protocol"], "Protocol keyword of the numbered deny message"),
+    ("HIT_CNT_KW", ["hit-cnt"], ["hit count"], "Hit counter keyword"),
+    ("FIRST_HIT", ["first hit"], ["second interval"], "First-hit tail of the hit counter"),
+    ("SECOND_INTERVAL", ["-second interval"], ["first hit"], "Interval tail of the hit counter"),
+    ("MSG_ID_106023", ["106023"], ["106100"], "Static ASA/PIX drop message id"),
+    ("MSG_ID_106100", ["106100"], ["106023"], "Static ASA denied-flow message id"),
+]
+
+
+def cisco_lexicon() -> list[Literal]:
+    return [
+        Literal(name=name, values=values, negative_examples=negative, description=description)
+        for name, values, negative, description in CISCO_LEXICON
     ]
 
 
@@ -254,12 +293,15 @@ def build_cisco_snapshot() -> RegistrySnapshot:
         ),
     ]
     snapshot = build_snapshot(
-        literals=[Literal(
-            name="ASA_APP",
-            values=["ASA", "PIX"],
-            description="ASA or PIX application marker",
-            negative_examples=["Cisco"],
-        )],
+        literals=[
+            Literal(
+                name="ASA_APP",
+                values=["ASA", "PIX"],
+                description="ASA or PIX application marker",
+                negative_examples=["Cisco"],
+            ),
+            *cisco_lexicon(),
+        ],
         atoms=cisco_atoms(),
         composites=cisco_composites(raws),
         parsers=parsers,

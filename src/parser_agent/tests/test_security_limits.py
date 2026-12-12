@@ -13,7 +13,6 @@ def minimal_snapshot():
         )],
         composites=[Composite(
             name="ACTION_VALUE",
-            syntax="regex",
             pattern="%{ACTION:action}",
             description="Action capture",
             positive_examples=["denied"],

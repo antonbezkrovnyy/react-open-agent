@@ -2,6 +2,13 @@ import os
 
 import pytest
 
+# Дефолтный URL для тестовой БД (если не задан через окружение)
+DEFAULT_TEST_DB_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+
+# Устанавливаем дефолт, если переменная не задана
+if not os.getenv("PARSER_DATABASE_URL"):
+    os.environ["PARSER_DATABASE_URL"] = DEFAULT_TEST_DB_URL
+
 
 def pytest_collection_modifyitems(items):
     for item in items:

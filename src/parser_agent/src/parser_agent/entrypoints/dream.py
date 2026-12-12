@@ -11,7 +11,7 @@ from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 from parser_agent.agent.model import make_model as make_localization_model
 from parser_agent.agent.observation import run_observation
-from parser_agent.domain.contracts import parser_output_contract
+from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import compaction_equivalence, execute_observation, execute_parser
 from parser_agent.services import runtime
 from parser_agent.services.dream import (

@@ -1,0 +1,83 @@
+# justfile — команды проверки parser_agent
+# Использование: just [recipe]  (из каталога src/parser_agent)
+
+set shell := ["powershell.exe", "-NoProfile", "-Command"]
+
+default:
+    @just --list
+
+# Полный прогон: линт + контракты слоёв + документация домена + тесты
+test:
+    uv run ruff check .
+    uv run lint-imports
+    @python scripts/check_domain_docs.py
+    uv run pytest -x
+
+# Быстрый прогон без полного pytest (разработка)
+check:
+    uv run ruff check .
+    uv run pytest tests/test_registry.py -x
+
+# Контракт слоёв (import-linter): изменения импортов между слоями
+contract:
+    uv run lint-imports
+
+# Контракт кодов ошибок: все известные коды валидаторов/движка
+# должны присутствовать в тестах или golden-фикстурах
+error-codes:
+    @python scripts/check_error_codes.py
+
+# Документация домена: у каждой модели докстринг, у каждого поля description
+domain-docs:
+    @python scripts/check_domain_docs.py
+
+# Только characterization-тесты (защита от дрейфа поведения)
+characterization:
+    uv run pytest tests/test_characterization.py -v
+
+# Тесты с БД (нужен поднятый compose-стек)
+db:
+    uv run pytest -m db -v
+
+# Линт без тестов
+lint:
+    uv run ruff check .
+
+# Полная проверка: всё сразу
+all: test characterization
+
+# Docker: поднять инфраструктуру (Postgres + SearXNG)
+up:
+    docker compose -f ../deploy/compose.yaml up -d
+
+# Docker: остановить инфраструктуру
+down:
+    docker compose -f ../deploy/compose.yaml down
+
+# Docker: перезапустить инфраструктуру
+restart: down up
+
+# Docker: статус контейнеров
+status:
+    docker compose -f ../deploy/compose.yaml ps
+
+# Docker: логи (последние 100 строк)
+logs:
+    docker compose -f ../deploy/compose.yaml logs --tail=100
+
+# Docker: полный цикл — поднять, подождать, проверить БД
+up-check:
+    docker compose -f ../deploy/compose.yaml up -d
+    @powershell -Command "Write-Host 'Ожидание готовности Postgres...'; Start-Sleep -Seconds 10"
+    @powershell -Command "docker exec dag-v1-postgres pg_isready -U parser -d parser"
+
+# Подготовить тестовую БД: создать parser_test и накатить миграции
+# (требует поднятого Postgres: сначала just up)
+db-setup:
+    @powershell -Command "docker exec dag-v1-postgres psql -U parser -d postgres -c 'CREATE DATABASE parser_test;' 2>&1 | Out-Null; Write-Host 'БД parser_test готова'"
+    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"; uv run alembic upgrade head
+    @powershell -Command "Write-Host 'Миграции накатаны'"
+
+# Полный цикл для тестов: поднять инфраструктуру + подготовить БД + прогнать тесты
+test-full: up-check db-setup
+    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"; uv run pytest -x

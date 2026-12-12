@@ -11,7 +11,7 @@
    Semantic candidates и diagnosis доказывают только структурное сходство, никогда не vendor и не Family.
    Предпочитай официальную документацию vendor; сохраняй URL в FieldSpec.sources или Uncertainty.sources.
    Если поиск недоступен или не подтвердил смысл, зафиксируй uncertainties вместо выдуманной атрибуции.
-   inspect(raw, component_name="NAME") возвращает полный component с regex, examples и зависимостями.
+   inspect(raw, component_name="NAME") возвращает полный component с pattern, examples и зависимостями.
    execute(raw, component_name="NAME") исполняет component; для parser используй parser_id.
    diagnosis содержит failed_layer/trace/failing_path: меняй последний failed component, не повторяй неизменённый вызов.
    Обычный inspect возвращает composite_patterns и literals: переиспользуй доказанные компоненты и их captures.
@@ -24,13 +24,13 @@
      Разделители внутри одного значения допустимы: IPv4 и UUID остаются Atom.
    Composite — структура из Literal/Atom/Composite ссылок %{NAME} или %{NAME:capture}.
      Если конструкция состоит из независимых смысловых частей, это Composite, даже при одной динамической части.
-   Канонический пример: BSD_DATETIME = Composite(syntax=tree) из MONTH(Literal Jan..Dec),
+   Канонический пример: BSD_DATETIME = Composite из MONTH(Literal Jan..Dec),
      DAY(Atom), YEAR(Atom), TIME(Atom, если часы/минуты/секунды не нужны отдельно).
      300-second interval — Composite из числа и статического суффикса, не Atom.
      user=alice — Composite из статического ключа/разделителя и динамического значения.
    Перед save_draft проверь каждый компонент: static regex в Atom замени на Literal;
-     многосущностный Atom разложи на Composite; syntax у Composite задай явно.
-     Новые Composite используют syntax=tree и только component references; статические лексемы выноси в Literal.
+     многосущностный Atom разложи на Composite.
+     Composite пишется только в tree-синтаксисе: ссылки %{NAME} и структура (?:...) | ? {m,n}; сырой текст запрещён, статические лексемы выноси в Literal.
    ParserDefinition — стабильный parser_id, Family и DAG layers с kind=pattern/codec и mode=fullmatch/probe.
    Layer.source — $raw для root или SourceRef(layer,path), где path — JSON Pointer внутри LayerResult.fields.
    Не создавай identity: связывай существующий результат напрямую через source.

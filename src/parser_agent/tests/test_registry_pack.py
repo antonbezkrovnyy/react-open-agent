@@ -11,7 +11,6 @@ def sample_snapshot():
     atom = Atom(name="HEX", pattern="0x[0-9a-f]+", positive_examples=["0x0"], negative_examples=["nope"])
     composite = Composite(
         name="ROOT",
-        syntax="tree",
         pattern="%{TOKENS:marker}%{HEX:value}",
         dependencies={"TOKENS": "literal-hash", "HEX": "atom-hash"},
         positive_examples=["on0x0"],

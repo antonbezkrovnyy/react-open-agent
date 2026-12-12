@@ -2,7 +2,7 @@ from typing import cast
 
 from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE
 
-from parser_agent.domain.issues import ExecutionResult, Issue, IssueKind, ValidationReport, ValidationScope
+from parser_agent.domain.models.issues import ExecutionResult, Issue, IssueKind, ValidationReport, ValidationScope
 from parser_agent.domain.models import Atom, ParserDefinition, RegistrySnapshot
 
 from .build import build_snapshot, ensure_near_miss_evidence
@@ -126,8 +126,6 @@ def component_validation_issues(snapshot: RegistrySnapshot) -> list[dict]:
     for composite in snapshot.composites:
         if not composite.description.strip():
             issues.append({"kind": "documentation", "name": composite.name, "error": "missing_composite_description"})
-        if "syntax" not in composite.model_fields_set:
-            issues.append({"kind": "architecture", "name": composite.name, "error": "implicit_composite_syntax"})
         issues.extend(pattern_example_issues(snapshot, composite.name, composite.positive_examples, composite.negative_examples))
     return issues
 

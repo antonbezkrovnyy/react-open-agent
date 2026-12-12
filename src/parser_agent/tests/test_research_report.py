@@ -134,7 +134,6 @@ def conditional_snapshot():
         ],
         composites=[Composite(
             name="PROTOCOL_ENTRY",
-            syntax="tree",
             pattern="%{PROTOCOL:protocol}(?:%{SPACE}%{PORT:src_port})?",
             description="Protocol with optional port",
             positive_examples=["tcp 22", "icmp"],

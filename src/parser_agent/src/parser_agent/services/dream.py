@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from parser_agent.domain.models import RegistrySnapshot
-from parser_agent.domain.primitives import RegistryModel
+from parser_agent.domain.models.primitives import RegistryModel
 from parser_agent.engine import execute_observation, execute_parser
 from parser_agent.services.workbench_components import component_usage
 
@@ -203,7 +203,7 @@ def _component_signature(item, kind: str):
         return kind, tuple(item.values)
     if kind == "atom":
         return kind, item.pattern
-    return kind, item.syntax, item.pattern
+    return kind, item.pattern
 
 
 def _english_only(description: str) -> bool:
