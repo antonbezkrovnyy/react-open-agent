@@ -155,7 +155,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 "unused_component",
                 "NormalizationComponent не используется",
                 [component.name],
-                "Блок не подключён ни к одному NormalizationProfile.",
+                "Блок не подключён ни к одному NormalizationDefinition.",
                 "Оставить для документированного reuse или удалить через draft после review.",
             )
         if not component.component_hash or component.component_hash != component.content_hash():

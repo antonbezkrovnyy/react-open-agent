@@ -7,7 +7,7 @@ from normalization_agent.domain.models.registry import (
     BoundMappingRule,
     MappingRule,
     NormalizationContext,
-    NormalizationProfile,
+    NormalizationDefinition,
     NormalizationResult,
     NormalizationSnapshot,
     Provenance,
@@ -200,7 +200,7 @@ def _result(
 
 def expand_profile_rules(
     snapshot: NormalizationSnapshot,
-    profile: NormalizationProfile,
+    profile: NormalizationDefinition,
 ) -> tuple[list[MappingRule], list[str]]:
     rules = list(profile.rules)
     errors = []

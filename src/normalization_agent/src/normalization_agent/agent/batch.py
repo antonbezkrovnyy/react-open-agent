@@ -13,7 +13,7 @@ from normalization_agent.services.batch import normalization_queue
 from parser_agent.domain import RegistrySnapshot
 
 
-BATCH_NORMALIZATION_TASK = """Построй или обнови полный семантический NormalizationProfile для parser из входа. Сначала inspect_parser и прочитай описание события, описания captures и все Evidence, не только supplied RAW. Перед новыми полями и группами rules используй search_fields и search_components для reuse.
+BATCH_NORMALIZATION_TASK = """Построй или обнови полный семантический NormalizationDefinition для parser из входа. Сначала inspect_parser и прочитай описание события, описания captures и все Evidence, не только supplied RAW. Перед новыми полями и группами rules используй search_fields и search_components для reuse.
 
 Покрой все captures с документированным эксплуатационным смыслом: идентификаторы и время события, severity/priority, сетевые endpoints и interfaces, protocol, action и нормализованный outcome, counters, message/rule metadata и другие значимые поля, если они присутствуют в output contract. Приводи значения к подходящим типам и используй ValueSet, lookup и registered transforms там, где это нужно для смысла. Константы допустимы только при доказанном parser context. Не останавливайся на минимальном smoke-profile и не делай простой rename captures.
 

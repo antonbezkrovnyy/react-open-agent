@@ -117,7 +117,7 @@ def build_tools(session: NormalizationSession) -> list:
 
     @registry_tool()
     def search_profiles(query: str, mode: SearchMode = "hybrid") -> dict:
-        """Ищет NormalizationProfile для изучения похожих mappings и Evidence."""
+        """Ищет NormalizationDefinition для изучения похожих mappings и Evidence."""
         return search_profile_definitions(session.candidate(), query, mode)
 
     @registry_tool()
@@ -157,7 +157,7 @@ def build_tools(session: NormalizationSession) -> list:
 
     @registry_tool(mutates=True)
     def upsert_profile(profile: dict) -> dict:
-        """Атомарно создаёт или заменяет весь NormalizationProfile текущего parser в локальной work, включая positive/negative Evidence."""
+        """Атомарно создаёт или заменяет весь NormalizationDefinition текущего parser в локальной work, включая positive/negative Evidence."""
         return session.upsert_profile(profile)
 
     @registry_tool(mutates=True)

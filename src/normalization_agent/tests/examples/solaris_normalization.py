@@ -7,7 +7,7 @@ from normalization_agent.domain.models.registry import (
     MappingRule,
     NormalizationEvidence,
     LookupDefinition,
-    NormalizationProfile,
+    NormalizationDefinition,
     NormalizationSnapshot,
     SemanticValue,
     ValueSet,
@@ -189,14 +189,14 @@ def _evidence(snapshot: RegistrySnapshot, parser_id: str, outcome: str, method: 
     return result
 
 
-def profiles(snapshot: RegistrySnapshot) -> list[NormalizationProfile]:
+def profiles(snapshot: RegistrySnapshot) -> list[NormalizationDefinition]:
     accepted_parser = next(item for item in snapshot.parsers if item.parser_id == ACCEPTED)
     failed_parser = next(item for item in snapshot.parsers if item.parser_id == FAILED)
     accepted_raws = [accepted_parser.evidence[0].raw, SECOND_ACCEPTED_RAW]
     failed_raws = [item.raw for item in failed_parser.evidence]
     required = [field.name for field in normalization_fields()]
     return [
-        NormalizationProfile(
+        NormalizationDefinition(
             parser_id=ACCEPTED,
             parser_release=snapshot.version,
             parser_schema_version=parser_output_contract(accepted_parser, snapshot.version).schema_version,
@@ -206,7 +206,7 @@ def profiles(snapshot: RegistrySnapshot) -> list[NormalizationProfile]:
             evidence=_evidence(snapshot, ACCEPTED, "success", "publickey", accepted_raws),
             negative_evidence=failed_raws,
         ),
-        NormalizationProfile(
+        NormalizationDefinition(
             parser_id=FAILED,
             parser_release=snapshot.version,
             parser_schema_version=parser_output_contract(failed_parser, snapshot.version).schema_version,

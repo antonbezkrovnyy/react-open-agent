@@ -21,7 +21,7 @@ from normalization_agent.domain.models.registry import (
     NormalizationCondition,
     NormalizationContext,
     NormalizationEvidence,
-    NormalizationProfile,
+    NormalizationDefinition,
     NormalizationSnapshot,
     SemanticValue,
     TransformDefinition,
@@ -103,7 +103,7 @@ def definitions(on_unknown="error"):
             positive_examples=[TransformExample(input="22", expected=22)],
             negative_examples=[TransformNegativeExample(input="many", error="invalid_integer")],
         )],
-        normalization_profiles=[NormalizationProfile(
+        normalization_profiles=[NormalizationDefinition(
             parser_id="test.auth",
             parser_release=0,
             parser_schema_version=parser_output_contract(parser, 0).schema_version,
@@ -180,7 +180,7 @@ def test_supplied_captures_require_strict_types_not_python_bool_int_equality():
     raw = '{"event":{"payload":"denied"},"meta":{"format":"text"},"flag":true}'
     normalization_snapshot = NormalizationSnapshot(
         normalization_fields=[FieldDefinition(name="action", type="string", description="Extracted action")],
-        normalization_profiles=[NormalizationProfile(
+        normalization_profiles=[NormalizationDefinition(
             parser_id=parser.parser_id,
             parser_release=parser_snapshot.version,
             parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,
@@ -374,7 +374,7 @@ def timestamp_snapshot():
     normalization_snapshot = NormalizationSnapshot(
         normalization_fields=[FieldDefinition(name="event_time", type="timestamp", description="Timestamp with proven year")],
         transforms=[transform],
-        normalization_profiles=[NormalizationProfile(
+        normalization_profiles=[NormalizationDefinition(
             parser_id="test.timestamp",
             parser_release=0,
             parser_schema_version=parser_output_contract(parser, 0).schema_version,
@@ -444,7 +444,7 @@ def test_nested_capture_mapping_preserves_sibling_unused_values_and_idempotence(
     raw = '{"event":{"payload":"denied","code":"A1"},"meta":{"format":"text","source":"console"}}'
     normalization_snapshot = NormalizationSnapshot(
         normalization_fields=[FieldDefinition(name="event_payload", type="string", description="Nested action payload")],
-        normalization_profiles=[NormalizationProfile(
+        normalization_profiles=[NormalizationDefinition(
             parser_id=parser.parser_id,
             parser_release=parser_snapshot.version,
             parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,
@@ -752,7 +752,7 @@ def test_normalizer_cannot_read_raw_or_bypass_parser_release():
             source="$raw",
             transform="to_integer",
         )
-    assert "parser_release" in NormalizationProfile.model_fields
+    assert "parser_release" in NormalizationDefinition.model_fields
 
 
 @pytest.mark.parametrize("source", ["$raw", "event", "raw"])
@@ -821,7 +821,7 @@ def test_multi_source_timestamp_parts_transform_with_and_without_year():
             error="invalid_timestamp_parts",
         )],
     )
-    profile = NormalizationProfile(
+    profile = NormalizationDefinition(
         parser_id=parser.parser_id,
         parser_release=parser_snapshot.version,
         parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,

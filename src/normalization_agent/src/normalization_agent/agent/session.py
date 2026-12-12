@@ -7,7 +7,7 @@ from normalization_agent.domain.models.registry import (
     LookupDefinition,
     MappingRule,
     NormalizationComponent,
-    NormalizationProfile,
+    NormalizationDefinition,
     NormalizationSnapshot,
     TransformDefinition,
     ValueSet,
@@ -50,7 +50,7 @@ class NormalizationSession:
             lookups=[LookupDefinition.model_validate(item) for item in self.work.get("lookups", [])],
             transforms=[TransformDefinition.model_validate(item) for item in self.work.get("transforms", [])],
             normalization_components=[NormalizationComponent.model_validate(item) for item in self.work.get("normalization_components", [])],
-            normalization_profiles=[NormalizationProfile.model_validate(item) for item in self.work.get("normalization_profiles", [])],
+            normalization_profiles=[NormalizationDefinition.model_validate(item) for item in self.work.get("normalization_profiles", [])],
         )
 
     def report(self, category: str, attempt: str, tool_name: str = "", error: str = "", proposed_contract: str = "") -> dict:
@@ -153,7 +153,7 @@ class NormalizationSession:
                 raw_profiles = definitions["normalization_profiles"]
                 if len(raw_profiles) != 1 or raw_profiles[0].get("parser_id", self.parser_id) != self.parser_id:
                     return {"ok": False, "error": "parser_scope_forbidden", "parser_id": self.parser_id}
-                profile = NormalizationProfile.model_validate(self._profile_data(raw_profiles[0], updated))
+                profile = NormalizationDefinition.model_validate(self._profile_data(raw_profiles[0], updated))
                 self._merge(updated, "normalization_profiles", self.parser_id, profile.model_dump(mode="json"))
                 counts["normalization_profiles"] = 1
         except Exception as error:
@@ -219,7 +219,7 @@ class NormalizationSession:
 
     def upsert_profile(self, profile: dict) -> dict:
         try:
-            validated = NormalizationProfile.model_validate(self._profile_data(profile))
+            validated = NormalizationDefinition.model_validate(self._profile_data(profile))
             self._merge(self.work, "normalization_profiles", self.parser_id, validated.model_dump(mode="json"))
         except Exception as error:
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
@@ -266,7 +266,7 @@ class NormalizationSession:
                 profile_data["allowed_fields"] = allowed_fields
             if conflict_policy is not None:
                 profile_data["conflict_policy"] = conflict_policy
-            profile = NormalizationProfile.model_validate(profile_data)
+            profile = NormalizationDefinition.model_validate(profile_data)
             if profile_index is None:
                 profiles.append(profile.model_dump(mode="json"))
             else:

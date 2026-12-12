@@ -7,7 +7,7 @@ from normalization_agent.domain.models.registry import (
     LookupDefinition,
     NormalizationComponent,
     NormalizationContext,
-    NormalizationProfile,
+    NormalizationDefinition,
     NormalizationSnapshot,
     TransformDefinition,
     ValueSet,
@@ -34,7 +34,7 @@ def build_normalization_snapshot(
     lookups: list[LookupDefinition] | None = None,
     transforms: list[TransformDefinition] | None = None,
     normalization_components: list[NormalizationComponent] | None = None,
-    normalization_profiles: list[NormalizationProfile] | None = None,
+    normalization_profiles: list[NormalizationDefinition] | None = None,
 ) -> NormalizationSnapshot:
     base = base or NormalizationSnapshot()
 
@@ -168,7 +168,7 @@ def preview(
         lookups=[LookupDefinition.model_validate(item) for item in work.get("lookups", [])],
         transforms=[TransformDefinition.model_validate(item) for item in work.get("transforms", [])],
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
-        normalization_profiles=[NormalizationProfile.model_validate(item) for item in work.get("normalization_profiles", [])],
+        normalization_profiles=[NormalizationDefinition.model_validate(item) for item in work.get("normalization_profiles", [])],
     )
     result = normalize(parser_snapshot, candidate, parser_id, raw, context=context)
     return {
@@ -211,7 +211,7 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
         lookups=[LookupDefinition.model_validate(item) for item in work.get("lookups", [])],
         transforms=[TransformDefinition.model_validate(item) for item in work.get("transforms", [])],
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
-        normalization_profiles=[NormalizationProfile.model_validate(item) for item in work.get("normalization_profiles", [])],
+        normalization_profiles=[NormalizationDefinition.model_validate(item) for item in work.get("normalization_profiles", [])],
     )
     parser_report = validate_snapshot(parser_snapshot)
     normalization_issues = validate_normalization(parser_snapshot, candidate)
@@ -244,7 +244,7 @@ def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Normali
         lookups=[LookupDefinition.model_validate(item) for item in work.get("lookups", [])],
         transforms=[TransformDefinition.model_validate(item) for item in work.get("transforms", [])],
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
-        normalization_profiles=[NormalizationProfile.model_validate(item) for item in work.get("normalization_profiles", [])],
+        normalization_profiles=[NormalizationDefinition.model_validate(item) for item in work.get("normalization_profiles", [])],
     )
     return save_draft(candidate, parser_release=parser_snapshot.version)
 

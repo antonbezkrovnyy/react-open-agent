@@ -3,7 +3,7 @@ from normalization_agent.domain.models.registry import (
     MappingRule,
     NormalizationContext,
     NormalizationEvidence,
-    NormalizationProfile,
+    NormalizationDefinition,
     NormalizationSnapshot,
 )
 from normalization_agent.services.maintenance import (
@@ -49,7 +49,7 @@ def temporal_snapshot():
     parser_snapshot = dag_snapshot()
     parser = parser_snapshot.parsers[0]
     raw = '{"event":{"payload":"denied"},"meta":{"format":"text"},"year":"2023","month":"Feb","day":"12","time":"13:21:55"}'
-    profile = NormalizationProfile(
+    profile = NormalizationDefinition(
         parser_id=parser.parser_id,
         parser_release=parser_snapshot.version,
         parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,

@@ -244,7 +244,7 @@ class NormalizationEvidence(RegistryModel):
     exact: bool = True
 
 
-class NormalizationProfile(RegistryModel):
+class NormalizationDefinition(RegistryModel):
     parser_id: str = Field(pattern=PARSER_ID.pattern)
     parser_release: int = Field(ge=0)
     parser_schema_version: str = ""
@@ -280,7 +280,7 @@ class NormalizationSnapshot(RegistryModel):
     lookups: list[LookupDefinition] = Field(default_factory=list)
     transforms: list[TransformDefinition] = Field(default_factory=list)
     normalization_components: list[NormalizationComponent] = Field(default_factory=list)
-    normalization_profiles: list[NormalizationProfile] = Field(default_factory=list)
+    normalization_profiles: list[NormalizationDefinition] = Field(default_factory=list)
 
     def content_hash(self) -> str:
         return canonical_hash({
