@@ -85,6 +85,32 @@ def capability_problem(
     )
 
 
+def runner_problem(
+    category: str,
+    message: str,
+    recovery: str | None = None,
+    evidence: list[str] | None = None,
+    details: object = None,
+    **references,
+) -> dict:
+    """Провал раннер-гейта цикла: blocking-фидбек с диагнозом, замыкается resolve_recovered."""
+    summary = message if recovery is None else f"{message} {recovery}"
+    return report_feedback(
+        category,
+        summary,
+        evidence,
+        blocking=True,
+        proposed_contract=recovery or "",
+        details={"references": references, "details": details},
+    )
+
+
+def resolve_recovered(feedback_ids: list[int], resolution: str) -> None:
+    """Замыкание контура: пропущенный ответ закрывает все фидбеки этого прогона."""
+    for feedback_id in dict.fromkeys(feedback_ids):
+        resolve_feedback(feedback_id, resolution)
+
+
 def list_feedback(status: str | None = "open", category: str = "", query: str = "") -> list[dict]:
     ensure_schema()
     with Session(engine()) as session:

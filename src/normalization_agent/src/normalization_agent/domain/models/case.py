@@ -46,7 +46,7 @@ class ObservationCase(RegistryModel):
     context: NormalizationContext = Field(default_factory=NormalizationContext, description="Контекст прогона (reference_time, timezone)")
     base_release: int = Field(ge=0, description="Normalization release, с которого началось наблюдение (база деривации)")
     parser_release: int = Field(ge=0, description="Parser release наблюдения (профиль привязан к нему)")
-    status: Literal["open", "submitted"] = Field(default="open", description="Фаза формы: заполняется / собрана submit-ом")
+    status: Literal["open", "submitted", "stale"] = Field(default="open", description="Фаза формы: заполняется / собрана submit-ом / закрыта GC")
     research_id: int | None = Field(default=None, description="Сохранённое исследование после submit")
     form: CaseForm = Field(default_factory=CaseForm, description="Заполненные слоты")
 

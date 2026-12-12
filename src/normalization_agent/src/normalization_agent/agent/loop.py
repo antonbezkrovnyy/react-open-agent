@@ -1,6 +1,7 @@
 import json
+from dataclasses import dataclass, field
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
@@ -14,11 +15,96 @@ from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.agent.text import text_content
 from normalization_agent.services.workbench import preview
+from normalization_agent.storage.feedback import resolve_recovered, runner_problem
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 from parser_agent.domain import RegistrySnapshot
 
 
 MAX_COMPLETION_ATTEMPTS = 3
+
+
+@dataclass
+class _RunState:
+    pending_tool_operations: dict[str, tuple[str, str]] = field(default_factory=dict)
+    failed_tool_operations: dict[str, int] = field(default_factory=dict)
+    notified_tool_operations: set[str] = field(default_factory=set)
+    mutation_generation: int = 0
+    pending_correction: str | None = None
+
+
+def _tool_payload(message: ToolMessage) -> dict:
+    content = message.content if isinstance(message.content, str) else json.dumps(message.content, default=str)
+    try:
+        payload = json.loads(content)
+    except (TypeError, json.JSONDecodeError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _guard_repeated_failure(state: _RunState, mutating: set[str], name: str, signature: str) -> None:
+    """Повтор провала с теми же аргументами — коррективный сигнал модели.
+
+    Убивать прогон вправе только повтор МУТИРУЮЩЕЙ операции (mutates — метаданные
+    инструмента): провал read-only — диагностические данные, а не отказ агента.
+    """
+    generation = state.failed_tool_operations.get(signature)
+    if generation != state.mutation_generation:
+        state.failed_tool_operations[signature] = state.mutation_generation
+        state.notified_tool_operations.discard(signature)
+        return
+    if name in mutating and signature in state.notified_tool_operations:
+        raise RuntimeError("repeated_failed_tool_operation")
+    state.notified_tool_operations.add(signature)
+    state.pending_correction = (
+        f"Повторный вызов {name} с теми же аргументами снова завершился ошибкой. "
+        "Измени аргументы, используй другой инструмент или зафиксируй ограничение через feedback."
+    )
+
+
+def _handle_tool_result(message: ToolMessage, state: _RunState, mutating: set[str]) -> None:
+    operation = state.pending_tool_operations.pop(message.tool_call_id, None)
+    payload = _tool_payload(message)
+    failed = (
+        getattr(message, "status", None) == "error"
+        or payload.get("ok") is False
+        or payload.get("error") is not None
+    )
+    if operation is None:
+        return
+    name, signature = operation
+    if failed:
+        _guard_repeated_failure(state, mutating, name, signature)
+    else:
+        state.failed_tool_operations.pop(signature, None)
+        state.notified_tool_operations.discard(signature)
+        if name in mutating:
+            state.mutation_generation += 1
+
+
+def _scan_tool_messages(messages: list, state: _RunState, mutating: set[str]) -> None:
+    """Все ToolMessage прогона учитываются, включая параллельные вызовы."""
+    for message in messages:
+        if isinstance(message, AIMessage):
+            for call in message.tool_calls:
+                state.pending_tool_operations[call["id"] or ""] = (call["name"], json.dumps({
+                    "name": call["name"],
+                    "args": call["args"],
+                }, sort_keys=True, default=str))
+        elif isinstance(message, ToolMessage):
+            _handle_tool_result(message, state, mutating)
+
+
+def _report_runner(
+    runner_feedback_ids: list[int],
+    code: str,
+    message: str,
+    recovery: str,
+    raw: str,
+    details: dict | None = None,
+) -> None:
+    """Раннер-гейт зафиксировал провал: blocking-фидбек; принятый ответ замкнёт resolve_recovered."""
+    reported = runner_problem(code, message, recovery, evidence=[raw], details=details)
+    runner_feedback_ids.append(reported["id"])
 
 
 def run_suggest(
@@ -46,6 +132,7 @@ def run_suggest(
     session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot)
     session.allow_save = allow_save
     tools = build_tools(session)
+    mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = make_model_metrics()
     schema = json.dumps(NormalizationResponse.model_json_schema(), ensure_ascii=False)
     agent = agent_factory(
@@ -80,6 +167,9 @@ def run_suggest(
     budget_exceeded = False
     completion_attempts = 0
     final_state = None
+    run_state = _RunState()
+    runner_feedback_ids: list[int] = []
+    scanned = len(messages)
 
     for attempt in range(1, MAX_COMPLETION_ATTEMPTS + 1):
         completion_attempts = attempt
@@ -104,15 +194,44 @@ def run_suggest(
             )
             break
         messages = final_state["messages"]
+        try:
+            _scan_tool_messages(messages[scanned:], run_state, mutating_tools)
+        except RuntimeError as error:
+            completion_error = str(error)
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "Цикл нормализации остановлен: мутирующая операция с теми же аргументами провалилась повторно.",
+                "Измени аргументы, используй другой инструмент или зафиксируй ограничение через feedback.",
+                raw,
+            )
+            break
+        scanned = len(messages)
+        if run_state.pending_correction is not None:
+            # коррекция guard'а важнее ответа модели: прогон ещё не чист (урок парсера, kill-guard)
+            messages = [*messages, HumanMessage(content=run_state.pending_correction)]
+            run_state.pending_correction = None
+            continue
         content = final_content(messages)
         try:
             candidate_response = parse_response(content)
         except ValidationError as error:
             completion_error = "invalid_structured_response"
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "Normalization-агент вернул NormalizationResponse вне схемы.",
+                "Исправь только финальный NormalizationResponse без markdown и пояснений.",
+                raw, {"validation_errors": str(error)},
+            )
             messages = [*messages, HumanMessage(content=validation_recovery(error))]
             continue
         if candidate_response.parser_id != parser_id:
             completion_error = "parser_scope_forbidden"
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "Ответ ссылается не на scoped parser_id.",
+                "NormalizationResponse должен ссылаться ровно на scoped parser_id.",
+                raw, {"expected": parser_id, "actual": candidate_response.parser_id},
+            )
             messages = [*messages, HumanMessage(content=completion_recovery(
                 completion_error,
                 "NormalizationResponse must reference exactly the scoped parser_id.",
@@ -127,6 +246,12 @@ def run_suggest(
             actual_hash = session.candidate().content_hash()
         except Exception as error:
             completion_error = "invalid_work"
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "Локальная work не собирается в валидный снапшот.",
+                "Исправь локальную work, прогони validate_draft и верни новый state_hash.",
+                raw, {"error": f"{type(error).__name__}: {error}"},
+            )
             messages = [*messages, HumanMessage(content=completion_recovery(
                 completion_error,
                 "Fix the local work, run validate_draft and return the new state_hash.",
@@ -135,6 +260,12 @@ def run_suggest(
             continue
         if candidate_response.state_hash != actual_hash:
             completion_error = "state_hash_mismatch"
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "state_hash в ответе не совпадает с хэшем валидированной work.",
+                "Прогони validate_draft и верни его точный state_hash; не описывай будущие действия.",
+                raw, {"actual_state_hash": actual_hash, "received_state_hash": candidate_response.state_hash},
+            )
             messages = [*messages, HumanMessage(content=completion_recovery(
                 completion_error,
                 "Run validate_draft for the current work and return its exact state_hash; do not describe future actions.",
@@ -146,6 +277,12 @@ def run_suggest(
         preview_result = session.preview(raw, context)
         if not validation_result["ok"] or not preview_result["ok"]:
             completion_error = "normalization_validation_failed"
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "Валидация или preview финального черновика не прошли.",
+                "Почини work и Evidence, прогони validate_draft заново и верни новый state_hash.",
+                raw, {"issues": validation_result["issues"], "preview_errors": preview_result["errors"]},
+            )
             messages = [*messages, HumanMessage(content=completion_recovery(
                 completion_error,
                 "Repair the current work and Evidence, run validate_draft again and return the new state_hash.",
@@ -157,8 +294,14 @@ def run_suggest(
             # протокол case-form: валидный ответ принимается только когда наблюдение закрыто submit-ом
             from normalization_agent.services import cases as case_service
             open_case = case_service.get_case(case_id)
-            if open_case is not None and open_case["status"] != "submitted":
+            if open_case is not None and open_case["status"] == "open":
                 completion_error = "case_form_incomplete"
+                _report_runner(
+                    runner_feedback_ids, completion_error,
+                    "Валидный ответ при незакрытом наблюдении: форма не собрана submit-ом.",
+                    "Сначала submit(case_id); при пропущенных слотах заполни их set_case и повтори submit.",
+                    raw, {"case_id": case_id},
+                )
                 messages = [*messages, HumanMessage(content=completion_recovery(
                     "case_form_incomplete",
                     "Call submit(case_id) first - it stores the session draft and derives the verdict from facts. "
@@ -167,6 +310,10 @@ def run_suggest(
                     case_id=case_id,
                 ))]
                 continue
+        resolve_recovered(
+            runner_feedback_ids,
+            "NormalizationResponse прошёл схему, state_hash, валидацию, preview и case-гейт.",
+        )
         response_data = candidate_response
         break
 
@@ -224,7 +371,7 @@ def run_suggest(
         if valid and draft_result is not None and draft_result.get("ok"):
             # safety net: submit модели мог не случиться; открытую заполненную форму закрывает код
             case = case_service.get_case(case_id)
-            if case is not None and case["status"] != "submitted":
+            if case is not None and case["status"] == "open":
                 if draft_result.get("draft_id"):
                     case_service.attach_draft(case_id, draft_result["draft_id"])
                 # вердикт собирается только из заполненной формы: незакрытые слоты оставляют case открытым

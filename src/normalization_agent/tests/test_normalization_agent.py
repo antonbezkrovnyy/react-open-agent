@@ -506,6 +506,79 @@ def test_premature_text_response_is_rejected_and_repaired_with_structured_respon
     assert result["response"]["state_hash"] == result["validation"]["state_hash"]
 
 
+def test_kill_guard_stops_repeated_mutating_failure(monkeypatch, postgres_registry):
+    import json
+
+    from langchain_core.messages import ToolMessage
+
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {}
+    args = {"field": {"name": "broken_field", "description": "x", "type": "string"}}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {item.name: item for item in captured["tools"]}
+            assert tools["upsert_field"].mutates is True, "guard бьёт только мутирующие тулы"
+            failure = json.dumps({"ok": False, "error": "tool_execution_failed"})
+            messages = list(payload["messages"])
+            for index in range(3):
+                call_id = f"call-{index}"
+                messages.append(AIMessage(content="", tool_calls=[
+                    {"id": call_id, "name": "upsert_field", "args": args, "type": "tool_call"},
+                ]))
+                messages.append(ToolMessage(
+                    content=failure, tool_call_id=call_id, name="upsert_field", status="error",
+                ))
+            return {"messages": messages}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Сломай upsert", RAW, "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot,
+    )
+    assert result["ok"] is False
+    assert result["error"] == "repeated_failed_tool_operation"
+    from normalization_agent.storage.feedback import list_feedback
+    assert any(item["category"] == "repeated_failed_tool_operation" for item in list_feedback("open"))
+
+
+def test_runner_feedback_closes_after_recovery(monkeypatch, postgres_registry):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {}
+    turns = {"n": 0}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            turns["n"] += 1
+            if turns["n"] == 1:
+                return {"messages": [*payload["messages"], AIMessage(content="не JSON")]}
+            tools = {item.name: item for item in captured["tools"]}
+            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "Готово")]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Ответь валидно со второй попытки", RAW, "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot, normalization_snapshot=normalization_snapshot,
+    )
+    assert result["ok"] is True, result
+    assert result["completion_attempts"] == 2
+    from normalization_agent.storage.feedback import list_feedback
+    # провал зафиксирован раннером и замкнут принятым ответом (контуру, а не разовой жалобе)
+    rows = list_feedback(None, category="invalid_structured_response")
+    assert rows and rows[0]["status"] == "resolved"
+    assert list_feedback("open", category="invalid_structured_response") == []
+
+
 def test_capability_feedback_accepts_custom_categories(postgres_registry):
     from normalization_agent.storage.feedback import capability_problem, list_feedback
     saved = capability_problem("search_backend", "Check reuse", "Search backend is unavailable")

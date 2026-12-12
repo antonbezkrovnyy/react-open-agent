@@ -76,6 +76,20 @@ def update_form(session: Session, case_id: str, form: dict | None,
     return _to_dict(record)
 
 
+def close_stale(session: Session, base_release: int, parser_release: int) -> int:
+    """GC забытых open-case (по образцу чистилки drafts): ушедшая от релизов база не продолжается."""
+    closed = 0
+    records = session.query(NormalizationCaseRecord).filter(
+        NormalizationCaseRecord.status == "open",
+    ).all()
+    for record in records:
+        if record.base_release != base_release or record.parser_release != parser_release:
+            record.status = "stale"
+            record.updated_at = utcnow()
+            closed += 1
+    return closed
+
+
 def list_cases(session: Session, parser_id: str = "", status: str = "", limit: int = 100) -> list[dict]:
     query = session.query(NormalizationCaseRecord)
     if parser_id:

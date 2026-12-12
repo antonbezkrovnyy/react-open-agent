@@ -45,6 +45,7 @@ TOOL_ERROR_CODES = {
     "case_not_found",
     "case_already_submitted",
     "case_form_incomplete",
+    "case_stale",
     "normalization_draft_not_found",
     "normalization_draft_not_created",
 }

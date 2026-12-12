@@ -63,6 +63,8 @@ def fill_form(
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
     if case["status"] == "submitted":
         return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
+    if case["status"] == "stale":
+        return {"ok": False, "error": "case_stale", "case_id": case_id}
     if draft_id is not None and get_draft(draft_id) is None:
         return {"ok": False, "error": "normalization_draft_not_found", "draft_id": draft_id}
     form = CaseForm.model_validate(case["form"])
@@ -156,12 +158,23 @@ def case_status(case_id: str) -> dict:
     }
 
 
+def cleanup_stale_cases() -> dict:
+    """GC забытых open-case: наблюдение с устаревшей базой закрывается, как stale-draft."""
+    snapshot = load_active()
+    parser_snapshot = parser_registry.load_active()
+    with session_scope() as session:
+        closed = case_repository.close_stale(session, snapshot.version, parser_snapshot.version)
+    return {"ok": True, "closed": closed}
+
+
 def mark_submitted(case_id: str, result: CaseResult) -> dict:
     case = get_case(case_id)
     if case is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
     if case["status"] == "submitted":
         return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
+    if case["status"] == "stale":
+        return {"ok": False, "error": "case_stale", "case_id": case_id}
     form = CaseForm.model_validate(case["form"]).model_copy(update={"submitted_result": result})
     # инвариант формы проверяется на доменной модели до записи: submitted ⇔ result
     ObservationCase.model_validate({

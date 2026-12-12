@@ -11,8 +11,10 @@ from normalization_agent.services.cases import (
     build_result,
     case_status,
     case_was_submitted,
+    cleanup_stale_cases,
     derive_verdict,
     fill_form,
+    get_case,
     mark_submitted,
     start_case,
 )
@@ -147,3 +149,30 @@ def test_submit_takes_session_draft_and_derives_extend(published):
     result = done["case"]["form"]["submitted_result"]
     assert result["verdict"] == "extend"
     assert result["draft_id"] == saved["draft_id"]
+
+
+def test_cleanup_stale_cases_closes_forgotten_observations(published):
+    parser_snapshot, snapshot = published
+    case = start_case("test.auth", RAW)
+    # база наблюдения ещё текущая: GC не трогает
+    assert cleanup_stale_cases() == {"ok": True, "closed": 0}
+
+    extended = snapshot.model_copy(update={
+        "normalization_fields": [
+            *snapshot.normalization_fields,
+            FieldDefinition(name="stale_guard", description="GC observation field", type="string"),
+        ],
+    }).identified()
+    saved = save_draft(extended, parser_release=parser_snapshot.version)
+    assert publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
+
+    # active release ушёл вперёд: забытое open-наблюдение закрывается, как stale-draft
+    assert cleanup_stale_cases() == {"ok": True, "closed": 1}
+    closed = get_case(case["case_id"])
+    assert closed["status"] == "stale"
+    assert fill_form(case["case_id"], reason="задним числом")["error"] == "case_stale"
+
+    fresh = start_case("test.auth", RAW)
+    assert cleanup_stale_cases() == {"ok": True, "closed": 0}
+    assert fresh["base_release"] == 2
+    assert get_case(fresh["case_id"])["status"] == "open"
