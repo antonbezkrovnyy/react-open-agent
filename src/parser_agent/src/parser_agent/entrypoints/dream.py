@@ -53,19 +53,16 @@ def _metrics_delta(before: dict, after: dict) -> dict:
     }
 
 
-def _resolve_mail(covered_raws: list[str], inbox: list[dict], exchange_inbox: list[dict]) -> list[int | str]:
+def _resolve_mail(covered_raws: list[str], exchange_inbox: list[dict]) -> list[str]:
     """Закрытие recovery-писем — только по факту coverage на финальном active
     release; вызывается последним шагом apply_dream при зелёных гейтах.
 
-    Закрываются и legacy feedback, и exchange-запросы (agent_core.exchange),
-    пришедшие от других агентов.
+    Закрываются только exchange-запросы (agent_core.exchange), пришедшие от
+    других агентов; старая таблица parser_feedback к cross-agent почте больше
+    не используется.
     """
     covered = set(covered_raws)
     resolved = []
-    for item in inbox:
-        if item["category"] in RECOVERED_FEEDBACK_CATEGORIES and covered & set(item["evidence"]):
-            runtime.resolve_feedback(item["id"], "RAW покрывается active Registry после Dream recovery.")
-            resolved.append(item["id"])
     for item in exchange_inbox:
         category = item["payload"].get("category")
         if category in RECOVERED_FEEDBACK_CATEGORIES and covered & set(item["evidence"]):
@@ -455,7 +452,6 @@ def apply_localization(model=None) -> dict:
 
 def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization_model=None) -> dict:
     analysis = runtime.run_dream(request)
-    inbox = runtime.list_feedback("open", agent="parser", inbox=True)
     exchange_inbox = exchange_service.list_messages(status="open", recipient="parser")
     exchange_as_feedback = [
         {
@@ -470,21 +466,12 @@ def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization
     ]
     coverage_raws = list(dict.fromkeys([
         raw
-        for item in inbox
-        if item["category"] in RECOVERED_FEEDBACK_CATEGORIES
-        for raw in item["evidence"]
-    ] + [
-        raw
         for item in exchange_as_feedback
         if item["category"] in RECOVERED_FEEDBACK_CATEGORIES
         for raw in item["evidence"]
     ]))
-    extraction_inbox = [
-        *[{**item, "source": "feedback"} for item in inbox if item["category"] == "extraction_requirement"],
-        *exchange_as_feedback,
-    ]
     recovery = recover_observations([*raws, *coverage_raws], agent=agent)
-    extraction = process_extraction_feedback(extraction_inbox, agent=agent)
+    extraction = process_extraction_feedback(exchange_as_feedback, agent=agent)
     compaction = runtime.apply_compaction()
     localization = apply_localization(localization_model)
     additional_raws = list(dict.fromkeys([*coverage_raws, *extraction["verification_raws"]]))
@@ -493,31 +480,23 @@ def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization
     cleanup = runtime.cleanup_drafts()
     # Почта закрывается последним шагом: recovery, компактизация, локализация и
     # coverage-верификация должны быть зелёные — иначе письма остаются открытыми.
-    resolved_recovery: list[int | str] = []
+    resolved_recovery: list[str] = []
     if verification["ok"] and compaction.get("ok", False) and localization.get("ok", False):
-        resolved_recovery = _resolve_mail(mail_raws, inbox, exchange_inbox)
+        resolved_recovery = _resolve_mail(mail_raws, exchange_inbox)
         version = runtime.load_active().version
         for item in extraction["items"]:
             if item["status"] != "verified":
                 continue
             resolution = f"Dream: extraction requirement и все golden tests выполнены на active release {version}."
-            if item.get("source") == "exchange":
-                result = exchange_service.resolve_request(item["signature"], resolution)
-            else:
-                result = runtime.resolve_feedback(item["feedback_id"], resolution)
+            result = exchange_service.resolve_request(item["signature"], resolution)
             item["status"] = "resolved" if result["ok"] else "resolve_failed"
             if not result["ok"]:
                 item["errors"] = [str(result.get("error", "feedback_resolve_failed"))]
     deferred = [{
-        "feedback_id": item["id"],
-        "category": item["category"],
-        "reason": "Нет typed parser action; запись оставлена открытой.",
-    } for item in inbox if item["category"] not in RECOVERED_FEEDBACK_CATEGORIES | {"extraction_requirement"}]
-    deferred.extend([{
         "exchange_signature": item["signature"],
         "category": item["payload"].get("category"),
         "reason": "Нет typed parser action; запись оставлена открытой.",
-    } for item in exchange_inbox if item["payload"].get("category") not in RECOVERED_FEEDBACK_CATEGORIES])
+    } for item in exchange_inbox if item["payload"].get("category") not in RECOVERED_FEEDBACK_CATEGORIES]
     feedback_ok = all(item["status"] == "resolved" for item in extraction["items"])
     extraction["ok"] = feedback_ok
     ok = all([
@@ -537,7 +516,7 @@ def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization
             "recovery": recovery,
             "feedback": {
                 "ok": feedback_ok,
-                "inbox": len(inbox),
+                "inbox": len(exchange_inbox),
                 "extraction": extraction,
                 "deferred": deferred,
                 "resolved_recovery": resolved_recovery,

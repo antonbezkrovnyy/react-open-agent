@@ -1,5 +1,7 @@
 """ORM-таблицы нормализатора. Форма данных — в доменных моделях, здесь только хранилище."""
-from sqlalchemy import Boolean, Integer, String, Text
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from normalization_agent.storage.db import Base, JSON_VALUE
@@ -120,7 +122,7 @@ class NormalizationDreamRunRecord(Base):
     parser_release: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String)
     report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
-    created_at: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class NormalizationSemanticEmbeddingRecord(Base):

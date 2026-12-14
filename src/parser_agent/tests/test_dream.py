@@ -368,13 +368,20 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
         "Извлечь tail как string и пройти golden tests",
         details={"requirement_id": requirement_id},
     )
-    postgres_registry.report_feedback("uncovered_raw", "Previous missing RAW", ["denied allowed"], blocking=True)
-    postgres_registry.report_feedback(
+    normalization_to_parser(
+        "uncovered_raw",
+        parser.parser_id,
+        "Previous missing RAW",
+        ["denied allowed"],
+        "Добавить парсер для denied allowed",
+        blocking=True,
+    )
+    normalization_to_parser(
         "normalization_review",
+        parser.parser_id,
         "Unrelated normalization review",
         ["denied allowed"],
-        agent="normalization",
-        target_agent="parser",
+        "Проверить контракт",
     )
     calls = []
 
@@ -459,10 +466,10 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
     assert report["application"]["localization"]["model_calls"] == 1
     assert report["application"]["draft_cleanup"]["deleted"]
     assert postgres_registry.get_draft(saved["draft_id"]) is None
-    feedback = postgres_registry.list_feedback(None)
-    previous = next(item for item in feedback if item["category"] == "uncovered_raw")
-    extraction_feedback = next(item for item in feedback if item["category"] == "extraction_requirement")
-    unrelated = next(item for item in feedback if item["category"] == "normalization_review")
+    messages = postgres_registry.list_exchange_messages(status=None)
+    previous = next(item for item in messages if item["payload"].get("category") == "uncovered_raw")
+    extraction_feedback = next(item for item in messages if item["payload"].get("category") == "extraction_requirement")
+    unrelated = next(item for item in messages if item["payload"].get("category") == "normalization_review")
     assert previous["status"] == "resolved"
     assert extraction_feedback["status"] == "resolved"
     assert unrelated["status"] == "open"
@@ -475,7 +482,15 @@ def test_apply_dream_keeps_mail_open_when_gate_fails(postgres_registry, monkeypa
     assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
     active = postgres_registry.load_active()
     covered_raw = active.parsers[0].evidence[0].raw
-    postgres_registry.report_feedback("uncovered_raw", "Covered already RAW", [covered_raw], blocking=True)
+    from parser_agent.services.exchange import normalization_to_parser
+    normalization_to_parser(
+        "uncovered_raw",
+        active.parsers[0].parser_id,
+        "Covered already RAW",
+        [covered_raw],
+        "Добавить парсер для covered_raw",
+        blocking=True,
+    )
 
     from parser_agent.entrypoints import dream as dream_entrypoint
     from parser_agent.services import runtime as parser_runtime
@@ -491,7 +506,8 @@ def test_apply_dream_keeps_mail_open_when_gate_fails(postgres_registry, monkeypa
     assert report["application"]["feedback"]["resolved_recovery"] == []
     assert report["application"]["verification"]["ok"] is True
     item = next(
-        feedback for feedback in postgres_registry.list_feedback(None) if feedback["category"] == "uncovered_raw"
+        message for message in postgres_registry.list_exchange_messages(status=None)
+        if message["payload"].get("category") == "uncovered_raw"
     )
     assert item["status"] == "open"
 

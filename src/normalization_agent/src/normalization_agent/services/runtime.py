@@ -35,14 +35,7 @@ def _last_applied_dream_run_at() -> datetime | None:
             .order_by(NormalizationDreamRunRecord.id.desc())
             .limit(1)
         )
-    if record is None:
-        return None
-    created_at = record.created_at
-    if isinstance(created_at, str):
-        created_at = datetime.fromisoformat(created_at)
-        if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=timezone.utc)
-    return created_at
+    return record.created_at if record is not None else None
 
 
 def _dream_input_count() -> int:
