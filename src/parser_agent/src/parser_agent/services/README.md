@@ -48,11 +48,11 @@ web и `normalization_agent` импортируют `runtime` под алиас�
 | `cases.py` | форма наблюдения: заведение case, слоты, деривация `decision`/`parser_id` (dispatch + diff с base_release), submit-гейт |
 | `publication.py` | `publish_draft` (путь релиза), `with_evidence_history`, контракт `SemanticIndexer` |
 | `research.py` | сохранение исследования + пересчёт семантики в одной транзакции |
-| `semantic.py` | тексты документов, embedding-индекс, поиск, preflight, лексический фолбэк |
+| `semantic.py` | тексты документов, embedding-индекс, поиск, preflight, лексический фолбэк (механизм encode/lexical — `agent_core.embedding`, конфиг и сетевой клиент — здесь) |
 | `dream.py` | consolidation-находки, recovery, слияние внешних предложений, локализационная обвязка |
 | `feedback.py` | форматы жалоб (capability / normalizer→parser / runner) и разрешение |
 | `pack.py` | YAML-pack `parser-pack-v1`: замыкание выбора, research/feedback при парсере, `pack_hash` |
-| `websearch.py` | SearXNG-клиент с privacy-гардами |
+| `websearch.py` | SearXNG-клиент с privacy-гардами (гарды и HTTP — `agent_core.websearch`, ENV-разрешение — здесь) |
 | `workbench.py` | `analyze` (строка → статус/подсказки), `search_components`, `probe_components` |
 | `workbench_components.py` | `component_usage`: кем используются кирпичики (замыкание) |
 | `workbench_preview.py` | candidate-snapshot и прогон по нему; заглушки полей для preview |

@@ -59,7 +59,7 @@ run_observation(observation.py)
 | Файл | Назначение |
 |---|---|
 | `cli.py` | `make_agent()` — сборка агента; `main()` — CLI: один RAW-аргумент или интерактивный диалог (`/exit` — выход) |
-| `model.py` | `make_model()` — ChatDeepSeek (`langchain-deepseek`): env `PARSER_AI_*` через `Settings`, timeout > 0, `max_retries=5`, streaming |
+| `model.py` | `make_model()` — env-обвязка (`PARSER_AI_*` через `Settings`, timeout > 0); само конструирование ChatDeepSeek (`max_retries=5`, streaming) — `agent_core.llm.make_chat_model` |
 | `tools.py` | `REGISTRY_TOOLS` — доменные инструменты (см. ниже); каждый результат пропускается через `ToolResult`; мутируемость — поле `RegistryTool.mutates` (читает guard цикла) |
 | `loop.py` | `run_step` — цикл со стримингом, лимитами, recovery-петлями; `unwrap_json_fence`; формат ошибок `error_response` |
 | `observation.py` | `run_observation` — обёртка одного наблюдения: case-форма, промпт, трасса, feedback при провале, сохранение research |
@@ -68,7 +68,7 @@ run_observation(observation.py)
 | `checkpoint.py` | `trajectory_checkpoint` — каждые N tool-вызовов вставляет prompt «Контрольная точка» (MEMORY-блок + attempt ledger) и пишет чекпойнт в трассу через stream_writer |
 | `limits.py` | лимиты цикла + `check_agent_limits` + `compaction_settings` (см. таблицу env) |
 | compaction (из `agent_core.compaction`) | сворачивает tool-результаты старше `PARSER_AGENT_COMPACT_KEEP_ROUNDS` раундов в дайджест на уровне model-запроса (`request.override`); история/checkpoint-ledger/трасса остаются полными, факт свёртки едет в трассу (`compaction`-событие) через custom-канал stream |
-| `metrics.py` | бюджет model-вызовов и токенов из `usage_metadata` (`token_usage_status`: unavailable/partial/available) |
+| `metrics.py` | ре-экспорт `agent_core.metrics` — бюджет model-вызовов и токенов из `usage_metadata` (`token_usage_status`: unavailable/partial/available) |
 | `prompts/` | `registry_system.md` (системный), `registry_research.md` (исследовательский, `{log}`-плейсхолдер); **сборка в одну точку**: `system_prompt()`, `observation_prompt(raw, case_id)`; `PROMPT_VERSION`; механизмы (`escape_log_markers`, `prompt_hash`) — общее ядро `agent_core.prompting`, реэкспортируются отсюда; собранные тексты пинит `test_prompt_golden.py` |
 
 Трасса прогона (`TrajectoryRecorder`, `agent_core.trajectory` из общего ядра

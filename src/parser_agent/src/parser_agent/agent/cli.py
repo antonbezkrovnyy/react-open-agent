@@ -40,7 +40,7 @@ def make_agent():
     # Хэш системного промпта в trajectory: трасса становится воспроизводимой
     # и по схеме, уходящей модели (она меняется с каждой правкой домена).
     try:
-        agent.system_prompt_sha256 = prompt_hash(prompt)
+        setattr(agent, "system_prompt_sha256", prompt_hash(prompt))
     except Exception:
         pass
     return agent

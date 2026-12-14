@@ -10,15 +10,21 @@ name = "agent-core"
 version = "0.1.0"
 source = { editable = "../agent_core" }
 dependencies = [
+    { name = "httpx" },
+    { name = "httpx2" },
     { name = "langchain" },
     { name = "langchain-core" },
+    { name = "langchain-deepseek" },
     { name = "pydantic" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "httpx2", specifier = ">=2.16.2,<3" },
     { name = "langchain", specifier = ">=1.0" },
     { name = "langchain-core", specifier = ">=1.0" },
+    { name = "langchain-deepseek", specifier = ">=1.2.1" },
     { name = "pydantic", specifier = ">=2.0" },
 ]
 

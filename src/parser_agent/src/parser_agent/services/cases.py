@@ -87,7 +87,10 @@ def derive_verdict(case: dict) -> dict:
     selected = dispatch(snapshot, case["raw"])
     if selected["status"] != "covered":
         return {"decision": "unknown", "parser_id": None, "dispatch_status": selected["status"]}
-    parser_id = selected["parser_id"]
+    parser_id = selected.get("parser_id")
+    if parser_id is None:
+        # сломанный инвариант движка (тот же guard, что в engine.execute_observation)
+        raise RuntimeError("covered dispatch without parser result")
     current = next(item for item in snapshot.parsers if item.parser_id == parser_id)
     base = load_release(case["base_release"])
     base_parser = None if base is None else next(

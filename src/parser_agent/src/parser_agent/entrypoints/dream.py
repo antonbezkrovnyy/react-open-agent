@@ -1,4 +1,5 @@
 import argparse
+import importlib
 import json
 from pathlib import Path
 import re
@@ -165,9 +166,10 @@ def _load_extraction_requirement(item: dict):
     if not requirement_id:
         return None
     try:
-        from normalization_agent.storage.requirements import get_requirement
-
-        stored = get_requirement(requirement_id)
+        # нормализатор — опциональный сосед по монорепо (в venv парсера его может не быть);
+        # импорт именно runtime-опциональный, поэтому importlib, а не from-import.
+        requirements = importlib.import_module("normalization_agent.storage.requirements")
+        stored = requirements.get_requirement(requirement_id)
         return stored["requirement"] if stored is not None else None
     except Exception:
         return None

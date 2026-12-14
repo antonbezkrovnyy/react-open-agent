@@ -49,4 +49,6 @@ def update_localization(session: Session, research_id: int, response_ru: dict, r
 
 
 def research_count(session: Session) -> int:
-    return session.scalar(select(func.count()).select_from(ResearchRecord))
+    # COUNT всегда даёт ровно одну строку; scalar_one честно кодирует инвариант
+    # (пустого результата быть не может) и не оставляет None в типе.
+    return session.execute(select(func.count()).select_from(ResearchRecord)).scalar_one()

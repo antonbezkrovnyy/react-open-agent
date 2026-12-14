@@ -81,6 +81,7 @@ def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monk
 
 
 def test_model_uses_bounded_sdk_retries(monkeypatch):
+    import agent_core.llm as core_llm
     import parser_agent.agent.model as agent
     captured = {}
 
@@ -88,7 +89,8 @@ def test_model_uses_bounded_sdk_retries(monkeypatch):
         def __init__(self, **kwargs):
             captured.update(kwargs)
 
-    monkeypatch.setattr(agent, "ChatDeepSeek", FakeModel)
+    # сборка переехала в agent_core.llm (seam closed), обвязка — на месте
+    monkeypatch.setattr(core_llm, "ChatDeepSeek", FakeModel)
     monkeypatch.setattr(agent, "load_dotenv", lambda: None)
     agent.make_model()
     assert captured["max_retries"] == 5

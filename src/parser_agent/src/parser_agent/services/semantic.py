@@ -1,11 +1,18 @@
 import json
-import math
 import os
 import re
 from typing import Protocol
 
 from openai import OpenAI
 
+# Механизмы переехали в agent_core.embedding (2026-12, seam closed); normalize_vector —
+# ре-экспорт для тестов-пинов, конфиг и сетевой клиент остаются здесь.
+from agent_core.embedding import (
+    encode as _core_encode,
+    encode_many as _core_encode_many,
+    lexical_score,
+    normalize_vector,  # noqa: F401 — ре-экспорт (tests/test_error_codes.py)
+)
 from parser_agent.config import Settings
 from parser_agent.domain.models import RegistrySnapshot, SourceRef
 from parser_agent.domain.models.primitives import canonical_hash
@@ -41,23 +48,12 @@ def embedding_client(timeout=30.0, max_retries=2):
     return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=max_retries)
 
 
-def normalize_vector(vector: list[float]) -> list[float]:
-    norm = math.sqrt(sum(value * value for value in vector))
-    if not norm:
-        raise ValueError("embedding_provider_returned_zero_vector")
-    return [value / norm for value in vector]
-
-
 def encode(client, text: str) -> list[float]:
-    response = client.embeddings.create(model=model_name(), input=text)
-    return normalize_vector(list(response.data[0].embedding))
+    return _core_encode(client, text, model_name())
 
 
 def encode_many(client, texts: list[str]) -> list[list[float]]:
-    if not texts:
-        return []
-    response = client.embeddings.create(model=model_name(), input=texts)
-    return [normalize_vector(list(item.embedding)) for item in response.data]
+    return _core_encode_many(client, texts, model_name())
 
 
 def encode_batch(client, batch: list[dict]) -> list[list[float]]:
@@ -220,14 +216,7 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
         return {"ok": False, "mode": "lexical_fallback", "error": error_detail(error), "indexed": 0}
 
 
-def lexical_score(query: str, text: str, name: str) -> float:
-    tokens = set(re.findall(r"[A-Za-z0-9_]+", query.lower()))
-    if not tokens:
-        return 0.0
-    text_tokens = set(re.findall(r"[A-Za-z0-9_]+", text.lower()))
-    overlap = len(tokens.intersection(text_tokens)) / len(tokens)
-    name_hits = sum(token in name.lower() for token in tokens) / len(tokens)
-    return round(min(1.0, overlap + 0.15 * name_hits), 6)
+
 
 
 def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], timeout=8.0) -> dict:

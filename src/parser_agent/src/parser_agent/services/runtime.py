@@ -169,7 +169,8 @@ def research_count() -> int:
 
 def semantic_count() -> int:
     with Session(engine()) as session:
-        return session.scalar(select(func.count()).select_from(SemanticEmbeddingRecord))
+        # COUNT всегда даёт ровно одну строку (см. storage/research.research_count).
+        return session.execute(select(func.count()).select_from(SemanticEmbeddingRecord)).scalar_one()
 
 
 def run_dream(request=None, raws: list[str] | None = None) -> dict:

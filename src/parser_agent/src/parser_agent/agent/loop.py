@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 import json
-import re
 import time
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -9,6 +8,7 @@ from pydantic import ValidationError
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from .tools import MUTATING_TOOLS
+from agent_core.prompting import unwrap_json_fence  # ре-экспорт через namespace loop ждали entrypoints/dream и тесты
 from agent_core.trajectory import TrajectoryRecorder
 from .validation import check_response
 
@@ -307,12 +307,4 @@ def run_step(
             print(f"Агент: {response.model_dump_json(indent=2)}")
         return response
 
-def unwrap_json_fence(content: str) -> str:
-    stripped = content.strip()
-    blocks = list(re.finditer(r"```(?:json)?\s*(\{.*?\})\s*```", stripped, flags=re.DOTALL | re.IGNORECASE))
-    if blocks:
-        return blocks[-1].group(1).strip()
-    lines = stripped.splitlines()
-    if len(lines) >= 2 and lines[0].strip().lower() in {"```", "```json"} and lines[-1].strip() == "```":
-        return "\n".join(lines[1:-1]).strip()
-    return stripped
+
