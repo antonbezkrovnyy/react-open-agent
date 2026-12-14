@@ -468,6 +468,34 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
     assert unrelated["status"] == "open"
 
 
+def test_apply_dream_keeps_mail_open_when_gate_fails(postgres_registry, monkeypatch):
+    pytest.importorskip("normalization_agent")
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+    active = postgres_registry.load_active()
+    covered_raw = active.parsers[0].evidence[0].raw
+    postgres_registry.report_feedback("uncovered_raw", "Covered already RAW", [covered_raw], blocking=True)
+
+    from parser_agent.entrypoints import dream as dream_entrypoint
+    from parser_agent.services import runtime as parser_runtime
+
+    monkeypatch.setattr(
+        parser_runtime, "apply_compaction", lambda: {"ok": False, "error": "compaction_equivalence_failed"}
+    )
+    report = dream_entrypoint.apply_dream(
+        DreamRequest(), [], localization_model=FakeLocalizationModel()
+    )
+
+    assert report["application"]["ok"] is False
+    assert report["application"]["feedback"]["resolved_recovery"] == []
+    assert report["application"]["verification"]["ok"] is True
+    item = next(
+        feedback for feedback in postgres_registry.list_feedback(None) if feedback["category"] == "uncovered_raw"
+    )
+    assert item["status"] == "open"
+
+
 def test_draft_cleanup_deletes_only_published_with_persisted_release(postgres_registry):
     snapshot = publishable_compactable_snapshot()
     published_draft = postgres_registry.save_draft(snapshot)

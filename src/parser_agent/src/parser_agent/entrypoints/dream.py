@@ -51,10 +51,16 @@ def _metrics_delta(before: dict, after: dict) -> dict:
     }
 
 
-def _resolve_recovered(raw: str) -> None:
+def _resolve_mail(covered_raws: list[str]) -> list[int]:
+    """Закрытие recovery-писем — только по факту coverage на финальном active
+    release; вызывается последним шагом apply_dream при зелёных гейтах."""
+    covered = set(covered_raws)
+    resolved = []
     for item in runtime.list_feedback("open", agent="parser", inbox=True):
-        if item["category"] in RECOVERED_FEEDBACK_CATEGORIES and raw in item["evidence"]:
+        if item["category"] in RECOVERED_FEEDBACK_CATEGORIES and covered & set(item["evidence"]):
             runtime.resolve_feedback(item["id"], "RAW покрывается active Registry после Dream recovery.")
+            resolved.append(item["id"])
+    return resolved
 
 
 def _verify(raws: list[str]) -> dict:
@@ -74,7 +80,6 @@ def _verify(raws: list[str]) -> dict:
             continue
         if selected["dispatch_status"] == "covered":
             covered += 1
-            _resolve_recovered(raw)
         else:
             unresolved.append({
                 "observation": index,
@@ -105,7 +110,6 @@ def recover_observations(raws: list[str], agent=None) -> dict:
             continue
         if selected["dispatch_status"] == "covered":
             covered_without_model += 1
-            _resolve_recovered(raw)
             continue
 
         before = dict(metrics)
@@ -131,7 +135,6 @@ def recover_observations(raws: list[str], agent=None) -> dict:
             selected = execute_observation(snapshot, raw)
             if selected["dispatch_status"] != "covered":
                 raise RuntimeError(f"dream_research_not_covered:{selected['dispatch_status']}")
-            _resolve_recovered(raw)
             researched.append({
                 "observation": index,
                 "raw": raw,
@@ -273,19 +276,15 @@ def process_extraction_feedback(inbox: list[dict], agent=None) -> dict:
                 "research": research,
             })
             continue
-        version = runtime.load_active().version
-        runtime.resolve_feedback(
-            item["id"],
-            f"Dream: extraction requirement и все golden tests выполнены на active release {version}.",
-        )
         items.append({
             "feedback_id": item["id"],
             "requirement_id": requirement.requirement_id,
-            "status": "resolved",
+            "status": "verified",
             "research": research,
         })
+    # verified = требование выполнено; закрытие письма — за финальными гейтов apply_dream
     return {
-        "ok": all(item["status"] == "resolved" for item in items),
+        "ok": all(item["status"] == "verified" for item in items),
         "items": items,
         "verification_raws": verification_raws,
         **metrics,
@@ -450,14 +449,32 @@ def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization
     compaction = runtime.apply_compaction()
     localization = apply_localization(localization_model)
     additional_raws = list(dict.fromkeys([*coverage_raws, *extraction["verification_raws"]]))
-    verification = _verify([*raws, *additional_raws])
+    mail_raws = [*raws, *additional_raws]
+    verification = _verify(mail_raws)
     cleanup = runtime.cleanup_drafts()
+    # Почта закрывается последним шагом: recovery, компактизация, локализация и
+    # coverage-верификация должны быть зелёные — иначе письма остаются открытыми.
+    resolved_recovery: list[int] = []
+    if verification["ok"] and compaction.get("ok", False) and localization.get("ok", False):
+        resolved_recovery = _resolve_mail(mail_raws)
+        version = runtime.load_active().version
+        for item in extraction["items"]:
+            if item["status"] != "verified":
+                continue
+            result = runtime.resolve_feedback(
+                item["feedback_id"],
+                f"Dream: extraction requirement и все golden tests выполнены на active release {version}.",
+            )
+            item["status"] = "resolved" if result["ok"] else "resolve_failed"
+            if not result["ok"]:
+                item["errors"] = [str(result.get("error", "feedback_resolve_failed"))]
     deferred = [{
         "feedback_id": item["id"],
         "category": item["category"],
         "reason": "Нет typed parser action; запись оставлена открытой.",
     } for item in inbox if item["category"] not in RECOVERED_FEEDBACK_CATEGORIES | {"extraction_requirement"}]
-    feedback_ok = extraction["ok"]
+    feedback_ok = all(item["status"] == "resolved" for item in extraction["items"])
+    extraction["ok"] = feedback_ok
     ok = all([
         verification["ok"],
         compaction.get("ok", False),
@@ -478,13 +495,17 @@ def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization
                 "inbox": len(inbox),
                 "extraction": extraction,
                 "deferred": deferred,
+                "resolved_recovery": resolved_recovery,
+                "resolved_extraction": [
+                    item["feedback_id"] for item in extraction["items"] if item["status"] == "resolved"
+                ],
             },
             "compaction": compaction,
             "localization": localization,
             "draft_cleanup": cleanup,
             "verification": verification,
         },
-        "note": "Dream применил recovery, typed feedback, эквивалентную компактизацию и локализацию; capture-mutation кандидаты остаются диагностическими сигналами.",
+        "note": "Dream применил recovery, typed feedback, эквивалентную компактизацию и локализацию; закрытие почты — последним шагом только при зелёных гейтах; capture-mutation кандидаты остаются диагностическими сигналами.",
     }
 
 

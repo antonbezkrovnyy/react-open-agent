@@ -60,16 +60,18 @@ storage — персистентность, services — оркестрацию,
 - Межагентские требования: `agent_core.exchange` (`ExchangeRequest` /
   `ExchangeResponse`, идемпотентный `signature()`); adoption агентами — с
   приходом mapper.
-- «Сон» (`dream`) есть у обоих агентов, публикация — только через гейт.
-  Нормализатор: двухфазный — **сначала компактификация ядра реестра, затем
-  отработка почты**; триггер — по времени или объёму входа
-  (`agent_core.dream_trigger`); публикация за гейтом replay-эквивалентности.
-  Парсер (`entrypoints/dream.py`): триггер — инициатор (`manual` / сигнал
+- «Сон» (`dream`) есть у обоих агентов с единым инвариантом фаз: **работа
+  (recovery/кандидаты) → детерминированная компактификация после работы под
+  equivalence-гейтом → верификация и публикация только при всём зелёном →
+  закрытие почты последним шагом** (письмо не закрывается, пока гейты сна не
+  прошли). Нормализатор: триггер — по времени или объёму входа
+  (`agent_core.dream_trigger`); публикация за гейтом replay-эквивалентности;
+  `process_feedback` резолвит письма после publish. Парсер
+  (`entrypoints/dream.py`): триггер — инициатор (`manual` / сигнал
   `normalization` / `automatic` после corpus-прогона при `PARSER_DREAM_AUTO`);
-  применение = recovery по inbox → typed feedback → компактизация (гейт
-  `compaction_equivalence_failed`) → локализация → верификация coverage всех
-  RAW на active release; всё зелёное — иначе не применяется. Расхождение с
-  двухфазным порядком — долг в `src/parser_agent/AGENTS.md`.
+  компактизация — гейт `compaction_equivalence_failed`, верификация — coverage
+  всех RAW на active release, `_resolve_mail` закрывает письма финальным
+  шагом.
 - История наблюдения сжимается `compaction_middleware` только в model-запросе
   (env `*_AGENT_COMPACT_KEEP_ROUNDS` / `..._PREVIEW`); трасса и история — полные.
 
