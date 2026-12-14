@@ -7,25 +7,40 @@ if (-not $env:PARSER_DATABASE_URL) {
 }
 $env:PARSER_SEMANTIC_MODE = 'lexical'
 
-function Invoke-Step([string]$project, [scriptblock]$block) {
+# Каждая команда шага проверяется отдельно (см. check-fast.ps1): падение
+# миграций не должно затираться зелёным pytest.
+function Invoke-Step([string]$project, [string[]]$commands) {
     Push-Location (Join-Path $root "src/$project")
     try {
-        & $block
-        if ($LASTEXITCODE -ne 0) { $script:failed += $project }
+        foreach ($command in $commands) {
+            Invoke-Expression $command
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "[$project] failed: $command"
+                $script:failed += $project
+            }
+        }
     } finally {
         Pop-Location
     }
 }
 
-Invoke-Step 'parser_agent' {
-    uv run alembic -c alembic.ini upgrade head
+Invoke-Step 'parser_agent' @(
+    'uv run alembic -c alembic.ini upgrade head',
     # xdist: каждый воркер получает parser_test_gwN (conftest), tests не толкаются за schema-drop.
     # -n 2: на 16-ГБ/8-ядерной машине этой экосистемы 4 одновременных Postgres-воркера уже душат хост.
-    uv run pytest -q -m db -n 2
-}
+    'uv run pytest -q -m db -n 2'
+)
 
-Invoke-Step 'normalization_agent' {
-    uv run pytest -q -m db
+$env:NORMALIZATION_DATABASE_URL = $env:PARSER_DATABASE_URL
+try {
+    Invoke-Step 'normalization_agent' @(
+        # CLI-путь миграций (alembic.ini, своя normalization_alembic_version) на тестовой БД:
+        # pytest наводит схемы через storage.migrations, этот шаг проверяет конфиг CLI
+        'uv run alembic -c alembic.ini upgrade head',
+        'uv run pytest -q -m db'
+    )
+} finally {
+    Remove-Item Env:NORMALIZATION_DATABASE_URL -ErrorAction SilentlyContinue
 }
 
 if ($failed.Count -gt 0) {
