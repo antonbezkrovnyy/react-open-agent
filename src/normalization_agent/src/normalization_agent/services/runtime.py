@@ -1,5 +1,8 @@
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 
+from agent_core.dream_trigger import DreamTrigger
 from normalization_agent.services import cases as case_service
 from normalization_agent.services import parser_registry
 from normalization_agent.services import research as research_service
@@ -13,7 +16,39 @@ from normalization_agent.storage.feedback import list_feedback, report_feedback,
 from normalization_agent.engine.normalize import expand_profile_rules, normalize as normalize_record
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.services.workbench import normalization_work, publish_work, save_work
+from parser_agent.config import Settings
 from parser_agent.domain import RegistrySnapshot
+
+
+def _dream_trigger() -> DreamTrigger:
+    max_age = int(Settings.config_value("NORMALIZATION_DREAM_TRIGGER_MAX_AGE_SECONDS") or "86400")
+    min_inputs = int(Settings.config_value("NORMALIZATION_DREAM_TRIGGER_MIN_NEW_INPUTS") or "1")
+    return DreamTrigger(max_age_seconds=max_age, min_new_inputs=min_inputs)
+
+
+def _last_applied_dream_run_at() -> datetime | None:
+    ensure_schema()
+    with Session(engine()) as session:
+        record = session.scalar(
+            select(NormalizationDreamRunRecord)
+            .where(NormalizationDreamRunRecord.applied.is_(True))
+            .order_by(NormalizationDreamRunRecord.id.desc())
+            .limit(1)
+        )
+    if record is None:
+        return None
+    created_at = record.created_at
+    if isinstance(created_at, str):
+        created_at = datetime.fromisoformat(created_at)
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+    return created_at
+
+
+def _dream_input_count() -> int:
+    # Входы сна: открытые фидбеки + активные extraction-требования (proxy для
+    # объёма работы, накопленной с последнего прогона).
+    return len(list_feedback(status="open")) + len(list_requirements(status=""))
 
 
 class NormalizationService:
@@ -337,13 +372,32 @@ class NormalizationService:
             "created_at": record.created_at,
         } for record in records]}
 
-    def dream(self, apply: bool = False, force_discovery: bool = False, runner=None) -> dict:
+    def dream(self, apply: bool = False, force_discovery: bool = False, runner=None, force: bool = False) -> dict:
         # runner внедряется сверху (entrypoints -> agent.dream.run_dream): services не знает про LLM-слой.
         if not apply:
             from normalization_agent.services.dream import dream_report
             return dream_report(self.parser_snapshot, self.snapshot)
         if runner is None:
             return {"ok": False, "error": "dream_runner_required"}
+        if not force:
+            trigger = _dream_trigger()
+            last_run_at = _last_applied_dream_run_at()
+            inputs_since_last_run = _dream_input_count()
+            due = trigger.due(
+                last_run_at=last_run_at,
+                inputs_since_last_run=inputs_since_last_run,
+                now=datetime.now(timezone.utc),
+            )
+            if not due["due"]:
+                return {
+                    "ok": True,
+                    "due": False,
+                    "reason": due["reason"],
+                    "age_seconds": due["age_seconds"],
+                    "inputs_since_last_run": inputs_since_last_run,
+                    "trigger": {"max_age_seconds": trigger.max_age_seconds, "min_new_inputs": trigger.min_new_inputs},
+                    "message": "Dream ещё не созрел: ни порога возраста, ни порога объёма входа не достигнут.",
+                }
         previous = self.snapshot.version
         result = runner(self.parser_snapshot, self.snapshot, apply=True, force_discovery=force_discovery)
         published_version = result.get("application", {}).get("publication", {}).get("version", previous)

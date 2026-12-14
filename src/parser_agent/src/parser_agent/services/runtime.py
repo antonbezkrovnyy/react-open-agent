@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from parser_agent.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
 from parser_agent.engine import compact_snapshot
+from parser_agent.services import exchange as exchange_service
 from parser_agent.services.publication import publish_draft as publish_release
 from parser_agent.services.publication import with_evidence_history as merge_release_history
 from parser_agent.services.research import save_research as save_research_result
@@ -121,6 +122,30 @@ def list_feedback(
 def resolve_feedback(feedback_id: int, resolution: str) -> dict:
     with session_scope() as session:
         return feedback_repository.resolve_feedback(session, feedback_id, resolution)
+
+
+def list_exchange_messages(
+    *,
+    status: str | None = "open",
+    recipient: str = "",
+    sender: str = "",
+    kind: str = "",
+) -> list[dict]:
+    return exchange_service.list_messages(status=status, recipient=recipient, sender=sender, kind=kind)
+
+
+def normalization_to_parser(
+    category: str,
+    parser_id: str,
+    summary: str,
+    evidence: list[str],
+    proposed_contract: str,
+    blocking: bool = False,
+    details: dict | None = None,
+) -> dict:
+    return exchange_service.normalization_to_parser(
+        category, parser_id, summary, evidence, proposed_contract, blocking, details,
+    )
 
 
 def feedback_counts() -> dict:

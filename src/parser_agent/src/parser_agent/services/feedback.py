@@ -62,25 +62,7 @@ def capability_problem(
     )
 
 
-def normalization_to_parser(
-    category: str,
-    parser_id: str,
-    summary: str,
-    evidence: list[str],
-    proposed_contract: str,
-    blocking: bool = False,
-    details: dict | None = None,
-) -> dict:
-    return _report(
-        category,
-        summary,
-        evidence,
-        blocking=blocking,
-        agent="normalization",
-        target_agent="parser",
-        proposed_contract=proposed_contract,
-        details={"parser_id": parser_id, **(details or {})},
-    )
+
 
 
 def runner_problem(

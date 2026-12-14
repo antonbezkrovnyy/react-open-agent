@@ -334,8 +334,8 @@ class NormalizationSession:
                 "parser_id": self.parser_id,
             },
         )
-        from parser_agent.services.feedback import normalization_to_parser
-        linked = normalization_to_parser(
+        from parser_agent.services import runtime as parser_runtime
+        linked = parser_runtime.normalization_to_parser(
             "extraction_requirement",
             self.parser_id,
             summary,

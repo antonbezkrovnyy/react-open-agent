@@ -340,7 +340,7 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
     pytest.importorskip("normalization_agent")
     from normalization_agent.domain.models.requirements import ExtractionRequirement
     from normalization_agent.services.extraction import propose_requirement
-    from parser_agent.services.feedback import normalization_to_parser
+    from parser_agent.services.exchange import normalization_to_parser
 
     snapshot = publishable_compactable_snapshot()
     saved = postgres_registry.save_draft(snapshot)

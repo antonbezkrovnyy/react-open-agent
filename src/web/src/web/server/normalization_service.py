@@ -61,7 +61,7 @@ class NormalizationRegistryService:
         if not result.get("ok"):
             return result
         artifact = result["requirement"]
-        from parser_agent.services.feedback import normalization_to_parser
+        from parser_agent.services.exchange import normalization_to_parser
         linked = normalization_to_parser(
             "extraction_requirement",
             parser_id,

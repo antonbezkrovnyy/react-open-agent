@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Index, Integer, String, Text, text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import JSON
@@ -76,6 +76,26 @@ class FeedbackRecord(Base):
             postgresql_where=text("status = 'open'"),
         ),
     )
+
+
+class ExchangeMessageRecord(Base):
+    __tablename__ = "parser_exchange_messages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    signature: Mapped[str] = mapped_column(String, unique=True, index=True)
+    kind: Mapped[str] = mapped_column(String)
+    sender: Mapped[str] = mapped_column(String)
+    recipient: Mapped[str] = mapped_column(String)
+    subject: Mapped[str] = mapped_column(String)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    blocking: Mapped[bool] = mapped_column(Boolean, default=False)
+    evidence: Mapped[list] = mapped_column(JSON_VALUE, default=list)
+    proposed_contract: Mapped[str] = mapped_column(String, default="")
+    request_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    resolution: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class SemanticEmbeddingRecord(Base):

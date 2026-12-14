@@ -94,6 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
     dream = commands.add_parser("dream")
     dream.add_argument("--apply", action="store_true")
     dream.add_argument("--discover", action="store_true")
+    dream.add_argument("--force", action="store_true", help="Пропустить DreamTrigger-проверку (запуск вне расписания)")
     dream_list = commands.add_parser("dream-list")
     dream_list.add_argument("--limit", type=int, default=100)
     return parser
@@ -190,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
             result = service.resolve_feedback(args.feedback_id, args.resolution)
         elif args.command == "dream":
             from normalization_agent.agent.dream import run_dream
-            result = service.dream(apply=args.apply, force_discovery=args.discover, runner=run_dream)
+            result = service.dream(apply=args.apply, force_discovery=args.discover, runner=run_dream, force=args.force)
         elif args.command == "dream-list":
             result = service.dream_runs(args.limit)
         else:

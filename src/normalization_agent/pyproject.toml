@@ -125,8 +125,8 @@ ignore_imports = [
     "normalization_agent.services.parser_registry -> parser_agent.services.runtime",
     # цикл читает research-записи парсера через тот же фасад
     "normalization_agent.agent.loop -> parser_agent.services.runtime",
-    # мост фидбека: закрытая форма обмена ящиками parser<->normalization
-    "normalization_agent.agent.session -> parser_agent.services.feedback",
+    # agent.session пишет cross-agent требование через публичный runtime-фасад парсера
+    "normalization_agent.agent.session -> parser_agent.services.runtime",
     # component_items — рантайм-форма компонентов парсера для инспекции
     "normalization_agent.services.workbench -> parser_agent.services.workbench",
 ]

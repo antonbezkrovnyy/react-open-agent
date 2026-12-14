@@ -35,7 +35,7 @@ Services — оркестрирующий слой: из смысла движк
 | `entrypoints/corpus` | `runtime`, `feedback`, `semantic.preflight`, `DreamRequest` |
 | `entrypoints/visualize` | `runtime.load_active` (HTML-дерево реестра) |
 | web server (`src/web`) | `runtime`, `workbench`, `dream.DreamRequest`, `pack.export_pack` |
-| `normalization_agent` | `runtime` (алиас `registry_storage`), `semantic`, `workbench.component_items`, `feedback.normalization_to_parser` |
+| `normalization_agent` | `runtime` (алиас `registry_storage`), `semantic`, `workbench.component_items`, `exchange.normalization_to_parser` (cross-agent envelope в `parser_exchange_messages`) |
 
 web и `normalization_agent` импортируют `runtime` под алиасом
 `registry_storage`: его имена — межпакетный контракт не слабее кодов ошибок.

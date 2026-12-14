@@ -118,8 +118,12 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   config не допускается; `agent_factory`/`model_factory` цикла — обязательные
   keyword-параметры.
 - **Остаток паритета структуры с парсером**: швы закрыты (было 16
-  `ignore_imports`, осталось 4 осознанных интерфейса); живут как отложенные
-  решения разукрупнение `services/workbench.py` и `entrypoints/cli.py`, adoption
-  `agent_core.exchange`/`dream_trigger` (вместе с третьим агентом) — это общие
-  решения владельца, не молча. Чеклист `DESIGN_agent-parity.md` выполнен целиком
-  и удалён (2026-12): фазы, измерения и решения прохода — в git-истории.
+  `ignore_imports`, осталось 4 осознанных интерфейса); `agent_core.exchange`
+  и `agent_core.dream_trigger` приняты к использованию (2026-12): обмен
+  требованиями между агентами хранится в `parser_exchange_messages` через общий
+  конверт `ExchangeRequest`/`ExchangeResponse`, dream нормализатора проверяет
+  `DreamTrigger.due()` перед запуском. Живут как отложенные решения
+  разукрупнение `services/workbench.py` и `entrypoints/cli.py` (вместе с третьим
+  агентом) — это общие решения владельца, не молча. Чеклист
+  `DESIGN_agent-parity.md` выполнен целиком и удалён (2026-12): фазы, измерения
+  и решения прохода — в git-истории.
