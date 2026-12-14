@@ -9,8 +9,18 @@
 | Модуль | Что | Откуда |
 |---|---|---|
 | `trajectory.py` | `TrajectoryRecorder` — append-only JSONL-трасса прогона, дедуп tool-вызовов по fingerprint, `summary()` | `parser_agent.agent.trajectory` (нормализатор уже читал её через seam — seam удалён) |
-| `prompting.py` | `prompt_hash`, `escape_log_markers` (`<log>`-граница) | `agent/prompts` обоих агентов (копии были идентичны) |
+| `prompting.py` | `prompt_hash`, `escape_log_markers` (`<log>`-граница), `unwrap_json_fence` (снятие markdown-обёртки ответа) | `agent/prompts` обоих агентов; фенс — `parser_agent.agent.loop` (циклы ре-импортируют) |
 | `checks.py` | движки `main_error_codes` / `main_domain_docs` | `scripts/check_*.py` обоих агентов (скрипты остались тонкими конфиг-обёртками: каталог/модули/ALLOW_MISSING — у агента) |
+| `llm.py` | `make_chat_model(model, base_url, api_key, timeout_seconds)` — сборка ChatDeepSeek (temperature 0, SecretStr, bounded retries, streaming) | `parser_agent.agent.model` (env-обвязка `make_model()` живёт у каждого агента) |
+| `metrics.py` | `make_model_metrics` / `record_model_metrics` — бюджет вызовов/токенов из `usage_metadata` | `parser_agent.agent.metrics` (у парсера модуль — ре-экспорт) |
+| `websearch.py` | `searxng_search(query, limit, *, config_value, http)` — SearXNG с гардами обезличивания (RAW/IP/мультистрока не уходят в сеть) | `parser_agent.services.websearch` (сервисы обоих агентов — ENV-обвязки с точками инъекции) |
+| `embedding.py` | `normalize_vector` / `encode` / `encode_many` / `lexical_score` — механизм эмбеддингов и лексический фолбэк | `parser_agent.services.semantic` (конфиг и OpenAI-клиент остаются у агентов) |
+
+Переезд второй группы (llm/metrics/фенс/websearch/embedding, 2026-12-14) закрыл
+TODO(shared-kernel) в seam-контракте нормализатора: 16 `ignore_imports` стало 4,
+оставшиеся — осознанные межпакетные интерфейсы, не отложенное ядро. Ядро не
+читает конфигурацию и не строит сетевые клиенты: значения и клиенты приходят
+параметрами — ENV-ключи и патч-точки тестов живут у потребителей.
 
 Компакция (`compaction.py`): `compaction_middleware(keep_rounds, preview_chars,
 on_fold)` — middleware для `create_agent`, сворачивает tool-результаты старше

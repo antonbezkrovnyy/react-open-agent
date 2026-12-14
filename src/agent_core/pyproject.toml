@@ -1,9 +1,16 @@
 [project]
 name = "agent-core"
 version = "0.1.0"
-description = "Общее ядро агентских механизмов: JSONL-трасса, хэш/гарда промпта, движки репозиторных проверок"
+description = "Общее ядро агентских механизмов: JSONL-трасса, хэш/гарда промпта, движки репозиторных проверок, метрики/сборка модели, SearXNG-гарды, механизм эмбеддингов"
 requires-python = ">=3.14"
-dependencies = ["langchain-core>=1.0", "langchain>=1.0", "pydantic>=2.0"]
+dependencies = [
+    "langchain-core>=1.0",
+    "langchain>=1.0",
+    "pydantic>=2.0",
+    "langchain-deepseek>=1.2.1",
+    "httpx2>=2.16.2,<3",
+    "httpx>=0.28",
+]
 
 [dependency-groups]
 dev = [
