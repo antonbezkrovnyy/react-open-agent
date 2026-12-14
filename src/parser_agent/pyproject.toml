@@ -33,7 +33,7 @@ dev = [
 override-dependencies = ["regex>=2026.11.19"]
 
 [tool.uv.sources]
-# общее ядро механизмов (DESIGN_agent-parity, «Что общее»)
+# общее ядро механизмов (src/agent_core)
 agent-core = { path = "../agent_core", editable = true }
 
 [project.scripts]

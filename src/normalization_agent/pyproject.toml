@@ -27,7 +27,7 @@ dev = [
 ]
 
 [tool.uv.sources]
-# общее ядро механизмов (DESIGN_agent-parity, «Что общее»)
+# общее ядро механизмов (src/agent_core)
 agent-core = { path = "../agent_core", editable = true }
 parser-agent = { path = "../parser_agent", editable = true }
 
@@ -110,8 +110,8 @@ forbidden_modules = ["normalization_agent.agent", "normalization_agent.entrypoin
 
 # Соседний пакет: нормализатор читает парсер только через библиотечные seams.
 # LLM-механизмы (model/metrics/json-fence), websearch-гарды и эмбеддинги
-# переехали в agent_core — эти TODO(shared-kernel) закрыты (2026-12,
-# DESIGN_agent-parity). Оставшиеся имена — осознанные межпакетные интерфейсы,
+# переехали в agent_core — эти TODO(shared-kernel) закрыты (2026-12).
+# Оставшиеся имена — осознанные межпакетные интерфейсы,
 # а не отложенное ядро: runtime — публичный фасад парсера (его AGENTS.md),
 # feedback — контракт обмена ящиками, workbench — форматирование component_items
 # по доменной форме парсера (кандидат на пересмотр с третьим агентом).

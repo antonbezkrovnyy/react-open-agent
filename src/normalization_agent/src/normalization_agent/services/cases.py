@@ -3,7 +3,7 @@
 `verdict` — не данные модели: он выводится из фактов (прогон normalize на active
 release + наличие черновика относительно base_release). Форма хранит только то,
 что знает модель: reason, limitations. Вердикты доменные:
-reuse / extend / new_profile / blocked (DESIGN_agent-parity, зеркало case-form).
+reuse / extend / new_profile / blocked (зеркало парсерной case-form).
 """
 from uuid import uuid4
 

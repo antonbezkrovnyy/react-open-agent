@@ -1,4 +1,4 @@
-"""Golden на полный результат движка (DESIGN_agent-parity, фаза 2).
+"""Golden на полный результат движка (паритет-проход, 2026-12).
 
 Детерминизм пинится и поведенчески (двойные прогоны равны, test_normalization),
 но здесь запечатан ВЕСЬ NormalizationResult: normalized, lineage,

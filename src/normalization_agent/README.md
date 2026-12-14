@@ -118,7 +118,6 @@ reach into parser-agent internals»: долг shared-kernel закрыт в 2026
 `draft-publish`/`draft-list`, `release-list`, `requirement-list`/`requirement-show`/
 `requirement-action`, `feedback-list`/`feedback-resolve`, `dream`/`dream-list`.
 
-## План паритета
-
-`src/normalization_agent/DESIGN_agent-parity.md` — чеклист приведения структуры
-агента к изоморфной с parser_agent (фазы 1, 1б, 2 выполнены; остаток — в файле).
+Паритет структуры с parser_agent приведён к общему виду в 2026-12 (чеклист
+`DESIGN_agent-parity.md` выполнен и удалён; отложенные решения — в `AGENTS.md`,
+«Известные долги»).
