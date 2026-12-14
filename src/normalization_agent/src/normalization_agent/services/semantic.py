@@ -1,8 +1,8 @@
 """Семантика нормализатора: documents/индексация/поиск сущностей и research.
 
-Механизм эмбеддингов берётся у парсера (TODO shared-kernel), таблицы — через
-storage.semantic_index. Падение провайдера никогда не ломает поиск: честный
-lexical fallback с указанием причины.
+Механизм эмбеддингов — общее ядро `agent_core.embedding` (шов к парсеру
+закрыт в 2026-12), таблицы — через storage.semantic_index. Падение провайдера
+никогда не ломает поиск: честный lexical fallback с указанием причины.
 """
 import json
 import os
@@ -15,14 +15,26 @@ from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.engine.normalize import expand_profile_rules
 from normalization_agent.storage import semantic_index
 from normalization_agent.storage.db import Session as DatabaseSession, engine, ensure_schema
+from agent_core.embedding import (
+    encode as _core_encode,
+    encode_many as _core_encode_many,
+    lexical_score,
+)
 from parser_agent.config import Settings
 from parser_agent.domain.models.primitives import canonical_hash
-from parser_agent.services.semantic import (
-    encode,
-    encode_many,
-    lexical_score,
-    model_name,
-)
+
+
+def model_name() -> str:
+    # Ключ тот же, что у парсера (общий сетап эмбеддингов), разрешение — то же.
+    return Settings.config_value("EMBED_API_MODEL") or "lexical"
+
+
+def encode(client, text: str) -> list[float]:
+    return _core_encode(client, text, model_name())
+
+
+def encode_many(client, texts: list[str]) -> list[list[float]]:
+    return _core_encode_many(client, texts, model_name())
 
 
 MAX_EMBEDDING_DOCUMENT_CHARS = 16000

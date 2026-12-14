@@ -61,23 +61,37 @@ uv run normalization-agent init
 uv run normalization-agent status
 ```
 
-Прогоны требуют БД; тесты берут `parser_test`, если `NORMALIZATION_DATABASE_URL`
-(или настройка conftest через `PARSER_DATABASE_URL`) не задана:
+Прогоны требуют БД. Тесты сами берут `parser_test` (`tests/conftest.py`), если
+`PARSER_DATABASE_URL` не задан; под xdist каждый воркер получает клон
+`parser_test_gwN`. Хранилище нормализатора — своя alembic-схема
+(`normalization_alembic_version`) в той же БД:
 
 ```powershell
-$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
-$env:PARSER_SEMANTIC_MODE="lexical"
-uv run pytest -q
+uv run alembic -c alembic.ini upgrade head    # CLI-путь миграций (тот же, что в checks/check-db.ps1)
 ```
 
 ## Проверки
 
+Прогоны собраны в **just** (`justfile`, shell — PowerShell, как у парсера):
+
 ```powershell
-uv run ruff check .                 # линтер
-uv run lint-imports                 # 5 контрактов слоёв
-uv run python scripts\check_error_codes.py   # закрытость каталога кодов (warning-only)
-uv run python scripts\check_domain_docs.py   # полнота описаний домена
-uv run pytest -q                    # полный прогон (нужен Postgres)
+just test             # ruff + lint-imports + коды ошибок + домен-доки + pytest -x (нужен Postgres)
+just test-fast        # pytest -m "not db" -n auto (без внешних зависимостей)
+just types            # pyright (в гейте Check-Fast наравне с парсером)
+just contract         # import-linter: 5 контрактов слоёв и швов
+just error-codes      # закрытость каталога кодов (warning-only)
+just domain-docs      # полнота описаний домена
+just characterization # golden движка и собранных промптов
+just db               # pytest -m db (нужен just up); одним прогоном
+just db-fast          # pytest -m db -n 2 (воркеры в parser_test_gwN)
+just up / down / status / logs   # compose-стек (Postgres + SearXNG)
+```
+
+Ручные команды эквивалентны рецептам; тестовое окружение, если нужно явное:
+
+```powershell
+$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+$env:PARSER_SEMANTIC_MODE="lexical"
 ```
 
 Боевой smoke на живой LLM (ритуал приёмки правок цикла/промптов):
@@ -90,8 +104,10 @@ agent/entrypoints → services → {engine, storage} → domain
 ```
 
 Правила форсирует import-linter (5 контрактов в pyproject, включая «Only seams
-reach into parser-agent internals»: каждый шов к парсеру — greppable долг
-shared-kernel). Правила правки каждого слоя — `AGENTS.md` внутри слоя
+reach into parser-agent internals»: долг shared-kernel закрыт в 2026-12
+переездом механизмов в `src/agent_core`, в allowlist остались осознанные
+межпакетные интерфейсы — runtime-фасад парсера, feedback-мост, component_items).
+Правила правки каждого слоя — `AGENTS.md` внутри слоя
 (`domain/`, `engine/`, `storage/`, `services/`), обзор — `README.md` рядом.
 
 ## CLI

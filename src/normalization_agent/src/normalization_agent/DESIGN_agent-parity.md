@@ -178,9 +178,21 @@ value set; новый парсер без профиля; согласовани
 долга «Compaction»; подключена к обоим циклам: нормализатор — middleware в
 `run_suggest`, парсер — в `make_agent`, факт свёртки — событие `compaction`
 в трассе обоих). Не вынесено
-сознательно: web-search гарды остались библиотечным швом на сервис парсера (у
-парсера они — часть SearXNG-сервиса), primitives/ToolResult — доменная форма
-агентов (идентичность, не механика).
+сознательно: primitives/ToolResult — доменная форма агентов (идентичность, не
+механика).
+
+**Закрыты швы общего ядра (2026-12-14, по решению владельца — «доделывай»):**
+из парсера в `agent_core` переехали без изменения поведения `agent/model.py` →
+`llm.py` (только конструирование ChatDeepSeek; env-обвязка `make_model()` —
+тонкая копия у каждого агента), `agent/metrics.py` → `metrics.py` (у парсера —
+ре-экспорт), `unwrap_json_fence` → `prompting.py`, гарды+HTTP из
+`services/websearch.py` → `websearch.py` (сервисы обоих агентов — ENV-обвязки:
+парсерный сохраняет патч-точки `registry_web.httpx`/`registry_web.config_value`,
+тул нормализатора — свою точку `tools.searxng_search`), механизм эмбеддингов из
+`services/semantic.py` → `embedding.py` (конфиг, OpenAI-клиент и `model_name()`
+— у агентов). Seam-контракт нормализатора: 16 `ignore_imports` → 4 (runtime-фасад
+×2, feedback-мост, component_items — осознанные интерфейсы, не долг). Ядро не
+читает конфигурацию: `config_value`/клиенты приходят параметрами.
 
 **Добавлено как общий механизм (2026-12-12, по решению владельца):**
 `exchange.py` — контракт обмена требованиями (`ExchangeRequest` /
@@ -290,3 +302,51 @@ suite; после 2а–2д — боевой smoke на живой LLM. Фина
 - общий ядро `src/agent_core` (см. «Что общее» выше) + кат-овер обоих агентов;
 - видимость kill: `recursion_partial_recovered` из prod-checkpointer — тест
   `test_recursion_kill_recovers_partial_trace`.
+
+## Остаток паритета (2026-12)
+
+Инструментарий и ритуалы приведены к виду парсера: `justfile` (`test`/`test-fast`/
+`check`/`contract`/`error-codes`/`domain-docs`/`characterization`/`db`/`db-fast`/
+`lint`/`types` + docker-рецепты), `alembic.ini` (тот же CLI-путь миграций, что в
+`checks/check-db.ps1`; `alembic` теперь объявлена прямой зависимостью, а не
+транзитивной парсера), `pytest-xdist` в dev-группе и `db-fast` (`-m db -n 2`, воркеры
+в своих `parser_test_gwN` — conftest). `tests/conftest.py` изоморфен парсерному:
+env-дефолт `parser_test`, CREATE DATABASE лениво (быстрый гейт не требует Postgres),
+схема — один раз на сессию воркера, между тестами TRUNCATE со сбросом обеих
+alembic-версий (было: drop/create дважды на тест). Быстрый гейт монорепо проверяет
+пакету контракты слоёв (`checks/check-fast.ps1` + `lint-imports`).
+
+Тестовый контур цикла разложен по парсерным именам: `test_agent_limits.py`
+(бюджет, kill, compaction-wiring), `test_checkpoint.py`, `test_web_search.py`,
+помощники цикла — `tests/agent_support.py`. Заодно честно помечен БД-тестом
+`test_capture_research_publish_and_reload_through_service`: sqlite у него только
+хранилище нормализатора, а `research` читает active release парсера
+(`services.cases` → seam `parser_registry`) и раньше проходил только потому, что
+оператор держал `PARSER_DATABASE_URL` в окружении.
+
+Сознательные отличия (не «недоделано», а следует из формы задачи):
+
+- **Тестовая БД — общая `parser_test`** (отклонение от решения 3, зафиксировано выше);
+  conftest отказывается сбрасывать не-test БД.
+- **pyright в гейте (закрыто в этом же проходе)**: долг из 43 ошибок типа разобран,
+  не «глушением»: `session.get(...) → None` в `storage/`/`services/` получили
+  guard-коды каталога (`normalization_draft_not_found`,
+  `normalization_research_not_found`, `requirement_not_found`, новый
+  `normalization_active_release_metadata_missing`), движок на порчу данных отвечает
+  новым `invalid_rule_source` вместо падения, в `loop` починен живой баг
+  (`completion_recovery(..., error=...)` — TypeError на ветке `invalid_work`).
+  Фабрики цикла (`agent_factory`/`model_factory`) стали обязательными
+  keyword-параметрами. Пины: `test_missing_rows_raise_catalog_codes_not_attribute_error`,
+  `test_engine_reports_corrupted_rule_source_as_code`.
+- **`entrypoints/` тоньше**: у нормализатора нет corpus/visualize-домена; dream
+  живёт командой CLI, отдельного `entrypoints/dream.py` не требуется.
+- **`services/workbench.py` не разбит** на components/preview/suggestions: у
+  парсера разбиение вызвано размером grammar-workbench, здесь файл держит один
+  контракт рабочей копии. Разбивать при следующем содержательном изменении.
+
+Открытый долг паритета — швы к внутренностям `parser_agent` — закрыт 2026-12-14:
+механизмы модели/метрик/фенса/веб-поиска/эмбеддингов вынесены в `agent_core`
+(см. «Что общее»), `TODO(shared-kernel)` в pyproject больше нет. Из «Остатка
+паритета» осознанно остаются жить как отложенные решения: разукрупнение
+`services/workbench.py`/`entrypoints/cli.py` и adoption `agent_core.exchange`/
+`dream_trigger` (вместе с третьим агентом) — общие решения владельца, не молча.

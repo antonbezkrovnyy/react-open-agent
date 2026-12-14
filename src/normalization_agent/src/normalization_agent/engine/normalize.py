@@ -54,13 +54,12 @@ def _unused_captures(captures: dict, used_sources: set[str]) -> dict:
 
 
 def same_value(left: object, right: object) -> bool:
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, dict):
+    # поведение не меняется: типы сверяются строго (bool не равен int, dict не равен list)
+    if isinstance(left, dict) and isinstance(right, dict):
         return left.keys() == right.keys() and all(same_value(left[key], right[key]) for key in left)
-    if isinstance(left, list):
+    if isinstance(left, list) and isinstance(right, list):
         return len(left) == len(right) and all(same_value(a, b) for a, b in zip(left, right))
-    return left == right
+    return type(left) is type(right) and left == right
 
 
 def _runtime_type(value: object) -> str:
@@ -357,14 +356,14 @@ def normalize(
             if rule.kind == "constant":
                 value = copy.deepcopy(rule.source)
                 input_value = copy.deepcopy(rule.source)
-                source_values = {"constant": copy.deepcopy(rule.source)}
+                source_values: dict[str, object] = {"constant": copy.deepcopy(rule.source)}
             elif rule.kind == "parser":
                 metadata = {
                     "parser_id": parser.parser_id,
                     "family": parser.family,
                     "parser_release": parser_snapshot.version,
                 }
-                if rule.source not in metadata:
+                if not isinstance(rule.source, str) or rule.source not in metadata:
                     raise TransformError(f"unknown_parser_metadata:{rule.source}")
                 value = metadata[rule.source]
                 input_value = value
@@ -387,6 +386,9 @@ def normalize(
                         continue
                     input_value = copy.deepcopy(value)
                 else:
+                    # domain-валидатор MappingRule гарантирует str; движок не падает и на порче данных
+                    if not isinstance(rule.source, str) or not rule.source:
+                        raise TransformError(f"invalid_rule_source:{rule.name}")
                     value, error = _capture_value(parsed["captures"], rule.source)
                     input_value = copy.deepcopy(value)
                     source_values = {rule.source: value}
@@ -397,7 +399,7 @@ def normalize(
                         continue
                 if rule.kind == "lookup":
                     lookup_name = rule.lookup
-                    lookup = lookups.get(rule.lookup)
+                    lookup = lookups.get(rule.lookup) if rule.lookup is not None else None
                     if lookup is None:
                         raise TransformError(f"unknown_lookup:{rule.lookup}")
                     key = json.dumps(value, ensure_ascii=False, sort_keys=True) if not isinstance(value, str) else value
@@ -409,7 +411,7 @@ def normalize(
                         value = "unknown"
                 elif rule.kind == "computed":
                     transform_name = rule.transform
-                    transform = transforms.get(rule.transform)
+                    transform = transforms.get(rule.transform) if rule.transform is not None else None
                     if transform is None:
                         raise TransformError(f"unknown_transform:{rule.transform}")
                     value = run_transform(transform, value, context)

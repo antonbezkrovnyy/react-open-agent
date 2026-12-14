@@ -7,11 +7,15 @@ from normalization_agent.engine.normalize import expand_profile_rules, normalize
 from normalization_agent.domain.models.registry import (
     ComponentBinding,
     FieldDefinition,
+    FieldType,
     MappingRule,
     NormalizationComponent,
     NormalizationEvidence,
+    NormalizationInput,
     NormalizationSnapshot,
     TransformDefinition,
+    TransformExample,
+    TransformNegativeExample,
 )
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
 from parser_agent.domain import RegistrySnapshot
@@ -99,7 +103,7 @@ def compact_semantic_structures(
     fields = list(snapshot.normalization_fields)
     transforms = list(snapshot.transforms)
 
-    def ensure_transform(name: str, implementation: str, input_type: str, output_type: str, positive: list[dict], negative: list[dict]):
+    def ensure_transform(name: str, implementation: str, input_type: FieldType, output_type: FieldType, positive: list[dict], negative: list[dict]):
         existing = next((item for item in transforms if item.implementation == implementation), None)
         if existing is not None:
             return existing
@@ -110,8 +114,8 @@ def compact_semantic_structures(
             input_type=input_type,
             output_type=output_type,
             implementation=implementation,
-            positive_examples=positive,
-            negative_examples=negative,
+            positive_examples=[TransformExample.model_validate(item) for item in positive],
+            negative_examples=[TransformNegativeExample.model_validate(item) for item in negative],
         )
         transforms.append(created)
         return created
@@ -131,7 +135,8 @@ def compact_semantic_structures(
     for profile in snapshot.normalization_profiles:
         rules = []
         for rule in profile.rules:
-            if rule.field in canonical_fields and rule.kind == "capture":
+            # lowercase заведён всегда, когда canonical_fields непустые; pyright этого не знает
+            if lowercase is not None and rule.field in canonical_fields and rule.kind == "capture":
                 rule = rule.model_copy(update={"kind": "computed", "transform": lowercase.name})
             elif rule.field in canonical_fields and rule.kind == "constant" and isinstance(rule.source, str):
                 rule = rule.model_copy(update={"source": rule.source.lower()})
@@ -267,12 +272,12 @@ def extract_shared_components(snapshot: NormalizationSnapshot) -> tuple[Normaliz
                 name=component_name,
                 description="Shared normalization rules extracted from equivalent profile rules",
                 description_en="Shared normalization rules extracted from equivalent profile rules",
-                inputs=[{
-                    "name": name,
-                    "description": f"Capture input {name}",
-                    "description_en": f"Capture input {name}",
-                    "type": "string",
-                } for name in sorted(input_names)],
+                inputs=[NormalizationInput(
+                    name=name,
+                    description=f"Capture input {name}",
+                    description_en=f"Capture input {name}",
+                    type="string",
+                ) for name in sorted(input_names)],
                 rules=rules,
             ).identified()
             components.append(component)
@@ -384,13 +389,18 @@ def semantic_replay_equivalence(
         if _semantic_lineage(previous, excluded) != _semantic_lineage(current, excluded):
             issues.append({"parser_id": parser_id, "raw": case.raw, "error": "unexpected_lineage_change"})
         for field in canonical_fields:
-            if field in previous.normalized and current.normalized.get(field) != previous.normalized[field].lower():
-                issues.append({"parser_id": parser_id, "raw": case.raw, "error": f"value_not_canonical:{field}"})
+            if field in previous.normalized:
+                previous_value = previous.normalized[field]
+                # normalized типизирован object; не-строка не канонична по определению (падать на данных движок не должен)
+                if not isinstance(previous_value, str) or current.normalized.get(field) != previous_value.lower():
+                    issues.append({"parser_id": parser_id, "raw": case.raw, "error": f"value_not_canonical:{field}"})
         if require_timestamps and "event_timestamp" not in current.normalized:
             issues.append({"parser_id": parser_id, "raw": case.raw, "error": "missing_event_timestamp"})
         if current.normalized.get("event_timestamp") is not None:
             timestamp = current.normalized["event_timestamp"]
             try:
+                if not isinstance(timestamp, str):
+                    raise ValueError("timestamp_requires_string")
                 parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
                 if parsed.utcoffset() is None:
                     raise ValueError("timezone_required")

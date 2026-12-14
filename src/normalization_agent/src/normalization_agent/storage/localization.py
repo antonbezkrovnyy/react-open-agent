@@ -15,5 +15,8 @@ def research_records(session: Session) -> list[NormalizationResearchRecord]:
 
 def set_response_ru(session: Session, research_id: int, text: str, source_text: str, updated_at) -> None:
     record = session.get(NormalizationResearchRecord, research_id)
+    if record is None:
+        # перевод пишется только по research-записи, полученной тем же прогоном; исчезновение — гонка
+        raise RuntimeError("normalization_research_not_found")
     record.response_ru = {"text": text, "source_text": source_text}
     record.updated_at = updated_at

@@ -14,8 +14,8 @@ from normalization_agent.domain.models.dream import DreamDiscoveryResponse
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.services.maintenance import semantic_candidates
-from parser_agent.agent.loop import unwrap_json_fence
-from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
+from agent_core.metrics import make_model_metrics, record_model_metrics
+from agent_core.prompting import unwrap_json_fence
 from parser_agent.domain import RegistrySnapshot
 
 
@@ -82,7 +82,7 @@ def discover_semantic_issues(
     metrics = make_model_metrics()
     observations = semantic_observations(parser_snapshot, snapshot)
     if model is None:
-        from parser_agent.agent.model import make_model
+        from normalization_agent.agent.model import make_model
         model = make_model()
     try:
         response = _parse(model, observations, metrics)

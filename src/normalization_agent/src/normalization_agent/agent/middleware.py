@@ -5,7 +5,7 @@ from langchain.messages import ToolMessage
 from langchain_core.messages import AIMessage
 
 from normalization_agent.storage.feedback import capability_problem
-from parser_agent.agent.metrics import record_model_metrics
+from agent_core.metrics import record_model_metrics
 
 
 @wrap_tool_call

@@ -99,6 +99,9 @@ def save_requirement(requirement: ExtractionRequirement, parser_release: int) ->
             "history": [event],
         })
         record = session.get(ExtractionRequirementRecord, proposed.requirement_id)
+        if record is None:
+            # запись добавлена и flush'нута в этой же транзакции; отсутствие — сломанный инвариант
+            raise RuntimeError("requirement_not_found")
         record.payload = validated.model_dump(mode="json")
         record.status = validated.status
         record.revision = validated.revision

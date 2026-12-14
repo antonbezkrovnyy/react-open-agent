@@ -10,7 +10,10 @@ from normalization_agent.services.workbench import normalization_work, publish_w
 from tests.test_normalization import RAW, runtime_snapshot
 
 
-def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypatch):
+def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypatch, postgres_registry):
+    # `research` заводит observation-case и читает active release парсера
+    # (services.cases -> parser_registry), поэтому тесту нужна тестовая БД парсера;
+    # хранилище нормализатора здесь намеренно своя, sqlite.
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'normalization-service.db'}")
     parser_snapshot, normalized = runtime_snapshot()
     service = NormalizationService(parser_snapshot, NormalizationSnapshot())

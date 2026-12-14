@@ -53,6 +53,10 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
     with session_scope() as session:
         draft = session.get(NormalizationDraftRecord, draft_id, with_for_update=True)
         metadata = session.get(NormalizationMetadataRecord, "active_release", with_for_update=True)
+        if draft is None:
+            return {"ok": False, "error": "normalization_draft_not_found", "draft_id": draft_id}
+        if metadata is None:
+            raise RuntimeError("normalization_active_release_metadata_missing")
         active_version = int(metadata.value)
         if draft.base_release != active_version:
             return {"ok": False, "error": "stale_normalization_draft", "draft_id": draft_id}

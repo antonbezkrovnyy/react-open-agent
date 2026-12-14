@@ -140,6 +140,7 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Синхронизируй inputs с правилами компонента", llm=True),
     _spec("parser_schema_version_required", "profile без пина parser_schema_version",
           "Запиши parser_schema_version из output contract", llm=True),
+    _spec("invalid_rule_source", "rule.source не строка у capture/lookup/computed (валидатор домена такое не пропускает)", ""),
     # ── движок: validate (issues нормализационного снапшота) ──────────────────
     _spec("duplicate_normalization_profile", "Два profile на один parser_id",
           "Один profile на parser — объедини правила", llm=True),
@@ -280,6 +281,7 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Заведи новое наблюдение start_case на текущем релизе", llm=True),
     _spec("normalization_draft_not_found", "draft нормализации отсутствует",
           "Пересоздай draft через save_work", llm=True),
+    _spec("normalization_active_release_metadata_missing", "Сломан инвариант хранилища: нет metadata active_release", ""),
     _spec("stale_normalization_draft", "base_release draft устарел — active release ушёл вперёд",
           "Пересоздай draft от текущего active release", llm=True),
     _spec("stale_parser_release", "draft припинен к устаревшему parser release",

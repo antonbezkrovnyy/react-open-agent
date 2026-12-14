@@ -7,7 +7,7 @@ from normalization_agent.agent.middleware import NormalizationMetricsMiddleware,
 from normalization_agent.agent.prompts import PROMPT_VERSION, prompt_hash, system_prompt
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from parser_agent.agent.model import make_model
+from normalization_agent.agent.model import make_model
 from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 

@@ -27,10 +27,12 @@ class NormalizationSession:
         work: dict,
         parser_snapshot: RegistrySnapshot,
         normalization_snapshot: NormalizationSnapshot,
+        allow_save: bool = False,
     ):
         self.message = message
         self.raw = raw
         self.parser_id = parser_id
+        self.allow_save = allow_save
         self.parser_snapshot = parser_snapshot
         self.normalization_snapshot = normalization_snapshot
         self.target_parser = next(item for item in parser_snapshot.parsers if item.parser_id == parser_id)

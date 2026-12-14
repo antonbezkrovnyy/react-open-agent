@@ -1,3 +1,5 @@
+import pytest
+
 from normalization_agent.engine.normalize import normalize
 from tests.test_normalization import RAW, runtime_snapshot
 
@@ -70,6 +72,29 @@ def test_component_binding_survives_draft_publish_and_reload(postgres_registry):
     assert active.normalization_components[0].component_hash == component.component_hash
     assert active.normalization_profiles[0].components[0].inputs["port"] == "$.port"
     assert normalize(parser_snapshot, active, "test.auth", RAW).normalized["source_port"] == 22
+
+
+def test_missing_rows_raise_catalog_codes_not_attribute_error(postgres_registry):
+    """Crash-пути, найденные pyright: отсутствующая запись — честный код каталога,
+    не AttributeError на None (инварианты storage читаются без порчи типа)."""
+    from sqlalchemy import delete
+
+    from normalization_agent.storage.db import session_scope
+    from normalization_agent.storage.drafts import reject_draft, save_draft
+    from normalization_agent.storage.localization import set_response_ru
+    from normalization_agent.storage.models import NormalizationMetadataRecord
+
+    _, normalization_snapshot = runtime_snapshot()
+    with pytest.raises(RuntimeError, match="normalization_draft_not_found"):
+        reject_draft("0" * 64, "rejected", {"error": "manual"})
+    with pytest.raises(RuntimeError, match="normalization_research_not_found"):
+        with session_scope() as session:
+            set_response_ru(session, 999999, "перевод", "source", None)
+    # metadata active_release сеется миграцией; отсутствие строки — сломанный инвариант, эмулируем порчу
+    with session_scope() as session:
+        session.execute(delete(NormalizationMetadataRecord))
+    with pytest.raises(RuntimeError, match="normalization_active_release_metadata_missing"):
+        save_draft(normalization_snapshot, parser_release=1)
 
 
 def test_normalization_storage_uses_distinct_tables(postgres_registry):

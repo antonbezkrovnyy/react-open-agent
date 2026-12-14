@@ -12,8 +12,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from normalization_agent.storage import localization as localization_storage
 from normalization_agent.storage.db import session_scope
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from parser_agent.agent.loop import unwrap_json_fence
-from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
+from agent_core.metrics import make_model_metrics, record_model_metrics
+from agent_core.prompting import unwrap_json_fence
 
 
 PROMPTS = {
@@ -145,7 +145,7 @@ def apply_localization(snapshot: NormalizationSnapshot, model=None) -> tuple[Nor
     try:
         if ru_targets or en_targets or research_targets:
             if model is None:
-                from parser_agent.agent.model import make_model
+                from normalization_agent.agent.model import make_model
                 model = make_model()
         ru = _request(model, ru_targets, "ru", metrics) if ru_targets else {}
         en = _request(model, en_targets, "en", metrics) if en_targets else {}

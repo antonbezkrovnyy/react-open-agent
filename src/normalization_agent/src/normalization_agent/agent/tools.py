@@ -1,6 +1,8 @@
 import functools
 from typing import Literal
 
+import httpx
+
 from langchain_core.tools import StructuredTool
 
 from normalization_agent.agent.session import NormalizationSession
@@ -18,8 +20,18 @@ from normalization_agent.services.workbench import (
     search_transforms as search_transform_definitions,
     search_value_sets as search_value_set_definitions,
 )
+from agent_core.websearch import searxng_search as _searxng_search
+from parser_agent.config import Settings
 from parser_agent.engine import execute_parser as run_parser
-from parser_agent.services.websearch import searxng_search
+
+
+def searxng_search(query: str, limit: int = 5) -> dict:
+    """Web search через общий механизм `agent_core.websearch` (гарды обезличивания в ядре).
+
+    ENV-разрешение (`SEARXNG_*`) — то же, что было до закрытия шва: парсерный
+    сервис читал `Settings.config_value` с теми же ключами.
+    """
+    return _searxng_search(query, limit, config_value=Settings.config_value, http=httpx)
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
@@ -96,7 +108,8 @@ def build_tools(session: NormalizationSession) -> list:
         parser = next((item for item in session.parser_snapshot.parsers if item.parser_id == parser_id), None)
         if parser is None:
             return {"ok": False, "error": "parser_not_found", "parser_id": parser_id}
-        return run_parser(session.parser_snapshot, parser, raw)
+        # ExecutionResult — TypedDict общего ядра; наружу plain dict (как у парсера)
+        return {**run_parser(session.parser_snapshot, parser, raw)}
 
     @registry_tool()
     def search_fields(query: str, mode: SearchMode = "hybrid") -> dict:
@@ -253,6 +266,8 @@ def build_tools(session: NormalizationSession) -> list:
         if not status["ok"]:
             return status
         case = case_service.get_case(case_id)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
         if case["form"].get("draft_id") is None:
             draft_id = sorted(session.saved_drafts)[0] if session.saved_drafts else None
             if draft_id is None and getattr(session, "allow_save", False):
@@ -276,7 +291,10 @@ def build_tools(session: NormalizationSession) -> list:
                 "case_id": case_id,
                 "outstanding": status["outstanding"],
             }
-        return case_service.mark_submitted(case_id, case_service.build_result(case_service.get_case(case_id)))
+        final_case = case_service.get_case(case_id)
+        if final_case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        return case_service.mark_submitted(case_id, case_service.build_result(final_case))
 
     tools = [
         inspect_parser,

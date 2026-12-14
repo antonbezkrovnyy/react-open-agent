@@ -7,7 +7,7 @@
 
 | Правило | Чем форсируется |
 |---|---|
-| Services импортируют domain, engine, storage, config + parser-швы из allowlist pyproject (`parser_registry`, `semantic`, `workbench`); ничего про agent/entrypoints | import-linter («Services do not depend on adapters above them», «Only seams…») |
+| Services импортируют domain, engine, storage, config + осознанные parser-швы из allowlist pyproject (`parser_registry`, `workbench`; эмбеддинги — уже `agent_core.embedding`, не шов); ничего про agent/entrypoints | import-linter («Services do not depend on adapters above them», «Only seams…») |
 | `publish_draft` — единственный путь снапшота в релиз; прямых записей release-таблиц нет ни у кого | ревью; тесты публикации |
 | Публикация и переиндексация атомарны: падение индекса — rollback, черновик остаётся unpublished | `test_normalization_service.py` |
 | Вердикт наблюдений выводит код (`cases.build_result` по фактам прогона); в формах слота verdict нет, LLM его не заполняет | `case.py`; `test_normalization_cases.py` |

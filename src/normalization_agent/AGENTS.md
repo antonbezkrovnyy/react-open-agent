@@ -9,8 +9,9 @@
 - **pydantic v2** — доменные модели, валидаторы `@model_validator(mode="after")`;
 - **SQLAlchemy 2.0** + **Alembic** (собственная схема и `alembic_version`),
   **PostgreSQL 16** (`src/deploy/compose.yaml`, 127.0.0.1:55432);
-- **LangChain / LangGraph + langchain-deepseek** — LLM-цикл (механизмы модели/
-  метрик переиспользуются от parser_agent через seams);
+- **LangChain / LangGraph + langchain-deepseek** — LLM-цикл (сборка модели,
+  метрики, JSON-фенс, SearXNG-гарды и эмбеддинги — общее ядро `agent_core`;
+  у пакета только тонкая env-обвязка `agent/model.py`);
 - **httpx** — SearXNG и embedding-endpoint (сетап ключей общий с парсером:
   `src/parser_agent/.env`);
 - Качество: **ruff** (line-length 120, target py314), **import-linter**.
@@ -22,9 +23,11 @@ agent/entrypoints → services → {engine, storage} → domain
 ```
 
 Пятый контракт — «Only seams reach into parser-agent internals»: заглядывать
-в чужой пакет можно только через `ignore_imports`-allowlist в pyproject,
-каждый шов помечен `TODO(shared-kernel)`. Нарушение контракта — падение
-линтера, не обсуждается.
+в чужой пакет можно только через `ignore_imports`-allowlist в pyproject.
+TODO(shared-kernel) из него закрыты в 2026-12 (переезд механизмов в
+`agent_core`); оставшиеся 4 имени — осознанные межпакетные интерфейсы
+(runtime-фасад парсера, feedback-мост, component_items), каждое с комментарием.
+Нарушение контракта — падение линтера, не обсуждается.
 
 Принцип ответственности: **домен — форма и идентичность (content-id,
 инварианты), engine — смысл правил (детерминизм, lineage), storage —
@@ -35,17 +38,24 @@ agent/entrypoints → services → {engine, storage} → domain
 
 ## Как проверять изменения
 
-Из `src/normalization_agent` (полный прогон требует Postgres):
+Прогоны собраны в **just** (`justfile`, как у парсера). Из `src/normalization_agent`:
 
 ```powershell
-$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
-$env:PARSER_SEMANTIC_MODE="lexical"
-uv run ruff check .
-uv run lint-imports
-uv run pytest -q
-uv run python scripts\check_error_codes.py    # warning-only, llm-код без recovery — блок
-uv run python scripts\check_domain_docs.py
+just test             # ruff + lint-imports + коды ошибок + домен-доки + pytest -x (нужен Postgres)
+just test-fast        # pytest -m "not db" -n auto — без поднятого Postgres
+just types            # pyright (в гейте Check-Fast; долга из 43 ошибок больше нет)
+just contract         # 5 контрактов import-linter (слои + швы к парсеру)
+just error-codes      # warning-only; llm-код без recovery — блок
+just domain-docs      # полнота описаний домена
+just characterization # golden движка и собранных промптов
+just db / just db-fast  # -m db одним прогоном / -m db -n 2 (воркеры в parser_test_gwN)
 ```
+
+Полный прогон требует Postgres (`just up`); env-дефолт тестовой БД наводит
+`tests/conftest.py` (схемы обоих контуров создаются на сессию воркера, между
+тестами — TRUNCATE со сбросом alembic-версий). Явный env, если нужен:
+`$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"`
+(миграции CLI: `uv run alembic -c alembic.ini upgrade head`).
 
 Правки цикла/промптов — **обязателен боевой smoke на живой LLM**:
 `uv run python tmp/smoke_agent.py` (чистая БД, кейс-форма до submitted,
@@ -73,11 +83,15 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 
 ## Известные долги (зафиксировано, не делать молча)
 
-- **Seams к parser_agent** (`model`, `metrics`, `websearch`, `semantic`,
-  `runtime`, `workbench`, primitives) — greppable долг общего ядра
-  (`TODO(shared-kernel)` в pyproject), вынесение в общий пакет — общее решение.
-  **Уже вынесено в `src/agent_core`** (trajectory, механизмы промптов, движки
-  чекеров, compaction): общее ядро механизмов — общий пакет, а не шов в чужой пакет.
+- **Seams к parser_agent — долг закрыт в 2026-12-14.** Механизмы модели,
+  метрик, JSON-фенса, websearch-гардов и эмбеддингов переехали в
+  `src/agent_core` (`llm`/`metrics`/`prompting`/`websearch`/`embedding`);
+  `TODO(shared-kernel)` в pyproject нет, в allowlist остались 4 осознанных
+  межпакетных интерфейса: фасад `parser_agent.services.runtime` (×2 — публичный
+  контракт парсера), feedback-мост (`services.feedback`) и `component_items`
+  workbench (рантайм-форма компонентов парсера; кандидат на пересмотр с третьим
+  агентом). `parser_agent.config`/`domain`/`engine` — публичная библиотечная
+  поверхность, швами не считаются.
 - **Compaction истории наблюдения — реализована обоими агентами (2026-12).**
   Механика — `agent_core.compaction` (fold только в model-запросе, история и
   трасса полные), конфиг — env-таблица каждого агента
@@ -89,3 +103,19 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - **Фидбеки модели после живых прогонов** — смотреть ящик
   (`feedback-list`/`list_feedback`) после каждого smoke, иначе жалобы теряются
   вместе с пересозданной тестовой БД; вечная память — трассы.
+- **`pyright` в гейте** (`checks/check-fast.ps1`, `just types`; 2026-12 закрыт долг
+  из 43 ошибок). Паттерн был: `session.get(...)` без проверки на `None` — crash-пути
+  разобраны guard-кодами с кодами каталога (`normalization_draft_not_found`,
+  `normalization_research_not_found`, `requirement_not_found`,
+  `normalization_active_release_metadata_missing` — новый) и пинами в тестах; в
+  движке — `invalid_rule_source` (домен такое не пропускает, но движок на порче
+  данных отвечает кодом, не падает). В loop найден и починен живой баг: вызов
+  `completion_recovery(..., error=...)` давал TypeError на ветке `invalid_work`.
+  Правила на будущее: guard как contract-правка (код + тест), «глушение» в pyright
+  config не допускается; `agent_factory`/`model_factory` цикла — обязательные
+  keyword-параметры.
+- **Остаток паритета структуры с парсером** — в `DESIGN_agent-parity.md`, раздел
+  «Остаток паритета»: швы закрыты (было 16 `ignore_imports`, осталось 4
+  осознанных интерфейса); живут как отложенные решения разукрупнение
+  `services/workbench.py` и `entrypoints/cli.py`, adoption
+  `agent_core.exchange`/`dream_trigger` — это общие решения владельца, не молча.

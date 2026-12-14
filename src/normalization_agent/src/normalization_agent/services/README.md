@@ -18,7 +18,7 @@
 | `batch.py` | Детерминированная очередь покрытия: профиль отсутствует/устарел — парсер в очереди (прогон агентом — agent.batch) |
 | `dream.py` | Read-only dream-отчёты и компакты (`read_only: true`, `can_apply: false`) |
 | `maintenance.py` | Обслуживание реестра: дрейфы значений, кандидатов-находки для Dream |
-| `parser_registry.py` | Единый greppable-шов чтения active release парсеров (TODO shared-kernel) |
+| `parser_registry.py` | Единый greppable-шов чтения active release парсеров (публичный runtime-фасад; осознанный интерфейс, не долг) |
 
 ## Принципы
 

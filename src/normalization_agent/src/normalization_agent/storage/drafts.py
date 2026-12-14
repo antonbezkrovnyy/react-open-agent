@@ -15,6 +15,9 @@ def save_draft(snapshot: NormalizationSnapshot, base_release: int | None = None,
     with session_scope() as session:
         if base_release is None:
             metadata = session.get(NormalizationMetadataRecord, "active_release")
+            if metadata is None:
+                # миграция сеет metadata.active_release; отсутствие строки — сломанный инвариант, не данные
+                raise RuntimeError("normalization_active_release_metadata_missing")
             base_release = int(metadata.value)
         identifier = canonical_hash({
             "base_release": base_release,
@@ -65,6 +68,9 @@ def get_draft(draft_id: str) -> dict | None:
 def reject_draft(draft_id: str, status: str, report: dict) -> dict:
     with session_scope() as session:
         record = session.get(NormalizationDraftRecord, draft_id)
+        if record is None:
+            # вызывающий проверил существование через get_draft; исчезновение — параллельная гонка
+            raise RuntimeError("normalization_draft_not_found")
         record.status = status
         record.report = report
         record.updated_at = utcnow()

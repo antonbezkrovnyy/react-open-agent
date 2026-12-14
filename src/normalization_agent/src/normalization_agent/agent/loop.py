@@ -1,6 +1,8 @@
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -20,7 +22,7 @@ from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.agent.text import text_content
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
-from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
+from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 
@@ -154,8 +156,9 @@ def run_suggest(
     context: dict | None = None,
     allow_save: bool = False,
     allow_publish: bool = False,
-    agent_factory=None,
-    model_factory=None,
+    *,
+    agent_factory: Callable[..., Any],
+    model_factory: Callable[[], Any],
     recursion_limit: int = 100,
     system_prompt: str | None = None,
     case_id: str | None = None,
@@ -167,8 +170,7 @@ def run_suggest(
     if normalization_snapshot is None:
         from normalization_agent.storage.releases import load_active
         normalization_snapshot = load_active()
-    session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot)
-    session.allow_save = allow_save
+    session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot, allow_save=allow_save)
     tools = build_tools(session)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = make_model_metrics()
@@ -327,7 +329,7 @@ def run_suggest(
             messages = [*messages, HumanMessage(content=completion_recovery(
                 completion_error,
                 "Fix the local work, run validate_draft and return the new state_hash.",
-                error=f"{type(error).__name__}: {error}",
+                error_detail=f"{type(error).__name__}: {error}",
             ))]
             continue
         if candidate_response.state_hash != actual_hash:
@@ -447,8 +449,9 @@ def run_suggest(
                 if draft_result.get("draft_id"):
                     case_service.attach_draft(case_id, draft_result["draft_id"])
                 # вердикт собирается только из заполненной формы: незакрытые слоты оставляют case открытым
-                if not case_service.case_status(case_id)["outstanding"]:
-                    case_service.mark_submitted(case_id, case_service.build_result(case_service.get_case(case_id)))
+                submitted_case = case_service.get_case(case_id)
+                if submitted_case is not None and not case_service.case_status(case_id)["outstanding"]:
+                    case_service.mark_submitted(case_id, case_service.build_result(submitted_case))
         observation = case_service.get_case(case_id)
     if response_data is not None and response_data.decision == "blocked":
         completion_error = "research_blocked"

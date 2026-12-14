@@ -307,11 +307,11 @@ def test_unregistered_transform_and_invalid_examples_block_validation():
 
 
 def test_runtime_and_replay_do_not_construct_model(monkeypatch):
-    from parser_agent.agent import model as agent_model
-    from parser_agent.services import semantic as registry_semantic
+    from normalization_agent.agent import model as agent_model
+    from normalization_agent.services import semantic as normalization_semantic
 
     monkeypatch.setattr(agent_model, "make_model", lambda: (_ for _ in ()).throw(AssertionError("model forbidden")))
-    monkeypatch.setattr(registry_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
+    monkeypatch.setattr(normalization_semantic, "embedding_client", lambda: (_ for _ in ()).throw(AssertionError("embedding forbidden")))
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     result = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW)
     assert result.ok is True
@@ -856,3 +856,16 @@ def test_multi_source_timestamp_parts_transform_with_and_without_year():
         "$.time": "13:21:55",
     }
     assert validate_normalization(parser_snapshot, snapshot) == []
+
+
+def test_engine_reports_corrupted_rule_source_as_code():
+    """Валидатор домена не пропускает не-str source; движок и на порче данных
+    отвечает кодом, а не AttributeError (crash-путь, найденный pyright)."""
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+    source_rule = next(rule for rule in profile.rules if rule.kind in {"capture", "lookup", "computed"} and not rule.sources)
+    broken = source_rule.model_copy(update={"source": None, "conditions": []})
+    corrupted = profile.model_copy(update={"rules": [*profile.rules, broken]})
+    snapshot = normalization_snapshot.model_copy(update={"normalization_profiles": [corrupted]})
+    result = normalize(parser_snapshot, snapshot, profile.parser_id, RAW)
+    assert any("invalid_rule_source" in error for error in result.errors)
