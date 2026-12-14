@@ -2,6 +2,13 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: dag-v1-postgres
+    # На этой машине postmaster периодически выходит с 255 без OOM-записи;
+    # подниматься самому, чем молча кормить прогоны «Connection refused».
+    restart: unless-stopped
+    # Локальный throwaway-контур (parser-local-only, данные — только тестовые БД):
+    # fsync через слой виртуализации Windows — узкое место тестов, которые дропают
+    # схему на каждом тесте. При падении хоста — пересоздать контейнер и alembic upgrade.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     environment:
       POSTGRES_USER: parser
       POSTGRES_PASSWORD: parser-local-only

@@ -24,3 +24,6 @@ htmlcov/
 tmp/
 # рантайм-артефакт sqlite-дефолта хранилища нормализатора
 src/normalization_agent/normalization_agent.db
+# диск-кэш золотых корпусов тестов (ключ — хэш движка/сборщика, см. tests/examples)
+.cache/
+tests/.cache/

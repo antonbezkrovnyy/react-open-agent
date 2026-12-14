@@ -1,4 +1,5 @@
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -333,11 +334,56 @@ def _assemble_cisco_snapshot() -> RegistrySnapshot:
     return enrich_record_schemas(snapshot.model_copy(update={"parsers": parsers}))
 
 
+CACHE_DIR = Path(__file__).resolve().parents[1] / ".cache"
+
+
+def _cache_key() -> str:
+    """Ключ = контент сборщика, корпуса и всего domain/engine + версии парсеров
+    паттернов: правка движка или примера сбрасывает кэш, правки вне их — нет."""
+    import hashlib
+    from importlib.metadata import version
+
+    from regex import __version__ as regex_version
+
+    package_root = Path(__file__).resolve().parents[2] / "src" / "parser_agent"
+    sources = [Path(__file__), CORPUS, *sorted((package_root / "domain").rglob("*.py")),
+               *sorted((package_root / "engine").rglob("*.py"))]
+    digest = hashlib.sha256()
+    digest.update(f"{version('pydantic')}|{regex_version}\n".encode())
+    for source in sources:
+        digest.update(source.name.encode())
+        digest.update(source.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+@lru_cache(maxsize=1)
+def _shared_cisco_snapshot() -> RegistrySnapshot:
+    """Сборка один раз на процесс, переиспользование между прогонами через диск-кэш.
+
+    Кэш пинится на domain/engine/сборщик/корпус (см. _cache_key): «валидно
+    относительно текущего кода» сохраняется — любой дрейф движка меняет ключ.
+    Читаем через model_validate_json: битый/неполный файл падает в доменную
+    валидацию и трактуется как промах кэша, а не как повреждённые данные.
+    """
+    cache_path = CACHE_DIR / f"cisco_snapshot-{_cache_key()}.json"
+    if cache_path.exists():
+        try:
+            return RegistrySnapshot.model_validate_json(cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass  # гонка второго воркера или битый файл — пересобираем
+    snapshot = _assemble_cisco_snapshot()
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    staging = cache_path.with_name(f"{cache_path.name}.{os.getpid()}.tmp")
+    staging.write_text(snapshot.model_dump_json(), encoding="utf-8")
+    os.replace(staging, cache_path)  # атомарно: читатель не видит неполный файл
+    return snapshot
+
+
 def build_cisco_snapshot() -> RegistrySnapshot:
     """Сборка корпуса с coverage-прогоном — самая дорогая операция тестов (~минута),
-    а зовут её десятки раз. Собираем один раз на процесс; наружу — глубокая копия:
-    RegistryModel не frozen, общий снапшот мутировать нельзя."""
-    return _assemble_cisco_snapshot().model_copy(deep=True)
+    а зовут её десятки раз. Собираем один раз на процесс и кэшируем на диск;
+    наружу — глубокая копия: RegistryModel не frozen, общий снапшот мутировать нельзя."""
+    return _shared_cisco_snapshot().model_copy(deep=True)
 
 
 def publish_cisco() -> dict:
