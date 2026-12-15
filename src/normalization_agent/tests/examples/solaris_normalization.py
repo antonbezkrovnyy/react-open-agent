@@ -3,14 +3,12 @@ from functools import lru_cache
 from pathlib import Path
 
 from normalization_agent.domain.models.registry import (
+    EvidenceCase,
     FieldDefinition,
-    MappingRule,
-    NormalizationEvidence,
     LookupDefinition,
     NormalizationDefinition,
     NormalizationSnapshot,
-    SemanticValue,
-    ValueSet,
+    Rule,
 )
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser
@@ -124,24 +122,10 @@ def normalization_fields() -> list[FieldDefinition]:
         FieldDefinition(name="source_ip", type="ip", description="IP-адрес удалённой стороны SSH-подключения.", examples=["192.168.1.2"], aliases=["src_ip"]),
         FieldDefinition(name="source_port", type="integer", description="TCP-порт удалённой стороны SSH-подключения.", examples=[8080], aliases=["src_port"]),
         FieldDefinition(name="service_name", type="string", description="Имя службы, создавшей событие аутентификации.", examples=["sshd"], aliases=["program"]),
-        FieldDefinition(name="outcome", type="string", description="Семантический результат попытки аутентификации.", examples=["success", "failure"], value_set="auth_outcome"),
-        FieldDefinition(name="auth_method", type="string", description="Метод аутентификации, доказанный контекстом конкретного parser.", examples=["publickey", "password"], value_set="auth_method"),
+        FieldDefinition(name="outcome", type="string", description="Семантический результат попытки аутентификации.", examples=["success", "failure"], allowed_values=["success", "failure", "unknown"]),
+        FieldDefinition(name="auth_method", type="string", description="Метод аутентификации, доказанный контекстом конкретного parser.", examples=["publickey", "password"], allowed_values=["publickey", "password"]),
         FieldDefinition(name="protocol", type="string", description="Семантический протокол, полученный lookup из сохранённого parser token.", examples=["ssh"]),
         FieldDefinition(name="protocol_version", type="integer", description="Ревизия протокола, синтаксически извлечённая Parser.", examples=[2]),
-    ]
-
-
-def value_sets() -> list[ValueSet]:
-    return [
-        ValueSet(name="auth_outcome", description="Допустимые результаты аутентификации.", values=[
-            SemanticValue(value="success", description="Сервер принял попытку аутентификации."),
-            SemanticValue(value="failure", description="Сервер отклонил попытку аутентификации."),
-            SemanticValue(value="unknown", description="Событие не доказывает результат аутентификации."),
-        ]),
-        ValueSet(name="auth_method", description="Допустимые методы SSH-аутентификации.", values=[
-            SemanticValue(value="publickey", description="Аутентификация по открытому ключу."),
-            SemanticValue(value="password", description="Аутентификация по паролю."),
-        ]),
     ]
 
 
@@ -154,21 +138,21 @@ def lookups() -> list[LookupDefinition]:
     )]
 
 
-def _rules(parser_id: str, outcome: str, method: str) -> list[MappingRule]:
+def _rules(parser_id: str, outcome: str, method: str) -> list[Rule]:
     prefix = "accepted" if outcome == "success" else "failed"
     return [
-        MappingRule(name=f"{prefix}_username", field="username", kind="capture", source="$.username"),
-        MappingRule(name=f"{prefix}_source_ip", field="source_ip", kind="capture", source="$.src_ip"),
-        MappingRule(name=f"{prefix}_source_port", field="source_port", kind="capture", source="$.src_port"),
-        MappingRule(name=f"{prefix}_service_name", field="service_name", kind="capture", source="$.program"),
-        MappingRule(name=f"{prefix}_outcome", field="outcome", kind="constant", source=outcome),
-        MappingRule(name=f"{prefix}_auth_method", field="auth_method", kind="constant", source=method),
-        MappingRule(name=f"{prefix}_protocol", field="protocol", kind="lookup", source="$.protocol_token", lookup="ssh_protocol"),
-        MappingRule(name=f"{prefix}_protocol_version", field="protocol_version", kind="capture", source="$.protocol_revision"),
+        Rule(name=f"{prefix}_username", field="username", source="capture:$.username"),
+        Rule(name=f"{prefix}_source_ip", field="source_ip", source="capture:$.src_ip"),
+        Rule(name=f"{prefix}_source_port", field="source_port", source="capture:$.src_port"),
+        Rule(name=f"{prefix}_service_name", field="service_name", source="capture:$.program"),
+        Rule(name=f"{prefix}_outcome", field="outcome", source=f"const:{outcome}"),
+        Rule(name=f"{prefix}_auth_method", field="auth_method", source=f"const:{method}"),
+        Rule(name=f"{prefix}_protocol", field="protocol", source="lookup:ssh_protocol:$.protocol_token"),
+        Rule(name=f"{prefix}_protocol_version", field="protocol_version", source="capture:$.protocol_revision"),
     ]
 
 
-def _evidence(snapshot: RegistrySnapshot, parser_id: str, outcome: str, method: str, raws: list[str]) -> list[NormalizationEvidence]:
+def _evidence(snapshot: RegistrySnapshot, parser_id: str, outcome: str, method: str, raws: list[str]) -> list[EvidenceCase]:
     parser = next(item for item in snapshot.parsers if item.parser_id == parser_id)
     result = []
     for raw in raws:
@@ -176,7 +160,7 @@ def _evidence(snapshot: RegistrySnapshot, parser_id: str, outcome: str, method: 
         if not parsed["ok"]:
             raise ValueError(f"invalid Solaris normalization fixture: {parsed['error']}")
         captures = parsed["captures"]
-        result.append(NormalizationEvidence(raw=raw, expected={
+        result.append(EvidenceCase(raw=raw, expected={
             "username": captures["username"],
             "source_ip": captures["src_ip"],
             "source_port": int(captures["src_port"]),
@@ -223,7 +207,6 @@ def build_solaris_normalization_snapshot() -> NormalizationSnapshot:
     base = solaris_release()
     return NormalizationSnapshot(
         normalization_fields=sorted(normalization_fields(), key=lambda item: item.name),
-        value_sets=sorted(value_sets(), key=lambda item: item.name),
         lookups=lookups(),
         normalization_profiles=profiles(base),
     ).identified()

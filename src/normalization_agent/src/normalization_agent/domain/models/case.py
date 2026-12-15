@@ -17,6 +17,14 @@ from .registry import NormalizationContext
 Verdict = Literal["reuse", "extend", "new_profile", "blocked"]
 
 
+class FieldMetadata(RegistryModel):
+    """Метаданные normalized-поля для taxonomy agent."""
+
+    type: str = Field(description="Тип normalized-поля")
+    description: str = Field(description="Описание поля")
+    description_en: str = Field(default="", description="Английский исходник описания")
+
+
 class CaseResult(RegistryModel):
     """Собранный submit-ом итог наблюдения: вердикт выведен кодом, не моделью."""
 
@@ -25,6 +33,8 @@ class CaseResult(RegistryModel):
     normalization_release: int = Field(ge=0, description="Release, к которому относится итог")
     draft_id: str | None = Field(default=None, description="Черновик, из которого собран итог")
     normalized: dict[str, object] = Field(default_factory=dict, description="Детерминированный прогон профиля")
+    field_metadata: dict[str, FieldMetadata] = Field(default_factory=dict, description="Метаданные normalized-полей для taxonomy agent")
+    unused_capture_reasons: dict[str, str] = Field(default_factory=dict, description="Объяснение для каждого unused capture от модели")
     blocking_feedback_ids: list[int] = Field(default_factory=list, description="Открытые blocking feedback при blocked")
 
 
@@ -34,6 +44,7 @@ class CaseForm(RegistryModel):
     draft_id: str | None = Field(default=None, description="Черновик, привязанный к наблюдению")
     reason: str | None = Field(default=None, description="Обоснование вердикта")
     limitations: str | None = Field(default=None, description="Ограничения и недоказанные смыслы")
+    unused_capture_reasons: dict[str, str] | None = Field(default=None, description="Объяснение для каждого unused capture")
     submitted_result: CaseResult | None = Field(default=None, description="Собранный submit-ом итог; None до submission")
 
 

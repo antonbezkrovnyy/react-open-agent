@@ -6,7 +6,6 @@ import { Badge, CodeBlock, Empty, ErrorState, Loading, PageHeader, Panel, Search
 
 const kinds = [
   { id: "field", label: "Fields" },
-  { id: "value_set", label: "ValueSet" },
   { id: "lookup", label: "Lookup" },
   { id: "transform", label: "Transform" },
   { id: "component", label: "Components" },

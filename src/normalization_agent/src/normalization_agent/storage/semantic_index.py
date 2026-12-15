@@ -38,7 +38,7 @@ def set_index_state(session: Session, model_name: str, content_hash: str) -> Non
 
 
 def upsert_embedding(session: Session, document: dict, model_name: str, vector: list) -> None:
-    record = session.get(NormalizationSemanticEmbeddingRecord, (document["kind"], document["id"]))
+    record = session.get(NormalizationSemanticEmbeddingRecord, (document["kind"], document["id"], model_name))
     if record is None:
         session.add(NormalizationSemanticEmbeddingRecord(
             entity_kind=document["kind"],
@@ -49,5 +49,4 @@ def upsert_embedding(session: Session, document: dict, model_name: str, vector: 
         ))
     else:
         record.content_hash = document["content_hash"]
-        record.model_name = model_name
         record.vector = vector

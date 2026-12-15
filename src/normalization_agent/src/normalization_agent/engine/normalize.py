@@ -2,15 +2,15 @@ import copy
 import ipaddress
 import json
 import math
+from typing import cast
 
 from normalization_agent.domain.models.registry import (
-    BoundMappingRule,
-    MappingRule,
     NormalizationContext,
     NormalizationDefinition,
     NormalizationResult,
     NormalizationSnapshot,
     Provenance,
+    Rule,
     TransformDefinition,
 )
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
@@ -158,11 +158,11 @@ def run_transform(definition: TransformDefinition, value: object, context: Norma
     return result
 
 
-def _conditions_match(rule: MappingRule, captures: dict) -> tuple[bool, set[str]]:
+def _conditions_match(rule: Rule, captures: dict) -> tuple[bool, set[str]]:
     used = set()
     for condition in rule.conditions:
-        value, error = _capture_value(captures, condition.source)
-        used.add(condition.source)
+        value, error = _capture_value(captures, condition.field)
+        used.add(condition.field)
         present = error is None and value is not None and value != ""
         if condition.present is not None and present != condition.present:
             return False, used
@@ -197,10 +197,30 @@ def _result(
     )
 
 
+def _bind_path(path: str, binding_inputs: dict[str, str]) -> str:
+    """Заменяет абстрактный $.input на bound capture JSON Pointer."""
+    if not path.startswith("$."):
+        return path
+    input_name = path[2:].split("/", 1)[0]
+    if input_name not in binding_inputs:
+        return path
+    base = binding_inputs[input_name]
+    _, separator, remainder = path[2:].partition("/")
+    return base + separator + remainder
+
+
+def _bind_source(source: str, binding_inputs: dict[str, str]) -> str:
+    """Заменяет $.input в expression source на bound capture JSON Pointer."""
+    parts = source.split(":")
+    if len(parts) >= 2 and parts[-1].startswith("$."):
+        parts[-1] = _bind_path(parts[-1], binding_inputs)
+    return ":".join(parts)
+
+
 def expand_profile_rules(
     snapshot: NormalizationSnapshot,
     profile: NormalizationDefinition,
-) -> tuple[list[MappingRule], list[str]]:
+) -> tuple[list[Rule], list[str]]:
     rules = list(profile.rules)
     errors = []
     components = {item.name: item for item in snapshot.normalization_components}
@@ -215,7 +235,7 @@ def expand_profile_rules(
             errors.append(f"invalid_component_hash:{component.name}")
         if binding.component_hash != component.component_hash:
             errors.append(f"component_hash_mismatch:{binding.name}:{component.name}")
-        expected_inputs = {item.name for item in component.inputs}
+        expected_inputs = set(component.inputs)
         actual_inputs = set(binding.inputs)
         if actual_inputs != expected_inputs:
             missing = sorted(expected_inputs - actual_inputs)
@@ -224,24 +244,20 @@ def expand_profile_rules(
         if len(errors) != errors_before:
             continue
 
-        def bind(source: str) -> str:
-            input_name = source[2:].split("/", 1)[0]
-            base = binding.inputs[input_name]
-            _, separator, remainder = source[2:].partition("/")
-            return base + separator + remainder
-
         for rule in component.rules:
             data = rule.model_dump(mode="python")
-            if rule.kind in {"capture", "lookup", "computed"} and isinstance(rule.source, str):
-                data["source"] = bind(rule.source)
-            if rule.sources:
-                data["sources"] = {name: bind(source) for name, source in rule.sources.items()}
+            data.pop("component", None)
+            data.pop("component_instance", None)
+            data["source"] = _bind_source(rule.source, binding.inputs)
+            sources = data.get("sources")
+            if sources:
+                data["sources"] = {name: _bind_path(source, binding.inputs) for name, source in sources.items()}
             data["conditions"] = [
-                {**condition.model_dump(mode="python"), "source": bind(condition.source)}
+                {**condition.model_dump(mode="python"), "field": _bind_path(condition.field, binding.inputs)}
                 for condition in rule.conditions
             ]
             data["name"] = f"{binding.name}__{rule.name}"
-            rules.append(BoundMappingRule(
+            rules.append(Rule(
                 **data,
                 component=component.name,
                 component_instance=binding.name,
@@ -328,7 +344,6 @@ def normalize(
             parser_trace=parsed["trace"],
         )
     fields = {item.name: item for item in normalization_snapshot.normalization_fields}
-    value_sets = {item.name: item for item in normalization_snapshot.value_sets}
     lookups = {item.name: item for item in normalization_snapshot.lookups}
     transforms = {item.name: item for item in normalization_snapshot.transforms}
     normalized = {}
@@ -344,6 +359,9 @@ def normalize(
         if profile.allowed_fields and rule.field not in profile.allowed_fields:
             errors.append(f"forbidden_normalized_field:{rule.field}")
             continue
+        if not isinstance(rule.source, str) or not rule.source:
+            errors.append(f"{rule.name}:invalid_rule_source:{rule.source}")
+            continue
         matches, condition_sources = _conditions_match(rule, parsed["captures"])
         used_captures.update(condition_sources)
         if not matches:
@@ -354,22 +372,28 @@ def normalize(
         lookup_name = None
         try:
             if rule.kind == "constant":
-                value = copy.deepcopy(rule.source)
-                input_value = copy.deepcopy(rule.source)
-                source_values: dict[str, object] = {"constant": copy.deepcopy(rule.source)}
+                raw_value = rule.source.split(":", 1)[1]
+                try:
+                    constant_value = json.loads(raw_value)
+                except (json.JSONDecodeError, TypeError):
+                    constant_value = raw_value
+                value = copy.deepcopy(constant_value)
+                input_value = copy.deepcopy(constant_value)
+                source_values = {"constant": copy.deepcopy(constant_value)}
             elif rule.kind == "parser":
                 metadata = {
                     "parser_id": parser.parser_id,
                     "family": parser.family,
                     "parser_release": parser_snapshot.version,
                 }
-                if not isinstance(rule.source, str) or rule.source not in metadata:
-                    raise TransformError(f"unknown_parser_metadata:{rule.source}")
-                value = metadata[rule.source]
+                meta_key = rule.source.split(":", 1)[1]
+                if meta_key not in metadata:
+                    raise TransformError(f"unknown_parser_metadata:{meta_key}")
+                value = metadata[meta_key]
                 input_value = value
-                source_values = {f"parser.{rule.source}": value}
+                source_values = {f"parser.{meta_key}": value}
             else:
-                if rule.sources:
+                if rule.sources is not None:
                     value = {}
                     source_values = {}
                     for name, source in rule.sources.items():
@@ -386,22 +410,23 @@ def normalize(
                         continue
                     input_value = copy.deepcopy(value)
                 else:
-                    # domain-валидатор MappingRule гарантирует str; движок не падает и на порче данных
-                    if not isinstance(rule.source, str) or not rule.source:
+                    path = rule.source_path()
+                    if path is None:
                         raise TransformError(f"invalid_rule_source:{rule.name}")
-                    value, error = _capture_value(parsed["captures"], rule.source)
+                    value, error = _capture_value(parsed["captures"], path)
                     input_value = copy.deepcopy(value)
-                    source_values = {rule.source: value}
-                    used_captures.add(rule.source)
+                    source_values = {path: value}
+                    used_captures.add(path)
                     if error is not None:
                         if rule.required:
                             raise TransformError(error)
                         continue
                 if rule.kind == "lookup":
-                    lookup_name = rule.lookup
-                    lookup = lookups.get(rule.lookup) if rule.lookup is not None else None
+                    ref = rule.ref_name()
+                    lookup_name = ref
+                    lookup = lookups.get(ref) if ref is not None else None
                     if lookup is None:
-                        raise TransformError(f"unknown_lookup:{rule.lookup}")
+                        raise TransformError(f"unknown_lookup:{ref}")
                     key = json.dumps(value, ensure_ascii=False, sort_keys=True) if not isinstance(value, str) else value
                     if key in lookup.entries:
                         value = copy.deepcopy(lookup.entries[key])
@@ -410,21 +435,15 @@ def normalize(
                     elif lookup.on_unknown == "unknown":
                         value = "unknown"
                 elif rule.kind == "computed":
-                    transform_name = rule.transform
-                    transform = transforms.get(rule.transform) if rule.transform is not None else None
+                    ref = rule.ref_name()
+                    transform_name = ref
+                    transform = transforms.get(ref) if ref is not None else None
                     if transform is None:
-                        raise TransformError(f"unknown_transform:{rule.transform}")
+                        raise TransformError(f"unknown_transform:{ref}")
                     value = run_transform(transform, value, context)
-                    if rule.output is not None:
-                        if not isinstance(value, dict) or rule.output not in value:
-                            raise TransformError(f"missing_transform_output:{rule.output}")
-                        value = value[rule.output]
             value = coerce_type(field.type, value)
-            if field.value_set is not None:
-                value_set = value_sets.get(field.value_set)
-                if value_set is None:
-                    raise TransformError(f"unknown_value_set:{field.value_set}")
-                if not any(same_value(value, item.value) for item in value_set.values):
+            if field.allowed_values is not None:
+                if not any(same_value(value, item) for item in field.allowed_values):
                     raise TransformError(f"value_not_allowed:{field.name}:{value}")
         except TransformError as error:
             errors.append(f"{rule.name}:{error}")
@@ -446,7 +465,7 @@ def normalize(
             field=rule.field,
             value=value,
             source_kind=rule.kind,
-            source_values=source_values,
+            source_values=cast(dict[str, object], source_values),
             rule=rule.name,
             transform=transform_name,
             lookup=lookup_name,

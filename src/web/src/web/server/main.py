@@ -60,7 +60,6 @@ class AdvisorInput(BaseModel):
 
 class NormalizationDraftInput(BaseModel):
     normalization_fields: list[dict] = []
-    value_sets: list[dict] = []
     lookups: list[dict] = []
     transforms: list[dict] = []
     normalization_components: list[dict] = []

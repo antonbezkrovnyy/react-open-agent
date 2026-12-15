@@ -10,7 +10,7 @@
 | Домен импортирует только pydantic (плюс primitives-алиасы `NAME`, `PARSER_ID`, `RegistryModel`, `canonical_hash` из parser-ядра — осознанная зависимость от публичной доменной поверхности парсера: форма и идентичность, не механика) | import-linter («Domain is independent») |
 | Домен гарантирует форму и идентичность: структурные инварианты — в `@model_validator(mode="after")`, content-id — через `identified()`; смысл правил — движку, не сюда | ревью; тесты реестра |
 | Вердикты доменные и закрыты: `reuse / extend / new_profile / blocked`; `verdict` не объявлен в `CaseForm` — его выводит код деривации. Модель вердикт не записывает | `case.py` (нет слота); `test_normalization_cases.py` |
-| `$raw` недосягаем контрактом: capture JSON Pointer обязателен валидаторами `MappingRule`/`ComponentBinding`; parser metadata закрыт `PARSER_METADATA_SOURCES` | валидаторы; `test_registry_contracts.py` |
+| `$raw` недосягаем контрактом: capture JSON Pointer обязателен валидаторами `Rule`/`ComponentBinding`; parser metadata закрыт `PARSER_METADATA_SOURCES` | валидаторы; `test_registry_contracts.py` |
 | Каждый код ошибки — публичный контракт (сериализуется, доходит до LLM): новая запись в `ERROR_CATALOG` + bare-литерал в тестах | `scripts/check_error_codes.py` |
 | Документированность полная: докстринг модели + `Field(description=...)` у каждого поля (описания видит LLM в JSON-схеме) | `scripts/check_domain_docs.py` |
 | Правка схемы меняет собранный system prompt (JSON-схема вклеена в промпт) — пересобрать goldens осознанно | `tests/test_prompt_golden.py` |

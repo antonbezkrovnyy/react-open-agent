@@ -3,6 +3,7 @@ from parser_agent.domain.models.primitives import canonical_hash
 
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.legacy import convert_snapshot_payload
 from normalization_agent.storage.models import (
     NormalizationDraftRecord,
     NormalizationMetadataRecord,
@@ -60,7 +61,7 @@ def get_draft(draft_id: str) -> dict | None:
             "parser_release": record.parser_release,
             "status": record.status,
             "report": record.report,
-            "snapshot": NormalizationSnapshot.model_validate(record.payload),
+            "snapshot": NormalizationSnapshot.model_validate(convert_snapshot_payload(record.payload)),
             "updated_at": record.updated_at,
         }
 

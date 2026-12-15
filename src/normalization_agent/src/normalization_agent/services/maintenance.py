@@ -6,13 +6,12 @@ import json
 from normalization_agent.engine.normalize import expand_profile_rules, normalize, run_transform
 from normalization_agent.domain.models.registry import (
     ComponentBinding,
+    EvidenceCase,
     FieldDefinition,
     FieldType,
-    MappingRule,
     NormalizationComponent,
-    NormalizationEvidence,
-    NormalizationInput,
     NormalizationSnapshot,
+    Rule,
     TransformDefinition,
     TransformExample,
     TransformNegativeExample,
@@ -137,9 +136,13 @@ def compact_semantic_structures(
         for rule in profile.rules:
             # lowercase заведён всегда, когда canonical_fields непустые; pyright этого не знает
             if lowercase is not None and rule.field in canonical_fields and rule.kind == "capture":
-                rule = rule.model_copy(update={"kind": "computed", "transform": lowercase.name})
-            elif rule.field in canonical_fields and rule.kind == "constant" and isinstance(rule.source, str):
-                rule = rule.model_copy(update={"source": rule.source.lower()})
+                path = rule.source_path()
+                if path is not None:
+                    rule = rule.model_copy(update={"source": f"transform:{lowercase.name}:{path}"})
+            elif rule.field in canonical_fields and rule.kind == "constant":
+                parts = rule.source.split(":", 1)
+                if len(parts) == 2:
+                    rule = rule.model_copy(update={"source": f"const:{parts[1].lower()}"})
             rules.append(rule)
         evidence = []
         for case in profile.evidence:
@@ -181,13 +184,11 @@ def compact_semantic_structures(
             if any(rule.field == "event_timestamp" for rule in profile.rules):
                 continue
             sources = candidate["sources"]
-            rule = MappingRule(
+            rule = Rule(
                 name="event_timestamp_parts",
                 field="event_timestamp",
-                kind="computed",
-                source=None,
+                source=f"transform:{timestamp_transform.name}:$.timestamp_parts",
                 sources=sources,
-                transform=timestamp_transform.name,
             )
             evidence = []
             for case in profile.evidence:
@@ -253,7 +254,7 @@ def extract_shared_components(snapshot: NormalizationSnapshot) -> tuple[Normaliz
             for _, data in items
         }
         rules = [
-            MappingRule.model_validate({**data, "name": f"rule_{index:02d}"})
+            Rule.model_validate({**data, "name": f"rule_{index:02d}"})
             for index, (_, data) in enumerate(sorted(unique_rules.items(), key=lambda item: (item[1]["field"], item[1]["name"])), 1)
         ]
         signature = json.dumps([rule.model_dump(mode="json", exclude={"name"}) for rule in rules], sort_keys=True)
@@ -261,9 +262,10 @@ def extract_shared_components(snapshot: NormalizationSnapshot) -> tuple[Normaliz
         if component is None:
             input_names = set()
             for rule in rules:
-                sources = [condition.source for condition in rule.conditions]
-                if isinstance(rule.source, str):
-                    sources.append(rule.source)
+                sources = [condition.field for condition in rule.conditions]
+                path = rule.source_path()
+                if path is not None:
+                    sources.append(path)
                 if rule.sources:
                     sources.extend(rule.sources.values())
                 input_names.update(source[2:].split("/", 1)[0] for source in sources if source.startswith("$."))
@@ -272,12 +274,7 @@ def extract_shared_components(snapshot: NormalizationSnapshot) -> tuple[Normaliz
                 name=component_name,
                 description="Shared normalization rules extracted from equivalent profile rules",
                 description_en="Shared normalization rules extracted from equivalent profile rules",
-                inputs=[NormalizationInput(
-                    name=name,
-                    description=f"Capture input {name}",
-                    description_en=f"Capture input {name}",
-                    type="string",
-                ) for name in sorted(input_names)],
+                inputs=sorted(input_names),
                 rules=rules,
             ).identified()
             components.append(component)
@@ -290,7 +287,7 @@ def extract_shared_components(snapshot: NormalizationSnapshot) -> tuple[Normaliz
                 name=component.name,
                 component=component.name,
                 component_hash=component.component_hash,
-                inputs={item.name: f"$.{item.name}" for item in component.inputs},
+                inputs={name: f"$.{name}" for name in component.inputs},
             ))
     if not bindings:
         return snapshot, {"status": "unchanged", "extracted": 0, "bindings": 0}
@@ -318,7 +315,7 @@ def _cases(snapshot: NormalizationSnapshot):
     for evidence in list_evidence(limit=100000):
         if evidence["parser_id"] not in profile_ids:
             continue
-        case = NormalizationEvidence(
+        case = EvidenceCase(
             raw=evidence["raw"],
             context=evidence["context"],
             expected=evidence["expected"],

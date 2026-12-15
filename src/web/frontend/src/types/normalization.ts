@@ -3,7 +3,6 @@ import type { ParserItem } from "./parser";
 
 export type NormalizationWork = {
   normalization_fields: Record<string, unknown>[];
-  value_sets: Record<string, unknown>[];
   lookups: Record<string, unknown>[];
   transforms: Record<string, unknown>[];
   normalization_components: Record<string, unknown>[];
@@ -16,7 +15,6 @@ export type NormalizationOverview = {
   normalization_fields: number;
   normalization_components: number;
   normalization_profiles: number;
-  value_sets: number;
   lookups: number;
   transforms: number;
   evidence: number;

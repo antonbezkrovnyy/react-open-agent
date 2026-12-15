@@ -41,13 +41,10 @@ def test_component_binding_survives_draft_publish_and_reload(postgres_registry):
     component = NormalizationComponent(
         name="generic_event_context",
         description="Текст события и порт источника",
-        inputs=[
-            {"name": "event", "description": "Текст события", "type": "string"},
-            {"name": "port", "description": "Порт источника", "type": "integer"},
-        ],
+        inputs=["event", "port"],
         rules=[
-            {"name": "event_value", "field": "event", "kind": "capture", "source": "$.event"},
-            {"name": "source_port_value", "field": "source_port", "kind": "capture", "source": "$.port"},
+            {"name": "event_value", "field": "event", "source": "capture:$.event"},
+            {"name": "source_port_value", "field": "source_port", "source": "capture:$.port"},
         ],
     ).identified()
     profile = normalization_snapshot.normalization_profiles[0]

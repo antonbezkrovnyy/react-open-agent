@@ -10,7 +10,6 @@ from normalization_agent.domain.models.registry import (
     NormalizationDefinition,
     NormalizationSnapshot,
     TransformDefinition,
-    ValueSet,
 )
 from parser_agent.engine import validate_snapshot
 from parser_agent.domain import RegistrySnapshot
@@ -19,7 +18,6 @@ from parser_agent.services.workbench import component_items
 
 NORMALIZATION_COLLECTIONS = (
     "normalization_fields",
-    "value_sets",
     "lookups",
     "transforms",
     "normalization_components",
@@ -30,7 +28,6 @@ NORMALIZATION_COLLECTIONS = (
 def build_normalization_snapshot(
     base: NormalizationSnapshot | None = None,
     normalization_fields: list[FieldDefinition] | None = None,
-    value_sets: list[ValueSet] | None = None,
     lookups: list[LookupDefinition] | None = None,
     transforms: list[TransformDefinition] | None = None,
     normalization_components: list[NormalizationComponent] | None = None,
@@ -45,7 +42,6 @@ def build_normalization_snapshot(
 
     return NormalizationSnapshot(
         normalization_fields=sorted(merged(base.normalization_fields, normalization_fields).values(), key=lambda item: item.name),
-        value_sets=sorted(merged(base.value_sets, value_sets).values(), key=lambda item: item.name),
         lookups=sorted(merged(base.lookups, lookups).values(), key=lambda item: item.name),
         transforms=sorted(merged(base.transforms, transforms).values(), key=lambda item: item.name),
         normalization_components=sorted(merged(base.normalization_components, normalization_components).values(), key=lambda item: item.name),
@@ -128,11 +124,6 @@ def search_components(snapshot: NormalizationSnapshot, query: str, mode: str = "
     return search_entities(snapshot, query, "component", mode, limit)
 
 
-def search_value_sets(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
-    from normalization_agent.services.semantic import search_entities
-    return search_entities(snapshot, query, "value_set", mode, limit)
-
-
 def search_lookups(snapshot: NormalizationSnapshot, query: str, mode: str = "hybrid", limit: int = 12) -> dict:
     from normalization_agent.services.semantic import search_entities
     return search_entities(snapshot, query, "lookup", mode, limit)
@@ -164,7 +155,6 @@ def preview(
     candidate = build_normalization_snapshot(
         normalization_snapshot,
         normalization_fields=[FieldDefinition.model_validate(item) for item in work.get("normalization_fields", [])],
-        value_sets=[ValueSet.model_validate(item) for item in work.get("value_sets", [])],
         lookups=[LookupDefinition.model_validate(item) for item in work.get("lookups", [])],
         transforms=[TransformDefinition.model_validate(item) for item in work.get("transforms", [])],
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
@@ -207,7 +197,6 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
     candidate = build_normalization_snapshot(
         normalization_snapshot,
         normalization_fields=[FieldDefinition.model_validate(item) for item in work.get("normalization_fields", [])],
-        value_sets=[ValueSet.model_validate(item) for item in work.get("value_sets", [])],
         lookups=[LookupDefinition.model_validate(item) for item in work.get("lookups", [])],
         transforms=[TransformDefinition.model_validate(item) for item in work.get("transforms", [])],
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
@@ -240,7 +229,6 @@ def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Normali
     candidate = build_normalization_snapshot(
         normalization_snapshot,
         normalization_fields=[FieldDefinition.model_validate(item) for item in work.get("normalization_fields", [])],
-        value_sets=[ValueSet.model_validate(item) for item in work.get("value_sets", [])],
         lookups=[LookupDefinition.model_validate(item) for item in work.get("lookups", [])],
         transforms=[TransformDefinition.model_validate(item) for item in work.get("transforms", [])],
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
@@ -258,7 +246,6 @@ def diff_snapshots(active: NormalizationSnapshot, candidate: NormalizationSnapsh
     entries = []
     groups = (
         ("normalization_field", active.normalization_fields, candidate.normalization_fields, "name"),
-        ("value_set", active.value_sets, candidate.value_sets, "name"),
         ("lookup", active.lookups, candidate.lookups, "name"),
         ("transform", active.transforms, candidate.transforms, "name"),
         ("normalization_component", active.normalization_components, candidate.normalization_components, "name"),

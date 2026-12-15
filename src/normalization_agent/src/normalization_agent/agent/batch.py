@@ -13,9 +13,9 @@ from normalization_agent.services.batch import normalization_queue
 from parser_agent.domain import RegistrySnapshot
 
 
-BATCH_NORMALIZATION_TASK = """Построй или обнови полный семантический NormalizationDefinition для parser из входа. Сначала inspect_parser и прочитай описание события, описания captures и все Evidence, не только supplied RAW. Перед новыми полями и группами rules используй search_fields и search_components для reuse.
+BATCH_NORMALIZATION_TASK = """Построй или обнови полный семантический NormalizationDefinition для parser из входа. Сначала inspect_parser и прочитай parser.description (описание события), parser.record_schema[].description (описание каждого capture), output contract и все Evidence, не только supplied RAW. Строй mapping только на основе этих описаний; не догадывайся о смысле capture по имени или значению. Перед новыми полями и группами rules используй search_fields и search_components для reuse.
 
-Покрой все captures с документированным эксплуатационным смыслом: идентификаторы и время события, severity/priority, сетевые endpoints и interfaces, protocol, action и нормализованный outcome, counters, message/rule metadata и другие значимые поля, если они присутствуют в output contract. Приводи значения к подходящим типам и используй ValueSet, lookup и registered transforms там, где это нужно для смысла. Константы допустимы только при доказанном parser context. Не останавливайся на минимальном smoke-profile и не делай простой rename captures.
+Покрой все captures с документированным эксплуатационным смыслом: идентификаторы и время события, severity/priority, host/устройство, сетевые endpoints и interfaces, protocol, action и нормализованный outcome, counters, message/rule metadata и другие значимые поля, если они присутствуют в output contract. Приводи значения к подходящим типам и используй allowed_values в FieldDefinition, lookup и registered transforms там, где это нужно для смысла. Для BSD/syslog timestamp без года используй transform `bsd_timestamp_no_year_v1`: он подставляет текущий год с учётом `context.timestamp_rollover` (по умолчанию past). Константы допустимы только при доказанном parser context; не добавляй event_vendor/event_product — таксономия определяет их позже. Stop condition: каждый capture из output contract должен быть либо промаплен в normalized-поле с lineage, либо перед submit заполнен в `set_case(..., unused_capture_reasons={capture: reason})` с непустым объяснением по-английски, почему он остаётся unused (например: opaque hash, служебный синтаксический фрагмент без эксплуатационного смысла, дубль другого capture). Не останавливайся на минимальном smoke-profile и не делай простой rename captures.
 
 Не маппь только ради количества: opaque hashes, служебные или полностью избыточные синтаксические фрагменты можно оставить unused, но для каждой такой группы укажи причину. Используй один атомарный upsert_definitions для всех новых определений и profile с полными positive/negative Evidence, затем preview_normalization и validate_draft; не создавай десятки полей серией одиночных tools. Не сохраняй и не публикуй из agent session: это делает batch controller после общей проверки. Не используй специальные знания или инструкции для конкретного vendor: работай только с входными артефактами."""
 
@@ -74,6 +74,7 @@ def run_normalization_batch(
             "validation": result.get("validation"),
             "preview_errors": result.get("preview", {}).get("errors", []),
             "normalized_fields": sorted(result.get("preview", {}).get("normalized", {})),
+            "unused_capture_reasons": (result.get("response") or {}).get("unused_capture_reasons", {}),
             "model_calls": metrics.get("model_calls", 0),
             "input_tokens": metrics.get("input_tokens", 0),
             "output_tokens": metrics.get("output_tokens", 0),
@@ -84,7 +85,6 @@ def run_normalization_batch(
             current = build_normalization_snapshot(
                 current,
                 normalization_fields=produced.normalization_fields,
-                value_sets=produced.value_sets,
                 lookups=produced.lookups,
                 transforms=produced.transforms,
                 normalization_components=produced.normalization_components,

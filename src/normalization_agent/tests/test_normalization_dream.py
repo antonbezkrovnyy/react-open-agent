@@ -59,7 +59,6 @@ def test_normalization_dream_accepts_clean_snapshot():
     parser_snapshot, snapshot = runtime_snapshot()
     snapshot = snapshot.model_copy(update={
         "normalization_fields": [field.model_copy(update={"description": f"Описание поля {field.name}"}) for field in snapshot.normalization_fields],
-        "value_sets": [item.model_copy(update={"description": "Описание значений"}) for item in snapshot.value_sets],
         "lookups": [item.model_copy(update={"description": "Описание соответствий"}) for item in snapshot.lookups],
         "transforms": [item.model_copy(update={"description": "Описание преобразования"}) for item in snapshot.transforms],
     })
@@ -159,7 +158,7 @@ def test_missing_capture_becomes_typed_requirement_through_parser_gate(postgres_
 
     parser_snapshot, snapshot = runtime_snapshot()
     profile = snapshot.normalization_profiles[0]
-    rules = [rule.model_copy(update={"source": "$.missing"}) if rule.name == "event_direct" else rule for rule in profile.rules]
+    rules = [rule.model_copy(update={"source": "capture:$.missing"}) if rule.name == "event_direct" else rule for rule in profile.rules]
     snapshot = snapshot.model_copy(update={
         "normalization_profiles": [profile.model_copy(update={"rules": rules})],
     })

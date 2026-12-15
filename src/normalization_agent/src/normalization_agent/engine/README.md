@@ -3,20 +3,22 @@
 Исполнение без LLM: из captures одного `parser_id` и профиля собрать
 `normalized` + `lineage`. Тот же вход (snapshots + raw/captures + context) даёт
 байт-в-байт тот же результат — движок вызывают пакетные прогоны и валидация
-релизов.
+релизов. Исключение: timestamp-transform без `reference_time` использует
+текущую дату/время для подстановки года, поэтому для строгой детерминированности
+нужно передавать `context.reference_time`.
 
 Собственного парсинга здесь нет: исполнение grammar — общий `parser_agent.engine.execute_parser`
 (seam ядра); нормализатор зависит от parser-**domain** (схемы) и этого исполнения.
-Вход движка — captures; `$raw` недостижим: `MappingRule` отбраковывает его ещё
+Вход движка — captures; `$raw` недостижим: `Rule` отбраковывает его ещё
 валидатором домена.
 
 ## Файлы
 
 | Файл | Поверхность |
 |---|---|
-| `normalize.py` | `expand_profile_rules` (развёртка ComponentBinding → `BoundMappingRule` с provenance), `normalize` (главный проход: профиль → normalized + lineage + unused_captures + errors), `renormalize` (перепрогон предыдущего результата на новом профиле), `coerce_type`, `same_value`, `run_transform` |
+| `normalize.py` | `expand_profile_rules` (развёртка ComponentBinding → `Rule` с provenance), `normalize` (главный проход: профиль → normalized + lineage + unused_captures + errors), `renormalize` (перепрогон предыдущего результата на новом профиле), `coerce_type`, `same_value`, `run_transform` |
 | `transforms.py` | `TRANSFORM_IMPLEMENTATIONS` — реестр код-владемых реализаций (`lowercase_v1`, `to_integer_v1`, `bsd_timestamp_no_year_v1`, `bsd_timestamp_with_year_v1`, `timestamp_parts_v1`); `TransformError` — отказ значения с кодом |
-| `validate.py` | `validate_normalization` — валидация релиза против active release парсеров: каждый Evidence-кейс прогоняется тем же `normalize`, ссылки (field/lookup/transform/value_set/component) сверяются по реестру; issues-список, без БД |
+| `validate.py` | `validate_normalization` — валидация релиза против active release парсеров: каждый Evidence-кейс прогоняется тем же `normalize`, ссылки (field/lookup/transform/component) сверяются по реестру; issues-список, без БД |
 | `gates.py` | `pre_gate_errors` / `golden_errors` — гейты extraction-требований (покрытие, границы контракта, golden против текущего парсера); только списки ошибок |
 
 ## Семантика `normalize`

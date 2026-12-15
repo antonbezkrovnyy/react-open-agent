@@ -53,6 +53,10 @@ def test_reuse_verdict_guidance_and_submission(published):
     result = build_result(filled)
     assert result.verdict == "reuse"
     assert result.normalized
+    assert result.field_metadata
+    for name, meta in result.field_metadata.items():
+        assert meta.type
+        assert meta.description
     assert mark_submitted(case["case_id"], result)["case"]["status"] == "submitted"
     assert case_was_submitted(case["case_id"], result)
     assert mark_submitted(case["case_id"], result)["error"] == "case_already_submitted"

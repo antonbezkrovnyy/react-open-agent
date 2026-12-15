@@ -12,11 +12,13 @@ parser-agent в **normalized**-запись — поля с типами, кан
 
 | Модель | Что это |
 |---|---|
-| `FieldDefinition` | Поле normalized-контракта (тип, описание, aliases, ValueSet) |
-| `ValueSet` / `LookupDefinition` | Словари значений и конечные отображения наблюдаемого → каноническое |
+| `FieldDefinition` | Поле normalized-контракта (тип, описание, aliases, inline `allowed_values`) |
+| `LookupDefinition` | Конечное отображение наблюдаемого → каноническое |
 | `TransformDefinition` | Детерминированная операция над capture с golden positive/negative; реализация — только код движка |
-| `NormalizationComponent` + `ComponentBinding` | Переиспользуемая группа правил с абстрактными inputs; привязка к профилю |
-| `NormalizationDefinition` | Профиль ровно одного `parser_id`: правила + Evidence |
+| `NormalizationComponent` + `ComponentBinding` | Переиспользуемая группа `Rule` с абстрактными `inputs` (имена); привязка к профилю |
+| `Rule` | Правило mapping: expression `source` вида `capture:$.x`, `const:x`, `lookup:name:$.x`, `transform:name:$.x`, `meta:family`; `sources` для multi-source computed |
+| `EvidenceCase` | Позитивное доказательство профиля: raw + expected normalized |
+| `NormalizationDefinition` | Профиль ровно одного `parser_id`: rules + Evidence |
 
 Кирпичи переиспользуются между профилями (search перед созданием обязателен
 инструкциям модели); идентичность — content-hash, поэтому одинаковое решение

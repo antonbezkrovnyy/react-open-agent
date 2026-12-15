@@ -45,14 +45,15 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
         rules, _ = expand_profile_rules(snapshot, profile)
         for rule in rules:
             field_usage[rule.field].append(profile.parser_id)
-            if rule.lookup:
-                lookup_usage[rule.lookup].append(profile.parser_id)
-            if rule.transform:
-                transform_usage[rule.transform].append(profile.parser_id)
+            ref = rule.ref_name()
+            if rule.kind == "lookup" and ref:
+                lookup_usage[ref].append(profile.parser_id)
+            if rule.kind == "computed" and ref:
+                transform_usage[ref].append(profile.parser_id)
 
     field_signatures = defaultdict(list)
     for field in snapshot.normalization_fields:
-        signature = (field.description.strip().lower(), field.type, field.value_set, _json(field.examples))
+        signature = (field.description.strip().lower(), field.type, _json(field.allowed_values), _json(field.examples))
         field_signatures[signature].append(field.name)
     for names in field_signatures.values():
         if len(names) > 1:
@@ -60,7 +61,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 "duplicate_field",
                 "Одинаковые FieldDefinition",
                 sorted(names),
-                "Описание, тип, ValueSet и примеры совпадают; имена можно консолидировать только после проверки MappingRule.",
+                "Описание, тип, allowed_values и примеры совпадают; имена можно консолидировать только после проверки Rule.",
                 "Проверить aliases и usage, затем заменить ссылки атомарно через normalization draft.",
                 [parser_id for name in names for parser_id in field_usage[name]],
             )
@@ -70,19 +71,8 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 "unused_field",
                 "FieldDefinition не используется",
                 [field.name],
-                "Поле не входит ни в один MappingRule активного Normalization release.",
+                "Поле не входит ни в одно Rule активного Normalization release.",
                 "Оставить для документированного будущего reuse или удалить через отдельный draft после review.",
-            )
-
-    value_set_usage = {field.value_set for field in snapshot.normalization_fields if field.value_set}
-    for value_set in snapshot.value_sets:
-        if value_set.name not in value_set_usage:
-            add(
-                "unused_value_set",
-                "ValueSet не используется",
-                [value_set.name],
-                "Ни один FieldDefinition не ссылается на этот ValueSet.",
-                "Подтвердить отсутствие будущего reuse перед удалением.",
             )
 
     lookup_signatures = defaultdict(list)
@@ -104,7 +94,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 "unused_lookup",
                 "LookupDefinition не используется",
                 [lookup.name],
-                "Lookup не связан ни с одним MappingRule.",
+                "Lookup не связан ни с одним Rule.",
                 "Удалить только после проверки будущих профилей; автоматического удаления нет.",
             )
 
@@ -128,7 +118,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 "unused_transform",
                 "TransformDefinition не используется",
                 [transform.name],
-                "Transform зарегистрирован, но не вызывается ни одним MappingRule.",
+                "Transform зарегистрирован, но не вызывается ни одним Rule.",
                 "Сохранить как документированную capability или удалить через review.",
             )
 
@@ -138,7 +128,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
             component_usage[binding.component].append(profile.parser_id)
     component_signatures = defaultdict(list)
     for component in snapshot.normalization_components:
-        signature = (component.description.strip().lower(), _json([item.model_dump(mode="json") for item in component.inputs]), _json([item.model_dump(mode="json") for item in component.rules]))
+        signature = (component.description.strip().lower(), _json(component.inputs), _json([item.model_dump(mode="json") for item in component.rules]))
         component_signatures[signature].append(component.name)
     for names in component_signatures.values():
         if len(names) > 1:
@@ -146,7 +136,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 "duplicate_component",
                 "Одинаковые NormalizationComponent",
                 sorted(names),
-                "Описание, inputs и MappingRule templates совпадают.",
+                "Описание, inputs и Rule templates совпадают.",
                 "Объединить блоки и обновить bindings через normalization draft после Evidence regression.",
             )
     for component in snapshot.normalization_components:
@@ -185,9 +175,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 "field": rule.field,
                 "kind": rule.kind,
                 "source": rule.source,
-                "lookup": rule.lookup,
-                "transform": rule.transform,
-                "output": rule.output,
+                "sources": rule.sources,
                 "conditions": [condition.model_dump(mode="json") for condition in rule.conditions],
                 "priority": rule.priority,
                 "required": rule.required,
@@ -201,7 +189,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
             if len(shared) >= 2:
                 add(
                     "component_candidate",
-                    "Повторяющаяся группа MappingRule",
+                    "Повторяющаяся группа Rule",
                     [left, right],
                     f"Профили содержат {len(shared)} одинаковых rules, которые ещё не вынесены в NormalizationComponent.",
                     "Проверить смысл и выделить блок с абстрактными inputs; не объединять только похожие имена.",
@@ -250,13 +238,16 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
         if parser is None:
             continue
         for rule in rules:
-            if rule.kind not in {"capture", "lookup", "computed"} or not isinstance(rule.source, str) or not rule.source.startswith("$."):
+            if rule.kind not in {"capture", "lookup", "computed"}:
                 continue
-            source_field = rule.source[2:].split("/", 1)[0]
+            path = rule.source_path()
+            if path is None or not path.startswith("$."):
+                continue
+            source_field = path[2:].split("/", 1)[0]
             cases = []
             for case in profile.evidence:
                 result = cached_normalize(parser_snapshot, snapshot, profile, case, replay_results)
-                pointer = "/" + rule.source[2:] if rule.source.startswith("$.") else rule.source
+                pointer = "/" + path[2:]
                 marker = f"{rule.name}:missing_source_path:{pointer}"
                 if marker not in result.errors or rule.field not in case.expected:
                     continue
@@ -322,7 +313,6 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
     english = []
     for kind, items in (
         ("field", snapshot.normalization_fields),
-        ("value_set", snapshot.value_sets),
         ("lookup", snapshot.lookups),
         ("transform", snapshot.transforms),
         ("component", snapshot.normalization_components),
@@ -342,7 +332,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
     candidates = [{"candidate_id": f"NDREAM-{index:03d}", **item} for index, item in enumerate(candidates, 1)]
     counts = Counter(item["kind"] for item in candidates)
     duplicate_count = sum(counts[kind] for kind in ("duplicate_field", "duplicate_lookup", "duplicate_transform", "duplicate_component"))
-    unused_count = sum(counts[kind] for kind in ("unused_field", "unused_value_set", "unused_lookup", "unused_transform", "unused_component"))
+    unused_count = sum(counts[kind] for kind in ("unused_field", "unused_lookup", "unused_transform", "unused_component"))
     return {
         "release": snapshot.version,
         "parser_release": parser_snapshot.version,
@@ -376,7 +366,7 @@ def _behavioral_signature(item, kind: str) -> str:
         }
     else:
         payload = {
-            "inputs": [{"name": value.name, "type": value.type} for value in item.inputs],
+            "inputs": item.inputs,
             "rules": [value.model_dump(mode="json") for value in item.rules],
         }
     return _json(payload)
@@ -421,15 +411,22 @@ def compact_definitions(snapshot: NormalizationSnapshot) -> tuple[NormalizationS
         positive = list({_json(value.model_dump(mode="json")): value for value in positive}.values())
         negative = list({_json(value.model_dump(mode="json")): value for value in negative}.values())
         transforms.append(item.model_copy(update={"positive_examples": positive, "negative_examples": negative}))
+    def _replace_ref(source: str, prefix: str, replacements: dict[str, str]) -> str:
+        parts = source.split(":")
+        if len(parts) == 3 and parts[0] == prefix and parts[1] in replacements:
+            parts[1] = replacements[parts[1]]
+        return ":".join(parts)
+
     profiles = []
     for profile in snapshot.normalization_profiles:
-        rules = [
-            rule.model_copy(update={
-                "lookup": replacements["lookup"].get(rule.lookup, rule.lookup),
-                "transform": replacements["transform"].get(rule.transform, rule.transform),
-            })
-            for rule in profile.rules
-        ]
+        rules = []
+        for rule in profile.rules:
+            source = rule.source
+            if rule.kind == "lookup":
+                source = _replace_ref(source, "lookup", replacements["lookup"])
+            elif rule.kind == "computed":
+                source = _replace_ref(source, "transform", replacements["transform"])
+            rules.append(rule.model_copy(update={"source": source}))
         components = {item.name: item for item in snapshot.normalization_components}
         bindings = []
         for binding in profile.components:

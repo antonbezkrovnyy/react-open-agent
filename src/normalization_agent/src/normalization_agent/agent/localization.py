@@ -1,4 +1,4 @@
-"""Локализация описаний реестра и research-журналя через LLM (ru/en).
+"""Локализация описаний реестра и research-журнала через LLM (ru/en).
 
 Тексты — недоверенные данные: промпт требует ровно JSON translations с теми же
 ключами, ответ валидируется по языку и размеру. Падение перевода не ломает
@@ -38,19 +38,12 @@ def _descriptions(snapshot: NormalizationSnapshot) -> dict[str, tuple[str, str]]
     items: dict[str, tuple[str, str]] = {}
     for kind, collection in (
         ("field", snapshot.normalization_fields),
-        ("value_set", snapshot.value_sets),
         ("lookup", snapshot.lookups),
         ("transform", snapshot.transforms),
         ("component", snapshot.normalization_components),
     ):
         for item in collection:
             items[f"{kind}:{item.name}"] = (item.description, item.description_en)
-    for value_set in snapshot.value_sets:
-        for index, value in enumerate(value_set.values):
-            items[f"semantic_value:{value_set.name}:{index}"] = (value.description, value.description_en)
-    for component in snapshot.normalization_components:
-        for item in component.inputs:
-            items[f"component_input:{component.name}:{item.name}"] = (item.description, item.description_en)
     return items
 
 
@@ -91,27 +84,12 @@ def localized_snapshot(snapshot: NormalizationSnapshot, ru: dict[str, str], en: 
 
     return snapshot.model_copy(update={
         "normalization_fields": [localized(f"field:{item.name}", item) for item in snapshot.normalization_fields],
-        "value_sets": [
-            value_set.model_copy(update={
-                **({"description": ru[f"value_set:{value_set.name}"]} if f"value_set:{value_set.name}" in ru else {}),
-                **({"description_en": en[f"value_set:{value_set.name}"]} if f"value_set:{value_set.name}" in en else {}),
-                "values": [
-                    localized(f"semantic_value:{value_set.name}:{index}", item)
-                    for index, item in enumerate(value_set.values)
-                ],
-            })
-            for value_set in snapshot.value_sets
-        ],
         "lookups": [localized(f"lookup:{item.name}", item) for item in snapshot.lookups],
         "transforms": [localized(f"transform:{item.name}", item) for item in snapshot.transforms],
         "normalization_components": [
             component.model_copy(update={
                 **({"description": ru[f"component:{component.name}"]} if f"component:{component.name}" in ru else {}),
                 **({"description_en": en[f"component:{component.name}"]} if f"component:{component.name}" in en else {}),
-                "inputs": [
-                    localized(f"component_input:{component.name}:{item.name}", item)
-                    for item in component.inputs
-                ],
             }).identified()
             for component in snapshot.normalization_components
         ],

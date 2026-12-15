@@ -18,25 +18,26 @@
 
 | Кирпич | Смысл |
 |---|---|
-| `SemanticValue` / `ValueSet` | Конечный словарь канонических значений с bilingual-описанием |
-| `FieldDefinition` | Поле normalized-контракта: имя, тип, описание, aliases, опциональный ValueSet |
+| `FieldDefinition` | Поле normalized-контракта: имя, тип, описание, aliases, опциональный `allowed_values` |
 | `LookupDefinition` | Наблюдаемое → каноническое, политика `on_unknown` |
 | `TransformDefinition` | Зарегистрированная детерминированная операция; `implementation` существует только в коде engine, golden positive+negative обязательны |
-| `NormalizationInput` / `NormalizationComponent` | Переиспользуемая группа `MappingRule` с абстрактными inputs; идентичность — `component_hash` состава |
+| `NormalizationComponent` | Переиспользуемая группа `Rule` с абстрактными `inputs` (список имён); идентичность — `component_hash` состава |
 | `ComponentBinding` | Привязка компонента к профилю: logical_name → capture JSON Pointer |
-| `MappingRule` / `BoundMappingRule` | capture/constant/lookup/computed/parser → поле; `sources` для multi-source computed; RAW-доступ отбракован валидатором |
-| `NormalizationCondition` | Условие применимости правила (equals/one_of/present по capture) |
-| `NormalizationEvidence` | Позитивное доказательство профиля (raw + expected normalized) |
+| `Rule` | capture/constant/lookup/computed/parser → поле через expression `source`; `sources` для multi-source computed; RAW-доступ отбракован валидатором |
+| `Condition` | Условие применимости правила (equals/one_of/present по capture JSON Pointer) |
+| `EvidenceCase` | Позитивное доказательство профиля (raw + expected normalized) |
 | `NormalizationDefinition` | Профиль ровно одного parser_id: rules + bindings + required/allowed + Evidence; вердикты-контракт профиля |
 | `NormalizationSnapshot` | Снимок всего реестра нормализации |
 | `Provenance` / `NormalizationResult` | Lineage каждого normalized-значения; результат движка |
 
 ## Остальные модели
 
-- `models/case.py` — форма наблюдения (`ObservationCase`/`CaseForm`/`CaseResult`).
+- `models/case.py` — форма наблюдения (`ObservationCase`/`CaseForm`/`CaseResult`/`FieldMetadata`).
   В форме **нет слота verdict**: вердикт выводит код деривации (`services.cases`)
   по фактам прогона, модель его не объявляет. Вердикты доменные:
-  `reuse / extend / new_profile / blocked`.
+  `reuse / extend / new_profile / blocked`. `CaseResult` содержит `field_metadata`
+  (тип и описание каждого normalized-поля для taxonomy agent) и
+  `unused_capture_reasons` (объяснение каждого unused capture).
 - `models/requirements.py` — extraction-требование (контракт ожидаемого поля,
   evidence, golden, impact, history переходов). Здесь только форма; гейты —
   `engine.gates`, state-machine — `services.extraction`/`storage.requirements`.

@@ -43,7 +43,6 @@ MAX_RESEARCH_RESULT_CHARS = 4000
 
 ENTITY_COLLECTIONS = {
     "field": "normalization_fields",
-    "value_set": "value_sets",
     "lookup": "lookups",
     "transform": "transforms",
     "component": "normalization_components",
@@ -57,7 +56,6 @@ def _identifier(item, kind: str) -> str:
 
 def _usage(snapshot: NormalizationSnapshot) -> dict[str, dict[str, list[str]]]:
     usage = {kind: {} for kind in ENTITY_COLLECTIONS}
-    fields = {field.name: field for field in snapshot.normalization_fields}
     for profile in snapshot.normalization_profiles:
         rules, _ = expand_profile_rules(snapshot, profile)
         usage["profile"].setdefault(profile.parser_id, []).append(profile.parser_id)
@@ -65,13 +63,11 @@ def _usage(snapshot: NormalizationSnapshot) -> dict[str, dict[str, list[str]]]:
             usage["component"].setdefault(binding.component, []).append(profile.parser_id)
         for rule in rules:
             usage["field"].setdefault(rule.field, []).append(profile.parser_id)
-            field = fields.get(rule.field)
-            if field is not None and field.value_set:
-                usage["value_set"].setdefault(field.value_set, []).append(profile.parser_id)
-            if rule.lookup:
-                usage["lookup"].setdefault(rule.lookup, []).append(profile.parser_id)
-            if rule.transform:
-                usage["transform"].setdefault(rule.transform, []).append(profile.parser_id)
+            ref = rule.ref_name()
+            if rule.kind == "lookup" and ref:
+                usage["lookup"].setdefault(ref, []).append(profile.parser_id)
+            if rule.kind == "computed" and ref:
+                usage["transform"].setdefault(ref, []).append(profile.parser_id)
     return {
         kind: {name: sorted(set(parser_ids)) for name, parser_ids in items.items()}
         for kind, items in usage.items()
@@ -93,11 +89,10 @@ def inspect_entity(snapshot: NormalizationSnapshot, kind: str, entity_id: str) -
         "entity": item.model_dump(mode="json"),
         "parser_ids": usage[kind].get(entity_id, []),
     }
-    if kind == "value_set":
-        result["field_ids"] = [field.name for field in snapshot.normalization_fields if field.value_set == entity_id]
     if kind == "profile":
-        result["lookup_ids"] = sorted({rule.lookup for rule in expand_profile_rules(snapshot, item)[0] if rule.lookup})
-        result["transform_ids"] = sorted({rule.transform for rule in expand_profile_rules(snapshot, item)[0] if rule.transform})
+        rules = expand_profile_rules(snapshot, item)[0]
+        result["lookup_ids"] = sorted({ref for rule in rules if rule.kind == "lookup" and (ref := rule.ref_name()) is not None})
+        result["transform_ids"] = sorted({ref for rule in rules if rule.kind == "computed" and (ref := rule.ref_name()) is not None})
         result["component_ids"] = [binding.component for binding in item.components]
     return result
 
@@ -177,10 +172,10 @@ def preflight() -> dict:
 
 
 def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, client=None) -> dict:
-    client = client or embedding_client()
-    if client is None:
-        return {"ok": True, "mode": "lexical", "indexed": 0}
     try:
+        client = client or embedding_client()
+        if client is None:
+            return {"ok": True, "mode": "lexical", "indexed": 0}
         items = documents(snapshot, semantic_index.research_records(session))
         state_hash = canonical_hash([
             {"kind": item["kind"], "id": item["id"], "content_hash": item["content_hash"]}

@@ -112,7 +112,6 @@ class NormalizationRegistryService:
             "normalization_fields": len(self.snapshot.normalization_fields),
             "normalization_components": len(self.snapshot.normalization_components),
             "normalization_profiles": len(self.snapshot.normalization_profiles),
-            "value_sets": len(self.snapshot.value_sets),
             "lookups": len(self.snapshot.lookups),
             "transforms": len(self.snapshot.transforms),
             "evidence": len(list_evidence(limit=100000)),

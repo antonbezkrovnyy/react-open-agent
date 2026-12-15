@@ -1,10 +1,10 @@
 from normalization_agent.domain.models.registry import (
+    EvidenceCase,
     FieldDefinition,
-    MappingRule,
     NormalizationContext,
-    NormalizationEvidence,
     NormalizationDefinition,
     NormalizationSnapshot,
+    Rule,
 )
 from normalization_agent.services.maintenance import (
     compact_semantic_structures,
@@ -29,7 +29,7 @@ def drift_snapshots():
     for parser_id, value in (("test.auth", "tcp"), ("test.other", "TCP"), ("test.third", "udp")):
         profile = snapshot.normalization_profiles[0]
         parser = next(item for item in parser_snapshot.parsers if item.parser_id == parser_id)
-        rules = [*profile.rules, MappingRule(name="protocol_value", field="network_protocol", kind="constant", source=value)]
+        rules = [*profile.rules, Rule(name="protocol_value", field="network_protocol", source=f"const:{value}")]
         expected = {**profile.evidence[0].expected, "parser_id": parser_id, "network_protocol": value}
         profiles.append(profile.model_copy(update={
             "parser_id": parser_id,
@@ -53,8 +53,8 @@ def temporal_snapshot():
         parser_id=parser.parser_id,
         parser_release=parser_snapshot.version,
         parser_schema_version=parser_output_contract(parser, parser_snapshot.version).schema_version,
-        rules=[MappingRule(name="event_value", field="event", kind="capture", source="$.event/payload")],
-        evidence=[NormalizationEvidence(raw=raw, context=CONTEXT, expected={"event": "denied"})],
+        rules=[Rule(name="event_value", field="event", source="capture:$.event/payload")],
+        evidence=[EvidenceCase(raw=raw, context=CONTEXT, expected={"event": "denied"})],
     )
     snapshot = NormalizationSnapshot(
         normalization_fields=[FieldDefinition(name="event", type="string", description="Observed event")],
@@ -81,7 +81,7 @@ def test_replay_does_not_invent_a_default_canonical_field(postgres_registry):
     profile = base.model_copy(update={
         "rules": [
             *[rule for rule in base.rules if rule.name != "protocol_value"],
-            MappingRule(name="protocol_value", field="network_protocol", kind="constant", source="TCP"),
+            Rule(name="protocol_value", field="network_protocol", source="const:TCP"),
         ],
         "evidence": [base.evidence[0].model_copy(update={
             "expected": {**base.evidence[0].expected, "network_protocol": "TCP"},

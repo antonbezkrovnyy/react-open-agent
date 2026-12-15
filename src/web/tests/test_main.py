@@ -159,7 +159,7 @@ class FakeNormalizationService:
             "parser": {"parser_id": parser_id, "evidence": [{"raw": "accepted raw", "expected": {}}]},
             "parser_release": 51,
             "normalization_release": 0,
-            "normalization": {"normalization_fields": [], "value_sets": [], "lookups": [], "transforms": [], "normalization_profiles": []},
+            "normalization": {"normalization_fields": [], "lookups": [], "transforms": [], "normalization_profiles": []},
             "output_contract": {"schema_version": "contract-1", "evidence": 1, "outcomes": ["parsed", "rejected"], "fields": []},
         }
 

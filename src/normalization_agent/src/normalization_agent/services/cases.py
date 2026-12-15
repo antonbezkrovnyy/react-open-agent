@@ -7,7 +7,7 @@ reuse / extend / new_profile / blocked (зеркало парсерной case-f
 """
 from uuid import uuid4
 
-from normalization_agent.domain.models.case import CaseForm, CaseResult, ObservationCase
+from normalization_agent.domain.models.case import CaseForm, CaseResult, FieldMetadata, ObservationCase
 from normalization_agent.domain.models.registry import NormalizationContext
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.services import parser_registry
@@ -57,6 +57,7 @@ def fill_form(
     draft_id: str | None = None,
     reason: str | None = None,
     limitations: str | None = None,
+    unused_capture_reasons: dict[str, str] | None = None,
 ) -> dict:
     case = get_case(case_id)
     if case is None:
@@ -74,6 +75,7 @@ def fill_form(
             "draft_id": draft_id,
             "reason": reason,
             "limitations": limitations,
+            "unused_capture_reasons": unused_capture_reasons,
         }.items()
         if value is not None
     }
@@ -123,12 +125,25 @@ def build_result(case: dict) -> CaseResult:
         item["id"] for item in list_feedback("open")
         if item["blocking"]
     ] if verdict["verdict"] == "blocked" else []
+    field_metadata = {
+        name: FieldMetadata(
+            type=field.type,
+            description=field.description,
+            description_en=field.description_en,
+        )
+        for name in result.normalized
+        for field in snapshot.normalization_fields
+        if field.name == name
+    }
+    form = CaseForm.model_validate(case["form"])
     return CaseResult(
         verdict=verdict["verdict"],
         parser_id=case["parser_id"],
         normalization_release=load_active().version,
         draft_id=None if draft is None else draft["draft_id"],
         normalized=result.normalized,
+        field_metadata=field_metadata,
+        unused_capture_reasons=form.unused_capture_reasons or {},
         blocking_feedback_ids=blocking,
     )
 
@@ -146,7 +161,13 @@ def case_status(case_id: str) -> dict:
     outstanding = [slot for slot in REQUIRED_SLOTS if not filled[slot]]
     if verdict["verdict"] in DRAFT_VERDICTS and not filled["draft"]:
         outstanding.append("draft")
-    next_action = f"set_case(case_id='{case_id}', {outstanding[0]}=...)" if outstanding else f"submit(case_id='{case_id}')"
+    slot = outstanding[0] if outstanding else None
+    if slot == "draft":
+        next_action = f"set_case(case_id='{case_id}', draft_id=...)"
+    elif slot is not None:
+        next_action = f"set_case(case_id='{case_id}', {slot}=...)"
+    else:
+        next_action = f"submit(case_id='{case_id}')"
     return {
         "ok": True,
         "case_id": case_id,

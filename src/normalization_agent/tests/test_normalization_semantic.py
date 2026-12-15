@@ -44,7 +44,7 @@ def test_release_indexes_all_entity_types_with_english_documents(postgres_regist
     published = publish_draft(saved["draft_id"], parser_snapshot)
     assert published["ok"] is True, published
     assert published["semantic_index"]["mode"] == "semantic"
-    assert published["semantic_index"]["indexed"] == 9
+    assert published["semantic_index"]["indexed"] == 8
     port_document = next(item for item in semantic.documents(snapshot) if item["kind"] == "field" and item["id"] == "source_port")
     assert "Peer source port" in port_document["text"]
     assert "Порт источника" not in port_document["text"]
@@ -64,7 +64,6 @@ def test_search_and_inspect_cover_value_set_lookup_transform_component_and_profi
     semantic_provider(monkeypatch)
     parser_snapshot, snapshot = runtime_snapshot()
     for kind, query, entity_id in (
-        ("value_set", "auth outcome", "auth_outcome"),
         ("lookup", "result words", "auth_result_words"),
         ("transform", "integer", "to_integer"),
         ("profile", "test auth", "test.auth"),
@@ -208,7 +207,6 @@ def test_parallel_schema_initialization_and_semantic_search_are_thread_safe(tmp_
     _, snapshot = runtime_snapshot()
     requests = [
         ("field", "source port"),
-        ("value_set", "auth outcome"),
         ("lookup", "result words"),
         ("transform", "integer"),
     ] * 4

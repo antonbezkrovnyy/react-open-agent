@@ -79,7 +79,6 @@ def test_mutability_is_tool_metadata_not_a_name_set():
         "upsert_definitions",
         "upsert_component",
         "upsert_field",
-        "upsert_value_set",
         "upsert_lookup",
         "upsert_transform",
         "upsert_profile",

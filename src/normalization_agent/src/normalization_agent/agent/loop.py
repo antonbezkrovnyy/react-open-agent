@@ -369,6 +369,30 @@ def run_suggest(
             from normalization_agent.services import cases as case_service
             open_case = case_service.get_case(case_id)
             if open_case is not None and open_case["status"] == "open":
+                # backfill причин unused captures из финального ответа в форму перед проверкой
+                if candidate_response.unused_capture_reasons:
+                    case_service.fill_form(case_id, unused_capture_reasons=candidate_response.unused_capture_reasons)
+                # каждый unused capture должен иметь непустое объяснение
+                unused = set((preview_result.get("unused_captures") or {}).keys())
+                current_case = case_service.get_case(case_id)
+                form = current_case["form"] if current_case is not None else {}
+                reasons = form.get("unused_capture_reasons") or {}
+                missing = sorted(name for name in unused if not str(reasons.get(name, "")).strip())
+                if missing:
+                    completion_error = "case_form_incomplete"
+                    _report_runner(
+                        runner_feedback_ids, completion_error,
+                        "Не все unused captures имеют объяснение.",
+                        "Заполни set_case(..., unused_capture_reasons={capture: reason}) для каждого unused capture.",
+                        raw, {"case_id": case_id, "missing_reasons": missing},
+                    )
+                    messages = [*messages, HumanMessage(content=completion_recovery(
+                        "case_form_incomplete",
+                        "Fill set_case(..., unused_capture_reasons={capture: reason}) for every unused capture, then submit.",
+                        case_id=case_id,
+                        missing_reasons=missing,
+                    ))]
+                    continue
                 completion_error = "case_form_incomplete"
                 _report_runner(
                     runner_feedback_ids, completion_error,

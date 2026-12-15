@@ -19,7 +19,6 @@ from normalization_agent.services.workbench import (
     search_lookups as search_lookup_definitions,
     search_profiles as search_profile_definitions,
     search_transforms as search_transform_definitions,
-    search_value_sets as search_value_set_definitions,
 )
 from agent_core.websearch import searxng_search as _searxng_search
 from parser_agent.config import Settings
@@ -36,7 +35,7 @@ def searxng_search(query: str, limit: int = 5) -> dict:
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
-EntityKind = Literal["field", "value_set", "lookup", "transform", "component", "profile"]
+EntityKind = Literal["field", "lookup", "transform", "component", "profile"]
 ConflictPolicy = Literal["error", "require_equal", "first_wins", "last_wins"]
 
 
@@ -91,6 +90,13 @@ def _ensure_recovery(result: dict) -> dict:
                 code = first if isinstance(first, str) else first.get("error") if isinstance(first, dict) else None
         if code is None:
             code = "tool_execution_failed"
+        if isinstance(code, str) and (code.startswith("ValueError:") or code.startswith("ValidationError:")):
+            return {
+                "ok": False,
+                "error": code,
+                "recovery": "Исправь аргументы по тексту ошибки; схема модели в system prompt.",
+                **{k: v for k, v in result.items() if k not in ("ok", "error", "recovery")},
+            }
         return _with_recovery(
             code,
             **{k: v for k, v in result.items() if k not in ("ok", "error")},
@@ -124,7 +130,7 @@ def registry_tool(*, mutates: bool = False):
 def build_tools(session: NormalizationSession) -> list:
     @registry_tool()
     def inspect_parser(parser_id: str) -> dict:
-        """Показывает Layers, компоненты и Evidence ровно одного parser."""
+        """Показывает parser.description, record_schema[].description, output contract, Layers, компоненты, Evidence и normalization profile ровно одного parser."""
         if parser_id != session.parser_id:
             return _with_recovery("parser_scope_forbidden", parser_id=parser_id)
         return inspect_one_parser(session.parser_snapshot, session.normalization_snapshot, parser_id)
@@ -154,11 +160,6 @@ def build_tools(session: NormalizationSession) -> list:
     def inspect_definition(kind: EntityKind, entity_id: str) -> dict:
         """Показывает определение, bilingual-описания, references и parser usage перед расширением."""
         return _ensure_recovery(inspect_one_definition(session.candidate(), kind, entity_id))
-
-    @registry_tool()
-    def search_value_sets(query: str, mode: SearchMode = "hybrid") -> dict:
-        """Ищет существующие ValueSet для reuse по значениям и bilingual-описаниям."""
-        return _ensure_recovery(search_value_set_definitions(session.candidate(), query, mode))
 
     @registry_tool()
     def search_lookups(query: str, mode: SearchMode = "hybrid") -> dict:
@@ -201,11 +202,6 @@ def build_tools(session: NormalizationSession) -> list:
         return _ensure_recovery(session.upsert_field(field))
 
     @registry_tool(mutates=True)
-    def upsert_value_set(value_set: dict) -> dict:
-        """Создаёт или обновляет ValueSet с уникальными SemanticValue только в локальной work."""
-        return _ensure_recovery(session.upsert_value_set(value_set))
-
-    @registry_tool(mutates=True)
     def upsert_lookup(lookup: dict) -> dict:
         """Создаёт конечный LookupDefinition с обязательным on_unknown в локальной work."""
         return _ensure_recovery(session.upsert_lookup(lookup))
@@ -229,7 +225,11 @@ def build_tools(session: NormalizationSession) -> list:
         allowed_fields: list[str] | None = None,
         conflict_policy: ConflictPolicy | None = None,
     ) -> dict:
-        """Добавляет MappingRule и Evidence только в профиль текущего parser локальной work."""
+        """Добавляет или заменяет Rule по rule.name в профиле текущего parser локальной work.
+
+        Переданные evidence/negative_evidence/required_fields/allowed_fields/conflict_policy
+        полностью заменяют соответствующие поля профиля; None оставляет их без изменений.
+        """
         return _ensure_recovery(session.upsert_mapping(rule, evidence, negative_evidence, required_fields, allowed_fields, conflict_policy))
 
     @registry_tool()
@@ -282,18 +282,22 @@ def build_tools(session: NormalizationSession) -> list:
         draft_id: str = "",
         reason: str = "",
         limitations: str = "",
+        unused_capture_reasons: dict[str, str] | None = None,
     ) -> dict:
-        """Заполняет слоты формы наблюдения: обоснование вердикта и ограничения.
+        """Заполняет слоты формы наблюдения: обоснование, ограничения и объяснения unused captures.
 
         draft_id — идентификатор сохранённого черновика (не state_hash!).
         Обычно оставь пустым: submit(case_id) сам привяжет черновик из сессии.
         НЕ передавай state_hash из preview_normalization / validate_draft как draft_id.
+        Для каждого capture, который остаётся unused, передай непустое объяснение по-английски
+        в unused_capture_reasons: {"capture_name": "reason"}.
         """
         return _ensure_recovery(case_service.fill_form(
             case_id,
             draft_id=draft_id or None,
             reason=reason or None,
             limitations=limitations or None,
+            unused_capture_reasons=unused_capture_reasons,
         ))
 
     @registry_tool()
@@ -343,7 +347,6 @@ def build_tools(session: NormalizationSession) -> list:
         search_fields,
         search_components,
         inspect_definition,
-        search_value_sets,
         search_lookups,
         search_transforms,
         search_profiles,
@@ -352,7 +355,6 @@ def build_tools(session: NormalizationSession) -> list:
         upsert_definitions,
         upsert_component,
         upsert_field,
-        upsert_value_set,
         upsert_lookup,
         upsert_transform,
         upsert_profile,

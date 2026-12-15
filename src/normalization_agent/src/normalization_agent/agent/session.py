@@ -5,12 +5,11 @@ from normalization_agent.storage.feedback import capability_problem, report_feed
 from normalization_agent.domain.models.registry import (
     FieldDefinition,
     LookupDefinition,
-    MappingRule,
     NormalizationComponent,
     NormalizationDefinition,
     NormalizationSnapshot,
+    Rule,
     TransformDefinition,
-    ValueSet,
 )
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
 from normalization_agent.services.workbench import build_normalization_snapshot, preview, save_work, validate_work
@@ -48,7 +47,6 @@ class NormalizationSession:
         return build_normalization_snapshot(
             self.normalization_snapshot,
             normalization_fields=[FieldDefinition.model_validate(item) for item in self.work.get("normalization_fields", [])],
-            value_sets=[ValueSet.model_validate(item) for item in self.work.get("value_sets", [])],
             lookups=[LookupDefinition.model_validate(item) for item in self.work.get("lookups", [])],
             transforms=[TransformDefinition.model_validate(item) for item in self.work.get("transforms", [])],
             normalization_components=[NormalizationComponent.model_validate(item) for item in self.work.get("normalization_components", [])],
@@ -117,7 +115,6 @@ class NormalizationSession:
     def upsert_definitions(self, definitions: dict) -> dict:
         validators = {
             "normalization_fields": FieldDefinition,
-            "value_sets": ValueSet,
             "lookups": LookupDefinition,
             "transforms": TransformDefinition,
             "normalization_components": NormalizationComponent,
@@ -182,15 +179,6 @@ class NormalizationSession:
         self.changes.append({"operation": "upsert_field", "name": validated.name, "reused": reused})
         return {"ok": True, "name": validated.name, "reused": reused, "preview_required": True}
 
-    def upsert_value_set(self, value_set: dict) -> dict:
-        try:
-            validated = ValueSet.model_validate(value_set)
-        except Exception as error:
-            return {"ok": False, "error": f"{type(error).__name__}: {error}"}
-        reused = self._merge(self.work, "value_sets", validated.name, validated.model_dump(mode="json"))
-        self.changes.append({"operation": "upsert_value_set", "name": validated.name, "reused": reused})
-        return {"ok": True, "name": validated.name, "reused": reused, "preview_required": True}
-
     def upsert_lookup(self, lookup: dict) -> dict:
         try:
             validated = LookupDefinition.model_validate(lookup)
@@ -238,7 +226,7 @@ class NormalizationSession:
         conflict_policy: str | None = None,
     ) -> dict:
         try:
-            validated = MappingRule.model_validate(rule)
+            validated = Rule.model_validate(rule)
             profiles = self.work.setdefault("normalization_profiles", [])
             profile_index = next((index for index, item in enumerate(profiles) if item.get("parser_id") == self.parser_id), None)
             profile_data = copy.deepcopy(profiles[profile_index]) if profile_index is not None else {
@@ -249,7 +237,7 @@ class NormalizationSession:
                 "required_fields": [],
                 "allowed_fields": [],
                 "conflict_policy": "error",
-                "evidence": [{"raw": self.raw, "expected": {}, "lineage_required": True, "exact": False}],
+                "evidence": [{"raw": self.raw, "expected": {}}],
                 "negative_evidence": [],
             }
             rules = profile_data.setdefault("rules", [])

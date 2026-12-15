@@ -80,7 +80,6 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "search_fields",
         "search_components",
         "inspect_definition",
-        "search_value_sets",
         "search_lookups",
         "search_transforms",
         "search_profiles",
@@ -89,7 +88,6 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "upsert_definitions",
         "upsert_component",
         "upsert_field",
-        "upsert_value_set",
         "upsert_lookup",
         "upsert_transform",
         "upsert_profile",
@@ -158,13 +156,10 @@ def test_agent_can_create_search_and_bind_reusable_component(monkeypatch, postgr
             component = NormalizationComponent(
                 name="generic_event_context",
                 description="Текст события и порт источника",
-                inputs=[
-                    {"name": "event", "description": "Текст события", "type": "string"},
-                    {"name": "port", "description": "Порт источника", "type": "integer"},
-                ],
+                inputs=["event", "port"],
                 rules=[
-                    {"name": "event_value", "field": "event", "kind": "capture", "source": "$.event"},
-                    {"name": "source_port_value", "field": "source_port", "kind": "capture", "source": "$.port"},
+                    {"name": "event_value", "field": "event", "source": "capture:$.event"},
+                    {"name": "source_port_value", "field": "source_port", "source": "capture:$.port"},
                 ],
             ).identified()
             captured["component"] = component
@@ -288,7 +283,7 @@ def test_failed_upsert_mapping_does_not_mutate_local_work(monkeypatch):
 def test_repeated_failed_preview_stops_with_validation_loop_feedback(monkeypatch, postgres_registry):
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     work = normalization_work(normalization_snapshot, "test.auth")
-    work["normalization_profiles"][0]["rules"][0]["source"] = "$.missing"
+    work["normalization_profiles"][0]["rules"][0]["source"] = "capture:$.missing"
     captured = {}
 
     class FakeAgent:
@@ -334,37 +329,27 @@ def test_tool_exception_becomes_structured_message_and_capability_feedback(postg
     assert "boom" in feedback[0]["details"]["error"]
 
 
-def test_agent_can_register_value_set_and_enforce_it_in_preview(monkeypatch):
+def test_agent_can_register_field_with_allowed_values_and_enforce_it_in_preview(monkeypatch):
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     captured = {}
 
     class FakeAgent:
         def invoke(self, payload, config=None):
             tools = {item.name: item for item in captured["tools"]}
-            created = tools["upsert_value_set"].invoke({"value_set": {
-                "name": "event_verdict",
-                "description": "Allowed event words",
-                "description_en": "Allowed event words",
-                "values": [
-                    {"value": "Accepted", "description": "Accepted event", "description_en": "Accepted event"},
-                    {"value": "Failed", "description": "Failed event", "description_en": "Failed event"},
-                ],
-            }})
-            assert created["ok"] is True
             field = next(item for item in normalization_snapshot.normalization_fields if item.name == "event")
             updated = tools["upsert_field"].invoke({"field": {
                 **field.model_dump(mode="json"),
-                "value_set": "event_verdict",
+                "allowed_values": ["Accepted", "Failed"],
             }})
             assert updated["ok"] is True
             assert tools["preview_normalization"].invoke({"raw": RAW})["ok"] is True
             assert tools["validate_draft"].invoke({})["ok"] is True
-            return {"messages": [accepted(tools, "test.auth", "ValueSet registered and enforced.")]}
+            return {"messages": [accepted(tools, "test.auth", "Field allowed_values registered and enforced.")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
     result = normalization_agent.suggest(
-        "Register the event ValueSet",
+        "Register allowed values for event",
         RAW,
         "test.auth",
         normalization_work(normalization_snapshot, "test.auth"),
@@ -372,7 +357,7 @@ def test_agent_can_register_value_set_and_enforce_it_in_preview(monkeypatch):
         normalization_snapshot=normalization_snapshot,
     )
     assert result["ok"] is True
-    assert {item["name"] for item in result["work"]["value_sets"]} == {"auth_outcome", "event_verdict"}
+    assert result["work"]["normalization_fields"][0]["allowed_values"] == ["Accepted", "Failed"]
     assert result["preview"]["normalized"]["event"] == "Accepted"
 
 
@@ -385,15 +370,9 @@ def test_agent_upserts_complete_definition_bundle_atomically(monkeypatch, postgr
             tools = {item.name: item for item in captured["tools"]}
             bundle = normalization_work(normalization_snapshot, "test.auth")
             bundle["normalization_fields"] = [
-                {**field, "value_set": "event_verdict"} if field["name"] == "event" else field
+                {**field, "allowed_values": ["Accepted", "Failed"]} if field["name"] == "event" else field
                 for field in bundle["normalization_fields"]
             ]
-            bundle["value_sets"].append({
-                "name": "event_verdict",
-                "description": "Event words",
-                "description_en": "Event words",
-                "values": [{"value": "Accepted", "description": "Accepted", "description_en": "Accepted"}],
-            })
             updated = tools["upsert_definitions"].invoke({"definitions": bundle})
             assert updated["ok"] is True, updated
             assert updated["counts"]["normalization_fields"] == 5
@@ -415,7 +394,7 @@ def test_agent_upserts_complete_definition_bundle_atomically(monkeypatch, postgr
     assert result["ok"] is True
     assert len(result["changes"]) == 1
     assert result["changes"][0]["operation"] == "upsert_definitions"
-    assert {item["name"] for item in result["work"]["value_sets"]} == {"auth_outcome", "event_verdict"}
+    assert result["work"]["normalization_fields"][0]["allowed_values"] == ["Accepted", "Failed"]
 
 
 def test_premature_text_response_is_rejected_and_repaired_with_structured_response(monkeypatch, postgres_registry):
@@ -613,6 +592,8 @@ def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgre
     assert final["form"]["submitted_result"] == {
         "verdict": "reuse", "parser_id": "test.auth", "normalization_release": 1,
         "draft_id": None, "normalized": final["form"]["submitted_result"]["normalized"],
+        "field_metadata": final["form"]["submitted_result"]["field_metadata"],
+        "unused_capture_reasons": {},
         "blocking_feedback_ids": [],
     }
     assert "draft" not in result, "reuse без изменений не заводит черновик"

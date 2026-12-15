@@ -9,13 +9,13 @@ export default function NormalizationOverviewPage({ overview, navigate }: { over
     <PageHeader
       eyebrow={`NORMALIZATION RELEASE ${overview.release} · PARSER RELEASE ${overview.parser_release}`}
       title="Normalizer Registry"
-      description="Семантические поля, typed mappings, ValueSet, Lookup, Transform и lineage поверх неизменяемого Parser output."
+      description="Семантические поля, typed mappings, Lookup, Transform и lineage поверх неизменяемого Parser output."
       actions={<button className="button button-primary" onClick={() => navigate("normalization")}><FileCheck2 size={16} /> Открыть workspace</button>}
     />
     <div className="stats-grid">
       <Stat label="Активный релиз" value={overview.release} hint="Независимый Normalization Registry" icon={<GitBranch size={21} />} onClick={() => navigate("normalization-releases")} />
       <Stat label="Профили" value={overview.normalization_profiles} hint={`${overview.research_queue} missing/stale в очереди`} icon={<ListChecks size={21} />} onClick={() => navigate("normalization")} />
-      <Stat label="Поля" value={overview.normalization_fields} hint={`${overview.value_sets} ValueSet · ${overview.lookups} Lookup · ${overview.transforms} Transform`} icon={<Database size={21} />} onClick={() => navigate("normalization-registry")} />
+      <Stat label="Поля" value={overview.normalization_fields} hint={`${overview.lookups} Lookup · ${overview.transforms} Transform`} icon={<Database size={21} />} onClick={() => navigate("normalization-registry")} />
       <Stat label="Components" value={overview.normalization_components} hint="Typed reusable normalization rule groups" icon={<Boxes size={21} />} onClick={() => navigate("normalization-registry")} />
       <Stat label="Собственные Evidence" value={overview.evidence} hint="RAW, captures, trace, context и schema pins" icon={<FileText size={21} />} onClick={() => navigate("normalization-evidence")} />
       <Stat label="Research" value={overview.research} hint={`${overview.open_feedback} открытых Feedback`} icon={<History size={21} />} onClick={() => navigate("normalization-research")} />

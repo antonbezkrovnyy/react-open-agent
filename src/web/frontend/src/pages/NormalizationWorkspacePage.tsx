@@ -4,7 +4,7 @@ import { get, useApi } from "../api";
 import type { NormalizationDiff, NormalizationDraft, NormalizationParserDetail, NormalizationPreview, NormalizationWork, ParserItem } from "../types";
 import { Badge, CodeBlock, Empty, ErrorState, Loading, PageHeader, Panel } from "../ui";
 
-const emptyWork: NormalizationWork = { normalization_fields: [], value_sets: [], lookups: [], transforms: [], normalization_components: [], normalization_profiles: [] };
+const emptyWork: NormalizationWork = { normalization_fields: [], lookups: [], transforms: [], normalization_components: [], normalization_profiles: [] };
 
 type DraftDetail = { snapshot: NormalizationWork & { version?: number } };
 type SuggestResult = { ok: boolean; text?: string; error?: string; work?: NormalizationWork; preview?: NormalizationPreview; validation?: Record<string, unknown>; model_metrics?: { model_calls?: number; total_tokens?: number } };
@@ -12,7 +12,6 @@ type SuggestResult = { ok: boolean; text?: string; error?: string; work?: Normal
 function workFromSnapshot(snapshot: NormalizationWork): NormalizationWork {
   return {
     normalization_fields: snapshot.normalization_fields ?? [],
-    value_sets: snapshot.value_sets ?? [],
     lookups: snapshot.lookups ?? [],
     transforms: snapshot.transforms ?? [],
     normalization_components: snapshot.normalization_components ?? [],
@@ -178,7 +177,7 @@ export default function NormalizationWorkspacePage({ parserId, draftIdentifier, 
           <div className="editor-actions"><button className="button button-primary" disabled={busy !== "" || !selectedParser || !raw} onClick={() => void runPreview()}><Play size={15} /> {busy === "preview" ? "Проверяем…" : "Preview normalization"}</button></div>
         </Panel>
         <Panel>
-          <div className="section-heading"><div><h2>Typed Normalization work</h2><p>Fields, ValueSet, Lookup, Transform, Components и один scoped Profile. `$raw` и Parser internals запрещены схемой.</p></div><FileCheck2 size={20} /></div>
+          <div className="section-heading"><div><h2>Typed Normalization work</h2><p>Fields, Lookup, Transform, Components и один scoped Profile. `$raw` и Parser internals запрещены схемой.</p></div><FileCheck2 size={20} /></div>
           <label className="form-field">Work JSON<textarea className="code-input normalization-work-input" rows={28} value={workText} onChange={(event) => { setWorkText(event.target.value); setDiff(null); setValidation(null); }} spellCheck={false} /></label>
           <div className="editor-actions normalization-save-actions"><button className="button button-primary" disabled={busy !== "" || !selectedParser} onClick={() => void saveDraft()}><Save size={15} /> {busy === "save" ? "Сохраняем…" : "Сохранить Normalization draft"}</button></div>
         </Panel>
