@@ -68,9 +68,9 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
     assert work["normalization_fields"] == normalization_work(normalization_snapshot, "test.auth")["normalization_fields"]
     assert result["model_metrics"]["model_calls"] == 1
     assert result["model_metrics"]["total_tokens"] == 12
-    assert captured["config"] == {"recursion_limit": 100}
+    assert captured["config"] == {"recursion_limit": 200}
     assert result["budget"] == {
-        "recursion_limit": 100, "exceeded": False, "limits": result["budget"]["limits"],
+        "recursion_limit": 200, "exceeded": False, "limits": result["budget"]["limits"],
     }
     assert result["budget"]["limits"] == agent_limits()
     names = [item.name for item in captured["tools"]]

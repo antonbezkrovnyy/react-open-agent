@@ -29,7 +29,7 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
 
     class FakeAgent:
         def invoke(self, payload, config=None):
-            assert config == {"recursion_limit": 100}
+            assert config == {"recursion_limit": 200}
             message = AIMessage(content="work", usage_metadata={"input_tokens": 8, "output_tokens": 4, "total_tokens": 12})
             captured["middleware"][1].after_model({"messages": [message]}, None)
             raise GraphRecursionError("limit")
@@ -51,7 +51,7 @@ def test_recursion_budget_returns_structured_stop_and_feedback(monkeypatch, post
     assert result["ok"] is False
     assert result["error"] == "agent_recursion_limit"
     assert result["budget"] == {
-        "recursion_limit": 100, "exceeded": True, "limits": result["budget"]["limits"],
+        "recursion_limit": 200, "exceeded": True, "limits": result["budget"]["limits"],
     }
     assert result["budget"]["limits"] == agent_limits()
     assert result["model_metrics"]["model_calls"] == 1

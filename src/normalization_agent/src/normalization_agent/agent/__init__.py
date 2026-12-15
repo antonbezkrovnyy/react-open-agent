@@ -12,7 +12,7 @@ from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 
 
-NORMALIZATION_AGENT_RECURSION_LIMIT = 100
+NORMALIZATION_AGENT_RECURSION_LIMIT = 200
 
 
 def _make_agent(model, **kwargs):
