@@ -166,3 +166,32 @@ TRANSFORM_IMPLEMENTATIONS = {
     "bsd_timestamp_with_year_v1": bsd_timestamp_with_year_v1,
     "timestamp_parts_v1": timestamp_parts_v1,
 }
+
+
+TRANSFORM_METADATA = {
+    "lowercase_v1": {
+        "input_type": "string",
+        "output_type": "string",
+        "description": "Lowercase a single string value.",
+    },
+    "to_integer_v1": {
+        "input_type": "string",
+        "output_type": "integer",
+        "description": "Convert a decimal integer token captured as text into a real integer.",
+    },
+    "bsd_timestamp_no_year_v1": {
+        "input_type": "string",
+        "output_type": "timestamp",
+        "description": "Build ISO 8601 timestamp from one BSD timestamp string without year; missing year is inferred from context reference time.",
+    },
+    "bsd_timestamp_with_year_v1": {
+        "input_type": "string",
+        "output_type": "timestamp",
+        "description": "Build ISO 8601 timestamp from one BSD timestamp string that already carries an explicit year.",
+    },
+    "timestamp_parts_v1": {
+        "input_type": "json",
+        "output_type": "timestamp",
+        "description": "Build ISO 8601 timestamp from an object with logical names month, day, time and optional year. If year is absent, it is inferred from context reference time with timestamp_rollover.",
+    },
+}

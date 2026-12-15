@@ -173,12 +173,12 @@ def build_tools(session: NormalizationSession) -> list:
 
     @registry_tool()
     def list_transform_implementations() -> dict:
-        """Возвращает имена и сигнатуры всех зарегистрированных в движке transform implementations."""
-        from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
+        """Возвращает имена, input/output type и описание каждой зарегистрированной transform implementation."""
+        from normalization_agent.engine.transforms import TRANSFORM_METADATA
         return {
             "ok": True,
-            "implementations": sorted(TRANSFORM_IMPLEMENTATIONS),
-            "note": "implementation — это код-владемая операция движка; TransformDefinition ссылается на неё по имени",
+            "implementations": TRANSFORM_METADATA,
+            "note": "implementation — код-владемая операция движка; TransformDefinition ссылается на неё по имени",
         }
 
     @registry_tool()
