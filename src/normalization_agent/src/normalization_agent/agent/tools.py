@@ -172,6 +172,16 @@ def build_tools(session: NormalizationSession) -> list:
         return _ensure_recovery(search_transform_definitions(session.candidate(), query, mode))
 
     @registry_tool()
+    def list_transform_implementations() -> dict:
+        """Возвращает имена и сигнатуры всех зарегистрированных в движке transform implementations."""
+        from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
+        return {
+            "ok": True,
+            "implementations": sorted(TRANSFORM_IMPLEMENTATIONS),
+            "note": "implementation — это код-владемая операция движка; TransformDefinition ссылается на неё по имени",
+        }
+
+    @registry_tool()
     def search_profiles(query: str, mode: SearchMode = "hybrid") -> dict:
         """Ищет NormalizationDefinition для изучения похожих mappings и Evidence."""
         return _ensure_recovery(search_profile_definitions(session.candidate(), query, mode))
@@ -349,6 +359,7 @@ def build_tools(session: NormalizationSession) -> list:
         inspect_definition,
         search_lookups,
         search_transforms,
+        list_transform_implementations,
         search_profiles,
         search_research,
         web_search,

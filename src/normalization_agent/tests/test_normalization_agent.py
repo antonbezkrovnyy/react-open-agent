@@ -82,6 +82,7 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "inspect_definition",
         "search_lookups",
         "search_transforms",
+        "list_transform_implementations",
         "search_profiles",
         "search_research",
         "web_search",
