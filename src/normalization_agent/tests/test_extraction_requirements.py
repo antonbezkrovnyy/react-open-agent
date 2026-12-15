@@ -312,10 +312,10 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
     )
     artifact = captured["result"]["requirement"]
     assert artifact["status"] == "evidence_validated"
-    incoming = postgres_registry.list_feedback(None, agent="parser", inbox=True)
-    linked = next(item for item in incoming if item["details"].get("requirement_id") == artifact["requirement_id"])
-    assert linked["target_agent"] == "parser"
-    assert linked["details"]["parser_id"] == "test.count"
+    incoming = postgres_registry.list_exchange_messages(status="open", recipient="parser")
+    linked = next(item for item in incoming if item["payload"].get("requirement_id") == artifact["requirement_id"])
+    assert linked["recipient"] == "parser"
+    assert linked["payload"]["parser_id"] == "test.count"
     from normalization_agent.storage.feedback import list_feedback
     outgoing = next(item for item in list_feedback("open", category="extraction_requirement") if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert outgoing["target_agent"] == "parser"
@@ -339,8 +339,8 @@ def test_workspace_requirement_is_linked_to_parser_inbox(postgres_registry):
     assert result["ok"] is True
     assert result["target_agent"] == "parser"
     requirement_id = result["requirement"]["requirement_id"]
-    inbox = postgres_registry.list_feedback(None, agent="parser", target_agent="parser", inbox=True)
-    assert any(item["details"].get("requirement_id") == requirement_id for item in inbox)
+    inbox = postgres_registry.list_exchange_messages(status="open", recipient="parser")
+    assert any(item["payload"].get("requirement_id") == requirement_id for item in inbox)
 
 
 def test_requirement_impact_requires_consumer_and_consistent_volume():
