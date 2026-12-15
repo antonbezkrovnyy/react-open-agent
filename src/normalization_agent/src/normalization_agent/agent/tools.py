@@ -6,6 +6,7 @@ import httpx
 from langchain_core.tools import StructuredTool
 
 from normalization_agent.agent.session import NormalizationSession
+from normalization_agent.domain import explain_error
 from normalization_agent.domain.models.tool_results import ToolResult
 from normalization_agent.services import cases as case_service
 from normalization_agent.storage.feedback import capability_problem
@@ -69,6 +70,34 @@ TOOL_ERROR_CODES = {
 }
 
 
+def _with_recovery(code: str, fallback: str = "", **extra) -> dict:
+    spec = explain_error(code)
+    result: dict = {"ok": False, "error": code, **extra}
+    if spec is not None:
+        result["meaning"] = spec.meaning
+        result["recovery"] = spec.recovery or fallback
+    elif fallback:
+        result["recovery"] = fallback
+    return result
+
+
+def _ensure_recovery(result: dict) -> dict:
+    if result.get("ok") is False and "recovery" not in result:
+        code = result.get("error")
+        if code is None:
+            errors = result.get("errors") or result.get("issues")
+            if isinstance(errors, list) and errors:
+                first = errors[0]
+                code = first if isinstance(first, str) else first.get("error") if isinstance(first, dict) else None
+        if code is None:
+            code = "tool_execution_failed"
+        return _with_recovery(
+            code,
+            **{k: v for k, v in result.items() if k not in ("ok", "error")},
+        )
+    return result
+
+
 class RegistryTool(StructuredTool):
     """Инструмент агента: мутируемость — поле инструмента, а не множество имён в цикле."""
 
@@ -97,99 +126,99 @@ def build_tools(session: NormalizationSession) -> list:
     def inspect_parser(parser_id: str) -> dict:
         """Показывает Layers, компоненты и Evidence ровно одного parser."""
         if parser_id != session.parser_id:
-            return {"ok": False, "error": "parser_scope_forbidden", "parser_id": parser_id}
+            return _with_recovery("parser_scope_forbidden", parser_id=parser_id)
         return inspect_one_parser(session.parser_snapshot, session.normalization_snapshot, parser_id)
 
     @registry_tool()
     def execute_parser(parser_id: str, raw: str) -> dict:
         """Выполняет готовый parser без модели и возвращает фактические captures и trace."""
         if parser_id != session.parser_id:
-            return {"ok": False, "error": "parser_scope_forbidden", "parser_id": parser_id}
+            return _with_recovery("parser_scope_forbidden", parser_id=parser_id)
         parser = next((item for item in session.parser_snapshot.parsers if item.parser_id == parser_id), None)
         if parser is None:
-            return {"ok": False, "error": "parser_not_found", "parser_id": parser_id}
+            return _with_recovery("parser_not_found", parser_id=parser_id)
         # ExecutionResult — TypedDict общего ядра; наружу plain dict (как у парсера)
         return {**run_parser(session.parser_snapshot, parser, raw)}
 
     @registry_tool()
     def search_fields(query: str, mode: SearchMode = "hybrid") -> dict:
         """Ищет существующие FieldDefinition по имени, aliases, описанию и примерам."""
-        return search_field_definitions(session.candidate(), query, mode)
+        return _ensure_recovery(search_field_definitions(session.candidate(), query, mode))
 
     @registry_tool()
     def search_components(query: str, mode: SearchMode = "hybrid") -> dict:
         """Ищет переиспользуемые NormalizationComponent по inputs, rules, описанию и usage."""
-        return search_component_definitions(session.candidate(), query, mode)
+        return _ensure_recovery(search_component_definitions(session.candidate(), query, mode))
 
     @registry_tool()
     def inspect_definition(kind: EntityKind, entity_id: str) -> dict:
         """Показывает определение, bilingual-описания, references и parser usage перед расширением."""
-        return inspect_one_definition(session.candidate(), kind, entity_id)
+        return _ensure_recovery(inspect_one_definition(session.candidate(), kind, entity_id))
 
     @registry_tool()
     def search_value_sets(query: str, mode: SearchMode = "hybrid") -> dict:
         """Ищет существующие ValueSet для reuse по значениям и bilingual-описаниям."""
-        return search_value_set_definitions(session.candidate(), query, mode)
+        return _ensure_recovery(search_value_set_definitions(session.candidate(), query, mode))
 
     @registry_tool()
     def search_lookups(query: str, mode: SearchMode = "hybrid") -> dict:
         """Ищет LookupDefinition по entries, unknown policy, описанию и parser usage."""
-        return search_lookup_definitions(session.candidate(), query, mode)
+        return _ensure_recovery(search_lookup_definitions(session.candidate(), query, mode))
 
     @registry_tool()
     def search_transforms(query: str, mode: SearchMode = "hybrid") -> dict:
         """Ищет registered TransformDefinition по implementation, types, examples и описанию."""
-        return search_transform_definitions(session.candidate(), query, mode)
+        return _ensure_recovery(search_transform_definitions(session.candidate(), query, mode))
 
     @registry_tool()
     def search_profiles(query: str, mode: SearchMode = "hybrid") -> dict:
         """Ищет NormalizationDefinition для изучения похожих mappings и Evidence."""
-        return search_profile_definitions(session.candidate(), query, mode)
+        return _ensure_recovery(search_profile_definitions(session.candidate(), query, mode))
 
     @registry_tool()
     def search_research(query: str, parser_id: str = "") -> dict:
         """Ищет прошлые Normalization Research для reuse решений и ограничений."""
-        return search_research_records(session.candidate(), query, parser_id)
+        return _ensure_recovery(search_research_records(session.candidate(), query, parser_id))
 
     @registry_tool()
     def web_search(query: str, limit: int = 5) -> dict:
         """Ищет документацию вендора через SearXNG только по обезличенным идентификаторам (message ID, product, field names), не по RAW."""
-        return searxng_search(query, limit)
+        return _ensure_recovery(searxng_search(query, limit))
 
     @registry_tool(mutates=True)
     def upsert_definitions(definitions: dict) -> dict:
         """Атомарно добавляет полный набор definitions и profile текущего parser в локальную work."""
-        return session.upsert_definitions(definitions)
+        return _ensure_recovery(session.upsert_definitions(definitions))
 
     @registry_tool(mutates=True)
     def upsert_component(component: dict) -> dict:
         """Создаёт typed NormalizationComponent с абстрактными inputs только в локальной work."""
-        return session.upsert_component(component)
+        return _ensure_recovery(session.upsert_component(component))
 
     @registry_tool(mutates=True)
     def upsert_field(field: dict) -> dict:
         """Создаёт или обновляет FieldDefinition только в локальной normalization work."""
-        return session.upsert_field(field)
+        return _ensure_recovery(session.upsert_field(field))
 
     @registry_tool(mutates=True)
     def upsert_value_set(value_set: dict) -> dict:
         """Создаёт или обновляет ValueSet с уникальными SemanticValue только в локальной work."""
-        return session.upsert_value_set(value_set)
+        return _ensure_recovery(session.upsert_value_set(value_set))
 
     @registry_tool(mutates=True)
     def upsert_lookup(lookup: dict) -> dict:
         """Создаёт конечный LookupDefinition с обязательным on_unknown в локальной work."""
-        return session.upsert_lookup(lookup)
+        return _ensure_recovery(session.upsert_lookup(lookup))
 
     @registry_tool(mutates=True)
     def upsert_transform(transform: dict) -> dict:
         """Регистрирует только TransformDefinition с существующей implementation и examples в локальной work."""
-        return session.upsert_transform(transform)
+        return _ensure_recovery(session.upsert_transform(transform))
 
     @registry_tool(mutates=True)
     def upsert_profile(profile: dict) -> dict:
         """Атомарно создаёт или заменяет весь NormalizationDefinition текущего parser в локальной work, включая positive/negative Evidence."""
-        return session.upsert_profile(profile)
+        return _ensure_recovery(session.upsert_profile(profile))
 
     @registry_tool(mutates=True)
     def upsert_mapping(
@@ -201,22 +230,30 @@ def build_tools(session: NormalizationSession) -> list:
         conflict_policy: ConflictPolicy | None = None,
     ) -> dict:
         """Добавляет MappingRule и Evidence только в профиль текущего parser локальной work."""
-        return session.upsert_mapping(rule, evidence, negative_evidence, required_fields, allowed_fields, conflict_policy)
+        return _ensure_recovery(session.upsert_mapping(rule, evidence, negative_evidence, required_fields, allowed_fields, conflict_policy))
 
     @registry_tool()
     def preview_normalization(raw: str, context: dict | None = None) -> dict:
         """Детерминированно показывает captures, normalized fields, ошибки, unused captures и lineage локальной work."""
-        return session.preview(raw, context)
+        return _ensure_recovery(session.preview(raw, context))
 
     @registry_tool()
     def validate_draft() -> dict:
         """Прогоняет полный существующий Registry release gate против локальной work без записи."""
-        return session.validate()
+        return _ensure_recovery(session.validate())
 
     @registry_tool(mutates=True)
     def request_extraction(requirement: dict, summary: str, blocking: bool = False) -> dict:
         """Создаёт typed extraction_requirement с Evidence/golden tests; никогда не запрашивает смыслы и не меняет parser."""
-        return session.request_extraction(requirement, summary, blocking)
+        return _ensure_recovery(session.request_extraction(requirement, summary, blocking))
+
+    @registry_tool()
+    def explain(error_code: str) -> dict:
+        """Возвращает meaning и recovery для кода ошибки из каталога нормализатора."""
+        spec = explain_error(error_code)
+        if spec is None:
+            return _with_recovery("unknown_error_code", error_code=error_code)
+        return {"ok": True, "code": spec.code, "meaning": spec.meaning, "recovery": spec.recovery}
 
     @registry_tool(mutates=True)
     def report_capability_feedback(
@@ -252,27 +289,27 @@ def build_tools(session: NormalizationSession) -> list:
         Обычно оставь пустым: submit(case_id) сам привяжет черновик из сессии.
         НЕ передавай state_hash из preview_normalization / validate_draft как draft_id.
         """
-        return case_service.fill_form(
+        return _ensure_recovery(case_service.fill_form(
             case_id,
             draft_id=draft_id or None,
             reason=reason or None,
             limitations=limitations or None,
-        )
+        ))
 
     @registry_tool()
     def case_status(case_id: str) -> dict:
         """Заполненность формы наблюдения, превью вердикта и следующий шаг."""
-        return case_service.case_status(case_id)
+        return _ensure_recovery(case_service.case_status(case_id))
 
     @registry_tool(mutates=True)
     def submit(case_id: str) -> dict:
         """Собирает итог наблюдения: черновик берётся из сессии, вердикт выводит код, не модель."""
         status = case_service.case_status(case_id)
         if not status["ok"]:
-            return status
+            return _ensure_recovery(status)
         case = case_service.get_case(case_id)
         if case is None:
-            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+            return _with_recovery("case_not_found", case_id=case_id)
         if case["form"].get("draft_id") is None:
             draft_id = sorted(session.saved_drafts)[0] if session.saved_drafts else None
             if draft_id is None and getattr(session, "allow_save", False):
@@ -283,23 +320,22 @@ def build_tools(session: NormalizationSession) -> list:
                     saved = session.save(True)
                     draft_id = saved.get("draft_id") if saved.get("ok") else None
                     if draft_id is None:
-                        return {"ok": False, "error": "normalization_draft_not_created", "case_id": case_id}
+                        return _with_recovery("normalization_draft_not_created", case_id=case_id)
             if draft_id is not None:
                 attached = case_service.attach_draft(case_id, draft_id)
                 if not attached["ok"]:
-                    return attached
+                    return _ensure_recovery(attached)
                 status = case_service.case_status(case_id)
         if status["outstanding"]:
-            return {
-                "ok": False,
-                "error": "case_form_incomplete",
-                "case_id": case_id,
-                "outstanding": status["outstanding"],
-            }
+            return _with_recovery(
+                "case_form_incomplete",
+                case_id=case_id,
+                outstanding=status["outstanding"],
+            )
         final_case = case_service.get_case(case_id)
         if final_case is None:
-            return {"ok": False, "error": "case_not_found", "case_id": case_id}
-        return case_service.mark_submitted(case_id, case_service.build_result(final_case))
+            return _with_recovery("case_not_found", case_id=case_id)
+        return _ensure_recovery(case_service.mark_submitted(case_id, case_service.build_result(final_case)))
 
     tools = [
         inspect_parser,
@@ -324,6 +360,7 @@ def build_tools(session: NormalizationSession) -> list:
         preview_normalization,
         validate_draft,
         request_extraction,
+        explain,
         report_capability_feedback,
         set_case,
         case_status,

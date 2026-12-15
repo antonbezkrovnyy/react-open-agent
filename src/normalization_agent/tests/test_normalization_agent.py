@@ -97,6 +97,7 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "preview_normalization",
         "validate_draft",
         "request_extraction",
+        "explain",
         "report_capability_feedback",
         "set_case",
         "case_status",
