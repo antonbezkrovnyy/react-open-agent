@@ -246,7 +246,12 @@ def build_tools(session: NormalizationSession) -> list:
         reason: str = "",
         limitations: str = "",
     ) -> dict:
-        """Заполняет слоты формы наблюдения: обоснование вердикта, ограничения, привязка черновика."""
+        """Заполняет слоты формы наблюдения: обоснование вердикта и ограничения.
+
+        draft_id — идентификатор сохранённого черновика (не state_hash!).
+        Обычно оставь пустым: submit(case_id) сам привяжет черновик из сессии.
+        НЕ передавай state_hash из preview_normalization / validate_draft как draft_id.
+        """
         return case_service.fill_form(
             case_id,
             draft_id=draft_id or None,
