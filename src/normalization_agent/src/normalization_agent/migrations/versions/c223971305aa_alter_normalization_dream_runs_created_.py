@@ -6,7 +6,6 @@ Revises: 0003
 from alembic import op
 from sqlalchemy import inspect
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 
 revision = 'c223971305aa'
