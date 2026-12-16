@@ -1,4 +1,5 @@
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from parser_agent.domain.models.primitives import canonical_hash
@@ -28,27 +29,32 @@ def report_feedback(
         raise ValueError("feedback_category_and_summary_required")
     signature = {"agent": agent, "target_agent": target_agent, "category": category, "summary": summary}
     key = canonical_hash(signature)
+    now = utc_datetime()
+    inserted = session.execute(pg_insert(FeedbackRecord).values(
+        dedup_key=key,
+        category=category,
+        summary=summary,
+        evidence=evidence or [],
+        blocking=blocking,
+        status="open",
+        occurrences=1,
+        agent=agent,
+        target_agent=target_agent,
+        proposed_contract=proposed_contract.strip(),
+        details=details or {},
+        created_at=now,
+        updated_at=now,
+    ).on_conflict_do_nothing(
+        index_elements=[FeedbackRecord.dedup_key],
+        index_where=text("status = 'open'"),
+    ).returning(FeedbackRecord.id))
     record = session.scalar(select(FeedbackRecord).where(
         FeedbackRecord.dedup_key == key,
         FeedbackRecord.status == "open",
-    ))
-    now = utc_datetime()
+    ).with_for_update())
     if record is None:
-        record = FeedbackRecord(
-            dedup_key=key,
-            category=category,
-            summary=summary,
-            evidence=evidence or [],
-            blocking=blocking,
-            agent=agent,
-            target_agent=target_agent,
-            proposed_contract=proposed_contract.strip(),
-            details=details or {},
-            created_at=now,
-            updated_at=now,
-        )
-        session.add(record)
-    else:
+        raise RuntimeError("feedback_upsert_lost")
+    if inserted.scalar_one_or_none() is None:
         record.evidence = list(dict.fromkeys([*record.evidence, *(evidence or [])]))
         record.blocking = record.blocking or blocking
         record.proposed_contract = proposed_contract.strip() or record.proposed_contract

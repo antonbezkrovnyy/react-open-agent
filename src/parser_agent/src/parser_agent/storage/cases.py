@@ -44,8 +44,8 @@ def create_case(session: Session, case_id: str, raw: str, base_release: int) -> 
     return _to_dict(record)
 
 
-def get_case(session: Session, case_id: str) -> dict | None:
-    record = session.get(CaseRecord, case_id)
+def get_case(session: Session, case_id: str, *, for_update: bool = False) -> dict | None:
+    record = session.get(CaseRecord, case_id, with_for_update=for_update)
     return None if record is None else _to_dict(record)
 
 
@@ -71,7 +71,7 @@ def mark_submitted(session: Session, case_id: str, form: CaseForm) -> dict | Non
 
 
 def attach_research(session: Session, case_id: str, research_id: int) -> dict | None:
-    record = session.get(CaseRecord, case_id)
+    record = session.get(CaseRecord, case_id, with_for_update=True)
     if record is None:
         return None
     record.research_id = research_id

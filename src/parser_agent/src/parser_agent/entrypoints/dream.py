@@ -561,7 +561,7 @@ def main() -> None:
         args.output.write_text(payload + "\n", encoding="utf-8")
     print(payload if args.json or args.apply else json.dumps(report["summary"], ensure_ascii=False, indent=2))
     if args.apply and not report["application"]["ok"]:
-        raise RuntimeError("Dream application failed; see the application report")
+        raise RuntimeError("dream_application_failed")
 
 
 if __name__ == "__main__":

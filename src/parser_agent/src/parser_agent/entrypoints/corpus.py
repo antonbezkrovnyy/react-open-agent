@@ -221,7 +221,7 @@ def main() -> None:
     append_progress(progress_path, {"status": "completed", "mode": mode, "summary": summary})
     print(f"COMPLETE {json.dumps(summary, ensure_ascii=False)}", flush=True)
     if not summary["ok"]:
-        raise RuntimeError(f"Corpus acceptance failed; see {summary_path}")
+        raise RuntimeError(f"corpus_acceptance_failed:{summary_path}")
 
 
 if __name__ == "__main__":

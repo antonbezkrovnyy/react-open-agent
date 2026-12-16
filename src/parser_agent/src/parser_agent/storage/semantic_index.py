@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from .db import engine as engine
@@ -41,19 +42,21 @@ def index_state(session: Session, model_name: str) -> str | None:
 
 
 def set_index_state(session: Session, model_name: str, content_hash: str) -> None:
-    session.merge(MetadataRecord(key=f"semantic_index:{model_name}", value=content_hash))
+    key = f"semantic_index:{model_name}"
+    session.execute(pg_insert(MetadataRecord).values(key=key, value=content_hash).on_conflict_do_update(
+        index_elements=[MetadataRecord.key],
+        set_={"value": content_hash},
+    ))
 
 
 def upsert_embedding(session: Session, document: dict, model_name: str, vector: list[float]) -> None:
-    existing = find_embedding(session, document["kind"], document["id"], model_name)
-    if existing is not None:
-        existing.content_hash = document["content_hash"]
-        existing.vector = vector
-        return
-    session.add(SemanticEmbeddingRecord(
+    session.execute(pg_insert(SemanticEmbeddingRecord).values(
         entity_kind=document["kind"],
         entity_id=document["id"],
         content_hash=document["content_hash"],
         model_name=model_name,
         vector=vector,
+    ).on_conflict_do_update(
+        index_elements=[SemanticEmbeddingRecord.entity_kind, SemanticEmbeddingRecord.entity_id],
+        set_={"content_hash": document["content_hash"], "model_name": model_name, "vector": vector},
     ))

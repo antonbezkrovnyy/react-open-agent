@@ -58,18 +58,18 @@ run_observation(observation.py)
 
 | Файл | Назначение |
 |---|---|
-| `cli.py` | `make_agent()` — сборка агента; `main()` — CLI: один RAW-аргумент или интерактивный диалог (`/exit` — выход) |
+| `cli.py` | `make_agent()` — сборка агента; `run_raw()` — covered fast path без case/LLM; `main()` — один RAW или диалог (`/exit` — выход) |
 | `model.py` | `make_model()` — env-обвязка (`PARSER_AI_*` через `Settings`, timeout > 0); само конструирование ChatDeepSeek (`max_retries=5`, streaming) — `agent_core.llm.make_chat_model` |
-| `tools.py` | `REGISTRY_TOOLS` — доменные инструменты (см. ниже); каждый результат пропускается через `ToolResult`; мутируемость — поле `RegistryTool.mutates` (читает guard цикла) |
+| `tools.py` | `REGISTRY_TOOLS` — доменные инструменты (см. ниже); каждый результат пропускается через `ToolResult`; `RegistryTool.invoke` возвращает схемные ошибки как `invalid_tool_arguments` до перехвата ToolNode; мутируемость — поле `RegistryTool.mutates` |
 | `loop.py` | `run_step` — цикл со стримингом, лимитами, recovery-петлями; `unwrap_json_fence`; формат ошибок `error_response` |
 | `observation.py` | `run_observation` — обёртка одного наблюдения: case-форма, промпт, трасса, feedback при провале, сохранение research |
 | `validation.py` | `check_response` — детерминированные runner-проверки `ParserResponse` против active release (вызываются submit-ом и fallback-путём цикла); `schema_drift` — расхождение output contract в `details` отказа |
 | `middleware.py` | `handle_tool_errors` — ловит исключения инструментов, превращает в ToolMessage со `status="error"` и recoverable-JSON |
-| `checkpoint.py` | `trajectory_checkpoint` — каждые N tool-вызовов вставляет prompt «Контрольная точка» (MEMORY-блок + attempt ledger) и пишет чекпойнт в трассу через stream_writer |
+| `checkpoint.py` | `trajectory_checkpoint` — каждые 10 tool calls добавляет короткий MEMORY, актуальный путь `preview → … → submit`, attempt ledger и детерминированный `case_status.workspace`; `_STATES` защищён `RLock`, workspace пишется в трассу |
 | `limits.py` | лимиты цикла + `check_agent_limits` + `compaction_settings` (см. таблицу env) |
-| compaction (из `agent_core.compaction`) | сворачивает tool-результаты старше `PARSER_AGENT_COMPACT_KEEP_ROUNDS` раундов в дайджест на уровне model-запроса (`request.override`); история/checkpoint-ledger/трасса остаются полными, факт свёртки едет в трассу (`compaction`-событие) через custom-канал stream |
+| compaction (из `agent_core.compaction`) | сворачивает старые tool-результаты и большие args AI tool calls в model-запросе (`request.override`, parser включает `fold_calls=True`); история/checkpoint-ledger/трасса остаются полными, `compaction.folded` — общее число свёрнутых элементов запроса |
 | `metrics.py` | ре-экспорт `agent_core.metrics` — бюджет model-вызовов и токенов из `usage_metadata` (`token_usage_status`: unavailable/partial/available) |
-| `prompts/` | `registry_system.md` (системный), `registry_research.md` (исследовательский, `{log}`-плейсхолдер); **сборка в одну точку**: `system_prompt()`, `observation_prompt(raw, case_id)`; `PROMPT_VERSION`; механизмы (`escape_log_markers`, `prompt_hash`) — общее ядро `agent_core.prompting`, реэкспортируются отсюда; собранные тексты пинит `test_prompt_golden.py` |
+| `prompts/` | `registry_system.md` (контракт и каталог типов), `registry_examples.md` (минимальные вызовы), `registry_research.md` (untrusted RAW); `observation_prompt` добавляет только `case_id`; golden — `test_prompt_golden.py` |
 
 Трасса прогона (`TrajectoryRecorder`, `agent_core.trajectory` из общего ядра
 `src/agent_core`) — append-only JSONL: события, сообщения, tool-вызовы,
@@ -84,20 +84,25 @@ run_observation(observation.py)
   формата (никогда не RAW — это требование промпта).
 - **`execute(raw, parser_id?, draft_id?, component_name?)`** — исполнение
   component/parser/observation из release или draft.
-- **`save_draft(...)`** — меняет только переданные кирпичики, пересобирает
-  зависимости в новый draft (immutable после publish).
-- **`validate_draft(draft_id, scope=components|release)`** — проверка компонентов
-  или всего release.
-- **`publish_draft(draft_id)`** — один новый release всего Registry.
+- **`save_draft(..., case_id?)`** — меняет только переданные кирпичики; при case
+  без явного `draft_id` продолжает его последний draft и обновляет привязку.
+  Заведомо невалидные static/applicability contracts отклоняются до записи.
+- **`preview_draft(...)`** — dry-run тех же изменений без записи и привязки case.
+- **`remove_components(..., prune_unused?)`** — удаляет новые для base release
+  компоненты; опубликованные защищены, оставшиеся ссылки блокируют удаление.
+- **`validate_draft(draft_id?|case_id?, scope=components|release, detail=summary|full)`** —
+  summary по умолчанию (10 issues + последний failure), полный trace — по запросу.
+- **`publish_draft(draft_id?|case_id?)`** — один новый release; в case фиксируются
+  `published_draft_id` и `published_release`.
 - **`feedback(action=report|list|resolve, ...)`** — контракт ограничений:
   report с blocking, список открытых, закрытие с resolution.
 - **`explain(code)`** — смысл и минимальное recovery кода ошибки из каталога
   (`domain/models/errors.py`); незнакомый код → `unknown_error_code`.
 - **`set_case(case_id, log_description?, reason?, report?, report_record_schema?)`** —
-  заполняет слоты формы наблюдения (mutating); `report_record_schema` — секционная
-  правка output contract (retry после `research_schema_mismatch` без переотправки
-  всего отчёта; `details` ошибки называют расходящиеся поля).
-- **`case_status(case_id)`** — что заполнено, чего не хватает, следующее действие.
+  заполняет слоты и сразу возвращает `filled/outstanding/next_action/workspace`
+  без echo большого отчёта; `report_record_schema` — секционная правка contract.
+- **`case_status(case_id)`** — готовность, verdict preview и детерминированный
+  `workspace` (base, текущий draft, published draft/release, research).
 - **`submit(case_id)`** (mutating) — собирает `ParserResponse` из формы:
   `decision`/`parser_id` выводит система (dispatch active release + diff с
   base_release), прогоняет runner-проверки и закрывает форму.

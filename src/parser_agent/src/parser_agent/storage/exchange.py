@@ -6,6 +6,7 @@
 записи, а обновляет существующую open).
 """
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from agent_core.exchange import ExchangeRequest, ExchangeResponse
@@ -20,27 +21,26 @@ def _now():
 
 def save_request(session: Session, request: ExchangeRequest) -> dict:
     signature = request.signature()
+    now = _now()
+    inserted = session.execute(pg_insert(ExchangeMessageRecord).values(
+        signature=signature,
+        kind="request",
+        sender=request.sender,
+        recipient=request.recipient,
+        subject=request.subject,
+        payload=request.payload,
+        blocking=request.blocking,
+        evidence=request.evidence,
+        proposed_contract=request.proposed_contract,
+        status="open",
+        created_at=now,
+    ).on_conflict_do_nothing(index_elements=[ExchangeMessageRecord.signature]).returning(ExchangeMessageRecord.id))
     record = session.scalar(select(ExchangeMessageRecord).where(
         ExchangeMessageRecord.signature == signature,
-        ExchangeMessageRecord.status == "open",
-    ))
-    now = _now()
+    ).with_for_update())
     if record is None:
-        record = ExchangeMessageRecord(
-            signature=signature,
-            kind="request",
-            sender=request.sender,
-            recipient=request.recipient,
-            subject=request.subject,
-            payload=request.payload,
-            blocking=request.blocking,
-            evidence=request.evidence,
-            proposed_contract=request.proposed_contract,
-            status="open",
-            created_at=now,
-        )
-        session.add(record)
-    else:
+        raise RuntimeError("exchange_upsert_lost")
+    if inserted.scalar_one_or_none() is None:
         record.blocking = record.blocking or request.blocking
         record.proposed_contract = request.proposed_contract or record.proposed_contract
         record.evidence = list(dict.fromkeys([*record.evidence, *request.evidence]))
@@ -51,39 +51,38 @@ def save_request(session: Session, request: ExchangeRequest) -> dict:
 
 def save_response(session: Session, response: ExchangeResponse) -> dict:
     signature = response.signature()
+    now = _now()
+    session.execute(pg_insert(ExchangeMessageRecord).values(
+        signature=signature,
+        kind="response",
+        sender=response.sender,
+        recipient=response.recipient,
+        subject="",
+        payload={},
+        blocking=False,
+        evidence=[],
+        request_id=response.request_id,
+        ok=response.ok,
+        resolution=response.resolution,
+        proposed_contract="",
+        status="resolved",
+        created_at=now,
+        resolved_at=now,
+    ).on_conflict_do_nothing(index_elements=[ExchangeMessageRecord.signature]).returning(ExchangeMessageRecord.id))
     record = session.scalar(select(ExchangeMessageRecord).where(
         ExchangeMessageRecord.signature == signature,
-    ))
-    now = _now()
+    ).with_for_update())
     if record is None:
-        record = ExchangeMessageRecord(
-            signature=signature,
-            kind="response",
-            sender=response.sender,
-            recipient=response.recipient,
-            subject="",
-            payload={},
-            blocking=False,
-            evidence=[],
-            request_id=response.request_id,
-            ok=response.ok,
-            resolution=response.resolution,
-            proposed_contract="",
-            status="resolved",
-            created_at=now,
-            resolved_at=now,
-        )
-        session.add(record)
-    else:
-        record.ok = response.ok
-        record.resolution = response.resolution
-        record.resolved_at = now
-        record.status = "resolved"
+        raise RuntimeError("exchange_upsert_lost")
+    record.ok = response.ok
+    record.resolution = response.resolution
+    record.resolved_at = now
+    record.status = "resolved"
     # Закрываем исходный запрос, если он ещё открыт.
     request_record = session.scalar(select(ExchangeMessageRecord).where(
         ExchangeMessageRecord.signature == response.request_id,
         ExchangeMessageRecord.kind == "request",
-    ))
+    ).with_for_update())
     if request_record is not None and request_record.status == "open":
         request_record.status = "resolved"
         request_record.resolved_at = now

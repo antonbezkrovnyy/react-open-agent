@@ -24,11 +24,13 @@ def _error_code_from(error: Exception) -> str:
     return "tool_execution_failed"
 
 
-def _with_recovery(code: str, fallback: str) -> str:
+def _with_recovery(code: str, fallback: str, *, exception_type: str | None = None) -> str:
     # error_response всегда отдаёт JSON-строку — аннотация когда-то врала
     # (dict), из-за чего валидация ToolMessage(content=...) ломалась в типах.
     spec = ERROR_CATALOG.get(code)
     details = {"meaning": spec.meaning} if spec is not None else {}
+    if exception_type is not None:
+        details["exception_type"] = exception_type
     recovery = spec.recovery if spec is not None and spec.recovery else fallback
     return error_response(code, recovery, **details)
 
@@ -48,6 +50,7 @@ def handle_tool_errors(request, handler):
         content = _with_recovery(
             _error_code_from(error),
             f"Инструмент не выполнен ({type(error).__name__}); не повторяй тот же вызов, зафиксируй ограничение через feedback.",
+            exception_type=type(error).__name__,
         )
     return ToolMessage(
         content=content,

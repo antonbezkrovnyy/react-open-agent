@@ -13,9 +13,11 @@ from .research import ParserResponse, ResearchReport
 
 
 class CaseForm(RegistryModel):
-    """Заполняемая часть формы наблюдения: только то, что знает модель."""
+    """Слоты модели и системные ссылки на рабочий/опубликованный результат."""
 
-    draft_id: str | None = Field(default=None, description="Черновик, привязанный к наблюдению")
+    draft_id: str | None = Field(default=None, description="Актуальный рабочий черновик наблюдения")
+    published_draft_id: str | None = Field(default=None, description="Черновик, из которого опубликован результат")
+    published_release: int | None = Field(default=None, ge=0, description="Active release, опубликованный из этого черновика")
     log_description: str | None = Field(default=None, description="Описание наблюдаемой RAW: формат и признаки без догадок")
     reason: str | None = Field(default=None, description="Обоснование вердикта")
     report: ResearchReport | None = Field(default=None, description="Отчёт исследования (обязателен при extend/new_branch)")

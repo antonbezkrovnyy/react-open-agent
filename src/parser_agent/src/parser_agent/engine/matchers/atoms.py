@@ -51,7 +51,7 @@ def run_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
             "captures": {},
             "matched": "",
             "residual": value,
-            "error": "no_match; pattern должен совпасть со всем входом слоя",
+            "error": "no_match",
         }
     return {
         "ok": True,

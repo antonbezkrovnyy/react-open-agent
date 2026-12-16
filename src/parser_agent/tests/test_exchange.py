@@ -1,5 +1,5 @@
 """Персистентность exchange-сообщений (agent_core.exchange) в парсере."""
-from agent_core.exchange import ExchangeRequest, ExchangeResponse
+from agent_core.exchange import ExchangeRequest
 from parser_agent.services import exchange as exchange_service
 
 

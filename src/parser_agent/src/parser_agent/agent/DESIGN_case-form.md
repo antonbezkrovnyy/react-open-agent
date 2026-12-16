@@ -64,9 +64,9 @@ timestamps, атомарный flush в репозитории) + репозит
 
 | Поле | Выводится из |
 |---|---|
-| `decision` | diff `draft ↔ active` (extend/new_branch), пустой draft + covered dispatch (reuse), не покрыто (unknown) |
+| `decision` | `active dispatch` + сравнение выбранного parser с `base_release` (extend/new_branch/reuse), не покрыто (unknown) |
 | `parser_id` | результат `dispatch` после submit-гейта |
-| `record_schema` отчёта | не пересдаётся: на гейте **сверяется** с record_schema парсера из draft |
+| `record_schema` отчёта | не пересдаётся: на гейте **сверяется** с record_schema парсера из active release |
 
 Принцип: слот существует только для знания, которого нет у системы. Всё, что
 система видит сама, в форме — ошибка ожидания, то есть будущий дрейф (так

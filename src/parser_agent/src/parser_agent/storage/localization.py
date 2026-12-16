@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from parser_agent.domain.models.primitives import canonical_hash
@@ -19,15 +20,25 @@ def upsert_english(session: Session, entries: list[dict]) -> dict:
         if record is not None and record.content_hash == content_hash:
             continue
         if record is None:
-            record = LocalizedDescriptionRecord(
+            session.execute(pg_insert(LocalizedDescriptionRecord).values(
                 entity_kind=key[0],
                 entity_id=key[1],
                 field_name=key[2],
                 text_en=text_en,
                 content_hash=content_hash,
                 updated_at=utc_datetime(),
-            )
-            session.add(record)
+            ).on_conflict_do_update(
+                index_elements=[
+                    LocalizedDescriptionRecord.entity_kind,
+                    LocalizedDescriptionRecord.entity_id,
+                    LocalizedDescriptionRecord.field_name,
+                ],
+                set_={
+                    "text_en": text_en,
+                    "content_hash": content_hash,
+                    "updated_at": utc_datetime(),
+                },
+            ))
         else:
             record.text_en = text_en
             record.content_hash = content_hash

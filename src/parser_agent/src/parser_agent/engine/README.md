@@ -55,7 +55,7 @@ RAW-строка». У движка нет I/O: ни базы, ни LLM, ни с
 | `layers.py` | граф слоёв: порядок (топологический), источники (`$raw`/SourceRef + JSON Pointer), coverage probe-остатка |
 | `fields.py` | семантика полей выхода: типы, timestamp-формы, условия, обязательность |
 | `dispatch.py` | выбор парсера + статусы + LRU-кэш результатов |
-| `validate.py` | гейт публикации: `Issue`-диагностика → `ValidationReport` |
+| `validate.py` | early authoring validation static/applicability captures + гейт публикации: `Issue`-диагностика → `ValidationReport` |
 | `compact.py` | сжатие реестра + доказательство эквивалентности |
 | `pipeline.py` | кодеки: CEF / CSV / KV / JSON, закрытые наборы параметров |
 | `matchers/atoms.py` | regex-матчинг атомов: библиотека `regex`, раскрытие `%{имя}`, таймауты |

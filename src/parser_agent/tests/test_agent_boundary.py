@@ -55,6 +55,49 @@ BOUNDARY_CODES = [
     "case_not_found",
     "case_already_submitted",
     "case_form_incomplete",
+    "draft_id_required",
+    "remove_candidates_required",
+    "published_component_removal_forbidden",
+    "component_in_use",
+    "applicability_requires_capture",
+    "static_field_requires_capture",
+    "composite_atom_pattern",
+    "ambiguous_parse",
+    "not_applicable",
+    "static_field_mismatch",
+    "case_draft_changed",
+    "feedback_category_and_summary_required",
+    "feedback_not_found",
+    "exchange_request_not_found",
+    "atom_contains_component_reference",
+    "static_atom_should_be_literal",
+    "missing_parser_description",
+    "missing_family_description",
+    "missing_literal_description",
+    "missing_atom_description",
+    "missing_composite_description",
+    "capture_collision",
+    "unknown_pattern",
+    "invalid_pattern_regex",
+    "no_match",
+    "empty_captures",
+    "missing_required_fields",
+    "missing_conditional_field",
+    "forbidden_field",
+    "invalid_field_type",
+    "invalid_tree_dsl:unexpected",
+    "invalid_tree_dsl:raw_lexical_fragment_at",
+    "invalid_tree_dsl:invalid_reference_at",
+    "invalid_json",
+    "json_object_expected",
+    "resource_limit:json_recursion",
+    "expected_one_record",
+    "parser requires layers",
+    "resource_limit:max_parse_steps",
+    "resource_limit:parse_deadline",
+    "resource_limit:max_candidates",
+    "resource_limit:max_backtracks",
+    "pattern_reference_depth_exceeded; проверьте циклические ссылки в patterns",
 ]
 
 
@@ -78,7 +121,7 @@ def test_tool_error_codes_are_declared_llm_codes():
 
 def test_mutability_is_tool_metadata_not_a_name_set():
     # мутируют черновик/реестр/форму: только они останавливают прогон при повале-повторе
-    assert tools.MUTATING_TOOLS == {"save_draft", "publish_draft", "set_case", "submit"}
+    assert tools.MUTATING_TOOLS == {"save_draft", "remove_components", "publish_draft", "set_case", "submit"}
     assert {item.name for item in tools.REGISTRY_TOOLS if getattr(item, "mutates", False)} == tools.MUTATING_TOOLS
 
 
@@ -140,6 +183,12 @@ def test_explain_resolves_exact_dynamic_and_unknown():
     dynamic = tools.explain.invoke({"code": "missing_source_layer:/fields/x"})
     assert dynamic["ok"] is True
     assert dynamic["code"] == "missing_source_layer"
+
+    static = tools.explain.invoke({"code": "static_field_mismatch:msg_id:expected=106023:actual=None"})
+    assert static["ok"] is True and static["code"] == "static_field_mismatch"
+    assert tools.explain.invoke({"code": "ambiguous_parse"})["ok"] is True
+    assert tools.explain.invoke({"code": "composite_atom_pattern"})["ok"] is True
+    assert tools.explain.invoke({"code": "not_applicable:msg_id:actual=None"})["ok"] is True
 
     unknown = tools.explain.invoke({"code": "totally_unknown_code"})
     assert unknown["ok"] is False

@@ -6,14 +6,16 @@ from typing import Annotated, Literal
 from langchain_core.tools import StructuredTool
 from pydantic import Field, ValidationError
 
-from parser_agent.domain import ERROR_CATALOG, CaseForm, ParserResponse, ResearchReport, explain_error
+from parser_agent.domain import ERROR_CATALOG, CaseForm, ParserResponse, RegistrySnapshot, ResearchReport, explain_error
 from parser_agent.services import runtime
 from parser_agent.engine import (
+    authoring_issues,
     build_snapshot,
     dispatch,
     execute_component,
     execute_observation,
     execute_parser,
+    unreachable_components,
     validate_components,
     validate_snapshot,
 )
@@ -48,6 +50,30 @@ class RegistryTool(StructuredTool):
     """Инструмент агента: мутируемость — поле инструмента, а не множество имён в цикле."""
 
     mutates: bool = False
+
+    def invoke(self, input, config=None, **kwargs):
+        """ValidationError не отдаём ToolNode: иначе он скроет typed recovery.
+
+        ToolNode сам конвертирует схемные ошибки в ToolInvocationError до
+        wrap_tool_call. Возвращённый ToolMessage проходит его нормализацию и
+        доходит до модели как компактный invalid_tool_arguments.
+        """
+        try:
+            return super().invoke(input, config, **kwargs)
+        except ValidationError as error:
+            from langchain_core.messages import ToolMessage
+            from .loop import validation_error_response
+
+            return ToolMessage(
+                content=validation_error_response(
+                    error,
+                    code="invalid_tool_arguments",
+                    message="Исправь аргументы вызова по схеме; не меняй остальной ход исследования.",
+                ),
+                tool_call_id=input.get("id", "") if isinstance(input, dict) else "",
+                name=self.name,
+                status="error",
+            )
 
 
 def registry_tool(*, mutates: bool = False):
@@ -192,6 +218,108 @@ def execute(
     return {**execute_parser(snapshot, parser, raw)}
 
 
+def _draft_base(draft_id: str | None, case_id: str | None):
+    """Разрешает case-owned draft; запись выполняется только после успешной сборки."""
+    case = None
+    if case_id is not None:
+        case = runtime.get_case(case_id)
+        if case is None:
+            return None, None, {"ok": False, "error": "case_not_found", "case_id": case_id}
+        if draft_id is None:
+            draft_id = case["form"].get("draft_id")
+    draft = None
+    if draft_id is not None:
+        draft = runtime.get_draft(draft_id)
+        if draft is None:
+            return None, None, {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
+        if draft["status"] == "published":
+            return None, None, {"ok": False, "error": "published_draft_is_immutable", "draft_id": draft_id}
+        return draft["snapshot"], draft, None
+    return runtime.load_active(), None, None
+
+
+def _build_candidate(base, atoms, composites, parsers, family_descriptions, literals):
+    try:
+        snapshot = build_snapshot(
+            base,
+            atoms=atoms,
+            composites=composites,
+            parsers=parsers,
+            family_descriptions=family_descriptions,
+            literals=literals,
+        )
+    except ValueError as error:
+        code = engine_error_code(str(error)) or "invalid_draft"
+        return None, {"ok": False, "error": code, "message": str(error)}
+    issues = authoring_issues(snapshot)
+    if issues:
+        first = issues[0]
+        return None, {
+            "ok": False,
+            "error": first["error"].split(":", 1)[0],
+            "message": first["error"],
+            "recovery": first["recovery"],
+            "details": first,
+            "issues": issues,
+        }
+    return snapshot, None
+
+
+def _clip(value, limit: int = 500):
+    if isinstance(value, str):
+        return value if len(value) <= limit else value[:limit] + "…"
+    return value
+
+
+def _validation_for_model(report: dict, detail: str) -> dict:
+    """Summary по умолчанию; полный execution trace доступен явным detail=full."""
+    if detail == "full" or not report.get("issues"):
+        return report
+    issues = []
+    for original in report["issues"][:10]:
+        issue = {}
+        for key, value in original.items():
+            if key == "trace":
+                continue
+            if key == "failing_path" and isinstance(value, list):
+                issue[key] = value[-12:]
+                issue["failing_path_truncated"] = max(0, len(value) - 12)
+            else:
+                issue[key] = _clip(value)
+        trace = original.get("trace") or []
+        if trace:
+            last = trace[-1]
+            issue["failure"] = {
+                key: _clip(last.get(key)) for key in ("path", "offset", "name", "failed_input") if key in last
+            }
+            issue["trace_entries"] = len(trace)
+            issue["trace_truncated"] = True
+        issues.append(issue)
+    return {
+        **report,
+        "issues": issues,
+        "issues_total": len(report["issues"]),
+        "issues_truncated": max(0, len(report["issues"]) - len(issues)),
+        "detail": "summary",
+        "full_detail": "Повтори с detail='full' для полного execution trace",
+    }
+
+
+def _with_workspace(result: dict, case_id: str | None) -> dict:
+    if case_id is not None and result.get("ok"):
+        status = runtime.case_status(case_id)
+        if status.get("ok"):
+            result["workspace"] = status["workspace"]
+    return result
+
+
+def _attach_result(result: dict, attached: dict) -> dict:
+    if not attached.get("ok"):
+        return {**result, **attached, "case_attached": False}
+    result["case_attached"] = True
+    return result
+
+
 @registry_tool(mutates=True)
 def save_draft(
     atoms: list[Atom] | None = None,
@@ -205,8 +333,8 @@ def save_draft(
     """Меняет только переданные кирпичики и пересобирает зависимости в новый draft.
 
     draft_id — content-hash: повторный save_draft с тем же содержимым возвращает
-    тот же draft. Без draft_id черновик создаётся от active release; для
-    продолжения передавай draft_id из предыдущего ответа.
+    тот же draft. Если передан только case_id, продолжается его последний рабочий
+    draft (либо создаётся от active release) и привязка обновляется автоматически.
     В EvidenceCase достаточно raw с пустым expected — движок допишет захваты
     прогоном. Одним вызовом меняй минимальную связку (кирпичи либо один parser),
     parser — отдельным вызовом после его кирпичей.
@@ -215,68 +343,221 @@ def save_draft(
         atoms: атомы для добавления/замены.
         composites: композиты для добавления/замены.
         parsers: парсеры для добавления/замены.
-        draft_id: продолжение существующего черновика.
+        draft_id: явное продолжение; иначе используется последний draft case.
         family_descriptions: описания Family для semantic index.
         literals: литералы для добавления/замены.
-        case_id: наблюдение, к которому привязывается черновик.
+        case_id: рабочая сессия; после успеха хранит актуальный draft.
     """
-    atoms = atoms or []
-    composites = composites or []
-    parsers = parsers or []
-    literals = literals or []
-    if draft_id is not None:
-        draft = runtime.get_draft(draft_id)
-        if draft is None:
-            return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
-        if draft["status"] == "published":
-            return {"ok": False, "error": "published_draft_is_immutable", "draft_id": draft_id}
-        base = draft["snapshot"]
-    else:
-        base = runtime.load_active()
-    try:
-        snapshot = build_snapshot(
-            base,
-            atoms=atoms,
-            composites=composites,
-            parsers=parsers,
-            family_descriptions=family_descriptions,
-            literals=literals,
-        )
-    except ValueError as error:
-        code = engine_error_code(str(error)) or "invalid_draft"
-        return {"ok": False, "error": code, "message": str(error)}
-    base_release = draft["base_release"] if draft_id is not None else None
-    saved = runtime.save_draft(snapshot, base_release=base_release)
+    base, draft, error = _draft_base(draft_id, case_id)
+    if error is not None:
+        return error
+    assert base is not None
+    snapshot, error = _build_candidate(
+        base, atoms or [], composites or [], parsers or [], family_descriptions, literals or [],
+    )
+    if error is not None:
+        return error
+    assert snapshot is not None
+    saved = runtime.save_draft(
+        snapshot,
+        base_release=draft["base_release"] if draft is not None else None,
+    )
     if case_id is not None and saved.get("ok"):
-        attached = runtime.attach_case_draft(case_id, saved["draft_id"])
-        saved["case_attached"] = bool(attached.get("ok"))
-    return saved
+        attached = runtime.attach_case_draft(
+            case_id,
+            saved["draft_id"],
+            expected_draft_id=draft["draft_id"] if draft is not None else None,
+            check_draft_unchanged=True,
+        )
+        saved = _attach_result(saved, attached)
+    return _with_workspace(saved, case_id)
 
 
 @registry_tool()
-def validate_draft(draft_id: str, scope: Literal["components", "release"] = "release") -> dict:
-    """Проверяет components отдельно или весь release без необходимости создавать probe parsers.
-
-    Args:
-        draft_id: черновик из save_draft.
-        scope: components — только кирпичики; release — весь реестр с evidence.
-    """
-    draft = runtime.get_draft(draft_id)
-    if draft is None:
-        return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
-    if scope == "components":
-        return {**validate_components(draft["snapshot"]), "draft_id": draft_id}
-    return {**validate_snapshot(draft["snapshot"]), "draft_id": draft_id}
+def preview_draft(
+    atoms: list[Atom] | None = None,
+    composites: list[Composite] | None = None,
+    parsers: list[ParserDefinition] | None = None,
+    draft_id: str | None = None,
+    family_descriptions: dict[str, str] | None = None,
+    literals: list[LiteralComponent] | None = None,
+    case_id: str | None = None,
+    scope: Literal["components", "release"] = "components",
+) -> dict:
+    """Dry-run тех же изменений, что save_draft, без создания записи и привязки case."""
+    base, _, error = _draft_base(draft_id, case_id)
+    if error is not None:
+        return error
+    assert base is not None
+    snapshot, error = _build_candidate(
+        base, atoms or [], composites or [], parsers or [], family_descriptions, literals or [],
+    )
+    if error is not None:
+        return error
+    assert snapshot is not None
+    report = validate_components(snapshot) if scope == "components" else validate_snapshot(snapshot)
+    return {
+        **_validation_for_model(report, "summary"),
+        "dry_run": True,
+        "snapshot": {
+            "literals": len(snapshot.literals),
+            "atoms": len(snapshot.atoms),
+            "composites": len(snapshot.composites),
+            "parsers": len(snapshot.parsers),
+        },
+    }
 
 
 @registry_tool(mutates=True)
-def publish_draft(draft_id: str) -> dict:
-    """Публикует весь проверенный Registry как один следующий release.
+def remove_components(
+    draft_id: str | None = None,
+    case_id: str | None = None,
+    literals: list[str] | None = None,
+    atoms: list[str] | None = None,
+    composites: list[str] | None = None,
+    prune_unused: bool = False,
+) -> dict:
+    """Удаляет только новые для base release компоненты, не трогая опубликованные знания.
+
+    prune_unused дополнительно удаляет все недостижимые новые компоненты. Ссылки
+    проверяются повторной сборкой: удаление используемого компонента отклоняется.
+    """
+    base, draft, error = _draft_base(draft_id, case_id)
+    if error is not None:
+        return error
+    assert base is not None
+    requested = {
+        "literal": set(literals or []),
+        "atom": set(atoms or []),
+        "composite": set(composites or []),
+    }
+    base_release = draft["base_release"] if draft is not None else runtime.load_active().version
+    released = runtime.load_release(base_release)
+    if released is None:
+        if base_release != 0:
+            return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
+        released = RegistrySnapshot()
+    protected = {
+        "literal": {item.name for item in released.literals},
+        "atom": {item.name for item in released.atoms},
+        "composite": {item.name for item in released.composites},
+    }
+    if prune_unused:
+        for issue in unreachable_components(base):
+            kind = issue["component_kind"]
+            if issue["name"] not in protected[kind]:
+                requested[kind].add(issue["name"])
+    names = [(kind, name) for kind, values in requested.items() for name in sorted(values)]
+    if not names:
+        return {"ok": False, "error": "remove_candidates_required", "recovery": ERROR_CATALOG["remove_candidates_required"].recovery}
+    for kind, name in names:
+        if name in protected[kind]:
+            return {
+                "ok": False,
+                "error": f"published_component_removal_forbidden:{kind}:{name}",
+                "component_kind": kind,
+                "name": name,
+                "recovery": ERROR_CATALOG["published_component_removal_forbidden"].recovery,
+            }
+    existing = {
+        "literal": {item.name for item in base.literals},
+        "atom": {item.name for item in base.atoms},
+        "composite": {item.name for item in base.composites},
+    }
+    for kind, name in names:
+        if name not in existing[kind]:
+            return {"ok": False, "error": "component_not_found", "component_kind": kind, "name": name}
+    removed = {(kind, name) for kind, name in names}
+    snapshot = base.model_copy(update={
+        "literals": [item for item in base.literals if ("literal", item.name) not in removed],
+        "atoms": [item for item in base.atoms if ("atom", item.name) not in removed],
+        "composites": [item for item in base.composites if ("composite", item.name) not in removed],
+    })
+    for parser in snapshot.parsers:
+        for layer in parser.layers:
+            if layer.kind == "pattern" and ("composite", layer.composite) in removed:
+                return {
+                    "ok": False,
+                    "error": f"component_in_use:{layer.composite}",
+                    "parser_id": parser.parser_id,
+                    "layer": layer.id,
+                    "recovery": ERROR_CATALOG["component_in_use"].recovery,
+                }
+    snapshot, error = _build_candidate(snapshot, [], [], [], None, [])
+    if error is not None:
+        if error["error"] == "unknown_dependency":
+            error["error"] = "component_in_use"
+            error["recovery"] = ERROR_CATALOG["component_in_use"].recovery
+        return error
+    assert snapshot is not None
+    saved = runtime.save_draft(
+        snapshot,
+        base_release=draft["base_release"] if draft is not None else None,
+    )
+    saved["removed"] = [{"component_kind": kind, "name": name} for kind, name in names]
+    if case_id is not None and saved.get("ok"):
+        attached = runtime.attach_case_draft(
+            case_id,
+            saved["draft_id"],
+            expected_draft_id=draft["draft_id"] if draft is not None else None,
+            check_draft_unchanged=True,
+        )
+        saved = _attach_result(saved, attached)
+    return _with_workspace(saved, case_id)
+
+
+@registry_tool()
+def validate_draft(
+    draft_id: str | None = None,
+    scope: Literal["components", "release"] = "release",
+    case_id: str | None = None,
+    detail: Literal["summary", "full"] = "summary",
+) -> dict:
+    """Проверяет draft; summary ограничивает trace, full возвращает его целиком.
 
     Args:
-        draft_id: черновик, прошедший validate_draft(scope='release').
+        draft_id: явный черновик; иначе последний рабочий draft case.
+        scope: components — только кирпичики; release — весь реестр с evidence.
+        case_id: рабочая сессия с актуальным draft.
+        detail: summary — первые 10 ошибок и последний failure; full — весь отчёт.
     """
-    return runtime.publish_draft(draft_id)
+    if draft_id is None and case_id is not None:
+        case = runtime.get_case(case_id)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        draft_id = case["form"].get("draft_id")
+    if draft_id is None:
+        return {"ok": False, "error": "draft_id_required", "recovery": ERROR_CATALOG["draft_id_required"].recovery}
+    draft = runtime.get_draft(draft_id)
+    if draft is None:
+        return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
+    report = validate_components(draft["snapshot"]) if scope == "components" else validate_snapshot(draft["snapshot"])
+    return {**_validation_for_model(report, detail), "draft_id": draft_id}
+
+
+@registry_tool(mutates=True)
+def publish_draft(draft_id: str | None = None, case_id: str | None = None) -> dict:
+    """Публикует проверенный Registry и фиксирует published draft/release в case."""
+    if draft_id is None and case_id is not None:
+        case = runtime.get_case(case_id)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        draft_id = case["form"].get("draft_id")
+    if draft_id is None:
+        return {"ok": False, "error": "draft_id_required", "recovery": ERROR_CATALOG["draft_id_required"].recovery}
+    published = runtime.publish_draft(draft_id)
+    if case_id is not None and published.get("ok"):
+        case = runtime.get_case(case_id)
+        expected = case["form"].get("draft_id") if case is not None else None
+        attached = runtime.attach_case_publication(
+            case_id,
+            draft_id,
+            published["version"],
+            expected_draft_id=expected,
+            check_draft_unchanged=True,
+        )
+        published = _attach_result(published, attached)
+    return _with_workspace(published, case_id)
 
 
 @registry_tool()
@@ -305,7 +586,7 @@ def feedback(
         details: структурированные обстоятельства (для report).
     """
     if action == "report":
-        if not category or not summary:
+        if not category.strip() or not summary.strip():
             return {"ok": False, "error": "category_and_summary_required"}
         return runtime.report_feedback(
             category,
@@ -356,13 +637,18 @@ def set_case(
             отчёта — после research_schema_mismatch правь только схему, details ошибки
             называют расходящиеся поля.
     """
-    return runtime.fill_case(
+    filled = runtime.fill_case(
         case_id,
         log_description=log_description,
         reason=reason,
         report=report,
         report_record_schema=report_record_schema,
     )
+    if not filled.get("ok"):
+        return filled
+    # Не эхо большого отчёта: возвращаем тот же готовый next_action, ради
+    # которого раньше требовался отдельный model-round с case_status.
+    return runtime.case_status(case_id)
 
 
 @registry_tool()
@@ -427,8 +713,8 @@ def submit(case_id: str) -> dict:
 
 
 REGISTRY_TOOLS = [
-    inspect, web_search, execute, save_draft, validate_draft, publish_draft,
-    feedback, explain, set_case, case_status, submit,
+    inspect, web_search, execute, save_draft, preview_draft, remove_components,
+    validate_draft, publish_draft, feedback, explain, set_case, case_status, submit,
 ]
 
 MUTATING_TOOLS = {item.name for item in REGISTRY_TOOLS if getattr(item, "mutates", False)}
@@ -439,6 +725,12 @@ TOOL_ERROR_CODES = {
     "component_not_found",
     "draft_not_found",
     "published_draft_is_immutable",
+    "draft_id_required",
+    "remove_candidates_required",
+    "published_component_removal_forbidden",
+    "component_in_use",
+    "applicability_requires_capture",
+    "static_field_requires_capture",
     "invalid_draft",
     "parser_not_found",
     "category_and_summary_required",
@@ -454,5 +746,8 @@ TOOL_ERROR_CODES = {
     "case_not_found",
     "case_already_submitted",
     "case_form_incomplete",
+    "case_draft_changed",
+    "feedback_category_and_summary_required",
+    "feedback_not_found",
     "report_section_without_report",
 }

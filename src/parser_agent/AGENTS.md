@@ -89,11 +89,10 @@ SearXNG). Тесты автоматически устанавливают `PARS
 - **Docker-инфраструктура**: `just up` / `just down` / `just status` /
   `just logs` / `just up-check` (поднять + дождаться готовности Postgres).
 
-- **Контракт кодов ошибок**: `just error-codes` — сверяет каталог
-  (`domain/models/errors.py`, `ERROR_CATALOG`; KNOWN_ERROR_CODES скрипта
-  генерируется из него) с тестами и golden-фикстурами; непокрытый код —
-  предупреждение (не блокирует, но указывает на незакрытый контракт).
-  llm-код без `recovery` — блокирует.
+- **Контракт кодов ошибок**: `just error-codes` — двунаправленная проверка
+  `ERROR_CATALOG ↔ тесты` и `AST emitters → ERROR_CATALOG`; отчёт —
+  `tmp/error_coverage.json`. Неизвестный эмитент, duplicate `_spec` и llm-код
+  без `recovery` блокируют; непокрытый тестом код каталога — предупреждение.
 
 - **БД-тесты**: интеграционные тесты помечены `@pytest.mark.db` и сбрасывают
   изолированную БД `parser_test` (`just db`). Без поднятого Postgres не работают —
@@ -107,12 +106,29 @@ SearXNG). Тесты автоматически устанавливают `PARS
 обязательно проверь consumers (поиск по строке кода) и зафиксированные golden-файлы.
 То же касается форматов статусов (`covered/ambiguous/unknown`, `parsed/rejected`).
 
-Детерминированная проверка: `just error-codes` — скрипт `scripts/check_error_codes.py`
-сверяет каталог `ERROR_CATALOG` (`domain/models/errors.py` — единый источник правды,
-список скрипта генерируется из него) с тестами и golden-фикстурами. Непокрытый код —
-предупреждение (не блокирует прогон, но указывает на незакрытый контракт). llm-код
-(доходит до модели) без `recovery` — блокирует. Новый код ошибки: добавь запись в
-`ERROR_CATALOG` и bare-литерал в тесты/golden-фикстуры.
+Детерминированная проверка: `just error-codes` — `scripts/check_error_codes.py`
+и `scripts/error_coverage.py` проверяют обе стороны контракта: каждый код каталога
+покрыт тестом/golden, каждый AST-эмитент (`raise`, `error`-поле, error-return,
+f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage.json`.
+Неизвестный эмитент, duplicate `_spec`, llm-код без `recovery` — блокируют;
+непокрытый тестом код каталога — предупреждение.
+
+Правила добавления ошибки:
+
+1. Выбери уровень: args schema → домен → engine → service → storage/external →
+   runner. Не путай `Issue.kind`, `error` и статусы (`covered`, `parsed`, `open`).
+2. Публичный код: запись в `ERROR_CATALOG` + recovery + bare-литерал в тесте,
+   который вызывает реальный эмитент. Динамический суффикс = `dynamic=True` и
+   тест полной строки, не только prefix.
+3. Неожиданные Python/DB exceptions не каталогизируй механически: middleware
+   возвращает `tool_execution_failed` + `exception_type`. Ожидаемые отказы обязаны
+   иметь собственный код, не общий `tool_execution_failed`.
+4. `ToolMessage.status` и `payload.ok` — разные уровни: validation может завершиться
+   `success` с `ok=false`. Модель получает короткую diagnostics, полная трасса —
+   разработчику.
+5. Ошибки параллелизма не чинятся prompt-ом: locks/upsert/row locks/optimistic
+   guards обязательны. Разбор — по `tool_call_id`, side effects и следующему шагу
+   модели в JSONL-трассе (см. `ERROR_HANDLING.md`).
 
 ## Известные долги (зафиксировано, не делать молча)
 
@@ -127,11 +143,10 @@ SearXNG). Тесты автоматически устанавливают `PARS
   verified-extraction только при зелёных verification/compaction/localization
   (`entrypoints/dream.py`); пин — `test_apply_dream_keeps_mail_open_when_gate_fails`.
 
-- **`inspect_unknown_component_crash` (неблокирующий, воспроизводится)** — `inspect`
-  с несуществующим `component_name` даёт `tool_execution_failed` вместо честного
-  `component_not_found`: модель получает падение инструмента вместо recoverable-
-  кода. Источник: трассы B-прогонов `tmp/smoke_clean_db*.trace.jsonl`. Чинить через
-  валидацию аргумента/кода в инструменте, не поведением модели.
+- **`inspect_unknown_component_crash` (закрыто 2026-12-16)** — `inspect` с
+  несуществующим `component_name` возвращает `component_not_found` в
+  `agent/tools.py:inspect`. Другие внутренние исключения содержат `exception_type`;
+  ожидаемые ошибки имеют отдельные коды вместо общего `tool_execution_failed`.
 
 - **Триаж «id=1» из прогонов smoke_clean_db (закрыт 2026-12-12)** — это не
   жалоба модели, а runner-фидбек `invalid_response` (blocking=true, agent=parser):
@@ -145,9 +160,10 @@ SearXNG). Тесты автоматически устанавливают `PARS
 
 - **Compaction истории наблюдения — реализована (2026-12).** Механика — общее
   ядро `agent_core.compaction` (`wrap_model_call` + `override`): tool-результаты
-  старше `PARSER_AGENT_COMPACT_KEEP_ROUNDS` (default 6) сворачиваются в дайджест
-  `PARSER_AGENT_COMPACT_PREVIEW` символов только в model-запросе; персистентная
-  история, checkpoint-ledger и трасса остаются полными (не путать с
+  и большие args AI tool calls старше `PARSER_AGENT_COMPACT_KEEP_ROUNDS` (default 6)
+  сворачиваются в дайджест `PARSER_AGENT_COMPACT_PREVIEW` символов только в
+  model-запросе; персистентная история, checkpoint-ledger и трасса остаются
+  полными (не путать с
   `compact_snapshot` — сжатие реестра, другое). Факт свёртки — событие
   `compaction` в трассе (custom-канал stream, `kind=compaction`).
   Базовый замер до включения: тяжёлое наблюдение 38–40 вызовов, ~1.6–1.8M input
@@ -160,14 +176,11 @@ SearXNG). Тесты автоматически устанавливают `PARS
   (≈1.5–2×), экономию ×2–3 из долга считать НЕ подтверждённой; цикл не сломан
   (submit + полная трасса в обоих прогонах со свёрткой).
 
-- **Фидбеки модели после LLM-прогонов никем не разбираются** — ритуал: после
-  каждого прогона с живой LLM обязательно смотреть её `feedback` (ящик
-  `list_feedback` + `feedback(report)` в трассе), иначе жалобы теряются: ящик
-  живёт в `parser_test`, который smoke-скрипт пересоздаёт с нуля, — вечная
-  память только в трассах `tmp/smoke_clean_db*.trace.jsonl`. Пример потери:
-  в бою 4 первая жалоба умерла о гонку параллельных tool-вызовов
-  (`KeyError: 'script'` под `tool_execution_failed`, воспроизводится, не
-  расследовано) — модель репортом попыталась, но до ящика не дошло.
+- **Фидбеки модели после LLM-прогонов разбираются обязательно** — после каждого
+  живого прогона смотри `list_feedback` + `feedback(report)` в трассе. Ящик живёт
+  в пересоздаваемой `parser_test`, вечная память — JSONL-трассы. Инцидент
+  `KeyError: 'script'` из боя 4 воспроизведён и закрыт schema lock; правила разбора
+  остальных жалоб — `ERROR_HANDLING.md`.
 
 - **Накопленные фидбеки боев case-form — ждут разбора** (источник: трассы,
   ящик `parser_test` волатилен; оба неблокирующие):

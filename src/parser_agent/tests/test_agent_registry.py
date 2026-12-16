@@ -6,11 +6,11 @@ from tests.examples.cisco_registry import publish_cisco
 from parser_agent.domain import ParserResponse
 
 
-def test_agent_has_exact_eleven_operations(postgres_registry):
+def test_agent_has_exact_thirteen_operations(postgres_registry):
     from parser_agent.agent.tools import REGISTRY_TOOLS
     assert [item.name for item in REGISTRY_TOOLS] == [
-        "inspect", "web_search", "execute", "save_draft", "validate_draft", "publish_draft", "feedback", "explain",
-        "set_case", "case_status", "submit",
+        "inspect", "web_search", "execute", "save_draft", "preview_draft", "remove_components",
+        "validate_draft", "publish_draft", "feedback", "explain", "set_case", "case_status", "submit",
     ]
 
 

@@ -12,7 +12,7 @@ from parser_agent.domain import CaseForm, FieldSpec, ResearchReport
 from parser_agent.engine import dispatch
 from parser_agent.storage import cases as case_repository
 
-from .runtime import engine, load_active, load_release, session_scope
+from .runtime import engine, get_draft, load_active, load_release, session_scope
 
 REQUIRED_SLOTS = ("log_description", "reason")
 REPORT_DECISIONS = ("extend", "new_branch")
@@ -33,52 +33,95 @@ def fill_form(
     case_id: str,
     *,
     draft_id: str | None = None,
+    published_draft_id: str | None = None,
+    published_release: int | None = None,
     log_description: str | None = None,
     reason: str | None = None,
     report=None,
     report_record_schema: list | None = None,
+    expected_draft_id: str | None = None,
+    check_draft_unchanged: bool = False,
 ) -> dict:
-    case = get_case(case_id)
-    if case is None:
-        return {"ok": False, "error": "case_not_found", "case_id": case_id}
-    if case["status"] == "submitted":
-        return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
-    form = CaseForm.model_validate(case["form"])
-    if isinstance(report, dict):
-        # LangChain может принести report словарём: форма хранит только валидную модель
-        report = ResearchReport.model_validate(report)
-    if report_record_schema is not None:
-        # Секционный merge (фаза 4): правка output contract без переотправки всего
-        # отчёта. Схема заменяется целиком и валидируется вместе с отчётом —
-        # contract_source_mismatch за секционные правки тоже отвечает.
-        base = report if report is not None else form.report
-        if base is None:
-            return {"ok": False, "error": "report_section_without_report", "case_id": case_id}
-        schema = [
-            FieldSpec.model_validate(item) if isinstance(item, dict) else item
-            for item in report_record_schema
-        ]
-        report = ResearchReport.model_validate({**base.model_dump(), "record_schema": [item.model_dump() for item in schema]})
-    updates = {
-        key: value
-        for key, value in {
-            "draft_id": draft_id,
-            "log_description": log_description,
-            "reason": reason,
-            "report": report,
-        }.items()
-        if value is not None
-    }
-    form = form.model_copy(update=updates)
+    """Атомарно меняет слоты под row lock, не теряя параллельные обновления."""
     with session_scope() as session:
+        case = case_repository.get_case(session, case_id, for_update=True)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        if case["status"] == "submitted":
+            return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
+        form = CaseForm.model_validate(case["form"])
+        if check_draft_unchanged and form.draft_id != expected_draft_id:
+            return {
+                "ok": False,
+                "error": "case_draft_changed",
+                "expected_draft_id": expected_draft_id,
+                "actual_draft_id": form.draft_id,
+                "recovery": "Продолжи от actual_draft_id и повтори минимальное изменение",
+            }
+        if isinstance(report, dict):
+            report = ResearchReport.model_validate(report)
+        if report_record_schema is not None:
+            base = report if report is not None else form.report
+            if base is None:
+                return {"ok": False, "error": "report_section_without_report", "case_id": case_id}
+            schema = [
+                FieldSpec.model_validate(item) if isinstance(item, dict) else item
+                for item in report_record_schema
+            ]
+            report = ResearchReport.model_validate({
+                **base.model_dump(),
+                "record_schema": [item.model_dump() for item in schema],
+            })
+        updates = {
+            key: value
+            for key, value in {
+                "draft_id": draft_id,
+                "published_draft_id": published_draft_id,
+                "published_release": published_release,
+                "log_description": log_description,
+                "reason": reason,
+                "report": report,
+            }.items()
+            if value is not None
+        }
+        form = form.model_copy(update=updates)
         updated = case_repository.update_form(session, case_id, form)
     if updated is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
     return {"ok": True, "case": updated}
 
 
-def attach_draft(case_id: str, draft_id: str) -> dict:
-    return fill_form(case_id, draft_id=draft_id)
+def attach_draft(
+    case_id: str,
+    draft_id: str,
+    *,
+    expected_draft_id: str | None = None,
+    check_draft_unchanged: bool = False,
+) -> dict:
+    return fill_form(
+        case_id,
+        draft_id=draft_id,
+        expected_draft_id=expected_draft_id,
+        check_draft_unchanged=check_draft_unchanged,
+    )
+
+
+def attach_publication(
+    case_id: str,
+    draft_id: str,
+    release: int,
+    *,
+    expected_draft_id: str | None = None,
+    check_draft_unchanged: bool = False,
+) -> dict:
+    return fill_form(
+        case_id,
+        draft_id=draft_id,
+        published_draft_id=draft_id,
+        published_release=release,
+        expected_draft_id=expected_draft_id,
+        check_draft_unchanged=check_draft_unchanged,
+    )
 
 
 def derive_verdict(case: dict) -> dict:
@@ -105,6 +148,33 @@ def derive_verdict(case: dict) -> dict:
     return {"decision": decision, "parser_id": parser_id, "dispatch_status": "covered"}
 
 
+def workspace_summary(case: dict, form: CaseForm) -> dict:
+    """Компактное актуальное состояние вместо повторной истории больших tool calls."""
+    draft = get_draft(form.draft_id) if form.draft_id else None
+    working = None
+    if draft is not None:
+        snapshot = draft["snapshot"]
+        working = {
+            "draft_id": draft["draft_id"],
+            "base_release": draft["base_release"],
+            "status": draft["status"],
+            "components": {
+                "literals": len(snapshot.literals),
+                "atoms": len(snapshot.atoms),
+                "composites": len(snapshot.composites),
+                "parsers": len(snapshot.parsers),
+            },
+            "parser_ids": [item.parser_id for item in snapshot.parsers],
+        }
+    return {
+        "base_release": case["base_release"],
+        "working_draft": working,
+        "published_draft_id": form.published_draft_id,
+        "published_release": form.published_release,
+        "research_id": case["research_id"],
+    }
+
+
 def case_status(case_id: str) -> dict:
     case = get_case(case_id)
     if case is None:
@@ -129,17 +199,18 @@ def case_status(case_id: str) -> dict:
         "filled": filled,
         "outstanding": outstanding,
         "next_action": next_action,
+        "workspace": workspace_summary(case, form),
     }
 
 
 def mark_submitted(case_id: str, response) -> dict:
-    case = get_case(case_id)
-    if case is None:
-        return {"ok": False, "error": "case_not_found", "case_id": case_id}
-    if case["status"] == "submitted":
-        return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
-    form = CaseForm.model_validate(case["form"]).model_copy(update={"submitted_response": response})
     with session_scope() as session:
+        case = case_repository.get_case(session, case_id, for_update=True)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        if case["status"] == "submitted":
+            return {"ok": False, "error": "case_already_submitted", "case_id": case_id}
+        form = CaseForm.model_validate(case["form"]).model_copy(update={"submitted_response": response})
         updated = case_repository.mark_submitted(session, case_id, form)
     if updated is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}

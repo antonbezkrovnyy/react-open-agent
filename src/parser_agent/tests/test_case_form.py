@@ -71,6 +71,8 @@ def test_reuse_flow_derives_decision_from_dispatch(cisco):
 
     filled = set_case.invoke({"case_id": case_id, "log_description": "ASA deny line", "reason": "dispatch covered"})
     assert filled["ok"] is True
+    assert filled["outstanding"] == [] and "submit(" in filled["next_action"]
+    assert "case" not in filled and filled["workspace"]["base_release"] == 1
 
     ready = case_status.invoke({"case_id": case_id})
     assert ready["outstanding"] == [] and "submit(" in ready["next_action"]

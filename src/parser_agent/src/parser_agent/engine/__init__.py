@@ -17,9 +17,11 @@ from .matchers.codecs import probe_json
 from .matchers.components import catch_all_composite, component_map, definitions, execute_component
 from .validate import (
     atom_pattern_issues,
+    authoring_issues,
     component_validation_issues,
     field_contract_issues,
     pattern_example_issues,
+    parser_pattern_captures,
     unreachable_components,
     validate_components,
     validate_snapshot,
@@ -53,6 +55,8 @@ __all__ = [
     "clear_dispatch_cache",
     "execute_observation",
     "atom_pattern_issues",
+    "authoring_issues",
+    "parser_pattern_captures",
     "field_contract_issues",
     "unreachable_components",
     "component_validation_issues",

@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from parser_agent.domain.models import RegistrySnapshot
@@ -24,7 +25,7 @@ def save_draft(session: Session, snapshot: RegistrySnapshot, base_release: int |
     record = session.get(DraftRecord, identifier)
     if record is None:
         now = utc_datetime()
-        record = DraftRecord(
+        session.execute(pg_insert(DraftRecord).values(
             draft_id=identifier,
             base_release=base_release,
             payload=snapshot.model_dump(mode="json"),
@@ -32,9 +33,11 @@ def save_draft(session: Session, snapshot: RegistrySnapshot, base_release: int |
             report={},
             created_at=now,
             updated_at=now,
-        )
-        session.add(record)
+        ).on_conflict_do_nothing(index_elements=[DraftRecord.draft_id]))
         session.flush()
+        record = session.get(DraftRecord, identifier)
+    if record is None:
+        raise RuntimeError("draft_insert_lost")
     return {
         "ok": True,
         "draft_id": identifier,

@@ -45,7 +45,7 @@ web и `normalization_agent` импортируют `runtime` под алиас�
 | Файл | Что в нём |
 |---|---|
 | `runtime.py` | фасад: соединение, draft/release/research/feedback/localization/case операции, `run_dream`, `apply_compaction`, `counts` |
-| `cases.py` | форма наблюдения: заведение case, слоты, деривация `decision`/`parser_id` (dispatch + diff с base_release), submit-гейт |
+| `cases.py` | case и слоты, active/base derive verdict, `workspace_summary`, рабочий и опубликованный draft/release, submit-гейт |
 | `publication.py` | `publish_draft` (путь релиза), `with_evidence_history`, контракт `SemanticIndexer` |
 | `research.py` | сохранение исследования + пересчёт семантики в одной транзакции |
 | `semantic.py` | тексты документов, embedding-индекс, поиск, preflight, лексический фолбэк (механизм encode/lexical — `agent_core.embedding`, конфиг и сетевой клиент — здесь) |

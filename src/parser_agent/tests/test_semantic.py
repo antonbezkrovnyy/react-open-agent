@@ -267,3 +267,26 @@ def test_semantic_index_batches_and_skips_unchanged_snapshot(postgres_registry, 
     second = postgres_registry.save_draft(snapshot)
     assert postgres_registry.publish_draft(second["draft_id"])["status"] == "unchanged"
     assert client.inputs == []
+
+
+def test_parallel_embedding_upsert_is_atomic(postgres_registry):
+    from concurrent.futures import ThreadPoolExecutor
+    from parser_agent.storage import semantic_index
+
+    document = {"kind": "parser", "id": "test.parallel", "content_hash": "hash-1"}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        jobs = [pool.submit(_upsert_embedding, document) for _ in range(8)]
+        assert all(job.result() for job in jobs)
+    with postgres_registry.session_scope() as session:
+        record = semantic_index.find_embedding(session, "parser", "test.parallel", "fake")
+        content_hash = record.content_hash if record is not None else None
+    assert content_hash == "hash-1"
+
+
+def _upsert_embedding(document):
+    from parser_agent.services import runtime
+    from parser_agent.storage import semantic_index
+
+    with runtime.session_scope() as session:
+        semantic_index.upsert_embedding(session, document, "fake", [1.0])
+    return True

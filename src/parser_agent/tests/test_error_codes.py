@@ -8,6 +8,7 @@ recoverable-подсказки. Здесь те коды, которые бол�
 test_probe_layers, test_pipeline_codecs, test_tree_matcher.
 """
 import json
+from pathlib import Path
 import re
 from types import SimpleNamespace
 
@@ -35,6 +36,7 @@ from parser_agent.services.semantic import encode_batch, normalize_vector
 from parser_agent.storage.feedback import report_feedback
 from parser_agent.storage.localization import upsert_english
 from parser_agent.storage.research import update_localization
+from scripts.error_coverage import duplicate_catalog_codes, scan_source
 
 
 def test_literal_value_invariants():
@@ -136,7 +138,31 @@ def test_storage_exception_codes_are_declared():
     # поднимается репозиториями/хранилищем как исключение-код (не ответ данных)
     from parser_agent.domain import ERROR_CATALOG
 
-    for code in ["draft_version_must_be_zero", "active_release_metadata_missing"]:
+    for code in [
+        "draft_version_must_be_zero",
+        "active_release_metadata_missing",
+        "active_release_missing",
+        "draft_insert_lost",
+        "feedback_upsert_lost",
+        "exchange_upsert_lost",
+        "compaction_did_not_converge",
+        "embedding_client_unavailable",
+        "decoded_input_is_empty",
+        "covered dispatch without parser result",
+        "Агент не вернул финальное состояние",
+        "PARSER_AI_TIMEOUT_SECONDS must be positive",
+        "PARSER_DATABASE_URL is required",
+        "PARSER_DATABASE_URL must use postgresql+psycopg",
+        "semantic_preflight_failed",
+        "corpus_acceptance_failed",
+        "dream_application_failed",
+        "dream_research_not_covered",
+        "localization_behavior_changed",
+        "localization_not_russian",
+        "localization_not_english",
+        "localization_too_long",
+        "localization_failed",
+    ]:
         assert code in ERROR_CATALOG
 
 
@@ -197,3 +223,31 @@ def test_dream_localization_guards():
 
     with pytest.raises(ValueError, match="research_localization_root_missing"):
         _assign_research_value({}, None, "report.essence", "Русский текст")
+
+
+def test_source_emitters_are_catalogued_and_catalog_has_no_duplicates():
+    from parser_agent.domain import ERROR_CATALOG
+
+    source = Path(__file__).resolve().parents[1] / "src" / "parser_agent"
+    missing = [item for item in scan_source(source, ERROR_CATALOG) if item.code is None]
+    assert missing == []
+    errors_path = source / "domain" / "models" / "errors.py"
+    assert duplicate_catalog_codes(errors_path) == []
+
+
+def test_emitter_scan_detects_missing_and_dynamic_codes(tmp_path):
+    from parser_agent.domain import ERROR_CATALOG
+
+    source = tmp_path / "sample.py"
+    source.write_text(
+        "def f(name):\n"
+        "    raise ValueError('uncatalogued_test_code')\n"
+        "def g(name):\n"
+        "    raise ValueError(f'capture_collision:{name}')\n",
+        encoding="utf-8",
+    )
+    emissions = scan_source(tmp_path, ERROR_CATALOG)
+    missing = [item for item in emissions if item.code is None]
+    assert [item.literal for item in missing] == ["uncatalogued_test_code"]
+    dynamic = next(item for item in emissions if item.code == "capture_collision")
+    assert dynamic.dynamic is True and dynamic.llm is True

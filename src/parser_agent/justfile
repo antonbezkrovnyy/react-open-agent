@@ -12,7 +12,8 @@ default:
 test:
     uv run ruff check .
     uv run lint-imports
-    @python scripts/check_domain_docs.py
+    uv run python scripts/check_domain_docs.py
+    uv run python scripts/check_error_codes.py
     uv run pytest -x
 
 # Ускоренный прогон: без БД, параллельные воркеры pytest-xdist
@@ -29,14 +30,13 @@ check:
 contract:
     uv run lint-imports
 
-# Контракт кодов ошибок: все известные коды валидаторов/движка
-# должны присутствовать в тестах или golden-фикстурах
+# Контракт ошибок: catalog → tests + AST emitters → catalog; отчёт tmp/error_coverage.json
 error-codes:
-    @python scripts/check_error_codes.py
+    uv run python scripts/check_error_codes.py
 
 # Документация домена: у каждой модели докстринг, у каждого поля description
 domain-docs:
-    @python scripts/check_domain_docs.py
+    uv run python scripts/check_domain_docs.py
 
 # Только characterization-тесты (защита от дрейфа поведения)
 characterization:

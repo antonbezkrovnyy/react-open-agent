@@ -142,8 +142,8 @@ flowchart TD
 Всё, что реестр уже умеет, обрабатывает обычный код без LLM-вызовов (dispatch + кэш).
 Модель включается лишь на незнакомом формате и заполняет **case-форму** (описание
 строки, обоснование, research-отчёт); итоговый `ParserResponse` собирает `submit` —
-`decision` и `parser_id` **выводятся из фактов** (dispatch active release + diff
-черновика с базовым релизом), а не диктуются моделью. Каждый шаг — через
+`decision` и `parser_id` **выводятся из фактов** (dispatch active release + сравнение
+выбранного parser с base release), а не диктуются моделью. Каждый шаг — через
 валидируемые инструменты с кодами ошибок из доменного каталога.
 
 ### 3. Feedback — агент сообщает разработчику о своих трудностях
@@ -273,3 +273,18 @@ flowchart TD
 документация будет пополняться. Правила для агентов и разработчиков — корневой
 `AGENTS.md` (в каталоге `src/parser_agent/`). Утверждения о поведении можно проверить
 по коду и тестам; конкретные строки кода не цитируются, т.к. меняются при рефакторинге.
+
+## Ошибки, диагностика и траектории
+
+- `ERROR_HANDLING.md` — уровни ошибок, переходы `ok/error/status/exception` и
+  пошаговый разбор JSONL-трассы.
+- `LESSONS.md` — краткий журнал найденных проблем и исправлений.
+- `domain/models/errors.py:ERROR_CATALOG` — единый источник кодов и recovery.
+- `just error-codes` — проверяет catalog → tests и AST emitters → catalog,
+  пишет матрицу `tmp/error_coverage.json`. Неизвестный эмитент и llm-код без
+  recovery блокируют проверку.
+- Ошибки аргументов приходят модели как `invalid_tool_arguments`; детерминированные
+  engine/service failures — как `ok=false` с кодом; неожиданные исключения — как
+  `tool_execution_failed` с `exception_type`.
+- `ToolMessage.status="success"` не означает `ok=true`: validation может успешно
+  выполниться и вернуть issues. Подробности — в `ERROR_HANDLING.md`.

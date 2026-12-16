@@ -2,8 +2,10 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
+from threading import RLock
 
 from sqlalchemy import create_engine
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -16,6 +18,11 @@ from .models import MetadataRecord
 @lru_cache(maxsize=4)
 def engine_for(url: str) -> Engine:
     return create_engine(url, pool_pre_ping=True)
+
+
+# Alembic EnvironmentContext использует process-global proxy `script`: параллельные
+# migrate в tool calls иначе завершаются KeyError('script') в _remove_proxy.
+_SCHEMA_LOCK = RLock()
 
 
 class SessionFactory:
@@ -42,12 +49,18 @@ class SessionFactory:
         if self._schema_initializer is not None:
             self._schema_initializer()
             return
-        migrate(self._engine)
-        with self.session() as session:
-            if session.get(MetadataRecord, "active_release") is None:
-                session.add(MetadataRecord(key="active_release", value="0"))
-            session.merge(MetadataRecord(key="registry_format", value="bricks-v1"))
-            session.commit()
+        with _SCHEMA_LOCK:
+            migrate(self._engine)
+            with self.session() as session:
+                session.execute(pg_insert(MetadataRecord).values(
+                    key="active_release", value="0",
+                ).on_conflict_do_nothing(index_elements=[MetadataRecord.key]))
+                session.execute(pg_insert(MetadataRecord).values(
+                    key="registry_format", value="bricks-v1",
+                ).on_conflict_do_update(
+                    index_elements=[MetadataRecord.key], set_={"value": "bricks-v1"},
+                ))
+                session.commit()
 
     @contextmanager
     def session_scope(self) -> Iterator[Session]:

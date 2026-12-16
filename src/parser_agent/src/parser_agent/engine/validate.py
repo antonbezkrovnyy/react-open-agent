@@ -106,6 +106,67 @@ def unreachable_components(snapshot: RegistrySnapshot) -> list[dict]:
         if name not in reachable
     ]
 
+def parser_pattern_captures(snapshot: RegistrySnapshot, parser: ParserDefinition) -> set[str] | None:
+    """Captures, статически видимые в pattern-only parser; для codec — неизвестно."""
+    if any(layer.kind == "codec" for layer in parser.layers):
+        return None
+    composites = {item.name: item for item in snapshot.composites}
+    captures: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(name: str) -> None:
+        if name in visited:
+            return
+        visited.add(name)
+        composite = composites.get(name)
+        if composite is None:
+            return
+        for match in PATTERN_REFERENCE.finditer(composite.pattern):
+            reference, capture = match.groups()
+            if capture:
+                captures.add(capture)
+            if reference in composites:
+                visit(reference)
+
+    for layer in parser.layers:
+        if layer.composite:
+            visit(layer.composite)
+    return captures
+
+
+def authoring_issues(snapshot: RegistrySnapshot) -> list[dict]:
+    """Ошибки авторинга с точным recovery до записи нового draft.
+
+    Release validation остаётся финальным гейтом; эти проверки лишь не дают
+    сохранить заведомо неисполняемый contract и угадывать его по actual=None.
+    """
+    issues = []
+    for parser in snapshot.parsers:
+        captures = parser_pattern_captures(snapshot, parser)
+        if captures is None:
+            continue
+        for condition in parser.applicability:
+            if condition.field not in captures:
+                issues.append({
+                    "error": f"applicability_requires_capture:{condition.field}",
+                    "parser_id": parser.parser_id,
+                    "field": condition.field,
+                    "captures": sorted(captures),
+                    "recovery": "Удали условие на статическом теге либо добавь capture с этим именем",
+                })
+        for field in parser.record_schema:
+            if field.category == "static" and (field.source == "$raw" or field.name not in captures):
+                issues.append({
+                    "error": f"static_field_requires_capture:{field.name}",
+                    "parser_id": parser.parser_id,
+                    "field": field.name,
+                    "source": field.source,
+                    "captures": sorted(captures),
+                    "recovery": f"Захвати Literal через %{{NAME:{field.name}}} и укажи source=$raw.{field.name}",
+                })
+    return issues
+
+
 def component_validation_issues(snapshot: RegistrySnapshot) -> list[dict]:
     issues = []
     try:

@@ -1,5 +1,4 @@
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-
 from parser_agent.agent.checkpoint import checkpoint_for_messages
 
 
@@ -37,6 +36,39 @@ def test_checkpoint_uses_current_observation_attempt_count():
     assert checkpoint["marker"] == "TRAJECTORY_CHECKPOINT:20"
     assert len(checkpoint["attempts"]) == 10
     assert checkpoint["attempts"][0]["arguments"].find("pattern-10") >= 0
+
+
+def test_checkpoint_adds_deterministic_case_workspace():
+    messages = [HumanMessage(content="case_id=case-workspace")]
+    for index in range(10):
+        messages.append(tool_message(index))
+        messages.append(ToolMessage(content='{"ok": true}', name="execute_component", tool_call_id=f"call-{index}"))
+
+    def status(case_id):
+        assert case_id == "case-workspace"
+        return {
+            "ok": True,
+            "status": "open",
+            "verdict_preview": {"decision": "new_branch", "parser_id": "test.branch", "dispatch_status": "covered"},
+            "filled": {"log_description": False, "reason": False, "report": False, "draft": True},
+            "outstanding": ["log_description"],
+            "next_action": "set_case(case_id='case-workspace', log_description=...)",
+            "workspace": {
+                "base_release": 0,
+                "working_draft": {"draft_id": "draft-current", "status": "draft"},
+                "published_draft_id": None,
+                "published_release": None,
+                "research_id": None,
+            },
+        }
+
+    checkpoint = checkpoint_for_messages(messages, status_provider=status)
+    assert checkpoint["workspace"]["working_draft"]["draft_id"] == "draft-current"
+    assert checkpoint["workspace"]["next_action"].startswith("set_case")
+    assert "plan/preview" in checkpoint["prompt"]
+    assert "execute active" in checkpoint["prompt"]
+    assert "set_case" in checkpoint["prompt"]
+    assert "детерминированный workspace" in checkpoint["prompt"].lower()
 
 
 def test_checkpoint_reuses_state_for_appended_messages():

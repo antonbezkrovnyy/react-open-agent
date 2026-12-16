@@ -1,9 +1,12 @@
 import argparse
+import json
 
 from agent_core.compaction import compaction_middleware
 from langchain.agents import create_agent
 from langgraph.config import get_stream_writer
 
+from parser_agent.engine import execute_observation
+from parser_agent.services import runtime
 from .checkpoint import trajectory_checkpoint
 from .limits import compaction_settings
 from .middleware import handle_tool_errors
@@ -32,7 +35,7 @@ def make_agent():
             handle_tool_errors,
             trajectory_checkpoint,
             compaction_middleware(
-                compaction["keep_rounds"], compaction["preview_chars"], on_fold=_emit_fold
+                compaction["keep_rounds"], compaction["preview_chars"], on_fold=_emit_fold, fold_calls=True
             ),
         ],
         system_prompt=prompt,
@@ -46,13 +49,29 @@ def make_agent():
     return agent
 
 
+def run_raw(agent, raw: str):
+    """Покрытая RAW не создаёт case и не вызывает LLM; остальные идут в research."""
+    direct = execute_observation(runtime.load_active(), raw)
+    if direct["ok"]:
+        result = {
+            "status": direct["status"],
+            "dispatch_status": direct["dispatch_status"],
+            "parser_id": direct["parser_id"],
+            "captures": direct["captures"],
+            "residual": direct["residual"],
+        }
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return result
+    return run_observation(agent, raw)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Registry-native parser agent 1.0.0")
     parser.add_argument("raw", nargs="?", help="RAW-строка; без аргумента запускается диалог.")
     args = parser.parse_args()
     agent = make_agent()
     if args.raw is not None:
-        run_observation(agent, args.raw)
+        run_raw(agent, args.raw)
         return
     print("\nRegistry parser 1.0.0. Каждая строка — независимое наблюдение. /exit — выход.")
     while True:
@@ -63,4 +82,4 @@ def main() -> None:
         if raw == "/exit":
             break
         if raw:
-            run_observation(agent, raw)
+            run_raw(agent, raw)

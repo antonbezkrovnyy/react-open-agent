@@ -228,10 +228,40 @@ def fill_case(case_id: str, **slots) -> dict:
     return cases.fill_form(case_id, **slots)
 
 
-def attach_case_draft(case_id: str, draft_id: str) -> dict:
+def attach_case_draft(
+    case_id: str,
+    draft_id: str,
+    *,
+    expected_draft_id: str | None = None,
+    check_draft_unchanged: bool = False,
+) -> dict:
     from parser_agent.services import cases
 
-    return cases.attach_draft(case_id, draft_id)
+    return cases.attach_draft(
+        case_id,
+        draft_id,
+        expected_draft_id=expected_draft_id,
+        check_draft_unchanged=check_draft_unchanged,
+    )
+
+
+def attach_case_publication(
+    case_id: str,
+    draft_id: str,
+    release: int,
+    *,
+    expected_draft_id: str | None = None,
+    check_draft_unchanged: bool = False,
+) -> dict:
+    from parser_agent.services import cases
+
+    return cases.attach_publication(
+        case_id,
+        draft_id,
+        release,
+        expected_draft_id=expected_draft_id,
+        check_draft_unchanged=check_draft_unchanged,
+    )
 
 
 def case_status(case_id: str) -> dict:
