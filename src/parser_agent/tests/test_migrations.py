@@ -23,6 +23,7 @@ def test_parser_migrations_round_trip(postgres_registry):
     index_names = {index["name"] for index in inspect(target).get_indexes("parser_feedback")}
     assert "uq_parser_feedback_open_dedup" in index_names
     assert "parser_localized_descriptions" in inspect(target).get_table_names()
+    assert {"parser_dream_runs", "parser_dream_artifacts"}.issubset(inspect(target).get_table_names())
     research_columns = {column["name"] for column in inspect(target).get_columns("parser_research")}
     assert {"response_ru", "report_ru"}.issubset(research_columns)
 

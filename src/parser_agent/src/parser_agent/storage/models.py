@@ -117,6 +117,39 @@ class LocalizedDescriptionRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class DreamRunRecord(Base):
+    __tablename__ = "parser_dream_runs"
+
+    dream_run_id: Mapped[str] = mapped_column(String, primary_key=True)
+    trigger: Mapped[str] = mapped_column(String)
+    mode: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String)
+    base_release: Mapped[int] = mapped_column(Integer)
+    parser_ids: Mapped[list] = mapped_column(JSON_VALUE)
+    evidence: Mapped[list] = mapped_column(JSON_VALUE)
+    options: Mapped[dict] = mapped_column(JSON_VALUE)
+    report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    trace_path: Mapped[str] = mapped_column(String)
+    metrics: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DreamArtifactRecord(Base):
+    __tablename__ = "parser_dream_artifacts"
+
+    dream_run_id: Mapped[str] = mapped_column(String, primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    path: Mapped[str] = mapped_column(String)
+    sha256: Mapped[str] = mapped_column(String)
+    content_encoding: Mapped[str] = mapped_column(String)
+    content: Mapped[str] = mapped_column(Text)
+    bytes: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ResearchRecord(Base):
     __tablename__ = "parser_research"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

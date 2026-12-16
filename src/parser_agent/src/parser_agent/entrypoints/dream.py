@@ -3,9 +3,11 @@ import importlib
 import json
 from pathlib import Path
 import re
+import time
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.agent.cli import make_agent
 from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
@@ -98,7 +100,7 @@ def _verify(raws: list[str]) -> dict:
     return {"ok": not unresolved, "covered": covered, "unresolved": unresolved}
 
 
-def recover_observations(raws: list[str], agent=None) -> dict:
+def recover_observations(raws: list[str], agent=None, *, dream_run_id: str = "", trace_dir: Path | None = None) -> dict:
     snapshot = runtime.load_active()
     metrics = make_model_metrics()
     covered_without_model = 0
@@ -129,6 +131,10 @@ def recover_observations(raws: list[str], agent=None) -> dict:
                 if not semantic_preflight["ok"]:
                     raise RuntimeError(f"semantic_preflight_failed:{semantic_preflight}")
                 agent = make_agent()
+            trace_path = None
+            if trace_dir is not None:
+                trace_path = trace_dir / "observations" / f"{index:04d}.trace.jsonl"
+                trace_path.parent.mkdir(parents=True, exist_ok=True)
             response, research_id = run_observation(
                 agent,
                 raw,
@@ -137,7 +143,8 @@ def recover_observations(raws: list[str], agent=None) -> dict:
                 compact_tools=True,
                 model_metrics=metrics,
                 diagnosis=selected.get("diagnosis"),
-                trace_context={"dream": True, "observation": index},
+                trace_path=trace_path,
+                trace_context={"dream": True, "observation": index, "dream_run_id": dream_run_id},
             )
             snapshot = runtime.load_active()
             selected = execute_observation(snapshot, raw)
@@ -227,7 +234,7 @@ def _requirement_guidance(requirement) -> str:
     )
 
 
-def process_extraction_feedback(inbox: list[dict], agent=None) -> dict:
+def process_extraction_feedback(inbox: list[dict], agent=None, *, dream_run_id: str = "", trace_dir: Path | None = None) -> dict:
     metrics = make_model_metrics()
     items = []
     verification_raws = []
@@ -260,6 +267,10 @@ def process_extraction_feedback(inbox: list[dict], agent=None) -> dict:
                         raise RuntimeError(f"semantic_preflight_failed:{semantic_preflight}")
                     agent = make_agent()
                 before = dict(metrics)
+                trace_path = None
+                if trace_dir is not None:
+                    trace_path = trace_dir / "observations" / f"feedback-{item['id']}-{len(research) + 1:04d}.trace.jsonl"
+                    trace_path.parent.mkdir(parents=True, exist_ok=True)
                 response, research_id = run_observation(
                     agent,
                     case.raw,
@@ -268,7 +279,8 @@ def process_extraction_feedback(inbox: list[dict], agent=None) -> dict:
                     compact_tools=True,
                     model_metrics=metrics,
                     guidance=_requirement_guidance(requirement),
-                    trace_context={"dream": True, "feedback_id": item["id"]},
+                    trace_path=trace_path,
+                    trace_context={"dream": True, "feedback_id": item["id"], "dream_run_id": dream_run_id},
                 )
                 research.append({
                     "research_id": research_id,
@@ -350,15 +362,26 @@ def _localized_snapshot(snapshot, translations: dict[str, str]):
     })
 
 
-def _request_translations(model, targets: dict[str, str], metrics: dict, target_language: str = "ru") -> dict[str, str]:
+def _request_translations(
+    model,
+    targets: dict[str, str],
+    metrics: dict,
+    target_language: str = "ru",
+    trajectory: TrajectoryRecorder | None = None,
+) -> dict[str, str]:
     translations = {}
     items = sorted(targets.items())
     for start in range(0, len(items), 25):
         batch = dict(items[start:start + 25])
-        response = model.invoke([
-            SystemMessage(content=LOCALIZATION_SYSTEM_PROMPTS[target_language]),
-            HumanMessage(content=json.dumps(batch, ensure_ascii=False)),
-        ])
+        system = SystemMessage(content=LOCALIZATION_SYSTEM_PROMPTS[target_language])
+        human = HumanMessage(content=json.dumps(batch, ensure_ascii=False))
+        if trajectory is not None:
+            trajectory.record("localization_batch", target_language=target_language, start=start, count=len(batch))
+            trajectory.record_message("system", system)
+            trajectory.record_message("model", human)
+        response = model.invoke([system, human])
+        if trajectory is not None:
+            trajectory.record_message("model", response)
         record_model_metrics(metrics, response)
         content = response.content if isinstance(response.content, str) else json.dumps(response.content, ensure_ascii=False)
         payload = json.loads(unwrap_json_fence(content))
@@ -386,14 +409,14 @@ def _request_translations(model, targets: dict[str, str], metrics: dict, target_
     return translations
 
 
-def _apply_research_localization(model, metrics: dict) -> dict:
+def _apply_research_localization(model, metrics: dict, trajectory: TrajectoryRecorder | None = None) -> dict:
     records = [record for record in runtime.list_research_records() if research_needs_localization(record)]
     if not records:
         return {"ok": True, "status": "unchanged", "records": 0, "text_fields": 0}
     targets = research_localization_targets(records)
     if targets:
         model = model or make_localization_model()
-    translations = _request_translations(model, targets, metrics) if targets else {}
+    translations = _request_translations(model, targets, metrics, trajectory=trajectory) if targets else {}
     items = localized_research(records, translations)
     runtime.localize_research(items)
     return {
@@ -404,7 +427,7 @@ def _apply_research_localization(model, metrics: dict) -> dict:
     }
 
 
-def apply_localization(model=None) -> dict:
+def apply_localization(model=None, *, dream_run_id: str = "", trace_dir: Path | None = None) -> dict:
     snapshot = runtime.load_active()
     targets = localization_targets(snapshot)
     english_targets = english_description_targets(snapshot, runtime.english_descriptions())
@@ -415,11 +438,19 @@ def apply_localization(model=None) -> dict:
     }
     research_targets = research_localization_targets(runtime.list_research_records())
     metrics = make_model_metrics()
+    trajectory = None
+    if trace_dir is not None:
+        trajectory = TrajectoryRecorder(
+            trace_dir / "localization.trace.jsonl",
+            {"dream_run_id": dream_run_id, "stage": "localization"},
+        )
     try:
         if targets or english_model_targets or research_targets:
             model = model or make_localization_model()
-        translations = _request_translations(model, targets, metrics) if targets else {}
-        english_translations = _request_translations(model, english_model_targets, metrics, "en") if english_model_targets else {}
+        translations = _request_translations(model, targets, metrics, trajectory=trajectory) if targets else {}
+        english_translations = _request_translations(
+            model, english_model_targets, metrics, "en", trajectory=trajectory,
+        ) if english_model_targets else {}
         english = runtime.save_english_descriptions(english_description_entries(snapshot, english_translations, english_targets))
         if targets:
             candidate = _localized_snapshot(snapshot, translations)
@@ -431,7 +462,7 @@ def apply_localization(model=None) -> dict:
         else:
             equivalence = {"ok": True, "checks": 0, "issues": []}
             published = {"ok": True, "status": "unchanged", "version": snapshot.version}
-        research = _apply_research_localization(model, metrics)
+        research = _apply_research_localization(model, metrics, trajectory=trajectory)
         return {
             **published,
             "ok": published.get("ok", False) and research["ok"],
@@ -448,9 +479,20 @@ def apply_localization(model=None) -> dict:
             "translated": [],
             **metrics,
         }
+    finally:
+        if trajectory is not None:
+            trajectory.close()
 
 
-def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization_model=None) -> dict:
+def apply_dream(
+    request: DreamRequest,
+    raws: list[str],
+    agent=None,
+    localization_model=None,
+    *,
+    dream_run_id: str = "",
+    trace_dir: Path | None = None,
+) -> dict:
     analysis = runtime.run_dream(request)
     exchange_inbox = exchange_service.list_messages(status="open", recipient="parser")
     exchange_as_feedback = [
@@ -470,10 +512,14 @@ def apply_dream(request: DreamRequest, raws: list[str], agent=None, localization
         if item["category"] in RECOVERED_FEEDBACK_CATEGORIES
         for raw in item["evidence"]
     ]))
-    recovery = recover_observations([*raws, *coverage_raws], agent=agent)
-    extraction = process_extraction_feedback(exchange_as_feedback, agent=agent)
+    recovery = recover_observations(
+        [*raws, *coverage_raws], agent=agent, dream_run_id=dream_run_id, trace_dir=trace_dir,
+    )
+    extraction = process_extraction_feedback(
+        exchange_as_feedback, agent=agent, dream_run_id=dream_run_id, trace_dir=trace_dir,
+    )
     compaction = runtime.apply_compaction()
-    localization = apply_localization(localization_model)
+    localization = apply_localization(localization_model, dream_run_id=dream_run_id, trace_dir=trace_dir)
     additional_raws = list(dict.fromkeys([*coverage_raws, *extraction["verification_raws"]]))
     mail_raws = [*raws, *additional_raws]
     verification = _verify(mail_raws)
@@ -543,7 +589,38 @@ def main() -> None:
     parser.add_argument("--note", default="")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--json", action="store_true", help="Print the full report instead of the summary")
+    parser.add_argument("--watch", action="store_true", help="Run the autonomous Dream scheduler continuously")
+    parser.add_argument("--interval-seconds", type=int, default=60)
+    parser.add_argument("--review-parsers", type=int, default=3)
+    parser.add_argument("--max-attempts", type=int, default=2)
+    parser.add_argument("--stale-after-seconds", type=int, default=3600)
     args = parser.parse_args()
+
+    if args.watch:
+        if args.interval_seconds < 1 or args.review_parsers < 1 or args.max_attempts < 1 or args.stale_after_seconds < 1:
+            parser.error("watch parameters must be positive")
+        from parser_agent.entrypoints import dream_runner
+
+        dream_runner.recover_interrupted_runs(args.stale_after_seconds)
+        while True:
+            report = dream_runner.maybe_run(
+                trigger="watch",
+                apply=args.apply,
+                threshold=args.review_parsers,
+                max_age_seconds=args.interval_seconds,
+                max_attempts=args.max_attempts,
+            )
+            if report["due"]:
+                payload = json.dumps(report, ensure_ascii=False, indent=2)
+                if args.output is not None:
+                    args.output.parent.mkdir(parents=True, exist_ok=True)
+                    args.output.write_text(payload + "\n", encoding="utf-8")
+                print(payload, flush=True)
+            try:
+                time.sleep(args.interval_seconds)
+            except KeyboardInterrupt:
+                break
+        return
 
     request = DreamRequest(
         trigger=args.trigger,

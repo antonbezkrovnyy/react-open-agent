@@ -59,6 +59,9 @@ def main() -> None:
                 prior_researched += event.get("status") == "researched"
 
     snapshot = runtime.load_active()
+    dream_auto = Settings.config_value("PARSER_DREAM_AUTO") in {"1", "true", "yes", "on"}
+    dream_apply_auto = Settings.config_value("PARSER_DREAM_APPLY_AUTO") in {"1", "true", "yes", "on"}
+    dream_threshold = int(Settings.config_value("PARSER_DREAM_REVIEW_PARSERS") or "3")
     model_metrics = make_model_metrics()
     agent = None
     started = time.monotonic()
@@ -142,6 +145,16 @@ def main() -> None:
                 trace_metrics=trace_metrics,
             )
             snapshot = runtime.load_active()
+            if dream_auto or dream_apply_auto:
+                from parser_agent.entrypoints import dream_runner
+
+                scheduled = dream_runner.maybe_run(
+                    trigger="corpus",
+                    apply=dream_apply_auto,
+                    threshold=dream_threshold,
+                )
+                if scheduled["due"]:
+                    print(f"[{index}/{source_total}] DREAM {json.dumps(scheduled, ensure_ascii=False)}", flush=True)
             researched += 1
             metric = metrics_delta(before, model_metrics)
             observation_metrics.append({"line": index, "research_id": research_id, "metrics": metric, "trace": trace_metrics})
@@ -201,19 +214,22 @@ def main() -> None:
         "duration_seconds": round(time.monotonic() - started, 3),
         "completed_at": datetime.now(timezone.utc).isoformat(),
     }
-    if Settings.config_value("PARSER_DREAM_AUTO") in {"1", "true", "yes", "on"}:
-        from parser_agent.services.dream import DreamRequest
-        dream = runtime.run_dream(DreamRequest(
-            trigger="automatic",
-            requested_by="corpus",
-            note=f"run:{args.run_name}",
-        ), lines)
+    if dream_auto or dream_apply_auto:
+        from parser_agent.entrypoints import dream_runner
+
+        dream = dream_runner.maybe_run(
+            trigger="corpus",
+            apply=dream_apply_auto,
+            raws=lines,
+            threshold=dream_threshold,
+            force=True,
+        )
         dream_path = Path("tmp") / f"{args.run_name}.dream.json"
         dream_path.write_text(json.dumps(dream, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         summary["dream"] = {
             "path": str(dream_path),
-            "trigger": dream["trigger"],
-            "candidates": dream["summary"]["candidates"],
+            "ok": dream["ok"],
+            "runs": dream["runs"],
         }
     mode = "initial" if researched else "replay"
     summary_path = Path("tmp") / f"{args.run_name}.{mode}.summary.json"

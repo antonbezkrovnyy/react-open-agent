@@ -130,6 +130,20 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
    guards обязательны. Разбор — по `tool_call_id`, side effects и следующему шагу
    модели в JSONL-трассе (см. `ERROR_HANDLING.md`).
 
+## Dream: автономное обслуживание реестра
+
+- `DREAM.md` — обязательный контракт triggers, statuses, retention и траекторий.
+- `entrypoints/dream_runner.py` — scheduler: review/apply раздельные, baselines
+  продвигаются только после `succeeded`; Dream не изменяет код/тулы агента.
+- `parser_dream_runs` — manifest всех прогонов; `parser_dream_artifacts` — полные
+  gzip JSONL последних 5 succeeded + 5 failed/dead_letter/interrupted, pinned не
+  удаляются. Новая таблица/миграция обязательна для любого нового run-контура.
+- `parser-dream --watch --apply` — автономный режим без corpus; apply не должен
+  запускать grammar rewrite по одному candidate, только typed operations через
+  обычные гейты. `dead_letter` после исчерпания attempts — честный статус, не `ok`.
+- Trace run-specific: `tmp/dream_runs/<id>/` + recovery observations + localization;
+  второй агент читает artifacts только read-only через `runtime`.
+
 ## Известные долги (зафиксировано, не делать молча)
 
 - **Закрытие почты в сне раньше гейтов (закрыто 2026-12-14)** — инвариант сна
