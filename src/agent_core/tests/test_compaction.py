@@ -1,6 +1,11 @@
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from agent_core.compaction import COMPACTED_PREFIX, compaction_middleware, fold_tool_messages
+from agent_core.compaction import (
+    COMPACTED_PREFIX,
+    compaction_middleware,
+    fold_tool_call_arguments,
+    fold_tool_messages,
+)
 
 
 def ai_round(tool_id: str, name: str) -> list:
@@ -71,3 +76,41 @@ def test_middleware_folds_request_without_touching_history():
     assert captured["request"] is not None
     # история не мутирована: оригинальные ToolMessage дословны
     assert all(len(str(m.content)) == 1000 for m in messages if isinstance(m, ToolMessage))
+
+
+def test_old_ai_tool_arguments_fold_without_breaking_call_pairing():
+    messages = messages_with_rounds(3)
+    large = AIMessage(content="", tool_calls=[{
+        "name": "save_draft",
+        "args": {"draft_id": "d1", "composites": [{"pattern": "x" * 1000}]},
+        "id": "large-call",
+        "type": "tool_call",
+    }])
+    messages[1] = large
+    folded, folds = fold_tool_call_arguments(messages, keep_rounds=1, preview=40)
+
+    assert folds == 1
+    changed = next(m for m in folded if isinstance(m, AIMessage) and any(c["id"] == "large-call" for c in m.tool_calls))
+    args = changed.tool_calls[0]["args"]
+    assert args["_compacted"] is True and args["argument_bytes"] > 1000
+    assert changed.tool_calls[0]["id"] == "large-call"
+    assert large.tool_calls[0]["args"]["composites"][0]["pattern"] == "x" * 1000
+    recent = next(m for m in folded if isinstance(m, AIMessage) and any(c["id"] == "call-2" for c in m.tool_calls))
+    assert recent.tool_calls[0]["args"] == {}
+
+
+def test_middleware_option_counts_folded_results_and_arguments():
+    seen: list[int] = []
+    middleware = compaction_middleware(keep_rounds=1, preview=10, on_fold=seen.append, fold_calls=True)
+    messages = messages_with_rounds(2)
+    messages[1].tool_calls[0]["args"] = {"large": "x" * 100}
+
+    class FakeRequest:
+        def __init__(self, messages):
+            self.messages = messages
+
+        def override(self, **overrides):
+            return FakeRequest(overrides["messages"])
+
+    middleware.wrap_model_call(FakeRequest(messages), lambda request: "ok")
+    assert seen == [2]
