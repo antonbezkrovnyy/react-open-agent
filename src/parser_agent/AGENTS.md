@@ -144,6 +144,16 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
 - Trace run-specific: `tmp/dream_runs/<id>/` + recovery observations + localization;
   второй агент читает artifacts только read-only через `runtime`.
 
+## Code Evolution (только предложение, не действующий контур)
+
+- `CODE_EVOLUTION.md` — граница read-only typed findings и обязательная evidence
+  модель. Автоматический apply/auto-merge сейчас не реализован.
+- Любой finding должен содержать trace/event/file:function, фактический error,
+  minimal_change, required_tests и confidence (`confirmed/reproduced/suspected/
+  interpretation`). Нельзя выдавать придуманную мотивацию модели за факт.
+- Примеры в документации собраны вручную из реальных инцидентов; не описывай их как
+  вывод существующего второго агента.
+
 ## Известные долги (зафиксировано, не делать молча)
 
 - **Закрытие почты в сне раньше гейтов (закрыто 2026-12-14)** — инвариант сна

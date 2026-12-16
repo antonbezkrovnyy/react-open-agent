@@ -273,3 +273,7 @@ Ruff, pyright и import-linter эту семантику не проверяют
 [ ] checkpoint workspace соответствует финальному состоянию
 [ ] нет повторяющихся failed mutations
 ```
+
+Для превращения инцидента в typed finding для будущего code-evolution контура —
+см. `CODE_EVOLUTION.md`: evidence, confidence и происхождение каждого примера
+обязательны. Сам по себе code из трассы ещё не является разрешением на apply.

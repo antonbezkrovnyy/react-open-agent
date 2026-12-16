@@ -282,6 +282,8 @@ flowchart TD
 - `ERROR_HANDLING.md` — уровни ошибок, переходы `ok/error/status/exception` и
   пошаговый разбор JSONL-трассы.
 - `LESSONS.md` — краткий журнал найденных проблем и исправлений.
+- `CODE_EVOLUTION.md` — граница будущего read-only контура анализа кода и
+  доказанное происхождение typed findings; автоматический apply не реализован.
 - `domain/models/errors.py:ERROR_CATALOG` — единый источник кодов и recovery.
 - `just error-codes` — проверяет catalog → tests и AST emitters → catalog,
   пишет матрицу `tmp/error_coverage.json`. Неизвестный эмитент и llm-код без

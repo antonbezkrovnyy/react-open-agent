@@ -36,6 +36,17 @@
 - Новые таблицы/модули/имена — вместе с потребителем; «на всякий случай»
   запрещено (см. AGENTS слоёв).
 
+## Границы контуров
+
+- Parser Dream (`src/parser_agent/DREAM.md`) обслуживает только Parser Registry:
+  grammar, captures, evidence, compaction, localization и replay.
+- Normalization самостоятельно решает типы, канонические поля и transforms; parser
+  не назначает ему работу. Требуется только `extraction_requirement` при недостающем
+  исполняемом capture.
+- Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный предлагаемый
+  read-only контур анализа исходного кода. Сейчас не реализован и не должен
+  смешиваться с Parser Dream или normalization.
+
 ## Ритуалы проверки
 
 - Быстрое — `checks/check-fast.ps1`; с БД — `checks/check-db.ps1` (Postgres из
