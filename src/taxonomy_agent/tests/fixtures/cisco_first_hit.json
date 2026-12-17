@@ -1,0 +1,718 @@
+{
+  "raw": "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]",
+  "parser_id": "cisco.106100.first_hit.asa_host",
+  "normalized": {
+    "acl_hit_count": 1,
+    "acl_hit_first_hex": "0x6921d058",
+    "acl_hit_kind": "first_hit",
+    "acl_hit_last_hex": "0x00000000",
+    "acl_name": "CSM_FW_ACL_",
+    "destination_interface": "PUB_DMZ",
+    "destination_ip": "215.75.79.189",
+    "destination_port": 22,
+    "event_action": "deny",
+    "event_message": "%ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]",
+    "event_message_id": 106100,
+    "event_outcome": "blocked",
+    "event_severity": 4,
+    "event_severity_name": "warning",
+    "event_timestamp": "2023-02-12T13:00:30+03:00",
+    "network_protocol": "tcp",
+    "observer_app_marker": "ASA",
+    "observer_hostname": "10.11.200.67",
+    "source_interface": "Outside",
+    "source_ip": "182.67.171.242",
+    "source_port": 14015,
+    "syslog_priority": 132
+  },
+  "lineage": [
+    {
+      "field": "acl_hit_count",
+      "value": 1,
+      "source_kind": "computed",
+      "source_values": {
+        "$.hit_cnt": "1"
+      },
+      "rule": "acl_hit_count_to_integer",
+      "transform": "decimal_token_to_integer",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "integer",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "acl_hit_first_hex",
+      "value": "0x6921d058",
+      "source_kind": "computed",
+      "source_values": {
+        "$.hit_first_hex": "0x6921d058"
+      },
+      "rule": "acl_hit_first_hex_lowercase",
+      "transform": "lowercase_token",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "acl_hit_kind",
+      "value": "first_hit",
+      "source_kind": "lookup",
+      "source_values": {
+        "$.hit_kind": "first hit"
+      },
+      "rule": "acl_hit_kind_from_hit_counter_tail",
+      "transform": null,
+      "lookup": "acl_hit_kind_labels",
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "acl_hit_last_hex",
+      "value": "0x00000000",
+      "source_kind": "computed",
+      "source_values": {
+        "$.hit_last_hex": "0x00000000"
+      },
+      "rule": "acl_hit_last_hex_lowercase",
+      "transform": "lowercase_token",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "acl_name",
+      "value": "CSM_FW_ACL_",
+      "source_kind": "capture",
+      "source_values": {
+        "$.acl_name": "CSM_FW_ACL_"
+      },
+      "rule": "acl_name_from_access_list_clause",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "destination_interface",
+      "value": "PUB_DMZ",
+      "source_kind": "capture",
+      "source_values": {
+        "$.dst_if": "PUB_DMZ"
+      },
+      "rule": "destination_interface_from_message_body",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "destination_ip",
+      "value": "215.75.79.189",
+      "source_kind": "capture",
+      "source_values": {
+        "$.dst_ip": "215.75.79.189"
+      },
+      "rule": "destination_ip_from_message_body",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "ip",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "destination_port",
+      "value": 22,
+      "source_kind": "computed",
+      "source_values": {
+        "$.dst_port": "22"
+      },
+      "rule": "destination_port_to_integer",
+      "transform": "decimal_token_to_integer",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "integer",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "event_action",
+      "value": "deny",
+      "source_kind": "constant",
+      "source_values": {
+        "constant": "deny"
+      },
+      "rule": "event_action_deny_from_message_verb",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "event_message",
+      "value": "%ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]",
+      "source_kind": "capture",
+      "source_values": {
+        "$.asa_msg": "%ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      },
+      "rule": "event_message_from_message_body",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "event_message_id",
+      "value": 106100,
+      "source_kind": "computed",
+      "source_values": {
+        "$.asa_msg_id": "106100"
+      },
+      "rule": "event_message_id_to_integer",
+      "transform": "decimal_token_to_integer",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "integer",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "event_outcome",
+      "value": "blocked",
+      "source_kind": "constant",
+      "source_values": {
+        "constant": "blocked"
+      },
+      "rule": "event_outcome_blocked_from_deny_message",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "event_severity",
+      "value": 4,
+      "source_kind": "computed",
+      "source_values": {
+        "$.asa_severity": "4"
+      },
+      "rule": "event_severity_from_message_prefix",
+      "transform": "decimal_token_to_integer",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "integer",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "event_severity_name",
+      "value": "warning",
+      "source_kind": "lookup",
+      "source_values": {
+        "$.asa_severity": "4"
+      },
+      "rule": "event_severity_name_from_severity_digit",
+      "transform": null,
+      "lookup": "syslog_severity_labels",
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "event_timestamp",
+      "value": "2023-02-12T13:00:30+03:00",
+      "source_kind": "computed",
+      "source_values": {
+        "$.ts_day": "12",
+        "$.ts_time": "13:00:30",
+        "$.ts_year": "2023",
+        "$.ts_month": "Feb"
+      },
+      "rule": "event_timestamp_from_syslog_parts",
+      "transform": "syslog_timestamp_parts",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "json",
+      "output_type": "timestamp",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "network_protocol",
+      "value": "tcp",
+      "source_kind": "computed",
+      "source_values": {
+        "$.protocol": "tcp"
+      },
+      "rule": "network_protocol_lowercase",
+      "transform": "lowercase_token",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "observer_app_marker",
+      "value": "ASA",
+      "source_kind": "capture",
+      "source_values": {
+        "$.app": "ASA"
+      },
+      "rule": "observer_app_marker_from_message_prefix",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "observer_hostname",
+      "value": "10.11.200.67",
+      "source_kind": "capture",
+      "source_values": {
+        "$.host": "10.11.200.67"
+      },
+      "rule": "observer_hostname_from_syslog_header",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "source_interface",
+      "value": "Outside",
+      "source_kind": "capture",
+      "source_values": {
+        "$.src_if": "Outside"
+      },
+      "rule": "source_interface_from_message_body",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "string",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "source_ip",
+      "value": "182.67.171.242",
+      "source_kind": "capture",
+      "source_values": {
+        "$.src_ip": "182.67.171.242"
+      },
+      "rule": "source_ip_from_message_body",
+      "transform": null,
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "ip",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "source_port",
+      "value": 14015,
+      "source_kind": "computed",
+      "source_values": {
+        "$.src_port": "14015"
+      },
+      "rule": "source_port_to_integer",
+      "transform": "decimal_token_to_integer",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "integer",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    },
+    {
+      "field": "syslog_priority",
+      "value": 132,
+      "source_kind": "computed",
+      "source_values": {
+        "$.pri": "132"
+      },
+      "rule": "syslog_priority_to_integer",
+      "transform": "decimal_token_to_integer",
+      "lookup": null,
+      "evidence": [
+        "<132>Feb 12 2023 13:00:30 10.11.200.67 : %ASA-4-106100: access-list CSM_FW_ACL_ denied tcp Outside/182.67.171.242(14015) -> PUB_DMZ/215.75.79.189(22) hit-cnt 1 first hit [0x6921d058, 0x00000000]"
+      ],
+      "context": {
+        "reference_time": null,
+        "timezone": null,
+        "timestamp_rollover": "past",
+        "metadata": {}
+      },
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "input_type": "string",
+      "output_type": "integer",
+      "coercion": "coerce_type",
+      "component": null,
+      "component_instance": null
+    }
+  ],
+  "unused_captures": {},
+  "field_metadata": [
+    {
+      "name": "acl_hit_count",
+      "type": "integer",
+      "description": "Current Cisco replay normalized field acl_hit_count; provenance rule acl_hit_count_to_integer"
+    },
+    {
+      "name": "acl_hit_first_hex",
+      "type": "string",
+      "description": "Current Cisco replay normalized field acl_hit_first_hex; provenance rule acl_hit_first_hex_lowercase"
+    },
+    {
+      "name": "acl_hit_kind",
+      "type": "string",
+      "description": "Current Cisco replay normalized field acl_hit_kind; provenance rule acl_hit_kind_from_hit_counter_tail"
+    },
+    {
+      "name": "acl_hit_last_hex",
+      "type": "string",
+      "description": "Current Cisco replay normalized field acl_hit_last_hex; provenance rule acl_hit_last_hex_lowercase"
+    },
+    {
+      "name": "acl_name",
+      "type": "string",
+      "description": "Current Cisco replay normalized field acl_name; provenance rule acl_name_from_access_list_clause"
+    },
+    {
+      "name": "destination_interface",
+      "type": "string",
+      "description": "Current Cisco replay normalized field destination_interface; provenance rule destination_interface_from_message_body"
+    },
+    {
+      "name": "destination_ip",
+      "type": "ip",
+      "description": "Current Cisco replay normalized field destination_ip; provenance rule destination_ip_from_message_body"
+    },
+    {
+      "name": "destination_port",
+      "type": "integer",
+      "description": "Current Cisco replay normalized field destination_port; provenance rule destination_port_to_integer"
+    },
+    {
+      "name": "event_action",
+      "type": "string",
+      "description": "Current Cisco replay normalized field event_action; provenance rule event_action_deny_from_message_verb"
+    },
+    {
+      "name": "event_message",
+      "type": "string",
+      "description": "Current Cisco replay normalized field event_message; provenance rule event_message_from_message_body"
+    },
+    {
+      "name": "event_message_id",
+      "type": "integer",
+      "description": "Current Cisco replay normalized field event_message_id; provenance rule event_message_id_to_integer"
+    },
+    {
+      "name": "event_outcome",
+      "type": "string",
+      "description": "Current Cisco replay normalized field event_outcome; provenance rule event_outcome_blocked_from_deny_message"
+    },
+    {
+      "name": "event_severity",
+      "type": "integer",
+      "description": "Current Cisco replay normalized field event_severity; provenance rule event_severity_from_message_prefix"
+    },
+    {
+      "name": "event_severity_name",
+      "type": "string",
+      "description": "Current Cisco replay normalized field event_severity_name; provenance rule event_severity_name_from_severity_digit"
+    },
+    {
+      "name": "event_timestamp",
+      "type": "timestamp",
+      "description": "Current Cisco replay normalized field event_timestamp; provenance rule event_timestamp_from_syslog_parts"
+    },
+    {
+      "name": "network_protocol",
+      "type": "string",
+      "description": "Current Cisco replay normalized field network_protocol; provenance rule network_protocol_lowercase"
+    },
+    {
+      "name": "observer_app_marker",
+      "type": "string",
+      "description": "Current Cisco replay normalized field observer_app_marker; provenance rule observer_app_marker_from_message_prefix"
+    },
+    {
+      "name": "observer_hostname",
+      "type": "string",
+      "description": "Current Cisco replay normalized field observer_hostname; provenance rule observer_hostname_from_syslog_header"
+    },
+    {
+      "name": "source_interface",
+      "type": "string",
+      "description": "Current Cisco replay normalized field source_interface; provenance rule source_interface_from_message_body"
+    },
+    {
+      "name": "source_ip",
+      "type": "ip",
+      "description": "Current Cisco replay normalized field source_ip; provenance rule source_ip_from_message_body"
+    },
+    {
+      "name": "source_port",
+      "type": "integer",
+      "description": "Current Cisco replay normalized field source_port; provenance rule source_port_to_integer"
+    },
+    {
+      "name": "syslog_priority",
+      "type": "integer",
+      "description": "Current Cisco replay normalized field syslog_priority; provenance rule syslog_priority_to_integer"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+# AGENTS.md — taxonomy_agent
+
+Третий контур: `normalized + lineage → MP SIEM event + mapping lineage`.
+Этот файл — правила работы в пакете; README.md описывает публичный контракт.
+
+## Граница вертикального среза
+
+- Реализованы только домен, детерминированный engine, in-memory search service и
+  read-only bundled reference MP SIEM 8.0. LLM, storage, migrations, outbox и Dream
+  здесь пока отсутствуют и не должны появляться как неиспользуемые заготовки.
+- Единственный вход mapping — `TaxonomyObservation`, собранный `build_observation`
+  из `NormalizationResult`, ParserDefinition.description, release metadata и полного
+  набора FieldDefinition + lineage. Отсутствующие metadata дают typed errors; типы и
+  описания не выдумываются. RAW существует только как `raw_evidence`, не как source.
+- Слои: `agent/entrypoints → services → {engine, storage} → domain`. Домен отвечает
+  за форму и content identity, engine — за mapping и семантическую валидацию.
+- Код не создаёт вердикты и не принимает вердикты от модели.
+
+## Непреодолимые правила
+
+- Не менять normalized-схему под старые имена R028 (`src_ip`, `dst_ip`, `action`).
+  Mapping пишется против актуальных полей Normalization Registry.
+- MP event всегда плоский. Неизвестные и automatic taxonomy fields запрещены.
+- Девять required fields выводятся из `TaxonomyField.required`, а не из отдельного
+  списка в engine. Нельзя подставлять defaults или текущее время.
+- Каждый normalized field либо участвует в mapping, либо имеет непустую причину в
+  `unused_normalized_reasons`. Условный mapping — явный способ обработки формы
+  источника; condition, не совпавшая с наблюдением, просто не создаёт target.
+- Любое output field имеет mapping provenance: normalized source/constant, исходное
+  значение, condition/timezone и фактически использованный `value_map`.
+- Повтор одного входа обязан давать равные event, lineage, errors и
+  `unmapped_normalized`; порядок ошибок стабилен.
+- Новый машинный код ошибки требует записи с recovery в `ERROR_CATALOG` и
+  bare-литерала в тесте, который вызывает настоящий emitter.
+- Все доменные модели и поля документированы. Новые поля появляются только вместе
+  с потребителем.
+
+## Reference и полный поиск
+
+`reference/mp_siem_8.0.json` извлечён READ-ONLY из исследовательского SQLite R028.
+Это данные, а не executable seed: 212 fields, 232 enum values, 222 categories.
+При обновлении reference пересчитать `content_hash`, сохранить каноническую
+сортировку и обновить count/hash-тесты осознанно. Старые mapping revisions из той
+же БД не являются источником normalized names.
+
+Ordinary/semantic/hybrid search обязан покрывать ВСЕ 666 documents, включая optional,
+datafield/numfield, descriptions, Enum values и полную category hierarchy. Индекс в
+памяти детерминирован; embedding I/O только в services через `agent_core.embedding`.
+`provider_mode` честно сообщает `semantic`/`lexical`/`lexical_fallback:<диагноз>`.
+Нельзя сокращать поиск до required fields или глобально отключать настроенный provider.
+
+## Проверки
+
+```powershell
+uv sync
+just test          # ruff + import-linter + docs + errors + pyright + pytest
+just test-fast     # только pytest; БД не нужна
+```
+
+Изменения других пакетов и общего `agent_core` не входят в работу этого контура.

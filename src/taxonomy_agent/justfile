@@ -1,0 +1,34 @@
+# Validation commands for taxonomy_agent. Run from src/taxonomy_agent.
+
+set shell := ["powershell.exe", "-NoProfile", "-Command"]
+
+default:
+    @just --list
+
+# Complete non-DB gate: lint, architecture, docs, error contract, types, tests.
+test:
+    uv run ruff check .
+    uv run lint-imports
+    uv run python scripts/check_domain_docs.py
+    uv run python scripts/check_error_codes.py
+    uv run pyright
+    uv run pytest -q
+
+# This vertical slice has no DB tests; keep the familiar package command.
+test-fast:
+    uv run pytest -q
+
+lint:
+    uv run ruff check .
+
+types:
+    uv run pyright
+
+contract:
+    uv run lint-imports
+
+domain-docs:
+    uv run python scripts/check_domain_docs.py
+
+error-codes:
+    uv run python scripts/check_error_codes.py
