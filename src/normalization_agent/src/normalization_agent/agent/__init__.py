@@ -34,6 +34,8 @@ def suggest(
     allow_publish: bool = False,
     case_id: str | None = None,
     trajectory_path: str | Path | None = None,
+    trace_context: dict | None = None,
+    checkpoint_interval: int = 10,
 ) -> dict:
     from normalization_agent.agent.loop import run_suggest
     assembled_prompt = system_prompt()
@@ -47,6 +49,7 @@ def suggest(
             "case_id": case_id,
             "prompt_version": PROMPT_VERSION,
             "system_prompt_hash": prompt_hash(assembled_prompt),
+            **(trace_context or {}),
         })
     try:
         return run_suggest(
@@ -64,6 +67,7 @@ def suggest(
             model_factory=make_model,
             recursion_limit=NORMALIZATION_AGENT_RECURSION_LIMIT,
             system_prompt=assembled_prompt,
+            checkpoint_interval=checkpoint_interval,
             trajectory=trajectory,
         )
     finally:

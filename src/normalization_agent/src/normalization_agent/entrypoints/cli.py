@@ -94,9 +94,25 @@ def build_parser() -> argparse.ArgumentParser:
     dream = commands.add_parser("dream")
     dream.add_argument("--apply", action="store_true")
     dream.add_argument("--discover", action="store_true")
-    dream.add_argument("--force", action="store_true", help="Пропустить DreamTrigger-проверку (запуск вне расписания)")
+    dream.add_argument("--force", action="store_true", help="Пропустить DreamTrigger и retry-time проверки")
+    dream.add_argument("--trigger", default="manual")
+    dream.add_argument("--watch", action="store_true")
+    dream.add_argument("--interval-seconds", type=int, default=60)
+    dream.add_argument("--max-age-seconds", type=int, default=86400)
+    dream.add_argument("--review-profiles", type=int, default=1)
+    dream.add_argument("--max-attempts", type=int, default=2)
+    dream.add_argument("--stale-after-seconds", type=int, default=3600)
+    dream.add_argument("--pinned", action="store_true")
     dream_list = commands.add_parser("dream-list")
+    dream_list.add_argument("--status", default=None)
     dream_list.add_argument("--limit", type=int, default=100)
+    dream_show = commands.add_parser("dream-show")
+    dream_show.add_argument("dream_run_id")
+    dream_artifacts = commands.add_parser("dream-artifacts")
+    dream_artifacts.add_argument("dream_run_id")
+    dream_artifact = commands.add_parser("dream-artifact")
+    dream_artifact.add_argument("dream_run_id")
+    dream_artifact.add_argument("kind")
     return parser
 
 
@@ -190,10 +206,39 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "feedback-resolve":
             result = service.resolve_feedback(args.feedback_id, args.resolution)
         elif args.command == "dream":
-            from normalization_agent.agent.dream import run_dream
-            result = service.dream(apply=args.apply, force_discovery=args.discover, runner=run_dream, force=args.force)
+            from normalization_agent.entrypoints.dream import main as dream_main
+
+            forwarded = ["--trigger", args.trigger]
+            for flag, enabled in (
+                ("--apply", args.apply),
+                ("--discover", args.discover),
+                ("--force", args.force),
+                ("--watch", args.watch),
+                ("--pinned", args.pinned),
+            ):
+                if enabled:
+                    forwarded.append(flag)
+            for flag, value in (
+                ("--interval-seconds", args.interval_seconds),
+                ("--max-age-seconds", args.max_age_seconds),
+                ("--review-profiles", args.review_profiles),
+                ("--max-attempts", args.max_attempts),
+                ("--stale-after-seconds", args.stale_after_seconds),
+            ):
+                forwarded.extend([flag, str(value)])
+            return dream_main(forwarded)
         elif args.command == "dream-list":
-            result = service.dream_runs(args.limit)
+            items = service.list_dream_runs(args.status, args.limit)
+            result = {"ok": True, "items": items, "total": len(items)}
+        elif args.command == "dream-show":
+            result = service.get_dream_run(args.dream_run_id) or {"ok": False, "error": "normalization_dream_run_not_found"}
+        elif args.command == "dream-artifacts":
+            result = {"ok": True, "items": service.list_dream_artifacts(args.dream_run_id)}
+        elif args.command == "dream-artifact":
+            result = service.get_dream_artifact(args.dream_run_id, args.kind) or {
+                "ok": False,
+                "error": "normalization_dream_artifact_not_found",
+            }
         else:
             raise AssertionError(args.command)
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))

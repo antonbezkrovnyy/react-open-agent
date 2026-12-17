@@ -29,6 +29,14 @@ def utc_datetime() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def as_utc_datetime(value: datetime | str) -> datetime:
+    """Return an aware UTC value at SQLite/Python boundaries."""
+    parsed = datetime.fromisoformat(value) if isinstance(value, str) else value
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def insert_for(session: Session, model):
     """Dialect-compatible INSERT with PostgreSQL/SQLite ON CONFLICT support."""
     return sqlite_insert(model) if session.get_bind().dialect.name == "sqlite" else pg_insert(model)

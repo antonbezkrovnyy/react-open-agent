@@ -16,6 +16,7 @@ from normalization_agent.engine.normalize import normalize
 from normalization_agent.services.maintenance import semantic_candidates
 from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.prompting import unwrap_json_fence
+from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
 
 
@@ -51,26 +52,39 @@ def semantic_observations(parser_snapshot: RegistrySnapshot, snapshot: Normaliza
     return {"release": snapshot.version, "profiles": profiles}
 
 
-def _parse(model, observations: dict, metrics: dict) -> DreamDiscoveryResponse:
+def _parse(
+    model,
+    observations: dict,
+    metrics: dict,
+    trajectory: TrajectoryRecorder | None = None,
+) -> DreamDiscoveryResponse:
     schema = json.dumps(DreamDiscoveryResponse.model_json_schema(), ensure_ascii=False)
     messages = [
         SystemMessage(content=DISCOVERY_PROMPT + "\nResponse schema:\n" + schema),
         HumanMessage(content=json.dumps(observations, ensure_ascii=False)),
     ]
+    if trajectory is not None:
+        trajectory.record_message("system", messages[0])
+        trajectory.record_message("model", messages[1])
     error = None
     for _ in range(3):
         response = model.invoke(messages)
         record_model_metrics(metrics, response)
+        if trajectory is not None:
+            trajectory.record_message("model", response)
         content = response.content if isinstance(response.content, str) else json.dumps(response.content, ensure_ascii=False)
         try:
             return DreamDiscoveryResponse.model_validate_json(unwrap_json_fence(content))
         except ValidationError as validation_error:
             error = validation_error
-            messages.append(HumanMessage(content=json.dumps({
+            recovery = HumanMessage(content=json.dumps({
                 "ok": False,
                 "error": "invalid_discovery_response",
                 "details": json.loads(validation_error.json()),
-            }, ensure_ascii=False)))
+            }, ensure_ascii=False))
+            messages.append(recovery)
+            if trajectory is not None:
+                trajectory.record_message("model", recovery)
     raise ValueError(f"invalid_discovery_response:{error}")
 
 
@@ -78,6 +92,8 @@ def discover_semantic_issues(
     parser_snapshot: RegistrySnapshot,
     snapshot: NormalizationSnapshot,
     model=None,
+    *,
+    trajectory: TrajectoryRecorder | None = None,
 ) -> dict:
     metrics = make_model_metrics()
     observations = semantic_observations(parser_snapshot, snapshot)
@@ -85,7 +101,7 @@ def discover_semantic_issues(
         from normalization_agent.agent.model import make_model
         model = make_model()
     try:
-        response = _parse(model, observations, metrics)
+        response = _parse(model, observations, metrics, trajectory)
         candidates = []
         temporal_defaults = {
             candidate["parser_ids"][0]: candidate

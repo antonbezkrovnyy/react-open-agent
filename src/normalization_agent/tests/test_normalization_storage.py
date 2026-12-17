@@ -108,6 +108,8 @@ def test_normalization_storage_uses_distinct_tables(postgres_registry):
         "normalization_research",
         "normalization_feedback",
         "normalization_dream_runs",
+        "normalization_dream_artifacts",
+        "normalization_ingestion_outbox",
         "normalization_semantic_embeddings",
         "normalization_cases",
         "extraction_requirements",

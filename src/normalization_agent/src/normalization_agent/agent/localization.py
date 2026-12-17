@@ -14,6 +14,7 @@ from normalization_agent.storage.db import session_scope
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.prompting import unwrap_json_fence
+from agent_core.trajectory import TrajectoryRecorder
 
 
 PROMPTS = {
@@ -47,16 +48,27 @@ def _descriptions(snapshot: NormalizationSnapshot) -> dict[str, tuple[str, str]]
     return items
 
 
-def _request(model, targets: dict[str, str], language: str, metrics: dict) -> dict[str, str]:
+def _request(
+    model,
+    targets: dict[str, str],
+    language: str,
+    metrics: dict,
+    trajectory: TrajectoryRecorder | None = None,
+) -> dict[str, str]:
     translated = {}
     items = sorted(targets.items())
     for start in range(0, len(items), 25):
         batch = dict(items[start:start + 25])
-        response = model.invoke([
-            SystemMessage(content=PROMPTS[language]),
-            HumanMessage(content=json.dumps(batch, ensure_ascii=False)),
-        ])
+        system = SystemMessage(content=PROMPTS[language])
+        human = HumanMessage(content=json.dumps(batch, ensure_ascii=False))
+        if trajectory is not None:
+            trajectory.record("localization_batch", target_language=language, start=start, count=len(batch))
+            trajectory.record_message("system", system)
+            trajectory.record_message("model", human)
+        response = model.invoke([system, human])
         record_model_metrics(metrics, response)
+        if trajectory is not None:
+            trajectory.record_message("model", response)
         content = response.content if isinstance(response.content, str) else json.dumps(response.content, ensure_ascii=False)
         payload = json.loads(unwrap_json_fence(content))
         translations = payload.get("translations", payload)
@@ -96,7 +108,12 @@ def localized_snapshot(snapshot: NormalizationSnapshot, ru: dict[str, str], en: 
     })
 
 
-def apply_localization(snapshot: NormalizationSnapshot, model=None) -> tuple[NormalizationSnapshot, dict]:
+def apply_localization(
+    snapshot: NormalizationSnapshot,
+    model=None,
+    *,
+    trajectory: TrajectoryRecorder | None = None,
+) -> tuple[NormalizationSnapshot, dict]:
     metrics = make_model_metrics()
     descriptions = _descriptions(snapshot)
     ru_targets = {identifier: description for identifier, (description, _) in descriptions.items() if _english(description)}
@@ -125,9 +142,9 @@ def apply_localization(snapshot: NormalizationSnapshot, model=None) -> tuple[Nor
             if model is None:
                 from normalization_agent.agent.model import make_model
                 model = make_model()
-        ru = _request(model, ru_targets, "ru", metrics) if ru_targets else {}
-        en = _request(model, en_targets, "en", metrics) if en_targets else {}
-        research_ru = _request(model, research_targets, "ru", metrics) if research_targets else {}
+        ru = _request(model, ru_targets, "ru", metrics, trajectory) if ru_targets else {}
+        en = _request(model, en_targets, "en", metrics, trajectory) if en_targets else {}
+        research_ru = _request(model, research_targets, "ru", metrics, trajectory) if research_targets else {}
         en.update(en_copies)
         candidate = localized_snapshot(snapshot, ru, en)
         with session_scope() as session:

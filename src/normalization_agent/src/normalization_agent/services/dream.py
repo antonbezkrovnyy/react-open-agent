@@ -519,19 +519,6 @@ def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: 
     return {"ok": True, "resolved": resolved, "deferred": deferred}
 
 
-def record_dream_run(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot, report: dict) -> None:
-    from normalization_agent.storage.db import session_scope, utcnow
-    from normalization_agent.storage.models import NormalizationDreamRunRecord
-    with session_scope() as session:
-        session.add(NormalizationDreamRunRecord(
-            applied=bool(report.get("application")),
-            base_release=snapshot.version,
-            parser_release=parser_snapshot.version,
-            status="passed" if report.get("application", {}).get("ok", True) else "failed",
-            report=report,
-            created_at=utcnow(),
-        ))
-
 
 def dream_report(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot) -> dict:
     """Read-only сводка dream: compact-отчёт + фактические объёмы хранилища и очереди."""

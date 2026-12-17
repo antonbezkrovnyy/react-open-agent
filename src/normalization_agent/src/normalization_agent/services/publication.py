@@ -60,6 +60,17 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
         active_version = int(metadata.value)
         if draft.base_release != active_version:
             return {"ok": False, "error": "stale_normalization_draft", "draft_id": draft_id}
+        # Close the researcher→publication gap as far as the registry seam allows:
+        # a parser release advanced before this transaction can never publish the draft.
+        fresh_parser = parser_registry.load_active()
+        if draft.parser_release != fresh_parser.version:
+            return {
+                "ok": False,
+                "error": "stale_parser_release",
+                "expected_parser_release": draft.parser_release,
+                "actual_parser_release": fresh_parser.version,
+            }
+        parser_snapshot = fresh_parser
         snapshot = candidate["snapshot"]
         content_hash = snapshot.content_hash()
         existing = session.scalar(select(NormalizationReleaseRecord).where(NormalizationReleaseRecord.content_hash == content_hash))

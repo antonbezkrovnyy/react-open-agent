@@ -128,13 +128,71 @@ class NormalizationFeedbackRecord(Base):
 
 class NormalizationDreamRunRecord(Base):
     __tablename__ = "normalization_dream_runs"
+    __table_args__ = (
+        Index("uq_normalization_dream_runs_uuid", "dream_run_id", unique=True),
+        Index("ix_normalization_dream_runs_task", "task_key", "mode", "created_at"),
+    )
+    # Integer PK remains for compatibility with the original lightweight history.
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dream_run_id: Mapped[str] = mapped_column(String, nullable=True)
+    task_key: Mapped[str] = mapped_column(String, default="")
     applied: Mapped[bool] = mapped_column(Boolean, default=False)
+    trigger: Mapped[str] = mapped_column(String, default="manual")
+    mode: Mapped[str] = mapped_column(String, default="apply")
     base_release: Mapped[int] = mapped_column(Integer)
     parser_release: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String)
+    options: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    manifest: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
     report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    metrics: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    trace_path: Mapped[str] = mapped_column(String, default="")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    retry_of: Mapped[str | None] = mapped_column(String, nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String, nullable=True)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NormalizationDreamArtifactRecord(Base):
+    __tablename__ = "normalization_dream_artifacts"
+    dream_run_id: Mapped[str] = mapped_column(String, primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    path: Mapped[str] = mapped_column(String)
+    sha256: Mapped[str] = mapped_column(String)
+    content_encoding: Mapped[str] = mapped_column(String)
+    content: Mapped[str] = mapped_column(Text)
+    bytes: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class NormalizationIngestionRecord(Base):
+    __tablename__ = "normalization_ingestion_outbox"
+    __table_args__ = (
+        Index("ix_normalization_ingestion_due", "status", "next_retry_at", "created_at"),
+        Index("ix_normalization_ingestion_lease", "status", "lease_expires_at"),
+    )
+    ingestion_id: Mapped[str] = mapped_column(String, primary_key=True)
+    parser_id: Mapped[str] = mapped_column(String)
+    parser_release: Mapped[int] = mapped_column(Integer)
+    raw: Mapped[str] = mapped_column(Text)
+    context: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    expected: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    task: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String, nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    response: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    trace_path: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class NormalizationSemanticEmbeddingRecord(Base):

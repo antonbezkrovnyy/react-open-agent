@@ -14,6 +14,8 @@ dependencies = [
 
 [project.scripts]
 normalization-agent = "normalization_agent.entrypoints.cli:main"
+normalization-dream = "normalization_agent.entrypoints.dream:main"
+normalization-ingest = "normalization_agent.entrypoints.ingest:main"
 
 [dependency-groups]
 dev = [

@@ -97,6 +97,8 @@ class NormalizationSession:
             "parser_schema_version": parser_output_contract(self.target_parser, self.parser_snapshot.version).schema_version,
         }
         source = self.work if work is None else work
+        if "evidence" not in data and source.get("expected_evidence"):
+            data["evidence"] = [copy.deepcopy(source["expected_evidence"])]
         components = {
             item.name: item
             for item in [
@@ -237,7 +239,7 @@ class NormalizationSession:
                 "required_fields": [],
                 "allowed_fields": [],
                 "conflict_policy": "error",
-                "evidence": [{"raw": self.raw, "expected": {}}],
+                "evidence": [copy.deepcopy(self.work.get("expected_evidence") or {"raw": self.raw, "expected": {}})],
                 "negative_evidence": [],
             }
             rules = profile_data.setdefault("rules", [])

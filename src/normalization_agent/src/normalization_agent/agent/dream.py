@@ -5,6 +5,10 @@
 идёт через общий гейт services.publication: ничего не публикуется, пока
 equivalence и валидации обеих схем не зелёные.
 """
+from collections.abc import Callable
+from pathlib import Path
+
+from agent_core.trajectory import TrajectoryRecorder
 from normalization_agent.agent.discovery import discover_semantic_issues, merge_candidates
 from normalization_agent.agent.localization import apply_localization
 from normalization_agent.domain.models.registry import NormalizationSnapshot
@@ -15,7 +19,6 @@ from normalization_agent.services.dream import (
     compact_definitions,
     dream_report,
     process_feedback,
-    record_dream_run,
     refresh_parser_pins,
 )
 from normalization_agent.services.maintenance import (
@@ -37,13 +40,27 @@ def run_dream(
     localization_model=None,
     discovery_model=None,
     force_discovery: bool = False,
+    *,
+    dream_run_id: str = "",
+    trace_dir: Path | None = None,
+    trajectory: TrajectoryRecorder | None = None,
+    lease_fence: Callable[[], None] | None = None,
 ) -> dict:
     analysis = dream_report(parser_snapshot, snapshot)
+    if trajectory is not None:
+        trajectory.record("analysis_completed", candidates=analysis["summary"]["candidates"])
     if not apply:
         return analysis
 
     if force_discovery:
-        discovery = discover_semantic_issues(parser_snapshot, snapshot, discovery_model or localization_model)
+        if trajectory is not None:
+            trajectory.record("discovery_start")
+        discovery = discover_semantic_issues(
+            parser_snapshot,
+            snapshot,
+            discovery_model or localization_model,
+            trajectory=trajectory,
+        )
     else:
         discovery = {
             "ok": True,
@@ -64,7 +81,6 @@ def run_dream(
             "deferred_research": normalization_queue(parser_snapshot, snapshot),
         }
         analysis["summary"]["applied_ok"] = False
-        record_dream_run(parser_snapshot, snapshot, analysis)
         return analysis
     merge_candidates(analysis, discovery["candidates"])
 
@@ -80,7 +96,23 @@ def run_dream(
     candidate, semantic["components"] = extract_shared_components(candidate)
     candidate = candidate.identified()
     if semantic["ok"]:
-        candidate, localization = apply_localization(candidate, localization_model)
+        if lease_fence is not None:
+            lease_fence()
+        localization_trace = None
+        if trace_dir is not None:
+            localization_trace = TrajectoryRecorder(
+                trace_dir / "localization.trace.jsonl",
+                {"dream_run_id": dream_run_id, "stage": "localization"},
+            )
+        try:
+            candidate, localization = apply_localization(
+                candidate,
+                localization_model,
+                trajectory=localization_trace,
+            )
+        finally:
+            if localization_trace is not None:
+                localization_trace.close()
     else:
         localization = {
             "ok": False,
@@ -106,7 +138,11 @@ def run_dream(
     issues = validate_normalization(parser_snapshot, candidate)
     publication = {"ok": True, "status": "unchanged", "version": snapshot.version}
     if semantic["ok"] and localization["ok"] and equivalence["ok"] and parser_report["ok"] and not issues and candidate.content_hash() != snapshot.content_hash():
+        if lease_fence is not None:
+            lease_fence()
         saved = save_draft(candidate.model_copy(update={"version": 0}), base_release=snapshot.version, parser_release=parser_snapshot.version)
+        if lease_fence is not None:
+            lease_fence()
         publication = publish_draft(saved["draft_id"], parser_snapshot) if saved.get("ok") else saved
     elif issues or not parser_report["ok"]:
         publication = {"ok": False, "error": "normalization_validation_failed", "issues": [*parser_report["issues"], *issues]}
@@ -116,7 +152,11 @@ def run_dream(
         equivalence["ok"],
         publication.get("ok", False),
     ])
+    if lease_fence is not None:
+        lease_fence()
     feedback = process_feedback(parser_snapshot, load_active() if normalization_verified else None)
+    if lease_fence is not None:
+        lease_fence()
     cleanup = cleanup_published_drafts()
     application = {
         "ok": normalization_verified and feedback["ok"] and cleanup["ok"],
@@ -134,5 +174,6 @@ def run_dream(
     analysis["can_apply"] = True
     analysis["application"] = application
     analysis["summary"]["applied_ok"] = application["ok"]
-    record_dream_run(parser_snapshot, snapshot, analysis)
+    if trajectory is not None:
+        trajectory.record("application_completed", ok=application["ok"])
     return analysis

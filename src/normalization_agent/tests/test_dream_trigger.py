@@ -38,7 +38,7 @@ def test_dream_trigger_skips_when_not_due(postgres_registry, monkeypatch):
             applied=True,
             base_release=1,
             parser_release=1,
-            status="ok",
+            status="succeeded",
             report={},
             created_at=datetime.now(timezone.utc),
         )
@@ -65,7 +65,7 @@ def test_dream_trigger_force_bypasses_guard(postgres_registry, monkeypatch):
             applied=True,
             base_release=1,
             parser_release=1,
-            status="ok",
+            status="succeeded",
             report={},
             created_at=datetime.now(timezone.utc),
         )

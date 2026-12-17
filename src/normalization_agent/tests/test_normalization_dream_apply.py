@@ -2,8 +2,8 @@ import json
 
 from langchain_core.messages import AIMessage
 
-from normalization_agent.storage.db import Session, engine, session_scope
-from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationMetadataRecord, NormalizationReleaseRecord
+from normalization_agent.storage.db import session_scope
+from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationMetadataRecord, NormalizationReleaseRecord
 from normalization_agent.agent.dream import run_dream
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.storage.releases import load_active
@@ -78,18 +78,15 @@ def test_dream_compacts_localizes_replays_and_second_run_is_noop(postgres_regist
     assert repeated["application"]["draft_cleanup"]["deleted"] == 0
     assert model.calls == calls
     assert load_active().version == 2
-    with Session(engine()) as session:
-        from sqlalchemy import select
-        runs = session.scalars(select(NormalizationDreamRunRecord)).all()
-        assert len(runs) == 2
-        assert all(item.status == "passed" for item in runs)
 
 
-def test_dream_refreshes_stale_parser_pins_only_with_passing_replay(postgres_registry):
+def test_dream_refreshes_stale_parser_pins_only_with_passing_replay(postgres_registry, monkeypatch):
     parser_snapshot, snapshot = runtime_snapshot()
     publish_initial(parser_snapshot, snapshot)
     snapshot = load_active()
     changed_parser = parser_snapshot.model_copy(update={"version": 1})
+    from normalization_agent.services import parser_registry
+    monkeypatch.setattr(parser_registry, "load_active", lambda: changed_parser)
     model = FakeLocalizationModel()
     applied = run_dream(changed_parser, snapshot, apply=True, localization_model=model)
     assert applied["application"]["equivalence"]["ok"] is True, applied["application"]["equivalence"]

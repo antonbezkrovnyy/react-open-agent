@@ -6,8 +6,8 @@ from agent_core.dream_trigger import DreamTrigger
 from normalization_agent.services import cases as case_service
 from normalization_agent.services import parser_registry
 from normalization_agent.services import research as research_service
-from normalization_agent.storage import research as research_storage
-from normalization_agent.storage.db import ensure_schema
+from normalization_agent.storage import dream_artifacts, dream_runs, ingestion, research as research_storage
+from normalization_agent.storage.db import as_utc_datetime, ensure_schema
 from normalization_agent.storage.releases import load_active
 from normalization_agent.storage.requirements import get_requirement, list_requirements
 from normalization_agent.storage.db import Session, engine
@@ -31,17 +31,56 @@ def _last_applied_dream_run_at() -> datetime | None:
     with Session(engine()) as session:
         record = session.scalar(
             select(NormalizationDreamRunRecord)
-            .where(NormalizationDreamRunRecord.applied.is_(True))
+            .where(
+                NormalizationDreamRunRecord.applied.is_(True),
+                NormalizationDreamRunRecord.status == "succeeded",
+            )
             .order_by(NormalizationDreamRunRecord.id.desc())
             .limit(1)
         )
-    return record.created_at if record is not None else None
+    return as_utc_datetime(record.created_at) if record is not None else None
 
 
 def _dream_input_count() -> int:
     # Входы сна: открытые фидбеки + активные extraction-требования (proxy для
     # объёма работы, накопленной с последнего прогона).
     return len(list_feedback(status="open")) + len(list_requirements(status=""))
+
+
+def get_dream_run(dream_run_id: str) -> dict | None:
+    ensure_schema()
+    with Session(engine()) as session:
+        return dream_runs.get_run(session, dream_run_id)
+
+
+def list_dream_runs(status: str | None = None, limit: int = 50) -> list[dict]:
+    ensure_schema()
+    with Session(engine()) as session:
+        return dream_runs.list_runs(session, status=status, limit=limit)
+
+
+def get_dream_artifact(dream_run_id: str, kind: str) -> dict | None:
+    ensure_schema()
+    with Session(engine()) as session:
+        return dream_artifacts.get_artifact(session, dream_run_id, kind)
+
+
+def list_dream_artifacts(dream_run_id: str) -> list[dict]:
+    ensure_schema()
+    with Session(engine()) as session:
+        return dream_artifacts.list_artifacts(session, dream_run_id)
+
+
+def get_ingestion(ingestion_id: str) -> dict | None:
+    ensure_schema()
+    with Session(engine()) as session:
+        return ingestion.get(session, ingestion_id)
+
+
+def list_ingestion(status: str | None = None, limit: int = 100) -> list[dict]:
+    ensure_schema()
+    with Session(engine()) as session:
+        return ingestion.list_records(session, status=status, limit=limit)
 
 
 class NormalizationService:
@@ -202,12 +241,23 @@ class NormalizationService:
         case = case_service.start_case(evidence["parser_id"], evidence["raw"], evidence["context"])
         started = research_storage.start_research(evidence, task, self.snapshot.version)
         research_id = started["research_id"]
+        work = normalization_work(self.snapshot, evidence["parser_id"])
+        if evidence["expected"]:
+            # Ingestion/research callers receive the expected golden in their work
+            # object; NormalizationSession uses it when constructing a new profile.
+            work["expected_evidence"] = {
+                "raw": evidence["raw"],
+                "context": evidence["context"],
+                "expected": evidence["expected"],
+                "exact": True,
+                "lineage_required": True,
+            }
         try:
             result = researcher(
                 task,
                 evidence["raw"],
                 evidence["parser_id"],
-                normalization_work(self.snapshot, evidence["parser_id"]),
+                work,
                 parser_snapshot=self.parser_snapshot,
                 normalization_snapshot=self.snapshot,
                 context=evidence["context"],
@@ -350,20 +400,26 @@ class NormalizationService:
         return resolve_feedback(feedback_id, resolution)
 
     def dream_runs(self, limit: int = 100) -> dict:
-        ensure_schema()
-        with Session(engine()) as session:
-            records = session.scalars(select(NormalizationDreamRunRecord).order_by(
-                NormalizationDreamRunRecord.id.desc(),
-            ).limit(limit)).all()
-        return {"ok": True, "items": [{
-            "id": record.id,
-            "applied": record.applied,
-            "base_release": record.base_release,
-            "parser_release": record.parser_release,
-            "status": record.status,
-            "report": record.report,
-            "created_at": record.created_at,
-        } for record in records]}
+        items = list_dream_runs(limit=limit)
+        return {"ok": True, "items": items, "total": len(items)}
+
+    def get_dream_run(self, dream_run_id: str) -> dict | None:
+        return get_dream_run(dream_run_id)
+
+    def list_dream_runs(self, status: str | None = None, limit: int = 50) -> list[dict]:
+        return list_dream_runs(status=status, limit=limit)
+
+    def get_dream_artifact(self, dream_run_id: str, kind: str) -> dict | None:
+        return get_dream_artifact(dream_run_id, kind)
+
+    def list_dream_artifacts(self, dream_run_id: str) -> list[dict]:
+        return list_dream_artifacts(dream_run_id)
+
+    def get_ingestion(self, ingestion_id: str) -> dict | None:
+        return get_ingestion(ingestion_id)
+
+    def list_ingestion(self, status: str | None = None, limit: int = 100) -> list[dict]:
+        return list_ingestion(status=status, limit=limit)
 
     def dream(self, apply: bool = False, force_discovery: bool = False, runner=None, force: bool = False) -> dict:
         # runner внедряется сверху (entrypoints -> agent.dream.run_dream): services не знает про LLM-слой.

@@ -353,13 +353,30 @@ class NormalizationRegistryService:
         return resolve_feedback(feedback_id, resolution)
 
     def dream_apply(self) -> dict:
-        from normalization_agent.agent.dream import run_dream
+        from normalization_agent.entrypoints import dream_runner
+
         previous = self.snapshot.version
-        result = run_dream(self.parser_snapshot, self.snapshot, apply=True)
-        published = result.get("application", {}).get("publication", {}).get("version", previous)
+        scheduled = dream_runner.maybe_run(trigger="webui", apply=True, force=True)
+        apply_run = next((run for run in reversed(scheduled.get("runs", [])) if run.get("mode") == "apply"), None)
+        if apply_run is None:
+            return {
+                "ok": False,
+                "error": "normalization_dream_application_failed",
+                "leader": scheduled.get("leader", True),
+                "scheduler": scheduled,
+            }
+        published = apply_run.get("report", {}).get("application", {}).get("publication", {}).get("version", previous)
         if published != previous:
             self.refresh()
-        return result
+        # Keep the historical application report shape while exposing durable
+        # scheduling metadata and an honest terminal failure status.
+        return {
+            **apply_run.get("report", {}),
+            "ok": apply_run.get("status") == "succeeded",
+            "dream_run_id": apply_run.get("dream_run_id"),
+            "status": apply_run.get("status"),
+            "scheduler": scheduled,
+        }
 
     def release(self, version: int) -> dict | None:
         snapshot = load_release(version)
