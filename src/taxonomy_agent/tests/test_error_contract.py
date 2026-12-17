@@ -11,6 +11,7 @@ CATALOGUED_EMITTER_CODES = {
     "missing_normalized_metadata",
     "missing_normalized_lineage",
     "normalization_failed",
+    "taxonomy_observation_mismatch",
     "unknown_taxonomy_field",
     "automatic_field_forbidden",
     "unsupported_condition_format",

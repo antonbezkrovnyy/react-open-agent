@@ -81,6 +81,22 @@ uv run python tmp/smoke_agent.py
 Он использует текущий Cisco first_hit fixture, завершается `submitted new_mapping`,
 сохраняет draft без публикации и пишет `tmp/smoke_taxonomy_trace.jsonl` и report.
 
+Полный taxonomy acceptance на всех 11 Cisco parser_id:
+
+```powershell
+uv run python tmp/acceptance_cisco_mapping.py --metadata-only
+uv run python tmp/acceptance_cisco_mapping.py --live
+# Продолжить только незавершённые cases, сохранив принятые mappings:
+uv run python tmp/acceptance_cisco_mapping.py --live --resume
+```
+
+Скрипт восстанавливает observations из normalization traces, выполняет 11 live
+mapping-исследований, публикует один aggregate release и дважды проверяет 1752 MP
+SIEM events без LLM. Артефакты — `tmp/taxonomy-cisco-acceptance/` (manifest,
+initial/replay summaries, draft и run-specific traces). Resume использует только
+трассы с `trace_end.ok=true` и `research_finish.ok=true`; полный replay проверяет
+также controller repairs неполных value maps.
+
 ## Drafts и атомарная публикация
 
 В draft сохраняется только snapshot с `version=0`. Его content-id включает

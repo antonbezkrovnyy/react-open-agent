@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 def test_system_prompt_golden_covers_mapping_and_response_contract():
     prompt = system_prompt()
-    assert prompt_hash(prompt) == "37e15c55b4ef4dd0762bf50c00c7acd71a2e7a47cb3dd83d39d1fa1464c315cf"
+    assert prompt_hash(prompt) == "95858c7eed9a2450755803fbc044712dc0c6991ffa0eeefca85f6d537677b4e1"
     for required in (
         "FULL MP SIEM reference",
         "ONE complete MappingDefinition",

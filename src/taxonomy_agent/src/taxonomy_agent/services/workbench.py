@@ -48,6 +48,12 @@ class TaxonomyWorkbench:
             return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
         if any(case.input.parser.parser_id != self.parser_id for case in validated.evidence):
             return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+        if not any(case.input == self.observation for case in validated.evidence):
+            return {
+                "ok": False,
+                "error": "taxonomy_observation_mismatch",
+                "recovery": "Include the exact inspect_normalization observation unchanged, including metadata and lineage.",
+            }
         updated = copy.deepcopy(self.work)
         mappings = updated.setdefault("mappings", [])
         index = next((i for i, item in enumerate(mappings) if item.get("parser_id") == self.parser_id), None)

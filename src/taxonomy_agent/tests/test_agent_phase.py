@@ -176,6 +176,27 @@ def test_case_derivation_reuse_extend_blocked_and_optimistic_draft_guard(
     assert conflict["actual_draft_id"] == saved["draft_id"]
 
 
+def test_workbench_rejects_mutated_evidence_observation(
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+):
+    workbench = TaxonomyWorkbench(taxonomy, observation)
+    fields = [
+        item.model_copy(update={"description": "invented metadata"})
+        if index == 0 else item
+        for index, item in enumerate(observation.normalized)
+    ]
+    changed = observation.model_copy(update={"normalized": fields})
+    mutated = definition.model_copy(update={
+        "evidence": [definition.evidence[0].model_copy(update={"input": changed})],
+    })
+    rejected = workbench.upsert_mapping(mutated.model_dump(mode="json"))
+    assert rejected["ok"] is False
+    assert rejected["error"] == "taxonomy_observation_mismatch"
+    assert workbench.definition() is None
+
+
 def test_tool_surface_full_search_and_compact_invalid_arguments(
     taxonomy_service: TaxonomyService,
     taxonomy: TaxonomySnapshot,
