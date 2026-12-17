@@ -96,9 +96,30 @@ elapsed = round(time.time() - started, 1)
 # трасса — источник решений: ритуал приёмки пишется JSONL-трассой на живой модели
 trace_rows = [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines()]
 assert trace_rows[0]["event"] == "trace_start" and trace_rows[0]["prompt_version"]
+assert any(row["event"] == "step_start" for row in trace_rows)
 assert any(row["event"] == "trace_end" and row["ok"] for row in trace_rows)
 assert trace_rows[-1]["event"] == "trace_summary"
 trace_summary = trace_rows[-1]
+assert trace_summary["events"] == len(trace_rows) - 1, "трасса неполна"
+assert {row["trace_id"] for row in trace_rows} == {trace_rows[0]["trace_id"]}
+ai_tool_calls = sum(
+    len(row.get("tool_calls") or [])
+    for row in trace_rows
+    if row["event"] == "message" and row.get("message_type") == "ai"
+)
+assert sum(row["event"] == "tool_call" for row in trace_rows) == ai_tool_calls
+compactions = [row for row in trace_rows if row["event"] == "compaction"]
+assert compactions and all(row["folded"] > 0 for row in compactions), "compaction не видна в трассе"
+checkpoints = [row for row in trace_rows if row["event"] == "trajectory_checkpoint"]
+assert checkpoints, "checkpoint не попал в invoke-трассу"
+checkpoint_workspace = checkpoints[-1].get("workspace") or {}
+assert {
+    "parser_id", "parser_release", "base_release", "state_hash", "verdict", "outstanding",
+    "working_draft", "published_draft",
+} <= checkpoint_workspace.keys()
+assert checkpoint_workspace["parser_id"] == ACCEPTED
+assert checkpoint_workspace["verdict"] in {"reuse", "extend", "new_profile", "blocked"}
+assert len(checkpoint_workspace["state_hash"]) == 64
 print(f"TRACE: {trace_summary['events']} events, tools={len(trace_summary['tools'])}, "
       f"duplicates={trace_summary['duplicate_tool_calls']}")
 
@@ -156,6 +177,8 @@ report = {
     "draft_profile": draft_profile,
     "case_status": submitted["status"],
     "case_verdict": (submitted["form"].get("submitted_result") or {}).get("verdict"),
+    "checkpoint_workspace": checkpoint_workspace,
+    "compaction_folds": sum(row["folded"] for row in compactions),
     "seconds": elapsed,
     "metrics": metrics,
 }

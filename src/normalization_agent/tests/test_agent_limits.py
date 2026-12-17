@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent.limits import agent_limits, check_agent_limits
 from normalization_agent.services.workbench import normalization_work
-from tests.agent_support import fake_model
+from tests.agent_support import blocked, fake_model
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -172,3 +172,62 @@ def test_compaction_middleware_is_wired_with_env_config(monkeypatch, postgres_re
     tool_messages = [m for m in seen["messages"] if isinstance(m, ToolMessage)]
     assert all(str(m.content).startswith("[compacted]") for m in tool_messages[:2])
     assert str(tool_messages[2].content) == "y" * 500
+
+
+def test_compaction_wiring_folds_old_large_ai_args_without_db_or_history_mutation(monkeypatch):
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            return {"messages": [blocked("test.auth", "Compaction wiring only.")]}
+
+    def create(model, tools, system_prompt, middleware=None, **_):
+        captured["middleware"] = middleware
+        return FakeAgent()
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(normalization_agent, "create_agent", create)
+    monkeypatch.setenv("NORMALIZATION_AGENT_COMPACT_KEEP_ROUNDS", "1")
+    normalization_agent.suggest(
+        "Проверь fold_calls wiring",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+    )
+    compact = captured["middleware"][-1]
+    large_args = {"definitions": {"normalization_fields": [{"description": "x" * 1000}]}}
+    recent_args = {"query": "event_host"}
+    messages = [
+        HumanMessage(content="start"),
+        AIMessage(content="", tool_calls=[{
+            "name": "upsert_definitions", "args": large_args, "id": "old", "type": "tool_call",
+        }]),
+        ToolMessage(content='{"ok": true}', tool_call_id="old", name="upsert_definitions"),
+        AIMessage(content="", tool_calls=[{
+            "name": "search_fields", "args": recent_args, "id": "recent", "type": "tool_call",
+        }]),
+        ToolMessage(content='{"ok": true}', tool_call_id="recent", name="search_fields"),
+    ]
+
+    class FakeRequest:
+        def __init__(self, request_messages):
+            self.messages = request_messages
+
+        def override(self, **overrides):
+            return FakeRequest(overrides["messages"])
+
+    compact.wrap_model_call(FakeRequest(messages), lambda request: captured.setdefault("request", request))
+    folded = captured["request"].messages
+    old_call = folded[1].tool_calls[0]
+    recent_call = folded[3].tool_calls[0]
+    assert old_call["args"]["_compacted"] is True
+    assert old_call["args"]["argument_bytes"] > 1000
+    assert recent_call["args"] == recent_args
+    assert messages[1].tool_calls[0]["args"] == large_args
+    assert "_compacted" not in messages[1].tool_calls[0]["args"]
+    assert large_args["definitions"]["normalization_fields"][0]["description"] == "x" * 1000

@@ -148,12 +148,7 @@ def build_result(case: dict) -> CaseResult:
     )
 
 
-def case_status(case_id: str) -> dict:
-    case = get_case(case_id)
-    if case is None:
-        return {"ok": False, "error": "case_not_found", "case_id": case_id}
-    form = CaseForm.model_validate(case["form"])
-    verdict = derive_verdict(case)
+def _form_progress(case: dict, form: CaseForm, verdict: dict) -> tuple[dict, list[str]]:
     filled = {
         "reason": bool((form.reason or "").strip()),
         "draft": pending_draft(case) is not None,
@@ -161,6 +156,60 @@ def case_status(case_id: str) -> dict:
     outstanding = [slot for slot in REQUIRED_SLOTS if not filled[slot]]
     if verdict["verdict"] in DRAFT_VERDICTS and not filled["draft"]:
         outstanding.append("draft")
+    return filled, outstanding
+
+
+def _draft_summary(draft: dict | None) -> dict | None:
+    if draft is None:
+        return None
+    return {
+        "draft_id": draft["draft_id"],
+        "base_release": draft["base_release"],
+        "parser_release": draft["parser_release"],
+        "status": draft["status"],
+        "state_hash": draft["snapshot"].content_hash(),
+    }
+
+
+def workspace_summary(
+    case: dict,
+    form: CaseForm,
+    verdict: dict | None = None,
+    outstanding: list[str] | None = None,
+) -> dict:
+    """Персистентный workspace: active release либо фактически приложенный draft.
+
+    Несохранённая work сессии сюда не попадает: её checkpoint добавляет отдельно
+    со статусом ``unsaved``. Поэтому публичный case_status не выдаёт active hash
+    за состояние черновика и не придумывает новый verdict по неперсистентным данным.
+    """
+    verdict = verdict if verdict is not None else derive_verdict(case)
+    if outstanding is None:
+        _, outstanding = _form_progress(case, form, verdict)
+    attached = get_draft(form.draft_id) if form.draft_id else None
+    working = attached if attached is not None and attached["status"] == "draft" else None
+    published = attached if attached is not None and attached["status"] == "published" else None
+    current = working["snapshot"] if working is not None else load_active()
+    return {
+        "parser_id": case["parser_id"],
+        "parser_release": case["parser_release"],
+        "base_release": case["base_release"],
+        "state_hash": current.content_hash(),
+        "verdict": verdict["verdict"],
+        "outstanding": list(outstanding),
+        "working_draft": _draft_summary(working),
+        "published_draft": _draft_summary(published),
+    }
+
+
+def case_status(case_id: str) -> dict:
+    """Заполненность формы и workspace только из персистентных фактов."""
+    case = get_case(case_id)
+    if case is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    form = CaseForm.model_validate(case["form"])
+    verdict = derive_verdict(case)
+    filled, outstanding = _form_progress(case, form, verdict)
     slot = outstanding[0] if outstanding else None
     if slot == "draft":
         next_action = f"set_case(case_id='{case_id}', draft_id=...)"
@@ -176,6 +225,7 @@ def case_status(case_id: str) -> dict:
         "filled": filled,
         "outstanding": outstanding,
         "next_action": next_action,
+        "workspace": workspace_summary(case, form, verdict, outstanding),
     }
 
 

@@ -9,12 +9,13 @@
 
 Единая точка сборки — модель видит не .md-файлы, а собранные тексты:
 
-- `system_prompt()` — инструкция `registry_system.md` + JSON-схема
-  `NormalizationResponse`;
-- `observation_prompt(...)` — шаблон `registry_research.md`: задание, facts
-  (parser_id, profile, полномочия контроллера, case-протокол) и untrusted
-  наблюдаемая строка в `<log>`; маркеры `<log>`/`</log>` внутри данных
-  экранируются (`escape_log_markers`) — подделать границу нельзя;
+- `system_prompt()` — стабильная инструкция `registry_system.md`, vendor-neutral
+  примеры `registry_examples.md` + JSON-схема `NormalizationResponse`;
+- `observation_prompt(...)` — короткий шаблон `registry_research.md`: только
+  задание, parser_id/profile/context/permissions, литерал `case_id=<id>` и
+  untrusted строка в `<log>`; общий протокол не дублируется в observation.
+  Маркеры `<log>`/`</log>` внутри данных экранируются (`escape_log_markers`) —
+  подделать границу нельзя;
 - `PROMPT_VERSION`, `prompt_hash` — хэш собранного промпта пишется в трассу;
 - golden-тесты пины именно собранные тексты
   (`tests/test_prompt_golden.py`, перезапись `NORMALIZATION_WRITE_PROMPT_GOLDENS=1`).
@@ -29,7 +30,8 @@
 - **Бюджеты**: `limits.py` env-таблицей (`NORMALIZATION_AGENT_MAX_MODEL_CALLS`
   / `MAX_TOOL_CALLS` / `DEADLINE_SECONDS`) + recursion limit; отказ бюджета —
   structured stop с feedback, не зависание.
-- **Compaction**: `agent_core.compaction` сворачивает tool-результаты старше
+- **Compaction**: `agent_core.compaction` сворачивает tool-результаты и большие
+  arguments старых AI tool calls (`fold_calls=True`) за пределами
   `NORMALIZATION_AGENT_COMPACT_KEEP_ROUNDS` (default 6) в дайджест
   `..._COMPACT_PREVIEW` символов только в model-запросе; история и трасса —
   полные, факт — событие `compaction` в трассе.
@@ -42,8 +44,13 @@
   code-ритуал — safety-net, не основной путь.
 - **Runner-feedback контур**: провал runner-проверок → `runner_problem`
   (blocking feedback), принятый ответ замыкает его `resolve_recovered`.
-- **Checkpoint**: `checkpoint.py` — каждые N tool-вызовов MEMORY-блок с
-  attempt ledger (лексика: inspect → search → upsert → preview → validate → submit).
+- **Checkpoint**: `checkpoint.py` — каждые N tool-вызовов MEMORY не более 8
+  строк с attempt ledger и workflow inspect → preview_normalization → upsert →
+  validate_draft → preview replay → save draft контроллером → submit. В prompt,
+  return и `trajectory_checkpoint` попадает детерминированный workspace из
+  `case_status`; несохранённая `session.candidate()` явно помечается `unsaved`.
+  Публичный `case_status` без session остаётся сводкой только persisted
+  active/attached draft. Callback пишет событие и при `invoke`, без custom stream.
 - **Трасса**: JSONL через `TrajectoryRecorder` (`agent_core.trajectory`, общее
   ядро; раньше — seam в пакет парсера): `trace_start` с
   prompt-хэшем, сообщения, `trace_end`/`trace_summary`; `trajectory_path` в

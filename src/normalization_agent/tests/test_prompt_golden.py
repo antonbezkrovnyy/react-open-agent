@@ -6,10 +6,18 @@ case-протокол). Правка доменной схемы меняет JS
 
 Перезапись goldens: $env:NORMALIZATION_WRITE_PROMPT_GOLDENS="1"; uv run pytest tests/test_prompt_golden.py
 """
+import json
 import os
 from pathlib import Path
+import re
 
-from normalization_agent.agent.prompts import observation_prompt, prompt_hash, system_prompt
+from normalization_agent.agent.prompts import (
+    REGISTRY_EXAMPLES_PROMPT,
+    observation_prompt,
+    prompt_hash,
+    system_prompt,
+)
+from normalization_agent.domain.models.registry import FieldDefinition, Rule, TransformDefinition
 
 GOLDEN_ROOT = Path(__file__).resolve().parent / "fixtures" / "prompts"
 
@@ -52,6 +60,31 @@ def test_system_prompt_golden():
 
 def test_observation_prompt_golden():
     golden("observation_prompt.txt", sample_observation())
+
+
+def test_observation_has_small_token_budget_and_only_dynamic_facts():
+    observation = sample_observation()
+    assembled_system = system_prompt()
+    assert len(observation) < 1200
+    assert len(observation.split()) < 100
+    assert len(assembled_system.split()) > 4 * len(observation.split())
+    assert f"case_id={SAMPLE_CASE_ID}" in observation
+    assert SAMPLE_RAW in observation
+    assert REGISTRY_EXAMPLES_PROMPT in assembled_system
+    assert REGISTRY_EXAMPLES_PROMPT not in observation
+    assert "Первым действием обязателен inspect_parser" not in observation
+
+
+def test_registry_json_examples_are_schema_valid():
+    payloads = [
+        json.loads(block)
+        for block in re.findall(r"```json\n(.*?)\n```", REGISTRY_EXAMPLES_PROMPT, re.DOTALL)
+    ]
+    assert len(payloads) == 4
+    FieldDefinition.model_validate(payloads[0])
+    Rule.model_validate(payloads[1])
+    TransformDefinition.model_validate(payloads[2])
+    Rule.model_validate(payloads[3])
 
 
 def test_prompt_hash_is_stable_sha256():

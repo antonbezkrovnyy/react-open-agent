@@ -16,7 +16,7 @@ from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 from normalization_agent.domain.models.response import NormalizationResponse
 
 
-PROMPT_VERSION = "normalization-v3"
+PROMPT_VERSION = "normalization-v4"
 
 
 def load_prompt(filename: str) -> str:
@@ -25,12 +25,17 @@ def load_prompt(filename: str) -> str:
 
 REGISTRY_RESEARCH_PROMPT = load_prompt("registry_research.md")
 REGISTRY_SYSTEM_PROMPT = load_prompt("registry_system.md")
+REGISTRY_EXAMPLES_PROMPT = load_prompt("registry_examples.md")
 
 
 def system_prompt() -> str:
-    """Инструкция + схема ответа: golden пинит собранный текст целиком."""
-    return REGISTRY_SYSTEM_PROMPT + "\n\n" + json.dumps(
-        NormalizationResponse.model_json_schema(), ensure_ascii=False,
+    """Стабильная инструкция + примеры + схема ответа; golden пинит текст целиком."""
+    return (
+        REGISTRY_SYSTEM_PROMPT
+        + "\n"
+        + REGISTRY_EXAMPLES_PROMPT
+        + "\n\n"
+        + json.dumps(NormalizationResponse.model_json_schema(), ensure_ascii=False)
     )
 
 
@@ -46,13 +51,7 @@ def observation_prompt(
     case_id: str | None = None,
 ) -> str:
     """Собранный промпт наблюдения: задание + facts + untrusted RAW в <log>."""
-    case_protocol = (
-        f"\nObservation case {case_id} is open for this run: keep its form current with "
-        "set_case (reason, limitations) and finish by calling submit(case_id). The verdict is "
-        "derived by code from facts - do not fabricate it."
-        if case_id is not None
-        else ""
-    )
+    case_protocol = f"case_id={case_id}" if case_id is not None else ""
     return (
         REGISTRY_RESEARCH_PROMPT
         .replace("{task}", message)
@@ -70,6 +69,7 @@ __all__ = [
     "PROMPT_VERSION",
     "REGISTRY_RESEARCH_PROMPT",
     "REGISTRY_SYSTEM_PROMPT",
+    "REGISTRY_EXAMPLES_PROMPT",
     "escape_log_markers",
     "load_prompt",
     "observation_prompt",

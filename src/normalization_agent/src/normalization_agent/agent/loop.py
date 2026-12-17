@@ -10,7 +10,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
 from agent_core.compaction import compaction_middleware
-from normalization_agent.agent.checkpoint import trajectory_checkpoint
+from normalization_agent.agent.checkpoint import checkpoint_middleware
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
 from normalization_agent.agent.limits import agent_limits, check_agent_limits, compaction_settings
 from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
@@ -179,6 +179,32 @@ def run_suggest(
         if trajectory is not None:
             trajectory.record("compaction", folded=folds)
 
+    def _on_checkpoint(payload: dict) -> None:
+        # invoke не потребляет custom stream: событие пишется напрямую, как compaction.
+        if trajectory is not None:
+            trajectory.record("trajectory_checkpoint", **payload)
+
+    def _checkpoint_status(observed_case_id: str) -> dict:
+        from normalization_agent.services import cases as case_service
+
+        status = case_service.case_status(observed_case_id)
+        workspace = status.get("workspace")
+        if not status.get("ok") or workspace is None:
+            return status
+        candidate_hash = session.candidate().content_hash()
+        if candidate_hash != workspace["state_hash"]:
+            # Публичный case_status остаётся персистентным; здесь явно показываем
+            # несохранённую work, чтобы active hash не выглядел текущим состоянием.
+            workspace["state_hash"] = candidate_hash
+            workspace["working_draft"] = {
+                "draft_id": None,
+                "base_release": workspace["base_release"],
+                "parser_release": workspace["parser_release"],
+                "status": "unsaved",
+                "state_hash": candidate_hash,
+            }
+        return status
+
     compaction = compaction_settings()
     agent = agent_factory(
         model_factory(),
@@ -187,8 +213,13 @@ def run_suggest(
         middleware=[
             handle_normalization_tool_errors,
             NormalizationMetricsMiddleware(metrics),
-            trajectory_checkpoint,
-            compaction_middleware(compaction["keep_rounds"], compaction["preview_chars"], on_fold=_on_compaction),
+            checkpoint_middleware(
+                status_provider=_checkpoint_status if case_id is not None else None,
+                on_checkpoint=_on_checkpoint,
+            ),
+            compaction_middleware(
+                compaction["keep_rounds"], compaction["preview_chars"], on_fold=_on_compaction, fold_calls=True,
+            ),
         ],
     )
     # единая точка сборки промпта: case-протокол и untrusted RAW идут модели явно,

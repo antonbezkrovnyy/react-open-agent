@@ -156,7 +156,10 @@ TRANSFORM_IMPLEMENTATIONS = {
   - active release даёт ожидаемый выход → `reuse`;
   - есть pending черновик → `extend` (если профиль был) / `new_profile` (если не был);
   - не доказано → `blocked`.
-- `case_status` — заполненность формы и следующий шаг.
+- `case_status` — заполненность формы, следующий шаг и `workspace` с
+  parser/release/base/state hash, code-derived verdict, outstanding и
+  working/published draft; источник — только persisted active release и
+  приложенный draft, не несохранённая session work.
 - `mark_submitted` — финализировать case.
 - `cleanup_stale_cases` — GC устаревших open-кейсов.
 
@@ -205,11 +208,16 @@ TRANSFORM_IMPLEMENTATIONS = {
 `run_suggest(message, raw, parser_id, ...)` запускает ReAct-цикл LangChain/LangGraph:
 
 - **Бюджеты**: лимиты на model/tool вызовы и время (`agent/limits.py`).
-- **Compaction**: свёртка старых tool-результатов в model-запросе (`agent_core.compaction`).
+- **Compaction**: свёртка старых tool-результатов и больших arguments AI tool
+  calls (`fold_calls=True`) только в model-запросе (`agent_core.compaction`);
+  история и трасса остаются полными.
 - **Kill-guard**: убийство прогона при повторяющейся **мутирующей** операции (`RegistryTool.mutates`).
 - **Submit-гейт**: финальный ответ не принимается, пока case `open`; модель обязана вызвать `submit(case_id)`.
 - **Runner-feedback контур**: провал runner-проверок → blocking feedback.
-- **Checkpoint**: периодические MEMORY-блоки с attempt ledger.
+- **Checkpoint**: периодические MEMORY не более 8 строк с attempt ledger и
+  workspace. Персистентный статус дополняется текущей `session.candidate()` со
+  статусом `unsaved`, если её hash отличается; событие `trajectory_checkpoint`
+  пишется callback-ом и при `invoke` без custom stream.
 - **Трасса**: JSONL через `TrajectoryRecorder`.
 
 ### 6.2. Инструменты (`agent/tools.py`)
@@ -238,8 +246,11 @@ TRANSFORM_IMPLEMENTATIONS = {
 
 ### 6.4. Промпты (`agent/prompts/`)
 
-- `system_prompt()` — инструкция + JSON-схема `NormalizationResponse`.
-- `observation_prompt(...)` — задание, facts и untrusted наблюдаемая строка в `<log>`.
+- `system_prompt()` — стабильная инструкция, vendor-neutral
+  `registry_examples.md` (capture mapping, transforms, parser FieldSpec
+  conditions, state_hash/verdicts/metadata) + JSON-схема `NormalizationResponse`.
+- `observation_prompt(...)` — короткие dynamic facts и untrusted строка в
+  `<log>` с литералом `case_id=<id>`; общий протокол остаётся в system.
 - `prompt_hash` — идентифицирует промпт прогона в трассе.
 
 ### 6.5. Прочее
