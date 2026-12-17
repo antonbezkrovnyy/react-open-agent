@@ -162,6 +162,7 @@ def run_suggest(
     recursion_limit: int = 100,
     system_prompt: str | None = None,
     case_id: str | None = None,
+    checkpoint_interval: int = 10,
     trajectory: TrajectoryRecorder | None = None,
 ) -> dict:
     if parser_snapshot is None:
@@ -170,6 +171,11 @@ def run_suggest(
     if normalization_snapshot is None:
         from normalization_agent.storage.releases import load_active
         normalization_snapshot = load_active()
+    initial_case_draft_id = None
+    if case_id is not None:
+        from normalization_agent.services import cases as case_service
+        initial_case = case_service.get_case(case_id)
+        initial_case_draft_id = None if initial_case is None else initial_case["form"].get("draft_id")
     session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot, allow_save=allow_save)
     tools = build_tools(session)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
@@ -191,10 +197,16 @@ def run_suggest(
         workspace = status.get("workspace")
         if not status.get("ok") or workspace is None:
             return status
-        candidate_hash = session.candidate().content_hash()
+        candidate = session.candidate()
+        candidate_hash = candidate.content_hash()
         if candidate_hash != workspace["state_hash"]:
-            # Публичный case_status остаётся персистентным; здесь явно показываем
-            # несохранённую work, чтобы active hash не выглядел текущим состоянием.
+            # Candidate — факт work сессии: verdict и hash деририруются от него кодом,
+            # а persisted case_status при этом остаётся неизменным.
+            case = case_service.get_case(observed_case_id)
+            if case is not None:
+                derived = case_service.derive_verdict(case, candidate=candidate)
+                status["verdict_preview"] = derived
+                workspace["verdict"] = derived["verdict"]
             workspace["state_hash"] = candidate_hash
             workspace["working_draft"] = {
                 "draft_id": None,
@@ -214,6 +226,7 @@ def run_suggest(
             handle_normalization_tool_errors,
             NormalizationMetricsMiddleware(metrics),
             checkpoint_middleware(
+                interval=checkpoint_interval,
                 status_provider=_checkpoint_status if case_id is not None else None,
                 on_checkpoint=_on_checkpoint,
             ),
@@ -498,15 +511,42 @@ def run_suggest(
         # ритуал наблюдения кодом: приложить сохранённый черновик и собрать вердикт
         from normalization_agent.services import cases as case_service
         if valid and draft_result is not None and draft_result.get("ok"):
-            # safety net: submit модели мог не случиться; открытую заполненную форму закрывает код
+            # Safety net не перезаписывает чужой draft и не выдаёт чужой submit за свой успех.
             case = case_service.get_case(case_id)
+            result_draft_id = draft_result.get("draft_id")
+            if case is not None and case["status"] == "submitted":
+                submitted_draft_id = case["form"].get("submitted_result", {}).get("draft_id")
+                if submitted_draft_id != result_draft_id:
+                    valid = False
+                    completion_error = "case_draft_changed"
             if case is not None and case["status"] == "open":
-                if draft_result.get("draft_id"):
-                    case_service.attach_draft(case_id, draft_result["draft_id"])
-                # вердикт собирается только из заполненной формы: незакрытые слоты оставляют case открытым
-                submitted_case = case_service.get_case(case_id)
-                if submitted_case is not None and not case_service.case_status(case_id)["outstanding"]:
-                    case_service.mark_submitted(case_id, case_service.build_result(submitted_case))
+                current_draft_id = case["form"].get("draft_id")
+                if current_draft_id not in {initial_case_draft_id, result_draft_id}:
+                    valid = False
+                    completion_error = "case_draft_changed"
+                elif result_draft_id and current_draft_id != result_draft_id:
+                    attached = case_service.attach_draft(
+                        case_id,
+                        result_draft_id,
+                        expected_draft_id=initial_case_draft_id,
+                        check_draft_unchanged=True,
+                    )
+                    if not attached.get("ok"):
+                        valid = False
+                        completion_error = attached.get("error", "case_draft_changed")
+                if valid:
+                    # Вердикт собирается только из заполненной формы; submit перепроверяет draft под lock.
+                    submitted_case = case_service.get_case(case_id)
+                    if submitted_case is not None and not case_service.case_status(case_id)["outstanding"]:
+                        submitted = case_service.mark_submitted(
+                            case_id,
+                            case_service.build_result(submitted_case),
+                            expected_draft_id=submitted_case["form"].get("draft_id"),
+                            check_draft_unchanged=True,
+                        )
+                        if not submitted.get("ok"):
+                            valid = False
+                            completion_error = submitted.get("error", "case_already_submitted")
         observation = case_service.get_case(case_id)
     if response_data is not None and response_data.decision == "blocked":
         completion_error = "research_blocked"

@@ -264,6 +264,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Проверь case_id или заведи наблюдение заново", llm=True),
     _spec("case_already_submitted", "Форма наблюдения уже собрана submit-ом; повторный submit невозможен",
           "Работай с результатом случая, не с формой", llm=True),
+    _spec("case_draft_changed", "Рабочий draft наблюдения сменился параллельным прогоном",
+          "Прочитай actual_draft_id и повтори минимальное изменение от него", llm=True),
     _spec("case_form_incomplete", "В форме наблюдения не заполнены обязательные слоты",
           "Заполни outstanding-слоты через set_case, затем submit", llm=True),
     _spec("case_stale", "open-case закрыт GC: база наблюдения устарела относительно active release",

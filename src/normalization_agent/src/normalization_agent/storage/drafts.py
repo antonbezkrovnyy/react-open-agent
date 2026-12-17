@@ -2,7 +2,7 @@
 from parser_agent.domain.models.primitives import canonical_hash
 
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.db import Session, engine, ensure_schema, insert_for, session_scope, utcnow
 from normalization_agent.storage.legacy import convert_snapshot_payload
 from normalization_agent.storage.models import (
     NormalizationDraftRecord,
@@ -28,7 +28,7 @@ def save_draft(snapshot: NormalizationSnapshot, base_release: int | None = None,
         record = session.get(NormalizationDraftRecord, identifier)
         if record is None:
             now = utcnow()
-            record = NormalizationDraftRecord(
+            session.execute(insert_for(session, NormalizationDraftRecord).values(
                 draft_id=identifier,
                 base_release=base_release,
                 parser_release=parser_release,
@@ -37,9 +37,11 @@ def save_draft(snapshot: NormalizationSnapshot, base_release: int | None = None,
                 report={},
                 created_at=now,
                 updated_at=now,
-            )
-            session.add(record)
+            ).on_conflict_do_nothing(index_elements=[NormalizationDraftRecord.draft_id]))
             session.flush()
+            record = session.get(NormalizationDraftRecord, identifier)
+        if record is None:
+            raise RuntimeError("normalization_draft_not_found")
         return {
             "ok": True,
             "draft_id": identifier,
@@ -68,7 +70,7 @@ def get_draft(draft_id: str) -> dict | None:
 
 def reject_draft(draft_id: str, status: str, report: dict) -> dict:
     with session_scope() as session:
-        record = session.get(NormalizationDraftRecord, draft_id)
+        record = session.get(NormalizationDraftRecord, draft_id, with_for_update=True)
         if record is None:
             # вызывающий проверил существование через get_draft; исчезновение — параллельная гонка
             raise RuntimeError("normalization_draft_not_found")

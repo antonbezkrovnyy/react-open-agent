@@ -138,6 +138,7 @@ def checkpoint_for_messages(
 
 def checkpoint_middleware(
     *,
+    interval: int = 10,
     status_provider: Callable[[str], dict] | None = case_service.case_status,
     on_checkpoint: Callable[[dict], None] | None = None,
 ):
@@ -145,7 +146,9 @@ def checkpoint_middleware(
 
     @before_model
     def trajectory_checkpoint(state, runtime) -> dict | None:
-        checkpoint = checkpoint_for_messages(state["messages"], status_provider=status_provider)
+        checkpoint = checkpoint_for_messages(
+            state["messages"], interval=max(1, interval), status_provider=status_provider,
+        )
         if checkpoint is None:
             return None
         payload = {

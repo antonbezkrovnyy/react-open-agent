@@ -2,7 +2,7 @@
 from sqlalchemy import select
 
 from normalization_agent.domain.models.requirements import ExtractionRequirement, RequirementTransition
-from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.db import Session, engine, ensure_schema, insert_for, session_scope, utcnow
 from normalization_agent.storage.models import ExtractionRequirementRecord
 
 
@@ -29,63 +29,8 @@ def save_requirement(requirement: ExtractionRequirement, parser_release: int) ->
     if requirement.status != "proposed":
         raise ValueError("new requirement must be proposed")
     with session_scope() as session:
-        existing = session.scalar(select(ExtractionRequirementRecord).where(
-            ExtractionRequirementRecord.dedup_key == requirement.dedup_key,
-        ))
-        if existing is not None:
-            existing_requirement = ExtractionRequirement.model_validate(existing.payload)
-            if existing_requirement.requirement_id != requirement.requirement_id:
-                return {
-                    "ok": False,
-                    "error": "requirement_conflict",
-                    "errors": ["same_field_contract_has_different_syntax_evidence_or_release"],
-                    "existing_requirement_id": existing_requirement.requirement_id,
-                    "existing_revision": existing_requirement.revision,
-                    "existing_status": existing_requirement.status,
-                }
-        if existing is not None and existing.status != "rejected":
-            return {
-                "ok": True,
-                "deduplicated": True,
-                "requirement": existing_requirement.model_dump(mode="json"),
-            }
-        if existing is not None:
-            previous = ExtractionRequirement.model_validate(existing.payload)
-            event = RequirementTransition(
-                from_status="rejected",
-                to_status="evidence_validated",
-                at=utcnow(),
-                parser_release=parser_release,
-                note="Reopened after new deterministic pre-gates",
-            )
-            reopened = requirement.model_copy(update={
-                "status": "evidence_validated",
-                "parser_release": parser_release,
-                "base_parser_release": parser_release,
-                "revision": previous.revision + 1,
-                "history": [*previous.history, event],
-            })
-            existing.payload = reopened.model_dump(mode="json")
-            existing.status = reopened.status
-            existing.revision = reopened.revision
-            existing.base_parser_release = reopened.base_parser_release
-            existing.updated_at = utcnow()
-            return {"ok": True, "requirement": reopened.model_dump(mode="json"), "deduplicated": True, "reopened": True}
         now = utcnow()
         proposed = requirement.model_copy(update={"parser_release": parser_release})
-        session.add(ExtractionRequirementRecord(
-            requirement_id=proposed.requirement_id,
-            dedup_key=proposed.dedup_key,
-            parser_id=proposed.parser_id,
-            field=proposed.field,
-            payload=proposed.model_dump(mode="json"),
-            status="proposed",
-            revision=0,
-            base_parser_release=proposed.base_parser_release,
-            created_at=now,
-            updated_at=now,
-        ))
-        session.flush()
         event = RequirementTransition(
             from_status="proposed",
             to_status="evidence_validated",
@@ -98,18 +43,65 @@ def save_requirement(requirement: ExtractionRequirement, parser_release: int) ->
             "revision": 1,
             "history": [event],
         })
-        record = session.get(ExtractionRequirementRecord, proposed.requirement_id)
-        if record is None:
-            # запись добавлена и flush'нута в этой же транзакции; отсутствие — сломанный инвариант
+        inserted = session.execute(insert_for(session, ExtractionRequirementRecord).values(
+            requirement_id=proposed.requirement_id,
+            dedup_key=proposed.dedup_key,
+            parser_id=proposed.parser_id,
+            field=proposed.field,
+            payload=validated.model_dump(mode="json"),
+            status=validated.status,
+            revision=validated.revision,
+            base_parser_release=proposed.base_parser_release,
+            created_at=now,
+            updated_at=now,
+        ).on_conflict_do_nothing().returning(ExtractionRequirementRecord.requirement_id))
+        if inserted.scalar_one_or_none() is not None:
+            return {
+                "ok": True,
+                "deduplicated": False,
+                "requirement": validated.model_dump(mode="json"),
+            }
+        existing = session.scalar(select(ExtractionRequirementRecord).where(
+            ExtractionRequirementRecord.dedup_key == requirement.dedup_key,
+        ).with_for_update())
+        if existing is None:
             raise RuntimeError("requirement_not_found")
-        record.payload = validated.model_dump(mode="json")
-        record.status = validated.status
-        record.revision = validated.revision
-        return {
-            "ok": True,
-            "deduplicated": False,
-            "requirement": validated.model_dump(mode="json"),
-        }
+        existing_requirement = ExtractionRequirement.model_validate(existing.payload)
+        if existing_requirement.requirement_id != requirement.requirement_id:
+            return {
+                "ok": False,
+                "error": "requirement_conflict",
+                "errors": ["same_field_contract_has_different_syntax_evidence_or_release"],
+                "existing_requirement_id": existing_requirement.requirement_id,
+                "existing_revision": existing_requirement.revision,
+                "existing_status": existing_requirement.status,
+            }
+        if existing.status != "rejected":
+            return {
+                "ok": True,
+                "deduplicated": True,
+                "requirement": existing_requirement.model_dump(mode="json"),
+            }
+        event = RequirementTransition(
+            from_status="rejected",
+            to_status="evidence_validated",
+            at=utcnow(),
+            parser_release=parser_release,
+            note="Reopened after new deterministic pre-gates",
+        )
+        reopened = requirement.model_copy(update={
+            "status": "evidence_validated",
+            "parser_release": parser_release,
+            "base_parser_release": parser_release,
+            "revision": existing_requirement.revision + 1,
+            "history": [*existing_requirement.history, event],
+        })
+        existing.payload = reopened.model_dump(mode="json")
+        existing.status = reopened.status
+        existing.revision = reopened.revision
+        existing.base_parser_release = reopened.base_parser_release
+        existing.updated_at = utcnow()
+        return {"ok": True, "requirement": reopened.model_dump(mode="json"), "deduplicated": True, "reopened": True}
 
 
 def get_requirement(requirement_id: str) -> dict | None:

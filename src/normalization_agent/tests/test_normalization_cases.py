@@ -86,6 +86,9 @@ def test_extend_when_base_profile_exists(published):
         ],
     }).identified()
     saved = save_draft(extended, parser_release=parser_snapshot.version)
+    unsaved_case = start_case("test.auth", RAW)
+    assert derive_verdict(unsaved_case, candidate=extended)["verdict"] == "extend"
+    assert unsaved_case["form"]["draft_id"] is None
     attached = attach_draft(case["case_id"], saved["draft_id"])["case"]
 
     assert derive_verdict(attached)["verdict"] == "extend"

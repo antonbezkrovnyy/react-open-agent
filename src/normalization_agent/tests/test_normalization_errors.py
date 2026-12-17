@@ -31,6 +31,7 @@ BOUNDARY_CODES = [
     "invalid_work",
     "tool_execution_failed",
     "invalid_tool_arguments",
+    "case_draft_changed",
     "parser_scope_forbidden",
     "preview_required",
     "state_hash_mismatch",

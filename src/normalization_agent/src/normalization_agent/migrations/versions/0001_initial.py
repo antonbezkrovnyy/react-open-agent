@@ -9,10 +9,23 @@ branch_labels = None
 depends_on = None
 
 
+INITIAL_TABLES = (
+    "normalization_metadata",
+    "normalization_releases",
+    "extraction_requirements",
+    "normalization_drafts",
+    "normalization_evidence",
+    "normalization_research",
+    "normalization_feedback",
+    "normalization_dream_runs",
+)
+
+
 def upgrade() -> None:
-    for table in Base.metadata.tables.values():
-        if table.name != "normalization_semantic_embeddings":
-            table.create(op.get_bind(), checkfirst=True)
+    # Freeze history: current Base.metadata also contains tables introduced by later
+    # revisions and must not back-propagate them into an empty-DB migration chain.
+    for name in INITIAL_TABLES:
+        Base.metadata.tables[name].create(op.get_bind(), checkfirst=True)
     op.execute(
         "INSERT INTO normalization_metadata (key, value) VALUES ('active_release', '0') "
         "ON CONFLICT (key) DO NOTHING"
@@ -24,4 +37,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    Base.metadata.drop_all(op.get_bind())
+    for name in reversed(INITIAL_TABLES):
+        Base.metadata.tables[name].drop(op.get_bind(), checkfirst=True)

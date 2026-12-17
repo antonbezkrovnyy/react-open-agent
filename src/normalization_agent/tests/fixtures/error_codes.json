@@ -20,6 +20,7 @@
   "capture source must be capture:$.path": {},
   "captures_parser_mismatch": {},
   "case_already_submitted": {},
+  "case_draft_changed": {},
   "case_form_incomplete": {},
   "case_not_found": {},
   "case_stale": {},

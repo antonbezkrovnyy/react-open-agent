@@ -53,14 +53,14 @@ def create_case(session: Session, case_id: str, parser_id: str, raw: str, contex
     return _to_dict(record)
 
 
-def get_case(session: Session, case_id: str) -> dict | None:
-    record = session.get(NormalizationCaseRecord, case_id)
+def get_case(session: Session, case_id: str, *, for_update: bool = False) -> dict | None:
+    record = session.get(NormalizationCaseRecord, case_id, with_for_update=for_update)
     return _to_dict(record) if record else None
 
 
 def update_form(session: Session, case_id: str, form: dict | None,
                 status: str | None = None, research_id: int | None = None) -> dict | None:
-    record = session.get(NormalizationCaseRecord, case_id)
+    record = session.get(NormalizationCaseRecord, case_id, with_for_update=True)
     if record is None:
         return None
     payload = {"context": record.payload.get("context", {}), "form": record.payload.get("form", {})}
@@ -81,7 +81,7 @@ def close_stale(session: Session, base_release: int, parser_release: int) -> int
     closed = 0
     records = session.query(NormalizationCaseRecord).filter(
         NormalizationCaseRecord.status == "open",
-    ).all()
+    ).with_for_update().all()
     for record in records:
         if record.base_release != base_release or record.parser_release != parser_release:
             record.status = "stale"

@@ -86,6 +86,16 @@ Accepted `NormalizationResponse` обязан содержать точный ha
 hash, а не копированием старого значения и не подменой его идентификатором
 черновика.
 
+### `case_draft_changed` и параллельный `submit`
+
+`fill_form`, guarded `attach_draft` и `mark_submitted` читают case через
+`SELECT … FOR UPDATE`. `expected_draft_id` перепроверяется в той же транзакции:
+если другой worker сменил рабочий draft, операция возвращает `case_draft_changed`
+с `expected_draft_id`/`actual_draft_id`, а не перезаписывает чужую работу.
+Повторный `submit` после первого победителя возвращает `case_already_submitted`.
+Это ожидаемые service-отказы с `ok=false`, а не повод повторять mutation без
+изменения исходного draft.
+
 ### `preview_required`: маркер успеха, не отказ
 
 Upsert может вернуть `{"ok": true, "preview_required": true}`. Здесь
@@ -141,8 +151,8 @@ ToolMessage и usage metadata. **Сырой HTTP request/response LLM и
 Новый публичный код требует записи в `ERROR_CATALOG`, recovery для LLM-кода и
 bare-литерала в тесте. Динамический суффикс требует `dynamic=True` и теста
 полной реально эмитированной строки. `explain_error` сначала проверяет exact
-match, затем dynamic prefixes; неизвестный код остаётся `None`, а tool `explain`
-возвращает `unknown_error_code`.
+match, затем dynamic prefixes и catalogued-сегмент после `rule_name:`; неизвестный
+код остаётся `None`, а tool `explain` возвращает `unknown_error_code`.
 
 Не ослабляй схемы, evidence, preview, state_hash или lineage ради устранения
 ошибки. `just error-codes` проверяет catalog → tests и AST emitters → catalog;

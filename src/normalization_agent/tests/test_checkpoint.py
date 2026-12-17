@@ -129,6 +129,9 @@ def test_invoke_loop_records_checkpoint_and_marks_session_work_unsaved(monkeypat
     monkeypatch.setattr(cases, "get_case", lambda _: {
         "case_id": "case-workspace", "status": "submitted", "form": {},
     })
+    monkeypatch.setattr(cases, "derive_verdict", lambda *_args, **_kwargs: {
+        "verdict": "extend", "parser_id": "test.auth", "normalize_errors": [],
+    })
     trace = tmp_path / "checkpoint.trace.jsonl"
     normalization_agent.suggest(
         "Проверь checkpoint trace",
@@ -146,3 +149,4 @@ def test_invoke_loop_records_checkpoint_and_marks_session_work_unsaved(monkeypat
     assert workspace["state_hash"] == normalization_snapshot.content_hash()
     assert workspace["working_draft"]["status"] == "unsaved"
     assert workspace["working_draft"]["draft_id"] is None
+    assert workspace["verdict"] == "extend"

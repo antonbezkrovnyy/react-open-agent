@@ -1,7 +1,7 @@
 """ORM-таблицы нормализатора. Форма данных — в доменных моделях, здесь только хранилище."""
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from normalization_agent.storage.db import Base, JSON_VALUE
@@ -38,6 +38,9 @@ class NormalizationReleaseRecord(Base):
 
 class ExtractionRequirementRecord(Base):
     __tablename__ = "extraction_requirements"
+    __table_args__ = (
+        Index("uq_extraction_requirements_dedup_key", "dedup_key", unique=True),
+    )
     requirement_id: Mapped[str] = mapped_column(String, primary_key=True)
     dedup_key: Mapped[str] = mapped_column(String)
     parser_id: Mapped[str] = mapped_column(String)
@@ -98,6 +101,15 @@ class NormalizationResearchRecord(Base):
 
 class NormalizationFeedbackRecord(Base):
     __tablename__ = "normalization_feedback"
+    __table_args__ = (
+        Index(
+            "uq_normalization_feedback_open_dedup",
+            "dedup_key",
+            unique=True,
+            sqlite_where=text("status = 'open'"),
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     dedup_key: Mapped[str] = mapped_column(String)
     category: Mapped[str] = mapped_column(String)

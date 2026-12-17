@@ -5,7 +5,7 @@ research-задач (start/finish — идемпотентный финал с �
 """
 from sqlalchemy import select
 
-from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.db import Session, engine, ensure_schema, insert_for, session_scope, utcnow
 from normalization_agent.storage.models import NormalizationEvidenceRecord, NormalizationResearchRecord
 
 
@@ -22,24 +22,25 @@ def insert_evidence(
     source: str,
 ) -> dict:
     with session_scope() as session:
+        inserted = session.execute(insert_for(session, NormalizationEvidenceRecord).values(
+            evidence_id=evidence_id,
+            parser_id=parser_id,
+            parser_release=parser_release,
+            parser_schema_version=parser_schema_version,
+            raw=raw,
+            captures=captures,
+            parser_trace=parser_trace,
+            context=context,
+            expected=expected,
+            source=source,
+            created_at=utcnow(),
+        ).on_conflict_do_nothing(
+            index_elements=[NormalizationEvidenceRecord.evidence_id],
+        ).returning(NormalizationEvidenceRecord.evidence_id))
+        deduplicated = inserted.scalar_one_or_none() is None
         record = session.get(NormalizationEvidenceRecord, evidence_id)
-        deduplicated = record is not None
         if record is None:
-            record = NormalizationEvidenceRecord(
-                evidence_id=evidence_id,
-                parser_id=parser_id,
-                parser_release=parser_release,
-                parser_schema_version=parser_schema_version,
-                raw=raw,
-                captures=captures,
-                parser_trace=parser_trace,
-                context=context,
-                expected=expected,
-                source=source,
-                created_at=utcnow(),
-            )
-            session.add(record)
-            session.flush()
+            raise RuntimeError("normalization_evidence_not_found")
         return {"ok": True, "deduplicated": deduplicated, "evidence": _evidence(record)}
 
 

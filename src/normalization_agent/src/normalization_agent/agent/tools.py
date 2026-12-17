@@ -60,6 +60,7 @@ TOOL_ERROR_CODES = {
     "tool_execution_failed",
     "case_not_found",
     "case_already_submitted",
+    "case_draft_changed",
     "case_form_incomplete",
     "case_stale",
     "normalization_draft_not_found",
@@ -396,7 +397,12 @@ def build_tools(session: NormalizationSession) -> list:
                     if draft_id is None:
                         return _with_recovery("normalization_draft_not_created", case_id=case_id)
             if draft_id is not None:
-                attached = case_service.attach_draft(case_id, draft_id)
+                attached = case_service.attach_draft(
+                    case_id,
+                    draft_id,
+                    expected_draft_id=case["form"].get("draft_id"),
+                    check_draft_unchanged=True,
+                )
                 if not attached["ok"]:
                     return _ensure_recovery(attached)
                 status = case_service.case_status(case_id)
@@ -409,7 +415,12 @@ def build_tools(session: NormalizationSession) -> list:
         final_case = case_service.get_case(case_id)
         if final_case is None:
             return _with_recovery("case_not_found", case_id=case_id)
-        return _ensure_recovery(case_service.mark_submitted(case_id, case_service.build_result(final_case)))
+        return _ensure_recovery(case_service.mark_submitted(
+            case_id,
+            case_service.build_result(final_case),
+            expected_draft_id=final_case["form"].get("draft_id"),
+            check_draft_unchanged=True,
+        ))
 
     tools = [
         inspect_parser,

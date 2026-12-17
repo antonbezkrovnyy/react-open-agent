@@ -1,6 +1,6 @@
-from sqlalchemy import select
+from sqlalchemy import select, text
 
-from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope, utcnow
+from normalization_agent.storage.db import Session, engine, ensure_schema, insert_for, session_scope, utcnow
 from normalization_agent.storage.models import NormalizationFeedbackRecord
 from parser_agent.domain.models.primitives import canonical_hash
 
@@ -33,28 +33,31 @@ def report_feedback(
         raise ValueError("invalid_normalization_feedback_target")
     key = canonical_hash({"category": category, "summary": summary, "target_agent": target_agent})
     with session_scope() as session:
+        now = utcnow()
+        inserted = session.execute(insert_for(session, NormalizationFeedbackRecord).values(
+            dedup_key=key,
+            category=category,
+            summary=summary,
+            evidence=evidence or [],
+            blocking=blocking,
+            status="open",
+            occurrences=1,
+            target_agent=target_agent,
+            proposed_contract=proposed_contract.strip(),
+            details=details or {},
+            created_at=now,
+            updated_at=now,
+        ).on_conflict_do_nothing(
+            index_elements=[NormalizationFeedbackRecord.dedup_key],
+            index_where=text("status = 'open'"),
+        ).returning(NormalizationFeedbackRecord.id))
         record = session.scalar(select(NormalizationFeedbackRecord).where(
             NormalizationFeedbackRecord.dedup_key == key,
             NormalizationFeedbackRecord.status == "open",
-        ))
-        now = utcnow()
+        ).with_for_update())
         if record is None:
-            record = NormalizationFeedbackRecord(
-                dedup_key=key,
-                category=category,
-                summary=summary,
-                evidence=evidence or [],
-                blocking=blocking,
-                status="open",
-                occurrences=1,
-                target_agent=target_agent,
-                proposed_contract=proposed_contract.strip(),
-                details=details or {},
-                created_at=now,
-                updated_at=now,
-            )
-            session.add(record)
-        else:
+            raise RuntimeError("feedback_not_found")
+        if inserted.scalar_one_or_none() is None:
             record.evidence = list(dict.fromkeys([*record.evidence, *(evidence or [])]))
             record.blocking = record.blocking or blocking
             record.proposed_contract = proposed_contract.strip() or record.proposed_contract
@@ -150,7 +153,7 @@ def resolve_feedback(feedback_id: int, resolution: str) -> dict:
     if not resolution.strip():
         return {"ok": False, "error": "feedback_resolution_required"}
     with session_scope() as session:
-        record = session.get(NormalizationFeedbackRecord, feedback_id)
+        record = session.get(NormalizationFeedbackRecord, feedback_id, with_for_update=True)
         if record is None:
             return {"ok": False, "error": "feedback_not_found"}
         if record.status == "resolved":
