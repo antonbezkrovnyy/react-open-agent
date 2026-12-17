@@ -1,4 +1,5 @@
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+import pytest
 
 from agent_core.compaction import (
     COMPACTED_PREFIX,
@@ -114,3 +115,8 @@ def test_middleware_option_counts_folded_results_and_arguments():
 
     middleware.wrap_model_call(FakeRequest(messages), lambda request: "ok")
     assert seen == [2]
+
+
+def test_negative_keep_rounds_is_rejected():
+    with pytest.raises(ValueError, match="keep_rounds must be >= 0"):
+        fold_tool_messages([], keep_rounds=-1)
