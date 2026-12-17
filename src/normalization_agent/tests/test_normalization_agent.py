@@ -321,6 +321,7 @@ def test_tool_exception_becomes_structured_message_and_capability_feedback(postg
     payload = json.loads(message.content)
     assert payload["ok"] is False
     assert payload["error"] == "tool_execution_failed"
+    assert payload["exception_type"] == "RuntimeError"
     assert message.status == "error"
     assert message.tool_call_id == "call-error"
     from normalization_agent.storage.feedback import list_feedback

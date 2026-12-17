@@ -6,6 +6,7 @@ from langchain.messages import ToolMessage
 from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
+from normalization_agent.agent.validation import validation_error_response
 from normalization_agent.domain import explain_error
 from normalization_agent.storage.feedback import capability_problem
 from agent_core.metrics import record_model_metrics
@@ -41,13 +42,9 @@ def handle_normalization_tool_errors(request, handler):
     try:
         return handler(request)
     except ValidationError as error:
-        content = _with_recovery(
-            "invalid_tool_arguments",
-            "Исправь аргументы вызова по схеме; не меняй остальной ход наблюдения.",
-        )
-        content["validation_errors"] = json.loads(error.json())
+        content = validation_error_response(error, exception_type=type(error).__name__)
         return ToolMessage(
-            content=json.dumps(content, ensure_ascii=False),
+            content=content,
             tool_call_id=request.tool_call["id"],
             name=request.tool_call["name"],
             status="error",
@@ -70,6 +67,7 @@ def handle_normalization_tool_errors(request, handler):
             "Инструмент не выполнен; не повторяй тот же вызов, зафиксируй ограничение через feedback.",
         )
         content["message"] = f"{type(error).__name__}: {error}"
+        content["exception_type"] = type(error).__name__
         return ToolMessage(
             content=json.dumps(content, ensure_ascii=False),
             tool_call_id=request.tool_call["id"],

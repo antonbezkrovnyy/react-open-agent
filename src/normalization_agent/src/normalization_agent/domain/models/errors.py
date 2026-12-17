@@ -113,23 +113,23 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("unknown_normalization_component", "profile/binding ссылается на несуществующий компонент",
           "Сначала создай NormalizationComponent", llm=True, dynamic=True),
     _spec("missing_required_normalized_field", "required-поле output contract не покрыто правилами",
-          "Добавь правило, производящее поле", llm=True),
+          "Добавь правило, производящее поле", llm=True, dynamic=True),
     _spec("forbidden_normalized_field", "правило пишет в зарезервированное поле",
-          "Переименуй поле — зарезервированные имена трогать нельзя", llm=True),
+          "Переименуй поле — зарезервированные имена трогать нельзя", llm=True, dynamic=True),
     _spec("field_conflict", "два правила дают несовместимые значения одному полю",
-          "Оставь одно правило на поле или сведи через computed", llm=True),
+          "Оставь одно правило на поле или сведи через computed", llm=True, dynamic=True),
     _spec("duplicate_mapping_rule", "дубликат mapping-правила (одинаковое условие/значение)",
-          "Удали дублирующее правило", llm=True),
+          "Удали дублирующее правило", llm=True, dynamic=True),
     _spec("parser_trace_mismatch", "capture-след не совпадает с текущим прогоном parser",
           "Preview на текущем релизе parser", llm=True),
     _spec("captures_parser_mismatch", "captures принадлежат другому parser",
           "Preview на том же parser_id", llm=True),
     _spec("component_hash_mismatch", "хэш component не совпал с пересобранным",
-          "Пересобери work через upsert_definitions — identified() пересчитает хэш", llm=True),
+          "Пересобери work через upsert_definitions — identified() пересчитает хэш", llm=True, dynamic=True),
     _spec("invalid_component_hash", "component hash не соответствует содержимому",
-          "Не правь хэш руками — пересоздай кирпич", llm=True),
+          "Не правь хэш руками — пересоздай кирпич", llm=True, dynamic=True),
     _spec("component_inputs_mismatch", "inputs компонента не совпали с заявленными",
-          "Синхронизируй inputs с правилами компонента", llm=True),
+          "Синхронизируй inputs с правилами компонента", llm=True, dynamic=True),
     _spec("parser_schema_version_required", "profile без пина parser_schema_version",
           "Запиши parser_schema_version из output contract", llm=True),
     _spec("invalid_rule_source", "rule.source не строка у capture/lookup/computed (валидатор домена такое не пропускает)",
@@ -144,7 +144,7 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("parser_release_mismatch", "profile припинен не к active parser release",
           "Перепинь profile на текущий parser release (refresh_parser_pins)", llm=True),
     _spec("parser_schema_version_mismatch", "пин parser_schema_version расходится с контрактом",
-          "Обнови пин по текущему output contract", llm=True),
+          "Обнови пин по текущему output contract", llm=True, dynamic=True),
     _spec("unknown_lookup", "правило ссылается на несуществующий LookupDefinition",
           "Создай LookupDefinition или исправь ссылку", llm=True, dynamic=True),
     _spec("unknown_transform", "правило ссылается на несуществующий TransformDefinition",
@@ -439,14 +439,31 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
 ]}
 
 
-def explain_error(code: str) -> ErrorSpec | None:
-    """Спецификация кода: точное совпадение, затем динамические префиксы."""
+def _explain_direct(code: str) -> ErrorSpec | None:
     exact = ERROR_CATALOG.get(code)
     if exact is not None:
         return exact
     best: ErrorSpec | None = None
     for spec in ERROR_CATALOG.values():
-        if spec.dynamic and (code == spec.code or code.startswith(f"{spec.code}:")):
+        # Доменные ValueError с человекочитаемым префиксом уже содержат пробел
+        # после "got "/"input: "; машинные коды добавляют суффикс через colon.
+        separator = "" if spec.code[-1].isspace() else ":"
+        if spec.dynamic and (code == spec.code or code.startswith(f"{spec.code}{separator}")):
             if best is None or len(spec.code) > len(best.code):
                 best = spec
     return best
+
+
+def explain_error(code: str) -> ErrorSpec | None:
+    """Спецификация bare-кода или catalogued-сегмента после rule-prefix."""
+    direct = _explain_direct(code)
+    if direct is not None:
+        return direct
+    # Preview иногда оборачивает публичную ошибку как ``rule_name:error:details``.
+    # Не меняем сам emitted format: explain ищет известный код на границах colon.
+    parts = code.split(":")
+    for index in range(1, len(parts)):
+        nested = _explain_direct(":".join(parts[index:]))
+        if nested is not None:
+            return nested
+    return None

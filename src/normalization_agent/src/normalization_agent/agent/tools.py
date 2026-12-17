@@ -3,9 +3,12 @@ from typing import Literal
 
 import httpx
 
+from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
+from pydantic import ValidationError
 
 from normalization_agent.agent.session import NormalizationSession
+from normalization_agent.agent.validation import validation_error_response
 from normalization_agent.domain import explain_error
 from normalization_agent.domain.models.tool_results import ToolResult
 from normalization_agent.services import cases as case_service
@@ -61,6 +64,7 @@ TOOL_ERROR_CODES = {
     "case_stale",
     "normalization_draft_not_found",
     "normalization_draft_not_created",
+    "invalid_tool_arguments",
     # коды гардов web search (сервис парсера, единый источник гардов)
     "empty_query",
     "unsafe_query",
@@ -109,6 +113,18 @@ class RegistryTool(StructuredTool):
 
     mutates: bool = False
 
+    def invoke(self, input, config=None, **kwargs):
+        """Схемные ошибки возвращаем сами, до того как ToolNode скроет typed recovery."""
+        try:
+            return super().invoke(input, config, **kwargs)
+        except ValidationError as error:
+            return ToolMessage(
+                content=validation_error_response(error),
+                tool_call_id=input.get("id", "") if isinstance(input, dict) else "",
+                name=self.name,
+                status="error",
+            )
+
 
 def registry_tool(*, mutates: bool = False):
     """Тул агента: результат пропускается через ToolResult, мутируемость — метаданные.
@@ -125,6 +141,46 @@ def registry_tool(*, mutates: bool = False):
         return RegistryTool.from_function(typed_result, mutates=mutates)
 
     return decorator
+
+
+def _clip(value, limit: int = 500):
+    if isinstance(value, str):
+        return value if len(value) <= limit else value[:limit] + "…"
+    return value
+
+
+def _validation_for_model(report: dict, detail: str) -> dict:
+    """Summary ограничивает execution trace; full возвращает отчёт без преобразований."""
+    if detail == "full" or not report.get("issues"):
+        return report
+    issues = []
+    for original in report["issues"][:10]:
+        issue = {}
+        for key, value in original.items():
+            if key == "trace":
+                continue
+            if key == "failing_path" and isinstance(value, list):
+                issue[key] = value[-12:]
+                issue["failing_path_truncated"] = max(0, len(value) - 12)
+            else:
+                issue[key] = _clip(value)
+        trace = original.get("trace") or []
+        if trace:
+            last = trace[-1]
+            issue["failure"] = {
+                key: _clip(last.get(key)) for key in ("path", "offset", "name", "failed_input") if key in last
+            }
+            issue["trace_entries"] = len(trace)
+            issue["trace_truncated"] = True
+        issues.append(issue)
+    return {
+        **report,
+        "issues": issues,
+        "issues_total": len(report["issues"]),
+        "issues_truncated": max(0, len(report["issues"]) - len(issues)),
+        "detail": "summary",
+        "full_detail": "Повтори с detail='full' для полного execution trace",
+    }
 
 
 def build_tools(session: NormalizationSession) -> list:
@@ -248,9 +304,13 @@ def build_tools(session: NormalizationSession) -> list:
         return _ensure_recovery(session.preview(raw, context))
 
     @registry_tool()
-    def validate_draft() -> dict:
-        """Прогоняет полный существующий Registry release gate против локальной work без записи."""
-        return _ensure_recovery(session.validate())
+    def validate_draft(detail: Literal["summary", "full"] = "summary") -> dict:
+        """Прогоняет полный release gate; summary сокращает issues/trace, full возвращает весь отчёт.
+
+        Args:
+            detail: summary — первые 10 issues и последний failure; full — полный отчёт.
+        """
+        return _ensure_recovery(_validation_for_model(session.validate(), detail))
 
     @registry_tool(mutates=True)
     def request_extraction(requirement: dict, summary: str, blocking: bool = False) -> dict:
