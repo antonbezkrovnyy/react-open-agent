@@ -1344,11 +1344,15 @@ source = { editable = "." }
 dependencies = [
     { name = "agent-core" },
     { name = "alembic" },
+    { name = "langchain" },
+    { name = "langchain-deepseek" },
+    { name = "langgraph" },
     { name = "normalization-agent" },
     { name = "openai" },
     { name = "parser-agent" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
+    { name = "python-dotenv" },
     { name = "sqlalchemy" },
 ]
 
@@ -1364,11 +1368,15 @@ dev = [
 requires-dist = [
     { name = "agent-core", editable = "../agent_core" },
     { name = "alembic", specifier = ">=1.14,<2" },
+    { name = "langchain", specifier = ">=1.0,<2" },
+    { name = "langchain-deepseek", specifier = ">=1.0,<2" },
+    { name = "langgraph", specifier = ">=1.0,<2" },
     { name = "normalization-agent", editable = "../normalization_agent" },
     { name = "openai", specifier = ">=3.57.0" },
     { name = "parser-agent", editable = "../parser_agent" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pydantic", specifier = ">=2.12,<3" },
+    { name = "python-dotenv", specifier = ">=1.0,<2" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
 ]
 

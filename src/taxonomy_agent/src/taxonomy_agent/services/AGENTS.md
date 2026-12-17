@@ -23,5 +23,7 @@
   typed result, uses actual ParserDefinition/FieldDefinition metadata, resolves the
   active mapping for parser_id + normalization_release and returns MappingResult.
   No LLM call and no RAW mapping path belongs here.
-- LLM, case/research/outbox, run metadata/files and Dream remain outside this phase;
-  do not add unused service methods or tables for them.
+- Case services derive verdicts and enforce row-locked single submit plus optimistic
+  draft guards. Research and feedback are durable per run and consumed by the loop.
+  Agent sessions expose local work only; controller alone calls save/publish.
+  Outbox and Dream remain outside this phase; do not add their methods or tables.

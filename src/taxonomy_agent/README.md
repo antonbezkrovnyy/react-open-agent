@@ -3,7 +3,8 @@
 Детерминированный третий контур: результат `normalization-agent` преобразуется в
 плоское событие **MaxPatrol SIEM 8.0** с полной mapping lineage. Пакет включает полный
 ordinary/semantic/hybrid search, собственную SQLAlchemy/Alembic схему и публичный
-`TaxonomyService`. LLM, case/research/outbox, run-файлы и Dream здесь отсутствуют.
+`TaxonomyService`. Bounded LLM mapping research использует case/research/feedback и
+полные JSONL-трассы; outbox и Dream здесь отсутствуют.
 
 ## Публичный runtime
 
@@ -38,8 +39,47 @@ assert result.ok, result.errors
 uv run alembic -c alembic.ini upgrade head
 ```
 
-Migration `0001` создаёт только четыре consumed tables: `taxonomy_metadata`,
-`taxonomy_releases`, `taxonomy_drafts`, `taxonomy_semantic_embeddings`.
+Migration `0001` создаёт `taxonomy_metadata`, `taxonomy_releases`, `taxonomy_drafts`,
+`taxonomy_semantic_embeddings`. Migration `0002` добавляет фактически используемые
+`taxonomy_cases`, `taxonomy_research` и `taxonomy_feedback`.
+
+## LLM mapping research и cases
+
+```powershell
+uv run taxonomy-agent init
+uv run taxonomy-agent status
+uv run taxonomy-agent search "source endpoint" --mode hybrid
+uv run taxonomy-agent map --parser-id cisco.106100.first_hit.asa_host --raw $raw --save
+uv run taxonomy-agent draft-publish DRAFT_ID   # отдельное решение контроллера
+uv run taxonomy-agent research               # журнал per-run research
+uv run taxonomy-agent research 1             # полный результат одного прогона
+```
+
+`map` по умолчанию создаёт explicit case; `--case-id` продолжает открытый case, а
+`--case-less` запрещает case tools и не выдумывает идентификатор. `--save` сохраняет
+только независимо провалидированный candidate; `--publish` требует `--save` и идёт
+исключительно через `publish_draft`. В tool surface нет `save_draft`/`publish_draft`.
+
+Agent sequence: `inspect_normalization` → полный reference search и `search_mappings`
+→ один complete `upsert_mapping` → `preview_mapping` → `validate_draft` → `set_case` /
+`case_status` / `submit`. Вердикт `reuse/extend/new_mapping/blocked` выводится кодом,
+а accepted response обязан содержать `state_hash` последней успешной валидации и
+совпасть с winning submit этого research run. Blocked response требует limitations.
+Case workspace содержит parser/base/release identities, state hash, outstanding slots,
+working/published draft. Submission однократен под row lock; draft guard не перезаписывает
+чужую работу. Сохранённый draft привязывается к уже submitted case контроллером.
+
+Loop поддерживает recursion/model/tool/deadline limits, model/metrics factories,
+`fold_calls=True` compaction, bounded checkpoints и append-only JSONL trace. Промпт
+требует strict normalized lineage, девять required fields из reference, запрет automatic
+fields и current-time fabrication. Боевой smoke (с реальными embeddings по умолчанию):
+
+```powershell
+uv run python tmp/smoke_agent.py
+```
+
+Он использует текущий Cisco first_hit fixture, завершается `submitted new_mapping`,
+сохраняет draft без публикации и пишет `tmp/smoke_taxonomy_trace.jsonl` и report.
 
 ## Drafts и атомарная публикация
 

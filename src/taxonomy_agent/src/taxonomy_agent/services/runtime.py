@@ -231,6 +231,84 @@ class TaxonomyService:
         """Read the bundled mapping-order guideline."""
         return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_mapping_guidelines()
 
+    def start_case(self, parser_id: str, raw: str, context: dict | None = None, *, case_id: str | None = None) -> dict:
+        """Create an explicit taxonomy case for a controller-run LLM investigation."""
+        from taxonomy_agent.services.cases import TaxonomyCaseService
+        return TaxonomyCaseService(self).start_case(parser_id, raw, context, case_id=case_id)
+
+    def get_case(self, case_id: str) -> dict | None:
+        """Read one persistent case without changing it."""
+        from taxonomy_agent.services.cases import TaxonomyCaseService
+        return TaxonomyCaseService(self).get_case(case_id)
+
+    def case_status(self, case_id: str) -> dict:
+        """Derive the persistent case workspace and its current outstanding slots."""
+        from taxonomy_agent.services.cases import TaxonomyCaseService
+        return TaxonomyCaseService(self).case_status(case_id)
+
+    def research(self, research_id: int) -> dict | None:
+        """Read one durable per-run research record."""
+        from taxonomy_agent.services.research import get_research
+        return get_research(research_id)
+
+    def research_list(self, parser_id: str = "", status: str = "", limit: int = 100) -> dict:
+        """List durable research summaries for CLI and operators."""
+        from taxonomy_agent.services.research import list_research
+        return list_research(parser_id, status, limit)
+
+    def feedback(self, status: str | None = "open") -> dict:
+        """List taxonomy-owned capability feedback."""
+        from taxonomy_agent.services.research import list_feedback
+        items = list_feedback(status)
+        return {"ok": True, "items": items, "total": len(items)}
+
+    def inspect_normalization(self, parser_id: str, raw: str, context: dict | None = None) -> dict:
+        """Build the sole agent input from actual normalization, parser metadata and lineage."""
+        normalized = NormalizationResult.model_validate(self.normalization_service.normalize(parser_id, raw, context))
+        if not normalized.ok or normalized.errors:
+            return {
+                "ok": False,
+                "error": "taxonomy_observation_failed",
+                "errors": normalized.errors or ["normalization_failed"],
+                "normalization": normalized.model_dump(mode="json"),
+                "observation": None,
+            }
+        parser = next((item for item in self.normalization_service.parser_snapshot.parsers if item.parser_id == parser_id), None)
+        if parser is None:
+            return {
+                "ok": False,
+                "error": "taxonomy_observation_failed",
+                "errors": [f"taxonomy_mapping_not_found:{parser_id}"],
+                "normalization": normalized.model_dump(mode="json"),
+                "observation": None,
+            }
+        built = build_observation(
+            normalized,
+            parser_description=parser.description,
+            family=parser.family,
+            parser_release=self.normalization_service.parser_snapshot.version,
+            normalization_release=self.normalization_service.snapshot.version,
+            field_metadata=self.normalization_service.snapshot.normalization_fields,
+        )
+        return {
+            "ok": built.ok,
+            "errors": built.errors,
+            "normalization": normalized.model_dump(mode="json"),
+            "parser": {
+                "parser_id": parser.parser_id,
+                "family": parser.family,
+                "description": parser.description,
+                "parser_release": self.normalization_service.parser_snapshot.version,
+                "normalization_release": self.normalization_service.snapshot.version,
+            },
+            "field_metadata": [
+                field.model_dump(mode="json")
+                for field in self.normalization_service.snapshot.normalization_fields
+                if field.name in normalized.normalized
+            ],
+            "observation": built.observation.model_dump(mode="json") if built.observation is not None else None,
+        }
+
     def map(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:
         """Normalize, build a metadata-rich observation and apply its active mapping."""
         normalized = NormalizationResult.model_validate(self.normalization_service.normalize(parser_id, raw, context))

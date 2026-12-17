@@ -6,8 +6,9 @@
 ## Граница вертикального среза
 
 - Реализованы домен, детерминированный engine, полный search service, read-only
-  bundled reference MP SIEM 8.0, SQLAlchemy/Alembic storage и публичный runtime.
-  LLM, case/research/outbox и Dream отсутствуют; их таблицы и заготовки запрещены.
+  bundled reference MP SIEM 8.0, SQLAlchemy/Alembic storage, публичный runtime и
+  bounded LLM loop с case/research/feedback. Outbox и Dream отсутствуют; их таблицы
+  и заготовки запрещены.
 - Единственный вход mapping — `TaxonomyObservation`, собранный `build_observation`
   из `NormalizationResult`, ParserDefinition.description, release metadata и полного
   набора FieldDefinition + lineage. Отсутствующие metadata дают typed errors; типы и
@@ -20,7 +21,11 @@
   валидирует все mappings/evidence, монотонна и атомарна с semantic reindex.
 - Runtime `map` использует существующий `NormalizationService`, настоящие
   ParserDefinition/FieldDefinition и возвращает только `MappingResult`.
-- Код не создаёт вердикты и не принимает вердикты от модели.
+- Вердикты `reuse/extend/new_mapping/blocked` выводит код из base/candidate и
+  валидации; `CaseForm` слота verdict не имеет. Модель возвращает decision, который
+  loop сверяет с кодовой деривацией и winning submit.
+- Agent tools не сохраняют и не публикуют. `submit` использует последнюю успешную
+  валидацию и case research identity; контроллер затем вызывает save/publish.
 
 ## Непреодолимые правила
 

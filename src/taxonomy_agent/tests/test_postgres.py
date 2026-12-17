@@ -25,6 +25,9 @@ def test_postgres_migration_and_publication_roundtrip(
     target = create_engine(url)
     with target.begin() as connection:
         for table in (
+            "taxonomy_feedback",
+            "taxonomy_research",
+            "taxonomy_cases",
             "taxonomy_semantic_embeddings",
             "taxonomy_drafts",
             "taxonomy_releases",
@@ -50,5 +53,8 @@ def test_postgres_migration_and_publication_roundtrip(
         "taxonomy_releases",
         "taxonomy_drafts",
         "taxonomy_semantic_embeddings",
+        "taxonomy_cases",
+        "taxonomy_research",
+        "taxonomy_feedback",
     })
     SCHEMA_READY.discard(url)

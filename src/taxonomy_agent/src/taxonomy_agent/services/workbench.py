@@ -1,0 +1,145 @@
+"""In-memory taxonomy mapping candidate, preview and complete release validation."""
+
+import copy
+
+from taxonomy_agent.domain.models.mapping import MappingDefinition, TaxonomyObservation
+from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
+from taxonomy_agent.engine.mapping import apply_mapping, validate_mapping
+
+
+class TaxonomyWorkbench:
+    """Own one local candidate without saving drafts or publishing releases."""
+
+    def __init__(self, base: TaxonomySnapshot, observation: TaxonomyObservation) -> None:
+        self.base = base
+        self.observation = observation
+        self.work = copy.deepcopy(base.model_dump(mode="json"))
+        self.work["version"] = 0
+        self.work["content_hash"] = ""
+        self.changes: list[dict] = []
+        self.last_full_validation: dict | None = None
+
+    @property
+    def parser_id(self) -> str:
+        return self.observation.parser.parser_id
+
+    def candidate(self) -> TaxonomySnapshot:
+        return TaxonomySnapshot.model_validate(self.work).identified()
+
+    def definition(self) -> MappingDefinition | None:
+        return next((item for item in self.candidate().mappings if item.parser_id == self.parser_id), None)
+
+    def upsert_mapping(self, mapping: dict) -> dict:
+        """Add or replace the one complete MappingDefinition for this parser."""
+        try:
+            validated = MappingDefinition.model_validate({
+                **mapping,
+                "parser_id": self.parser_id,
+                "normalization_release": self.observation.parser.normalization_release,
+                "taxonomy": self.base.taxonomy,
+            })
+        except Exception as error:
+            return {"ok": False, "error": f"{type(error).__name__}: {error}"}
+        if mapping.get("parser_id", self.parser_id) != self.parser_id:
+            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+        if mapping.get("normalization_release", self.observation.parser.normalization_release) != self.observation.parser.normalization_release:
+            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+        if mapping.get("taxonomy", self.base.taxonomy) != self.base.taxonomy:
+            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+        if any(case.input.parser.parser_id != self.parser_id for case in validated.evidence):
+            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+        updated = copy.deepcopy(self.work)
+        mappings = updated.setdefault("mappings", [])
+        index = next((i for i, item in enumerate(mappings) if item.get("parser_id") == self.parser_id), None)
+        replaced = index is not None
+        serialized = validated.model_dump(mode="json")
+        if index is None:
+            mappings.append(serialized)
+        else:
+            mappings[index] = serialized
+        # Parse before committing the local mutation; invalid work never replaces the last valid candidate.
+        updated["content_hash"] = ""
+        candidate = TaxonomySnapshot.model_validate(updated).identified()
+        self.work = candidate.model_dump(mode="json")
+        self.work["version"] = 0
+        self.last_full_validation = None
+        self.changes.append({
+            "operation": "upsert_mapping",
+            "parser_id": self.parser_id,
+            "rules": len(validated.mappings),
+            "evidence": len(validated.evidence),
+            "replaced": replaced,
+        })
+        return {
+            "ok": True,
+            "parser_id": self.parser_id,
+            "rules": len(validated.mappings),
+            "evidence": len(validated.evidence),
+            "replaced": replaced,
+            "state_hash": candidate.content_hash,
+            "preview_required": True,
+        }
+
+    def preview(self) -> dict:
+        candidate = self.candidate()
+        definition = self.definition()
+        if definition is None:
+            return {
+                "ok": False,
+                "error": "taxonomy_mapping_missing",
+                "state_hash": candidate.content_hash,
+                "errors": ["taxonomy_mapping_missing"],
+            }
+        result = apply_mapping(definition, candidate, self.observation)
+        return {
+            **result.model_dump(mode="json"),
+            "state_hash": candidate.content_hash,
+            "mapping_sequence": [rule.target for rule in definition.mappings],
+        }
+
+    def validate(self) -> dict:
+        """Run target/order/coverage and exact evidence checks for the entire candidate."""
+        candidate = self.candidate()
+        issues: list[str] = []
+        for definition in candidate.mappings:
+            normalized_fields = {field.name for case in definition.evidence for field in case.input.normalized}
+            issues.extend(validate_mapping(definition, candidate, normalized_fields))
+        if self.definition() is None:
+            issues.append("taxonomy_mapping_missing")
+        issues = list(dict.fromkeys(issues))
+        result = {
+            "ok": not issues,
+            "state_hash": candidate.content_hash,
+            "issues": issues,
+            "mappings": len(candidate.mappings),
+            "evidence": sum(len(item.evidence) for item in candidate.mappings),
+        }
+        self.last_full_validation = result
+        return result
+
+    def search_mappings(self, query: str = "", parser_id: str = "") -> dict:
+        """Search complete mapping definitions in the current local candidate."""
+        needle = query.strip().lower()
+        items = []
+        for definition in self.candidate().mappings:
+            if parser_id and definition.parser_id != parser_id:
+                continue
+            haystack = " ".join([
+                definition.parser_id,
+                definition.taxonomy,
+                *(rule.source or "" for rule in definition.mappings),
+                *(rule.target for rule in definition.mappings),
+                *definition.unused_normalized_reasons.values(),
+            ]).lower()
+            if needle and needle not in haystack:
+                continue
+            items.append({
+                "parser_id": definition.parser_id,
+                "normalization_release": definition.normalization_release,
+                "taxonomy": definition.taxonomy,
+                "rules": len(definition.mappings),
+                "evidence": len(definition.evidence),
+                "targets": [rule.target for rule in definition.mappings],
+                "definition": definition.model_dump(mode="json"),
+            })
+        return {"ok": True, "items": items, "total": len(items), "state_hash": self.candidate().content_hash}

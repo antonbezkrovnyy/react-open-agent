@@ -1,0 +1,153 @@
+"""Live LLM smoke: Cisco first_hit fixture → submitted new_mapping → unpublished draft.
+
+Run from src/taxonomy_agent with the normal PARSER_AI_* and EMBED_* configuration:
+    uv run python tmp/smoke_agent.py
+Real configured embeddings are used by default; no lexical override is applied here.
+"""
+
+import json
+import os
+from pathlib import Path
+
+from agent_core.trajectory import TrajectoryRecorder
+from dotenv import load_dotenv
+from normalization_agent.domain.models.registry import (
+    FieldDefinition,
+    NormalizationContext,
+    NormalizationResult,
+    NormalizationSnapshot,
+    Provenance,
+)
+from normalization_agent.services.runtime import NormalizationService
+from parser_agent.domain.models.registry import RegistrySnapshot
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TMP = ROOT / "tmp"
+FIXTURE = ROOT / "tests" / "fixtures" / "cisco_first_hit.json"
+TRACE = TMP / "smoke_taxonomy_trace.jsonl"
+REPORT = TMP / "smoke_taxonomy_report.json"
+DATABASE = TMP / "smoke_taxonomy.db"
+load_dotenv(ROOT.parent / "parser_agent" / ".env")
+os.environ["TAXONOMY_DATABASE_URL"] = f"sqlite:///{DATABASE.as_posix()}"
+os.environ.pop("TAXONOMY_SEMANTIC_MODE", None)
+os.environ.pop("PARSER_SEMANTIC_MODE", None)
+
+from taxonomy_agent import agent  # noqa: E402
+from taxonomy_agent.domain.models.mapping import TaxonomyObservation  # noqa: E402
+from taxonomy_agent.engine.observation import build_observation  # noqa: E402
+from taxonomy_agent.services.runtime import TaxonomyService  # noqa: E402
+
+
+class FixtureTaxonomyService(TaxonomyService):
+    """Use the current normalized fixture while retaining real taxonomy/search/persistence."""
+
+    def __init__(self, observation: TaxonomyObservation, inspection: dict):
+        self._fixture_observation = observation
+        self._fixture_inspection = inspection
+        normalization = NormalizationService(
+            RegistrySnapshot(version=1),
+            NormalizationSnapshot(
+                version=1,
+                normalization_fields=[FieldDefinition.model_validate(item) for item in inspection["field_metadata"]],
+            ),
+        )
+        super().__init__(normalization)
+
+    def inspect_normalization(self, parser_id: str, raw: str, context: dict | None = None) -> dict:
+        assert parser_id == self._fixture_observation.parser.parser_id
+        return self._fixture_inspection
+
+
+def fixture_observation() -> tuple[TaxonomyObservation, dict]:
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    normalized = NormalizationResult(
+        ok=True,
+        parser_id=data["parser_id"],
+        raw=data["raw"],
+        context=NormalizationContext(),
+        captures={},
+        normalized=data["normalized"],
+        lineage=[Provenance.model_validate(item) for item in data["lineage"]],
+        unused_captures=data["unused_captures"],
+        errors=[],
+        parser_trace=[],
+    )
+    metadata = [FieldDefinition.model_validate(item) for item in data["field_metadata"]]
+    description = "Parser for semantic variant cisco.106100.first_hit.asa_host"
+    built = build_observation(
+        normalized,
+        parser_description=description,
+        family="cisco.106100",
+        parser_release=1,
+        normalization_release=1,
+        field_metadata=metadata,
+    )
+    assert built.ok and built.observation is not None, built.errors
+    observation = built.observation
+    inspection = {
+        "ok": True,
+        "errors": [],
+        "normalization": normalized.model_dump(mode="json"),
+        "parser": {
+            "parser_id": observation.parser.parser_id,
+            "family": observation.parser.family,
+            "description": description,
+            "parser_release": 1,
+            "normalization_release": 1,
+        },
+        "field_metadata": [item.model_dump(mode="json") for item in metadata],
+        "observation": observation.model_dump(mode="json"),
+    }
+    return observation, inspection
+
+
+def main() -> None:
+    for artifact in (TRACE, REPORT, DATABASE):
+        artifact.unlink(missing_ok=True)
+    observation, inspection = fixture_observation()
+    service = FixtureTaxonomyService(observation, inspection)
+    with TrajectoryRecorder(TRACE, {"smoke": "taxonomy_cisco_first_hit"}) as trajectory:
+        result = agent.suggest(
+            service,
+            observation.parser.parser_id,
+            observation.raw_evidence,
+            create_case=True,
+            allow_save=True,
+            allow_publish=False,
+            trajectory=trajectory,
+            recursion_limit=140,
+        )
+        trace = trajectory.summary()
+    case = result.get("case") or {}
+    submitted = case.get("form", {}).get("submitted_result", {})
+    draft_id = (result.get("draft") or {}).get("draft_id")
+    draft = service.get_draft(draft_id) if draft_id else None
+    open_feedback = service.feedback("open")
+    report = {
+        "ok": result.get("ok"),
+        "error": result.get("error"),
+        "response": result.get("response"),
+        "case_status": case.get("status"),
+        "verdict": submitted.get("verdict"),
+        "draft_id": draft_id,
+        "draft_status": None if draft is None else draft["status"],
+        "active_release": service.load_active().version,
+        "research_id": result.get("research_id"),
+        "model_metrics": result.get("model_metrics"),
+        "open_feedback": open_feedback,
+        "trace": trace,
+        "result": result,
+    }
+    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    assert result.get("ok"), report
+    assert case.get("status") == "submitted"
+    assert submitted.get("verdict") == "new_mapping"
+    assert draft_id and draft is not None and draft["status"] == "draft"
+    assert service.load_active().version == 0, "smoke must not publish"
+    assert open_feedback["total"] == 0, open_feedback
+    print(json.dumps({key: value for key, value in report.items() if key != "result"}, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

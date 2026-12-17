@@ -11,4 +11,6 @@
 - RAW нельзя сделать source: normalized source — простое имя актуального normalized
   field. `TaxonomyObservation` хранит RAW только как untrusted `raw_evidence`, а его
   normalized values уже соединены с FieldDefinition metadata и обязательной lineage.
-- Никаких verdict/status-машин и неиспользуемых полей для будущего LLM/storage.
+- Вердикты кейса закрыты: `reuse/extend/new_mapping/blocked`; `CaseForm` не содержит
+  verdict или run identity. `CaseResult` собирается кодом, submitted status согласован
+  с наличием результата. Других verdict/status-машин и неиспользуемых полей нет.
