@@ -20,13 +20,16 @@ normalization_agent   по captures парсера строит нормализ
    → normalized-записи Публичный контракт: $raw запрещён, lineage обязателен.
    │
    ▼
-(mapper — следующий агент экосистемы: обмен требованиями через agent_core/exchange)
+taxonomy_agent       по normalized-полям и их описаниям строит MP SIEM event:
+   MP SIEM events    полный taxonomy reference, ordinary/semantic search,
+                     mapping lineage и строгая валидация обязательного каркаса.
 ```
 
 Рядом с конвейером:
 
 | Пакет | Что |
 |---|---|
+| `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
 | `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры обоих агентов, case-form, dream-отчёты, ящики фидбеков |
 | `src/rust_log_data_plane` | Детерминированный рантайм для одобренных Family Bundles (исполнение утверждённых парсеров вне LLM-цикла) |

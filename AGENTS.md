@@ -11,6 +11,7 @@
 |---|---|
 | Парсер (извлечение грамматики) | `src/parser_agent/AGENTS.md` |
 | Нормализатор (capture → record) | `src/normalization_agent/AGENTS.md` |
+| Таксономия (normalized → MP SIEM) | `src/taxonomy_agent/AGENTS.md` |
 | Общее ядро механизмов | `src/agent_core/AGENTS.md` (расширения — обсуждать до кода) |
 | Веб-оператор | `src/web/` (README/pyproject пакета) |
 | Инфраструктура | `src/deploy/compose.yaml`, `just up` из парсера |
@@ -43,6 +44,9 @@
 - Normalization самостоятельно решает типы, канонические поля и transforms; parser
   не назначает ему работу. Требуется только `extraction_requirement` при недостающем
   исполняемом capture.
+- Taxonomy самостоятельно отображает normalized-поля в MP SIEM, используя полный
+  taxonomy reference, обычный/semantic поиск и mapping lineage. RAW не является
+  источником mapping; требования к предыдущим агентам — только typed exchange.
 - Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный предлагаемый
   read-only контур анализа исходного кода. Сейчас не реализован и не должен
   смешиваться с Parser Dream или normalization.

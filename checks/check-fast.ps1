@@ -34,6 +34,13 @@ Invoke-Step 'normalization_agent' @(
     'uv run pytest -q -m "not db"'
 )
 
+Invoke-Step 'taxonomy_agent' @(
+    'uv run ruff check src',
+    'uv run pyright',
+    'uv run lint-imports',
+    'uv run pytest -q -m "not db"'
+)
+
 Invoke-Step 'web' @(
     'uv run ruff check src',
     'uv run pytest -q'
