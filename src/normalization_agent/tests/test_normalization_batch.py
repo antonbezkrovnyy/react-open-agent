@@ -72,3 +72,28 @@ def test_batch_merges_scoped_work_without_dropping_previous_profiles(monkeypatch
     assert result["succeeded"] == 2
     assert result["model_calls"] == 2
     assert {profile["parser_id"] for profile in result["work"]["normalization_profiles"]} == {"test.auth", "test.other"}
+
+
+def test_batch_can_emit_run_specific_trace_context(monkeypatch, postgres_registry, tmp_path):
+    parser_snapshot, _ = runtime_snapshot()
+    captured = {}
+
+    def fake_suggest(message, raw, parser_id, work, parser_snapshot, normalization_snapshot, **kwargs):
+        captured.update(kwargs)
+        return {"ok": False, "error": "stop_for_test", "model_metrics": {}}
+
+    monkeypatch.setattr(normalization_batch.normalization_agent, "suggest", fake_suggest)
+    result = run_normalization_batch(
+        parser_snapshot,
+        NormalizationSnapshot(),
+        trajectory_dir=tmp_path,
+        checkpoint_interval=3,
+    )
+    trace = tmp_path / "test.auth.trace.jsonl"
+    assert captured["trajectory_path"] == trace
+    assert captured["checkpoint_interval"] == 3
+    assert captured["trace_context"]["batch"] is True
+    assert captured["trace_context"]["research_id"] == result["results"][0]["research_id"]
+    assert captured["trace_context"]["evidence_id"] == result["results"][0]["evidence_id"]
+    assert captured["trace_context"]["parser_release"] == parser_snapshot.version
+    assert result["results"][0]["trace"] == str(trace)

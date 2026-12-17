@@ -51,6 +51,7 @@
   `case_status`; несохранённая `session.candidate()` явно помечается `unsaved`.
   Публичный `case_status` без session остаётся сводкой только persisted
   active/attached draft. Callback пишет событие и при `invoke`, без custom stream.
+  `suggest(..., checkpoint_interval=...)` меняет N для smoke/acceptance (default 10).
 - **Трасса**: JSONL через `TrajectoryRecorder` (`agent_core.trajectory`, общее
   ядро; раньше — seam в пакет парсера): `trace_start` с
   prompt-хэшем, сообщения, `trace_end`/`trace_summary`; `trajectory_path` в
@@ -61,10 +62,11 @@
 
 ## Инструменты (`tools.py`)
 
-26 инструментов (`build_tools`): inspect/execute parser, search кирпичей +
+До 26 инструментов (`build_tools`): inspect/execute parser, search кирпичей +
 research + web_search (гарды обезличивания parser-сервиса SearXNG), upsert-ы
-рабочей копии, preview/validate, extraction-запрос, capability feedback,
-case-форма (`set_case`/`case_status`/`submit`). `save_draft`/`publish_draft`
+рабочей копии, preview/validate, extraction-запрос, capability feedback. Три
+case-тула (`set_case`/`case_status`/`submit`) передаются только при явном case_id;
+в case-less batch reasons идут в `NormalizationResponse`. `save_draft`/`publish_draft`
 модели **не** передаются. Мутируемость — метаданные (`RegistryTool.mutates`),
 не множество имён в цикле; коды ошибок тулов — `TOOL_ERROR_CODES` (граница
 сверяет с `ERROR_CATALOG`).

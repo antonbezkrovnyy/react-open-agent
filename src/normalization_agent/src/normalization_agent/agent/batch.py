@@ -5,6 +5,7 @@
 вызывающим (entrypoints), здесь только накопление work и сохранение draft.
 """
 import copy
+from pathlib import Path
 import time
 
 from normalization_agent import agent as normalization_agent
@@ -15,7 +16,7 @@ from parser_agent.domain import RegistrySnapshot
 
 BATCH_NORMALIZATION_TASK = """Построй или обнови полный семантический NormalizationDefinition для parser из входа. Сначала inspect_parser и прочитай parser.description (описание события), parser.record_schema[].description (описание каждого capture), output contract и все Evidence, не только supplied RAW. Строй mapping только на основе этих описаний; не догадывайся о смысле capture по имени или значению. Перед новыми полями и группами rules используй search_fields и search_components для reuse.
 
-Покрой все captures с документированным эксплуатационным смыслом: идентификаторы и время события, severity/priority, host/устройство, сетевые endpoints и interfaces, protocol, action и нормализованный outcome, counters, message/rule metadata и другие значимые поля, если они присутствуют в output contract. Приводи значения к подходящим типам и используй allowed_values в FieldDefinition, lookup и registered transforms там, где это нужно для смысла. Перед созданием TransformDefinition вызови list_transform_implementations и выбирай implementation по форме capture. Константы допустимы только при доказанном parser context; не добавляй event_vendor/event_product — таксономия определяет их позже. Stop condition: каждый capture из output contract должен быть либо промаплен в normalized-поле с lineage, либо перед submit заполнен в `set_case(..., unused_capture_reasons={capture: reason})` с непустым объяснением по-английски, почему он остаётся unused (например: opaque hash, служебный синтаксический фрагмент без эксплуатационного смысла, дубль другого capture). Не останавливайся на минимальном smoke-profile и не делай простой rename captures.
+Покрой все captures с документированным эксплуатационным смыслом: идентификаторы и время события, severity/priority, host/устройство, сетевые endpoints и interfaces, protocol, action и нормализованный outcome, counters, message/rule metadata и другие значимые поля, если они присутствуют в output contract. Приводи значения к подходящим типам и используй allowed_values в FieldDefinition, lookup и registered transforms там, где это нужно для смысла. Перед созданием TransformDefinition вызови list_transform_implementations и выбирай implementation по форме capture. Константы допустимы только при доказанном parser context; не добавляй event_vendor/event_product — таксономия определяет их позже. Stop condition: каждый capture из output contract должен быть либо промаплен в normalized-поле с lineage, либо объяснён в `NormalizationResponse.unused_capture_reasons={capture: reason}` с непустым английским rationale (например: opaque hash, служебный синтаксический фрагмент без эксплуатационного смысла, дубль другого capture). Если observation содержит явный case_id, те же reasons продублируй через set_case перед submit; если case_id нет, не вызывай set_case/case_status/submit и не угадывай идентификатор — batch controller обработает результат. Не останавливайся на минимальном smoke-profile и не делай простой rename captures.
 
 Не маппь только ради количества: opaque hashes, служебные или полностью избыточные синтаксические фрагменты можно оставить unused, но для каждой такой группы укажи причину. Используй один атомарный upsert_definitions для всех новых определений и profile с полными positive/negative Evidence, затем preview_normalization и validate_draft; не создавай десятки полей серией одиночных tools. Не сохраняй и не публикуй из agent session: это делает batch controller после общей проверки. Не используй специальные знания или инструкции для конкретного vendor: работай только с входными артефактами."""
 
@@ -26,6 +27,8 @@ def run_normalization_batch(
     family: str = "",
     save_draft: bool = False,
     limit: int | None = None,
+    trajectory_dir: str | Path | None = None,
+    checkpoint_interval: int = 10,
 ) -> dict:
     from normalization_agent.services.workbench import build_normalization_snapshot, normalization_work, save_work
 
@@ -42,6 +45,7 @@ def run_normalization_batch(
         parser = next(parser for parser in parser_snapshot.parsers if parser.parser_id == parser_id)
         research_id = None
         evidence_id = None
+        trace_path = None
         try:
             if not parser.evidence:
                 raise ValueError("missing_parser_evidence")
@@ -52,6 +56,21 @@ def run_normalization_batch(
                 raise ValueError(captured["error"])
             evidence_id = captured["evidence"]["evidence_id"]
             research_id = start_research(captured["evidence"], BATCH_NORMALIZATION_TASK, current.version)["research_id"]
+            trace_kwargs = {}
+            if trajectory_dir is not None:
+                trace_path = Path(trajectory_dir) / f"{parser_id}.trace.jsonl"
+                trace_path.parent.mkdir(parents=True, exist_ok=True)
+                trace_path.unlink(missing_ok=True)
+                trace_kwargs = {
+                    "trajectory_path": trace_path,
+                    "checkpoint_interval": checkpoint_interval,
+                    "trace_context": {
+                        "batch": True,
+                        "research_id": research_id,
+                        "evidence_id": evidence_id,
+                        "parser_release": parser_snapshot.version,
+                    },
+                }
             result = normalization_agent.suggest(
                 BATCH_NORMALIZATION_TASK,
                 parser.evidence[0].raw,
@@ -59,6 +78,7 @@ def run_normalization_batch(
                 normalization_work(current, parser_id),
                 parser_snapshot=parser_snapshot,
                 normalization_snapshot=current,
+                **trace_kwargs,
             )
         except Exception as error:
             result = {"ok": False, "error": f"{type(error).__name__}: {error}"}
@@ -69,6 +89,7 @@ def run_normalization_batch(
             **item,
             "research_id": research_id,
             "evidence_id": evidence_id,
+            "trace": None if trace_path is None else str(trace_path),
             "ok": result.get("ok", False),
             "error": result.get("error"),
             "validation": result.get("validation"),

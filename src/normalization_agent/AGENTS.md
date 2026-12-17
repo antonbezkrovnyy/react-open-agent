@@ -72,7 +72,12 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - **`publish_draft` — единственный путь в релиз**; переиндексация семантики —
   в той же транзакции публикации.
 - **Модель не сохраняет и не публикует**: `save_draft`/`publish_draft` ей не
-  передаются; публикация — контроллер после независимой валидации.
+  передаются; публикация — контроллер после независимой валидации. В ingestion
+  exact saved draft проходит expected/golden replay **до** publish.
+- **Case-тулы только при явном `case_id`**: `set_case`/`case_status`/`submit` не
+  предоставляются case-less batch; reasons тогда идут в `NormalizationResponse`,
+  id не угадывается. Durable runs/artifacts и outbox — `DREAM.md` и
+  `entrypoints/{dream_runner,ingest}.py`; leases/CAS обязательны.
 - **Коды ошибок — публичный контракт** (доходят до LLM): новый код = запись в
   `ERROR_CATALOG` + bare-литерал в тестах; инструментальные коды тулов —
   `TOOL_ERROR_CODES` (граница сверяет с каталогом).
@@ -148,3 +153,7 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   агентом) — это общие решения владельца, не молча. Чеклист
   `DESIGN_agent-parity.md` выполнен целиком и удалён (2026-12): фазы, измерения
   и решения прохода — в git-истории.
+- **Cross-registry publication guard**: parser release перечитывается перед
+  публикацией и в её транзакции через публичный runtime seam; отдельного row lock
+  на parser metadata у нормализатора нет. Полный cross-registry TOCTOU lock —
+  осознанный общий контракт владельца, не импорт чужого storage.

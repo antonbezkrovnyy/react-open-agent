@@ -1,6 +1,6 @@
 """SMOKE: нормализатор с РЕАЛЬНОЙ моделью — цикл inspect->upsert->preview->validate->save.
 
-parser_test + lexical (эмбеддинги не часть проверки) + real DeepSeek.
+parser_test + настроенный embedding endpoint + real DeepSeek.
 Критерий: модель сама добавляет поле event_hostname (capture $.host) в профиль
 solaris.sshd.accepted_publickey, проходит state_hash/validate/preview, сохраняет
 draft (publish запрещён) и возвращает decision=extend с корректным state_hash.
@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE))  # tests.examples
 
 os.environ["PARSER_DATABASE_URL"] = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
 os.environ["NORMALIZATION_DATABASE_URL"] = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
-os.environ["PARSER_SEMANTIC_MODE"] = "lexical"
+os.environ.pop("PARSER_SEMANTIC_MODE", None)  # боевой smoke не отключает настроенные embeddings
 
 from dotenv import load_dotenv  # noqa: E402
 
@@ -44,16 +44,17 @@ from tests.examples.solaris_normalization import (  # noqa: E402
 )
 
 parser_release = solaris_release()
-# черновик парсера — следующая версия: version=0; профиль пинит release=51,
-# его передаём publish/suggest явно (смоку не нужен active с версией 51)
 saved = parser_runtime.save_draft(parser_release.model_copy(update={"version": 0}))
 assert parser_runtime.publish_draft(saved["draft_id"])["ok"], "parser seed"
+active_parser = parser_runtime.load_active()
 
+from normalization_agent.services.dream import refresh_parser_pins  # noqa: E402
 from normalization_agent.services.publication import publish_draft  # noqa: E402
 from normalization_agent.storage.drafts import save_draft  # noqa: E402
 
-norm_saved = save_draft(build_solaris_normalization_snapshot(), parser_release=parser_release.version)
-norm_pub = publish_draft(norm_saved["draft_id"], parser_snapshot=parser_release)
+seed_normalization, _ = refresh_parser_pins(active_parser, build_solaris_normalization_snapshot())
+norm_saved = save_draft(seed_normalization, parser_release=active_parser.version)
+norm_pub = publish_draft(norm_saved["draft_id"], parser_snapshot=active_parser)
 assert norm_pub["ok"], json.dumps(norm_pub, ensure_ascii=False)
 print(f"SEEDED parser v{parser_runtime.load_active().version}, normalization v{norm_pub['version']}", flush=True)
 
@@ -74,7 +75,7 @@ message = (
     "by validate_draft. Do not publish."
 )
 
-from normalization_agent.services.cases import get_case, start_case  # noqa: E402
+from normalization_agent.services.cases import case_status, get_case, start_case  # noqa: E402
 
 case = start_case(ACCEPTED, raw)
 
@@ -84,12 +85,13 @@ trace_path.unlink(missing_ok=True)
 started = time.time()
 result = normalization_agent.suggest(
     message, raw, ACCEPTED, work,
-    parser_snapshot=parser_release,
+    parser_snapshot=active_parser,
     normalization_snapshot=load_active(),
     allow_save=True,
     allow_publish=False,
     case_id=case["case_id"],
     trajectory_path=trace_path,
+    checkpoint_interval=2,
 )
 elapsed = round(time.time() - started, 1)
 
@@ -148,6 +150,7 @@ if draft is not None:
     }
 
 submitted = get_case(case["case_id"])
+final_workspace = case_status(case["case_id"])["workspace"]
 
 # Таблица метрик приёма — как у парсера: пик input/output на вызов, всего токенов,
 # попытки submit, форма ретрая, derived-вердикт. Источник — трасса (вечная память).
@@ -178,6 +181,7 @@ report = {
     "case_status": submitted["status"],
     "case_verdict": (submitted["form"].get("submitted_result") or {}).get("verdict"),
     "checkpoint_workspace": checkpoint_workspace,
+    "final_workspace": final_workspace,
     "compaction_folds": sum(row["folded"] for row in compactions),
     "seconds": elapsed,
     "metrics": metrics,
@@ -190,6 +194,9 @@ assert draft is not None, "draft не сохранён"
 assert draft_profile["has_field"] and draft_profile["rules"], f"работа не в черновике: {draft_profile}"
 assert submitted["status"] == "submitted", "форма наблюдения не собрана submit-ом"
 assert report["case_verdict"] == "extend", f"выведенный вердикт: {report['case_verdict']}"
+assert checkpoint_workspace["verdict"] == final_workspace["verdict"] == "extend"
+assert final_workspace["working_draft"]["draft_id"] == draft["draft_id"]
+assert final_workspace["state_hash"] == draft["snapshot"].content_hash()
 
 # Ритуал после живого прогона: ящики фидбека должны быть пусты, иначе жалобы
 # теряются вместе с пересозданной тестовой БД.
@@ -199,4 +206,7 @@ open_parser = parser_runtime.list_feedback() if hasattr(parser_runtime, "list_fe
 assert not open_norm, f"открытые feedback'и нормализатора: {open_norm}"
 assert not open_parser, f"открытые feedback'и парсера: {open_parser}"
 report["open_feedback"] = {"normalization": open_norm, "parser": open_parser}
+Path("tmp/smoke_agent.report.json").write_text(
+    json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8",
+)
 print("SMOKE OK", flush=True)

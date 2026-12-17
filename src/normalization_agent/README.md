@@ -97,7 +97,21 @@ $env:PARSER_SEMANTIC_MODE="lexical"
 ```
 
 Боевой smoke на живой LLM (ритуал приёмки правок цикла/промптов):
-`uv run python tmp/smoke_agent.py` — чистая БД, case-форма, JSONL-трасса.
+`uv run python tmp/smoke_agent.py` — чистая БД, case-форма, JSONL-трасса и
+`smoke_agent.report.json` с checkpoint/final workspace, compaction и feedback.
+
+Empty-DB acceptance на независимом replay-корпусе:
+
+```powershell
+uv run python tmp/acceptance_empty_db_replay.py --reset --run-name normalization-empty-db-cisco
+```
+
+Скрипт публикует parser fixture только с research Evidence, проверяет отсутствие
+replay RAW во всех `inspect_parser` payloads, выполняет batch через общий prompt,
+сохраняет/публикует только контроллером и затем в fresh process без LLM сравнивает
+normalized+lineage на 1752 disjoint строках. Манифест, initial/replay summaries,
+прогресс и run-specific трассы сохраняются в `tmp/`; это replay acceptance, не
+доказательство unknown generalization.
 
 ## Слои
 
@@ -118,7 +132,33 @@ reach into parser-agent internals»: долг shared-kernel закрыт в 2026
 `inspect`, `ingest`, `normalize`, `evidence`/`evidence-list`, `research`
 (+`research-search`/`research-list`/`research-show`), `batch`, `draft-save`/
 `draft-publish`/`draft-list`, `release-list`, `requirement-list`/`requirement-show`/
-`requirement-action`, `feedback-list`/`feedback-resolve`, `dream`/`dream-list`.
+`requirement-action`, `feedback-list`/`feedback-resolve`, `dream`/`dream-list`
+(+`dream-show`/`dream-artifacts`/`dream-artifact`).
+
+### Durable Dream и ingestion
+
+- `normalization-dream [--apply] [--watch]` — durable review/apply с раздельными
+  successful-only baselines, `DreamTrigger.due`, leases/retry, run-specific
+  provenance и artifacts. Подробный контракт — [DREAM.md](DREAM.md).
+- `normalization-ingest --parser-id ID "RAW"` — enqueue + одна обработка;
+  `--enqueue-only` оставляет pending, `--watch` запускает persistent worker,
+  `--list`/`--show` — read-only просмотр. Дедуп-ключ: parser_id + parser_release +
+  exact RAW + validated NormalizationContext. Covered не вызывает LLM; researched
+  требует exact expected/golden replay сохранённого draft до controller publish,
+  submitted case и проверку exact active version/content hash после публикации.
+- Синхронный `normalization-agent ingest` по-прежнему только capture evidence и
+  не заменяется outbox. Модель не сохраняет/публикует напрямую: research идёт через
+  существующий `NormalizationService.research` controller.
+- Runs/artifacts/ingestion доступны read-only через `NormalizationService` и
+  `services.runtime`: `get_dream_run`/`list_dream_runs`,
+  `get_dream_artifact`/`list_dream_artifacts`, `get_ingestion`/`list_ingestion`.
+
+Файловые трассы: `tmp/normalization_dream_runs/<id>/` и
+`tmp/normalization_ingestion/<ingestion_id>/attempt-<attempt>-<owner>.trace.jsonl`. Они содержат видимые
+messages/tool calls/results и usage metadata, но **не raw HTTP request и не
+`reasoning_content`**. DB artifacts используют gzip+base64, SHA-256 и исходный
+размер; retention 5 succeeded + 5 failed/dead_letter/interrupted (+pinned) удаляет
+только DB payload, не metadata runs и не файлы.
 
 Паритет структуры с parser_agent приведён к общему виду в 2026-12 (чеклист
 `DESIGN_agent-parity.md` выполнен и удалён; отложенные решения — в `AGENTS.md`,

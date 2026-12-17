@@ -184,7 +184,7 @@ def _validation_for_model(report: dict, detail: str) -> dict:
     }
 
 
-def build_tools(session: NormalizationSession) -> list:
+def build_tools(session: NormalizationSession, *, include_case_tools: bool = True) -> list:
     @registry_tool()
     def inspect_parser(parser_id: str) -> dict:
         """Показывает parser.description, record_schema[].description, output contract, Layers, компоненты, Evidence и normalization profile ровно одного parser."""
@@ -446,8 +446,7 @@ def build_tools(session: NormalizationSession) -> list:
         request_extraction,
         explain,
         report_capability_feedback,
-        set_case,
-        case_status,
-        submit,
     ]
+    if include_case_tools:
+        tools.extend([set_case, case_status, submit])
     return tools

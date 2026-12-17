@@ -94,7 +94,9 @@ hash, а не копированием старого значения и не �
 с `expected_draft_id`/`actual_draft_id`, а не перезаписывает чужую работу.
 Повторный `submit` после первого победителя возвращает `case_already_submitted`.
 Это ожидаемые service-отказы с `ok=false`, а не повод повторять mutation без
-изменения исходного draft.
+изменения исходного draft. В case-less batch `set_case`/`case_status`/`submit`
+вообще не предоставляются: `case_not_found` нельзя чинить угадыванием id, reasons
+возвращаются в `NormalizationResponse` внешнему контроллеру.
 
 ### `preview_required`: маркер успеха, не отказ
 

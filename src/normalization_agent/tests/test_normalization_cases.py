@@ -107,6 +107,14 @@ def test_form_errors_are_codes(published):
     assert attach_draft(case["case_id"], "absent-draft")["error"] == "normalization_draft_not_found"
 
 
+def test_case_tools_are_not_exposed_without_explicit_case_binding():
+    session = SimpleNamespace(parser_id="test.auth", message="", raw=RAW, work={})
+    names = {item.name for item in build_tools(session, include_case_tools=False)}
+    assert {"set_case", "case_status", "submit"}.isdisjoint(names)
+    default_names = {item.name for item in build_tools(session)}
+    assert {"set_case", "case_status", "submit"} <= default_names
+
+
 def test_case_tools_drive_form_to_submission(published):
     tools = {
         item.name: item

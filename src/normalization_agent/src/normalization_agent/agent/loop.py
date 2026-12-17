@@ -177,7 +177,7 @@ def run_suggest(
         initial_case = case_service.get_case(case_id)
         initial_case_draft_id = None if initial_case is None else initial_case["form"].get("draft_id")
     session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot, allow_save=allow_save)
-    tools = build_tools(session)
+    tools = build_tools(session, include_case_tools=case_id is not None)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = make_model_metrics()
 
