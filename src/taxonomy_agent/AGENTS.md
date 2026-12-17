@@ -5,15 +5,21 @@
 
 ## Граница вертикального среза
 
-- Реализованы только домен, детерминированный engine, in-memory search service и
-  read-only bundled reference MP SIEM 8.0. LLM, storage, migrations, outbox и Dream
-  здесь пока отсутствуют и не должны появляться как неиспользуемые заготовки.
+- Реализованы домен, детерминированный engine, полный search service, read-only
+  bundled reference MP SIEM 8.0, SQLAlchemy/Alembic storage и публичный runtime.
+  LLM, case/research/outbox и Dream отсутствуют; их таблицы и заготовки запрещены.
 - Единственный вход mapping — `TaxonomyObservation`, собранный `build_observation`
   из `NormalizationResult`, ParserDefinition.description, release metadata и полного
   набора FieldDefinition + lineage. Отсутствующие metadata дают typed errors; типы и
   описания не выдумываются. RAW существует только как `raw_evidence`, не как source.
 - Слои: `agent/entrypoints → services → {engine, storage} → domain`. Домен отвечает
-  за форму и content identity, engine — за mapping и семантическую валидацию.
+  за форму и content identity, engine — за mapping и семантическую валидацию,
+  storage — только за persistence, services — за I/O и оркестрацию.
+- `save_draft` принимает только version 0; `publish_draft` — единственный release path.
+  Draft-id включает base_release + normalization_release + snapshot. Публикация
+  валидирует все mappings/evidence, монотонна и атомарна с semantic reindex.
+- Runtime `map` использует существующий `NormalizationService`, настоящие
+  ParserDefinition/FieldDefinition и возвращает только `MappingResult`.
 - Код не создаёт вердикты и не принимает вердикты от модели.
 
 ## Непреодолимые правила
@@ -44,8 +50,9 @@
 же БД не являются источником normalized names.
 
 Ordinary/semantic/hybrid search обязан покрывать ВСЕ 666 documents, включая optional,
-datafield/numfield, descriptions, Enum values и полную category hierarchy. Индекс в
-памяти детерминирован; embedding I/O только в services через `agent_core.embedding`.
+datafield/numfield, descriptions, Enum values и полную category hierarchy. Индекс
+персистируется per embedding model; embedding I/O только в services через
+`agent_core.embedding`. Lazy reindex и publication reindex атомарны с их транзакцией.
 `provider_mode` честно сообщает `semantic`/`lexical`/`lexical_fallback:<диагноз>`.
 Нельзя сокращать поиск до required fields или глобально отключать настроенный provider.
 

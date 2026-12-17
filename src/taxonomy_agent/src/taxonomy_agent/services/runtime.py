@@ -1,0 +1,276 @@
+"""Public deterministic taxonomy runtime for persistence, search and event mapping."""
+
+from typing import cast
+
+from normalization_agent.domain.models.registry import NormalizationResult
+from normalization_agent.services.runtime import NormalizationService
+from sqlalchemy.orm import Session
+
+from taxonomy_agent.domain.models.mapping import MappingResult
+from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyField, TaxonomySnapshot, TaxonomyValue
+from taxonomy_agent.engine.mapping import apply_mapping
+from taxonomy_agent.engine.observation import build_observation
+from taxonomy_agent.services.publication import publish_draft as publish_release
+from taxonomy_agent.services.reference import load_taxonomy
+from taxonomy_agent.services.search import SearchMode, SemanticMode, TaxonomySearchService
+from taxonomy_agent.services.semantic import embedding_client as configured_embedding_client
+from taxonomy_agent.services.semantic import (
+    documents_state_hash,
+    index_snapshot,
+    model_name,
+    semantic_mode as configured_semantic_mode,
+)
+from taxonomy_agent.storage import drafts, releases, semantic_index
+from taxonomy_agent.storage.db import engine, ensure_schema, session_scope
+
+
+class TaxonomyService:
+    """Orchestrate the active release, drafts, persistent search and normalized mapping."""
+
+    def __init__(
+        self,
+        normalization_service: NormalizationService | None = None,
+        *,
+        embedding_client: object | None = None,
+        embedding_model: str | None = None,
+        semantic_mode: SemanticMode | None = None,
+    ) -> None:
+        self.normalization_service = normalization_service or NormalizationService()
+        self._embedding_client = embedding_client
+        self._embedding_model = embedding_model or model_name()
+        self._semantic_mode: SemanticMode = semantic_mode or cast(SemanticMode, configured_semantic_mode())
+
+    def _client(self):
+        if self._semantic_mode == "lexical":
+            return None
+        return self._embedding_client if self._embedding_client is not None else configured_embedding_client()
+
+    def load_active(self) -> TaxonomySnapshot:
+        """Load the active immutable release or full version-zero reference seed."""
+        ensure_schema()
+        with Session(engine()) as session:
+            return releases.load_active(session, load_taxonomy())
+
+    def load_release(self, version: int) -> TaxonomySnapshot | None:
+        """Load a historical release, including the synthetic version-zero seed."""
+        ensure_schema()
+        with Session(engine()) as session:
+            return releases.load_release(session, version, load_taxonomy())
+
+    def status(self) -> dict:
+        """Report active content and persistent semantic completeness for this model."""
+        snapshot = self.load_active()
+        with Session(engine()) as session:
+            indexed = semantic_index.count_embeddings(session, self._embedding_model)
+            state = semantic_index.index_state(session, self._embedding_model)
+        return {
+            "ok": True,
+            "release": snapshot.version,
+            "content_hash": snapshot.content_hash,
+            "fields": len(snapshot.fields),
+            "values": len(snapshot.values),
+            "categories": len(snapshot.categories),
+            "mappings": len(snapshot.mappings),
+            "semantic_embeddings": indexed,
+            "semantic_indexed": state == documents_state_hash(snapshot),
+            "embedding_model": self._embedding_model,
+        }
+
+    def get_draft(self, draft_id: str) -> dict | None:
+        """Read one full draft and its version-zero candidate snapshot."""
+        ensure_schema()
+        with Session(engine()) as session:
+            return drafts.get_draft(session, draft_id)
+
+    def drafts(self) -> dict:
+        """List draft summaries without publishing or mutating them."""
+        ensure_schema()
+        with Session(engine()) as session:
+            items = drafts.list_drafts(session)
+        return {"ok": True, "items": items, "total": len(items)}
+
+    def releases(self) -> dict:
+        """List persistent releases plus the bundled version-zero baseline."""
+        active = self.load_active()
+        with Session(engine()) as session:
+            records = releases.list_releases(session)
+            items = [{
+                "version": record.version,
+                "content_hash": record.content_hash,
+                "normalization_release": record.normalization_release,
+                "created_at": record.created_at,
+                "active": record.version == active.version,
+            } for record in records]
+        seed = load_taxonomy()
+        items.append({
+            "version": 0,
+            "content_hash": seed.content_hash,
+            "normalization_release": 0,
+            "created_at": None,
+            "active": active.version == 0,
+        })
+        return {"ok": True, "items": items, "total": len(items)}
+
+    def save_draft(
+        self,
+        snapshot: TaxonomySnapshot,
+        *,
+        normalization_release: int | None = None,
+        base_release: int | None = None,
+    ) -> dict:
+        """Save only version-zero content under its complete base/release identity."""
+        if snapshot.version != 0:
+            return {"ok": False, "error": "taxonomy_draft_version_must_be_zero"}
+        snapshot = snapshot.identified()
+        release = self.normalization_service.snapshot.version if normalization_release is None else normalization_release
+        with session_scope() as session:
+            return drafts.save_draft(
+                session,
+                snapshot,
+                normalization_release=release,
+                base_release=base_release,
+            )
+
+    def publish_draft(self, draft_id: str) -> dict:
+        """Publish through the sole release path, with provider failure rollback."""
+        return publish_release(
+            draft_id,
+            normalization_release=lambda: self.normalization_service.snapshot.version,
+            embedding_client=self._embedding_client,
+            embedding_model=self._embedding_model,
+            resolve_embedding_client=self._semantic_mode != "lexical",
+        )
+
+    def _search_service(self, snapshot: TaxonomySnapshot, *, build_semantic_index: bool) -> TaxonomySearchService:
+        client = self._client() if build_semantic_index else None
+        if not build_semantic_index or client is None:
+            return TaxonomySearchService(
+                snapshot,
+                embedding_client=client,
+                embedding_model=self._embedding_model,
+                semantic_mode=self._semantic_mode,
+            )
+        vectors: dict[str, list[float]] = {}
+        index_error = ""
+        try:
+            with session_scope() as session:
+                indexed = index_snapshot(
+                    session,
+                    snapshot,
+                    client=client,
+                    embedding_model=self._embedding_model,
+                )
+                if not indexed.get("ok"):
+                    session.rollback()
+                    index_error = str(indexed.get("error", "semantic_index_failed"))
+                else:
+                    vectors = {
+                        record.document_id: record.vector
+                        for record in semantic_index.all_embeddings(session, self._embedding_model)
+                    }
+        except Exception as error:
+            index_error = type(error).__name__
+        return TaxonomySearchService(
+            snapshot,
+            embedding_client=client,
+            embedding_model=self._embedding_model,
+            semantic_mode=self._semantic_mode,
+            preloaded_vectors=vectors if not index_error else None,
+            index_error=index_error,
+        )
+
+    def search_taxonomy(
+        self,
+        query: str,
+        kind: str = "",
+        mode: SearchMode = "hybrid",
+        limit: int = 12,
+    ) -> dict:
+        """Search all 666 active documents with persistent semantics or honest fallback."""
+        snapshot = self.load_active()
+        try:
+            service = self._search_service(snapshot, build_semantic_index=bool(query) and mode in {"semantic", "hybrid"})
+        except Exception as error:
+            service = TaxonomySearchService(
+                snapshot,
+                embedding_model=self._embedding_model,
+                semantic_mode="semantic",
+                index_error=type(error).__name__,
+            )
+        return service.search_taxonomy(query, kind, mode, limit)
+
+    def search(self, query: str, kind: str = "", mode: SearchMode = "hybrid", limit: int = 12) -> dict:
+        """Public search alias supporting exact, semantic and hybrid modes."""
+        return self.search_taxonomy(query, kind, mode, limit)
+
+    def search_ordinary(self, query: str, kind: str = "", limit: int = 12) -> dict:
+        """Run deterministic lexical/exact search without provider I/O."""
+        return self.search_taxonomy(query, kind, "exact", limit)
+
+    def search_semantic(self, query: str, kind: str = "", limit: int = 12) -> dict:
+        """Run persistent vector search with lexical degradation on failure."""
+        return self.search_taxonomy(query, kind, "semantic", limit)
+
+    def search_hybrid(self, query: str, kind: str = "", limit: int = 12) -> dict:
+        """Combine exact and persistent semantic scores over the complete corpus."""
+        return self.search_taxonomy(query, kind, "hybrid", limit)
+
+    def get_taxonomy_field(self, name: str) -> TaxonomyField | None:
+        """Inspect any active field, including optional and automatic fields."""
+        return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_taxonomy_field(name)
+
+    def get_taxonomy_values(self, field: str = "") -> list[TaxonomyValue]:
+        """Read all active Enum values or those of one field."""
+        return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_taxonomy_values(field)
+
+    def get_taxonomy_categories(self, generic: str = "", high: str = "", low: str = "") -> list[TaxonomyCategory]:
+        """Read and filter the complete active category hierarchy."""
+        return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_taxonomy_categories(generic, high, low)
+
+    def get_mapping_guidelines(self) -> str:
+        """Read the bundled mapping-order guideline."""
+        return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_mapping_guidelines()
+
+    def map(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:
+        """Normalize, build a metadata-rich observation and apply its active mapping."""
+        normalized = NormalizationResult.model_validate(self.normalization_service.normalize(parser_id, raw, context))
+        if not normalized.ok or normalized.errors:
+            return MappingResult(
+                ok=False,
+                event={},
+                lineage=[],
+                errors=normalized.errors or ["normalization_failed"],
+                unmapped_normalized=[],
+            )
+        taxonomy = self.load_active()
+        normalization_release = self.normalization_service.snapshot.version
+        candidates = [item for item in taxonomy.mappings if item.parser_id == parser_id]
+        definition = next(
+            (item for item in candidates if item.normalization_release == normalization_release),
+            None,
+        )
+        if definition is None:
+            if candidates:
+                pinned = max(item.normalization_release for item in candidates)
+                error = f"stale_normalization_release:expected={pinned}:actual={normalization_release}"
+            else:
+                error = f"taxonomy_mapping_not_found:{parser_id}:{normalization_release}"
+            return MappingResult(ok=False, event={}, lineage=[], errors=[error], unmapped_normalized=[])
+        parser = next(
+            (item for item in self.normalization_service.parser_snapshot.parsers if item.parser_id == parser_id),
+            None,
+        )
+        if parser is None:
+            error = f"taxonomy_mapping_not_found:{parser_id}:{normalization_release}"
+            return MappingResult(ok=False, event={}, lineage=[], errors=[error], unmapped_normalized=[])
+        built = build_observation(
+            normalized,
+            parser_description=parser.description,
+            family=parser.family,
+            parser_release=self.normalization_service.parser_snapshot.version,
+            normalization_release=normalization_release,
+            field_metadata=self.normalization_service.snapshot.normalization_fields,
+        )
+        if not built.ok or built.observation is None:
+            return MappingResult(ok=False, event={}, lineage=[], errors=built.errors, unmapped_normalized=[])
+        return apply_mapping(definition, taxonomy, built.observation)

@@ -1,0 +1,126 @@
+import json
+
+from normalization_agent.domain.models.registry import (
+    EvidenceCase,
+    FieldDefinition,
+    NormalizationDefinition,
+    NormalizationSnapshot,
+    Rule,
+)
+from normalization_agent.services.runtime import NormalizationService
+from parser_agent.domain.models.contracts import parser_output_contract
+from parser_agent.domain.models.registry import Composite, FieldSpec, Literal, ParserDefinition, make_layer
+from parser_agent.engine import build_snapshot
+from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
+from taxonomy_agent.services.runtime import TaxonomyService
+
+from conftest import PARSER_DESCRIPTION, PARSER_ID, expected_cisco_event
+
+
+def real_normalization_service(replay_data: dict, field_metadata: list[FieldDefinition], version: int = 1):
+    raw = replay_data["raw"]
+    parser = ParserDefinition(
+        parser_id=PARSER_ID,
+        family="cisco.106100",
+        layers=[make_layer(id="root", composite="CISCO_FIRST_HIT")],
+        required_fields=["message"],
+        record_schema=[FieldSpec(name="message", source="$.message", description="Complete proven Cisco event")],
+        evidence=[{"raw": raw, "expected": {"message": raw}}],
+        negative_evidence=["not a cisco event"],
+        description=PARSER_DESCRIPTION,
+    )
+    parser_snapshot = build_snapshot(
+        literals=[Literal(
+            name="CISCO_RAW",
+            values=[raw],
+            negative_examples=["not a cisco event"],
+            description="Current Cisco first-hit fixture",
+        )],
+        composites=[Composite(
+            name="CISCO_FIRST_HIT",
+            pattern="%{CISCO_RAW:message}",
+            positive_examples=[raw],
+            negative_examples=["not a cisco event"],
+            description="Complete current Cisco fixture",
+        )],
+        parsers=[parser],
+        family_descriptions={"cisco.106100": "Cisco ASA 106100 first-hit fixture"},
+        enrich=False,
+    ).model_copy(update={"version": version})
+    actual_parser = parser_snapshot.parsers[0]
+    normalized = replay_data["normalized"]
+    profile = NormalizationDefinition(
+        parser_id=PARSER_ID,
+        parser_release=version,
+        parser_schema_version=parser_output_contract(actual_parser, version).schema_version,
+        rules=[
+            Rule(
+                name=f"{name}_fixture",
+                field=name,
+                source=f"const:{json.dumps(value, ensure_ascii=False, separators=(',', ':'))}",
+            )
+            for name, value in sorted(normalized.items())
+        ],
+        required_fields=sorted(normalized),
+        allowed_fields=sorted(normalized),
+        evidence=[EvidenceCase(raw=raw, expected=normalized)],
+        negative_evidence=["not a cisco event"],
+    )
+    snapshot = NormalizationSnapshot(
+        version=version,
+        normalization_fields=field_metadata,
+        normalization_profiles=[profile],
+    )
+    return NormalizationService(parser_snapshot, snapshot)
+
+
+def test_real_normalization_observation_and_active_mapping_produce_mp_event(
+    replay_data: dict,
+    field_metadata: list[FieldDefinition],
+    candidate: TaxonomySnapshot,
+    monkeypatch,
+    tmp_path,
+):
+    normalization = real_normalization_service(replay_data, field_metadata)
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'runtime.db'}")
+    service = TaxonomyService(normalization, semantic_mode="lexical")
+
+    direct = normalization.normalize(PARSER_ID, replay_data["raw"])
+    assert direct["ok"] is True, direct["errors"]
+    assert direct["normalized"] == replay_data["normalized"]
+    missing = service.map(PARSER_ID, replay_data["raw"])
+    assert missing.ok is False
+    assert missing.errors == [f"taxonomy_mapping_not_found:{PARSER_ID}:1"]
+
+    saved = service.save_draft(candidate, normalization_release=1)
+    published = service.publish_draft(saved["draft_id"])
+    assert published["ok"] is True, published
+    result = service.map(PARSER_ID, replay_data["raw"])
+    assert result.ok is True, result.errors
+    assert result.event == expected_cisco_event()
+    assert {item.field for item in result.lineage} == set(result.event)
+    action = next(item for item in result.lineage if item.field == "action")
+    assert action.normalized_field == "event_action"
+    assert action.normalized_lineage is not None
+    assert action.normalized_lineage.rule == "event_action_fixture"
+
+    stale_normalization = real_normalization_service(replay_data, field_metadata, version=2)
+    stale = TaxonomyService(stale_normalization, semantic_mode="lexical").map(PARSER_ID, replay_data["raw"])
+    assert stale.ok is False
+    assert stale.errors == ["stale_normalization_release:expected=1:actual=2"]
+
+
+def test_runtime_rejects_not_ok_normalization_without_inventing_errors(
+    replay_data: dict,
+    field_metadata: list[FieldDefinition],
+    monkeypatch,
+):
+    normalization = real_normalization_service(replay_data, field_metadata)
+    direct = normalization.normalize(PARSER_ID, replay_data["raw"])
+    direct["ok"] = False
+    direct["errors"] = []
+    monkeypatch.setattr(normalization, "normalize", lambda *args: direct)
+    service = TaxonomyService(normalization, semantic_mode="lexical")
+    result = service.map(PARSER_ID, replay_data["raw"])
+    assert result.ok is False
+    assert result.errors == ["normalization_failed"]

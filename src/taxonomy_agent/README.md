@@ -1,100 +1,127 @@
 # taxonomy-agent
 
-Детерминированный вертикальный срез третьего агента: преобразование результата
-`normalization-agent` в плоское событие **MaxPatrol SIEM 8.0** с полной mapping
-lineage. В пакете нет LLM, БД, storage, outbox и Dream.
+Детерминированный третий контур: результат `normalization-agent` преобразуется в
+плоское событие **MaxPatrol SIEM 8.0** с полной mapping lineage. Пакет включает полный
+ordinary/semantic/hybrid search, собственную SQLAlchemy/Alembic схему и публичный
+`TaxonomyService`. LLM, case/research/outbox, run-файлы и Dream здесь отсутствуют.
 
-## Публичная поверхность
+## Публичный runtime
 
 ```python
-from taxonomy_agent.engine import apply_mapping, build_observation, validate_event, validate_mapping
-from taxonomy_agent.reference import load_taxonomy
+from taxonomy_agent import TaxonomyService
+from taxonomy_agent.services.reference import load_taxonomy
 
-taxonomy = load_taxonomy()
-built = build_observation(
-    normalization_result,
-    parser_description=parser.description,
-    family=parser.family,
-    parser_release=parser_snapshot.version,
-    normalization_release=normalization_snapshot.version,
-    field_metadata=normalization_snapshot.normalization_fields,
-)
-assert built.ok, built.errors
-result = apply_mapping(definition, taxonomy, built.observation)
+service = TaxonomyService()  # существующий NormalizationService используется по умолчанию
+active = service.load_active()
+status = service.status()
+
+found = service.search_ordinary("src.port", kind="field")
+semantic = service.search_semantic("peer endpoint", kind="field")
+hybrid = service.search_hybrid("Firewall Rules Usage", kind="category")
+
+candidate = active.model_copy(update={"version": 0, "mappings": [definition], "content_hash": ""}).identified()
+saved = service.save_draft(candidate, normalization_release=normalization_release)
+published = service.publish_draft(saved["draft_id"])
+assert published["ok"], published
+
+result = service.map(parser_id, raw, context)
 assert result.ok, result.errors
 ```
 
-Единственный mapping input — `TaxonomyObservation`. Builder соединяет normalized values
-с `FieldDefinition.name/type/description` и обязательной lineage, добавляет parser/
-release metadata, `NormalizationContext` и unused captures с optional reasons.
-Отсутствующие metadata/lineage возвращают typed errors; типы и описания не выводятся
-из значений. RAW сохраняется только как untrusted `raw_evidence` и никогда не читается
-mapping engine. `MappingRule.source_kind` допускает только `normalized_field` и `constant`.
+`load_active()` возвращает version 0 из полного bundled seed до первой публикации.
+Доступны `load_release`, `get_draft`, `drafts`, `releases`, taxonomy getters и
+`search_taxonomy(query, kind="", mode="exact|semantic|hybrid")`. Database URL —
+`TAXONOMY_DATABASE_URL` (default `sqlite:///taxonomy_agent.db`). Схема создаётся только
+собственными Alembic migrations с версией `taxonomy_alembic_version`:
 
-Результат содержит:
+```powershell
+uv run alembic -c alembic.ini upgrade head
+```
 
-- `event` — плоский `dict[str, object]` с ключами вроде `event_src.vendor`;
-- `lineage` — происхождение каждого созданного поля, включая constants и value maps;
-- `errors` — стабильные коды из `ERROR_CATALOG`;
-- `unmapped_normalized` — фактически неперенесённые поля; ошибку дают только те из
-  них, для которых нет непустой `unused_normalized_reasons` причины;
-- `ok` — производное `not errors`, а не модельный вердикт.
+Migration `0001` создаёт только четыре consumed tables: `taxonomy_metadata`,
+`taxonomy_releases`, `taxonomy_drafts`, `taxonomy_semantic_embeddings`.
 
-`validate_mapping` дополнительно проигрывает evidence и сравнивает весь expected
-event рекурсивно и строго по типам (`True != 1`, `1 != 1.0`). Необязательный аргумент
-`normalized_fields` проверяет полный normalized contract, а не только поля evidence.
+## Drafts и атомарная публикация
 
-## Время и условия
+В draft сохраняется только snapshot с `version=0`. Его content-id включает
+`base_release + normalization_release + snapshot`, поэтому одинаковое содержимое на
+разных базах — разные черновики. `save_draft` идемпотентен для полной идентичности.
 
-Все `DateTime` targets приводятся к UTC ISO-8601 с `Z`. Aware offsets конвертируются.
-Naive timestamp требует `MappingRule.timezone`; без неё возвращается
-`naive_datetime_requires_timezone`, текущее время никогда не подставляется.
+`publish_draft` — единственный путь в releases. Он:
 
-`MappingCondition(format="ip"|"hostname")` реализован через закрытый в коде реестр
-предикатов. Неподходящая форма пропускается. Hostname не принимает IP, пробелы и
-составные значения с `/`; новые format handlers добавляет владелец кода.
+1. отклоняет stale base и stale normalization release;
+2. для **каждого** `MappingDefinition` проверяет targets, MP guideline order, полное
+   normalized coverage и **каждый** exact evidence event (типы строгие, `True != 1`);
+3. блокирует `taxonomy_metadata.active_release`, повторяет release-проверки и назначает
+   следующий monotonic version;
+4. перестраивает semantic index в той же транзакции.
 
-## Полный taxonomy search
+Ошибка любого evidence или mapping не создаёт частичный release. Ошибка embedding
+provider откатывает release, active metadata, частично записанные vectors и publication
+status черновика. Изменения старого опубликованного snapshot не происходят.
 
-`TaxonomySearchService` строит детерминированный in-memory index всех **666 documents**
-и предоставляет `search_taxonomy`, `get_taxonomy_field`, `get_taxonomy_values`,
-`get_taxonomy_categories` и `get_mapping_guidelines`. Поиск по умолчанию охватывает все
-kinds; `kind=field|value|category` ограничивает выдачу. Есть exact/substring,
-`semantic` и `hybrid` modes, включая descriptions, optional/datafield/numfield и
-category hierarchy.
+## Normalization → observation → MP event
 
-Semantic/hybrid используют только `agent_core.embedding.encode/encode_many` и общий
-lexical scoring. Client/model внедряются вызывающей стороной; embedding I/O находится
-в services, engine остаётся чистым. Ответ сообщает `provider_mode=semantic`, `lexical`
-или `lexical_fallback:<диагноз>`. Ошибка провайдера не скрывается и не отключает поиск.
-`semantic_mode="lexical"` предназначен для изолированных unit-тестов/явного local mode,
-а не для глобального отключения настроенных embeddings. Persistence и atomic reindex —
-следующая storage-фаза, здесь их нет.
+Единственный mapping input — `TaxonomyObservation`. Runtime вызывает существующий
+`NormalizationService.normalize`, валидирует результат как `NormalizationResult`, затем
+`build_observation` соединяет normalized values с настоящими `ParserDefinition.description`,
+`family`, parser release и полным набором `FieldDefinition` + lineage. После этого выбирается
+active `MappingDefinition` для `parser_id + normalization_release` и вызывается чистый
+`apply_mapping`. Возвращается `MappingResult`, включая typed
+`taxonomy_mapping_not_found` / `stale_normalization_release`; LLM не вызывается.
 
-## Taxonomy reference
+RAW сохраняется только как untrusted `raw_evidence` и никогда не читается mapping engine.
+`MappingRule.source_kind` допускает только `normalized_field` и `constant`. Отсутствующие
+metadata/lineage возвращают typed errors; типы и описания не выводятся из значений.
 
-Bundled `reference/mp_siem_8.0.json` извлечён READ-ONLY из R028 SQLite и содержит:
+Результат содержит плоский `event`, `lineage` каждого output field, стабильные `errors` и
+`unmapped_normalized`. Каждое normalized field либо mapped, либо имеет непустую причину
+в `unused_normalized_reasons`. `ok` выводится кодом как `not errors`.
 
-| Данные | Количество |
-|---|---:|
-| Fields | 212 |
-| Enum values | 232 |
-| Categories | 222 |
+## Полный persistent taxonomy search
 
-Required fields не захардкожены: engine получает их из `TaxonomyField.required`.
-`TaxonomySnapshot.identified()` вычисляет SHA-256 через публичный
-`parser_agent.domain.models.primitives.canonical_hash` по канонически отсортированному
-содержимому. Release `version` в content hash не входит.
+`TaxonomySearchService` и runtime охватывают все **666 documents**: 212 fields,
+232 Enum values и 222 categories, включая optional, automatic, datafield/numfield,
+descriptions и полную category hierarchy. `kind=field|value|category` ограничивает выдачу.
+Exact/substring, semantic и hybrid modes используют один и тот же полный corpus.
 
-Семантика Cisco-теста адаптирована из R028, но имена источников взяты из актуального
-`normalization-empty-db-cisco.replay.jsonl`: `source_ip`, `destination_ip`,
-`event_action`, `event_timestamp` и т.д. Старые mapping field names не копируются.
+Vectors и content hashes сохраняются отдельно для каждой embedding model. Canonical state
+в metadata подтверждает полноту индекса; lazy search строит отсутствующий индекс, publish
+переиндексирует атомарно с release. Provider I/O использует только
+`agent_core.embedding.encode/encode_many`; конфигурационная обвязка находится в
+`services.semantic` и читает `EMBED_API_MODEL`, `EMBED_API_BASE_URL`, `EMBED_API_KEY`
+(с общими `PARSER_AI_*` fallback). По умолчанию используется реальный настроенный provider.
+
+Поиск не падает при provider failure: `provider_mode` честно сообщает `semantic`, `lexical`
+или `lexical_fallback:<диагноз>`, а выдача продолжается lexical scoring.
+`TAXONOMY_SEMANTIC_MODE=lexical` предназначен только для isolated tests/explicit local mode,
+не для глобального отключения настроенных embeddings.
+
+## Taxonomy reference и content identity
+
+`services.reference.load_taxonomy()` читает READ-ONLY bundled `mp_siem_8.0.json` и
+возвращает identified snapshot с 666 taxonomy entities и `mappings=[]`. Обновлённый
+`TaxonomySnapshot.content_hash` — SHA-256 через публичный
+`parser_agent.domain.models.primitives.canonical_hash`; каноническая сортировка делает hash
+независимым от порядка коллекций, release `version` в него не входит. Consumed mappings
+входят в hash, поэтому изменение любого mapping/evidence меняет identity release.
+
+Девять required fields не захардкожены: engine получает их из `TaxonomyField.required`.
+DateTime targets приводятся к UTC; naive timestamp требует explicit IANA timezone.
+Condition formats — закрытый реестр `ip`/`hostname`. Неизвестные и automatic targets
+запрещены, defaults и текущее время не подставляются.
+
+Семантика Cisco-теста использует актуальные normalized names: `source_ip`,
+`destination_ip`, `event_action`, `event_timestamp` и т.д., а не старые R028 aliases.
 
 ## Проверка
 
 ```powershell
 uv sync
-just test
+just test          # ruff + import-linter + docs + errors + pyright + non-DB pytest
+just test-fast     # SQLite/local non-DB tests only
+just db            # PostgreSQL integration marker; требует отдельную тестовую БД
 ```
 
-Все тесты non-DB. Подробные правила — в `AGENTS.md`.
+Подробные правила слоёв — в `AGENTS.md`, `domain/AGENTS.md`, `engine/AGENTS.md`,
+`storage/AGENTS.md` и `services/AGENTS.md`.

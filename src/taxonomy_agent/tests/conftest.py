@@ -3,7 +3,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from normalization_agent.domain.models.registry import FieldDefinition, NormalizationContext, NormalizationResult, Provenance
+from normalization_agent.domain.models.registry import (
+    FieldDefinition,
+    NormalizationContext,
+    NormalizationResult,
+    NormalizationSnapshot,
+    Provenance,
+)
+from normalization_agent.services.runtime import NormalizationService
+from parser_agent.domain.models.registry import RegistrySnapshot
 from taxonomy_agent.domain.models.mapping import (
     MappingCondition,
     MappingDefinition,
@@ -14,6 +22,7 @@ from taxonomy_agent.domain.models.mapping import (
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.reference import load_taxonomy
+from taxonomy_agent.services.runtime import TaxonomyService
 
 
 PARSER_ID = "cisco.106100.first_hit.asa_host"
@@ -182,6 +191,37 @@ def definition(observation: TaxonomyObservation) -> MappingDefinition:
             "event_outcome": "Blocked is represented by action=deny; the firewall verdict itself succeeded.",
             "event_severity_name": "The numeric event_severity already determines importance without a second mapping.",
         },
+    )
+
+
+@pytest.fixture
+def candidate(taxonomy: TaxonomySnapshot, definition: MappingDefinition) -> TaxonomySnapshot:
+    return taxonomy.model_copy(update={
+        "version": 0,
+        "mappings": [definition],
+        "content_hash": "",
+    }).identified()
+
+
+@pytest.fixture
+def normalization_service(field_metadata: list[FieldDefinition]) -> NormalizationService:
+    return NormalizationService(
+        RegistrySnapshot(version=1),
+        NormalizationSnapshot(version=1, normalization_fields=field_metadata),
+    )
+
+
+@pytest.fixture
+def taxonomy_service(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    normalization_service: NormalizationService,
+) -> TaxonomyService:
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'taxonomy.db'}")
+    return TaxonomyService(
+        normalization_service,
+        embedding_model="test-embeddings",
+        semantic_mode="lexical",
     )
 
 

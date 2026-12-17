@@ -3,6 +3,7 @@
 from pydantic import Field, model_validator
 
 from parser_agent.domain.models.primitives import RegistryModel, canonical_hash
+from taxonomy_agent.domain.models.mapping import MappingDefinition
 
 
 class TaxonomyField(RegistryModel):
@@ -40,6 +41,10 @@ class TaxonomySnapshot(RegistryModel):
     fields: list[TaxonomyField] = Field(default_factory=list, description="All event fields, including optional and automatic fields")
     values: list[TaxonomyValue] = Field(default_factory=list, description="All allowed values for all Enum fields")
     categories: list[TaxonomyCategory] = Field(default_factory=list, description="All valid event category hierarchy rows")
+    mappings: list[MappingDefinition] = Field(
+        default_factory=list,
+        description="Consumed normalized-to-taxonomy mappings pinned to parser and normalization releases",
+    )
     content_hash: str = Field(default="", description="Canonical SHA-256 content identity filled by identified()")
 
     @model_validator(mode="after")
@@ -53,6 +58,9 @@ class TaxonomySnapshot(RegistryModel):
         category_keys = [(item.generic, item.high, item.low) for item in self.categories]
         if len(category_keys) != len(set(category_keys)):
             raise ValueError("taxonomy category rows must be unique")
+        mapping_keys = [(item.parser_id, item.normalization_release) for item in self.mappings]
+        if len(mapping_keys) != len(set(mapping_keys)):
+            raise ValueError("taxonomy mappings must be unique per parser and normalization release")
         if self.content_hash and self.content_hash != self.compute_content_hash():
             raise ValueError("taxonomy_content_hash_mismatch")
         return self
@@ -71,11 +79,16 @@ class TaxonomySnapshot(RegistryModel):
             (item.model_dump(mode="json") for item in self.categories),
             key=lambda item: (item["generic"], item["high"], item["low"]),
         )
+        mappings = sorted(
+            (item.model_dump(mode="json") for item in self.mappings),
+            key=lambda item: (item["parser_id"], item["normalization_release"], canonical_hash(item)),
+        )
         return canonical_hash({
             "taxonomy": self.taxonomy,
             "fields": fields,
             "values": values,
             "categories": categories,
+            "mappings": mappings,
         })
 
     def identified(self) -> "TaxonomySnapshot":

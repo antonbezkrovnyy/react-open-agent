@@ -12,11 +12,15 @@ test:
     uv run python scripts/check_domain_docs.py
     uv run python scripts/check_error_codes.py
     uv run pyright
-    uv run pytest -q
+    uv run pytest -q -m "not db"
 
-# This vertical slice has no DB tests; keep the familiar package command.
+# Local SQLite and pure tests; PostgreSQL and live providers are not required.
 test-fast:
-    uv run pytest -q
+    uv run pytest -q -m "not db"
+
+# PostgreSQL integration only; run against a disposable taxonomy test database.
+db:
+    uv run pytest -q -m db
 
 lint:
     uv run ruff check .

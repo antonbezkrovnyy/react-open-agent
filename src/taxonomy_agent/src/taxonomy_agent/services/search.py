@@ -36,13 +36,17 @@ class TaxonomySearchService:
         embedding_client: object | None = None,
         embedding_model: str = "lexical",
         semantic_mode: SemanticMode = "auto",
+        preloaded_vectors: dict[str, list[float]] | None = None,
+        index_error: str = "",
     ) -> None:
         self.snapshot = snapshot
         self.documents = build_taxonomy_documents(snapshot)
         self.embedding_client = embedding_client
         self.embedding_model = embedding_model
         self.semantic_mode = semantic_mode
-        self._vectors: dict[str, list[float]] = {}
+        self._vectors: dict[str, list[float]] = dict(preloaded_vectors or {})
+        self._preloaded = preloaded_vectors is not None
+        self._index_error = index_error
         self._lock = threading.RLock()
 
     def _semantic_search_data(
@@ -51,6 +55,8 @@ class TaxonomySearchService:
     ) -> tuple[str, list[float] | None, dict[str, list[float]]]:
         if self.semantic_mode == "lexical":
             return "lexical", None, {}
+        if self._index_error:
+            return f"lexical_fallback:{self._index_error}", None, {}
         if self.embedding_client is None:
             if self.semantic_mode == "semantic":
                 return "lexical_fallback:embedding_client_unavailable", None, {}
@@ -58,7 +64,7 @@ class TaxonomySearchService:
         try:
             query_vector = encode(self.embedding_client, query, self.embedding_model)
             with self._lock:
-                if not self._vectors:
+                if not self._vectors and not self._preloaded:
                     vectors: dict[str, list[float]] = {}
                     for start in range(0, len(self.documents), 64):
                         batch = self.documents[start:start + 64]

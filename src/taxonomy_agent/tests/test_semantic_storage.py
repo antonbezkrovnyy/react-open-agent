@@ -1,0 +1,125 @@
+from types import SimpleNamespace
+
+from normalization_agent.services.runtime import NormalizationService
+from sqlalchemy.orm import Session
+
+from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
+from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.storage.db import engine
+from taxonomy_agent.storage.semantic_index import count_embeddings, index_state
+
+
+class PersistentFakeEmbeddings:
+    def __init__(self, *, fail: bool = False, fail_after_batches: int | None = None):
+        self.embeddings = self
+        self.fail = fail
+        self.fail_after_batches = fail_after_batches
+        self.batch_calls = 0
+        self.query_calls = 0
+
+    def create(self, model, input):
+        texts = input if isinstance(input, list) else [input]
+        if isinstance(input, list):
+            self.batch_calls += 1
+        else:
+            self.query_calls += 1
+        if self.fail or (self.fail_after_batches is not None and self.batch_calls > self.fail_after_batches):
+            raise RuntimeError("provider unavailable")
+        data = []
+        for text in texts:
+            vector = [1.0, 0.0] if text == "peer endpoint" or '"id":"field:src.port"' in text else [0.0, 1.0]
+            data.append(SimpleNamespace(embedding=vector))
+        return SimpleNamespace(data=data)
+
+
+def _service(normalization_service: NormalizationService, client, monkeypatch, tmp_path) -> TaxonomyService:
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'semantic.db'}")
+    return TaxonomyService(
+        normalization_service,
+        embedding_client=client,
+        embedding_model="persistent-fake",
+        semantic_mode="auto",
+    )
+
+
+def test_semantic_index_persists_all_666_documents_and_is_reused(
+    normalization_service: NormalizationService,
+    candidate: TaxonomySnapshot,
+    monkeypatch,
+    tmp_path,
+):
+    client = PersistentFakeEmbeddings()
+    service = _service(normalization_service, client, monkeypatch, tmp_path)
+    saved = service.save_draft(candidate, normalization_release=1)
+    published = service.publish_draft(saved["draft_id"])
+    assert published["ok"] is True, published
+    assert published["semantic_index"] == {
+        "ok": True,
+        "mode": "semantic",
+        "model": "persistent-fake",
+        "indexed": 666,
+    }
+    assert client.batch_calls == 11
+    with Session(engine()) as session:
+        assert count_embeddings(session, "persistent-fake") == 666
+        assert index_state(session, "persistent-fake")
+
+    found = service.search_semantic("peer endpoint", kind="field")
+    assert found["provider_mode"] == "semantic"
+    assert found["indexed"] == 666
+    assert found["items"][0]["id"] == "field:src.port"
+    assert client.batch_calls == 11
+    assert client.query_calls == 1
+
+    reloaded = TaxonomyService(
+        normalization_service,
+        embedding_client=client,
+        embedding_model="persistent-fake",
+        semantic_mode="auto",
+    )
+    hybrid = reloaded.search_hybrid("src.port", kind="field", limit=1000)
+    assert hybrid["provider_mode"] == "semantic"
+    assert next(item for item in hybrid["items"] if item["id"] == "field:src.port")["exact_score"] == 1.0
+    assert client.batch_calls == 11
+    assert reloaded.status()["semantic_embeddings"] == 666
+    assert reloaded.status()["semantic_indexed"] is True
+
+
+def test_provider_failure_rolls_back_release_metadata_draft_and_partial_vectors(
+    normalization_service: NormalizationService,
+    candidate: TaxonomySnapshot,
+    monkeypatch,
+    tmp_path,
+):
+    client = PersistentFakeEmbeddings(fail_after_batches=1)
+    service = _service(normalization_service, client, monkeypatch, tmp_path)
+    saved = service.save_draft(candidate, normalization_release=1)
+    result = service.publish_draft(saved["draft_id"])
+    assert result["ok"] is False
+    assert result["error"] == "semantic_index_failed"
+    assert result["semantic_index"]["error"] == "RuntimeError"
+    assert service.load_active().version == 0
+    assert service.get_draft(saved["draft_id"])["status"] == "draft"
+    with Session(engine()) as session:
+        assert count_embeddings(session, "persistent-fake") == 0
+        assert index_state(session, "persistent-fake") is None
+
+
+def test_runtime_search_remains_read_only_with_honest_lexical_fallback(
+    normalization_service: NormalizationService,
+    monkeypatch,
+    tmp_path,
+):
+    client = PersistentFakeEmbeddings(fail=True)
+    service = _service(normalization_service, client, monkeypatch, tmp_path)
+    result = service.search_semantic("src.port", kind="field")
+    assert result["ok"] is True
+    assert result["provider_mode"] == "lexical_fallback:RuntimeError"
+    assert result["items"][0]["id"] == "field:src.port"
+    with Session(engine()) as session:
+        assert count_embeddings(session, "persistent-fake") == 0
+        assert index_state(session, "persistent-fake") is None
+
+    exact = service.search_ordinary("src.port", kind="field")
+    assert exact["provider_mode"] == "lexical"
+    assert exact["items"][0]["id"] == "field:src.port"

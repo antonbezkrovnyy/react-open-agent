@@ -1,13 +1,27 @@
 # AGENTS.md — services/
 
-- Services own all embedding/provider and reference-file I/O. Engine stays pure.
-- The in-memory index always covers the entire snapshot: fields + Enum values +
-  categories (666 documents for MP SIEM 8.0), never only required fields.
+- Services own all embedding/provider and reference-file I/O. Engine stays pure;
+  storage receives only already loaded domain snapshots and performs persistence.
+- The index always covers the entire snapshot: fields + Enum values + categories
+  (666 documents for MP SIEM 8.0), never only required fields. Vectors and canonical
+  all-document state are persistent per model in `taxonomy_semantic_embeddings` and
+  `taxonomy_metadata`.
 - Use `agent_core.embedding.encode/encode_many/lexical_score`; do not create a custom
-  embedding algorithm or client wrapper. Client and model are injected by the caller.
+  embedding algorithm. The taxonomy env wrapper builds the real configured provider
+  by default; client and model can be injected for isolated tests.
 - Search remains available on provider failure. Report `provider_mode` honestly as
   `semantic`, `lexical` or `lexical_fallback:<diagnosis>`; never hide degradation.
+  Failed lazy indexing rolls back and search remains read-only/lexical.
 - `semantic_mode="lexical"` is for isolated tests/explicit local operation only. Do
   not globally disable a configured provider.
-- No persistence, atomic reindex, DB, LLM or Dream in this foundation. Those concerns
-  belong to a later consumed storage/agent phase.
+- `save_draft` accepts only version-zero snapshots. `publish_draft` is the sole release
+  path: it validates every mapping target/order/coverage and exact evidence event,
+  rechecks base and normalization releases under the active metadata lock, assigns a
+  monotonic version and reindexes in the same transaction. Provider failure rolls back
+  release, metadata, vectors and draft publication state; there is no partial publish.
+- Public `TaxonomyService.map` calls the existing NormalizationService, rebuilds its
+  typed result, uses actual ParserDefinition/FieldDefinition metadata, resolves the
+  active mapping for parser_id + normalization_release and returns MappingResult.
+  No LLM call and no RAW mapping path belongs here.
+- LLM, case/research/outbox, run metadata/files and Dream remain outside this phase;
+  do not add unused service methods or tables for them.

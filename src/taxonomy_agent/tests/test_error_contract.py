@@ -10,6 +10,7 @@ CATALOGUED_EMITTER_CODES = {
     "missing_parser_description",
     "missing_normalized_metadata",
     "missing_normalized_lineage",
+    "normalization_failed",
     "unknown_taxonomy_field",
     "automatic_field_forbidden",
     "unsupported_condition_format",
@@ -34,6 +35,15 @@ CATALOGUED_EMITTER_CODES = {
     "invalid_taxonomy_kind",
     "invalid_search_mode",
     "invalid_search_limit",
+    "taxonomy_mapping_not_found",
+    "stale_normalization_release",
+    "taxonomy_draft_not_found",
+    "taxonomy_draft_version_must_be_zero",
+    "stale_taxonomy_draft",
+    "taxonomy_validation_failed",
+    "semantic_index_failed",
+    "taxonomy_active_release_metadata_missing",
+    "taxonomy_active_release_missing",
 }
 
 
