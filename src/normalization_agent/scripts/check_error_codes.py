@@ -16,7 +16,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from agent_core.checks import main_error_codes  # noqa: E402
 
 from normalization_agent.domain import ERROR_CATALOG  # noqa: E402
+from agent_core.error_coverage import main_error_coverage  # noqa: E402
 
 if __name__ == "__main__":
     verbose = "--verbose" in sys.argv or "-v" in sys.argv
-    sys.exit(main_error_codes(ERROR_CATALOG, Path(__file__).parent.parent / "tests", verbose))
+    package_root = Path(__file__).parent.parent
+    legacy = main_error_codes(ERROR_CATALOG, package_root / "tests", verbose)
+    coverage = main_error_coverage(
+        package_root / "src" / "normalization_agent",
+        package_root / "tests",
+        package_root / "tmp" / "error_coverage.json",
+        ERROR_CATALOG,
+    )
+    sys.exit(max(legacy, coverage))

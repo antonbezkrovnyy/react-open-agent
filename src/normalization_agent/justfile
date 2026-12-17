@@ -30,8 +30,7 @@ check:
 contract:
     uv run lint-imports
 
-# Контракт кодов ошибок: каталог сверяется с тестами (warning-only;
-# llm-код без recovery — блокирует)
+# Контракт ошибок: catalog → tests + AST emitters → catalog; отчёт tmp/error_coverage.json
 error-codes:
     uv run python scripts/check_error_codes.py
 
