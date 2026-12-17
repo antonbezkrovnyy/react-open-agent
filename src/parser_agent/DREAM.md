@@ -39,6 +39,11 @@ compaction, localization и связанную почту. Контур изме
 - **Время**: review/apply созревает при `age >= max_age_seconds`.
 - **Force**: явный вызов `maybe_run(force=True)` (например, конец corpus).
 - **Watch**: проверка выполняется каждые `interval_seconds` без участия человека.
+  PostgreSQL advisory lock (`parser_dream_registry`) не даёт второму worker
+  одновременно обслуживать один реестр.
+- **Parser feedback**: `parser_feedback` с `blocking=true` или recovered category
+  участвует в due-check наравне с exchange; evidence закрывается только после
+  зелёных гейтов через `resolved_parser_feedback`.
 
 Baseline хранит `parser_ids` и timestamp отдельно для review/apply. Он продвигается
 только после `succeeded`. При failed/dead_letter/interrupted задача не теряется.
@@ -54,10 +59,12 @@ Baseline хранит `parser_ids` и timestamp отдельно для review/a
 - `interrupted` — `pending/running` с истёкшим lease при восстановлении scheduler;
   baseline не продвинут.
 - `dead_letter` — исчерпаны `max_attempts`; baseline не продвинут. Это честный
-  терминальный результат, а не скрытый успех и не просьба человеку разобраться.
+  статус конкретного run, а не скрытый успех и не просьба человеку разобраться.
 
 По умолчанию `max_attempts=2` (первая попытка + один retry). Каждая попытка — новый
-`dream_run_id` с `options.retry_of`.
+`dream_run_id` с `options.retry_of`. Повтор исходной задачи разрешается только после
+`next_retry_at`: backoff 60 секунд, затем ×2 до 3600. Force обходит backoff.
+Open actionable feedback не вызывает apply до наступления `next_retry_at`.
 
 ## Траектории и artifacts
 
@@ -74,7 +81,8 @@ tmp/dream_runs/<dream_run_id>/
 ```
 
 Manifest содержит run id, trigger/mode/status, base release, parser IDs, options,
-code commit, `tool_schema_sha256`, metrics и путь к главной трассе.
+code commit, `worktree_dirty`, `source_snapshot_sha256`, prompt hashes,
+`tool_schema_sha256`, фактический `tools.schema.json`, metrics и путь к главной трассе.
 
 `parser_dream_runs` хранит лёгкий manifest/report всех прогонов.
 `parser_dream_artifacts` хранит полные JSONL в `gzip+base64` с SHA-256 и размером
@@ -119,7 +127,8 @@ parser-corpus tests/data/artifact_cisco_firewall.log --run-name cisco-full
 
 После каждого material research scheduler проверяет threshold. В конце corpus
 выполняется forced review/apply с corpus evidence. `PARSER_DREAM_AUTO` включает
-review; `PARSER_DREAM_APPLY_AUTO` включает также apply.
+review; `PARSER_DREAM_APPLY_AUTO` включает также apply. Summary содержит
+`parser_ok`, `maintenance_ok`, а общий `ok = parser_ok and maintenance_ok`.
 
 ### Автономный watch без corpus
 

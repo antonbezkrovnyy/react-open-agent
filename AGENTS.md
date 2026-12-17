@@ -46,6 +46,9 @@
 - Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный предлагаемый
   read-only контур анализа исходного кода. Сейчас не реализован и не должен
   смешиваться с Parser Dream или normalization.
+- Ingestion (`src/parser_agent/entrypoints/ingest.py` + `REFERENCE.md`) — persistent
+  RAW outbox, не поток в памяти: dedup, attempts, retry/dead_letter, advisory lock,
+  per-record traces. Это не задача Dream.
 
 ## Ритуалы проверки
 

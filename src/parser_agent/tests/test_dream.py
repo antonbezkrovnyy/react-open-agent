@@ -512,6 +512,23 @@ def test_apply_dream_keeps_mail_open_when_gate_fails(postgres_registry, monkeypa
     assert item["status"] == "open"
 
 
+def test_apply_dream_resolves_parser_feedback_after_green_gates(postgres_registry):
+    snapshot = publishable_compactable_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["ok"] is True
+    raw = postgres_registry.load_active().parsers[0].evidence[0].raw
+    reported = postgres_registry.report_feedback(
+        "research_failed", "previous observation failed", [raw], blocking=True,
+    )
+
+    from parser_agent.entrypoints import dream as dream_entrypoint
+
+    report = dream_entrypoint.apply_dream(DreamRequest(), [], localization_model=FakeLocalizationModel())
+    assert report["application"]["ok"] is True
+    assert report["application"]["feedback"]["resolved_parser_feedback"] == [f"feedback:{reported['id']}"]
+    assert postgres_registry.list_feedback("open", agent="parser") == []
+
+
 def test_draft_cleanup_deletes_only_published_with_persisted_release(postgres_registry):
     snapshot = publishable_compactable_snapshot()
     published_draft = postgres_registry.save_draft(snapshot)

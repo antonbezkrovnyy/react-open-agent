@@ -9,7 +9,7 @@ from parser_agent.services import exchange as exchange_service
 from parser_agent.services.publication import publish_draft as publish_release
 from parser_agent.services.publication import with_evidence_history as merge_release_history
 from parser_agent.services.research import save_research as save_research_result
-from parser_agent.storage import drafts, dream_artifacts, dream_runs, feedback as feedback_repository, localization, releases, research
+from parser_agent.storage import drafts, dream_artifacts, dream_runs, feedback as feedback_repository, ingestion, localization, releases, research
 from parser_agent.storage.db import SessionFactory, database_url, engine_for
 from parser_agent.storage.models import (
     Base as Base,
@@ -228,6 +228,16 @@ def get_dream_artifact(dream_run_id: str, kind: str) -> dict | None:
 def list_dream_artifacts(dream_run_id: str) -> list[dict]:
     with Session(engine()) as session:
         return dream_artifacts.list_artifacts(session, dream_run_id)
+
+
+def get_ingestion(ingestion_id: str) -> dict | None:
+    with Session(engine()) as session:
+        return ingestion.get(session, ingestion_id)
+
+
+def list_ingestion(status: str | None = None, limit: int = 100) -> list[dict]:
+    with Session(engine()) as session:
+        return ingestion.list_records(session, status=status, limit=limit)
 
 
 def start_case(raw: str) -> dict:

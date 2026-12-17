@@ -1,8 +1,11 @@
 """Autonomous Dream scheduler, persistence and retention contracts."""
+import json
+from pathlib import Path
 from uuid import uuid4
 
 from parser_agent.entrypoints import dream_runner
 from parser_agent.storage import dream_artifacts, dream_runs
+from parser_agent.storage.db import Session, advisory_unlock, try_advisory_lock
 from tests.characterization_support import characterization_snapshot
 
 
@@ -65,6 +68,11 @@ def test_real_review_persists_gzip_trace(postgres_registry, tmp_path, monkeypatc
     assert artifact["content_encoding"] == "gzip+base64"
     assert '"event": "dream_end"' in artifact["content"]
     assert postgres_registry.get_dream_artifact(run["dream_run_id"], "analysis") is not None
+    manifest = json.loads((Path("tmp/dream_runs") / run["dream_run_id"] / "manifest.json").read_text())
+    assert isinstance(manifest["worktree_dirty"], bool)
+    assert manifest["source_snapshot_sha256"]
+    assert manifest["system_prompt_sha256"] and manifest["observation_template_sha256"]
+    assert postgres_registry.get_dream_artifact(run["dream_run_id"], "tools_schema") is not None
 
 
 def test_dead_letter_after_attempts_are_exhausted(postgres_registry, monkeypatch):
@@ -85,6 +93,8 @@ def test_dead_letter_after_attempts_are_exhausted(postgres_registry, monkeypatch
     monkeypatch.setattr(dream_runner, "_run_once", fail_once)
     result = dream_runner._execute_with_retries("apply", "pytest", [], max_attempts=2)
     assert result["status"] == "dead_letter" and len(attempts) == 2
+    assert result["backoff_seconds"] == 60 and result["next_retry_at"]
+    assert dream_runner._retry_allowed(dream_runner.utc_datetime()) is False
     assert postgres_registry.get_dream_run(attempts[-1])["status"] == "dead_letter"
 
 
@@ -100,6 +110,22 @@ def test_interrupted_lease_recovery(postgres_registry):
     recovered = dream_runner.recover_interrupted_runs(stale_after_seconds=0)
     assert run_id in recovered["interrupted"]
     assert postgres_registry.get_dream_run(run_id)["status"] == "interrupted"
+
+
+def test_advisory_lock_prevents_second_worker(postgres_registry):
+    first = Session(postgres_registry.engine())
+    second = Session(postgres_registry.engine())
+    name = "test-dream-lock"
+    try:
+        assert try_advisory_lock(first, name) is True
+        assert try_advisory_lock(second, name) is False
+        advisory_unlock(first, name)
+        assert try_advisory_lock(second, name) is True
+    finally:
+        advisory_unlock(first, name)
+        advisory_unlock(second, name)
+        first.close()
+        second.close()
 
 
 def test_artifact_retention_keeps_five_of_each_and_pinned(postgres_registry, tmp_path):

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from threading import RLock
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -95,3 +95,14 @@ def session_scope() -> Iterator[Session]:
 
 def utc_datetime() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def try_advisory_lock(session: Session, name: str) -> bool:
+    """Non-blocking singleton for autonomous workers on one registry partition."""
+    return bool(session.execute(
+        text("SELECT pg_try_advisory_lock(hashtext(:name))"), {"name": name},
+    ).scalar())
+
+
+def advisory_unlock(session: Session, name: str) -> None:
+    session.execute(text("SELECT pg_advisory_unlock(hashtext(:name))"), {"name": name})

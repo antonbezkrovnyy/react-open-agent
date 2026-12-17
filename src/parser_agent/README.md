@@ -86,7 +86,8 @@ uv run pytest
 ```
 
 CLI-точки входа: `parser-agent` (агент), `parser-corpus` (пакетный прогон по корпусу),
-`parser-dream` (запуск Dream), `parser-visualize` (HTML-визуализация реестра).
+`parser-dream` (запуск Dream), `parser-ingest` (persistent ingestion outbox),
+`parser-visualize` (HTML-визуализация реестра).
 Подробный формат аргументов — `uv run <command> --help`.
 
 ## Как это работает
@@ -284,6 +285,8 @@ flowchart TD
 - `LESSONS.md` — краткий журнал найденных проблем и исправлений.
 - `CODE_EVOLUTION.md` — граница будущего read-only контура анализа кода и
   доказанное происхождение typed findings; автоматический apply не реализован.
+- `REFERENCE.md` — codec params, fields, ToolResult, provenance, corpus/Dream/
+  ingestion runbook, migrations и acceptance-ограничения.
 - `domain/models/errors.py:ERROR_CATALOG` — единый источник кодов и recovery.
 - `just error-codes` — проверяет catalog → tests и AST emitters → catalog,
   пишет матрицу `tmp/error_coverage.json`. Неизвестный эмитент и llm-код без

@@ -73,6 +73,29 @@ def _resolve_mail(covered_raws: list[str], exchange_inbox: list[dict]) -> list[s
     return resolved
 
 
+def _parser_feedback_items() -> list[dict]:
+    return [{
+        "id": item["id"],
+        "category": item["category"],
+        "details": item["details"],
+        "evidence": item["evidence"],
+        "signature": f"feedback:{item['id']}",
+        "source": "parser_feedback",
+    } for item in runtime.list_feedback("open", agent="parser", inbox=True)
+    if item["blocking"] or item["category"] in RECOVERED_FEEDBACK_CATEGORIES]
+
+
+def _resolve_parser_feedback(covered_raws: list[str], items: list[dict]) -> list[str]:
+    covered = set(covered_raws)
+    resolved = []
+    for item in items:
+        if covered & set(item["evidence"]):
+            result = runtime.resolve_feedback(item["id"], "RAW покрывается active Registry после Dream recovery.")
+            if result["ok"]:
+                resolved.append(item["signature"])
+    return resolved
+
+
 def _verify(raws: list[str]) -> dict:
     snapshot = runtime.load_active()
     unresolved = []
@@ -506,6 +529,8 @@ def apply_dream(
         }
         for item in exchange_inbox
     ]
+    parser_feedback = _parser_feedback_items()
+    exchange_as_feedback.extend(parser_feedback)
     coverage_raws = list(dict.fromkeys([
         raw
         for item in exchange_as_feedback
@@ -527,8 +552,10 @@ def apply_dream(
     # Почта закрывается последним шагом: recovery, компактизация, локализация и
     # coverage-верификация должны быть зелёные — иначе письма остаются открытыми.
     resolved_recovery: list[str] = []
+    resolved_parser_feedback: list[str] = []
     if verification["ok"] and compaction.get("ok", False) and localization.get("ok", False):
         resolved_recovery = _resolve_mail(mail_raws, exchange_inbox)
+        resolved_parser_feedback = _resolve_parser_feedback(mail_raws, parser_feedback)
         version = runtime.load_active().version
         for item in extraction["items"]:
             if item["status"] != "verified":
@@ -566,6 +593,7 @@ def apply_dream(
                 "extraction": extraction,
                 "deferred": deferred,
                 "resolved_recovery": resolved_recovery,
+                "resolved_parser_feedback": resolved_parser_feedback,
                 "resolved_extraction": [
                     item["feedback_id"] for item in extraction["items"] if item["status"] == "resolved"
                 ],

@@ -202,7 +202,7 @@ def main() -> None:
         "covered_this_run": covered,
         "researched_this_run": researched,
         "metrics_scope": "current_run",
-        "ok": bool(snapshot.version and not uncovered and not ambiguous and not unresolved and not counts["blocking_feedback"]),
+        "parser_ok": bool(snapshot.version and not uncovered and not ambiguous and not unresolved and not counts["blocking_feedback"]),
         "uncovered_lines": uncovered,
         "ambiguous_lines": ambiguous,
         "failures": failures,
@@ -231,6 +231,9 @@ def main() -> None:
             "ok": dream["ok"],
             "runs": dream["runs"],
         }
+    maintenance_ok = dream["ok"] if (dream_auto or dream_apply_auto) else True
+    summary["maintenance_ok"] = maintenance_ok
+    summary["ok"] = summary["parser_ok"] and maintenance_ok
     mode = "initial" if researched else "replay"
     summary_path = Path("tmp") / f"{args.run_name}.{mode}.summary.json"
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

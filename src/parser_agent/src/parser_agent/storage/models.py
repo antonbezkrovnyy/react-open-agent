@@ -150,6 +150,22 @@ class DreamArtifactRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class IngestionRecord(Base):
+    __tablename__ = "parser_ingestion_outbox"
+
+    ingestion_id: Mapped[str] = mapped_column(String, primary_key=True)
+    raw: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    response: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    trace_path: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class ResearchRecord(Base):
     __tablename__ = "parser_research"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

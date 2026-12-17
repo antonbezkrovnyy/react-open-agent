@@ -162,6 +162,14 @@ def test_storage_exception_codes_are_declared():
         "localization_not_english",
         "localization_too_long",
         "localization_failed",
+        "dream_trigger_clock_must_be_aware",
+        "dream_trigger_config_positive",
+        "exchange_sender_recipient_must_differ",
+        "exchange_created_at_must_be_aware",
+        "exchange_subject_required",
+        "timeout_seconds must be positive",
+        "ingestion_empty_raw",
+        "ingestion_backpressure",
     ]:
         assert code in ERROR_CATALOG
 

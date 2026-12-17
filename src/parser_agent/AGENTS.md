@@ -130,6 +130,12 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
    guards обязательны. Разбор — по `tool_call_id`, side effects и следующему шагу
    модели в JSONL-трассе (см. `ERROR_HANDLING.md`).
 
+## Технический reference
+
+- `REFERENCE.md` — codec params, field contracts, ToolResult, trajectory provenance,
+  corpus/Dream/ingestion runbook, migrations и resource notes. Не подменяй его
+  одноразовым prompt под конкретную RAW.
+
 ## Dream: автономное обслуживание реестра
 
 - `DREAM.md` — обязательный контракт triggers, statuses, retention и траекторий.

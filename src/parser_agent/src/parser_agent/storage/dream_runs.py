@@ -69,6 +69,7 @@ def update_run(
     report: dict,
     metrics: dict | None = None,
     error: str | None = None,
+    options: dict | None = None,
 ) -> dict | None:
     record = session.get(DreamRunRecord, dream_run_id, with_for_update=True)
     if record is None:
@@ -76,6 +77,8 @@ def update_run(
     record.status = status
     record.report = report
     record.metrics = metrics or {}
+    if options is not None:
+        record.options = options
     record.error = error
     now = utc_datetime()
     if status == "running" and record.started_at is None:

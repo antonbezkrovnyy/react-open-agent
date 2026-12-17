@@ -261,7 +261,16 @@ Ruff, pyright и import-linter эту семантику не проверяют
 - Не запускать DB-голодные проверки параллельно: можно получить собственную гонку вместо дефекта кода.
 - Не читать ORM-объекты после закрытия session.
 
-## 6. Минимальный чеклист после live-прогона
+## 6. Ingestion outbox
+
+`parser-ingest` хранит RAW в `parser_ingestion_outbox` до terminal outcome.
+Статусы: `pending/running/covered/researched/failed/dead_letter`. Dedup — canonical
+hash RAW. Worker захватывает `parser_ingestion_worker` advisory lock; stale running
+возвращается в `failed`. `failed` имеет `next_retry_at`, после второй попытки —
+`dead_letter`. Это не временный exception без сохранения: raw, attempts, response,
+error и trace path остаются в outbox.
+
+## 7. Минимальный чеклист после live-прогона
 
 ```text
 [ ] submitted/response_accepted/research_saved либо trace_error

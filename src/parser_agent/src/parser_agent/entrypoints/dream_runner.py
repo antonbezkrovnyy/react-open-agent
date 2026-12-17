@@ -4,7 +4,8 @@ Review and apply are independent durable runs. Baselines advance only after a
 successful run. Failed runs are retried, then become dead_letter. All artifacts
 are available as gzip JSONL through the read-only runtime API.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import subprocess
 from uuid import uuid4
 
 from agent_core.trajectory import TrajectoryRecorder
+from parser_agent.agent.prompts import REGISTRY_RESEARCH_PROMPT, prompt_hash, system_prompt
 from parser_agent.agent.tools import REGISTRY_TOOLS
 from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.entrypoints import dream as dream_entrypoint
@@ -19,8 +21,9 @@ from parser_agent.services import exchange as exchange_service
 from parser_agent.services import runtime
 from parser_agent.services.dream import DreamRequest
 from parser_agent.storage import dream_artifacts, dream_runs
-from parser_agent.storage.db import utc_datetime
+from parser_agent.storage.db import advisory_unlock, try_advisory_lock, utc_datetime
 from parser_agent.storage.models import MetadataRecord
+from parser_agent.storage.db import Session as DbSession
 
 TERMINAL_SUCCESS = "succeeded"
 TERMINAL_FAILURE = "failed"
@@ -43,6 +46,30 @@ def _commit_sha() -> str:
         ).strip()
     except Exception:
         return os.getenv("GIT_COMMIT", "")
+
+
+def _source_provenance() -> dict:
+    status = subprocess.check_output(
+        ["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL,
+    ).strip()
+    sources = {}
+    listed = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        text=True,
+        stderr=subprocess.DEVNULL,
+    )
+    for name in listed.splitlines():
+        path = Path(name)
+        try:
+            sources[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            sources[name] = "missing"
+    return {
+        "worktree_dirty": bool(status),
+        "source_snapshot_sha256": canonical_hash(sources),
+        "system_prompt_sha256": prompt_hash(system_prompt()),
+        "observation_template_sha256": prompt_hash(REGISTRY_RESEARCH_PROMPT),
+    }
 
 
 def _baseline_key(mode: str) -> str:
@@ -137,6 +164,7 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
         "options": options,
         "code_commit": _commit_sha(),
         "tool_schema_sha256": _tool_schema_hash(),
+        **_source_provenance(),
         "created_at": utc_datetime().isoformat(),
     }
     trace_path = run_dir / "dream.trace.jsonl"
@@ -154,6 +182,11 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
         )
         dream_runs.update_run(session, dream_run_id, status="running", report=manifest, metrics={})
     _write_json(run_dir / "manifest.json", manifest)
+    _write_json(run_dir / "tools.schema.json", [{
+        "name": tool.name,
+        "description": tool.description,
+        "args": tool.args,
+    } for tool in REGISTRY_TOOLS])
     recorder = TrajectoryRecorder(trace_path, {
         "dream_run_id": dream_run_id,
         "trigger": trigger,
@@ -188,6 +221,7 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
             ("dream_trace", trace_path),
             ("analysis", run_dir / "analysis.json"),
             ("application", run_dir / "application.json"),
+            ("tools_schema", run_dir / "tools.schema.json"),
             ("localization_trace", run_dir / "localization.trace.jsonl"),
         ):
             _store_artifact(dream_run_id, kind, path)
@@ -200,7 +234,7 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
             metrics,
             None if ok else "dream_application_failed",
         )
-        return ok, {"dream_run_id": dream_run_id, "mode": mode, "ok": ok, "report": report, "trace_path": str(trace_path)}
+        return ok, {"dream_run_id": dream_run_id, "mode": mode, "ok": ok, "report": report, "trace_path": str(trace_path), "options": options}
     except Exception as error:
         error_code = type(error).__name__
         try:
@@ -214,13 +248,51 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
             ("manifest", run_dir / "manifest.json"),
             ("dream_trace", trace_path),
             ("application", run_dir / "application.json"),
+            ("tools_schema", run_dir / "tools.schema.json"),
             ("localization_trace", run_dir / "localization.trace.jsonl"),
         ):
             _store_artifact(dream_run_id, kind, path)
         for path in sorted((run_dir / "observations").glob("*.trace.jsonl")):
             _store_artifact(dream_run_id, f"observation:{path.name}", path)
         _finish_run(dream_run_id, TERMINAL_FAILURE, report, {}, error_code)
-        return False, {"dream_run_id": dream_run_id, "mode": mode, "ok": False, "report": report, "trace_path": str(trace_path)}
+        return False, {"dream_run_id": dream_run_id, "mode": mode, "ok": False, "report": report, "trace_path": str(trace_path), "options": options}
+
+
+def _latest_dead_letter_apply() -> dict | None:
+    with runtime.session_scope() as session:
+        runs = dream_runs.list_runs(session, status=TERMINAL_DEAD_LETTER, limit=1)
+    return runs[0] if runs else None
+
+
+def _retry_allowed(now: datetime) -> bool:
+    latest = _latest_dead_letter_apply()
+    if latest is None:
+        return True
+    next_retry = latest["options"].get("next_retry_at")
+    return next_retry is None or datetime.fromisoformat(next_retry) <= now
+
+
+def _mark_dead_letter_backoff(run: dict, previous: dict | None) -> None:
+    previous_delay = 0 if previous is None else int(previous["options"].get("backoff_seconds", 0))
+    delay = min(3600, max(60, previous_delay * 2 if previous_delay else 60))
+    options = {
+        **run.get("options", {}),
+        "backoff_seconds": delay,
+        "next_retry_at": (utc_datetime() + timedelta(seconds=delay)).isoformat(),
+    }
+    with runtime.session_scope() as session:
+        dream_runs.update_run(
+            session,
+            run["dream_run_id"],
+            status=TERMINAL_DEAD_LETTER,
+            report=run["report"],
+            metrics={},
+            error="dream_attempts_exhausted",
+            options=options,
+        )
+        dream_artifacts.prune_artifacts(session)
+    run["next_retry_at"] = options["next_retry_at"]
+    run["backoff_seconds"] = delay
 
 
 def _execute_with_retries(mode: str, trigger: str, raws: list[str] | None, max_attempts: int) -> dict:
@@ -232,20 +304,12 @@ def _execute_with_retries(mode: str, trigger: str, raws: list[str] | None, max_a
         if ok:
             return run
     run["status"] = TERMINAL_DEAD_LETTER
-    with runtime.session_scope() as session:
-        dream_runs.update_run(
-            session,
-            run["dream_run_id"],
-            status=TERMINAL_DEAD_LETTER,
-            report=run["report"],
-            metrics={},
-            error="dream_attempts_exhausted",
-        )
-        dream_artifacts.prune_artifacts(session)
+    previous = _latest_dead_letter_apply()
+    _mark_dead_letter_backoff(run, previous)
     return run
 
 
-def maybe_run(
+def _maybe_run_unlocked(
     *,
     trigger: str,
     apply: bool = False,
@@ -274,9 +338,11 @@ def maybe_run(
         apply_baseline = _read_baseline("apply")
         apply_new = _new_parser_ids(snapshot, apply_baseline)
         apply_age = _baseline_age(apply_baseline, now)
-        actionable = exchange_service.list_messages(status="open", recipient="parser")
-        apply_due = force or bool(actionable) or len(apply_new) >= threshold or (
-            apply_age is not None and apply_age >= max_age_seconds
+        actionable = _has_actionable_feedback()
+        apply_due = _retry_allowed(now) and (
+            force or actionable or len(apply_new) >= threshold or (
+                apply_age is not None and apply_age >= max_age_seconds
+            )
         )
         if apply_due:
             result = _execute_with_retries("apply", trigger, raws, max_attempts)
@@ -289,6 +355,28 @@ def maybe_run(
         "runs": results,
         "new_review_parsers": review_new,
     }
+
+
+def _has_actionable_feedback() -> bool:
+    if exchange_service.list_messages(status="open", recipient="parser"):
+        return True
+    recovered = set(dream_entrypoint.RECOVERED_FEEDBACK_CATEGORIES)
+    return any(
+        item["blocking"] or item["category"] in recovered
+        for item in runtime.list_feedback("open", agent="parser", inbox=True)
+    )
+
+
+def maybe_run(**kwargs) -> dict:
+    """Serialize scheduler work across processes with a PostgreSQL advisory lock."""
+    lock_name = "parser_dream_registry"
+    with DbSession(runtime.engine()) as session:
+        if not try_advisory_lock(session, lock_name):
+            return {"ok": True, "due": False, "leader": False, "runs": []}
+        try:
+            return _maybe_run_unlocked(**kwargs)
+        finally:
+            advisory_unlock(session, lock_name)
 
 
 def recover_interrupted_runs(stale_after_seconds: int = 3600) -> dict:
