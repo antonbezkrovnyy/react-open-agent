@@ -76,7 +76,10 @@ def test_search_corpus_contains_every_registry_entity(taxonomy: TaxonomySnapshot
     assert len({document.id for document in documents}) == 666
     assert [document.id for document in documents] == sorted(document.id for document in documents)
     assert all(document.description is not None and document.metadata and document.text for document in documents)
+    assert all(document.description_en and document.aliases for document in documents)
     src_port = next(document for document in documents if document.id == "field:src.port")
+    assert src_port.description_en == "Source network port"
+    assert "source port" in src_port.aliases
     assert src_port.metadata == {
         "name": "src.port",
         "field_type": "Number",

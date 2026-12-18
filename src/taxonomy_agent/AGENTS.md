@@ -26,6 +26,12 @@
   loop сверяет с кодовой деривацией и winning submit.
 - Agent tools не сохраняют и не публикуют. `submit` использует последнюю успешную
   валидацию и case research identity; контроллер затем вызывает save/publish.
+- Compact `inspect_normalization` не отдаёт lineage или RAW без явного запроса; полный
+  observation остаётся внутренним engine input и доступен с `detail='full'` для аудита.
+  Ordinary evidence создаёт контроллер из этого observation и `apply_mapping`; skeleton
+  workflow и observation markers запрещены. Custom evidence не переписывается.
+- `search_mappings` ограничен scoped parser по умолчанию и bounded summaries; полные
+  definitions возвращаются только для выбранных результатов с `detail='full'`.
 
 ## Непреодолимые правила
 
@@ -55,7 +61,9 @@
 же БД не являются источником normalized names.
 
 Ordinary/semantic/hybrid search обязан покрывать ВСЕ 666 documents, включая optional,
-datafield/numfield, descriptions, Enum values и полную category hierarchy. Индекс
+datafield/numfield, descriptions, Enum values и полную category hierarchy. Каждый документ
+имеет `description_en` и aliases (curated для required/network, deterministic fallback для
+остальных); оба языка участвуют в exact text и embeddings без query-time translation. Индекс
 персистируется per embedding model; embedding I/O только в services через
 `agent_core.embedding`. Lazy reindex и publication reindex атомарны с их транзакцией.
 `provider_mode` честно сообщает `semantic`/`lexical`/`lexical_fallback:<диагноз>`.

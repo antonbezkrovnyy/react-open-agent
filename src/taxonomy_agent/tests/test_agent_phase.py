@@ -197,7 +197,40 @@ def test_workbench_rejects_mutated_evidence_observation(
     assert workbench.definition() is None
 
 
-def test_tool_surface_full_search_and_compact_invalid_arguments(
+def test_workbench_preserves_custom_evidence_and_bounds_mapping_search(
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+):
+    workbench = TaxonomyWorkbench(taxonomy, observation)
+    custom = definition.model_dump(mode="json")
+    custom["evidence"] = [custom["evidence"][0], custom["evidence"][0]]
+    assert workbench.upsert_mapping(custom)["ok"] is True
+    stored = workbench.definition()
+    assert stored is not None
+    assert len(stored.evidence) == 2
+    assert [case.model_dump(mode="json") for case in stored.evidence] == custom["evidence"]
+
+    for index in range(4):
+        other = definition.model_copy(update={
+            "parser_id": f"cisco.other{index}.first_hit.asa_host",
+            "normalization_release": index + 2,
+        })
+        workbench.work["mappings"].append(other.model_dump(mode="json"))
+    workbench.work["content_hash"] = ""
+    scoped = workbench.search_mappings()
+    assert scoped["total"] == 1
+    limited = workbench.search_mappings(parser_id="", limit=3)
+    assert limited["total"] == 5
+    assert len(limited["items"]) == 3
+    assert limited["truncated"] is True
+    assert all("definition" not in item for item in limited["items"])
+    full = workbench.search_mappings(parser_id="", limit=3, detail="full")
+    assert len(full["items"]) == 3
+    assert all("definition" in item for item in full["items"])
+
+
+def test_tool_surface_compact_defaults_preserve_full_access(
     taxonomy_service: TaxonomyService,
     taxonomy: TaxonomySnapshot,
     observation: TaxonomyObservation,
@@ -209,18 +242,51 @@ def test_tool_surface_full_search_and_compact_invalid_arguments(
     tools = {tool.name: tool for tool in build_tools(session, taxonomy_service, include_case_tools=False)}
     assert "save_draft" not in tools
     assert "publish_draft" not in tools
+    assert "mapping_skeleton" not in tools
     assert "set_case" not in tools
     assert tools["upsert_mapping"].mutates is True
     assert tools["preview_mapping"].mutates is False
+
     inspected = tools["inspect_normalization"].invoke({})
-    assert inspected["normalization"]["normalized"]["event_action"] == "deny"
-    assert inspected["observation"]["normalized"]
+    assert set(inspected) == {"schema_version", "ok", "parser", "observation"}
+    assert inspected["parser"] == _inspection(observation)["parser"]
+    compact_observation = inspected["observation"]
+    assert set(compact_observation) == {"event_description", "normalized", "unused_captures", "context"}
+    assert all(set(field) == {"name", "type", "description", "value"} for field in compact_observation["normalized"])
+    assert "lineage" not in json.dumps(compact_observation)
+    assert "raw_evidence" not in compact_observation
+    with_raw = tools["inspect_normalization"].invoke({"include_raw": True})
+    assert with_raw["observation"]["raw_evidence"] == observation.raw_evidence
+    full_inspection = tools["inspect_normalization"].invoke({"detail": "full"})
+    assert full_inspection["observation"] == observation.model_dump(mode="json")
+    assert all("lineage" in field for field in full_inspection["observation"]["normalized"])
+    assert full_inspection["normalization"]["normalized"]["event_action"] == "deny"
+    assert full_inspection["field_metadata"] == _inspection(observation)["field_metadata"]
+    compact_size = len(json.dumps(inspected, ensure_ascii=False))
+    full_size = len(json.dumps(full_inspection, ensure_ascii=False))
+    assert compact_size < full_size * 0.8
+
     found = tools["search_taxonomy"].invoke({"query": "source endpoint", "mode": "exact", "limit": 1000})
     assert found["ok"] is True
     assert found["indexed"] == 666
-    everything = tools["search_taxonomy"].invoke({"query": "", "mode": "exact", "limit": 1000})
+    assert all(set(item) == {
+        "id", "kind", "name", "description", "description_en", "aliases", "score", "exact_score", "semantic_score",
+    } for item in found["items"])
+    everything = tools["search_taxonomy"].invoke({
+        "query": "", "mode": "exact", "limit": 1000, "detail": "full",
+    })
     assert everything["indexed"] == 666
     assert len(everything["items"]) == 666
+    assert all({"text", "content_hash", "metadata"} <= item.keys() for item in everything["items"])
+
+    compact_guidelines = tools["get_mapping_guidelines"].invoke({})["guidelines"]
+    assert compact_guidelines["required_fields"] == [field.name for field in taxonomy.fields if field.required]
+    assert len(compact_guidelines["stages"]) == 10
+    assert set(compact_guidelines["rules"]) == {"automatic", "utc", "coverage", "lineage"}
+    full_guidelines = tools["get_mapping_guidelines"].invoke({"detail": "full"})["guidelines"]
+    assert "Шаг 1. Заполнить обязательный каркас" in full_guidelines
+    assert "Шаг 10. Проверить итоговое событие" in full_guidelines
+
     invalid = tools["get_taxonomy_field"].invoke({})
     assert isinstance(invalid, ToolMessage)
     payload = json.loads(invalid.content)
@@ -228,6 +294,85 @@ def test_tool_surface_full_search_and_compact_invalid_arguments(
     assert payload["exception_type"] == "ValidationError"
     assert len(payload["invalid_parameters"]) == 1
     assert "validation_errors" not in payload
+
+
+def test_upsert_derives_default_evidence_and_preview_compact_omits_lineage(
+    taxonomy_service: TaxonomyService,
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+):
+    session = TaxonomySession(
+        "test", observation.raw_evidence, observation, taxonomy,
+        run_id="run-injection", case_id=None, inspection=_inspection(observation),
+    )
+    tools = {tool.name: tool for tool in build_tools(session, taxonomy_service, include_case_tools=False)}
+    mapping = definition.model_dump(mode="json")
+    del mapping["evidence"]
+    assert tools["upsert_mapping"].invoke({"mapping": mapping})["ok"] is True
+    stored = session.workbench.definition()
+    assert stored is not None
+    assert stored.evidence[0].input == observation
+    assert stored.evidence[0].expected_event == definition.evidence[0].expected_event
+
+    compact = tools["preview_mapping"].invoke({})
+    assert compact["ok"] is True
+    assert compact["lineage"] == []
+    assert compact["lineage_count"] > 0
+    full = tools["preview_mapping"].invoke({"detail": "full"})
+    assert full["lineage"]
+
+    found = tools["search_mappings"].invoke({})
+    assert found["total"] == 1
+    assert len(found["items"]) == 1
+    assert set(found["items"][0]) == {
+        "parser_id", "releases", "taxonomy", "rules", "evidence", "targets", "state_hash",
+    }
+    assert found["items"][0]["parser_id"] == session.parser_id
+    assert found["items"][0]["releases"] == {"normalization_release": 1}
+    complete = tools["search_mappings"].invoke({"detail": "full", "limit": 1})
+    assert len(complete["items"]) == 1
+    assert complete["items"][0]["definition"] == stored.model_dump(mode="json")
+
+
+def test_taxonomy_collection_tools_are_bounded_and_recover_with_existing_errors(
+    taxonomy_service: TaxonomyService,
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+):
+    session = TaxonomySession(
+        "test", observation.raw_evidence, observation, taxonomy,
+        run_id="run-limits", case_id=None, inspection=_inspection(observation),
+    )
+    tools = {tool.name: tool for tool in build_tools(session, taxonomy_service, include_case_tools=False)}
+
+    values = tools["get_taxonomy_values"].invoke({})
+    assert values["total"] == 232
+    assert len(values["items"]) == 100
+    assert values["truncated"] is True
+    all_values = tools["get_taxonomy_values"].invoke({"limit": 1000})
+    assert len(all_values["items"]) == all_values["total"] == 232
+    assert all_values["truncated"] is False
+    assert values["items"] == all_values["items"][:100]
+    action_values = tools["get_taxonomy_values"].invoke({"field": "action"})
+    assert action_values["items"]
+    assert action_values["truncated"] is False
+    assert all(item["field"] == "action" for item in action_values["items"])
+
+    categories = tools["get_taxonomy_categories"].invoke({})
+    assert categories["total"] == 222
+    assert len(categories["items"]) == 50
+    assert categories["truncated"] is True
+    all_categories = tools["get_taxonomy_categories"].invoke({"limit": 1000})
+    assert len(all_categories["items"]) == all_categories["total"] == 222
+    assert all_categories["truncated"] is False
+    assert categories["items"] == all_categories["items"][:50]
+
+    for name in ("get_taxonomy_values", "get_taxonomy_categories"):
+        for limit in (0, 1001):
+            rejected = tools[name].invoke({"limit": limit})
+            assert rejected["error"] == f"invalid_search_limit:{limit}"
+            assert rejected["recovery"]
 
 
 def test_case_less_fake_model_returns_reasons_without_guessing_case_id(

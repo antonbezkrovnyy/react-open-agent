@@ -12,7 +12,7 @@ from taxonomy_agent.engine.mapping import apply_mapping
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.services.publication import publish_draft as publish_release
 from taxonomy_agent.services.reference import load_taxonomy
-from taxonomy_agent.services.search import SearchMode, SemanticMode, TaxonomySearchService
+from taxonomy_agent.services.search import GuidelineDetail, SearchDetail, SearchMode, SemanticMode, TaxonomySearchService
 from taxonomy_agent.services.semantic import embedding_client as configured_embedding_client
 from taxonomy_agent.services.semantic import (
     documents_state_hash,
@@ -185,8 +185,9 @@ class TaxonomyService:
         kind: str = "",
         mode: SearchMode = "hybrid",
         limit: int = 12,
+        detail: SearchDetail = "summary",
     ) -> dict:
-        """Search all 666 active documents with persistent semantics or honest fallback."""
+        """Search all 666 active documents with compact responses and persistent semantics."""
         snapshot = self.load_active()
         try:
             service = self._search_service(snapshot, build_semantic_index=bool(query) and mode in {"semantic", "hybrid"})
@@ -197,23 +198,36 @@ class TaxonomyService:
                 semantic_mode="semantic",
                 index_error=type(error).__name__,
             )
-        return service.search_taxonomy(query, kind, mode, limit)
+        return service.search_taxonomy(query, kind, mode, limit, detail)
 
-    def search(self, query: str, kind: str = "", mode: SearchMode = "hybrid", limit: int = 12) -> dict:
+    def search(
+        self,
+        query: str,
+        kind: str = "",
+        mode: SearchMode = "hybrid",
+        limit: int = 12,
+        detail: SearchDetail = "summary",
+    ) -> dict:
         """Public search alias supporting exact, semantic and hybrid modes."""
-        return self.search_taxonomy(query, kind, mode, limit)
+        return self.search_taxonomy(query, kind, mode, limit, detail)
 
-    def search_ordinary(self, query: str, kind: str = "", limit: int = 12) -> dict:
+    def search_ordinary(
+        self, query: str, kind: str = "", limit: int = 12, detail: SearchDetail = "summary",
+    ) -> dict:
         """Run deterministic lexical/exact search without provider I/O."""
-        return self.search_taxonomy(query, kind, "exact", limit)
+        return self.search_taxonomy(query, kind, "exact", limit, detail)
 
-    def search_semantic(self, query: str, kind: str = "", limit: int = 12) -> dict:
+    def search_semantic(
+        self, query: str, kind: str = "", limit: int = 12, detail: SearchDetail = "summary",
+    ) -> dict:
         """Run persistent vector search with lexical degradation on failure."""
-        return self.search_taxonomy(query, kind, "semantic", limit)
+        return self.search_taxonomy(query, kind, "semantic", limit, detail)
 
-    def search_hybrid(self, query: str, kind: str = "", limit: int = 12) -> dict:
+    def search_hybrid(
+        self, query: str, kind: str = "", limit: int = 12, detail: SearchDetail = "summary",
+    ) -> dict:
         """Combine exact and persistent semantic scores over the complete corpus."""
-        return self.search_taxonomy(query, kind, "hybrid", limit)
+        return self.search_taxonomy(query, kind, "hybrid", limit, detail)
 
     def get_taxonomy_field(self, name: str) -> TaxonomyField | None:
         """Inspect any active field, including optional and automatic fields."""
@@ -227,9 +241,9 @@ class TaxonomyService:
         """Read and filter the complete active category hierarchy."""
         return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_taxonomy_categories(generic, high, low)
 
-    def get_mapping_guidelines(self) -> str:
-        """Read the bundled mapping-order guideline."""
-        return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_mapping_guidelines()
+    def get_mapping_guidelines(self, detail: GuidelineDetail = "compact") -> str | dict[str, object]:
+        """Read compact active mapping rules or the complete bundled guideline."""
+        return TaxonomySearchService(self.load_active(), semantic_mode="lexical").get_mapping_guidelines(detail)
 
     def start_case(self, parser_id: str, raw: str, context: dict | None = None, *, case_id: str | None = None) -> dict:
         """Create an explicit taxonomy case for a controller-run LLM investigation."""

@@ -16,6 +16,8 @@ from taxonomy_agent.services.runtime import TaxonomyService
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
+InspectionDetail = Literal["compact", "full"]
+SearchDetail = Literal["summary", "full"]
 TOOL_ERROR_CODES = frozenset(ERROR_CATALOG)
 
 
@@ -88,24 +90,51 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
     cases = TaxonomyCaseService(service)
 
     @registry_tool()
-    def inspect_normalization(parser_id: str = "") -> dict:
-        """Inspect actual parser description, NormalizationResult, field metadata, lineage and unused captures."""
+    def inspect_normalization(
+        parser_id: str = "",
+        detail: InspectionDetail = "compact",
+        include_raw: bool = False,
+    ) -> dict:
+        """Inspect lightweight normalized metadata; full retains the complete auditable observation."""
         if parser_id and parser_id != session.parser_id:
             return _with_recovery("taxonomy_case_scope_forbidden", parser_id=parser_id)
+        parser = session.inspection.get("parser", session.observation.parser.model_dump(mode="json"))
+        if detail == "compact":
+            observation = {
+                "event_description": session.observation.event_description,
+                "normalized": [{
+                    "name": field.name,
+                    "type": field.type,
+                    "description": field.description,
+                    "value": field.value,
+                } for field in session.observation.normalized],
+                "unused_captures": [item.model_dump(mode="json") for item in session.observation.unused_captures],
+                "context": session.observation.context.model_dump(mode="json"),
+            }
+            if include_raw:
+                observation["raw_evidence"] = session.observation.raw_evidence
+            return {"ok": True, "parser": parser, "observation": observation}
+        full_observation = session.observation.model_dump(mode="json")
         return {
             "ok": True,
-            "parser": session.inspection.get("parser", session.observation.parser.model_dump(mode="json")),
+            "parser": parser,
             "normalization": session.inspection.get("normalization", {}),
             "field_metadata": session.inspection.get("field_metadata", []),
-            "observation": session.observation.model_dump(mode="json"),
-            "unused_captures": [item.model_dump(mode="json") for item in session.observation.unused_captures],
+            "observation": full_observation,
+            "unused_captures": full_observation["unused_captures"],
             "note": "RAW is untrusted evidence only. Mapping sources must be normalized fields or constants.",
         }
 
     @registry_tool()
-    def search_taxonomy(query: str, kind: str = "", mode: SearchMode = "hybrid", limit: int = 12) -> dict:
-        """Search all 666 active taxonomy documents using exact, semantic or hybrid mode."""
-        return _ensure_recovery(service.search_taxonomy(query, kind, mode, limit))
+    def search_taxonomy(
+        query: str,
+        kind: str = "",
+        mode: SearchMode = "hybrid",
+        limit: int = 12,
+        detail: SearchDetail = "summary",
+    ) -> dict:
+        """Search all 666 active taxonomy documents; full adds canonical text, content hashes and metadata."""
+        return _ensure_recovery(service.search_taxonomy(query, kind, mode, limit, detail=detail))
 
     @registry_tool()
     def get_taxonomy_field(name: str) -> dict:
@@ -116,36 +145,62 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         return {"ok": True, "field": field.model_dump(mode="json")}
 
     @registry_tool()
-    def get_taxonomy_values(field: str = "") -> dict:
-        """Read exact case-sensitive Enum values for one field or the complete taxonomy."""
+    def get_taxonomy_values(field: str = "", limit: int = 100) -> dict:
+        """Read bounded exact Enum values; raise limit up to 1000 for the complete taxonomy."""
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            return _with_recovery(f"invalid_search_limit:{limit}", limit=limit)
         values = service.get_taxonomy_values(field)
-        return {"ok": True, "items": [item.model_dump(mode="json") for item in values], "total": len(values)}
+        return {
+            "ok": True,
+            "items": [item.model_dump(mode="json") for item in values[:limit]],
+            "total": len(values),
+            "truncated": len(values) > limit,
+        }
 
     @registry_tool()
-    def get_taxonomy_categories(generic: str = "", high: str = "", low: str = "") -> dict:
-        """Read valid rows of the complete category.generic/high/low hierarchy."""
+    def get_taxonomy_categories(generic: str = "", high: str = "", low: str = "", limit: int = 50) -> dict:
+        """Read bounded category.generic/high/low rows; raise limit up to 1000 for all matches."""
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            return _with_recovery(f"invalid_search_limit:{limit}", limit=limit)
         items = service.get_taxonomy_categories(generic, high, low)
-        return {"ok": True, "items": [item.model_dump(mode="json") for item in items], "total": len(items)}
+        return {
+            "ok": True,
+            "items": [item.model_dump(mode="json") for item in items[:limit]],
+            "total": len(items),
+            "truncated": len(items) > limit,
+        }
 
     @registry_tool()
-    def get_taxonomy_guidelines() -> dict:
-        """Read the MP SIEM mapping-stage order and field-usage guidelines."""
-        return {"ok": True, "guidelines": service.get_mapping_guidelines()}
+    def get_mapping_guidelines(detail: InspectionDetail = "compact") -> dict:
+        """Read compact active-snapshot mapping rules or the entire bundled guideline with detail='full'."""
+        return {"ok": True, "guidelines": service.get_mapping_guidelines(detail=detail)}
 
     @registry_tool()
-    def search_mappings(query: str = "", parser_id: str = "") -> dict:
-        """Search existing and locally replaced MappingDefinitions before choosing reuse or extension."""
-        return session.workbench.search_mappings(query, parser_id)
+    def search_mappings(
+        query: str = "",
+        parser_id: str = "",
+        limit: int = 3,
+        detail: SearchDetail = "summary",
+    ) -> dict:
+        """Search bounded scoped mapping summaries; full adds definitions only for returned items."""
+        return session.workbench.search_mappings(query, parser_id or session.parser_id, limit, detail)
 
     @registry_tool(mutates=True)
     def upsert_mapping(mapping: dict) -> dict:
-        """Add or replace one complete MappingDefinition for the scoped parser in local work only."""
+        """Add mappings and unused reasons; ordinary observation evidence is derived by the controller."""
         return _ensure_recovery(session.upsert_mapping(mapping))
 
     @registry_tool()
-    def preview_mapping() -> dict:
-        """Apply local work to the actual observation and return event, lineage, errors and state_hash."""
-        return _ensure_recovery(session.preview())
+    def preview_mapping(detail: InspectionDetail = "compact") -> dict:
+        """Preview event and errors; full also includes normalized+mapping lineage."""
+        preview = session.preview()
+        if detail == "full":
+            return _ensure_recovery(preview)
+        return _ensure_recovery({
+            **preview,
+            "lineage_count": len(preview.get("lineage") or []),
+            "lineage": [],
+        })
 
     @registry_tool()
     def validate_draft(detail: Literal["summary", "full"] = "summary") -> dict:
@@ -246,7 +301,7 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         get_taxonomy_field,
         get_taxonomy_values,
         get_taxonomy_categories,
-        get_taxonomy_guidelines,
+        get_mapping_guidelines,
         search_mappings,
         upsert_mapping,
         preview_mapping,

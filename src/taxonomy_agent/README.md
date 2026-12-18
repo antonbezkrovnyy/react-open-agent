@@ -31,7 +31,8 @@ assert result.ok, result.errors
 
 `load_active()` возвращает version 0 из полного bundled seed до первой публикации.
 Доступны `load_release`, `get_draft`, `drafts`, `releases`, taxonomy getters и
-`search_taxonomy(query, kind="", mode="exact|semantic|hybrid")`. Database URL —
+`search_taxonomy(query, kind="", mode="exact|semantic|hybrid", detail="summary|full")`
+(по умолчанию summary; full сохраняет text/content_hash/metadata). Database URL —
 `TAXONOMY_DATABASE_URL` (default `sqlite:///taxonomy_agent.db`). Схема создаётся только
 собственными Alembic migrations с версией `taxonomy_alembic_version`:
 
@@ -60,9 +61,15 @@ uv run taxonomy-agent research 1             # полный результат �
 только независимо провалидированный candidate; `--publish` требует `--save` и идёт
 исключительно через `publish_draft`. В tool surface нет `save_draft`/`publish_draft`.
 
-Agent sequence: `inspect_normalization` → полный reference search и `search_mappings`
-→ один complete `upsert_mapping` → `preview_mapping` → `validate_draft` → `set_case` /
-`case_status` / `submit`. Вердикт `reuse/extend/new_mapping/blocked` выводится кодом,
+Agent sequence: `inspect_normalization` → scoped `search_mappings` → полный ordinary/semantic
+reference search → один `upsert_mapping` с mappings и unused reasons → `preview_mapping` →
+`validate_draft` → `set_case` / `case_status` / `submit`. Compact inspection не содержит lineage;
+`detail='full'` сохраняет полный observation для аудита, а `include_raw=True` явно добавляет RAW
+в compact response. Контроллер сам создаёт ordinary evidence из полного внутреннего observation
+и вычисляет его event через `apply_mapping`; model не собирает evidence вручную. Custom evidence
+сохраняется без изменений. `search_mappings` по умолчанию использует parser текущей сессии,
+возвращает не более 3 compact summaries и добавляет definitions только при `detail='full'`.
+Вердикт `reuse/extend/new_mapping/blocked` выводится кодом,
 а accepted response обязан содержать `state_hash` последней успешной валидации и
 совпасть с winning submit этого research run. Blocked response требует limitations.
 Case workspace содержит parser/base/release identities, state hash, outstanding slots,
@@ -139,7 +146,11 @@ metadata/lineage возвращают typed errors; типы и описания
 `TaxonomySearchService` и runtime охватывают все **666 documents**: 212 fields,
 232 Enum values и 222 categories, включая optional, automatic, datafield/numfield,
 descriptions и полную category hierarchy. `kind=field|value|category` ограничивает выдачу.
-Exact/substring, semantic и hybrid modes используют один и тот же полный corpus.
+Exact/substring, semantic и hybrid modes используют один и тот же полный corpus. Каждый документ
+содержит исходное description, `description_en` и nonempty `aliases`: для required/network fields
+заданы curated English descriptions/aliases, для остальных документов используется детерминированный
+fallback из канонического имени. Оба языка входят в exact/lexical scoring и embedding text; перевод
+запроса не выполняется.
 
 Vectors и content hashes сохраняются отдельно для каждой embedding model. Canonical state
 в metadata подтверждает полноту индекса; lazy search строит отсутствующий индекс, publish

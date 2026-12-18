@@ -1,0 +1,826 @@
+{
+  "schema_version": 1,
+  "description": "Static Cisco acceptance metadata generated once from normalization traces; runtime reads no traces.",
+  "expected_parser_ids": [
+    "cisco.106023.icmp.asa_host",
+    "cisco.106023.icmp.asa_hostless",
+    "cisco.106023.icmp.pix_host",
+    "cisco.106023.numbered.asa_hostless",
+    "cisco.106023.ports.asa_host",
+    "cisco.106023.ports.asa_hostless",
+    "cisco.106023.ports.pix_host",
+    "cisco.106100.first_hit.asa_host",
+    "cisco.106100.interval.asa_host",
+    "cisco.106100.interval.asa_hostless",
+    "ipssi.kv"
+  ],
+  "releases": {
+    "parser": {
+      "version": 1,
+      "content_hash": "3de5575cb84c10e8bf6f38bb932d2486885765f2b6ce82963ce831d3f8c735c9"
+    },
+    "normalization": {
+      "version": 1,
+      "content_hash": "43d4a2a41f68d581c3c00dbead6f7a1d9ab9e505a7f326414ac38aa50e2bffa6"
+    }
+  },
+  "corpus": {
+    "source": {
+      "sha256": "d6fe775e2bb4d556e193a8a2e102171df20ffa5f809a10b17a60f9925f06939c",
+      "lines": 1763
+    },
+    "research": {
+      "sha256": "1938a78503c756214cc720fc8a9c1135e26cb9436c0ff3346a24e673c692c6a7",
+      "lines": 11,
+      "raw_sha256": [
+        "e3132570244fd149d01f3d72dd7dee4385cc367a75cb124aea033da46fe0a998",
+        "05fb8a82981db36b0e4e18059217fcc062ea81f87304bc18641802516f72c252",
+        "c3c79ff9a457a3d3ee7a690e171ceca1ac10544d011522b0de2319fe9ce99b18",
+        "b38b0f071ecc329a1c3149b86d7c20501709f147f55b112085e46ebd5803249d",
+        "de9ef0918bd901a66d52b3fd509c6d6a945fed31fdf1783001a163e5daa79f37",
+        "4da386de471bf46c644ff718662ac9e26d8ec1eba396c2fd4c9c272e8564d601",
+        "353eaa8e275ef8c00b5b6bb86b7873629184021ed2d082b77e59eb7da4c373b0",
+        "77d68cc4f096c94cc9588189d5258b0af902d9d9c712ca2c1a7d29add8cd0b84",
+        "a4f69ab574a95c3e15881b8cc63f54bdf4c7587cff2f7c648071e636e7e6e30e",
+        "7afb39248a416a68307e31c48a8a140b55940cfc9489ddf10ba8c05146cedf24",
+        "b94d006757debe5b5730db563eab51a1d78b0751dc84dd5a2749e51c639d3105"
+      ]
+    },
+    "replay": {
+      "sha256": "66a5f0863e0c21ed2b785fc0356de550af3338031726221d8fe714e0d08d215e",
+      "lines": 1752,
+      "jsonl_sha256": "d4587d75d022f2c0b6e0baf685ed6581d3df7de916aebfecff200871d5c0a2ab"
+    }
+  },
+  "normalization_fields": [
+    {
+      "name": "access_control_policy_name",
+      "description": "Name of the access control policy that was applied to the connection, as reported by the device.",
+      "description_en": "Name of the access control policy that was applied to the connection, as reported by the device.",
+      "type": "string",
+      "examples": [
+        "oscorp Access Control Policy"
+      ],
+      "aliases": [
+        "policy_name"
+      ],
+      "allowed_values": null,
+      "id": "03ffb0f869a7cdad2146cd65521f740394052c008b9f7bc9cb81f01bdf5af59f"
+    },
+    {
+      "name": "access_control_rule_action",
+      "description": "Raw verdict token the device reported for the access control rule decision (for example Block, Allow, Trust, Monitor); kept verbatim because the vocabulary is device specific and is normalized separately into event_action and event_outcome.",
+      "description_en": "Raw verdict token the device reported for the access control rule decision (for example Block, Allow, Trust, Monitor); kept verbatim because the vocabulary is device specific and is normalized separately into event_action and event_outcome.",
+      "type": "string",
+      "examples": [
+        "Block"
+      ],
+      "aliases": [
+        "acl_rule_action"
+      ],
+      "allowed_values": null,
+      "id": "bdfaaecfd4b309a96c13bda3c977280051d0940e283c8fff02e1bd3a6277b1f5"
+    },
+    {
+      "name": "access_control_rule_name",
+      "description": "Name of the access control rule that decided the connection as reported by the device; devices report a placeholder token when no named rule matched.",
+      "description_en": "Name of the access control rule that decided the connection as reported by the device; devices report a placeholder token when no named rule matched.",
+      "type": "string",
+      "examples": [
+        "Unknown"
+      ],
+      "aliases": [
+        "acl_rule_name"
+      ],
+      "allowed_values": null,
+      "id": "d3f08e183f9d52ab013e54a39050b7133d7cde72e7cdfe88ccc341dc7696da76"
+    },
+    {
+      "name": "access_control_rule_reason",
+      "description": "Reason the device reported for the access control rule decision, for example that the connection matched an IP based block.",
+      "description_en": "Reason the device reported for the access control rule decision, for example that the connection matched an IP based block.",
+      "type": "string",
+      "examples": [
+        "IP Block"
+      ],
+      "aliases": [
+        "acl_rule_reason"
+      ],
+      "allowed_values": null,
+      "id": "4ad2e320485beb95ba73b8c07f401f6cd299fa5b37b6bb7d14ca5a437647d322"
+    },
+    {
+      "name": "acl_hit_count",
+      "description": "Number of packets matched by the access-list entry at the time the deny message was emitted, taken from the hit-cnt clause.",
+      "description_en": "Number of packets matched by the access-list entry at the time the deny message was emitted, taken from the hit-cnt clause.",
+      "type": "integer",
+      "examples": [
+        1
+      ],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "b3990b4f1ec34ba994f515c059f5c95caf2fa74d5fab70633f11a184bfaa1671"
+    },
+    {
+      "name": "acl_hit_first_hex",
+      "description": "First hexadecimal access list hit stamp from the trailing [first, last] bracket pair of the deny message, normalized to lower case.",
+      "description_en": "First hexadecimal access list hit stamp from the trailing [first, last] bracket pair of the deny message, normalized to lower case.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "25b07765b446468794d280490b248ff0cc43bf4467d0decd7a5bc227ec64f9dc"
+    },
+    {
+      "name": "acl_hit_interval_seconds",
+      "description": "Length in seconds of the reporting interval over which the access-list entry hit counter was accumulated, taken from the '<N>-second interval' tail of the ASA access-list deny message.",
+      "description_en": "Length in seconds of the reporting interval over which the access-list entry hit counter was accumulated, taken from the '<N>-second interval' tail of the ASA access-list deny message.",
+      "type": "integer",
+      "examples": [
+        300
+      ],
+      "aliases": [
+        "interval_seconds"
+      ],
+      "allowed_values": null,
+      "id": "7516d76e674b3021ef1af592fbc16fcbfc3b54051c3d46ebebee53e96d8b43fc"
+    },
+    {
+      "name": "acl_hit_kind",
+      "description": "Normalized form of the hit counter tail of the deny message, telling whether the message reports the first hit of the access-list entry or a periodic interval report.",
+      "description_en": "Normalized form of the hit counter tail of the deny message, telling whether the message reports the first hit of the access-list entry or a periodic interval report.",
+      "type": "string",
+      "examples": [
+        "first_hit"
+      ],
+      "aliases": [],
+      "allowed_values": [
+        "first_hit",
+        "interval"
+      ],
+      "id": "b37e10d4dd781cf774c5ba0557c2f8227a86aa86e345c18c48349abfac1f008f"
+    },
+    {
+      "name": "acl_hit_last_hex",
+      "description": "Last hexadecimal access list hit stamp from the trailing [first, last] bracket pair of the deny message, normalized to lower case.",
+      "description_en": "Last hexadecimal access list hit stamp from the trailing [first, last] bracket pair of the deny message, normalized to lower case.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "7e31defd76564c8c2baed978237a2558cb558c35ce39576ee503dade0395b2a6"
+    },
+    {
+      "name": "acl_name",
+      "description": "Name of the access-group (access list) that denied the packet.",
+      "description_en": "Name of the access-group (access list) that denied the packet.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "3f066e8a0cb30eda38b2cd47a2be6de31d8506bb20bcdda488613b4e6c2c5d4d"
+    },
+    {
+      "name": "connection_event_type",
+      "description": "Type of the reported connection record as stated by the device (for example start of a connection or end of a connection), normalized to lower case.",
+      "description_en": "Type of the reported connection record as stated by the device (for example start of a connection or end of a connection), normalized to lower case.",
+      "type": "string",
+      "examples": [
+        "start",
+        "end"
+      ],
+      "aliases": [
+        "connect_type",
+        "connection_phase"
+      ],
+      "allowed_values": null,
+      "id": "e4f4d45b2c301edc8d5416d0d84736e2402b7b85b15e4b1825ce7bad9133d6d4"
+    },
+    {
+      "name": "destination_interface",
+      "description": "Name of the interface toward which the denied packet was routed.",
+      "description_en": "Name of the interface toward which the denied packet was routed.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "c0585a9f2e3518671c55fe4764035cbd5da1b46c77c08b23981f52b14ccda33e"
+    },
+    {
+      "name": "destination_ip",
+      "description": "IPv4 address of the packet destination endpoint captured after the destination interface marker.",
+      "description_en": "IPv4 address of the packet destination endpoint captured after the destination interface marker.",
+      "type": "ip",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "8bfb2bbec8feeb1679224019a30b7436024a4e285bd0a56ad37be5e5c75a888b"
+    },
+    {
+      "name": "destination_port",
+      "description": "Transport port of the denied packet taken from the destination endpoint address/port clause written as address/port after the destination interface.",
+      "description_en": "Transport port of the denied packet taken from the destination endpoint address/port clause written as address/port after the destination interface.",
+      "type": "integer",
+      "examples": [
+        "7680"
+      ],
+      "aliases": [
+        "dst_port",
+        "dport"
+      ],
+      "allowed_values": null,
+      "id": "27f95d962d1d550c6d1670ab8e23380fc014c53b51a5b1cc0aa14ef35556c0ee"
+    },
+    {
+      "name": "detection_engine_name",
+      "description": "Name and identifier of the detection engine that generated the connection event, kept as reported in the detection engine field of the message.",
+      "description_en": "Name and identifier of the detection engine that generated the connection event, kept as reported in the detection engine field of the message.",
+      "type": "string",
+      "examples": [
+        "Primary Detection Engine (64f951e6-9f47-11e5-bd5f-b27fd67bca13)"
+      ],
+      "aliases": [
+        "detection_engine"
+      ],
+      "allowed_values": null,
+      "id": "e968ce28d1b351bb5e00c5214fac40dd783f8a1bf7d91f009ad0272506332e54"
+    },
+    {
+      "name": "dns_response_type",
+      "description": "DNS response type the device reported for the connection, for example that the DNS lookup completed without error.",
+      "description_en": "DNS response type the device reported for the connection, for example that the DNS lookup completed without error.",
+      "type": "string",
+      "examples": [
+        "No Error"
+      ],
+      "aliases": [
+        "dns_response"
+      ],
+      "allowed_values": null,
+      "id": "629223350a95dc2d035feb50ad10ba7296e3816b474b6778308027b59dfe89b0"
+    },
+    {
+      "name": "event_action",
+      "description": "Normalized action reported by the message; the deny verb of the message means the packet was rejected by an access list or rule verdict. Extended with the monitor and unknown verdicts reported by access control rule action fields.",
+      "description_en": "Normalized action reported by the message; the deny verb of the message means the packet was rejected by an access list or rule verdict. Extended with the monitor and unknown verdicts reported by access control rule action fields.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": [
+        "allow",
+        "deny",
+        "monitor",
+        "unknown"
+      ],
+      "id": "f91e2b27e36a41fdde16515e243939e73cc60b96cdb2ecea1bfae6afe802ae06"
+    },
+    {
+      "name": "event_message",
+      "description": "Complete message body after the syslog header, containing the full textual event as emitted.",
+      "description_en": "Complete message body after the syslog header, containing the full textual event as emitted.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "507f3cfb2c7ea7fb11c881889685638d6036406bdb9615a26535f91464d20eb5"
+    },
+    {
+      "name": "event_message_id",
+      "description": "Numeric identifier of the ASA syslog message from the message prefix; 106023 is the packet denied by an access list message and 106100 is the access-list deny message that reports the hit counter of an entry.",
+      "description_en": "Numeric identifier of the ASA syslog message from the message prefix; 106023 is the packet denied by an access list message and 106100 is the access-list deny message that reports the hit counter of an entry.",
+      "type": "integer",
+      "examples": [
+        106023,
+        106100
+      ],
+      "aliases": [],
+      "allowed_values": [
+        106023,
+        106100
+      ],
+      "id": "772146fa4f708f22d32dd0f63a9a51365a2d4978b4424996a3f8d8d6c4551ef3"
+    },
+    {
+      "name": "event_outcome",
+      "description": "Normalized outcome of the described traffic; a denied packet is reported as blocked. Extended with the unknown outcome used when the emitting device reports an undetermined verdict.",
+      "description_en": "Normalized outcome of the described traffic; a denied packet is reported as blocked. Extended with the unknown outcome used when the emitting device reports an undetermined verdict.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": [
+        "blocked",
+        "permitted",
+        "unknown"
+      ],
+      "id": "7dee42a78f61fe36f705d26aa1f50a869174c08d95c52c65b8263d16322c1465"
+    },
+    {
+      "name": "event_severity",
+      "description": "Syslog severity digit from the %ASA-<severity>-<msg_id> message prefix; lower values are more severe.",
+      "description_en": "Syslog severity digit from the %ASA-<severity>-<msg_id> message prefix; lower values are more severe.",
+      "type": "integer",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "id": "f43fc24f27d5780f8a9fab660ca83127768b928c9725fb13385ae0b4debbe1bf"
+    },
+    {
+      "name": "event_severity_name",
+      "description": "Textual syslog severity label resolved from the severity digit of the message prefix.",
+      "description_en": "Textual syslog severity label resolved from the severity digit of the message prefix.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": [
+        "emergency",
+        "alert",
+        "critical",
+        "error",
+        "warning",
+        "notice",
+        "informational",
+        "debug"
+      ],
+      "id": "dd424e7af3c395283bab137a1b26d504df7825e5da498bc96bf47a8fac261a9a"
+    },
+    {
+      "name": "event_timestamp",
+      "description": "ISO 8601 event timestamp built from the syslog header date and time parts of the ASA message.",
+      "description_en": "ISO 8601 event timestamp built from the syslog header date and time parts of the ASA message.",
+      "type": "timestamp",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "c1648d11b5f0f029dbb26b3ae063b81ef129ce63efe6c75a5eb5256499a686c2"
+    },
+    {
+      "name": "icmp_code",
+      "description": "Numeric ICMP code from the (type X, code Y) clause, refining the ICMP type of the denied packet.",
+      "description_en": "Numeric ICMP code from the (type X, code Y) clause, refining the ICMP type of the denied packet.",
+      "type": "integer",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "e29b87f176fa5132bb7134ef1bce996bf550cee437f9ca4f128244669d8569f3"
+    },
+    {
+      "name": "icmp_type",
+      "description": "Numeric ICMP message type from the (type X, code Y) clause of the denied packet.",
+      "description_en": "Numeric ICMP message type from the (type X, code Y) clause of the denied packet.",
+      "type": "integer",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "bf36d0f8bc4a2aa095a9306a2ab90fd7987d72c7249b6b7d176e817496c4a5b5"
+    },
+    {
+      "name": "icmp_type_name",
+      "description": "Human readable ICMP message type resolved from the numeric ICMP type of the denied packet.",
+      "description_en": "Human readable ICMP message type resolved from the numeric ICMP type of the denied packet.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "ad431dc64f06a1ce425fa1fe4cd5875594e5e19c4e545aa7ff50bf682d12f1df"
+    },
+    {
+      "name": "ingress_zone",
+      "description": "Name of the security zone assigned to the interface on which the connection entered the device, as reported by the device.",
+      "description_en": "Name of the security zone assigned to the interface on which the connection entered the device, as reported by the device.",
+      "type": "string",
+      "examples": [
+        "PDC2_Internet"
+      ],
+      "aliases": [
+        "source_zone",
+        "security_zone"
+      ],
+      "allowed_values": null,
+      "id": "28e78db8543de8b8759de3d96756d14cdad391b7c11c6ac9d1362a5417d71476"
+    },
+    {
+      "name": "initiator_octet_count",
+      "description": "Number of bytes the device accounted to the initiator of the connection.",
+      "description_en": "Number of bytes the device accounted to the initiator of the connection.",
+      "type": "integer",
+      "examples": [
+        60
+      ],
+      "aliases": [
+        "initiator_bytes"
+      ],
+      "allowed_values": null,
+      "id": "eac3002cf97dd66b07305497e13d1b0d4a2c1a6d57e29c584bfe6cb9cb578768"
+    },
+    {
+      "name": "initiator_packet_count",
+      "description": "Number of packets the device accounted to the initiator of the connection.",
+      "description_en": "Number of packets the device accounted to the initiator of the connection.",
+      "type": "integer",
+      "examples": [
+        1
+      ],
+      "aliases": [
+        "initiator_packets"
+      ],
+      "allowed_values": null,
+      "id": "ab94d1c065d0d979dbf1361f86f6bd401753804791c7cc629cd2c0c19ecadb59"
+    },
+    {
+      "name": "ip_protocol_name",
+      "description": "Human readable IP protocol name resolved from the numeric IP protocol of the denied packet, or the raw number when the protocol is not in the known set.",
+      "description_en": "Human readable IP protocol name resolved from the numeric IP protocol of the denied packet, or the raw number when the protocol is not in the known set.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "4bd3709998fb1cbae0118bca0264f446592f6cbcbc763faf17d0dd8069d21c98"
+    },
+    {
+      "name": "ip_protocol_number",
+      "description": "Numeric IP protocol of the denied packet taken from the 'protocol N' clause of the numbered ASA deny message.",
+      "description_en": "Numeric IP protocol of the denied packet taken from the 'protocol N' clause of the numbered ASA deny message.",
+      "type": "integer",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "b9aa893b9c0f418dd73a5b850e5b6b2e94365009506f1ae861f3ba9222051641"
+    },
+    {
+      "name": "ip_reputation_si_category",
+      "description": "Security intelligence category the device reported for the reputation of the connection address, for example a malware category; the category vocabulary is device configuration specific and kept verbatim.",
+      "description_en": "Security intelligence category the device reported for the reputation of the connection address, for example a malware category; the category vocabulary is device configuration specific and kept verbatim.",
+      "type": "string",
+      "examples": [
+        "Malware"
+      ],
+      "aliases": [
+        "ip_reputation_category"
+      ],
+      "allowed_values": null,
+      "id": "3932356f4d538aeb22ca3d2b35f5aa639f117b3f9ac92f601d9013e29b472081"
+    },
+    {
+      "name": "network_protocol",
+      "description": "IP protocol of the denied packet as stated in the message body, normalized to lower case.",
+      "description_en": "IP protocol of the denied packet as stated in the message body, normalized to lower case.",
+      "type": "string",
+      "examples": [
+        "tcp",
+        "udp",
+        "icmp"
+      ],
+      "aliases": [
+        "ip_protocol"
+      ],
+      "allowed_values": [
+        "ah",
+        "eigrp",
+        "esp",
+        "gre",
+        "icmp",
+        "icmpv6",
+        "igmp",
+        "ipv4",
+        "ipv6",
+        "ospf",
+        "pim",
+        "sctp",
+        "tcp",
+        "udp"
+      ],
+      "id": "5584de479628d1f976b853876396915e6fa9c49dee3e66d04b5f2bca343d146e"
+    },
+    {
+      "name": "observer_app_marker",
+      "description": "Application marker of the message prefix identifying the platform family that emitted the message.",
+      "description_en": "Application marker of the message prefix identifying the platform family that emitted the message.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": [
+        "ASA",
+        "PIX"
+      ],
+      "id": "15246630d3c1586ba881a0e1cfb8b29ce376fed747ba448643106cd8e709d95a"
+    },
+    {
+      "name": "observer_app_tag",
+      "description": "Application tag from the message prefix right after the syslog host, identifying the service that emitted the event; kept verbatim as it appears in the header.",
+      "description_en": "Application tag from the message prefix right after the syslog host, identifying the service that emitted the event; kept verbatim as it appears in the header.",
+      "type": "string",
+      "examples": [
+        "IPSSI"
+      ],
+      "aliases": [
+        "syslog_app_tag"
+      ],
+      "allowed_values": null,
+      "id": "f73f0189b91354ba5513c306081ea895f263fbcd70dbccbfdd87eb5ee4b574e5"
+    },
+    {
+      "name": "observer_hostname",
+      "description": "Host name or address of the syslog sender taken from the syslog header; identifies the device that emitted the message.",
+      "description_en": "Host name or address of the syslog sender taken from the syslog header; identifies the device that emitted the message.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "7c0b8d48dfb1dc88e53a423e550c8c066e7ddfa39e77a8e6b5d475ba006ca385"
+    },
+    {
+      "name": "original_client_ip",
+      "description": "Original client address of the connection as reported by the device before any address translation; may hold an unspecified address when the device did not record one.",
+      "description_en": "Original client address of the connection as reported by the device before any address translation; may hold an unspecified address when the device did not record one.",
+      "type": "ip",
+      "examples": [
+        "::"
+      ],
+      "aliases": [
+        "original_source_ip"
+      ],
+      "allowed_values": null,
+      "id": "8b3d2beb4b1297736c77b825cbc15cb86f6cd9523565d2e50f21d1462bf3a18b"
+    },
+    {
+      "name": "prefilter_policy_name",
+      "description": "Name of the prefilter policy reported for the connection; devices report a placeholder token when no prefilter policy applied.",
+      "description_en": "Name of the prefilter policy reported for the connection; devices report a placeholder token when no prefilter policy applied.",
+      "type": "string",
+      "examples": [
+        "Unknown"
+      ],
+      "aliases": [
+        "prefilter_policy"
+      ],
+      "allowed_values": null,
+      "id": "2cc0266a69f35e6a22193c4cad8c6b6d60d96d04f7c6c39753a2e0f2f5a32469"
+    },
+    {
+      "name": "responder_octet_count",
+      "description": "Number of bytes the device accounted to the responder of the connection.",
+      "description_en": "Number of bytes the device accounted to the responder of the connection.",
+      "type": "integer",
+      "examples": [
+        0
+      ],
+      "aliases": [
+        "responder_bytes"
+      ],
+      "allowed_values": null,
+      "id": "cb0a8dd5806095ffe647c5220f7003402f149391e3a4428d565e98e0021a0388"
+    },
+    {
+      "name": "responder_packet_count",
+      "description": "Number of packets the device accounted to the responder of the connection.",
+      "description_en": "Number of packets the device accounted to the responder of the connection.",
+      "type": "integer",
+      "examples": [
+        0
+      ],
+      "aliases": [
+        "responder_packets"
+      ],
+      "allowed_values": null,
+      "id": "9aa065f2a3fb6a8eead97e2c2fa0578cdd1812a27b393f6ea21a3c353750287e"
+    },
+    {
+      "name": "security_intelligence_matched_endpoint",
+      "description": "Endpoint of the connection whose address matched a security intelligence feed, normalized to lower case; placeholder tokens are kept in lower case form.",
+      "description_en": "Endpoint of the connection whose address matched a security intelligence feed, normalized to lower case; placeholder tokens are kept in lower case form.",
+      "type": "string",
+      "examples": [
+        "destination",
+        "source"
+      ],
+      "aliases": [
+        "si_matching_ip_endpoint"
+      ],
+      "allowed_values": null,
+      "id": "4b904fc20b4c46860955b46151801b4648d1eceb1ec0c5924868ed6c95e57cfb"
+    },
+    {
+      "name": "sinkhole_state",
+      "description": "Value of the sinkhole field reported for the connection, telling whether the device redirected the connection to a sinkhole; placeholder tokens are kept verbatim.",
+      "description_en": "Value of the sinkhole field reported for the connection, telling whether the device redirected the connection to a sinkhole; placeholder tokens are kept verbatim.",
+      "type": "string",
+      "examples": [
+        "Unknown"
+      ],
+      "aliases": [
+        "sinkhole"
+      ],
+      "allowed_values": null,
+      "id": "724737a2bf6b255784c933c2901da08556eb9986962cb585dc6b9f797c423a19"
+    },
+    {
+      "name": "source_interface",
+      "description": "Name of the interface on which the denied packet entered the device.",
+      "description_en": "Name of the interface on which the denied packet entered the device.",
+      "type": "string",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "cf9359457b019b4374833628d4d87d4ce1fb9a47df84ff9591de28bfaa7a87a4"
+    },
+    {
+      "name": "source_ip",
+      "description": "IPv4 address of the packet source endpoint captured after the source interface marker.",
+      "description_en": "IPv4 address of the packet source endpoint captured after the source interface marker.",
+      "type": "ip",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "e7fd9ecde2fb2575cf45da1c2138c7ce64a3a2441bf2abde52112f11366a3c22"
+    },
+    {
+      "name": "source_port",
+      "description": "Transport port of the denied packet taken from the source endpoint address/port clause written as address/port after the source interface.",
+      "description_en": "Transport port of the denied packet taken from the source endpoint address/port clause written as address/port after the source interface.",
+      "type": "integer",
+      "examples": [
+        "62391"
+      ],
+      "aliases": [
+        "src_port",
+        "sport"
+      ],
+      "allowed_values": null,
+      "id": "812a25c596693260c5c81cc30d0bc7cee296a655436eff183a42027aef9595a1"
+    },
+    {
+      "name": "syslog_priority",
+      "description": "Raw syslog PRI value of the message header (range 0..191), encoding facility and severity.",
+      "description_en": "Raw syslog PRI value of the message header (range 0..191), encoding facility and severity.",
+      "type": "integer",
+      "examples": [],
+      "aliases": [],
+      "allowed_values": null,
+      "id": "6c86213f93aac377686c74f231bc11195c4f6a9914a337c470e51156d8a74d85"
+    },
+    {
+      "name": "tcp_flags",
+      "description": "TCP flag bitmask reported for the connection, kept as the hexadecimal token emitted by the device and normalized to lower case.",
+      "description_en": "TCP flag bitmask reported for the connection, kept as the hexadecimal token emitted by the device and normalized to lower case.",
+      "type": "string",
+      "examples": [
+        "0x0"
+      ],
+      "aliases": [
+        "tcp_flags_hex"
+      ],
+      "allowed_values": null,
+      "id": "b202c32a8ad15214f499bed503a310608facb52b3871663e94e35193885789c3"
+    },
+    {
+      "name": "url_category",
+      "description": "URL category the device reported for the connection; placeholder tokens are kept verbatim.",
+      "description_en": "URL category the device reported for the connection; placeholder tokens are kept verbatim.",
+      "type": "string",
+      "examples": [
+        "Unknown"
+      ],
+      "aliases": [
+        "url_category_name"
+      ],
+      "allowed_values": null,
+      "id": "26b4fc239bfb4660ef84642720e89b40312cec55e1753cabfe29d6101cb416bd"
+    },
+    {
+      "name": "url_reputation",
+      "description": "URL reputation or risk level the device reported for the connection, kept as the textual token emitted by the device.",
+      "description_en": "URL reputation or risk level the device reported for the connection, kept as the textual token emitted by the device.",
+      "type": "string",
+      "examples": [
+        "Risk unknown"
+      ],
+      "aliases": [
+        "url_reputation_level"
+      ],
+      "allowed_values": null,
+      "id": "6c51efd60f6ff917ff21de775e616e64fd2c8f5911467ccd057432a24edcc9b6"
+    }
+  ],
+  "normalization_fields_sha256": "d541ea7a088634c51c17fe3a3ad8ac79921f0014431f32da0aa05bae7e237c33",
+  "parsers": [
+    {
+      "parser_id": "cisco.106023.icmp.asa_host",
+      "family": "cisco.106023",
+      "description": "Parser for semantic variant cisco.106023.icmp.asa_host",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 1739,
+      "first_raw_sha256": "035db7635408734312e675b33d6a089bad4daa9d397cda3adbef6d86e75b11f2",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106023.icmp.asa_hostless",
+      "family": "cisco.106023",
+      "description": "Parser for semantic variant cisco.106023.icmp.asa_hostless",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 101,
+      "first_raw_sha256": "2bd9bad48e2abdbfa41708b4bfe45a159ee3f4e390c0dc35bf39b3d7e0c6bb57",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106023.icmp.pix_host",
+      "family": "cisco.106023",
+      "description": "Parser for semantic variant cisco.106023.icmp.pix_host",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 861,
+      "first_raw_sha256": "d91c321c9d8feb5f6ded662c464a56aabdf07d997d1cf1189817594a8896a2a5",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106023.numbered.asa_hostless",
+      "family": "cisco.106023",
+      "description": "Parser for semantic variant cisco.106023.numbered.asa_hostless",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 197,
+      "first_raw_sha256": "ff1ec47ee17ba3b82342f2137678fe339c8180ab5b2ceac32b4456b7c03e5444",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106023.ports.asa_host",
+      "family": "cisco.106023",
+      "description": "Parser for semantic variant cisco.106023.ports.asa_host",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 23,
+      "first_raw_sha256": "a3b317860b9fb39855a696c10b2b8f5b4d13c23025a45b762c1ce4da54316831",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106023.ports.asa_hostless",
+      "family": "cisco.106023",
+      "description": "Parser for semantic variant cisco.106023.ports.asa_hostless",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 20,
+      "first_raw_sha256": "46edacc05b0b09eb48e357651e3216a22db2608d4ac3c8ede5e175e3447ed234",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106023.ports.pix_host",
+      "family": "cisco.106023",
+      "description": "Parser for semantic variant cisco.106023.ports.pix_host",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 848,
+      "first_raw_sha256": "bf2bc7f8651620ca4c74badfc156796a6a9d94ab40cdb9f49e159d3ea3ebd527",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106100.first_hit.asa_host",
+      "family": "cisco.106100",
+      "description": "Parser for semantic variant cisco.106100.first_hit.asa_host",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 1,
+      "first_raw_sha256": "000bb05a9148490420eb841e2ca792794159863d43d13c58aa22e19d79e4464d",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106100.interval.asa_host",
+      "family": "cisco.106100",
+      "description": "Parser for semantic variant cisco.106100.interval.asa_host",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 1623,
+      "first_raw_sha256": "ad869ae5e8e27a7c597110d7273a15ae11b37b7f69dc717f40b0ffe56098151e",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "cisco.106100.interval.asa_hostless",
+      "family": "cisco.106100",
+      "description": "Parser for semantic variant cisco.106100.interval.asa_hostless",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 1620,
+      "first_raw_sha256": "d408020ffc41a1c9bf014ad8e0b52a3c4b89c45fb2c306f8db58ea3e4156e990",
+      "unused_capture_reasons": {}
+    },
+    {
+      "parser_id": "ipssi.kv",
+      "family": "ipssi",
+      "description": "Parser for semantic variant ipssi.kv",
+      "parser_release": 1,
+      "normalization_release": 1,
+      "first_replay_line": 1750,
+      "first_raw_sha256": "f117214b6c0c654d0c59637c213ae4d6084e97a13c1f3430bf465e7863e68526",
+      "unused_capture_reasons": {}
+    }
+  ]
+}

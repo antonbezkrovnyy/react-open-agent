@@ -1,21 +1,32 @@
 from taxonomy_agent.agent.checkpoint import checkpoint_for_messages
-from taxonomy_agent.agent.prompts import observation_prompt, prompt_hash, system_prompt
+from taxonomy_agent.agent.prompts import TAXONOMY_SYSTEM_PROMPT, observation_prompt, prompt_hash, system_prompt
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 
 def test_system_prompt_golden_covers_mapping_and_response_contract():
     prompt = system_prompt()
-    assert prompt_hash(prompt) == "95858c7eed9a2450755803fbc044712dc0c6991ffa0eeefca85f6d537677b4e1"
+    assert prompt_hash(prompt) == "796bda590f33d769c94720010d6a861641794e655c5f7b8ec6ec93fa910427ba"
     for required in (
         "FULL MP SIEM reference",
-        "ONE complete MappingDefinition",
-        "nine required fields",
-        "Never write automatic fields",
-        "Never fabricate the current time",
-        "Do not guess semantics from a field name alone",
+        "compact default",
+        "search_mappings",
+        "ordinary exact and semantic or hybrid",
+        "upsert_mapping once",
+        "controller attaches the exact full observation and computes its evidence",
+        "preview_mapping",
+        "validate_draft",
+        "TaxonomyField.required",
+        "never write automatic fields",
+        "DateTime output must be UTC",
+        "Preserve strict lineage",
+        "Do not use vendor-specific prompt hacks",
+        "upsert_mapping JSON schema",
+        '"required": ["mappings", "unused_normalized_reasons"]',
         "TaxonomyResponse JSON schema",
     ):
         assert required in prompt
+    for rejected in ("mapping_skeleton", "expected_event"):
+        assert rejected not in TAXONOMY_SYSTEM_PROMPT
 
 
 def test_observation_is_short_scoped_and_escapes_untrusted_raw():

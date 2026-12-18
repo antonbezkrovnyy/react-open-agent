@@ -94,7 +94,7 @@ def checkpoint_for_messages(
         prompt = (
             f"{marker}\nTaxonomy checkpoint. Write at most 8 MEMORY lines covering validated facts, rejected hypotheses, "
             "case slots and one minimal next action. Do not repeat attempts without new information. Follow "
-            "inspect → full reference search → search_mappings → one complete upsert → preview → validate → submit. "
+            "inspect → search_mappings → full reference search → one complete upsert → preview → validate → submit. "
             "The final response remains clean TaxonomyResponse JSON.\n"
         )
         if workspace is not None:

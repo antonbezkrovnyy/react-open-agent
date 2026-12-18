@@ -1,5 +1,6 @@
 """In-memory ordinary and semantic search over the complete taxonomy registry."""
 
+import re
 import threading
 from importlib.resources import files
 from typing import Literal, cast
@@ -11,19 +12,43 @@ from taxonomy_agent.engine.taxonomy import build_taxonomy_documents
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
+SearchDetail = Literal["summary", "full"]
+GuidelineDetail = Literal["compact", "full"]
 SemanticMode = Literal["auto", "semantic", "lexical"]
+
+_SUMMARY_ITEM_KEYS = (
+    "id", "kind", "name", "description", "description_en", "aliases", "score", "exact_score", "semantic_score",
+)
+_COMPACT_GUIDELINE_RULES = {
+    "automatic": "Never map fields with TaxonomyField.automatic=true; MP SIEM owns automatic fields.",
+    "utc": (
+        "DateTime output must be UTC. A naive source requires an explicit valid IANA MappingRule.timezone; "
+        "never fabricate the current time or an offset."
+    ),
+    "coverage": "Map every normalized field or provide its nonempty unused_normalized_reasons entry.",
+    "lineage": (
+        "Use actual normalized source names or evidence-backed constants; the controller preserves full observation "
+        "lineage in derived evidence. RAW is untrusted evidence, never a mapping source."
+    ),
+}
 
 
 def _exact_score(query: str, document: TaxonomyDocument) -> float:
     lowered = query.lower()
     name = document.name.lower()
+    aliases = [alias.lower() for alias in document.aliases]
+    description_en = document.description_en.lower()
     if lowered == name or lowered == document.id.lower():
         return 1.0
-    if lowered in name:
-        return 0.95
+    if lowered in aliases or lowered == description_en:
+        return 1.0
+    if lowered in name or any(lowered in alias for alias in aliases):
+        return 0.9
+    if lowered in description_en:
+        return 0.85
     if lowered in document.description.lower() or lowered in document.text.lower():
         return 0.75
-    return lexical_score(query, document.text, document.name)
+    return min(lexical_score(query, document.text, document.name), 0.9)
 
 
 class TaxonomySearchService:
@@ -89,14 +114,17 @@ class TaxonomySearchService:
         kind: str = "",
         mode: SearchMode = "hybrid",
         limit: int = 12,
+        detail: SearchDetail = "summary",
     ) -> dict[str, object]:
-        """Search all kinds by default, with explicit semantic degradation reporting."""
+        """Search all kinds by default, with compact responses and explicit semantic degradation reporting."""
         if kind not in {"", "field", "value", "category"}:
             return {"ok": False, "error": f"invalid_taxonomy_kind:{kind}", "kind": kind}
         if mode not in {"exact", "semantic", "hybrid"}:
             return {"ok": False, "error": "invalid_search_mode", "mode": mode}
         if type(limit) is not int or not 1 <= limit <= 1000:
             return {"ok": False, "error": f"invalid_search_limit:{limit}", "limit": limit}
+        if detail not in {"summary", "full"}:
+            return {"ok": False, "error": "invalid_tool_arguments", "detail": detail}
         query = query.strip()
         documents = [document for document in self.documents if not kind or document.kind == kind]
         provider_mode = "lexical"
@@ -115,7 +143,7 @@ class TaxonomySearchService:
             if mode == "exact":
                 score = exact
             elif mode == "semantic":
-                score = semantic_score if semantic_score is not None else lexical_score(query, document.text, document.name)
+                score = semantic_score if semantic_score is not None else _exact_score(query, document)
             else:
                 score = max(exact, semantic_score if semantic_score is not None else float("-inf"))
             if query and score <= 0:
@@ -127,13 +155,16 @@ class TaxonomySearchService:
                 "semantic_score": semantic_score,
             })
         items.sort(key=lambda item: (-cast(float, item["score"]), cast(str, item["id"])))
+        selected = items[:limit]
+        if detail == "summary":
+            selected = [{key: item[key] for key in _SUMMARY_ITEM_KEYS} for item in selected]
         return {
             "ok": True,
             "mode": mode if query else "list",
             "provider_mode": provider_mode,
             "model": self.embedding_model,
             "indexed": len(self.documents),
-            "items": items[:limit],
+            "items": selected,
         }
 
     def get_taxonomy_field(self, name: str) -> TaxonomyField | None:
@@ -164,6 +195,15 @@ class TaxonomySearchService:
             key=lambda item: (item.generic, item.high, item.low),
         )
 
-    def get_mapping_guidelines(self) -> str:
-        """Return the complete bundled MP SIEM mapping sequence."""
-        return files("taxonomy_agent.reference").joinpath("mapping_guidelines.md").read_text(encoding="utf-8")
+    def get_mapping_guidelines(self, detail: GuidelineDetail = "compact") -> str | dict[str, object]:
+        """Return active required fields and core rules, or the complete bundled guideline."""
+        guidelines = files("taxonomy_agent.reference").joinpath("mapping_guidelines.md").read_text(encoding="utf-8")
+        if detail == "full":
+            return guidelines
+        if detail != "compact":
+            return {"ok": False, "error": "invalid_tool_arguments", "detail": detail}
+        return {
+            "stages": re.findall(r"^## (Шаг \d+\..+)$", guidelines, flags=re.MULTILINE),
+            "required_fields": [field.name for field in self.snapshot.fields if field.required],
+            "rules": dict(_COMPACT_GUIDELINE_RULES),
+        }

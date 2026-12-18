@@ -30,22 +30,45 @@ class FakeEmbeddings:
 
 def test_full_index_and_ordinary_search_cover_fields_values_categories(taxonomy: TaxonomySnapshot):
     service = TaxonomySearchService(taxonomy, semantic_mode="lexical")
-    listed = service.search_taxonomy("", limit=1000)
+    listed = service.search_taxonomy("", limit=1000, detail="full")
     assert listed["ok"] is True
     assert listed["mode"] == "list"
     assert listed["indexed"] == 666
     assert len(listed["items"]) == 666
-    src_port = service.search_taxonomy("src.port", kind="field", mode="exact")
+    assert all({"text", "content_hash", "metadata"} <= item.keys() for item in listed["items"])
+    assert all(item["description_en"] and item["aliases"] for item in listed["items"])
+    assert all(item["description_en"] in item["text"] for item in listed["items"])
+    assert all(all(alias in item["text"] for alias in item["aliases"]) for item in listed["items"])
+    summary = service.search_taxonomy("", limit=1000)
+    assert summary["indexed"] == 666
+    assert len(summary["items"]) == 666
+    assert all(set(item) == {
+        "id", "kind", "name", "description", "description_en", "aliases", "score", "exact_score", "semantic_score",
+    } for item in summary["items"])
+    src_port = service.search_taxonomy("src.port", kind="field", mode="exact", detail="full")
     assert src_port["provider_mode"] == "lexical"
     assert src_port["items"][0]["id"] == "field:src.port"
     assert src_port["items"][0]["metadata"]["required"] is False
+    src_port_summary = service.search_taxonomy("src.port", kind="field", mode="exact")
+    assert src_port_summary["items"] == [{
+        key: item[key]
+        for key in (
+            "id", "kind", "name", "description", "description_en", "aliases", "score", "exact_score", "semantic_score",
+        )
+    } for item in src_port["items"]]
     msgid = service.search_taxonomy("msgid", kind="field", mode="exact")
     assert msgid["items"][0]["id"] == "field:msgid"
     description = service.search_taxonomy("Порт источника", kind="field", mode="exact")
     assert description["items"][0]["id"] == "field:src.port"
-    deny = service.search_taxonomy("deny", kind="value", mode="exact", limit=20)
+    english = service.search_taxonomy("source network port", kind="field", mode="exact")
+    assert english["items"][0]["id"] == "field:src.port"
+    assert english["items"][0]["description_en"] == "Source network port"
+    assert "source port" in english["items"][0]["aliases"]
+    timestamp = service.search_taxonomy("event timestamp in UTC", kind="field", mode="exact")
+    assert timestamp["items"][0]["id"] == "field:time"
+    deny = service.search_taxonomy("deny", kind="value", mode="exact", limit=20, detail="full")
     assert any(item["metadata"] == {"field": "action", "value": "deny"} for item in deny["items"])
-    category = service.search_taxonomy("Firewall Rules Usage", kind="category", mode="exact")
+    category = service.search_taxonomy("Firewall Rules Usage", kind="category", mode="exact", detail="full")
     assert category["items"][0]["metadata"] == {
         "generic": "Accounting",
         "high": "Network Accounting",
@@ -78,7 +101,11 @@ def test_optional_datafields_numfields_getters_and_hierarchy_filters(taxonomy: T
     }
     firewall = service.get_taxonomy_categories(generic="Accounting", high="Network Accounting", low="Firewall Rules Usage")
     assert len(firewall) == 1
-    guidelines = service.get_mapping_guidelines()
+    compact = service.get_mapping_guidelines()
+    assert compact["required_fields"] == [field.name for field in taxonomy.fields if field.required]
+    assert len(compact["stages"]) == 10
+    assert set(compact["rules"]) == {"automatic", "utc", "coverage", "lineage"}
+    guidelines = service.get_mapping_guidelines(detail="full")
     assert "Шаг 1. Заполнить обязательный каркас" in guidelines
     assert "Шаг 10. Проверить итоговое событие" in guidelines
 
