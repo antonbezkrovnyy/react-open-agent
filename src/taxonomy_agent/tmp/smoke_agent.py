@@ -124,8 +124,43 @@ def main() -> None:
     draft_id = (result.get("draft") or {}).get("draft_id")
     draft = service.get_draft(draft_id) if draft_id else None
     open_feedback = service.feedback("open")
+    work = result.get("work") or {}
+    definitions = work.get("mappings") or []
+    rules = definitions[0].get("mappings", []) if len(definitions) == 1 else []
+    targets = {rule.get("source"): rule.get("target") for rule in rules}
+    event = (result.get("preview") or {}).get("event") or {}
+    expected_fallbacks = {
+        "acl_hit_first_hex": "0x6921d058",
+        "acl_hit_last_hex": "0x00000000",
+        "acl_hit_kind": "first_hit",
+    }
+    fallback_checks = {
+        source: {
+            "target": target,
+            "value": event.get(target),
+            "ok": isinstance(target, str) and target.startswith("datafield") and event.get(target) == value,
+        }
+        for source, value in expected_fallbacks.items()
+        if (target := targets.get(source)) is not None
+    }
+    for source in expected_fallbacks.keys() - fallback_checks.keys():
+        fallback_checks[source] = {"target": None, "value": None, "ok": False}
+    for source, value in {"source_interface": "Outside", "destination_interface": "PUB_DMZ"}.items():
+        target = targets.get(source)
+        fallback_checks[source] = {
+            "target": target,
+            "value": event.get(target) if target else None,
+            "ok": bool(target) and event.get(target) == value,
+        }
+    hit_count_target = targets.get("acl_hit_count")
+    fallback_checks["acl_hit_count"] = {
+        "target": hit_count_target,
+        "value": event.get(hit_count_target) if hit_count_target else None,
+        "ok": hit_count_target == "count.packets" and event.get(hit_count_target) == 1,
+    }
+    fallback_ok = all(check["ok"] for check in fallback_checks.values())
     report = {
-        "ok": result.get("ok"),
+        "ok": bool(result.get("ok")) and fallback_ok,
         "error": result.get("error"),
         "response": result.get("response"),
         "case_status": case.get("status"),
@@ -136,6 +171,7 @@ def main() -> None:
         "research_id": result.get("research_id"),
         "model_metrics": result.get("model_metrics"),
         "open_feedback": open_feedback,
+        "fallback_checks": fallback_checks,
         "trace": trace,
         "result": result,
     }
@@ -146,6 +182,7 @@ def main() -> None:
     assert draft_id and draft is not None and draft["status"] == "draft"
     assert service.load_active().version == 0, "smoke must not publish"
     assert open_feedback["total"] == 0, open_feedback
+    assert fallback_ok, fallback_checks
     print(json.dumps({key: value for key, value in report.items() if key != "result"}, ensure_ascii=False, indent=2))
 
 

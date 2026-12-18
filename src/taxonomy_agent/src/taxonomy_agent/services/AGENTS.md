@@ -9,6 +9,10 @@
 - Use `agent_core.embedding.encode/encode_many/lexical_score`; do not create a custom
   embedding algorithm. The taxonomy env wrapper builds the real configured provider
   by default; client and model can be injected for isolated tests.
+- Compact mapping guidelines must preserve the fallback contract: meaningful distinct
+  strings use `datafield1..10` and integers use `numfield1..5` only when no dedicated
+  non-automatic target fits; counters search `count.*` first. Do not replace this with
+  a required-fields-only summary.
 - Search remains available on provider failure. Report `provider_mode` honestly as
   `semantic`, `lexical` or `lexical_fallback:<diagnosis>`; never hide degradation.
   Failed lazy indexing rolls back and search remains read-only/lexical.

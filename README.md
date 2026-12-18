@@ -22,7 +22,7 @@ normalization_agent   по captures парсера строит нормализ
    ▼
 taxonomy_agent       по normalized-полям и их описаниям строит MP SIEM event:
    MP SIEM events    полный taxonomy reference, ordinary/semantic search,
-                     mapping lineage и строгая валидация обязательного каркаса.
+                     mapping lineage и строгая валидация required fields.
 ```
 
 Рядом с конвейером:
@@ -31,14 +31,14 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 |---|---|
 | `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
-| `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры обоих агентов, case-form, dream-отчёты, ящики фидбеков |
+| `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры parser/normalization, case-form, dream-отчёты и фидбеки; taxonomy в web пока не подключена |
 | `src/rust_log_data_plane` | Детерминированный рантайм для одобренных Family Bundles (исполнение утверждённых парсеров вне LLM-цикла) |
 | `src/deploy` | `compose.yaml`: Postgres 16 (127.0.0.1:55432) + SearXNG (127.0.0.1:58080) |
 
 ## Как устроен агент (общая форма)
 
 Луковичные слои, форсируются import-linter (4 контракта у парсера, 5 у
-нормализатора):
+нормализатора, 4 у таксономии):
 
 ```
 agent/entrypoints → services → {engine, storage} → domain
@@ -47,23 +47,23 @@ agent/entrypoints → services → {engine, storage} → domain
 Домен гарантирует форму и идентичность, engine — смысл (детерминизм без LLM),
 storage — персистентность, services — оркестрацию, agent — решение модели.
 Вердикты (`reuse/extend/new_branch` у парсера, `reuse/extend/new_profile/blocked`
-у нормализатора) **выводит код по фактам прогона** — модель их не объявляет.
+у нормализатора, `reuse/extend/new_mapping/blocked` у таксономии) **выводит код по
+фактам прогона** — ответ модели не является источником истины для verdict.
 Коды ошибок — публичный контракт: они доходят до LLM как recoverable-подсказки
 и закрываются каталогами (`ERROR_CATALOG`) и тестами.
 
 ## Что общего и как агенты разговаривают
 
-- Общее ядро — `agent_core`; правило: дословно повторяющийся код двух агентов
-  переехал сюда, смысловое ядро (loop/limits/cases/validation) — остаётся в
-  агентах.
-- Фидбеки: общий реестр feedback у парсера (`agent`/`target_agent`, дедуп по
-  подписи) + собственный ящик capability/runner-фидбеков у нормализатора.
-  Ящик пересоздается тестовыми прогонами — вечная память фидбека только в
-  трассах `tmp/*.trace.jsonl`.
+- Общее ядро — `agent_core`; правило: дословно повторяющийся механизм нескольких
+  агентов переезжает сюда, смысловое ядро (loop/limits/cases/validation) остаётся
+  в агентах.
+- Фидбеки: общий реестр у парсера (`agent`/`target_agent`, дедуп по подписи),
+  собственный ящик capability/runner-фидбеков у нормализатора и research feedback
+  у таксономии. Тестовые ящики пересоздаются — вечная память только в трассах.
 - Межагентские требования: `agent_core.exchange` (`ExchangeRequest` /
-  `ExchangeResponse`, идемпотентный `signature()`); adoption агентами — с
-  приходом mapper.
-- «Сон» (`dream`) есть у обоих агентов с единым инвариантом фаз: **работа
+  `ExchangeResponse`, идемпотентный `signature()`) используется между parser и
+  normalization. Taxonomy пока принимает typed observation без exchange-контура.
+- «Сон» (`dream`) есть у parser и normalization с единым инвариантом фаз: **работа
   (recovery/кандидаты) → детерминированная компактификация после работы под
   equivalence-гейтом → верификация и публикация только при всём зелёном →
   закрытие почты последним шагом** (письмо не закрывается, пока гейты сна не

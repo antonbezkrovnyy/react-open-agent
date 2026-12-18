@@ -8,7 +8,7 @@ from taxonomy_agent.domain.models.mapping import MappingDefinition
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 
 
-PROMPT_VERSION = "taxonomy-v2"
+PROMPT_VERSION = "taxonomy-v3"
 
 
 def load_prompt(filename: str) -> str:

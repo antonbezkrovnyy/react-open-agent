@@ -10,6 +10,7 @@ Workflow:
 
 Mapping rules:
 - MP events are flat. Produce every TaxonomyField.required field from evidence; never write automatic fields, defaults, placeholders or invented current time.
+- Fallback targets are mandatory when a meaningful distinct normalized value has no dedicated non-automatic MP SIEM field: preserve strings in the next free datafield1..10 and signed integers in the next free numfield1..5. Hashes, internal identifiers, interface names and labels belong in datafield; before using numfield for a counter, search dedicated count.* targets: count.packets fits packet and ACL hit counters, so numfield is only for counters with no matching dedicated target. Never claim that no target exists merely because there is no dedicated semantic field. Redundant derived values and transport-only metadata may remain unused only with a specific reason; exhausted fallback capacity or an unsupported source type also requires an explicit reason. Do not use datafield/numfield for fields marked automatic.
 - DateTime output must be UTC. A naive timestamp requires an explicit valid IANA timezone.
 - Preserve strict lineage by using actual normalized source names or evidence-backed constants. Cover the complete source domain of closed value_map mappings.
 - Confirm semantics from normalized metadata, actual values and bilingual taxonomy descriptions/aliases. Do not use vendor-specific prompt hacks or choose constants by preference.

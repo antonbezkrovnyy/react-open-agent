@@ -282,7 +282,7 @@ def test_tool_surface_compact_defaults_preserve_full_access(
     compact_guidelines = tools["get_mapping_guidelines"].invoke({})["guidelines"]
     assert compact_guidelines["required_fields"] == [field.name for field in taxonomy.fields if field.required]
     assert len(compact_guidelines["stages"]) == 10
-    assert set(compact_guidelines["rules"]) == {"automatic", "utc", "coverage", "lineage"}
+    assert set(compact_guidelines["rules"]) == {"automatic", "utc", "coverage", "lineage", "fallback"}
     full_guidelines = tools["get_mapping_guidelines"].invoke({"detail": "full"})["guidelines"]
     assert "Шаг 1. Заполнить обязательный каркас" in full_guidelines
     assert "Шаг 10. Проверить итоговое событие" in full_guidelines

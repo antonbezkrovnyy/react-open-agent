@@ -103,5 +103,5 @@ Parser Dream обслуживает Parser Registry. Code Evolution Contour до
 `worktree → ruff → pyright → import-linter → error coverage → unit/db tests →
 live-smoke затронутых агентов → acceptance/replay → code-derived verdict`.
 
-`agent_core` требует проверки обоих потребителей. Полный auto-apply и auto-merge
+`agent_core` требует проверки всех затронутых потребителей. Полный auto-apply и auto-merge
 здесь не описываются как существующая функциональность.

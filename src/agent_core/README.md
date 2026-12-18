@@ -1,8 +1,8 @@
 # agent_core
 
-Общее ядро **механизмов** агентов экосистемы. Критерий отбора — правило трёх:
-один и тот же код жил дословно в двух агентах — он здесь; появляется в одном
-агенте — живёт в агенте. Плановый док паритет-прохода удалён по завершении
+Общее ядро **механизмов** агентов экосистемы. Критерий отбора: один и тот же
+механизм нужен нескольким агентам — он здесь; появляется только в одном агенте —
+живёт в агенте. Плановый док паритет-прохода удалён по завершении
 (2026-12), решения — в git-истории и `AGENTS.md` потребителей.
 
 Что переехало (без изменения поведения):
@@ -10,11 +10,11 @@
 | Модуль | Что | Откуда |
 |---|---|---|
 | `trajectory.py` | `TrajectoryRecorder` — append-only JSONL-трасса прогона, дедуп tool-вызовов по fingerprint, `summary()` | `parser_agent.agent.trajectory` (нормализатор уже читал её через seam — seam удалён) |
-| `prompting.py` | `prompt_hash`, `escape_log_markers` (`<log>`-граница), `unwrap_json_fence` (снятие markdown-обёртки ответа) | `agent/prompts` обоих агентов; фенс — `parser_agent.agent.loop` (циклы ре-импортируют) |
-| `checks.py` | движки `main_error_codes` / `main_domain_docs` | `scripts/check_*.py` обоих агентов (скрипты остались тонкими конфиг-обёртками: каталог/модули/ALLOW_MISSING — у агента) |
+| `prompting.py` | `prompt_hash`, `escape_log_markers` (`<log>`-граница), `unwrap_json_fence` (снятие markdown-обёртки ответа) | `agent/prompts` parser/normalization; taxonomy использует тот же механизм, циклы ре-импортируют фенс |
+| `checks.py` | движки `main_error_codes` / `main_domain_docs` | `scripts/check_*.py` parser/normalization; taxonomy использует те же тонкие конфиг-обёртки (каталог/модули/ALLOW_MISSING — у агента) |
 | `llm.py` | `make_chat_model(model, base_url, api_key, timeout_seconds)` — сборка ChatDeepSeek (temperature 0, SecretStr, bounded retries, streaming) | `parser_agent.agent.model` (env-обвязка `make_model()` живёт у каждого агента) |
 | `metrics.py` | `make_model_metrics` / `record_model_metrics` — бюджет вызовов/токенов из `usage_metadata` | `parser_agent.agent.metrics` (у парсера модуль — ре-экспорт) |
-| `websearch.py` | `searxng_search(query, limit, *, config_value, http)` — SearXNG с гардами обезличивания (RAW/IP/мультистрока не уходят в сеть) | `parser_agent.services.websearch` (сервисы обоих агентов — ENV-обвязки с точками инъекции) |
+| `websearch.py` | `searxng_search(query, limit, *, config_value, http)` — SearXNG с гардами обезличивания (RAW/IP/мультистрока не уходят в сеть) | `parser_agent.services.websearch` (сервисы parser/normalization — ENV-обвязки с точками инъекции) |
 | `embedding.py` | `normalize_vector` / `encode` / `encode_many` / `lexical_score` — механизм эмбеддингов и лексический фолбэк | `parser_agent.services.semantic` (конфиг и OpenAI-клиент остаются у агентов) |
 
 Переезд второй группы (llm/metrics/фенс/websearch/embedding, 2026-12-14) закрыл
@@ -45,6 +45,10 @@ min_new_inputs).due(last_run_at, inputs_since_last_run, now)` — арифмет
 работы под equivalence-гейтом → верификация/публикация только при всём
 зелёном → закрытие почты (требований/фидбеков) последним шагом** — так
 устроены `run_dream` нормализатора и `apply_dream` парсера.
+
+Taxonomy использует trajectory/prompting/checks, llm/metrics/compaction и embedding;
+её case/research/feedback, loop и mapping validation остаются в `taxonomy_agent`.
+Web подключён транзитивно; exchange и Dream используются только parser/normalization.
 
 Чего здесь **нет** и не будет без явного решения: loop/limits/cases/validation,
 проверки гейта, промпт-шаблоны и доменные модели — это смысловое ядро агента.

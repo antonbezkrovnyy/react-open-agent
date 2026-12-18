@@ -43,6 +43,13 @@
 - Каждый normalized field либо участвует в mapping, либо имеет непустую причину в
   `unused_normalized_reasons`. Условный mapping — явный способ обработки формы
   источника; condition, не совпавшая с наблюдением, просто не создаёт target.
+- Если meaningful distinct normalized value не имеет dedicated non-automatic target,
+  строки сохраняются в свободные `datafield1..10`, signed integers — в `numfield1..5`;
+  специализированный counter предпочтительнее `numfield`. Hashes/internal identifiers,
+  interface names и labels нельзя выбрасывать только из-за отсутствия dedicated field.
+  Для дублей, transport-only metadata, исчерпанной ёмкости и неподдерживаемых типов
+  нужна конкретная unused reason. Engine проверяет наличие reason, но не оценивает её
+  смысл: semantic acceptance обязателен для изменений mapping prompt/инструкций.
 - Любое output field имеет mapping provenance: normalized source/constant, исходное
   значение, condition/timezone и фактически использованный `value_map`.
 - Повтор одного входа обязан давать равные event, lineage, errors и
@@ -78,3 +85,14 @@ just test-fast     # только pytest; БД не нужна
 ```
 
 Изменения других пакетов и общего `agent_core` не входят в работу этого контура.
+
+## Известные ограничения
+
+- Taxonomy не подключена к `src/web` и не имеет exchange с parser/normalization;
+  typed observation и собственный feedback — текущие границы среза.
+- Nonempty unused reason — структурная, а не смысловая гарантия. После правок prompt
+  нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
+- Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
+  Outbox, Dream, resume и controller repairs отсутствуют намеренно.
+
+Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

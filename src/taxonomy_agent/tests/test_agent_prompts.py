@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 def test_system_prompt_golden_covers_mapping_and_response_contract():
     prompt = system_prompt()
-    assert prompt_hash(prompt) == "796bda590f33d769c94720010d6a861641794e655c5f7b8ec6ec93fa910427ba"
+    assert prompt_hash(prompt) == "90a11ca456ab441ef4506c4e3d8a2941c78c7e3bdf56d1f9181da129f5aa86c5"
     for required in (
         "FULL MP SIEM reference",
         "compact default",
@@ -17,6 +17,10 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
         "validate_draft",
         "TaxonomyField.required",
         "never write automatic fields",
+        "datafield1..10",
+        "numfield1..5",
+        "Hashes, internal identifiers, interface names and labels belong in datafield",
+        "count.packets fits packet and ACL hit counters",
         "DateTime output must be UTC",
         "Preserve strict lineage",
         "Do not use vendor-specific prompt hacks",

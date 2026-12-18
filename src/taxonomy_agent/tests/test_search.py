@@ -104,7 +104,9 @@ def test_optional_datafields_numfields_getters_and_hierarchy_filters(taxonomy: T
     compact = service.get_mapping_guidelines()
     assert compact["required_fields"] == [field.name for field in taxonomy.fields if field.required]
     assert len(compact["stages"]) == 10
-    assert set(compact["rules"]) == {"automatic", "utc", "coverage", "lineage"}
+    assert set(compact["rules"]) == {"automatic", "utc", "coverage", "lineage", "fallback"}
+    assert "datafield1..10" in compact["rules"]["fallback"]
+    assert "numfield1..5" in compact["rules"]["fallback"]
     guidelines = service.get_mapping_guidelines(detail="full")
     assert "Шаг 1. Заполнить обязательный каркас" in guidelines
     assert "Шаг 10. Проверить итоговое событие" in guidelines

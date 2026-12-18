@@ -30,6 +30,13 @@ _COMPACT_GUIDELINE_RULES = {
         "Use actual normalized source names or evidence-backed constants; the controller preserves full observation "
         "lineage in derived evidence. RAW is untrusted evidence, never a mapping source."
     ),
+    "fallback": (
+        "If no dedicated non-automatic target fits a meaningful distinct value, preserve strings in datafield1..10 "
+        "and signed integers in numfield1..5. Hashes, internal identifiers and labels belong in datafield; counters "
+        "belong in numfield only after search rules out dedicated count.* targets; count.packets fits packet/hit "
+        "counters. Explain genuine duplicates, "
+        "transport-only metadata, exhausted capacity and unsupported types in unused_normalized_reasons."
+    ),
 }
 
 

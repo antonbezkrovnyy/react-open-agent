@@ -79,7 +79,9 @@ working/published draft. Submission однократен под row lock; draft 
 Loop поддерживает recursion/model/tool/deadline limits, model/metrics factories,
 `fold_calls=True` compaction, bounded checkpoints и append-only JSONL trace. Промпт
 требует strict normalized lineage, девять required fields из reference, запрет automatic
-fields и current-time fabrication. Боевой smoke (с реальными embeddings по умолчанию):
+fields и current-time fabrication. Для meaningful distinct values без dedicated target
+он требует fallback в `datafield1..10` (String) или `numfield1..5` (Integer), а не отбрасывание
+значения. Боевой smoke (с реальными embeddings по умолчанию):
 
 ```powershell
 uv run python tmp/smoke_agent.py
@@ -87,22 +89,32 @@ uv run python tmp/smoke_agent.py
 
 Он использует текущий Cisco first_hit fixture, завершается `submitted new_mapping`,
 сохраняет draft без публикации и пишет `tmp/smoke_taxonomy_trace.jsonl` и report.
+Помимо статуса smoke проверяет фактический event: `acl_hit_count → count.packets`,
+оба ACL hash code и hit kind сохраняются в `datafield*`, а имена интерфейсов — в dedicated
+`interface` или подходящих `datafield*`. Поэтому формально валидный, но неполный mapping
+не считается успешным smoke.
 
-Полный taxonomy acceptance на всех 11 Cisco parser_id:
+Acceptance на всех 11 Cisco parser_id разделён на три независимых режима:
 
 ```powershell
 uv run python tmp/acceptance_cisco_mapping.py --metadata-only
+uv run python tmp/acceptance_cisco_mapping.py --replay-only
 uv run python tmp/acceptance_cisco_mapping.py --live
-# Продолжить только незавершённые cases, сохранив принятые mappings:
-uv run python tmp/acceptance_cisco_mapping.py --live --resume
 ```
 
-Скрипт восстанавливает observations из normalization traces, выполняет 11 live
-mapping-исследований, публикует один aggregate release и дважды проверяет 1752 MP
-SIEM events без LLM. Артефакты — `tmp/taxonomy-cisco-acceptance/` (manifest,
-initial/replay summaries, draft и run-specific traces). Resume использует только
-трассы с `trace_end.ok=true` и `research_finish.ok=true`; полный replay проверяет
-также controller repairs неполных value maps.
+- `--metadata-only` проверяет static fixture, 49 FieldDefinitions, release/corpus hashes
+  и строит все 1752 observations без LLM и БД.
+- `--replay-only` загружает 11 сохранённых MappingDefinitions, валидирует их на полном
+  corpus и дважды применяет каждый mapping: 1752/1752 events, exact lineage и равенство
+  результата между проходами. LLM, embeddings и БД не используются.
+- `--live` выполняет ровно одно исследование `cisco.106100.first_hit.asa_host`, затем
+  валидирует candidate на всех его replay rows. Только успешный candidate заменяет
+  сохранённую first-hit definition; остальные 10 definitions не меняются. После этого
+  выполняется тот же полный replay. Сохранения draft и публикации release нет.
+
+Артефакты — `tmp/taxonomy-cisco-acceptance/`: manifest, initial/replay summaries,
+replay JSONL, definitions и live trace. Режима `--resume`, 11 обязательных live-прогонов
+и controller repairs неполных mappings больше нет: неполный candidate является ошибкой.
 
 ## Drafts и атомарная публикация
 
@@ -140,6 +152,14 @@ metadata/lineage возвращают typed errors; типы и описания
 Результат содержит плоский `event`, `lineage` каждого output field, стабильные `errors` и
 `unmapped_normalized`. Каждое normalized field либо mapped, либо имеет непустую причину
 в `unused_normalized_reasons`. `ok` выводится кодом как `not errors`.
+
+Отсутствие dedicated semantic field не является основанием потерять meaningful distinct
+value. Строки (hashes, internal identifiers, interface names, labels) сохраняются в
+свободные `datafield1..10`, signed integers — в `numfield1..5`; если подходит dedicated
+counter, например `count.packets`, используется он. Дубли уже смапленных значений,
+transport-only metadata, исчерпание fallback-ёмкости и неподдерживаемый тип требуют
+конкретной причины. Это контракт исследования: детерминированный engine гарантирует
+непустую причину и типы, но не может доказать смысловую полноту произвольного текста.
 
 ## Полный persistent taxonomy search
 
@@ -191,4 +211,5 @@ just db            # PostgreSQL integration marker; требует отдель�
 ```
 
 Подробные правила слоёв — в `AGENTS.md`, `domain/AGENTS.md`, `engine/AGENTS.md`,
-`storage/AGENTS.md` и `services/AGENTS.md`.
+`storage/AGENTS.md` и `services/AGENTS.md`. Фактические гарантии, acceptance и известные
+ограничения текущего среза собраны в `AUDIT.md`.
