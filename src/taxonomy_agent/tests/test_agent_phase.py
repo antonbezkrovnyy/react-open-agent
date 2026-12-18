@@ -230,6 +230,25 @@ def test_workbench_preserves_custom_evidence_and_bounds_mapping_search(
     assert all("definition" in item for item in full["items"])
 
 
+def test_workbench_prefers_observation_release_for_definition_and_ranking(
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+):
+    workbench = TaxonomyWorkbench(taxonomy, observation)
+    assert workbench.upsert_mapping(definition.model_dump(mode="json"))["ok"] is True
+    stale = definition.model_copy(update={"normalization_release": 999})
+    workbench.work["mappings"].insert(0, stale.model_dump(mode="json"))
+    workbench.work["content_hash"] = ""
+    current = workbench.definition()
+    assert current is not None
+    assert current.normalization_release == observation.parser.normalization_release
+    found = workbench.search_mappings(detail="full")
+    assert found["total"] == 2
+    assert found["items"][0]["releases"]["normalization_release"] == observation.parser.normalization_release
+    assert found["items"][0]["sources"]
+
+
 def test_tool_surface_compact_defaults_preserve_full_access(
     taxonomy_service: TaxonomyService,
     taxonomy: TaxonomySnapshot,
@@ -252,7 +271,8 @@ def test_tool_surface_compact_defaults_preserve_full_access(
     assert inspected["parser"] == _inspection(observation)["parser"]
     compact_observation = inspected["observation"]
     assert set(compact_observation) == {"event_description", "normalized", "unused_captures", "context"}
-    assert all(set(field) == {"name", "type", "description", "value"} for field in compact_observation["normalized"])
+    assert all(set(field) == {"name", "type", "description", "value", "allowed_values"}
+               for field in compact_observation["normalized"])
     assert "lineage" not in json.dumps(compact_observation)
     assert "raw_evidence" not in compact_observation
     with_raw = tools["inspect_normalization"].invoke({"include_raw": True})
@@ -265,12 +285,17 @@ def test_tool_surface_compact_defaults_preserve_full_access(
     compact_size = len(json.dumps(inspected, ensure_ascii=False))
     full_size = len(json.dumps(full_inspection, ensure_ascii=False))
     assert compact_size < full_size * 0.8
+    action_metadata = next(item for item in session.inspection["field_metadata"] if item["name"] == "event_action")
+    action_metadata["allowed_values"] = ["deny", "permit"]
+    with_domain = tools["inspect_normalization"].invoke({})
+    action = next(item for item in with_domain["observation"]["normalized"] if item["name"] == "event_action")
+    assert action["allowed_values"] == ["deny", "permit"]
 
     found = tools["search_taxonomy"].invoke({"query": "source endpoint", "mode": "exact", "limit": 1000})
     assert found["ok"] is True
     assert found["indexed"] == 666
     assert all(set(item) == {
-        "id", "kind", "name", "description", "description_en", "aliases", "score", "exact_score", "semantic_score",
+        "id", "kind", "name", "description", "description_en", "aliases", "metadata", "score", "exact_score", "semantic_score",
     } for item in found["items"])
     everything = tools["search_taxonomy"].invoke({
         "query": "", "mode": "exact", "limit": 1000, "detail": "full",
@@ -282,7 +307,13 @@ def test_tool_surface_compact_defaults_preserve_full_access(
     compact_guidelines = tools["get_mapping_guidelines"].invoke({})["guidelines"]
     assert compact_guidelines["required_fields"] == [field.name for field in taxonomy.fields if field.required]
     assert len(compact_guidelines["stages"]) == 10
-    assert set(compact_guidelines["rules"]) == {"automatic", "utc", "coverage", "lineage", "fallback"}
+    assert set(compact_guidelines["rules"]) == {
+        "automatic", "action_status", "importance", "categories", "actors", "dedicated_targets", "identity",
+        "utc", "coverage", "lineage", "fallback", "semantic_review",
+    }
+    assert "deny of a connection has status=success" in compact_guidelines["rules"]["action_status"]
+    assert "warning=medium" in compact_guidelines["rules"]["importance"]
+    assert "subject=rule" in compact_guidelines["rules"]["actors"]
     full_guidelines = tools["get_mapping_guidelines"].invoke({"detail": "full"})["guidelines"]
     assert "Шаг 1. Заполнить обязательный каркас" in full_guidelines
     assert "Шаг 10. Проверить итоговое событие" in full_guidelines
@@ -326,13 +357,25 @@ def test_upsert_derives_default_evidence_and_preview_compact_omits_lineage(
     assert found["total"] == 1
     assert len(found["items"]) == 1
     assert set(found["items"][0]) == {
-        "parser_id", "releases", "taxonomy", "rules", "evidence", "targets", "state_hash",
+        "parser_id", "releases", "taxonomy", "rules", "evidence", "sources", "targets", "state_hash",
     }
     assert found["items"][0]["parser_id"] == session.parser_id
     assert found["items"][0]["releases"] == {"normalization_release": 1}
     complete = tools["search_mappings"].invoke({"detail": "full", "limit": 1})
     assert len(complete["items"]) == 1
     assert complete["items"][0]["definition"] == stored.model_dump(mode="json")
+    for index in range(4):
+        other = stored.model_copy(update={"parser_id": f"cisco.other{index}.first_hit.asa_host"})
+        session.workbench.work["mappings"].append(other.model_dump(mode="json"))
+    session.workbench.work["content_hash"] = ""
+    related = tools["search_mappings"].invoke({
+        "all_parsers": True, "query": "other first_hit", "detail": "full", "limit": 2,
+    })
+    assert related["total"] == 4
+    assert len(related["items"]) == 2
+    assert related["truncated"] is True
+    assert all("definition" in item for item in related["items"])
+    assert tools["search_mappings"].invoke({})["total"] == 1
 
 
 def test_taxonomy_collection_tools_are_bounded_and_recover_with_existing_errors(

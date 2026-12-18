@@ -68,6 +68,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Use event_src.ip for IP values and exclude whitespace and slash-composite host shapes", dynamic=True),
     _spec("invalid_category_hierarchy", "Supplied category levels do not occur together in one taxonomy row",
           "Choose a matching generic/high/low row from get_taxonomy_categories", dynamic=True),
+    _spec("semantic_action_result_conflict", "Event status contradicts the result of the described action",
+          "For a logged deny of a connection use status=success: the firewall successfully performed the denial", dynamic=True),
     _spec("invalid_taxonomy_kind", "Search kind is outside the supported registry entity kinds",
           "Use an empty kind or one of field, value, category", dynamic=True),
     _spec("invalid_search_mode", "Search mode is not exact, semantic or hybrid",

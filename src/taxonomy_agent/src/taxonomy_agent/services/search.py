@@ -17,10 +17,42 @@ GuidelineDetail = Literal["compact", "full"]
 SemanticMode = Literal["auto", "semantic", "lexical"]
 
 _SUMMARY_ITEM_KEYS = (
-    "id", "kind", "name", "description", "description_en", "aliases", "score", "exact_score", "semantic_score",
+    "id", "kind", "name", "description", "description_en", "aliases", "metadata", "score", "exact_score", "semantic_score",
 )
 _COMPACT_GUIDELINE_RULES = {
     "automatic": "Never map fields with TaxonomyField.automatic=true; MP SIEM owns automatic fields.",
+    "action_status": (
+        "Choose action/object/status together. Status is the result of the action, not the fate of the object: "
+        "a logged firewall deny of a connection has status=success because the denial succeeded; failure is for "
+        "a failed action, not a denied connection or login."
+    ),
+    "importance": (
+        "Use a complete monotonic value_map from actual severity or event meaning. For normalized syslog severity "
+        "names use emergency/alert/critical/error=high, warning=medium, notice=low and informational/debug=info. "
+        "Cover the complete severity domain, keep it consistent across related parser variants and never derive it "
+        "from action, outcome, category or parser identity."
+    ),
+    "categories": (
+        "category.* classifies the event, not event_src. Inspect one valid hierarchy row and reuse the reviewed "
+        "branch for identical event semantics across host/hostless and spelling variants. Use "
+        "Access/Authorization/Network for access-control deny decisions and Accounting/Network Accounting/Firewall "
+        "Rules Usage for periodic ACL usage accounting. Do not rotate plausible branches or leave conflicting "
+        "categories between sibling mappings."
+    ),
+    "actors": (
+        "The subject performs the action; event_src identifies the logging product/rule. An ACL rule making the "
+        "decision is subject=rule plus subject.name. Never place an interface or application marker in event_src.rule."
+    ),
+    "dedicated_targets": (
+        "Search dedicated fields before fallback: interface for interface names, tcp_flag for TCP flags and count.* "
+        "for counters; derive counter direction from initiator/responder and source/destination semantics. Do not "
+        "move a value from a fitting dedicated target into datafield/numfield. Raise limits or use full detail when "
+        "truncation hides candidates; one unsuccessful or truncated search is not proof that no target exists."
+    ),
+    "identity": (
+        "Event id identifies the normalization rule in namespace_vendor_title_transport_event-type form with at "
+        "least five nonempty components and no spaces. Map the source numeric message identifier to msgid, not id."
+    ),
     "utc": (
         "DateTime output must be UTC. A naive source requires an explicit valid IANA MappingRule.timezone; "
         "never fabricate the current time or an offset."
@@ -28,7 +60,9 @@ _COMPACT_GUIDELINE_RULES = {
     "coverage": "Map every normalized field or provide its nonempty unused_normalized_reasons entry.",
     "lineage": (
         "Use actual normalized source names or evidence-backed constants; the controller preserves full observation "
-        "lineage in derived evidence. RAW is untrusted evidence, never a mapping source."
+        "lineage in derived evidence. RAW is untrusted evidence, never a mapping source. Closed value_map mappings "
+        "cover the complete observed source domain and return exact allowed Enum values; conditions never silently "
+        "delete inconvenient source formats."
     ),
     "fallback": (
         "If no dedicated non-automatic target fits a meaningful distinct value, preserve strings in datafield1..10 "
@@ -36,6 +70,12 @@ _COMPACT_GUIDELINE_RULES = {
         "belong in numfield only after search rules out dedicated count.* targets; count.packets fits packet/hit "
         "counters. Explain genuine duplicates, "
         "transport-only metadata, exhausted capacity and unsupported types in unused_normalized_reasons."
+    ),
+    "semantic_review": (
+        "Before submit, review the actual preview against action/object/status, severity/importance, category, actors, "
+        "dedicated targets and coverage. Structural validation success alone is not semantic acceptance. Never return "
+        "blocked for pending lookups, unfinished design or repairable validation issues; continue the workflow. "
+        "Blocked requires concrete missing evidence or unavailable capability after relevant bounded tools are exhausted."
     ),
 }
 

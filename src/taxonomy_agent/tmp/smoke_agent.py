@@ -120,7 +120,7 @@ def main() -> None:
         )
         trace = trajectory.summary()
     case = result.get("case") or {}
-    submitted = case.get("form", {}).get("submitted_result", {})
+    submitted = (case.get("form") or {}).get("submitted_result") or {}
     draft_id = (result.get("draft") or {}).get("draft_id")
     draft = service.get_draft(draft_id) if draft_id else None
     open_feedback = service.feedback("open")
@@ -159,8 +159,23 @@ def main() -> None:
         "ok": hit_count_target == "count.packets" and event.get(hit_count_target) == 1,
     }
     fallback_ok = all(check["ok"] for check in fallback_checks.values())
+    semantic_checks = {
+        "deny_status": event.get("status") == "success",
+        "warning_importance": event.get("importance") == "medium",
+        "deny_category": all(event.get(key) == value for key, value in {
+            "category.generic": "Access",
+            "category.high": "Authorization",
+            "category.low": "Network",
+        }.items()),
+        "acl_subject": event.get("subject") == "rule" and event.get("subject.name") == "CSM_FW_ACL_",
+        "acl_name_exactly_once": list(event.values()).count("CSM_FW_ACL_") == 1,
+        "no_unknown_datafields": all(
+            not str(key).startswith("datafield") or value != "Unknown" for key, value in event.items()
+        ),
+    }
+    semantic_ok = all(semantic_checks.values())
     report = {
-        "ok": bool(result.get("ok")) and fallback_ok,
+        "ok": bool(result.get("ok")) and fallback_ok and semantic_ok,
         "error": result.get("error"),
         "response": result.get("response"),
         "case_status": case.get("status"),
@@ -172,6 +187,7 @@ def main() -> None:
         "model_metrics": result.get("model_metrics"),
         "open_feedback": open_feedback,
         "fallback_checks": fallback_checks,
+        "semantic_checks": semantic_checks,
         "trace": trace,
         "result": result,
     }
@@ -183,6 +199,7 @@ def main() -> None:
     assert service.load_active().version == 0, "smoke must not publish"
     assert open_feedback["total"] == 0, open_feedback
     assert fallback_ok, fallback_checks
+    assert semantic_ok, semantic_checks
     print(json.dumps({key: value for key, value in report.items() if key != "result"}, ensure_ascii=False, indent=2))
 
 

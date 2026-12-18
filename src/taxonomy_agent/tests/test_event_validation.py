@@ -78,6 +78,19 @@ def test_required_empty_string_source_id_hostname_unknown_and_automatic_fields(
     assert "automatic_field_forbidden:uuid" in validate_event({**event, "uuid": UUID}, taxonomy)
 
 
+def test_deny_connection_status_describes_successful_denial(
+    definition: MappingDefinition,
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+):
+    event = apply_mapping(definition, taxonomy, observation).event
+    assert event["action"] == "deny"
+    assert event["object"] == "connection"
+    assert validate_event({**event, "status": "success"}, taxonomy) == []
+    errors = validate_event({**event, "status": "failure"}, taxonomy)
+    assert "semantic_action_result_conflict:deny:connection:failure" in errors
+
+
 def test_explicit_null_constant_round_trips_with_lineage(
     definition: MappingDefinition,
     taxonomy: TaxonomySnapshot,

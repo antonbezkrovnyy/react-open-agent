@@ -26,18 +26,28 @@
   loop сверяет с кодовой деривацией и winning submit.
 - Agent tools не сохраняют и не публикуют. `submit` использует последнюю успешную
   валидацию и case research identity; контроллер затем вызывает save/publish.
-- Compact `inspect_normalization` не отдаёт lineage или RAW без явного запроса; полный
-  observation остаётся внутренним engine input и доступен с `detail='full'` для аудита.
+- Compact `inspect_normalization` не отдаёт lineage или RAW без явного запроса, но включает
+  normalized `allowed_values` из FieldDefinition для полных closed-domain value maps.
+  Если compaction скрыла inspection, повторяется compact, а не full ради восстановления
+  значений. Полный observation остаётся внутренним engine input и доступен с `detail='full'` для аудита.
   Ordinary evidence создаёт контроллер из этого observation и `apply_mapping`; skeleton
   workflow и observation markers запрещены. Custom evidence не переписывается.
 - `search_mappings` ограничен scoped parser по умолчанию и bounded summaries; полные
-  definitions возвращаются только для выбранных результатов с `detail='full'`.
+  definitions возвращаются только для выбранных результатов с `detail='full'`. Opt-in
+  `all_parsers=True` включает tokenized AND query и deterministic ranking для sibling
+  conventions; summaries содержат sources/targets, текущий normalization release предпочтителен.
+- Compact guidelines и stable prompt обязаны сохранять semantic invariants: action/object/status,
+  полный monotonic severity map, reviewed category policy, subject/event_src, dedicated
+  targets и semantic preview review. Обычная model-facing upsert schema не содержит evidence
+  или `expected_event`; controller-derived evidence остаётся внутренним контрактом.
 
 ## Непреодолимые правила
 
 - Не менять normalized-схему под старые имена R028 (`src_ip`, `dst_ip`, `action`).
   Mapping пишется против актуальных полей Normalization Registry.
-- MP event всегда плоский. Неизвестные и automatic taxonomy fields запрещены.
+- MP event всегда плоский. Неизвестные и automatic taxonomy fields запрещены. Для
+  `action=deny + object=connection + status=failure` engine возвращает
+  `semantic_action_result_conflict`: успешный запрет имеет `status=success`.
 - Девять required fields выводятся из `TaxonomyField.required`, а не из отдельного
   списка в engine. Нельзя подставлять defaults или текущее время.
 - Каждый normalized field либо участвует в mapping, либо имеет непустую причину в
@@ -69,8 +79,10 @@
 
 Ordinary/semantic/hybrid search обязан покрывать ВСЕ 666 documents, включая optional,
 datafield/numfield, descriptions, Enum values и полную category hierarchy. Каждый документ
-имеет `description_en` и aliases (curated для required/network, deterministic fallback для
-остальных); оба языка участвуют в exact text и embeddings без query-time translation. Индекс
+имеет `description_en` и aliases (curated для required/network/semantic fields, deterministic
+fallback для остальных); оба языка участвуют в exact text и embeddings без query-time translation.
+Summary сохраняет `metadata` (тип/flags/Enum owner/category hierarchy), а full добавляет
+text/content_hash. Индекс
 персистируется per embedding model; embedding I/O только в services через
 `agent_core.embedding`. Lazy reindex и publication reindex атомарны с их транзакцией.
 `provider_mode` честно сообщает `semantic`/`lexical`/`lexical_fallback:<диагноз>`.

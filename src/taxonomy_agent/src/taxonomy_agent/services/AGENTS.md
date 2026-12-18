@@ -9,10 +9,15 @@
 - Use `agent_core.embedding.encode/encode_many/lexical_score`; do not create a custom
   embedding algorithm. The taxonomy env wrapper builds the real configured provider
   by default; client and model can be injected for isolated tests.
-- Compact mapping guidelines must preserve the fallback contract: meaningful distinct
+- Compact mapping guidelines must preserve semantic invariants, not only fallback:
+  action/object/status, complete monotonic severity maps, reviewed category branches,
+  subject/event_src roles, dedicated targets and semantic preview review. Meaningful distinct
   strings use `datafield1..10` and integers use `numfield1..5` only when no dedicated
-  non-automatic target fits; counters search `count.*` first. Do not replace this with
-  a required-fields-only summary.
+  non-automatic target fits; counters search `count.*` first. Search summaries retain
+  `metadata`; compact inspection retains normalized `allowed_values`.
+- Mapping search defaults to the current parser and three summaries. `all_parsers=True`
+  opts into bounded sibling comparison with tokenized AND matching, constants/value_map
+  content, sources in summaries and deterministic current-release/relevance ranking.
 - Search remains available on provider failure. Report `provider_mode` honestly as
   `semantic`, `lexical` or `lexical_fallback:<diagnosis>`; never hide degradation.
   Failed lazy indexing rolls back and search remains read-only/lexical.

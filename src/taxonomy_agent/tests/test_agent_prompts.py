@@ -1,17 +1,18 @@
 from taxonomy_agent.agent.checkpoint import checkpoint_for_messages
-from taxonomy_agent.agent.prompts import TAXONOMY_SYSTEM_PROMPT, observation_prompt, prompt_hash, system_prompt
+from taxonomy_agent.agent.prompts import observation_prompt, prompt_hash, system_prompt
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 
 def test_system_prompt_golden_covers_mapping_and_response_contract():
     prompt = system_prompt()
-    assert prompt_hash(prompt) == "90a11ca456ab441ef4506c4e3d8a2941c78c7e3bdf56d1f9181da129f5aa86c5"
+    assert prompt_hash(prompt) == "398f94abc1fd860e19934aa364de8d600f00381b449f154951d310cf439306a3"
     for required in (
         "FULL MP SIEM reference",
         "compact default",
         "search_mappings",
         "ordinary exact and semantic or hybrid",
-        "upsert_mapping once",
+        "Author one complete definition with upsert_mapping",
+        "Replace it only for concrete validation or semantic-review repairs",
         "controller attaches the exact full observation and computes its evidence",
         "preview_mapping",
         "validate_draft",
@@ -21,6 +22,15 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
         "numfield1..5",
         "Hashes, internal identifiers, interface names and labels belong in datafield",
         "count.packets fits packet and ACL hit counters",
+        "deny of a connection is status=success",
+        "emergency/alert/critical/error=high, warning=medium, notice=low and informational/debug=info",
+        "Access/Authorization/Network",
+        "Accounting/Network Accounting/Firewall Rules Usage",
+        "subject=rule with subject.name",
+        "tcp_flag for TCP flags",
+        "all_parsers=True",
+        "A structurally valid event is not sufficient",
+        "Pending lookups, unfinished design, validation repairs",
         "DateTime output must be UTC",
         "Preserve strict lineage",
         "Do not use vendor-specific prompt hacks",
@@ -30,7 +40,8 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
     ):
         assert required in prompt
     for rejected in ("mapping_skeleton", "expected_event"):
-        assert rejected not in TAXONOMY_SYSTEM_PROMPT
+        assert rejected not in prompt
+    assert "MappingEvidenceCase" not in prompt
 
 
 def test_observation_is_short_scoped_and_escapes_untrusted_raw():

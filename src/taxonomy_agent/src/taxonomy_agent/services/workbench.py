@@ -29,7 +29,11 @@ class TaxonomyWorkbench:
         return TaxonomySnapshot.model_validate(self.work).identified()
 
     def definition(self) -> MappingDefinition | None:
-        return next((item for item in self.candidate().mappings if item.parser_id == self.parser_id), None)
+        return next((
+            item for item in self.candidate().mappings
+            if item.parser_id == self.parser_id
+            and item.normalization_release == self.observation.parser.normalization_release
+        ), None)
 
     def upsert_mapping(self, mapping: dict) -> dict:
         """Add or replace one mapping, deriving ordinary evidence from the session observation."""
@@ -73,7 +77,11 @@ class TaxonomyWorkbench:
             }
         updated = copy.deepcopy(self.work)
         mappings = updated.setdefault("mappings", [])
-        index = next((i for i, item in enumerate(mappings) if item.get("parser_id") == self.parser_id), None)
+        index = next((
+            i for i, item in enumerate(mappings)
+            if item.get("parser_id") == self.parser_id
+            and item.get("normalization_release") == self.observation.parser.normalization_release
+        ), None)
         replaced = index is not None
         serialized = validated.model_dump(mode="json")
         if index is None:
@@ -153,9 +161,9 @@ class TaxonomyWorkbench:
         if detail not in {"summary", "full"}:
             return {"ok": False, "error": "invalid_tool_arguments", "detail": detail}
         candidate = self.candidate()
-        needle = query.strip().lower()
+        terms = query.strip().lower().split()
         scope = self.parser_id if parser_id is None else parser_id
-        items = []
+        ranked: list[tuple[tuple[int, int, int, str], dict]] = []
         for definition in candidate.mappings:
             if scope and definition.parser_id != scope:
                 continue
@@ -164,28 +172,42 @@ class TaxonomyWorkbench:
                 definition.taxonomy,
                 *(rule.source or "" for rule in definition.mappings),
                 *(rule.target for rule in definition.mappings),
+                *(str(rule.constant or "") for rule in definition.mappings),
+                *(str(key) for rule in definition.mappings for key in (rule.value_map or {})),
+                *(str(value) for rule in definition.mappings for value in (rule.value_map or {}).values()),
                 *definition.unused_normalized_reasons.values(),
             ]).lower()
-            if needle and needle not in haystack:
+            if any(term not in haystack for term in terms):
                 continue
+            relevance = sum(haystack.count(term) for term in terms)
+            rank = (
+                int(definition.parser_id != self.parser_id),
+                int(definition.normalization_release != self.observation.parser.normalization_release),
+                -relevance,
+                definition.parser_id,
+            )
             summary = {
                 "parser_id": definition.parser_id,
                 "releases": {"normalization_release": definition.normalization_release},
                 "taxonomy": definition.taxonomy,
                 "rules": len(definition.mappings),
                 "evidence": len(definition.evidence),
+                "sources": sorted({rule.source for rule in definition.mappings if rule.source is not None}),
                 "targets": [rule.target for rule in definition.mappings],
                 "state_hash": candidate.content_hash,
             }
             if detail == "full":
                 summary["definition"] = definition.model_dump(mode="json")
-            items.append(summary)
-        selected = items[:limit]
+            ranked.append((rank, summary))
+        ranked.sort(key=lambda item: item[0])
+        selected = [item for _, item in ranked[:limit]]
         return {
             "ok": True,
             "items": selected,
-            "total": len(items),
+            "total": len(ranked),
             "limit": limit,
-            "truncated": len(items) > len(selected),
+            "truncated": len(ranked) > len(selected),
+            "scope": scope or "*",
+            "query": query,
             "state_hash": candidate.content_hash,
         }

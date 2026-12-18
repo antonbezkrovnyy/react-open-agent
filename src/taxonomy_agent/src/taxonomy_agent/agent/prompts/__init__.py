@@ -8,7 +8,7 @@ from taxonomy_agent.domain.models.mapping import MappingDefinition
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 
 
-PROMPT_VERSION = "taxonomy-v3"
+PROMPT_VERSION = "taxonomy-v4"
 
 
 def load_prompt(filename: str) -> str:
@@ -23,8 +23,14 @@ def system_prompt() -> str:
     """Return stable instructions plus the controller-aware upsert and response schemas."""
     mapping_schema = MappingDefinition.model_json_schema()
     mapping_schema["required"] = ["mappings", "unused_normalized_reasons"]
-    mapping_schema["properties"]["evidence"]["description"] = (
-        "Optional complete custom audit cases; omit for deterministic controller-derived ordinary evidence"
+    mapping_schema["properties"].pop("evidence")
+    mapping_schema["$defs"] = {
+        name: definition
+        for name, definition in mapping_schema["$defs"].items()
+        if name in {"MappingCondition", "MappingRule"}
+    }
+    mapping_schema["description"] = (
+        "Scoped mapping input; the controller attaches the observation and computes ordinary evidence deterministically"
     )
     return (
         TAXONOMY_SYSTEM_PROMPT

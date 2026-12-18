@@ -224,6 +224,8 @@ def validate_event(event: dict[str, object], taxonomy: TaxonomySnapshot) -> list
         )
         if not valid_category:
             errors.append(f"invalid_category_hierarchy:{generic}/{high}/{low}")
+    if event.get("action") == "deny" and event.get("object") == "connection" and event.get("status") == "failure":
+        errors.append("semantic_action_result_conflict:deny:connection:failure")
     return errors
 
 

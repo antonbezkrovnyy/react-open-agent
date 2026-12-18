@@ -65,10 +65,15 @@ Agent sequence: `inspect_normalization` → scoped `search_mappings` → пол�
 reference search → один `upsert_mapping` с mappings и unused reasons → `preview_mapping` →
 `validate_draft` → `set_case` / `case_status` / `submit`. Compact inspection не содержит lineage;
 `detail='full'` сохраняет полный observation для аудита, а `include_raw=True` явно добавляет RAW
-в compact response. Контроллер сам создаёт ordinary evidence из полного внутреннего observation
+в compact response. Compact normalized items включают `allowed_values` из FieldDefinition;
+после compaction повторяется compact inspection, а не full ради восстановления значений.
+Контроллер сам создаёт ordinary evidence из полного внутреннего observation
 и вычисляет его event через `apply_mapping`; model не собирает evidence вручную. Custom evidence
-сохраняется без изменений. `search_mappings` по умолчанию использует parser текущей сессии,
-возвращает не более 3 compact summaries и добавляет definitions только при `detail='full'`.
+сохраняется без изменений. Model-facing upsert schema не содержит evidence/`expected_event`.
+`search_mappings` по умолчанию использует parser текущей сессии, возвращает не более 3 compact
+summaries и добавляет definitions только при `detail='full'`. Opt-in `all_parsers=True`
+включает bounded sibling search с tokenized AND query, sources в summaries и deterministic
+current-release/relevance ranking для единых semantic conventions между parser variants.
 Вердикт `reuse/extend/new_mapping/blocked` выводится кодом,
 а accepted response обязан содержать `state_hash` последней успешной валидации и
 совпасть с winning submit этого research run. Blocked response требует limitations.
@@ -79,9 +84,14 @@ working/published draft. Submission однократен под row lock; draft 
 Loop поддерживает recursion/model/tool/deadline limits, model/metrics factories,
 `fold_calls=True` compaction, bounded checkpoints и append-only JSONL trace. Промпт
 требует strict normalized lineage, девять required fields из reference, запрет automatic
-fields и current-time fabrication. Для meaningful distinct values без dedicated target
-он требует fallback в `datafield1..10` (String) или `numfield1..5` (Integer), а не отбрасывание
-значения. Боевой smoke (с реальными embeddings по умолчанию):
+fields и current-time fabrication. Compact guidelines сохраняют semantic invariants:
+action/object/status, полный monotonic severity map (`emergency/alert/critical/error=high`,
+`warning=medium`, `notice=low`, `informational/debug=info`), reviewed category policy,
+subject/event_src и dedicated targets. Для meaningful distinct values без dedicated target
+требуется fallback в `datafield1..10` (String) или `numfield1..5` (Integer). Перед submit
+модель обязана проверить semantic preview; structural validation недостаточна. Engine также
+отклоняет `deny/connection/failure` как `semantic_action_result_conflict`, потому что успешный
+запрет имеет `status=success`. Боевой smoke (с реальными embeddings по умолчанию):
 
 ```powershell
 uv run python tmp/smoke_agent.py
@@ -91,8 +101,10 @@ uv run python tmp/smoke_agent.py
 сохраняет draft без публикации и пишет `tmp/smoke_taxonomy_trace.jsonl` и report.
 Помимо статуса smoke проверяет фактический event: `acl_hit_count → count.packets`,
 оба ACL hash code и hit kind сохраняются в `datafield*`, а имена интерфейсов — в dedicated
-`interface` или подходящих `datafield*`. Поэтому формально валидный, но неполный mapping
-не считается успешным smoke.
+`interface` или подходящих `datafield*`. Отдельные semantic checks требуют `status=success`,
+`warning→medium`, `Access/Authorization/Network`, ACL как `subject=rule + subject.name` и
+запрещают placeholder `"Unknown"` в datafields. Поэтому формально валидный, но семантически
+неполный или противоречивый mapping не считается успешным smoke.
 
 Acceptance на всех 11 Cisco parser_id разделён на три независимых режима:
 
@@ -106,7 +118,10 @@ uv run python tmp/acceptance_cisco_mapping.py --live
   и строит все 1752 observations без LLM и БД.
 - `--replay-only` загружает 11 сохранённых MappingDefinitions, валидирует их на полном
   corpus и дважды применяет каждый mapping: 1752/1752 events, exact lineage и равенство
-  результата между проходами. LLM, embeddings и БД не используются.
+  результата между проходами. Semantic gates проверяют severity policy, reviewed categories,
+  ACL subject, dedicated/fallback targets, observer conditions, directional counters и запрет
+  placeholder datafields. Неполный или семантически неверный definition отклоняется без repairs.
+  LLM, embeddings и БД не используются.
 - `--live` выполняет ровно одно исследование `cisco.106100.first_hit.asa_host`, затем
   валидирует candidate на всех его replay rows. Только успешный candidate заменяет
   сохранённую first-hit definition; остальные 10 definitions не меняются. После этого
@@ -167,7 +182,8 @@ transport-only metadata, исчерпание fallback-ёмкости и неп�
 232 Enum values и 222 categories, включая optional, automatic, datafield/numfield,
 descriptions и полную category hierarchy. `kind=field|value|category` ограничивает выдачу.
 Exact/substring, semantic и hybrid modes используют один и тот же полный corpus. Каждый документ
-содержит исходное description, `description_en` и nonempty `aliases`: для required/network fields
+содержит исходное description, `description_en`, nonempty `aliases` и `metadata` (тип/flags,
+Enum owner или category hierarchy); full добавляет text/content_hash. Для required/network/semantic fields
 заданы curated English descriptions/aliases, для остальных документов используется детерминированный
 fallback из канонического имени. Оба языка входят в exact/lexical scoring и embedding text; перевод
 запроса не выполняется.

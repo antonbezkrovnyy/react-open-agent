@@ -42,6 +42,25 @@ REPLAY_OUTPUT, MANIFEST = OUTPUT / "replay.jsonl", OUTPUT / "manifest.json"
 LIVE_PARSER = "cisco.106100.first_hit.asa_host"
 REQUIRED_ROWS, MAX_FAILURES = 1752, 20
 METRIC_KEYS = ("model_calls", "input_tokens", "output_tokens", "total_tokens")
+SEVERITY_IMPORTANCE = {
+    "emergency": "high", "alert": "high", "critical": "high", "error": "high",
+    "warning": "medium", "notice": "low", "informational": "info", "debug": "info",
+}
+DENY_CATEGORY = {"category.generic": "Access", "category.high": "Authorization", "category.low": "Network"}
+ACCOUNTING_CATEGORY = {
+    "category.generic": "Accounting", "category.high": "Network Accounting", "category.low": "Firewall Rules Usage",
+}
+DEDICATED_SOURCE_TARGETS = {
+    "source_interface": "interface", "tcp_flags": "tcp_flag", "acl_hit_count": "count.packets",
+    "connection_event_type": "object.state", "observer_app_tag": "event_src.subsys",
+    "initiator_octet_count": "count.bytes_out", "initiator_packet_count": "count.packets_out",
+    "responder_octet_count": "count.bytes_in", "responder_packet_count": "count.packets_in",
+}
+FALLBACK_SOURCE_PREFIXES = {
+    "destination_interface": "datafield", "acl_hit_kind": "datafield",
+    "acl_hit_first_hex": "datafield", "acl_hit_last_hex": "datafield", "acl_hit_interval_seconds": "numfield",
+}
+PLACEHOLDER_VALUES = {"unknown", "risk unknown", "::"}
 class AcceptanceError(RuntimeError):
     """An acceptance invariant was not satisfied."""
 def require(condition: bool, message: object) -> None:
@@ -215,10 +234,64 @@ def release_summary(snapshot: TaxonomySnapshot) -> dict[str, Any]:
     return {"version": snapshot.version, "content_hash": snapshot.content_hash, "taxonomy": snapshot.taxonomy,
             "mappings": len(snapshot.mappings), "evidence": sum(len(item.evidence) for item in snapshot.mappings),
             "fields": len(snapshot.fields), "values": len(snapshot.values), "categories": len(snapshot.categories)}
+def semantic_definition_issues(bundle: Bundle, definition: MappingDefinition) -> list[str]:
+    """Enforce the reviewed Cisco semantic policy without repairing the candidate."""
+    rows = bundle.by_parser.get(definition.parser_id, [])
+    normalized_fields = {name for row in rows for name in row.result.normalized}
+    issues: list[str] = []
+    for source, target in DEDICATED_SOURCE_TARGETS.items():
+        if source in normalized_fields and not any(rule.source == source and rule.target == target for rule in definition.mappings):
+            issues.append(f"semantic_target:{source}:expected={target}")
+    for source, prefix in FALLBACK_SOURCE_PREFIXES.items():
+        if source in normalized_fields and not any(
+            rule.source == source and rule.target.startswith(prefix) for rule in definition.mappings
+        ):
+            issues.append(f"semantic_fallback:{source}:expected={prefix}*")
+    if "event_severity_name" in normalized_fields:
+        severity_rules = [rule for rule in definition.mappings if rule.source == "event_severity_name" and rule.target == "importance"]
+        if len(severity_rules) != 1 or severity_rules[0].value_map != SEVERITY_IMPORTANCE:
+            issues.append("semantic_severity_map:expected_complete_monotonic_policy")
+    if "acl_name" in normalized_fields:
+        if not any(rule.source == "acl_name" and rule.target == "subject.name" for rule in definition.mappings):
+            issues.append("semantic_target:acl_name:expected=subject.name")
+        if not any(rule.source_kind == "constant" and rule.target == "subject" and rule.constant == "rule"
+                   for rule in definition.mappings):
+            issues.append("semantic_subject:expected=rule")
+    if "observer_hostname" in normalized_fields:
+        for target, condition_format in (("event_src.ip", "ip"), ("event_src.hostname", "hostname")):
+            if not any(rule.source == "observer_hostname" and rule.target == target
+                       and rule.condition is not None and rule.condition.format == condition_format
+                       for rule in definition.mappings):
+                issues.append(f"semantic_observer_condition:{target}:{condition_format}")
+    return issues
+
+
+def semantic_event_issues(row: ReplayRow, event: dict[str, Any]) -> list[str]:
+    """Check values that structural taxonomy validation cannot prove."""
+    issues: list[str] = []
+    normalized = row.result.normalized
+    severity = normalized.get("event_severity_name")
+    if isinstance(severity, str) and severity in SEVERITY_IMPORTANCE:
+        expected = SEVERITY_IMPORTANCE[severity]
+        if event.get("importance") != expected:
+            issues.append(f"semantic_importance:{severity}:expected={expected}:actual={event.get('importance')}")
+    expected_category = ACCOUNTING_CATEGORY if row.result.parser_id.startswith("cisco.106100.interval.") else DENY_CATEGORY
+    for target, expected in expected_category.items():
+        if event.get(target) != expected:
+            issues.append(f"semantic_category:{target}:expected={expected}:actual={event.get(target)}")
+    for key, value in event.items():
+        if key.startswith("datafield") and isinstance(value, str) and value.strip().lower() in PLACEHOLDER_VALUES:
+            issues.append(f"semantic_placeholder:{key}:{value}")
+    return issues
+
+
 def validate_definition(bundle: Bundle, base: TaxonomySnapshot, definition: MappingDefinition) -> dict[str, Any]:
     rows = bundle.by_parser.get(definition.parser_id, [])
     normalized_fields = {name for row in rows for name in row.result.normalized}
-    definition_issues = validate_mapping(definition, base, normalized_fields)
+    definition_issues = [
+        *validate_mapping(definition, base, normalized_fields),
+        *semantic_definition_issues(bundle, definition),
+    ]
     coverage_issues = []
     for row in rows:
         result = apply_mapping(definition, base, bundle.observation(row))
@@ -261,7 +334,7 @@ def deterministic_replay(bundle: Bundle, active: TaxonomySnapshot, feedback: dic
             second = apply_mapping(definition, active, bundle.observation(row))
             payload = first.model_dump(mode="json")
             same = payload == second.model_dump(mode="json")
-            issues = list(first.errors)
+            issues = [*first.errors, *semantic_event_issues(row, first.event)]
             missing = sorted(required.difference(first.event))
             automatic_targets, lineage_keys = sorted(automatic.intersection(first.event)), [item.field for item in first.lineage]
             if missing:
@@ -290,6 +363,11 @@ def deterministic_replay(bundle: Bundle, active: TaxonomySnapshot, feedback: dic
         "rows": len(bundle.rows), "accepted": accepted, "failed": len(bundle.rows) - accepted,
         "deterministic_second_pass": deterministic, "parser_counts": dict(sorted(parser_counts.items())),
         "required_fields_checked": sorted(required), "automatic_targets_checked": sorted(automatic),
+        "semantic_policy_checked": {
+            "severity_importance": SEVERITY_IMPORTANCE, "deny_category": DENY_CATEGORY,
+            "accounting_category": ACCOUNTING_CATEGORY, "dedicated_source_targets": DEDICATED_SOURCE_TARGETS,
+            "placeholder_datafields_forbidden": sorted(PLACEHOLDER_VALUES),
+        },
         "exact_lineage_keys": accepted == len(bundle.rows), "open_feedback": feedback,
         "release": release_summary(active), "release_hashes_validated": True, "corpus_hashes_validated": True,
         "model_metrics": zero_metrics(), "duration_seconds": round(time.perf_counter() - started, 3),
@@ -423,7 +501,7 @@ def main() -> None:
                                                    "per_parser": coverage}
                 initial["live_cases"] = 0
                 replay = deterministic_replay(bundle, active, {"total": 0, "items": []}, manifest)
-            manifest["releases"]["taxonomy"]["active"] = release_summary(active)
+            manifest["releases"]["taxonomy"]["active"] = replay["release"]
             manifest["ok"], manifest["status"] = replay["ok"], "accepted" if replay["ok"] else "replay_failed"
             initial["ok"], initial["status"] = replay["ok"], manifest["status"]
             add_definition_and_trace_artifacts(manifest)

@@ -86,3 +86,9 @@ def test_search_corpus_contains_every_registry_entity(taxonomy: TaxonomySnapshot
         "required": False,
         "automatic": False,
     }
+    status = next(document for document in documents if document.id == "field:status")
+    importance = next(document for document in documents if document.id == "field:importance")
+    category = next(document for document in documents if document.id == "field:category.generic")
+    assert status.description_en == "Outcome of the described action, not the fate of its object"
+    assert importance.description_en == "Security importance derived from event meaning and severity"
+    assert category.description_en == "Top level of the event category hierarchy"

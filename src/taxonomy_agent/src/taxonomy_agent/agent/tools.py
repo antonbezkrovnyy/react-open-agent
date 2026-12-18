@@ -100,6 +100,11 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
             return _with_recovery("taxonomy_case_scope_forbidden", parser_id=parser_id)
         parser = session.inspection.get("parser", session.observation.parser.model_dump(mode="json"))
         if detail == "compact":
+            metadata = {
+                item.get("name"): item
+                for item in session.inspection.get("field_metadata", [])
+                if isinstance(item, dict) and item.get("name")
+            }
             observation = {
                 "event_description": session.observation.event_description,
                 "normalized": [{
@@ -107,6 +112,7 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
                     "type": field.type,
                     "description": field.description,
                     "value": field.value,
+                    "allowed_values": metadata.get(field.name, {}).get("allowed_values"),
                 } for field in session.observation.normalized],
                 "unused_captures": [item.model_dump(mode="json") for item in session.observation.unused_captures],
                 "context": session.observation.context.model_dump(mode="json"),
@@ -181,9 +187,11 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         parser_id: str = "",
         limit: int = 3,
         detail: SearchDetail = "summary",
+        all_parsers: bool = False,
     ) -> dict:
-        """Search bounded scoped mapping summaries; full adds definitions only for returned items."""
-        return session.workbench.search_mappings(query, parser_id or session.parser_id, limit, detail)
+        """Search current-parser mappings by default; all_parsers enables bounded family comparisons."""
+        scope = "" if all_parsers else parser_id or session.parser_id
+        return session.workbench.search_mappings(query, scope, limit, detail)
 
     @registry_tool(mutates=True)
     def upsert_mapping(mapping: dict) -> dict:

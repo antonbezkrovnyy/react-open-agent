@@ -33,6 +33,7 @@ CATALOGUED_EMITTER_CODES = {
     "invalid_id_format",
     "invalid_event_src_hostname",
     "invalid_category_hierarchy",
+    "semantic_action_result_conflict",
     "invalid_taxonomy_kind",
     "invalid_search_mode",
     "invalid_search_limit",
