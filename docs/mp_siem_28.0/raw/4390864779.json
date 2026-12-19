@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_4390864779",
+  "id": "4390864779",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Удаление табличного списка подписчика",
+  "content": "<p>Запрос для идемпотентного удаления табличного списка подписчика.</p><p id=\"2726322699\">Для выполнения запроса требуется аутентификация по протоколу OAuth с токеном доступа типа Bearer.</p><p id=\"2818579979\">Метод и URL запроса:</p><code-block><code-line>DELETE &lt;Корневой URL API&gt;/api/event-tables/v2/subscribers/&#123;subscriberId&#125;/tables/&#123;tableListId&#125;</code-line></code-block><p>URL запроса содержит path-параметры <monospace>subscriberId</monospace> — уникальный идентификатор подписчика и <monospace>tableListId</monospace> — уникальный идентификатор табличного списка для указанного подписчика.</p><h2 id=\"246327051\">Ответ на запрос</h2><p id=\"247147019\">Возможные коды ошибок и их значения:</p><ul><li>202 (Accepted) — операция по созданию группы выполняется.</ul>",
+  "related": null
+}

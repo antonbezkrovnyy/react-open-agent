@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_343488267",
+  "id": "343488267",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "length",
+  "content": "<p id=\"7461782027\">Функция <monospace>length</monospace> для аргумента, имеющего тип данных String, возвращает размер строки в символах, для аргумента, имеющего тип данных List — количество элементов в списке.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>length($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1_string = &quot;12 Angry Men&quot;</code-line><code-line>$f1_list = [12, &quot; Angry&quot;, &quot; Men&quot;]</code-line><code-line>$f2_string = &quot;2128506&quot;</code-line><code-line>$f2_list = [2, 12, &quot;85&quot;, 06]</code-line><code-line>datafield1 = length($f1_string)</code-line><code-line>datafield2 = length($f1_list)</code-line><code-line>datafield3 = length($f2_string)</code-line><code-line>datafield4 = length($f2_list)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;12&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;3&quot;,</code-line><code-line>#    &quot;datafield3&quot;: &quot;7&quot;,</code-line><code-line>#    &quot;datafield4&quot;: &quot;4&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"369307915\"><caption>Приведение типов данных функции length</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">List, String</p></td><td><p class=\"text-align-left\">Number</p></td></tr><tr><td><p class=\"text-align-left\">Null</p></td><td><p class=\"text-align-left\">Null</p></td></tr></tbody></table>",
+  "related": null
+}

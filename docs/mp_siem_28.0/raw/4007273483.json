@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_4007273483",
+  "id": "4007273483",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "rot13",
+  "content": "<p>Функция <monospace>rot13</monospace> используется для смещения символов латинского алфавита в строке на 13 позиций. Другие символы (пробелы, специальные символы, кириллица) не попадают под действие функции и не меняются.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>rot13($f)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz</code-line><code-line>TEXT = &apos;Example: &#123;$f=STRING&#125;&apos;</code-line><code-line>datafield1 = rot13($f)</code-line><code-line>time = &quot;2018-04-27T10:52:47Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2018-04-27T10:52:47Z&quot;&#125;</code-line></code-block><table><caption>Приведение типов данных функции rot13</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">String</p></td></tr></tbody></table>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_3265738123",
+  "id": "3265738123",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Команда drop",
+  "content": "<p id=\"5794254091\">Команда <monospace>drop</monospace> используется в инструкции <monospace>enrich_fields</monospace> для удаления обогащаемого события. Событие может быть использовано при корреляции событий, но не будет сохранено в хранилище событий.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>drop</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"5794130443\">event Event:</code-line><code-line>    filter &#123;</code-line><code-line>        protocol == null or protocol == &quot;&quot;</code-line><code-line>    &#125;</code-line><code-line>enrichment Example</code-line><code-line>    enrich Event:</code-line><code-line>        enrich_fields &#123; </code-line><code-line></code-line><code-line>            drop</code-line><code-line>        &#125;</code-line></code-block>",
+  "related": null
+}

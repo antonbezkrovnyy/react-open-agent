@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_346622603",
+  "id": "346622603",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Условие «if»",
+  "content": "<p>Результатом применения условного оператора <monospace>if</monospace> является выполнение той или иной последовательности операторов, в зависимости от того, какое из условий возвращает значение True. Если первое условие возвращает значение True, выполняется первый блок операторов, если второе условие возвращает значение True — второй блок операторов, и так далее. Если указан альтернативный блок операторов, то он выполняется, если все условия возвращают значения False.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>if &lt;Условие 1&gt; then</code-line><code-line>    &lt;Блок операторов 1&gt;</code-line><code-line>elif &lt;Условие 2&gt; then</code-line><code-line>    &lt;Блок операторов 2&gt;</code-line><code-line>...</code-line><code-line>else</code-line><code-line>    &lt;Альтернативный блок операторов&gt;</code-line><code-line>endif</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: Click 10 times</code-line><code-line>TEXT = &apos;Example: &#123;STRING&#125; &#123;$f1=NUMBER&#125; &#123;STRING&#125;&apos;</code-line><code-line>if $f1 == 11 then</code-line><code-line>     $f2 = 10</code-line><code-line>elif $f1 == 10 then</code-line><code-line>     $f2 = 9</code-line><code-line>elif $f1 == 9 then</code-line><code-line>     $f2 = 8</code-line><code-line>else </code-line><code-line>     $f2 = 0</code-line><code-line>endif</code-line><code-line>datafield1 = string($f2) + &quot; times left&quot;</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;9 times left&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block>",
+  "related": null
+}

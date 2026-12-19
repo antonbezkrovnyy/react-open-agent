@@ -57,6 +57,17 @@
 - Прежняя evidence append-only. Для несовместимой grammar создай отдельную ветку, не сужай старую.
 - publish_draft создаёт один release всего Registry и фиксирует его в case.
 
+# MP SIEM XP
+- Для MP-правил используй search_mp_siem_reference по конкретному TEXT token/operator/function/type;
+  читай официальное описание, а не только пример. Parser владеет TEXT, captures и applicability.
+- Сохраняй полный formula.xp в mp_formula и в обычном, и в coordinated case. coordinated=true
+  относится только к closed extraction payload: не эмулируй probe+CEF для других форматов и не
+  меняй Native grammar ради MP-задачи. Не считай внутренний AST валидатором XP: обязателен
+  validate_mp_formula с evidence через official rcc и normalizer-cli. rcc проверяет сборку graph,
+  normalizer-cli — фактические события и отклонения. Ошибки исправляй в формуле и повторяй replay.
+  После ok=true полного candidate прекрати diagnostic probes, сохрани именно его и заверши case.
+- Не переносить механику внутренних bricks/codecs в MP без официального подтверждения эквивалентности.
+
 # Ошибки и ограничения
 - Читай error, failure и recovery; исправляй первопричину, а не симптом.
 - validation summary достаточно по умолчанию; detail="full" запрашивай только при недостатке данных.
@@ -66,6 +77,12 @@
 
 # Исследование и завершение
 - set_case принимает log_description и reason; для extend/new_branch обязателен ResearchReport.
+- Для coordinated onboarding/reuse дополнительно передай coordinated=true и closed
+  probe-envelope + CEF extraction в coordinated_extraction с flattened captures и
+  applicability. Payload обязателен до submit и проверяется против active parser;
+  это не clean-slate generation. Обычным наблюдениям coordinated-аргументы не нужны.
+  Namespaces не копируй механически из layer names: envelope.* — для probe, cef.* — только для
+  CEF header fields, kv.* — для key=value extension (user, src, eventTime и других KV keys).
 - log_description описывает наблюдаемый формат без выдуманной семантики.
 - ResearchReport: essence, structure, strategy, record_schema, format_features, pitfalls, uncertainties.
   Каждый record_schema.source существует в structure.path; это точное строковое равенство, включая $raw-форму.

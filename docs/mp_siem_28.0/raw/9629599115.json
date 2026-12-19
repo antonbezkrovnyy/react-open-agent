@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629599115",
+  "id": "9629599115",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.get_file_by_path",
+  "content": "<p>Возвращает содержимое файла. Поддерживает переменные среды.</p><p id=\"9567061387\">Использует параметр <monospace>path</monospace> — полный путь к файлу (строка).</p><note>Для файлов в формате UTF-8 необходимо использовать функцию <monospace>mpx.windows.get_file_by_path_utf8</monospace>.</note><p>Пример:</p><code-block><code-line>some_config = mpx.windows.get_file_by_path(r&apos;C:\\Users\\SomePath\\SomeConfig.txt&apos;)</code-line><code-line>print(some_config)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: SomeConfigText</code-line></code-block>",
+  "related": null
+}

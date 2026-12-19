@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_5818650251",
+  "id": "5818650251",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "hex_to_string",
+  "content": "<p>Функция <monospace>hex_to_string</monospace> используется для преобразования строки (данные типа String), содержащей число в шестнадцатеричном виде в кодировке UTF-8, в обычную строку.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>hex_to_string ($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: hex=6465636f6465642074657874</code-line><code-line>TEXT = &apos;Example: hex=&#123;$f1=WORD&#125;&apos;</code-line><code-line>datafield1 = hex_to_string($f1)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#   &quot;datafield1&quot;: &quot;decoded text&quot;,</code-line><code-line>#   &quot;time&quot;: &quot;2017-10-18T12:00:00.000Z&quot;</code-line><code-line>#&#125;</code-line></code-block><table><caption>Приведение типов данных функции hex_to_string</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">String</p></td></tr><tr><td><p class=\"text-align-left\">Bool, Number, Datetime, List, Map</p></td><td><p class=\"text-align-left\">Null</p></td></tr></tbody></table>",
+  "related": null
+}

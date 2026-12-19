@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629640843",
+  "id": "9629640843",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.wmi_exec",
+  "content": "<p>Выполняет команду на удаленной системе. Результаты не возвращаются в функции, поэтому необходимо перенаправлять их в файл.</p><note>Процесс на удаленной системе создается через метод Create класса Win32_Process в WMI.</note><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>command</monospace> — выполняемая команда (строка);<li><monospace>wait</monospace> — булево значение: для ожидания окончания выполнения команды — <monospace>True</monospace>, в противном случае — <monospace>False</monospace>. Значение по умолчанию — <monospace>True</monospace>.</ul><p>По умолчанию использует системную кодировку. Для смены кодировки необходимо применить команду <monospace>chcp</monospace>.</p><p>Пример 1:</p><code-block><code-line>exec_ = mpx.windows.wmi_exec(command=r&apos;cmd.exe /c netstat -ano &gt; C:\\Windows\\temp\\netstat_result.txt 2&gt;&amp;1&apos;)</code-line></code-block><p>Пример 2:</p><code-block><code-line>cmd.exe /c chcp 65001 &amp; netstat -ano &gt; C:\\Temp\\netstat_result.txt 2&gt;&amp;1</code-line></code-block>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_6477856011",
+  "id": "6477856011",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "extend",
+  "content": "<p>Функция <monospace>extend</monospace> используется для объединения списков. Она возвращает новый список, в котором в конец первого списка добавлены элементы второго с сохранением дубликатов.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>extend($f1, $f2)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1 = [&quot;Red&quot;, &quot;Green&quot;, &quot;Orange&quot;]</code-line><code-line>$f2 = [&quot;Blue&quot;, &quot;Red&quot;, &quot;Black&quot;]</code-line><code-line>$f3 = extend($f1, $f2)</code-line><code-line># $f3 == [&quot;Red&quot;, &quot;Green&quot;, &quot;Orange&quot;, &quot;Blue&quot;, &quot;Red&quot;, &quot;Black&quot;]</code-line><code-line>datafield1 = join($f3, &quot;, &quot;)</code-line><code-line>time = &quot;2023-10-18T12:00:00Z&quot;</code-line><code-line># Нормализованное событие: &#123;</code-line><code-line>    &quot;datafield1&quot;: &quot;Red, Green, Orange, Blue, Red, Black&quot;,</code-line><code-line>    &quot;time&quot;: &quot;2023-10-18T12:00:00.000Z&quot;</code-line><code-line>&#125;</code-line></code-block><table><caption>Приведение типов данных функции extend</caption><colgroup><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">List</p></td><td><p class=\"text-align-left\">List</p></td><td><p class=\"text-align-left\">List</p></td></tr></tbody></table>",
+  "related": null
+}

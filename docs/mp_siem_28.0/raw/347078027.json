@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_347078027",
+  "id": "347078027",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "macaddr",
+  "content": "<attention id=\"385180939\">Функция может использоваться только при создании правил нормализации.</attention><p id=\"1523228939\">Функция <monospace>macaddr</monospace> используется для преобразования значения аргумента, содержащего MAC-адрес с типом данных String, в тип данных MACAddress. MAC-адрес может вводится в следующих форматах: <monospace>aa:bb:cc:dd:ee:ff</monospace>, <monospace>aa-bb-cc-dd-ee-ff</monospace>, <monospace>aabb.ccdd.eeff</monospace>.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>macaddr($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: a1-f6-33-4d-21-56</code-line><code-line>TEXT = &apos;Example: &#123;$f=STRING?&#125;&apos;</code-line><code-line>datafield1 = macaddr($f)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;A1:F6:33:4D:21:56&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"1523418379\"><caption>Приведение типов данных функции macaddr</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String, MACAddress</p></td><td><p class=\"text-align-left\">MACAddress</p></td></tr></tbody></table>",
+  "related": null
+}

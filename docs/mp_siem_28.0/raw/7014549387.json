@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_7014549387",
+  "id": "7014549387",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "DictValue (JSON) Parser",
+  "content": "<p>Структура трансформера:</p><code-block><code-line>$transformers:</code-line><code-line>    &lt;Имя трансформера&gt;</code-line><code-line>        $template: &lt;Имя плагина&gt;</code-line><code-line>        $prefix: &lt;Cтрока ключей, разделяется точкой&gt;</code-line><code-line>        $ignorecase: &lt;Игнорировать ли регистр в полях&gt;</code-line><code-line>        $schema: &lt;Схема получаемых данных&gt;</code-line><code-line>            &lt;Поле&gt;:</code-line><code-line>                type: &lt;Тип данных&gt;</code-line><code-line>                attribute: &lt;Значение&gt;</code-line></code-block><p>Имя трансформера, имя плагина и схема данных являются обязательными полями.</p><h2 id=\"678118411\">Пример</h2><code-block><code-line>$transformers:</code-line><code-line>    FindOneParser:</code-line><code-line>        $template: json_find_one_parser</code-line><code-line>        $prefix: test_prefix</code-line><code-line>        $ignorecase: true</code-line><code-line>        $schema:</code-line><code-line>            Field_one:</code-line><code-line>                type: String</code-line><code-line>                attribute: field_one</code-line><code-line>            Field_two:</code-line><code-line>                type: String</code-line><code-line>                attribute: field_two</code-line></code-block><p></p><h2 id=\"678118411\">Пример</h2><code-block><code-line>$transformers:</code-line><code-line>    FinditerParser:</code-line><code-line>           $template: json_finditer_parser</code-line><code-line>           $prefix: test_prefix</code-line><code-line>           $ignorecase: true</code-line><code-line>           $schema:</code-line><code-line>               Field_one:</code-line><code-line>                   type: String</code-line><code-line>                   attribute: field_one</code-line><code-line>               Field_two:</code-line><code-line>                   type: String</code-line><code-line>                   attribute: field_two</code-line></code-block>",
+  "related": null
+}

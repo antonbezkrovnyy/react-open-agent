@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_1519476235",
+  "id": "1519476235",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "join",
+  "content": "<p>Функция <monospace>join</monospace> используется для объединения в строку элементов списка, указанного в первом аргументе. Во втором аргументе можно указать строку или число, которое будут добавлено в строку в качестве разделителя между элементами списка.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>join($f1, $f2)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1 = [&quot;AC&quot;, &quot;DC&quot;]</code-line><code-line>datafield1 = join($f1)</code-line><code-line>datafield2 = join($f1, &quot;|&quot;)</code-line><code-line>datafield3 = $f1[0] + &quot;|&quot; + $f1[1]</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;ACDC&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;AC|DC&quot;,</code-line><code-line>#    &quot;datafield3&quot;: &quot;AC|DC&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"1519559691\"><caption>Приведение типов данных функции join</caption><colgroup><col style=\"width: 33.2%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">List</p></td><td><p class=\"text-align-left\">String, Number, Null</p></td><td><p class=\"text-align-left\">String</p></td></tr><tr><td><p class=\"text-align-left\">Null</p></td><td><p class=\"text-align-left\">String, Number</p></td><td><p class=\"text-align-left\">String</p></td></tr></tbody></table>",
+  "related": null
+}

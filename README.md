@@ -29,11 +29,26 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 
 | Пакет | Что |
 |---|---|
-| `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage |
+| `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage; MP AST для coordinated variant |
+| `src/rule_orchestration` | Детерминированный Semantic RuleSpec/RuleBundle, Native lowering/replay и генерация MP SIEM 28.0 `formula.xp`; не является четвёртым LLM-агентом |
+| `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
 | `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры parser/normalization, case-form, dream-отчёты и фидбеки; taxonomy в web пока не подключена |
 | `src/rust_log_data_plane` | Детерминированный рантайм для одобренных Family Bundles (исполнение утверждённых парсеров вне LLM-цикла) |
 | `src/deploy` | `compose.yaml`: Postgres 16 (127.0.0.1:55432) + SearXNG (127.0.0.1:58080) |
+
+План coordinated Native/MP-контура и фактические статусы WP0–WP6 —
+`MP_SIEM_GENERATION_PLAN.md`. Официальный developer reference MP SIEM 28.0 сохранён в
+`docs/mp_siem_28.0/`; границы первого syntax subset — `docs/RUBACKUP_MP_CAPABILITY.md`.
+Пример детерминированной генерации RuBackup — `src/rule_orchestration/README.md` и
+`src/rule_orchestration/tmp/smoke_rubackup_offline.py` (артефакты в `tmp/`, не release).
+Onboarding/reuse live-smoke трёх агентов — `src/rule_orchestration/tmp/smoke_rubackup_agent_payloads.py`:
+parser/normalization `reuse`, taxonomy `new_mapping`, Native replay 6/6, open feedback 0.
+Official `rcc + normalizer-cli` replay той же MP formula — 6/6 synthetic cases
+(`src/mp_siem_sdk/tmp/official_sdk_report.json`); live tool-invocation smoke —
+`src/mp_siem_sdk/tmp/smoke_agent_tools_live.py`: все три агента вызвали SDK, cases `submitted`,
+open feedback 0. Оба не являются MP import acceptance. Агентский Cisco ASA 106100 `formula.xp`
+и positive/negative replay — `src/mp_siem_sdk/tmp/cisco_agent_formula.xp` и `.report.json`.
 
 ## Как устроен агент (общая форма)
 

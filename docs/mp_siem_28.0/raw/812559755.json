@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_812559755",
+  "id": "812559755",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Отладка правил агрегации",
+  "content": "<p id=\"1223767307\">Каждое правило агрегации сохраняется в отдельном файле <monospace>&lt;Название правила&gt;</monospace>.<monospace>agr</monospace>. Файлы правил агрегации MaxPatrol SIEM вы можете найти в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace> в папке <monospace>aggregation-rules</monospace>. Для отладки правил агрегации вы можете использовать утилиту <monospace>aggregator-cli</monospace>. При отладке вам могут потребоваться дополнительные файлы.</p><h2 id=\"1223758219\">aggfilters.json</h2><p>Граф агрегации — файл формата JSON, описывающий совокупность всех условий отбора событий для агрегации, указанных во всех используемых правилах агрегации.</p><p>Для создания графа агрегации вы можете использовать утилиту <monospace>rcc</monospace>.</p><h2 id=\"1223938059\">schema.json</h2><p>Файл формата JSON содержит схему для создания БД табличных списков. Вы можете использовать файл, расположенный в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace> или по аналогии <a href=\"ru-RU/1217879691/portal\" class=\"mc-link mc-link_underlined\"><span class=\"mc-link__text\">создать собственный файл</span></a>.</p><h2 id=\"1223593355\">taxonomy.json</h2><p>Файл формата JSON, содержит схему полей событий MaxPatrol SIEM. Вы можете использовать файл, расположенный в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace>.</p>",
+  "related": null
+}

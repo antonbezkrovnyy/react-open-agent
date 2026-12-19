@@ -10,9 +10,11 @@ from pydantic import ValidationError
 from taxonomy_agent.agent.session import TaxonomySession
 from taxonomy_agent.agent.validation import validation_error_response
 from taxonomy_agent.domain import ERROR_CATALOG, explain_error
+from taxonomy_agent.domain.models.coordinated import CoordinatedEventPayload
 from taxonomy_agent.domain.models.tool_results import ToolResult
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.runtime import TaxonomyService
+from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, config_from_env
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
@@ -142,6 +144,8 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         """Search all 666 active taxonomy documents; full adds canonical text, content hashes and metadata."""
         return _ensure_recovery(service.search_taxonomy(query, kind, mode, limit, detail=detail))
 
+    search_taxonomy.description = search_taxonomy.description.replace("666", str(service.document_count))
+
     @registry_tool()
     def get_taxonomy_field(name: str) -> dict:
         """Read one exact MP SIEM field including type, required and automatic flags."""
@@ -195,7 +199,7 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
 
     @registry_tool(mutates=True)
     def upsert_mapping(mapping: dict) -> dict:
-        """Add mappings and unused reasons; ordinary observation evidence is derived by the controller."""
+        """Add MappingDefinition only, never mp_formula; scope errors return expected/actual values."""
         return _ensure_recovery(session.upsert_mapping(mapping))
 
     @registry_tool()
@@ -242,8 +246,10 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         reason: str = "",
         limitations: str = "",
         unused_normalized_reasons: dict[str, str] | None = None,
+        coordinated_event: CoordinatedEventPayload | None = None,
+        mp_formula: str | None = None,
     ) -> dict:
-        """Fill reason, limitations and normalized-field reasons; draft_id is optional and is never state_hash."""
+        """Fill case slots; coordinated_event is required only for the scoped RuBackup onboarding case."""
         if case_id != session.case_id:
             return _with_recovery("taxonomy_case_scope_forbidden", case_id=case_id)
         return _ensure_recovery(cases.fill_form(
@@ -253,6 +259,8 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
             reason=reason or None,
             limitations=limitations or None,
             unused_normalized_reasons=unused_normalized_reasons,
+            coordinated_event=coordinated_event,
+            mp_formula=mp_formula,
         ))
 
     @registry_tool()
@@ -303,6 +311,17 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
             expected_draft_id=case["form"].get("draft_id"),
         ))
 
+    @registry_tool()
+    def search_mp_siem_reference(query: str, limit: int = 8, snippet_chars: int = 500) -> dict:
+        """Searches official MP docs: exact AND terms first, then a ranked OR fallback."""
+        return MpReferenceSearch().search(query, limit=limit, snippet_chars=snippet_chars)
+
+    @registry_tool()
+    def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
+        """Builds/replays XP; on failure use exact rcc diagnostics, never blind formula bisection."""
+        report = MpSiemSdk().validate(formula, evidence, config_from_env())
+        return report.model_dump(mode="json")
+
     tools = [
         inspect_normalization,
         search_taxonomy,
@@ -316,6 +335,8 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         validate_draft,
         explain,
         report_capability_feedback,
+        search_mp_siem_reference,
+        validate_mp_formula,
     ]
     if include_case_tools:
         tools.extend([set_case, case_status, submit])

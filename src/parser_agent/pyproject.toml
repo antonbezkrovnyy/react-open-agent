@@ -4,6 +4,7 @@ version = "1.0.0"
 requires-python = ">=3.14"
 dependencies = [
     "agent-core",
+    "mp-siem-sdk",
     "langchain>=1.5.2",
     "langchain-deepseek>=1.2.1",
     "langgraph>=1.2.24",
@@ -35,6 +36,7 @@ override-dependencies = ["regex>=2026.11.19"]
 [tool.uv.sources]
 # общее ядро механизмов (src/agent_core)
 agent-core = { path = "../agent_core", editable = true }
+mp-siem-sdk = { path = "../mp_siem_sdk", editable = true }
 
 [project.scripts]
 parser-agent = "parser_agent.agent.cli:main"

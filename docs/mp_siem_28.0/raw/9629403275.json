@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629403275",
+  "id": "9629403275",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.scanner.get_scanning_ip",
+  "content": "<p>Возвращает IP-адрес целевого узла.</p><p>Пример:</p><code-block><code-line>target_ip = mpx.scanner.get_scanning_ip()</code-line><code-line>print(target_ip)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: 127.0.0.1</code-line></code-block>",
+  "related": null
+}

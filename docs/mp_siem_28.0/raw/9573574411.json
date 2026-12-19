@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9573574411",
+  "id": "9573574411",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.ldap_exec",
+  "content": "<p>Выполняет рекурсивный поиск по дереву LDAP.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>attributes</monospace> — список атрибутов (строка);<li><monospace>distinguished_name</monospace> — отличительное имя учетной записи (строка);<li><monospace>page_size</monospace> — количество сущностей, отображаемых на странице поиска (целое число). Значение по умолчанию — <monospace>0</monospace> (означает бесстраничный поиск, при котором отображаются все найденные сущности);<li><monospace>search_scope</monospace> — область поиска (строка). Возможные значения: <monospace>&apos;base&apos;</monospace>, <monospace>&apos;onelevel&apos;</monospace>, <monospace>&apos;subtree&apos;</monospace>;<li><monospace>where</monospace> — поисковый фильтр LDAP (строка).</ul><p>Пример:</p><code-block><code-line>root_dse = mpx.ldap_exec(</code-line><code-line>    search_scope=&apos;base&apos;,</code-line><code-line>    where=&apos;(ObjectClass=*)&apos;,</code-line><code-line>    attributes=[&apos;ConfigurationNamingContext&apos;, &apos;DefaultNamingContext&apos;, &apos;DnsHostName&apos;, &apos;DomainFunctionality&apos;, &apos;ForestFunctionality&apos;]</code-line><code-line>)</code-line><code-line>domain_dns = mpx.ldap_exec(</code-line><code-line>    distinguished_name=f&apos;CN=Enterprise Configuration,CN=Partitions,&#123;root_dse.configurationNamingContext&#125;&apos;,</code-line><code-line>    search_scope=&apos;base&apos;,</code-line><code-line>    where=&apos;(ObjectClass=*)&apos;,</code-line><code-line>    attributes=[&apos;DnsRoot&apos;]</code-line><code-line>)</code-line><code-line>mpx.data.append(</code-line><code-line>    DomainDNS=domain_dns.dnsRoot</code-line><code-line>)</code-line></code-block>",
+  "related": null
+}

@@ -13,6 +13,8 @@
 | Нормализатор (capture → record) | `src/normalization_agent/AGENTS.md` |
 | Таксономия (normalized → MP SIEM) | `src/taxonomy_agent/AGENTS.md` (+ `AUDIT.md`) |
 | Общее ядро механизмов | `src/agent_core/AGENTS.md` (расширения — обсуждать до кода) |
+| Координация правил и backends | `src/rule_orchestration/AGENTS.md` (Semantic RuleSpec/RuleBundle, Native/MP; без LLM-агента) |
+| Официальный MP SDK adapter | `src/mp_siem_sdk/AGENTS.md` (rcc/normalizer-cli и reference search; без своего XP) |
 | Веб-оператор | `src/web/` (README/pyproject пакета) |
 | Инфраструктура | `src/deploy/compose.yaml`, `just up` из парсера |
 
@@ -48,6 +50,14 @@
   taxonomy reference, обычный/semantic поиск и mapping lineage. RAW не является
   источником mapping. В текущем срезе taxonomy принимает только typed observation;
   exchange с предыдущими агентами у неё ещё не реализован.
+- MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
+  `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse
+  dependencies. Не является реализацией XP и не заменяет официальный runtime.
+- Rule Orchestration (`src/rule_orchestration`) — детерминированный coordinated contour
+  поверх parser/normalization/taxonomy: Semantic RuleSpec, RuleBundle и target backends.
+  Это не четвёртый LLM-агент и не общее ядро: существующие агенты его не импортируют,
+  MP/KUMA-семантика в `agent_core` не переносится. Первый срез — Native и MP SIEM 28.0;
+  KUMA-заготовки без фактического потребителя запрещены.
 - Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный предлагаемый
   read-only контур анализа исходного кода. Сейчас не реализован и не должен
   смешиваться с Parser Dream или normalization.

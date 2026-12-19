@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_812519435",
+  "id": "812519435",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Отладка правил нормализации",
+  "content": "<p id=\"1223247371\">Каждое правило нормализации сохраняется в отдельном файле <monospace>formula.xp</monospace>. Файлы правил нормализации MaxPatrol SIEM вы можете найти в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace> в папке <monospace>normalization-formulas\\formulas</monospace>. Для отладки правил нормализации вы можете использовать утилиту <monospace>normalizer-cli</monospace>. При отладке вам могут потребоваться дополнительные файлы.</p><h2 id=\"1223507723\">appendix.xp</h2><p>Файл формата JSON, содержит правила заполнения полей нормализованного события <monospace>event_src.host</monospace>, <monospace>src.host</monospace>, <monospace>dst.host</monospace>. Вы можете использовать файл, расположенный в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace> в папке <monospace>normalization-formulas\\xp_appendix</monospace>.</p><h2 id=\"1223582475\">formulas_graph.json</h2><p>Граф нормализации — файл формата JSON, описывающий совокупность всех используемых правил нормализации.</p><p>Для создания графа нормализации вы можете использовать утилиту <monospace>rcc</monospace>.</p><h2 id=\"1223593355\">taxonomy.json</h2><p>Файл формата JSON, содержит схему полей событий MaxPatrol SIEM. Вы можете использовать файл, расположенный в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace>.</p>",
+  "related": null
+}

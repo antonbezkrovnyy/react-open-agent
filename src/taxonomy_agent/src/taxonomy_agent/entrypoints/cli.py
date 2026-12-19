@@ -18,6 +18,7 @@ def _json_object(value: str) -> dict:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="taxonomy-agent", description="Normalized-event to MP SIEM taxonomy agent")
+    parser.add_argument("--taxonomy", choices=["mp_siem_8.0", "mp_siem_28.0"], default="mp_siem_8.0")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init")
     commands.add_parser("status")
@@ -56,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         ensure_schema()
         result = {"ok": True, "status": "migrated"}
     else:
-        service = TaxonomyService()
+        service = TaxonomyService(taxonomy=args.taxonomy)
         if args.command == "status":
             result = service.status()
         elif args.command == "search":

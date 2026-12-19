@@ -6,7 +6,15 @@ from typing import Annotated, Literal
 from langchain_core.tools import StructuredTool
 from pydantic import Field, ValidationError
 
-from parser_agent.domain import ERROR_CATALOG, CaseForm, ParserResponse, RegistrySnapshot, ResearchReport, explain_error
+from parser_agent.domain import (
+    ERROR_CATALOG,
+    CaseForm,
+    CoordinatedExtractionPayload,
+    ParserResponse,
+    RegistrySnapshot,
+    ResearchReport,
+    explain_error,
+)
 from parser_agent.services import runtime
 from parser_agent.engine import (
     authoring_issues,
@@ -24,8 +32,9 @@ from parser_agent.domain.models import Literal as LiteralComponent
 from parser_agent.domain.models.tool_results import ToolResult
 from parser_agent.services.semantic import search as semantic_search
 from parser_agent.services.websearch import searxng_search
+from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, config_from_env
 
-from .validation import check_response
+from .validation import check_coordinated_extraction, check_response
 
 # Код — не проза: сообщение ValueError движка попадает в `error` только если это
 # код из каталога (с суффиксом динамических кодов), иначе остаётся invalid_draft.
@@ -625,6 +634,9 @@ def set_case(
     reason: str | None = None,
     report: ResearchReport | None = None,
     report_record_schema: Annotated[list[FieldSpec] | None, Field(min_length=1)] = None,
+    coordinated: bool | None = None,
+    coordinated_extraction: CoordinatedExtractionPayload | None = None,
+    mp_formula: str | None = None,
 ) -> dict:
     """Заполняет слоты формы наблюдения; черновик привязывается save_draft(case_id=...).
 
@@ -636,6 +648,11 @@ def set_case(
         report_record_schema: синхронизация output contract без переотправки всего
             отчёта — после research_schema_mismatch правь только схему, details ошибки
             называют расходящиеся поля.
+        coordinated: включает coordinated onboarding/reuse для этого наблюдения.
+        coordinated_extraction: закрытый probe-envelope + CEF payload с flattened captures;
+            не содержит Native component names, MP TEXT или произвольную grammar.
+        mp_formula: полный кандидат formula.xp для official rcc/normalizer-cli;
+            обязателен для coordinated MP submit и сохраняется в case.
     """
     filled = runtime.fill_case(
         case_id,
@@ -643,6 +660,9 @@ def set_case(
         reason=reason,
         report=report,
         report_record_schema=report_record_schema,
+        coordinated=coordinated,
+        coordinated_extraction=coordinated_extraction,
+        mp_formula=mp_formula,
     )
     if not filled.get("ok"):
         return filled
@@ -699,6 +719,16 @@ def submit(case_id: str) -> dict:
     issue = check_response(response, case["raw"])
     if issue:
         return {"ok": False, "error": issue["error"], "message": issue["message"], "recovery": issue["recovery"], "details": issue["details"]}
+    if form.coordinated:
+        scope_issue = check_coordinated_extraction(form, response, case["raw"])
+        if scope_issue:
+            return {
+                "ok": False,
+                "error": scope_issue["error"],
+                "message": scope_issue["message"],
+                "recovery": scope_issue["recovery"],
+                "details": scope_issue["details"],
+            }
     marked = runtime.mark_case_submitted(case_id, response)
     if not marked["ok"]:
         return marked
@@ -712,9 +742,28 @@ def submit(case_id: str) -> dict:
     }
 
 
+@registry_tool()
+def search_mp_siem_reference(query: str, limit: int = 8, snippet_chars: int = 500) -> dict:
+    """Searches official MP docs: exact AND terms first, then a ranked OR fallback."""
+    return MpReferenceSearch().search(query, limit=limit, snippet_chars=snippet_chars)
+
+
+@registry_tool()
+def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
+    """Builds any XP formula with rcc and replays evidence through normalizer-cli.
+
+    Environment supplies SDK paths owned by the controller. The result separates graph
+    compilation, per-case replay and external acceptance; no custom XP interpreter is used.
+    On failure, read diagnostics for the exact rcc file/line/message instead of blind bisection.
+    """
+    report = MpSiemSdk().validate(formula, evidence, config_from_env())
+    return report.model_dump(mode="json")
+
+
 REGISTRY_TOOLS = [
     inspect, web_search, execute, save_draft, preview_draft, remove_components,
     validate_draft, publish_draft, feedback, explain, set_case, case_status, submit,
+    search_mp_siem_reference, validate_mp_formula,
 ]
 
 MUTATING_TOOLS = {item.name for item in REGISTRY_TOOLS if getattr(item, "mutates", False)}
@@ -750,4 +799,22 @@ TOOL_ERROR_CODES = {
     "feedback_category_and_summary_required",
     "feedback_not_found",
     "report_section_without_report",
+    "duplicate_coordinated_envelope_format",
+    "duplicate_coordinated_capture",
+    "unknown_coordinated_capture",
+    "coordinated_capture_namespace_forbidden",
+    "coordinated_payload_requires_coordinated",
+    "coordinated_extraction_required",
+    "coordinated_parser_required",
+    "coordinated_parser_scope_mismatch",
+    "mp_sdk_config_invalid",
+    "mp_sdk_process_failed",
+    "mp_sdk_rcc_failed",
+    "mp_sdk_expected_normalized",
+    "mp_sdk_expected_rejection",
+    "mp_sdk_event_mismatch",
+    "mp_sdk_invalid_output",
+    "mp_sdk_timeout",
+    "mp_reference_query_empty",
+    "mp_reference_unavailable",
 }

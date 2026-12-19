@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629402123",
+  "id": "9629402123",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.scanner.get_profile_data",
+  "content": "<p>Возвращает параметр из профиля.</p><p>Использует параметр <monospace>parameter</monospace> — путь к параметру (строка).</p><p>Пример:</p><code-block><code-line>database = mpx.scanner.get_profile_data(parameter=&apos;transports/odbc_postgres/connection/database&apos;)</code-line><code-line>print(database)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: Some Database</code-line></code-block>",
+  "related": null
+}

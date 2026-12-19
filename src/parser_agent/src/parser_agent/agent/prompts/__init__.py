@@ -8,7 +8,7 @@ from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 from parser_agent.domain.models import ParserResponse
 
 
-PROMPT_VERSION = "registry-v3"
+PROMPT_VERSION = "registry-v7"
 
 
 def load_prompt(filename: str) -> str:
@@ -33,12 +33,13 @@ def system_prompt() -> str:
     )
 
 
-def observation_prompt(raw: str, case_id: str) -> str:
+def observation_prompt(raw: str, case_id: str, *, coordinated: bool = False) -> str:
     """Динамический контекст наблюдения: экранированная RAW + case_id.
     Стабильные правила живут в system prompt и не дублируются здесь."""
     prompt = REGISTRY_RESEARCH_PROMPT.replace("{log}", escape_log_markers(raw))
+    coordinated_marker = "coordinated=true\n" if coordinated else ""
     return prompt + (
-        f"\n\ncase_id={case_id}\n"
+        f"\n\ncase_id={case_id}\n{coordinated_marker}"
         "Используй его в save_draft, preview_draft, remove_components, validate_draft, "
         "publish_draft, set_case и submit."
     )

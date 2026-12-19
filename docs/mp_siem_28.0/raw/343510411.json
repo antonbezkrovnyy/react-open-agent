@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_343510411",
+  "id": "343510411",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "coalesce",
+  "content": "<p>Функция <monospace>coalesce</monospace> проверяет значения аргументов слева направо и возвращает значение первого отличного от null. Количество аргументов может быть любым. Если аргументы не заданы, функция возвращает null.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>coalesce($f1, $f2, $f3,...)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f2 = &quot;second&quot;</code-line><code-line>$f3 = [3, &quot;third&quot;]</code-line><code-line>$f4 = 4</code-line><code-line>datafield1 = coalesce($f1, $f2, $f3, $f4)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;:&quot;second&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"369482251\"><caption>Приведение типов данных функции coalesce</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Null</p></td><td><p class=\"text-align-left\">Null</p></td></tr><tr><td><p class=\"text-align-left\">Любой</p></td><td><p class=\"text-align-left\">Как у аргумента</p></td></tr></tbody></table>",
+  "related": null
+}

@@ -176,6 +176,50 @@ transport-only metadata, исчерпание fallback-ёмкости и неп�
 конкретной причины. Это контракт исследования: детерминированный engine гарантирует
 непустую причину и типы, но не может доказать смысловую полноту произвольного текста.
 
+## MP SIEM 28.0 syntax AST (WP1)
+
+Отдельный от `MappingRule` контур `domain.models.mp_siem` + `engine.mp_siem` поддерживает
+закрытый syntax subset для RuBackup 603: точные TEXT literals, direct/anonymous captures,
+capture alternatives, `IPV4/IPV6/HOSTNAME/NUMBER`, `UNTIL`, терминальный `KEYVALUE`,
+static field producer (`{msgid="603"}`), string constants, `$kv["key"]` и
+`csv($kv["src"], "/", "")[0]`. Публичные операции:
+
+```python
+from taxonomy_agent.engine.mp_siem import (
+    parse_mp_rule,
+    render_mp_rule,
+    validate_mp_rule,
+    validate_mp_variant,
+)
+```
+
+Renderer сохраняет порядок AST и не выбирает смысл. Parser возвращает `MpRuleParseResult`
+с каталогизированными ошибками, а round-trip гарантируется как `AST → canonical text → тот же
+AST`. Произвольные XP-выражения, comments/COND/subrules, token `?/+/*`, другие индексы и
+недокументированное escaping не принимаются и не сохраняются как opaque text.
+
+`MpSiemRuleVariant.syntax_version` всегда независимо равен `"28.0"`; `target` и
+`taxonomy_reference_hash` пинуют отдельную taxonomy. RuBackup variant использует
+`target="mp_siem_28.0"` и обязан валидироваться только против snapshot с тем же identifier и
+content hash. Текущий 8.0 runtime по умолчанию не изменён. Versioned read-only loader:
+
+```python
+from taxonomy_agent.services.reference import load_taxonomy
+
+mp28 = load_taxonomy("mp_siem_28.0")
+```
+
+Полный 28.0 reference содержит 301 field, 311 Enum values и 311 categories; variant test
+дополнительно пингует его canonical hash и проверяет все RuBackup targets/constants против него.
+
+Статическая валидация учитывает direct TEXT producers при required/duplicate checks, повторно
+использует существующие Enum/type/automatic/category/source/id проверки и не исполняет MP codecs.
+Она не доказывает missing-key/duplicate-key/escaping/CSV/IP/DateTime semantics, загружаемость или
+cross-version compatibility. До import + exact replay в настоящем MP SIEM 28.0 результат —
+только синтаксически и статически провалидированный candidate.
+
+Канонический whole-rule fixture: `tests/fixtures/rubackup_603_mp.rule`.
+
 ## Полный persistent taxonomy search
 
 `TaxonomySearchService` и runtime охватывают все **666 documents**: 212 fields,

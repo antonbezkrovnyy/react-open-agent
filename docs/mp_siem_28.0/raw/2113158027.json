@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_2113158027",
+  "id": "2113158027",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "unpack, распаковка пакета",
+  "content": "<p>Ключ <monospace>unpack</monospace> позволяет использовать утилиту для распаковки пакетов с объектами, экспортированных из Knowledge Base.</p><p id=\"788598539\">Формат запуска:</p><code-block><code-line>kbtools</code-line><code-line>    unpack</code-line><code-line>    --source &lt;Путь к файлу с расширением .kb&gt;</code-line><code-line>    --output &lt;Путь к папке с объектами&gt;</code-line></code-block><p>Ключи для настройки распаковки пакета:</p><ul><li><monospace>--source</monospace> или <monospace>-s</monospace><p>Путь и название файла с импортированными объектами (обязательный ключ).</p><li><monospace>--output</monospace> или <monospace>-o</monospace><p>Путь к папке для сохранения объектов (обязательный ключ).</p></ul><p id=\"419633675\">Пример:</p><code-block><code-line id=\"8161152779\">/var/lib/deployed-roles/kb-application/kb/tools/kbtools/kbtools unpack --source /var/lib/deployed-roles/kb-application/kb/tools/Set_1_content.kb --output /var/lib/deployed-roles/kb-application/kb/tools/Set_1</code-line></code-block>",
+  "related": null
+}

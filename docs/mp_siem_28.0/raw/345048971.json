@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345048971",
+  "id": "345048971",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "number16",
+  "content": "<p>Функция <monospace>number16</monospace> используется для преобразования значения аргумента, содержащего число в шестнадцатеричной системе счисления с типом данных String, в число с типом данных Number. В число преобразуется набор цифр от 0 до 9 и символов от a до f, расположенных в строке слева от первого символа, не относящегося к указанным. Если число распознать не удалось, функция возвращает null.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>number16($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: -245e</code-line><code-line>TEXT = &apos;Example: &#123;$f=REST&#125;&apos;</code-line><code-line>datafield1 = number16($f)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;-9310&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"370139915\"><caption>Приведение типов данных функции number16</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String, Number</p></td><td><p class=\"text-align-left\">Number</p></td></tr></tbody></table>",
+  "related": null
+}

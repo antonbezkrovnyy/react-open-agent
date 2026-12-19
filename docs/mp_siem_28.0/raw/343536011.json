@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_343536011",
+  "id": "343536011",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "in_subnet",
+  "content": "<p id=\"1524188811\">Функция <monospace>in_subnet</monospace> используется для проверки принадлежности IP-адреса к подсети. В первом аргументе указывается IP-адрес с типом данных IPAddress. Во втором аргументе указывается адрес подсети в формате CIDR-нотации в виде: <monospace>a.b.c.d/&lt;Маска&gt;</monospace> с типом данных String. Если один из аргументов не задан (null), функция возвращает значение False.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>in_subnet($f1, $f2)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 10.0.2.3 10.0.0.0/22</code-line><code-line>TEXT = &apos;Example: &#123;$f1=IPV4&#125; &#123;$f2=STRING&#125;&apos;</code-line><code-line>datafield1 = in_subnet($f1, $f2)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;true&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"1524173323\"><caption>Приведение типов данных функции in_subnet</caption><colgroup><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">IPAddress, Null</p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Bool</p></td></tr></tbody></table>",
+  "related": null
+}

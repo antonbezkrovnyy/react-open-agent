@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.mapping import validate_mapping
-from taxonomy_agent.services.reference import load_taxonomy
+from taxonomy_agent.services.reference import DEFAULT_TAXONOMY, load_taxonomy
 from taxonomy_agent.services.semantic import index_snapshot, model_name
 from taxonomy_agent.storage import drafts, releases
 from taxonomy_agent.storage.db import engine, ensure_schema, session_scope, utcnow
@@ -34,8 +34,8 @@ def _validation_issues(snapshot: TaxonomySnapshot, normalization_release: int) -
     return list(dict.fromkeys(issues))
 
 
-def _active_in_session(session: Session) -> TaxonomySnapshot:
-    return releases.load_active(session, load_taxonomy())
+def _active_in_session(session: Session, taxonomy: str) -> TaxonomySnapshot:
+    return releases.load_active(session, load_taxonomy(taxonomy))
 
 
 def _report(snapshot: TaxonomySnapshot, version: int, status: str, semantic_index: dict) -> dict:
@@ -57,6 +57,7 @@ def publish_draft(
     embedding_client=None,
     embedding_model: str | None = None,
     resolve_embedding_client: bool = True,
+    taxonomy: str = DEFAULT_TAXONOMY,
 ) -> dict:
     """Publish every mapping and evidence case, or leave the release untouched."""
     current_normalization_release = (
@@ -68,10 +69,22 @@ def publish_draft(
             candidate = drafts.get_draft(session, draft_id)
             if candidate is None:
                 return {"ok": False, "error": "taxonomy_draft_not_found", "draft_id": draft_id}
+            snapshot: TaxonomySnapshot = candidate["snapshot"]
+            if snapshot.taxonomy != taxonomy:
+                return {
+                    "ok": False,
+                    "error": f"taxonomy_reference_scope_mismatch:expected={taxonomy}:actual={snapshot.taxonomy}",
+                    "draft_id": draft_id,
+                }
             if candidate["status"] == "published":
                 return {"ok": True, "draft_id": draft_id, **candidate["report"]}
-            active = releases.load_active(session, load_taxonomy())
-        snapshot: TaxonomySnapshot = candidate["snapshot"]
+            active = releases.load_active(session, load_taxonomy(taxonomy))
+            if active.taxonomy != taxonomy:
+                return {
+                    "ok": False,
+                    "error": f"taxonomy_reference_scope_mismatch:expected={taxonomy}:actual={active.taxonomy}",
+                    "draft_id": draft_id,
+                }
         if candidate["base_release"] != active.version:
             report = {
                 "error": "stale_taxonomy_draft",
@@ -125,7 +138,13 @@ def publish_draft(
                 draft.report = report
                 draft.updated_at = utcnow()
                 return {"ok": False, "draft_id": draft_id, **report}
-            active = _active_in_session(session)
+            active = _active_in_session(session, taxonomy)
+            if active.taxonomy != taxonomy:
+                return {
+                    "ok": False,
+                    "error": f"taxonomy_reference_scope_mismatch:expected={taxonomy}:actual={active.taxonomy}",
+                    "draft_id": draft_id,
+                }
             content_hash = snapshot.compute_content_hash()
             if content_hash == active.content_hash:
                 semantic_index = index_snapshot(

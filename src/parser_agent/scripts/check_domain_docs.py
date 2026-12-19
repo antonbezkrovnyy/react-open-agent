@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent_core.checks import main_domain_docs  # noqa: E402
 
-from parser_agent.domain.models import case, contracts, errors, issues, primitives, registry, research, tool_results  # noqa: E402
+from parser_agent.domain.models import case, contracts, coordinated, errors, issues, primitives, registry, research, tool_results  # noqa: E402
 
 # Модели/поля без description по согласованию (служебные поля-дискриминаторы,
 # union-поля, описанные в докстринге модели).
@@ -23,5 +23,5 @@ ALLOW_MISSING = {
 }
 
 if __name__ == "__main__":
-    modules = (registry, research, contracts, tool_results, issues, errors, case, primitives)
+    modules = (registry, research, contracts, tool_results, issues, errors, case, coordinated, primitives)
     sys.exit(main_domain_docs(modules, ALLOW_MISSING))

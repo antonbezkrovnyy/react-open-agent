@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_347259659",
+  "id": "347259659",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "flip_endianness16, flip_endianness32, flip_endianness64",
+  "content": "<attention>Функции могут использоваться только при создании правил нормализации.</attention><p>Функции <monospace>flip_endianness16</monospace>, <monospace>flip_endianness32</monospace>, <monospace>flip_endianness64</monospace> используются для изменения порядка байтов 16-, 32- и 64-разрядных чисел на обратный.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>flip_endianness16($f1)</code-line><code-line>flip_endianness32($f1)</code-line><code-line>flip_endianness64($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 256</code-line><code-line>TEXT = &apos;Example: &#123;$f1=NUMBER?&#125;&apos;</code-line><code-line>datafield1 = flip_endianness16($f1)</code-line><code-line>datafield2 = flip_endianness32($f1)</code-line><code-line>datafield3 = flip_endianness64($f1)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;:&quot;1&quot;, </code-line><code-line>#    &quot;datafield2&quot;:&quot;65536&quot;, </code-line><code-line>#    &quot;datafield3&quot;:&quot;281474976710656&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"376126475\"><caption>Приведение типов данных функций flip_endianness16, flip_endianness32, flip_endianness64</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Number</p></td><td><p class=\"text-align-left\">Number</p></td></tr></tbody></table>",
+  "related": null
+}

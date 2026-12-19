@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629597963",
+  "id": "9629597963",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.get_dirs",
+  "content": "<p>Возвращает список папок.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>path</monospace> — полный путь к папке (строка);<li><monospace>recursion</monospace> — булево значение: включение (<monospace>True</monospace>) или отключение (<monospace>False</monospace>) рекурсивного поиска на любую глубину.</ul><p>Пример:</p><code-block><code-line>dirs = mpx.windows.get_dirs(path=r&apos;C:\\Program Files\\Git&apos;, recursion=True)</code-line><code-line>for item in dirs:</code-line><code-line>    print(item)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: C:\\Program Files\\Git\\bin</code-line><code-line>root.stdout: C:\\Program Files\\Git\\cmd</code-line><code-line>root.stdout: C:\\Program Files\\Git\\dev</code-line><code-line>root.stdout: C:\\Program Files\\Git\\dev\\mqueue</code-line><code-line>root.stdout: C:\\Program Files\\Git\\dev\\shm</code-line><code-line>root.stdout: C:\\Program Files\\Git\\etc</code-line><code-line>root.stdout: C:\\Program Files\\Git\\etc\\pkcs11</code-line><code-line>root.stdout: C:\\Program Files\\Git\\etc\\pki</code-line><code-line>root.stdout: C:\\Program Files\\Git\\etc\\pki\\ca-trust</code-line><code-line>root.stdout: C:\\Program Files\\Git\\etc\\pki\\ca-trust\\extracted</code-line></code-block>",
+  "related": null
+}

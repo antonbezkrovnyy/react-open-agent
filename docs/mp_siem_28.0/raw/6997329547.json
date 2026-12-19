@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_6997329547",
+  "id": "6997329547",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Shell adapters",
+  "content": "<p>Экстратор shell adapters используется для реализации пользовательских схем с помощью плагинов.</p><p>Структура экстрактора:</p><code-block><code-line>$extractors:</code-line><code-line>    &lt;Имя экстрактора&gt;:</code-line><code-line>        $template: &lt;Имя плагина&gt;</code-line><code-line>        $command: &lt;Команда&gt;</code-line><code-line>        $params:</code-line><code-line>            &lt;Имя параметра&gt;: &lt;Тип данных&gt;</code-line></code-block><p>Все поля, кроме поля <monospace>$params</monospace>, являются обязательными. Поле <monospace>$params</monospace> позволяет динамически задавать параметры для транспортного запроса во время выполнения аудита.</p><p>Допустимые имена плагинов: <monospace>windows_shell</monospace>, <monospace>unix_shell</monospace>, <monospace>device_shell</monospace>, <monospace>powershell</monospace>. Для плагина <monospace>powershell</monospace> может использоваться необязательное поле <monospace>$scheduler</monospace> со следующими значениями:</p><ul><li><monospace>True</monospace> — запуск команды через планировщик задач;<li><monospace>False</monospace> — прямой запуск через процесс Windows.</ul><p>Пример с использованием плагина <monospace>windows_shell</monospace>:</p><code-block><code-line>$extractors:</code-line><code-line>    RawReverseDNSLookup:</code-line><code-line>        $template: windows_shell</code-line><code-line>        $command: ping -n 1 -a ?host_field </code-line></code-block><p>Пример с использованием плагина <monospace>unix_shell</monospace>:</p><code-block><code-line>$extractors:</code-line><code-line>    ExtName:</code-line><code-line>        $template: unix_shell</code-line><code-line>        $command: &apos;tail -n ?n_param /var/log/some.log&apos;</code-line><code-line>        $params:</code-line><code-line>            n_param: int</code-line></code-block>",
+  "related": null
+}

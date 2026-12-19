@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629398667",
+  "id": "9629398667",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.odbc.postgre_exec",
+  "content": "<p>Выполняет запрос к базе данных PostgreSQL.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>database</monospace> — база данных, к которой выполняется запрос (строка). Значение по умолчанию — <monospace>None</monospace> (используется база данных, указанная в профиле);<li id=\"9567447179\"><monospace>mapping</monospace> — словарь в формате «ключ — значение», который используется в случаях, когда необходимо преобразовать имя столбца из SQL-запроса, например, если в нем есть пробелы, точки или сложно читаемые имена. Ключ — это имя столбца из SQL-запроса, значение — новое имя столбца. Значение по умолчанию — <monospace>None</monospace>;<li id=\"9567448971\"><monospace>port</monospace> — порт (целое число). Значение по умолчанию — <monospace>None</monospace> (используется порт, указанный в профиле);<li id=\"9567450763\"><monospace>query</monospace> — SQL-запрос (строка).</ul><p>Пример:</p><code-block><code-line>sql = &apos;&apos;&apos;</code-line><code-line>    SELECT</code-line><code-line>        ps.name,</code-line><code-line>        ps.setting</code-line><code-line>    FROM</code-line><code-line>        pg_catalog.pg_settings ps</code-line><code-line>    WHERE</code-line><code-line>        name in (&apos;server_version&apos;, &apos;data_directory&apos;)</code-line><code-line>    ORDER BY</code-line><code-line>        ps.name;</code-line><code-line>&apos;&apos;&apos;</code-line><code-line>pg_settings =  mpx.odbc.postgresql_exec(query=sql)</code-line><code-line>version = list(filter(lambda item: item.name== &apos;server_version&apos;, pg_settings))[0].setting</code-line><code-line>directory = list(filter(lambda item: item.name == &apos;data_directory&apos;, pg_settings))[0].setting</code-line><code-line>mpx.data.append(</code-line><code-line>    Version=version,</code-line><code-line>    Directory=directory</code-line><code-line>)</code-line></code-block>",
+  "related": null
+}

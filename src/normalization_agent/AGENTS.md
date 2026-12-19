@@ -86,6 +86,18 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - **Мутируемость инструмента — метаданные** (`RegistryTool.mutates`), kill-guard
   убивает прогон только на повторяющейся мутации.
 
+## Coordinated WP5a (onboarding/reuse)
+
+- `domain/models/coordinated.py` — closed string/split_and_index/ip/iso_datetime operations
+  с capture/value refs. Payload не является registry Rule/TransformDefinition и не импортирует
+  `rule_orchestration`.
+- `CaseForm.coordinated_payload` обязателен при `coordinated=true`; `set_case`, outstanding и
+  submit проверяют наличие и parser scope. Namespace `cef.*` разрешён только CEF header fields;
+  extension captures используют `kv.*`, probe — `envelope.*`. Обычные cases получают
+  non-coordinated defaults без миграции; существующие verdict derivation и save/publish gates не меняются.
+- `CaseForm.mp_formula` допустим и в обычном case: official XP candidate не требует искусственного
+  CEF transformation payload. `coordinated=true` обязателен только для `coordinated_payload`.
+
 ## Операционные антипаттерны (не повторять)
 
 - **Не подгонять общий промпт под конкретный vendor/format.** Примеры вида

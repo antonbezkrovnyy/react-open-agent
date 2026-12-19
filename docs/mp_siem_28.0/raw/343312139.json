@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_343312139",
+  "id": "343312139",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Конъюнкция: «and», «&amp;&amp;»",
+  "content": "<p>Результатом применения логического оператора И является значение True, если оба операнда имеют значение True, в противном случае — значение False. Если один из операндов не задан (null), результатом применения оператора является значение False.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>$f1 and $f2</code-line></code-block><p>или</p><code-block><code-line>$f1 &amp;&amp; $f2</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 12 2</code-line><code-line>TEXT = &apos;Example: &#123;$f1=NUMBER&#125; &#123;$f2=NUMBER&#125;&apos;</code-line><code-line>datafield1 = $f1 &gt; 0 and $f1 &lt; $f2</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;false&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"372860427\"><caption>Приведение типов данных логического оператора И</caption><colgroup><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый операнд</p></th><th><p class=\"text-align-left-bold\">Второй операнд</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Bool</p></td><td><p class=\"text-align-left\">Bool</p></td><td><p class=\"text-align-left\">Bool</p></td></tr><tr><td><p class=\"text-align-left\">Bool</p></td><td><p class=\"text-align-left\">Null</p></td><td><p class=\"text-align-left\">Bool</p></td></tr></tbody></table>",
+  "related": null
+}

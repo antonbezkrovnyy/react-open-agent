@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_4007128331",
+  "id": "4007128331",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "buffer_from_base64",
+  "content": "<p>Функция <monospace>buffer_from_base64</monospace> используется для преобразования строки (данные типа String) в массив байтов типа Buffer. Данные типа Buffer не отображаются в полях нормализованного сообщения, но могут быть преобразованы в тип String с помощью функции <a href=\"ru-RU/4008993675/portal\" class=\"mc-link mc-link_underlined\"><span class=\"mc-link__text\">decode</span></a>.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>buffer_from_base64($f)</code-line></code-block><table><caption>Приведение типов данных функции buffer_from_base64</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Buffer</p></td></tr></tbody></table>",
+  "related": null
+}

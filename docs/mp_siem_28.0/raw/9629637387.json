@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629637387",
+  "id": "9629637387",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.normalize_path",
+  "content": "<p>Нормализует путь, а именно:</p><ul><li>корректирует регистр в имени;<li>если указаны переменные среды, то добавляет их;<li>если путь к файлу указан в коротком формате (8.3), то дополняет его;<li>если это папка, то добавляет символ <monospace>/</monospace> (слеш) в конце пути.</ul><p>Использует параметр <monospace>path</monospace> — полный путь к файлу или папке (строка).</p><p>Пример:</p><code-block><code-line>normalized_path = mpx.windows.normalize_path(r&apos;%AppData%\\tElegram dESKtop&apos;)</code-line><code-line>print(normalized_path)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: C:\\Users\\User\\Appdata\\Roaming\\Telegram desktop\\</code-line></code-block>",
+  "related": null
+}

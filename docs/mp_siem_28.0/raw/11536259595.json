@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_11536259595",
+  "id": "11536259595",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.scanner.replace_target",
+  "content": "<p>Позволяет сменять IP-адрес или FQDN цели сканирования в профиле для динамической смены цели во время выполнения аудита.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>profile</monospace> — профиль (словарь);<li><monospace>target</monospace> — IP-адрес или FQDN цели сканирования (строка).</ul><p>Пример:</p><code-block><code-line>profile = mpx.scanner.replace_target(</code-line><code-line>    profile=default_profile,</code-line><code-line>    target=&apos;198.51.100.0&apos;</code-line><code-line>)</code-line></code-block>",
+  "related": null
+}

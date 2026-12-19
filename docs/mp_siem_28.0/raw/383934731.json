@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_383934731",
+  "id": "383934731",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Объявление строки",
+  "content": "<p>Результатом применения оператора <monospace>&quot; &quot;</monospace> (<monospace>&apos; &apos;</monospace>) является переменная с типом данных String. Аргументом оператора может быть только набор символов.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>$string = &quot;...&quot;</code-line></code-block><p>или</p><code-block><code-line>$string = &apos;...&apos;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: Click</code-line><code-line>TEXT = &apos;Example: &#123;$f1=STRING&#125;&apos;</code-line><code-line>$f2 = &quot; 10 &quot;</code-line><code-line>$f3 = &apos;times&apos;</code-line><code-line>datafield1 = $f1 + $f2 + $f3</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;Click 10 times&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"383988491\"><caption>Приведение типов данных при объявлении строки</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">—</p></td><td><p class=\"text-align-left\">String</p></td></tr></tbody></table>",
+  "related": null
+}

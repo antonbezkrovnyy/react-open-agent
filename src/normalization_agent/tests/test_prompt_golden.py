@@ -58,6 +58,13 @@ def test_system_prompt_golden():
     golden("system_prompt.txt", system_prompt())
 
 
+def test_system_prompt_allows_mp_formula_without_artificial_coordinated_payload():
+    prompt = system_prompt()
+    assert "и в обычном, и в coordinated case" in prompt
+    assert "не эмулируй CEF operations для других форматов" in prompt
+    assert "прекрати diagnostic probes" in prompt
+
+
 def test_observation_prompt_golden():
     golden("observation_prompt.txt", sample_observation())
 

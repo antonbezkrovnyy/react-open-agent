@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345756683",
+  "id": "345756683",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "year, month, day",
+  "content": "<p>Функции <monospace>year</monospace>, <monospace>month</monospace> и <monospace>day</monospace> используются для получения из даты значения года, месяца и числа (в часовом поясе UTC). В аргументе функций нужно указать дату с типом данных DateTime.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>year($f1)</code-line><code-line>month($f1)</code-line><code-line>day($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 1990-10-31T02:13:04+03:00</code-line><code-line>TEXT = &apos;Example: &#123;$f=DATETIME&#125;&apos;</code-line><code-line>datafield1 = year($f)</code-line><code-line>datafield2 = month($f)</code-line><code-line>datafield3 = day($f)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;1990&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;10&quot;,</code-line><code-line>#    &quot;datafield3&quot;: &quot;30&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"374685195\"><caption>Приведение типов данных функций year, month, day</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">DateTime</p></td><td><p class=\"text-align-left\">Number</p></td></tr></tbody></table>",
+  "related": null
+}

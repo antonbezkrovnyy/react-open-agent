@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345140363",
+  "id": "345140363",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "ipv4",
+  "content": "<p id=\"1522884491\">Функция <monospace>ipv4</monospace> используется для преобразования значения аргумента, содержащего IP-адрес стандарта IPv4 с типом данных String, в IP-адрес с типом данных IPAddress. Если IP-адрес распознать не удалось, функция возвращает null.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>ipv4($f)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 192.168.0.1</code-line><code-line>TEXT = &apos;Example: &#123;$f=STRING&#125;&apos;</code-line><code-line>if ipv4($f) != null then</code-line><code-line>    src.host = ipv4($f)</code-line><code-line>elif ipv6($f) != null then</code-line><code-line>    src.host = ipv6($f)</code-line><code-line>endif</code-line><code-line>time = &quot;2021-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;src.host&quot;: &quot;192.168.0.1&quot;</code-line><code-line>#    &quot;time&quot;: &quot;2021-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"1522864139\"><caption>Приведение типов данных функции ipv4</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String, IPAddress</p></td><td><p class=\"text-align-left\">IPAddress</p></td></tr></tbody></table>",
+  "related": null
+}

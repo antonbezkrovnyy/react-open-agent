@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_383425291",
+  "id": "383425291",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Функции для анализа данных",
+  "content": "<p>В разделе описаны функции языка XP для анализа данных.</p>",
+  "related": null
+}

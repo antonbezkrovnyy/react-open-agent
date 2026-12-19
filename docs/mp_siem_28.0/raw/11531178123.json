@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_11531178123",
+  "id": "11531178123",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.scanner.get_profile",
+  "content": "<p>Возвращает указанный профиль сканирования в формате JSON.</p><p>Пример:</p><p><monospace>default_profile = mpx.scanner.get_profile()</monospace></p>",
+  "related": null
+}

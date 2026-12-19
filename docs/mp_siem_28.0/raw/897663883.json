@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_897663883",
+  "id": "897663883",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Директива enrich. Обработчик события",
+  "content": "<p>Директива <monospace>enrich</monospace> (обработчик события) предназначена для выполнения блока операторов при регистрации указанного события. Событие должно быть объявлено в директиве <monospace>event</monospace>. В блоке операторов директивы <monospace>enrich</monospace> вы можете использовать инструкцию <monospace>enrich_fields</monospace>, <monospace>insert_into</monospace> и <monospace>remove_from</monospace>.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>enrich &lt;Название события&gt;:</code-line><code-line>    enrich_fields &#123;</code-line><code-line>        &lt;Блок операторов для обогащения события&gt;</code-line><code-line id=\"1637772427\">        &lt;Блок для настройки инцидента&gt;</code-line><code-line>    &#125;</code-line><code-line>    insert_into &lt;Название табличного списка&gt; &#123;</code-line><code-line>        &lt;Блок операторов insert_into&gt;</code-line><code-line>    &#125;</code-line><code-line>    remove_from &lt;Название табличного списка&gt; &#123;</code-line><code-line>        &lt;Условие для удаления&gt;</code-line><code-line>    &#125;</code-line></code-block>",
+  "related": null
+}

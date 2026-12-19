@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629404427",
+  "id": "9629404427",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.unix.ssh_exec",
+  "content": "<p>Выполняет SSH-запрос.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>check_error</monospace> — булево значение: если во время выполнения запроса была обнаружена ошибка, то при значении <monospace>True</monospace> выводится <monospace>None</monospace>, при значении <monospace>False</monospace> — выводится ошибка. Значение по умолчанию — <monospace>True</monospace>;<li><monospace>command</monospace> — команда (строка).</ul><p>Пример 1:</p><code-block><code-line>uname = mpx.unix.ssh_exec(&apos;uname -v&apos;)</code-line><code-line>print(uname)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: #224-Ubuntu SMP Thu Dec 5 13:38:28 UTC 2024</code-line></code-block><p>Пример 2:</p><code-block><code-line>raw_file_permissions = mpx.unix.ssh_exec(</code-line><code-line>    &apos;ls -lZd /etc/at.deny /etc/cron.allow /etc/cron.deny boot/grub/grub.cfg /etc/cron.d&apos;,</code-line><code-line>    check_error=False,</code-line><code-line>)</code-line><code-line>print(raw_file_permissions)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: ls: cannot access &apos;/etc/at.deny&apos;: No such file or directory</code-line><code-line>root.stdout: ls: cannot access &apos;/etc/cron.allow&apos;: No such file or directory</code-line><code-line>root.stdout: ls: cannot access &apos;/etc/cron.deny&apos;: No such file or directory</code-line><code-line>root.stdout: -r--r--r-- 1 root root   ? 5813 Jun 19  2017 /boot/grub/grub.cfg</code-line><code-line>root.stdout: drwxr-xr-x 2 root root   ? 4096 May 29  2019 /etc/cron.d</code-line></code-block>",
+  "related": null
+}

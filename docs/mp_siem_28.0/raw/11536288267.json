@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_11536288267",
+  "id": "11536288267",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.scanner.switch_target",
+  "content": "<p>Выполняет транспортные запросы для указанного профиля.</p><p>Использует параметр <monospace>profile</monospace> — профиль (словарь).</p><p>Пример:</p><code-block><code-line>with mpx.scanner.switch_target(profile=profile):</code-line><code-line>daemon = mpx.unix.ssh_exec(r&apos;cat /etc/docker/daemon.json&apos;)</code-line></code-block>",
+  "related": null
+}

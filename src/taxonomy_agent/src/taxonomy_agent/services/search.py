@@ -99,7 +99,7 @@ def _exact_score(query: str, document: TaxonomyDocument) -> float:
 
 
 class TaxonomySearchService:
-    """A deterministic 666-document MP SIEM index with optional injected embeddings."""
+    """A deterministic complete selected-taxonomy index with optional injected embeddings."""
 
     def __init__(
         self,
@@ -243,14 +243,27 @@ class TaxonomySearchService:
         )
 
     def get_mapping_guidelines(self, detail: GuidelineDetail = "compact") -> str | dict[str, object]:
-        """Return active required fields and core rules, or the complete bundled guideline."""
+        """Return snapshot-specific required fields and fallback limits with shared semantic rules."""
         guidelines = files("taxonomy_agent.reference").joinpath("mapping_guidelines.md").read_text(encoding="utf-8")
+        datafield_numbers = [
+            int(match.group(1))
+            for field in self.snapshot.fields
+            if (match := re.fullmatch(r"datafield(\d+)", field.name)) is not None
+        ]
+        datafield_limit = max(datafield_numbers, default=10)
+        if datafield_limit != 10 or self.snapshot.taxonomy != "mp_siem_8.0":
+            guidelines = guidelines.replace("datafield1..10", f"datafield1..{datafield_limit}")
+            guidelines = guidelines.replace("datafield1 … datafield10", f"datafield1 … datafield{datafield_limit}")
+        if self.snapshot.taxonomy != "mp_siem_8.0":
+            guidelines = guidelines.replace("MaxPatrol SIEM 8.0", f"MaxPatrol SIEM {self.snapshot.taxonomy[8:]}")
         if detail == "full":
             return guidelines
         if detail != "compact":
             return {"ok": False, "error": "invalid_tool_arguments", "detail": detail}
+        rules = dict(_COMPACT_GUIDELINE_RULES)
+        rules["fallback"] = rules["fallback"].replace("datafield1..10", f"datafield1..{datafield_limit}")
         return {
             "stages": re.findall(r"^## (Шаг \d+\..+)$", guidelines, flags=re.MULTILINE),
             "required_fields": [field.name for field in self.snapshot.fields if field.required],
-            "rules": dict(_COMPACT_GUIDELINE_RULES),
+            "rules": rules,
         }

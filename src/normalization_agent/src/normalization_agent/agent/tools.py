@@ -10,9 +10,11 @@ from pydantic import ValidationError
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.validation import validation_error_response
 from normalization_agent.domain import explain_error
+from normalization_agent.domain.models.coordinated import CoordinatedTransformationPayload
 from normalization_agent.domain.models.tool_results import ToolResult
 from normalization_agent.services import cases as case_service
 from normalization_agent.storage.feedback import capability_problem
+from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, config_from_env
 from normalization_agent.services.semantic import search_research as search_research_records
 from normalization_agent.services.workbench import inspect_parser as inspect_one_parser
 from normalization_agent.services.workbench import (
@@ -62,6 +64,20 @@ TOOL_ERROR_CODES = {
     "case_already_submitted",
     "case_draft_changed",
     "case_form_incomplete",
+    "coordinated_payload_required",
+    "coordinated_payload_forbidden",
+    "coordinated_parser_scope_forbidden",
+    "coordinated_capture_namespace_forbidden",
+    "mp_sdk_config_invalid",
+    "mp_sdk_process_failed",
+    "mp_sdk_rcc_failed",
+    "mp_sdk_expected_normalized",
+    "mp_sdk_expected_rejection",
+    "mp_sdk_event_mismatch",
+    "mp_sdk_invalid_output",
+    "mp_sdk_timeout",
+    "mp_reference_query_empty",
+    "mp_reference_unavailable",
     "case_stale",
     "normalization_draft_not_found",
     "normalization_draft_not_created",
@@ -354,6 +370,9 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
         reason: str = "",
         limitations: str = "",
         unused_capture_reasons: dict[str, str] | None = None,
+        coordinated: bool | None = None,
+        coordinated_payload: CoordinatedTransformationPayload | None = None,
+        mp_formula: str | None = None,
     ) -> dict:
         """Заполняет слоты формы наблюдения: обоснование, ограничения и объяснения unused captures.
 
@@ -362,6 +381,9 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
         НЕ передавай state_hash из preview_normalization / validate_draft как draft_id.
         Для каждого capture, который остаётся unused, передай непустое объяснение по-английски
         в unused_capture_reasons: {"capture_name": "reason"}.
+        Для coordinated onboarding/reuse передай coordinated=true и closed operations в
+        coordinated_payload. Payload обязателен перед coordinated submit и разрешён только
+        для case_id текущего parser_id. Обычные наблюдения оставляют оба аргумента пустыми.
         """
         return _ensure_recovery(case_service.fill_form(
             case_id,
@@ -369,6 +391,10 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
             reason=reason or None,
             limitations=limitations or None,
             unused_capture_reasons=unused_capture_reasons,
+            coordinated=coordinated,
+            coordinated_payload=coordinated_payload,
+            mp_formula=mp_formula,
+            parser_scope=session.parser_id,
         ))
 
     @registry_tool()
@@ -422,6 +448,17 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
             check_draft_unchanged=True,
         ))
 
+    @registry_tool()
+    def search_mp_siem_reference(query: str, limit: int = 8, snippet_chars: int = 500) -> dict:
+        """Searches official MP docs: exact AND terms first, then a ranked OR fallback."""
+        return MpReferenceSearch().search(query, limit=limit, snippet_chars=snippet_chars)
+
+    @registry_tool()
+    def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
+        """Builds/replays XP; on failure use exact rcc diagnostics, never blind formula bisection."""
+        report = MpSiemSdk().validate(formula, evidence, config_from_env())
+        return report.model_dump(mode="json")
+
     tools = [
         inspect_parser,
         execute_parser,
@@ -446,6 +483,8 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
         request_extraction,
         explain,
         report_capability_feedback,
+        search_mp_siem_reference,
+        validate_mp_formula,
     ]
     if include_case_tools:
         tools.extend([set_case, case_status, submit])

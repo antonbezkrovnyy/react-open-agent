@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629627019",
+  "id": "9629627019",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.get_file_info_recursive",
+  "content": "<p>Возвращает информацию о файлах (рекурсивно).</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>dirs</monospace> — список корневых папок для рекурсивного обхода;<li><monospace>filemasks</monospace> — список regex-масок имен файлов для поиска;<li><monospace>ignorlist</monospace> — список regex-масок имен папок, которые необходимо исключить из результатов поиска (по умолчанию пуст);<li><monospace>usesymlinks</monospace> — булево значение: включение (<monospace>True</monospace>) или отключение (<monospace>False</monospace>) поиска по символьным ссылкам на папки. Значение по умолчанию — <monospace>False</monospace>.</ul><p>Списки корневых папок и regex-масок регистронезависимы.</p>",
+  "related": null
+}

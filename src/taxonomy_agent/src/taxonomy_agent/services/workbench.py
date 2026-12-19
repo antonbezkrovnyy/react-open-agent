@@ -62,11 +62,21 @@ class TaxonomyWorkbench:
         except Exception as error:
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
         if mapping.get("parser_id", self.parser_id) != self.parser_id:
-            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden", "expected_parser_id": self.parser_id, "actual_parser_id": mapping.get("parser_id")}
         if mapping.get("normalization_release", self.observation.parser.normalization_release) != self.observation.parser.normalization_release:
-            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+            return {
+                "ok": False,
+                "error": "taxonomy_mapping_scope_forbidden",
+                "expected_normalization_release": self.observation.parser.normalization_release,
+                "actual_normalization_release": mapping.get("normalization_release"),
+            }
         if mapping.get("taxonomy", self.base.taxonomy) != self.base.taxonomy:
-            return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
+            return {
+                "ok": False,
+                "error": "taxonomy_mapping_scope_forbidden",
+                "expected_taxonomy": self.base.taxonomy,
+                "actual_taxonomy": mapping.get("taxonomy"),
+            }
         if any(case.input.parser.parser_id != self.parser_id for case in validated.evidence):
             return {"ok": False, "error": "taxonomy_mapping_scope_forbidden"}
         if not any(case.input == self.observation for case in validated.evidence):

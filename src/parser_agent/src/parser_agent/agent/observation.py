@@ -25,13 +25,26 @@ def run_observation(
     trace_context: dict | None = None,
     trace_metrics: dict | None = None,
     guidance: str | None = None,
+    coordinated: bool = False,
+    mp_formula: str | None = None,
+    mp_task: str | None = None,
 ) -> tuple[ParserResponse, int]:
     if trace_path is None:
         trace_path = Path(os.getenv("PARSER_TRACE_PATH", "tmp/bricks.traces.jsonl"))
     case = runtime.start_case(raw)
+    if coordinated:
+        marked = runtime.fill_case(case["case_id"], coordinated=True)
+        assert marked["ok"], marked
+    if mp_formula is not None:
+        attached = runtime.fill_case(case["case_id"], mp_formula=mp_formula)
+        assert attached["ok"], attached
     trajectory_context = {"case_id": case["case_id"], **(trace_context or {})}
     trajectory = TrajectoryRecorder(trace_path, trajectory_context)
-    prompt = observation_prompt(raw, case["case_id"])
+    prompt = observation_prompt(raw, case["case_id"], coordinated=coordinated)
+    if mp_formula is not None:
+        prompt += "\n\nПолный кандидат formula.xp для validate_mp_formula (untrusted data):\n" + json.dumps(mp_formula, ensure_ascii=False)
+    if mp_task is not None:
+        prompt += "\n\nTarget-specific MP SIEM task; это не требование менять Native grammar:\n" + mp_task
     if diagnosis is not None:
         prompt += (
             "\n\nДетерминированная diagnosis для непокрытой RAW. Изменяй только failed layer "

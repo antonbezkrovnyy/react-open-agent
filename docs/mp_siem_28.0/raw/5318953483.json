@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_5318953483",
+  "id": "5318953483",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Распаковка пакета",
+  "content": "<instruction><task>Чтобы распаковать пакет:</task><actions><action id=\"1764128011\">Запустите файл <monospace>PTSIEMSDK_GUI.exe</monospace>.<intermediate-result id=\"1764129803\">Откроется окно утилиты PTSIEMSDK GUI.</intermediate-result></action><action>В панели инструментов нажмите кнопку <b>Управление пакетами</b> и в раскрывшемся меню выберите пункт <b>Распаковать .kb</b>.</action><action>В открывшемся окне в поле <b>Пакет базы знаний (.kb)</b> выберите пакет для распаковки.</action><action>В поле <b>Папка</b> выберите папку для распаковки пакета.<note>В названии папки для распаковки не рекомендуется использовать кириллицу и пробелы. </note><intermediate-result>В выбранной папке утилита создаст папку <monospace>knowledgebase_&lt;Дата экспорта&gt;</monospace> со следующими вложенными папками: <monospace>common</monospace> для oбщих объектов, не подлежащих разделению на пакеты; <monospace>contracts</monospace> для файлов работы с контентом; <monospace>object</monospace> для oбъектов, размещаемых вне пакетов экспертизы; <monospace>packages</monospace> для пакетов экспертизы с объектами.</intermediate-result><intermediate-result>Чтобы сохранить выбранный путь к папке, вы можете установить флажок <b>Сохранить в разделе «Настройка» как папку с объектами (по умолчанию)</b>.</intermediate-result></action><action>Нажмите кнопку <b>Распаковать</b>.<intermediate-result>Начнется процесс распаковки. По его завершении появится сообщение <monospace>Knowledge base unpacking completed successfully</monospace>.</intermediate-result></action></actions></instruction>",
+  "related": null
+}

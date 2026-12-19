@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_736685451",
+  "id": "736685451",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Инструкция key",
+  "content": "<p>Инструкция <monospace>key</monospace> директивы <monospace>event</monospace> предназначена для указания полей события, по значению которых поток нормализованных событий будет разделяться на несколько потоков. В инструкции вы можете указать одно поле события или несколько полей через запятую. Разделение потока событий выполняется по совокупности значений указанных полей. Наборы полей для событий, объявленных в одном правиле корреляции, могут отличатся названиями полей, но типы данных для полей в одинаковых позициях должны совпадать.</p><note>Если условие правила корреляции выполняется при регистрации одного события (не указана последовательность событий), в качестве <monospace>key</monospace> необходимо указать <monospace>event_src.host</monospace>.</note><p id=\"419633675\">Пример:</p><code-block><code-line>event Account_login_failed:</code-line><code-line>    key:</code-line><code-line>        event_src.host, subject.name</code-line><code-line>    filter &#123;</code-line><code-line>        ...</code-line><code-line>    &#125;</code-line><code-line>event Account_login_failed_dst:</code-line><code-line>    key:</code-line><code-line>        dst.host, subject.name</code-line><code-line>    filter &#123;</code-line><code-line>        ...</code-line><code-line>    &#125;</code-line></code-block>",
+  "related": null
+}

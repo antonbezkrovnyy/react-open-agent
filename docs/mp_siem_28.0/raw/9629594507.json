@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629594507",
+  "id": "9629594507",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.get_account_name_by_sid",
+  "content": "<p>Возвращает имя по заданному SID: для пользователя или группы — <monospace>sAMAccountName</monospace>, для домена — <monospace>NetBiosName</monospace>.</p><p>Использует параметр <monospace>sid</monospace> — SID (строка).</p><p>Пример:</p><code-block><code-line>username = mpx.windows.get_account_name_by_sid(&apos;S-1-5-21-123123123-123123123-123123123-12345&apos;)</code-line><code-line>print(username)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: username</code-line></code-block>",
+  "related": null
+}

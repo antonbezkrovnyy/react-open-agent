@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_6528210059",
+  "id": "6528210059",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "strip_all",
+  "content": "<p>Функция <monospace>strip_all</monospace> используется для удаления из строки всех повторений префикса и постфикса. Исходная строка указывается в первом аргументе, префикс — во втором, постфикс — в третьем.</p><p>Вы можете указать в аргументах функции только префикс или только постфикс.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>strip_all($f1, $f2, $f3)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1 = &quot;&lt;&lt;&lt;&lt;Текст примера...&quot;</code-line><code-line>$f4 = strip_all($f1, &quot;&lt;&quot;, &quot;.&quot;)</code-line><code-line>datafield1 = $f4</code-line><code-line>time = &quot;2023-10-18T12:00:00Z&quot;</code-line><code-line># Нормализованное событие: &#123;</code-line><code-line>    &quot;datafield1&quot;: &quot;Текст примера&quot;,</code-line><code-line>    &quot;time&quot;: &quot;2023-10-18T12:00:00.000Z&quot;</code-line><code-line>&#125;</code-line></code-block><table><caption>Приведение типов данных функции strip_all</caption><colgroup><col style=\"width: 25.0%;\"/><col style=\"width: 25.0%;\"/><col style=\"width: 25.0%;\"/><col style=\"width: 25.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Третий аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">String, Null</p></td><td><p class=\"text-align-left\">String, Null</p></td><td><p class=\"text-align-left\">String</p></td></tr></tbody></table>",
+  "related": null
+}

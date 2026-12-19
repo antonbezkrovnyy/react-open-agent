@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629400971",
+  "id": "9629400971",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.scanner.dns_reverse_lookup",
+  "content": "<p>Возвращает доменное имя, связанное с IP-адресом.</p><p>Использует параметр <monospace>ip_address</monospace> — IP-адрес (строка).</p><p>Пример:</p><code-block><code-line>name_by_ip = mpx.scanner.dns_reverse_lookup(&apos;127.0.0.1&apos;)</code-line><code-line>print(name_by_ip)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: Some Name</code-line></code-block>",
+  "related": null
+}

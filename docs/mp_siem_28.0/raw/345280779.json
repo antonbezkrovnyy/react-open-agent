@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345280779",
+  "id": "345280779",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "remove",
+  "content": "<p>Функция <monospace>remove</monospace> используется для удаления из списка, указанного в первом аргументе, всех элементов, значение которых совпадает со вторым аргументом.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>remove($f1, $f2)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1 = [&quot;Red&quot;, &quot;Green&quot;, &quot;Orange&quot;]</code-line><code-line>$f3 = remove($f1, &quot;Green&quot;)</code-line><code-line>datafield1 = in_list($f3, &quot;Green&quot;)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;false&quot;</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"378367755\"><caption>Приведение типов данных функции remove</caption><colgroup><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">List</p></td><td><p class=\"text-align-left\">Любой, кроме Null, List</p></td><td><p class=\"text-align-left\">List</p></td></tr></tbody></table>",
+  "related": null
+}

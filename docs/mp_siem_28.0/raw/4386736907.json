@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_4386736907",
+  "id": "4386736907",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Получение информации о табличных списках подписчика",
+  "content": "<p>Запрос для получения информации о табличных списках подписчика.</p><p id=\"2726322699\">Для выполнения запроса требуется аутентификация по протоколу OAuth с токеном доступа типа Bearer.</p><p id=\"2818579979\">Метод и URL запроса:</p><code-block><code-line>GET &lt;Корневой URL API&gt;/api/event-tables/v2/subscribers/&#123;subscriberId&#125;/tables/</code-line></code-block><p>URL запроса содержит path-параметр <monospace>subscriberId</monospace> — уникальный идентификатор подписчика.</p><h2 id=\"246327051\">Ответ на запрос</h2><p id=\"2816751371\">В ответ на успешный запрос сервис возвращает код 200 (OK). Ответ может содержать поля, описанные в таблице ниже.</p><table><caption>Поля ответа на запрос /api/event-tables/v2/subscribers/&#123;subscriberId&#125;/tables/</caption><colgroup><col style=\"width: 23.2%;\"/><col style=\"width: 14.2%;\"/><col style=\"width: 62.5%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Поле</p></th><th><p class=\"text-align-left-bold\">Тип данных</p></th><th><p class=\"text-align-left-bold\">Описание</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\"><monospace>lists</monospace></p></td><td><p class=\"text-align-left\">Array</p></td><td><p class=\"text-align-left\">Информация о табличном списке: </p><ul><li><monospace>id </monospace>— идентификатор табличного списка, тип String;<li><monospace>name</monospace> — имя табличного списка. Обязательный параметр, тип String;<li><monospace>isValid </monospace>— валиден ли табличный список. Обязательный параметр, тип Bool. Значение по умолчанию: <monospace>true</monospace>;<li><monospace>notifications</monospace> — перечень уведомлений о состоянии табличного списка:<ul><li><monospace>errorType</monospace> — тип ошибки. Обязательный параметр, тип String;</ul><li><monospace>ttl</monospace> — максимальное время жизни табличного списка, указанное при создании. Пример значения: <monospace>90.00:00:00</monospace>. Необязательный параметр, тип String ($time-span)</ul></td></tr></tbody></table>",
+  "related": null
+}

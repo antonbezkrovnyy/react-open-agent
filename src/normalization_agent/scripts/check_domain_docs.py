@@ -13,6 +13,7 @@ from agent_core.checks import main_domain_docs  # noqa: E402
 
 from normalization_agent.domain.models import (  # noqa: E402
     case,
+    coordinated,
     dream,
     errors,
     registry,
@@ -25,5 +26,5 @@ from normalization_agent.domain.models import (  # noqa: E402
 ALLOW_MISSING: set[str] = set()
 
 if __name__ == "__main__":
-    modules = (registry, response, errors, case, requirements, dream, tool_results)
+    modules = (registry, response, errors, case, coordinated, requirements, dream, tool_results)
     sys.exit(main_domain_docs(modules, ALLOW_MISSING))

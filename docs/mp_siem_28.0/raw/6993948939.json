@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_6993948939",
+  "id": "6993948939",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Секция $extractors",
+  "content": "<p id=\"9598985995\">Секция <monospace>$extractors</monospace> описывает способ получения данных со сканируемого узла.</p><p>В разделе описаны экстракторы, которые могут быть использованы в секции <monospace>$extractors</monospace>.</p>",
+  "related": null
+}

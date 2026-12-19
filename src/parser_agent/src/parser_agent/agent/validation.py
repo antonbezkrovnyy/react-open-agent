@@ -1,6 +1,7 @@
-from parser_agent.domain.models import ParserResponse
+from parser_agent.domain.models import CaseForm, ParserResponse
 from parser_agent.engine import dispatch, execute_parser
 from parser_agent.services import runtime
+from parser_agent.services.coordinated import validate_coordinated_parser_scope
 
 
 def schema_drift(report_schema: list, parser_schema: list) -> dict:
@@ -77,5 +78,38 @@ def check_response(response: ParserResponse, raw: str) -> dict | None:
             "RAW не выбирает этот parser однозначно.",
             "Раздели applicability или измени grammar; нельзя выбирать первый match.",
             {"status": selected["status"]},
+        )
+    return None
+
+
+def check_coordinated_extraction(form: CaseForm, response: ParserResponse, raw: str) -> dict | None:
+    """Coordinated-only parser scope gate; ordinary cases never reach this path."""
+    if form.coordinated_extraction is None:
+        return problem(
+            "coordinated_extraction_required",
+            "Coordinated case не содержит extraction payload.",
+            "Передай coordinated_extraction через set_case и повтори submit.",
+        )
+    if response.parser_id is None:
+        return problem(
+            "coordinated_parser_required",
+            "Coordinated submit требует parser из active release; unknown не имеет parser scope.",
+            "Опубликуй parser через существующий validate/publish путь и повтори submit.",
+        )
+    snapshot = runtime.load_active()
+    parser = next((item for item in snapshot.parsers if item.parser_id == response.parser_id), None)
+    if parser is None:
+        return problem(
+            "coordinated_parser_required",
+            "Coordinated submit требует parser из active release.",
+            "Опубликуй parser через существующий validate/publish путь и повтори submit.",
+        )
+    checked = validate_coordinated_parser_scope(form.coordinated_extraction, snapshot, parser, raw)
+    if not checked["ok"]:
+        return problem(
+            checked["error"],
+            checked["message"],
+            "Исправь coordinated payload или parser, затем повтори release validation/publish и submit.",
+            checked["details"],
         )
     return None

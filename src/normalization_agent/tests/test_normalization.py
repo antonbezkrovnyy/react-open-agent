@@ -298,6 +298,106 @@ def test_unregistered_transform_and_invalid_examples_block_validation():
     assert {issue["error"] for issue in issues} >= {"transform_positive_mismatch", "transform_negative_evidence"}
 
 
+def split_slash_first_definition():
+    return TransformDefinition(
+        name="split_slash_first",
+        description="Return the first slash-delimited segment without changing its contents",
+        input_type="string",
+        output_type="string",
+        implementation="split_slash_first_v1",
+        positive_examples=[
+            TransformExample(input="alpha/beta/gamma", expected="alpha"),
+            TransformExample(input="alpha", expected="alpha"),
+            TransformExample(input="", expected=""),
+            TransformExample(input="not-an-ip/port", expected="not-an-ip"),
+            TransformExample(input="/leading/slash", expected=""),
+            TransformExample(input=" alpha /beta", expected=" alpha "),
+        ],
+        negative_examples=[
+            TransformNegativeExample(input=17, error="invalid_field_type:expected=string"),
+            TransformNegativeExample(input=None, error="invalid_field_type:expected=string"),
+        ],
+    )
+
+
+def iso_datetime_definition():
+    return TransformDefinition(
+        name="iso_datetime",
+        description="Parse ISO 8601 with explicit offset preservation and contextual naive timezone",
+        input_type="string",
+        output_type="timestamp",
+        implementation="iso_datetime_v1",
+        positive_examples=[
+            TransformExample(input="2026-12-18T12:34:56Z", expected="2026-12-18T12:34:56+00:00"),
+            TransformExample(input="2026-12-18T12:34:56+05:30", expected="2026-12-18T12:34:56+05:30"),
+            TransformExample(
+                input="2026-12-18T12:34:56",
+                expected="2026-12-18T12:34:56+03:00",
+                context=NormalizationContext(timezone="Europe/Moscow"),
+            ),
+            TransformExample(
+                input="2026-12-18T12:34:56-04:00",
+                expected="2026-12-18T12:34:56-04:00",
+                context=NormalizationContext(timezone="Not/AZone"),
+            ),
+        ],
+        negative_examples=[
+            TransformNegativeExample(input="2026-12-18T12:34:56", error="timestamp_requires_timezone"),
+            TransformNegativeExample(
+                input="2026-12-18T12:34:56",
+                error="timestamp_requires_timezone",
+                context=NormalizationContext(timezone=""),
+            ),
+            TransformNegativeExample(input="not-a-timestamp", error="invalid_field_type:expected=timestamp"),
+            TransformNegativeExample(input="", error="invalid_field_type:expected=timestamp"),
+            TransformNegativeExample(
+                input="2026-12-18T12:34:56",
+                error="invalid_context:timezone",
+                context=NormalizationContext(timezone="Not/AZone"),
+            ),
+            TransformNegativeExample(input=123, error="invalid_field_type:expected=string"),
+        ],
+    )
+
+
+def assert_transform_examples(transform):
+    from normalization_agent.engine.normalize import run_transform
+    from normalization_agent.engine.transforms import TransformError
+
+    for case in transform.positive_examples:
+        first = run_transform(transform, case.input, case.context)
+        second = run_transform(transform, case.input, case.context)
+        assert first == second == case.expected
+    for case in transform.negative_examples:
+        with pytest.raises(TransformError) as raised:
+            run_transform(transform, case.input, case.context)
+        assert str(raised.value) == case.error
+
+
+def test_split_slash_first_registered_transform_and_goldens():
+    from normalization_agent.engine.transforms import TRANSFORM_METADATA
+
+    parser_snapshot, _ = runtime_snapshot()
+    transform = split_slash_first_definition()
+    snapshot = NormalizationSnapshot(transforms=[transform]).identified()
+    assert validate_normalization(parser_snapshot, snapshot) == []
+    assert_transform_examples(transform)
+    assert TRANSFORM_METADATA["split_slash_first_v1"]["input_type"] == "string"
+    assert TRANSFORM_METADATA["split_slash_first_v1"]["output_type"] == "string"
+
+
+def test_iso_datetime_registered_transform_and_goldens():
+    from normalization_agent.engine.transforms import TRANSFORM_METADATA
+
+    parser_snapshot, _ = runtime_snapshot()
+    transform = iso_datetime_definition()
+    snapshot = NormalizationSnapshot(transforms=[transform]).identified()
+    assert validate_normalization(parser_snapshot, snapshot) == []
+    assert_transform_examples(transform)
+    assert TRANSFORM_METADATA["iso_datetime_v1"]["input_type"] == "string"
+    assert TRANSFORM_METADATA["iso_datetime_v1"]["output_type"] == "timestamp"
+
+
 def test_runtime_and_replay_do_not_construct_model(monkeypatch):
     from normalization_agent.agent import model as agent_model
     from normalization_agent.services import semantic as normalization_semantic

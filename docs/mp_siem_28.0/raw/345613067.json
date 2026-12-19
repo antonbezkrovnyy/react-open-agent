@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345613067",
+  "id": "345613067",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "datetime_to_epoch, datetime_to_epoch_ms",
+  "content": "<p>Функции <monospace>datetime_to_epoch</monospace> и <monospace>datetime_to_epoch_ms</monospace> используются для преобразования формата времени. Аргументом функций является время с типом данных DateTime. Функции возвращают в Unix-время, функция <monospace>datetime_to_epoch</monospace> — в секундах, функция <monospace>datetime_to_epoch_ms</monospace> — в миллисекундах. Отсчет Unix-времени начинается с 00:00:00 UTC 1 января 1970 года.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>datetime_to_epoch($f1)</code-line><code-line>datetime_to_epoch_ms($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 2015-01-25T01:06:40</code-line><code-line>TEXT = &apos;Example: &#123;$f1=DATETIME&#125;&apos;</code-line><code-line>datafield1 = $f1</code-line><code-line>datafield2 = datetime_to_epoch($f1)</code-line><code-line>datafield3 = datetime_to_epoch_ms($f1)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;2015-01-25T01:06:40Z&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;1422148000&quot;,</code-line><code-line>#    &quot;datafield3&quot;: &quot;1422148000000&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"374487435\"><caption>Приведение типов данных функций datetime_to_epoch, datetime_to_epoch_ms</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">DateTime</p></td><td><p class=\"text-align-left\">Number</p></td></tr></tbody></table>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_735623435",
+  "id": "735623435",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Оператор as. Псевдонимы события",
+  "content": "<p>Оператор <monospace>as</monospace> предназначен для объявления в условии правила корреляции директивы <monospace>rule</monospace> псевдонима объявленного события. Псевдонимы используются для выполнения блоков операторов в разных инструкциях <monospace>on</monospace> для одного события, указанного в разных частях последовательности.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>rule &lt;Название правила&gt;: &lt;Название события&gt; as &lt;Псевдоним&gt;</code-line><code-line>     on &lt;Псевдоним&gt; &#123;</code-line><code-line>          &lt;Блок операторов on&gt;</code-line><code-line>     &#125;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line>rule Example: Event as Event_1 -&gt; Event as Event_2</code-line><code-line>     on Event_1 &#123;</code-line><code-line>          $f1=1</code-line><code-line>     &#125;</code-line><code-line>     on Event_2 &#123;</code-line><code-line>          $f1=2</code-line><code-line>     &#125;</code-line></code-block>",
+  "related": null
+}

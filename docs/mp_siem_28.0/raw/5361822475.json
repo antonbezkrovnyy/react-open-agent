@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_5361822475",
+  "id": "5361822475",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Получение информации о выбранных задачах по их идентификатору",
+  "content": "<p>Запрос для получения информации о количестве выбранных задач и доступных операциях с ними по их идентификатору.</p><p id=\"2726322699\">Для выполнения запроса требуется аутентификация по протоколу OAuth с токеном доступа типа Bearer.</p><p id=\"2818579979\">Метод и URL запроса:</p><code-block><code-line>PUT &lt;Корневой URL API&gt;/api/scanning/v3/task_selections/&#123;id&#125;</code-line></code-block><p>URL запроса содержит path-параметр <monospace>id</monospace> — идентификатор задачи.</p><h2 id=\"246327051\">Ответ на запрос</h2><p id=\"2816751371\">В ответ на успешный запрос сервис возвращает код 200 (OK). Ответ может содержать поля, описанные в таблице ниже.</p><table><caption>Поля ответа на запрос /api/scanning/v3/task_selections/&#123;id&#125;</caption><colgroup><col style=\"width: 23.2%;\"/><col style=\"width: 14.8%;\"/><col style=\"width: 61.9%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Поле</p></th><th><p class=\"text-align-left-bold\">Тип данных</p></th><th><p class=\"text-align-left-bold\">Описание</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\"><monospace>selectionId</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Идентификатор выборки</p></td></tr><tr><td><p class=\"text-align-left\"><monospace>selectedTasksCount</monospace></p></td><td><p class=\"text-align-left\">Integer</p></td><td><p class=\"text-align-left\">Количество выбранных задач</p></td></tr><tr><td><p class=\"text-align-left\"><monospace>availableOperations</monospace></p></td><td><p class=\"text-align-left\">Array</p></td><td><p class=\"text-align-left\">Список доступных операций над задачей:</p><ul><li><monospace>Operation</monospace> — операция над задачей</ul></td></tr><tr><td><p class=\"text-align-left\"><monospace>token</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Токен</p></td></tr></tbody></table><p id=\"247147019\">Возможные коды ошибок и их значения:</p><ul><li id=\"3276280587\">400 (Bad Request) — синтаксическая ошибка в запросе.</ul>",
+  "related": null
+}

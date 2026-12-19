@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629629323",
+  "id": "9629629323",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.get_lockout_policy",
+  "content": "<p>Возвращает политики блокировки аккаунта.</p><p>Пример:</p><code-block><code-line>lockout_policy = mpx.windows.get_lockout_policy()</code-line><code-line>print(lockout_policy)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: &#123;</code-line><code-line>    &apos;Account lockout duration&apos;: &apos;30&apos;,</code-line><code-line>    &apos;Account lockout threshold&apos;: &apos;0&apos;,</code-line><code-line>    &apos;Reset lockout account counter after&apos;: &apos;30&apos;</code-line><code-line>&#125;</code-line></code-block>",
+  "related": null
+}

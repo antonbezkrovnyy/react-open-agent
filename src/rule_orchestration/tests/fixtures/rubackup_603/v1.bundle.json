@@ -1,0 +1,770 @@
+{
+  "rule_id": "rubackup.603.pool_group_deleted",
+  "schema_version": 1,
+  "spec": {
+    "content_hash": "eb4af170c10f309f69bd6005c4532f2c11835bb2b3d7aedf4709c1b45c4d4658",
+    "description": "Astra RuBackup event 603: an account successfully deleted a backup pool group.",
+    "event": {
+      "account_name": "account_name",
+      "actor": "account",
+      "event_kind": "pool_group_deleted",
+      "event_source": "event_source",
+      "event_time": "event_time",
+      "importance": "informational",
+      "object_kind": "pool_group",
+      "operation": "delete",
+      "product": "Astra RuBackup",
+      "result": "success",
+      "source_category": "backup_server",
+      "source_ip": "source_ip"
+    },
+    "evidence": {
+      "cases": [
+        {
+          "case_id": "hostname_missing_optional_user_and_src",
+          "context": {
+            "timezone": null
+          },
+          "expected_captures": {
+            "cef.cef_version": "0",
+            "cef.device_product": "RuBackup",
+            "cef.device_vendor": "RuBackup",
+            "cef.device_version": "1.0",
+            "cef.name": "Pool group deleted",
+            "cef.severity": "6",
+            "cef.signature_id": "603",
+            "envelope.source": "backup01.example.com",
+            "kv.eventTime": "2026-12-18T12:00:00Z"
+          },
+          "expected_event": {
+            "account_name": null,
+            "actor": "account",
+            "event_kind": "pool_group_deleted",
+            "event_source": "backup01.example.com",
+            "event_time": "2026-12-18T12:00:00+00:00",
+            "importance": "informational",
+            "object_kind": "pool_group",
+            "operation": "delete",
+            "product": "Astra RuBackup",
+            "result": "success",
+            "source_category": "backup_server",
+            "source_ip": null
+          },
+          "expected_values": {
+            "event_source": "backup01.example.com",
+            "event_time": "2026-12-18T12:00:00+00:00"
+          },
+          "kind": "positive",
+          "raw": "backup01.example.com RuBackup: CEF:0|RuBackup|RuBackup|1.0|603|Pool group deleted|6|eventTime=2026-12-18T12:00:00Z"
+        },
+        {
+          "case_id": "ipv4_full_aware_timestamp",
+          "context": {
+            "timezone": null
+          },
+          "expected_captures": {
+            "cef.cef_version": "0",
+            "cef.device_product": "RuBackup",
+            "cef.device_vendor": "RuBackup",
+            "cef.device_version": "1.0",
+            "cef.name": "Pool group deleted",
+            "cef.severity": "6",
+            "cef.signature_id": "603",
+            "envelope.source": "192.0.2.1",
+            "kv.eventTime": "2026-12-18T12:34:56+03:00",
+            "kv.src": "192.0.2.10/backup/pool",
+            "kv.user": "admin"
+          },
+          "expected_event": {
+            "account_name": "admin",
+            "actor": "account",
+            "event_kind": "pool_group_deleted",
+            "event_source": "192.0.2.1",
+            "event_time": "2026-12-18T12:34:56+03:00",
+            "importance": "informational",
+            "object_kind": "pool_group",
+            "operation": "delete",
+            "product": "Astra RuBackup",
+            "result": "success",
+            "source_category": "backup_server",
+            "source_ip": "192.0.2.10"
+          },
+          "expected_values": {
+            "account_name": "admin",
+            "event_source": "192.0.2.1",
+            "event_time": "2026-12-18T12:34:56+03:00",
+            "source_ip": "192.0.2.10",
+            "source_text": "192.0.2.10"
+          },
+          "kind": "positive",
+          "raw": "192.0.2.1 RuBackup: CEF:0|RuBackup|RuBackup|1.0|603|Pool group deleted|6|user=admin src=192.0.2.10/backup/pool eventTime=2026-12-18T12:34:56+03:00"
+        },
+        {
+          "case_id": "ipv6_naive_timestamp_with_context",
+          "context": {
+            "timezone": "Europe/Moscow"
+          },
+          "expected_captures": {
+            "cef.cef_version": "0",
+            "cef.device_product": "RuBackup",
+            "cef.device_vendor": "RuBackup",
+            "cef.device_version": "1.0",
+            "cef.name": "Pool group deleted",
+            "cef.severity": "6",
+            "cef.signature_id": "603",
+            "envelope.source": "2001:db8::1",
+            "kv.eventTime": "2026-12-18 12:34:56",
+            "kv.src": "2001:db8::20/pool",
+            "kv.user": "backup-operator"
+          },
+          "expected_event": {
+            "account_name": "backup-operator",
+            "actor": "account",
+            "event_kind": "pool_group_deleted",
+            "event_source": "2001:db8::1",
+            "event_time": "2026-12-18T12:34:56+03:00",
+            "importance": "informational",
+            "object_kind": "pool_group",
+            "operation": "delete",
+            "product": "Astra RuBackup",
+            "result": "success",
+            "source_category": "backup_server",
+            "source_ip": "2001:db8::20"
+          },
+          "expected_values": {
+            "account_name": "backup-operator",
+            "event_source": "2001:db8::1",
+            "event_time": "2026-12-18T12:34:56+03:00",
+            "source_ip": "2001:db8::20",
+            "source_text": "2001:db8::20"
+          },
+          "kind": "positive",
+          "raw": "2001:db8::1 RuBackup: CEF:0|RuBackup|RuBackup|1.0|603|Pool group deleted|6|user=backup-operator src=2001:db8::20/pool eventTime=2026-12-18 12:34:56"
+        },
+        {
+          "case_id": "reject_invalid_source_ip",
+          "context": {
+            "timezone": null
+          },
+          "expected_error": "invalid_capture",
+          "kind": "negative",
+          "raw": "192.0.2.1 RuBackup: CEF:0|RuBackup|RuBackup|1.0|603|Pool group deleted|6|src=not-an-ip/pool eventTime=2026-12-18T12:00:00Z"
+        },
+        {
+          "case_id": "reject_missing_event_time",
+          "context": {
+            "timezone": null
+          },
+          "expected_error": "missing_required_value",
+          "kind": "negative",
+          "raw": "192.0.2.1 RuBackup: CEF:0|RuBackup|RuBackup|1.0|603|Pool group deleted|6|user=admin"
+        },
+        {
+          "case_id": "reject_other_message_id",
+          "context": {
+            "timezone": null
+          },
+          "expected_error": "no_match",
+          "kind": "negative",
+          "raw": "192.0.2.1 RuBackup: CEF:0|RuBackup|RuBackup|1.0|604|Pool group deleted|6|eventTime=2026-12-18T12:00:00Z"
+        }
+      ],
+      "content_hash": "c30c9c63e481941c30c33dd71e53455d929108effc84668bbb473de79b1a1f50",
+      "provenance": {
+        "kind": "synthetic_non_vendor_confirmed",
+        "note": "Synthetic examples derived from the documented formula. They are not vendor-confirmed RAW records and do not prove MP import, MP differential replay or production RuBackup coverage.",
+        "source": "MP_SIEM_GENERATION_PLAN.md RuBackup 603 formula",
+        "vendor_confirmed": false
+      },
+      "schema_version": 1
+    },
+    "evidence_hash": "c30c9c63e481941c30c33dd71e53455d929108effc84668bbb473de79b1a1f50",
+    "extraction": {
+      "applicability": [
+        {
+          "capture": "cef.device_product",
+          "equals": "RuBackup"
+        },
+        {
+          "capture": "cef.device_vendor",
+          "equals": "RuBackup"
+        },
+        {
+          "capture": "cef.name",
+          "equals": "Pool group deleted"
+        },
+        {
+          "capture": "cef.signature_id",
+          "equals": "603"
+        }
+      ],
+      "body": {
+        "cef_version": 0,
+        "device_product": "RuBackup",
+        "device_vendor": "RuBackup",
+        "extension": {
+          "key_value_separator": "=",
+          "kind": "keyvalue",
+          "pair_separator": " ",
+          "quote": ""
+        },
+        "kind": "cef",
+        "name": "Pool group deleted",
+        "signature_id": "603"
+      },
+      "captures": [
+        {
+          "description": "Numeric CEF envelope version",
+          "path": "cef.cef_version",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "Constant RuBackup CEF device product",
+          "path": "cef.device_product",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "Constant RuBackup CEF device vendor",
+          "path": "cef.device_vendor",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "RuBackup product version captured before the next pipe",
+          "path": "cef.device_version",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "CEF event name used to select pool-group deletion",
+          "path": "cef.name",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "Optional numeric CEF severity retained as parser metadata",
+          "path": "cef.severity",
+          "required": false,
+          "value_type": "string"
+        },
+        {
+          "description": "CEF message identifier used to select event 603",
+          "path": "cef.signature_id",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "IP address or hostname of the RuBackup server emitting the event",
+          "path": "envelope.source",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "Required ISO event timestamp from the key-value extension",
+          "path": "kv.eventTime",
+          "required": true,
+          "value_type": "string"
+        },
+        {
+          "description": "Optional source path whose first slash-delimited element is an IP",
+          "path": "kv.src",
+          "required": false,
+          "value_type": "string"
+        },
+        {
+          "description": "Optional account that deleted the pool group",
+          "path": "kv.user",
+          "required": false,
+          "value_type": "string"
+        }
+      ],
+      "envelope": {
+        "alternatives": [
+          {
+            "capture": "envelope.source",
+            "format": "hostname"
+          },
+          {
+            "capture": "envelope.source",
+            "format": "ipv4"
+          },
+          {
+            "capture": "envelope.source",
+            "format": "ipv6"
+          }
+        ],
+        "kind": "probe_envelope",
+        "remainder": "cef",
+        "terminator": " RuBackup: "
+      }
+    },
+    "rule_id": "rubackup.603.pool_group_deleted",
+    "schema_version": 1,
+    "transformations": [
+      {
+        "kind": "string",
+        "output": "account_name",
+        "output_type": "string",
+        "required": false,
+        "source": {
+          "kind": "capture",
+          "path": "kv.user"
+        }
+      },
+      {
+        "kind": "string",
+        "output": "event_source",
+        "output_type": "string",
+        "required": true,
+        "source": {
+          "kind": "capture",
+          "path": "envelope.source"
+        }
+      },
+      {
+        "aware": "preserve_offset",
+        "empty": "error",
+        "kind": "iso_datetime",
+        "naive": "require_context_timezone",
+        "output": "event_time",
+        "output_type": "timestamp",
+        "required": true,
+        "source": {
+          "kind": "capture",
+          "path": "kv.eventTime"
+        }
+      },
+      {
+        "invalid": "error",
+        "kind": "ip",
+        "output": "source_ip",
+        "output_type": "ip",
+        "required": false,
+        "source": {
+          "kind": "value",
+          "name": "source_text"
+        }
+      },
+      {
+        "delimiter": "/",
+        "empty_part": "error",
+        "index": 0,
+        "kind": "split_and_index",
+        "output": "source_text",
+        "output_type": "string",
+        "required": false,
+        "source": {
+          "kind": "capture",
+          "path": "kv.src"
+        }
+      }
+    ]
+  },
+  "targets": [
+    {
+      "expected_events": {
+        "hostname_missing_optional_user_and_src": {
+          "action": "remove",
+          "event_src.category": "Backup server",
+          "event_src.hostname": "backup01.example.com",
+          "event_src.title": "rubackup",
+          "event_src.vendor": "astra",
+          "id": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted",
+          "importance": "info",
+          "msgid": "603",
+          "object": "resource",
+          "object.type": "pool group",
+          "status": "success",
+          "subject": "account",
+          "time": "2026-12-18T12:00:00.000Z"
+        },
+        "ipv4_full_aware_timestamp": {
+          "action": "remove",
+          "event_src.category": "Backup server",
+          "event_src.ip": "192.0.2.1",
+          "event_src.title": "rubackup",
+          "event_src.vendor": "astra",
+          "id": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted",
+          "importance": "info",
+          "msgid": "603",
+          "object": "resource",
+          "object.type": "pool group",
+          "src.ip": "192.0.2.10",
+          "status": "success",
+          "subject": "account",
+          "subject.account.name": "admin",
+          "time": "2026-12-18T12:34:56.000+03:00"
+        },
+        "ipv6_naive_timestamp_with_context": {
+          "action": "remove",
+          "event_src.category": "Backup server",
+          "event_src.ip": "2001:db8::1",
+          "event_src.title": "rubackup",
+          "event_src.vendor": "astra",
+          "id": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted",
+          "importance": "info",
+          "msgid": "603",
+          "object": "resource",
+          "object.type": "pool group",
+          "src.ip": "2001:db8::20",
+          "status": "success",
+          "subject": "account",
+          "subject.account.name": "backup-operator",
+          "time": "2026-12-18T12:34:56.000Z"
+        },
+        "reject_invalid_source_ip": {
+          "action": "remove",
+          "event_src.category": "Backup server",
+          "event_src.ip": "192.0.2.1",
+          "event_src.title": "rubackup",
+          "event_src.vendor": "astra",
+          "id": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted",
+          "importance": "info",
+          "msgid": "603",
+          "object": "resource",
+          "object.type": "pool group",
+          "status": "success",
+          "subject": "account",
+          "time": "2026-12-18T12:00:00.000Z"
+        }
+      },
+      "expected_rejections": [
+        "reject_missing_event_time",
+        "reject_other_message_id"
+      ],
+      "formula": "TEXT = '{event_src.ip=IPV4|event_src.ip=IPV6|event_src.hostname=HOSTNAME} RuBackup: CEF:{NUMBER}|RuBackup|RuBackup|{$version=UNTIL(\"|\")}{msgid=\"603\"}|Pool group deleted|{NUMBER}|{$kv=KEYVALUE(\" \", \"=\", \"\")}'\n\nsubject = \"account\"\naction = \"remove\"\nobject = \"resource\"\nstatus = \"success\"\nsubject.account.name = $kv[\"user\"]\nobject.type = \"pool group\"\nsrc.ip = csv($kv[\"src\"], \"/\", \"\")[0]\ntime = $kv[\"eventTime\"]\nimportance = \"info\"\nevent_src.vendor = \"astra\"\nevent_src.title = \"rubackup\"\nevent_src.category = \"Backup server\"\nid = \"PT_Astra_RuBackup_syslog_603_Pool_group_deleted\"\n",
+      "provenance": {
+        "backend_version": "wp4-mp-siem-lowering",
+        "evidence_hash": "c30c9c63e481941c30c33dd71e53455d929108effc84668bbb473de79b1a1f50",
+        "spec_hash": "eb4af170c10f309f69bd6005c4532f2c11835bb2b3d7aedf4709c1b45c4d4658"
+      },
+      "rule": {
+        "assignments": [
+          {
+            "expression": {
+              "kind": "string",
+              "value": "account"
+            },
+            "target": {
+              "kind": "field",
+              "name": "subject"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "remove"
+            },
+            "target": {
+              "kind": "field",
+              "name": "action"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "resource"
+            },
+            "target": {
+              "kind": "field",
+              "name": "object"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "success"
+            },
+            "target": {
+              "kind": "field",
+              "name": "status"
+            }
+          },
+          {
+            "expression": {
+              "key": {
+                "kind": "string",
+                "value": "user"
+              },
+              "kind": "key_lookup",
+              "variable": {
+                "kind": "variable",
+                "name": "kv"
+              }
+            },
+            "target": {
+              "kind": "field",
+              "name": "subject.account.name"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "pool group"
+            },
+            "target": {
+              "kind": "field",
+              "name": "object.type"
+            }
+          },
+          {
+            "expression": {
+              "delimiter": {
+                "kind": "string",
+                "value": "/"
+              },
+              "escape": {
+                "kind": "string",
+                "value": ""
+              },
+              "index": 0,
+              "kind": "csv_index",
+              "source": {
+                "key": {
+                  "kind": "string",
+                  "value": "src"
+                },
+                "kind": "key_lookup",
+                "variable": {
+                  "kind": "variable",
+                  "name": "kv"
+                }
+              }
+            },
+            "target": {
+              "kind": "field",
+              "name": "src.ip"
+            }
+          },
+          {
+            "expression": {
+              "key": {
+                "kind": "string",
+                "value": "eventTime"
+              },
+              "kind": "key_lookup",
+              "variable": {
+                "kind": "variable",
+                "name": "kv"
+              }
+            },
+            "target": {
+              "kind": "field",
+              "name": "time"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "info"
+            },
+            "target": {
+              "kind": "field",
+              "name": "importance"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "astra"
+            },
+            "target": {
+              "kind": "field",
+              "name": "event_src.vendor"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "rubackup"
+            },
+            "target": {
+              "kind": "field",
+              "name": "event_src.title"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "Backup server"
+            },
+            "target": {
+              "kind": "field",
+              "name": "event_src.category"
+            }
+          },
+          {
+            "expression": {
+              "kind": "string",
+              "value": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted"
+            },
+            "target": {
+              "kind": "field",
+              "name": "id"
+            }
+          }
+        ],
+        "text": {
+          "parts": [
+            {
+              "kind": "choice",
+              "options": [
+                {
+                  "kind": "capture",
+                  "target": {
+                    "kind": "field",
+                    "name": "event_src.ip"
+                  },
+                  "token": {
+                    "kind": "IPV4"
+                  }
+                },
+                {
+                  "kind": "capture",
+                  "target": {
+                    "kind": "field",
+                    "name": "event_src.ip"
+                  },
+                  "token": {
+                    "kind": "IPV6"
+                  }
+                },
+                {
+                  "kind": "capture",
+                  "target": {
+                    "kind": "field",
+                    "name": "event_src.hostname"
+                  },
+                  "token": {
+                    "kind": "HOSTNAME"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "literal",
+              "text": " RuBackup: CEF:"
+            },
+            {
+              "kind": "capture",
+              "target": null,
+              "token": {
+                "kind": "NUMBER"
+              }
+            },
+            {
+              "kind": "literal",
+              "text": "|RuBackup|RuBackup|"
+            },
+            {
+              "kind": "capture",
+              "target": {
+                "kind": "variable",
+                "name": "version"
+              },
+              "token": {
+                "delimiter": "|",
+                "kind": "UNTIL"
+              }
+            },
+            {
+              "kind": "static_capture",
+              "target": {
+                "kind": "field",
+                "name": "msgid"
+              },
+              "value": "603"
+            },
+            {
+              "kind": "literal",
+              "text": "|Pool group deleted|"
+            },
+            {
+              "kind": "capture",
+              "target": null,
+              "token": {
+                "kind": "NUMBER"
+              }
+            },
+            {
+              "kind": "literal",
+              "text": "|"
+            },
+            {
+              "kind": "capture",
+              "target": {
+                "kind": "variable",
+                "name": "kv"
+              },
+              "token": {
+                "key_separator": "=",
+                "kind": "KEYVALUE",
+                "pair_separator": " ",
+                "value_escape": ""
+              }
+            }
+          ]
+        }
+      },
+      "states": {
+        "external": {
+          "detail": "MP import and differential replay have not run; SDK, KB and test MP SIEM are not confirmed.",
+          "evidence_hash": "",
+          "spec_hash": "",
+          "state": "unavailable"
+        },
+        "replay": {
+          "errors": [],
+          "evidence_hash": "",
+          "spec_hash": "",
+          "state": "pending"
+        },
+        "validation": {
+          "errors": [],
+          "evidence_hash": "c30c9c63e481941c30c33dd71e53455d929108effc84668bbb473de79b1a1f50",
+          "spec_hash": "eb4af170c10f309f69bd6005c4532f2c11835bb2b3d7aedf4709c1b45c4d4658",
+          "state": "passed"
+        }
+      },
+      "syntax_reference": {
+        "content_hash": null,
+        "document_set": "docs/mp_siem_28.0",
+        "version": "28.0"
+      },
+      "target": "mp_siem_28.0",
+      "taxonomy_reference_hash": "46690162f81b263d3a8e3b09b63e2aa202af0a52498616eff3e9173ec4e05972"
+    },
+    {
+      "legacy_reference": null,
+      "provenance": {
+        "backend_version": "wp2-deterministic-contract",
+        "evidence_hash": "c30c9c63e481941c30c33dd71e53455d929108effc84668bbb473de79b1a1f50",
+        "spec_hash": "eb4af170c10f309f69bd6005c4532f2c11835bb2b3d7aedf4709c1b45c4d4658"
+      },
+      "release": null,
+      "states": {
+        "external": {
+          "detail": "No separate Native external acceptance is configured for this offline candidate.",
+          "evidence_hash": "",
+          "spec_hash": "",
+          "state": "not_applicable"
+        },
+        "replay": {
+          "errors": [],
+          "evidence_hash": "",
+          "spec_hash": "",
+          "state": "pending"
+        },
+        "validation": {
+          "errors": [],
+          "evidence_hash": "",
+          "spec_hash": "",
+          "state": "pending"
+        }
+      },
+      "target": "native"
+    }
+  ]
+}

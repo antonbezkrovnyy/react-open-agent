@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_5264875659",
+  "id": "5264875659",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Получение информации об используемых в задаче коллекторах",
+  "content": "<p>Запрос для получения информации об используемых в задаче коллекторах.</p><p id=\"2726322699\">Для выполнения запроса требуется аутентификация по протоколу OAuth с токеном доступа типа Bearer.</p><p id=\"2751110539\">Параметры строки запроса описаны в таблице ниже.</p><code-block><code-line>GET &lt;Корневой URL API&gt;/api/scanning/v2/runs/&#123;runId&#125;/agents</code-line></code-block><p>URL запроса содержит path-параметр <monospace>runId</monospace> — идентификатор запуска задачи.</p><p id=\"2816751371\">В ответ на успешный запрос сервис возвращает код 200 (OK). Ответ может содержать поля, описанные в таблице ниже.</p><table><caption>Поля ответа на запрос /api/scanning/v2/runs/&#123;runId&#125;/agents</caption><colgroup><col style=\"width: 23.2%;\"/><col style=\"width: 14.2%;\"/><col style=\"width: 62.5%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Поле</p></th><th><p class=\"text-align-left-bold\">Тип данных</p></th><th><p class=\"text-align-left-bold\">Описание</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\"><monospace>id</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Идентификатор коллектора</p></td></tr><tr><td><p class=\"text-align-left\"><monospace>name</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Наименование коллектора</p></td></tr><tr><td><p class=\"text-align-left\"><monospace>status</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Статус коллектора</p></td></tr></tbody></table><p id=\"247147019\">Возможные коды ошибок и их значения:</p><ul><li>400 (Bad request) — синтаксическая ошибка в запросе.</ul>",
+  "related": null
+}

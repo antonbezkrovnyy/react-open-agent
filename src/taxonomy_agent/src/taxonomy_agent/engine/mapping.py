@@ -178,12 +178,19 @@ def _type_error(
 
 def validate_event(event: dict[str, object], taxonomy: TaxonomySnapshot) -> list[str]:
     """Validate a flat event against every applicable taxonomy invariant."""
-    fields = {field.name: field for field in taxonomy.fields}
     errors: list[str] = []
     for name in sorted(field.name for field in taxonomy.fields if field.required):
         value = event.get(name)
         if name not in event or value is None or value == "":
             errors.append(f"missing_required_field:{name}")
+    errors.extend(validate_event_values(event, taxonomy))
+    return errors
+
+
+def validate_event_values(event: dict[str, object], taxonomy: TaxonomySnapshot) -> list[str]:
+    """Validate present event values and cross-field invariants without required-field checks."""
+    fields = {field.name: field for field in taxonomy.fields}
+    errors: list[str] = []
     enum_values: dict[str, set[str]] = {}
     for item in taxonomy.values:
         enum_values.setdefault(item.field, set()).add(item.value)

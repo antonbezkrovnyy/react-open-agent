@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_734735499",
+  "id": "734735499",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Инструкция emit. Корреляционное событие",
+  "content": "<p id=\"11642279691\">Инструкция <monospace>emit</monospace> предназначена для заполнения полей корреляционного события (названия полей нужно начинать со знака доллара). Инструкция выполняется при выполнении условия основного (если используется в директиве <monospace>rule</monospace>) или вспомогательного (если используется в директиве <monospace>subrule</monospace>) правила корреляции.</p><p>В блоке операторов инструкции <monospace>emit</monospace> вы можете использовать переменные, объявленные в инструкциях <monospace>init</monospace> и <monospace>on</monospace> (названия нужно начинать со знака доллара), функции и операторы языка XP или литералы с типом данных, соответствующим заполняемым полям.</p><attention>Не используйте в блоке операторов инструкции <monospace>emit</monospace> поля подлежащих корреляции событий.</attention><note id=\"6633600267\">Если требуется удалить уже собранную цепочку событий из памяти MaxPatrol SIEM без регистрации корреляционного события, вы можете использовать в инструкции <monospace>emit</monospace> команду <monospace>close</monospace>.</note><p id=\"419636875\">Формат вызова:</p><code-block><code-line>emit &#123;</code-line><code-line>     &lt;Блок операторов emit&gt;</code-line><code-line>&#125;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line>emit &#123;</code-line><code-line>    $correlation_type = &quot;incident&quot;</code-line><code-line>    $category.generic = &quot;Attacks &amp; Recon&quot;</code-line><code-line>    $category.high = &quot;Attack&quot;</code-line><code-line>    $category.low = &quot;Bruteforce&quot;</code-line><code-line>    $subject = &quot;account&quot;</code-line><code-line>    $action = &quot;initiate&quot;</code-line><code-line>    $object = &quot;attack&quot;</code-line><code-line>    $status = &quot;success&quot;</code-line><code-line>    $object.name = &quot;Bruteforce&quot;</code-line><code-line>    $id = &quot;PT_SIEM_Bruteforce_success_by_user&quot;</code-line><code-line>    $importance = &quot;medium&quot;</code-line><code-line>&#125;</code-line></code-block>",
+  "related": null
+}

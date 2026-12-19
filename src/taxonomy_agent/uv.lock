@@ -745,6 +745,24 @@ wheels = [
 ]
 
 [[package]]
+name = "mp-siem-sdk"
+version = "0.1.0"
+source = { editable = "../mp_siem_sdk" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.12,<3" }]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pyright", specifier = ">=1.1.400" },
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "ruff", specifier = ">=0.15" },
+]
+
+[[package]]
 name = "nodeenv"
 version = "1.12.0"
 source = { registry = "https://pypi.org/simple" }
@@ -761,6 +779,7 @@ dependencies = [
     { name = "agent-core" },
     { name = "alembic" },
     { name = "langchain-deepseek" },
+    { name = "mp-siem-sdk" },
     { name = "parser-agent" },
     { name = "python-dotenv" },
 ]
@@ -770,6 +789,7 @@ requires-dist = [
     { name = "agent-core", editable = "../agent_core" },
     { name = "alembic", specifier = ">=1.14,<2" },
     { name = "langchain-deepseek", specifier = ">=1.2.1" },
+    { name = "mp-siem-sdk", editable = "../mp_siem_sdk" },
     { name = "parser-agent", editable = "../parser_agent" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
 ]
@@ -854,6 +874,7 @@ dependencies = [
     { name = "langchain" },
     { name = "langchain-deepseek" },
     { name = "langgraph" },
+    { name = "mp-siem-sdk" },
     { name = "openai" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
@@ -871,6 +892,7 @@ requires-dist = [
     { name = "langchain", specifier = ">=1.5.2" },
     { name = "langchain-deepseek", specifier = ">=1.2.1" },
     { name = "langgraph", specifier = ">=1.2.24" },
+    { name = "mp-siem-sdk", editable = "../mp_siem_sdk" },
     { name = "openai", specifier = ">=3.57.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pydantic-settings", specifier = ">=2.12,<3" },
@@ -1347,6 +1369,7 @@ dependencies = [
     { name = "langchain" },
     { name = "langchain-deepseek" },
     { name = "langgraph" },
+    { name = "mp-siem-sdk" },
     { name = "normalization-agent" },
     { name = "openai" },
     { name = "parser-agent" },
@@ -1371,6 +1394,7 @@ requires-dist = [
     { name = "langchain", specifier = ">=1.0,<2" },
     { name = "langchain-deepseek", specifier = ">=1.0,<2" },
     { name = "langgraph", specifier = ">=1.0,<2" },
+    { name = "mp-siem-sdk", editable = "../mp_siem_sdk" },
     { name = "normalization-agent", editable = "../normalization_agent" },
     { name = "openai", specifier = ">=3.57.0" },
     { name = "parser-agent", editable = "../parser_agent" },

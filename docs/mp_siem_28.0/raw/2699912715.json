@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_2699912715",
+  "id": "2699912715",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Запрос формата CSV-файла",
+  "content": "<p>Запрос для получения формата CSV-файла.</p><p id=\"2726322699\">Для выполнения запроса требуется аутентификация по протоколу OAuth с токеном доступа типа Bearer.</p><p id=\"2818579979\">Метод и URL запроса:</p><code-block><code-line>GET &lt;Корневой URL API&gt;/api/assets_processing/v2/csv/example</code-line></code-block><p id=\"2838727307\">Параметры в теле запроса отсутствуют.</p><h2 id=\"246327051\">Ответ на запрос</h2><p>В ответ на успешный запрос сервис возвращает код 200 (OK). Тело ответа содержит пример содержимого CSV-файла с данными актива.</p><p id=\"247147019\">Возможные коды ошибок и их значения:</p><ul><li id=\"3276280587\">400 (Bad Request) — синтаксическая ошибка в запросе;<li id=\"3276282379\">401 (Unauthorized) — ошибка аутентификации.</ul><h2 id=\"678118411\">Пример</h2><p id=\"3017640459\">Запрос:</p><code-block><code-line>GET https://localhost/api/assets_processing/v2/csv/example</code-line></code-block><p id=\"3017642123\">Ответ:</p><code-block><code-line>&quot;typealias&quot;;&quot;Fqdn&quot;;&quot;Hostname&quot;;&quot;Ip&quot;;&quot;Mac&quot;;&quot;IsVirtual&quot;</code-line><code-line>&quot;&quot;;&quot;dns.somedomain.ru&quot;;&quot;w2k3sp2x86s5&quot;;&quot;192.168.0.4|182.168.10.1&quot;;&quot;00:50:56:A6:0C:36|00:60:56:A6:0C:36&quot;;&quot;false&quot;</code-line></code-block>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345209227",
+  "id": "345209227",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "duration",
+  "content": "<p>Функция <monospace>duration</monospace> используется для преобразования значения аргумента с типом данных String, содержащего интервал времени в формате XXXd XXh:XXm:XXs, в число секунд. Если преобразование не удалось, функция возвращает null.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>duration($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 0d 1h:2m:15s</code-line><code-line>TEXT = &apos;Example: &#123;datafield1=REST&#125;&apos;</code-line><code-line>$f = duration(datafield1)</code-line><code-line>datafield2 = $f</code-line><code-line>datafield3 = div($f,60*60)</code-line><code-line>datafield4 = div(mod($f,3600),60)</code-line><code-line>datafield5 = mod(mod($f,3600),60)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;0d 1h:2m:15s&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;3735&quot;,</code-line><code-line>#    &quot;datafield3&quot;: &quot;1&quot;,</code-line><code-line>#    &quot;datafield4&quot;: &quot;2&quot;,</code-line><code-line>#    &quot;datafield5&quot;: &quot;15&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"372315403\"><caption>Приведение типов данных функции duration</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Number</p></td></tr><tr><td><p class=\"text-align-left\">Number</p></td><td><p class=\"text-align-left\">Number</p></td></tr></tbody></table>",
+  "related": null
+}

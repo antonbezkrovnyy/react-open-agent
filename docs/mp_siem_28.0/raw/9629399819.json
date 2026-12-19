@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629399819",
+  "id": "9629399819",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.scanner.dns_lookup",
+  "content": "<p>Возвращает IP-адрес по доменному имени.</p><p>Использует параметр <monospace>hostname</monospace> — имя узла (строка).</p><p>Пример:</p><code-block><code-line>ip_by_name = mpx.scanner.dns_lookup(&apos;Some Name&apos;)</code-line><code-line>print(ip_by_name)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: 127.0.0.1</code-line></code-block>",
+  "related": null
+}

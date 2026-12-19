@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_4405208075",
+  "id": "4405208075",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Получение локализации параметров схемы модуля",
+  "content": "<p>Запрос для получения локализации параметров схемы модуля.</p><p id=\"2726322699\">Для выполнения запроса требуется аутентификация по протоколу OAuth с токеном доступа типа Bearer.</p><p id=\"2818579979\">Метод и URL запроса:</p><code-block><code-line>GET &lt;Корневой URL API&gt;/api/scanning/v3/scanner_profile_schemas/localization</code-line></code-block><p>Параметры в теле запроса отсутствуют.</p><h2 id=\"246327051\">Ответ на запрос</h2><p id=\"2816751371\">В ответ на успешный запрос сервис возвращает код 200 (OK). Ответ может содержать поля, описанные в таблице ниже.</p><table><caption>Поля ответа на запрос /api/scanning/v3/scanner_profile_schemas/localization</caption><colgroup><col style=\"width: 23.2%;\"/><col style=\"width: 14.2%;\"/><col style=\"width: 62.5%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Поле</p></th><th><p class=\"text-align-left-bold\">Тип данных</p></th><th><p class=\"text-align-left-bold\">Описание</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\"><monospace>additionalProp1</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">—</p></td></tr><tr><td><p class=\"text-align-left\"><monospace>additionalProp2</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">—</p></td></tr><tr><td><p class=\"text-align-left\"><monospace>additionalProp3</monospace></p></td><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">—</p></td></tr></tbody></table>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_898290187",
+  "id": "898290187",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Директива rule. Изменение табличного списка",
+  "content": "<attention>Из директивы <monospace>rule</monospace> вы можете изменять только табличные списки, предназначенные для правил корреляции. Назначение табличного списка вы можете выбрать при его создании в MaxPatrol SIEM.</attention><p>В директиве <monospace>rule</monospace> для изменения табличного списка можно использовать инструкции <monospace>insert_into</monospace>, <monospace>remove_from</monospace> и <monospace>clear_table</monospace>. Инструкции выполняются при выполнении условия правила корреляции.</p>",
+  "related": null
+}

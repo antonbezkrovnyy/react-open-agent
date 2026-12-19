@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_735657611",
+  "id": "735657611",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Команда close",
+  "content": "<p id=\"1987197835\">Команда <monospace>close</monospace> используется в инструкции <monospace>on</monospace> для прекращения проверки последовательности событий и удаления уже собранной цепочки событий из памяти MP SIEM Server без регистрации корреляционного события.</p><note id=\"6633605003\">Вы можете использовать команду <monospace>close</monospace> в директиве <monospace>emit</monospace> правила корреляции.</note><p id=\"419636875\">Формат вызова:</p><code-block><code-line>close</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line>rule Example: Event_1 -&gt; Event_2</code-line><code-line>      on Event_1 &#123;</code-line><code-line>            $hostname = src.hostname</code-line><code-line>      &#125;</code-line><code-line>      on Event_2 &#123;</code-line><code-line>            if $hostname != src.hostname then</code-line><code-line>                  close</code-line><code-line>            endif</code-line><code-line>      &#125;</code-line></code-block>",
+  "related": null
+}

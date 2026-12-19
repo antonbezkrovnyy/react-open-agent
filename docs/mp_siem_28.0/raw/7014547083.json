@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_7014547083",
+  "id": "7014547083",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Секция $transformers",
+  "content": "<p>Cекция <monospace>$transformers</monospace> описывает способ преобразования данных.</p><p>В разделе описаны трансформеры, которые могут быть использованы в секции <monospace>$transformers</monospace>.</p>",
+  "related": null
+}

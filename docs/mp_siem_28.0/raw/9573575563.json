@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9573575563",
+  "id": "9573575563",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.odbc.mssql_exec",
+  "content": "<p>Выполняет запрос к базе данных MS SQL.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>instance_name</monospace> — имя экземпляра, в котором выполняется запрос (строка). Значение по умолчанию — <monospace>None</monospace> (используется экземпляр, указанный в профиле);<li id=\"9567447179\"><monospace>mapping</monospace> — словарь в формате «ключ — значение», который используется в случаях, когда необходимо преобразовать имя столбца из SQL-запроса, например, если в нем есть пробелы, точки или сложно читаемые имена. Ключ — это имя столбца из SQL-запроса, значение — новое имя столбца. Значение по умолчанию — <monospace>None</monospace>;<li id=\"9567448971\"><monospace>port</monospace> — порт (целое число). Значение по умолчанию — <monospace>None</monospace> (используется порт, указанный в профиле);<li id=\"9567450763\"><monospace>query</monospace> — SQL-запрос (строка).</ul><p>Пример:</p><code-block><code-line>config_value = mpx.odbc.mssql_exec(</code-line><code-line>    query=&quot;exec xp_loginconfig &apos;audit level&apos;;&quot;,</code-line><code-line>    instance_name=&quot;some_instanse_name&quot;,</code-line><code-line>    mapping=&#123;&apos;config_value&apos;: &apos;ConfigValue&apos;&#125;</code-line><code-line>).ConfigValue</code-line><code-line>mpx.data.append(Value=config_value)</code-line></code-block>",
+  "related": null
+}

@@ -169,3 +169,69 @@ candidate отклоняется, а не исправляется контро�
 актуальными modes `--metadata-only` / `--replay-only` / `--live`, compact tool payloads,
 sibling search, semantic policy и отсутствием controller repairs. Устаревшие 11 обязательных
 live-запусков, `--resume`, skeleton и manual ordinary evidence в инструкции не возвращаются.
+
+## Дополнение: MP SIEM 28.0 и coordinated RuBackup (2026-12-18)
+
+Добавлен отдельный, не меняющий legacy 8.0 runtime контур:
+
+- `load_taxonomy("mp_siem_28.0")` загружает новый read-only reference: **301 fields**,
+  **311 Enum values**, **311 category rows**, **923 derivable documents**. Canonical hash:
+  `46690162f81b263d3a8e3b09b63e2aa202af0a52498616eff3e9173ec4e05972`.
+  Источники и ограничения — `reference/mp_siem_28.0.provenance.*`.
+- Typed MP AST, deterministic renderer, closed parser и static variant validation находятся
+  в `domain/models/mp_siem.py` и `engine/mp_siem.py`. Повторный `just test`:
+  **155 passed / 1 deselected**, Ruff/Pyright/domain docs/error contracts зелёные.
+- Новый `src/rule_orchestration` связывает Semantic RuleSpec, Native definitions и фактический
+  MP AST/formula в одном JSON RuleBundle. RuBackup synthetic replay: **6/6 exact cases**;
+  повторные lowering/replay равны; MP formula совпадает с
+  `tests/fixtures/rubackup_603_mp.rule`.
+
+Эти результаты доказывают deterministic lowering, AST round-trip и Native replay только на
+synthetic corpus. Они не доказывают vendor coverage, MP KEYVALUE/CSV/DateTime runtime
+semantics, импорт в MP SIEM или differential replay. MP runtime replay остаётся `pending`,
+external acceptance — `unavailable` до предоставления SDK/KB/test SIEM.
+
+## Дополнение: WP5a onboarding/reuse live-smoke
+
+Последовательный smoke `rule_orchestration/tmp/smoke_rubackup_agent_payloads.py` подтвердил на
+живой модели и реальных embeddings:
+
+- parser `reuse`, case `submitted`, closed extraction payload;
+- normalization `reuse`, case `submitted`, пять closed transformation operations;
+- taxonomy `new_mapping`, case `submitted`, neutral event payload на `mp_siem_28.0`, без
+  publication и без draft;
+- deterministic assembly в один Semantic RuleSpec, Native replay **6/6**, MP validation
+  `passed`, MP replay `pending`, external `unavailable`;
+- open feedback parser/normalization/taxonomy: **0**;
+- повторная материализация `formula.xp` и bundle без LLM, formula совпадает с golden.
+
+Общий `checks/check-fast.ps1` после изменений: **617 tests** (parser 187, normalization 170,
+taxonomy 161, rule_orchestration 94, web 5), Ruff/Pyright/import contracts зелёные.
+
+Это именно onboarding/reuse, а не clean-slate generation, full-corpus authoring, reverse
+requirements, coordinated Native publication или MP runtime acceptance.
+
+Дополнительный legacy Cisco live-smoke после изменения общего prompt также зелёный:
+`submitted new_mapping`, unpublished draft, active release 0, semantic/fallback checks зелёные,
+open feedback 0. Это подтверждает отсутствие регрессии legacy 8.0 поведения. После финальной
+правки prompt повтор подтверждён trace `491b37b6f9c84cc6bd2617e7525be97f`: один upsert, ноль
+duplicate tool calls, все semantic/fallback checks зелёные.
+
+Дополнительные gates: `checks/check-db.ps1` — parser **80 passed / 2 skipped**, normalization
+**107 passed**, taxonomy **1 passed**. Wheels для `rule_orchestration`, `taxonomy_agent` и
+`mp_siem_sdk` собраны; MP 28.0 JSON/provenance, актуальный taxonomy prompt, backend modules и SDK
+services включены в дистрибутивы. `git diff --check` не выявил whitespace errors.
+
+## Дополнение: official MP SDK tools
+
+`src/mp_siem_sdk` подключает официальные `rcc` и `normalizer-cli` без расширения custom XP AST.
+`tmp/official_sdk_report.json` подтверждает graph build и **6/6 synthetic replay cases**, включая
+сохранение timestamp offset, `.000` fractions и omission invalid `src` IP. Agent-facing
+`validate_mp_formula` и `search_mp_siem_reference` проверены из всех трёх tool surfaces через
+`tmp/smoke_agent_tools.py`. Живой `tmp/smoke_agent_tools_live.py` дополнительно подтвердил
+`validate_mp_formula` из каждого LLM loop, submitted cases и open feedback 0; taxonomy
+case `2fb9e37d4693457280275e052f69bdcb`, trace `4ffbb225d6f442008c0ac1210e3542c8`: 73 events,
+0 duplicate tool calls. Общий
+`checks/check-fast.ps1`: **633 tests** (parser 190, normalization 172, taxonomy 164,
+rule_orchestration 96, mp_siem_sdk 6, web 5), Ruff/Pyright/import contracts зелёные. Это не MP
+import acceptance и не vendor-confirmed coverage.

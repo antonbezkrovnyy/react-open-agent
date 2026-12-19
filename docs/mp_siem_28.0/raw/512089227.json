@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_512089227",
+  "id": "512089227",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "WORDDASH",
+  "content": "<p>Токен <monospace>WORDDASH</monospace> используется для распознавания отдельных слов, разделенных пробелами. Слова могут состоять из последовательности символов, включающей буквы, цифры, дефисы и знаки подчеркивания.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>TEXT = &apos;&#123;$f=WORDDASH&#125;&apos;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: S-y-s-t-e-m check_is finished</code-line><code-line>TEXT = &apos;Example: &#123;datafield1=WORDDASH&#125;&#123;datafield2=WORDDASH&#125;&#123;datafield3=WORDDASH*&#125;&apos;</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;:&quot;S-y-s-t-e-m&quot;,</code-line><code-line>#    &quot;datafield2&quot;:&quot;check_is&quot;,</code-line><code-line>#    &quot;datafield3&quot;:&quot;finished&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"512174731\"><caption>Приведение типов данных токена WORDDASH</caption><colgroup><col style=\"width: 50.0%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">String</p></td></tr></tbody></table>",
+  "related": null
+}

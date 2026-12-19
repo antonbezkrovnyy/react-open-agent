@@ -11,7 +11,7 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyFiel
 from taxonomy_agent.engine.mapping import apply_mapping
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.services.publication import publish_draft as publish_release
-from taxonomy_agent.services.reference import load_taxonomy
+from taxonomy_agent.services.reference import DEFAULT_TAXONOMY, SUPPORTED_TAXONOMIES, load_taxonomy, require_taxonomy_scope
 from taxonomy_agent.services.search import GuidelineDetail, SearchDetail, SearchMode, SemanticMode, TaxonomySearchService
 from taxonomy_agent.services.semantic import embedding_client as configured_embedding_client
 from taxonomy_agent.services.semantic import (
@@ -34,7 +34,12 @@ class TaxonomyService:
         embedding_client: object | None = None,
         embedding_model: str | None = None,
         semantic_mode: SemanticMode | None = None,
+        taxonomy: str = DEFAULT_TAXONOMY,
     ) -> None:
+        if taxonomy not in SUPPORTED_TAXONOMIES:
+            raise ValueError(f"taxonomy_reference_scope_mismatch:expected={SUPPORTED_TAXONOMIES}:actual={taxonomy}")
+        self.taxonomy = taxonomy
+        self._taxonomy_seed = load_taxonomy(taxonomy)
         self.normalization_service = normalization_service or NormalizationService()
         self._embedding_client = embedding_client
         self._embedding_model = embedding_model or model_name()
@@ -45,17 +50,26 @@ class TaxonomyService:
             return None
         return self._embedding_client if self._embedding_client is not None else configured_embedding_client()
 
+    def _reference(self) -> TaxonomySnapshot:
+        return self._taxonomy_seed.identified()
+
+    @property
+    def document_count(self) -> int:
+        """Return the complete field+Enum+category document count for prompt and tool text."""
+        return len(self._taxonomy_seed.fields) + len(self._taxonomy_seed.values) + len(self._taxonomy_seed.categories)
+
     def load_active(self) -> TaxonomySnapshot:
-        """Load the active immutable release or full version-zero reference seed."""
+        """Load the active release only when it belongs to this service's selected reference."""
         ensure_schema()
         with Session(engine()) as session:
-            return releases.load_active(session, load_taxonomy())
+            return require_taxonomy_scope(releases.load_active(session, self._reference()), self.taxonomy)
 
     def load_release(self, version: int) -> TaxonomySnapshot | None:
-        """Load a historical release, including the synthetic version-zero seed."""
+        """Load a same-reference historical release, including its version-zero seed."""
         ensure_schema()
         with Session(engine()) as session:
-            return releases.load_release(session, version, load_taxonomy())
+            snapshot = releases.load_release(session, version, self._reference())
+        return require_taxonomy_scope(snapshot, self.taxonomy) if snapshot is not None else None
 
     def status(self) -> dict:
         """Report active content and persistent semantic completeness for this model."""
@@ -65,6 +79,7 @@ class TaxonomyService:
             state = semantic_index.index_state(session, self._embedding_model)
         return {
             "ok": True,
+            "taxonomy": snapshot.taxonomy,
             "release": snapshot.version,
             "content_hash": snapshot.content_hash,
             "fields": len(snapshot.fields),
@@ -100,8 +115,8 @@ class TaxonomyService:
                 "normalization_release": record.normalization_release,
                 "created_at": record.created_at,
                 "active": record.version == active.version,
-            } for record in records]
-        seed = load_taxonomy()
+            } for record in records if TaxonomySnapshot.model_validate(record.payload).taxonomy == self.taxonomy]
+        seed = self._reference()
         items.append({
             "version": 0,
             "content_hash": seed.content_hash,
@@ -121,6 +136,11 @@ class TaxonomyService:
         """Save only version-zero content under its complete base/release identity."""
         if snapshot.version != 0:
             return {"ok": False, "error": "taxonomy_draft_version_must_be_zero"}
+        if snapshot.taxonomy != self.taxonomy:
+            return {
+                "ok": False,
+                "error": f"taxonomy_reference_scope_mismatch:expected={self.taxonomy}:actual={snapshot.taxonomy}",
+            }
         snapshot = snapshot.identified()
         release = self.normalization_service.snapshot.version if normalization_release is None else normalization_release
         with session_scope() as session:
@@ -139,6 +159,7 @@ class TaxonomyService:
             embedding_client=self._embedding_client,
             embedding_model=self._embedding_model,
             resolve_embedding_client=self._semantic_mode != "lexical",
+            taxonomy=self.taxonomy,
         )
 
     def _search_service(self, snapshot: TaxonomySnapshot, *, build_semantic_index: bool) -> TaxonomySearchService:
@@ -187,7 +208,7 @@ class TaxonomyService:
         limit: int = 12,
         detail: SearchDetail = "summary",
     ) -> dict:
-        """Search all 666 active documents with compact responses and persistent semantics."""
+        """Search every document in the selected active snapshot with compact responses."""
         snapshot = self.load_active()
         try:
             service = self._search_service(snapshot, build_semantic_index=bool(query) and mode in {"semantic", "hybrid"})
@@ -286,6 +307,7 @@ class TaxonomyService:
                 "errors": normalized.errors or ["normalization_failed"],
                 "normalization": normalized.model_dump(mode="json"),
                 "observation": None,
+                "taxonomy": self.taxonomy,
             }
         parser = next((item for item in self.normalization_service.parser_snapshot.parsers if item.parser_id == parser_id), None)
         if parser is None:
@@ -295,6 +317,7 @@ class TaxonomyService:
                 "errors": [f"taxonomy_mapping_not_found:{parser_id}"],
                 "normalization": normalized.model_dump(mode="json"),
                 "observation": None,
+                "taxonomy": self.taxonomy,
             }
         built = build_observation(
             normalized,
@@ -321,6 +344,7 @@ class TaxonomyService:
                 if field.name in normalized.normalized
             ],
             "observation": built.observation.model_dump(mode="json") if built.observation is not None else None,
+            "taxonomy": self.taxonomy,
         }
 
     def map(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:

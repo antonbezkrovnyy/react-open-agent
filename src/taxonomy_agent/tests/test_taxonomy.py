@@ -30,6 +30,7 @@ def test_complete_seed_counts_hash_and_required_fields(taxonomy: TaxonomySnapsho
         "importance",
     }
     assert load_taxonomy() == taxonomy
+    assert load_taxonomy("mp_siem_8.0") == taxonomy
 
 
 def test_snapshot_hash_is_deterministic_and_collection_order_independent(taxonomy: TaxonomySnapshot):

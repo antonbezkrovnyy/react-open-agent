@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_7315890315",
+  "id": "7315890315",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Создание токена доступа",
+  "content": "<p id=\"8554254219\">Для выполнения запросов к API, требующих аутентификации пользователя, необходимо создать персональный токен доступа формата reference. Токен доступа создается в интерфейсе сервиса управления пользователями и доступом Positive Technologies Management and Configuration.</p><p>Созданный токен вы можете использовать при создании запроса к API в HTTP-заголовке <monospace>Authorization</monospace>: <monospace>Bearer Token</monospace>.</p><p>Вы можете создать не более 100 токенов. Список всех созданных токенов пользователя доступен на странице <b>Токены доступа</b>.</p><instruction><task>Чтобы создать токен доступа:</task><actions><action id=\"8590470539\">В главном меню MaxPatrol SIEM перейдите в приложение Positive Technologies Management and Configuration.</action><action id=\"8630840459\">В главном меню PT MC выберите <span class=\"pt-icons\" style=\"color:#999999;\"></span> → <b>Токены доступа</b>.</action><action>Нажмите <b>Создать</b>.</action><action>Введите название токена.</action><action>Выберите приложение.</action><action>Нажмите <b>Создать</b>.</action><action id=\"11968533387\">Сохраните токен, чтобы он был доступен только вам.</action></actions></instruction><attention id=\"11968535179\">Скопируйте и сохраните токен сразу: после перехода на другую страницу скопировать созданный токен будет невозможно. Потребуется создавать новый.</attention><p>Вы также можете изменить токен доступа по кнопке <span class=\"pt-icons\" style=\"color:#999999;\"></span> и удалить токен доступа по кнопке <span class=\"pt-icons\" style=\"color:#999999;\"></span>.</p><attention id=\"10704160779\">Если в ответ на запрос к API сервис возвращает ошибку 500 (Internal Server Error), необходимо <a href=\"XLINK?ru-RU/mc/101.17/help/3624868235\" class=\"mc-link mc-link_underlined\"><span class=\"mc-link__text\">назначить</span></a> пользователю дополнительную роль приложения Management and Configuration и создать новый токен доступа. Вы можете назначить роль <b>Пользователь</b> или создать новую роль с минимальными привилегиями.</attention>",
+  "related": null
+}

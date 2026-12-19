@@ -16,7 +16,7 @@ from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 from normalization_agent.domain.models.response import NormalizationResponse
 
 
-PROMPT_VERSION = "normalization-v5"
+PROMPT_VERSION = "normalization-v9"
 
 
 def load_prompt(filename: str) -> str:

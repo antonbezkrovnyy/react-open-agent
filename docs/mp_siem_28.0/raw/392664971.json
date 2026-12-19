@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_392664971",
+  "id": "392664971",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Символ комментария «#»",
+  "content": "<p>Символ предназначен для объявления однострочного комментария. Все последующие символы в строке игнорируются при компиляции кода.</p><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line># Заполните поля</code-line><code-line>datafield1 = &apos;значениями&apos; # из событий</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;значениями&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block>",
+  "related": null
+}

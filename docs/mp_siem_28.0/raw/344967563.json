@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_344967563",
+  "id": "344967563",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "string",
+  "content": "<p>Функция <monospace>string</monospace> используется для преобразования значение аргумента в тип данных String.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>string($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 192.168.0.1</code-line><code-line>TEXT = &apos;Example: &#123;$f1=IPV4&#125;&apos;</code-line><code-line>datafield1 = string($f1) + &quot; — IP-адрес&quot;</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;192.168.0.1 — IP-адрес&quot;</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"369574539\"><caption>Приведение типов данных функции string</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Bool, Number, String, DateTime</p></td><td><p class=\"text-align-left\">String</p></td></tr></tbody></table>",
+  "related": null
+}

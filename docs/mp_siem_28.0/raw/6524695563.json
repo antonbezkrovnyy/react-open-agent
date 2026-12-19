@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_6524695563",
+  "id": "6524695563",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "slice",
+  "content": "<p>Функция <monospace>slice</monospace> используется для возвращения части списка, ограниченной начальным и конечным номерами элементов списка (индексами). Исходный список нужно указывать в первом аргументе функции, начальный индекс — во втором, конечный индекс — в третьем. Элемент списка с начальным индексом будет включен в новый список, элемент с конечным индексом — не будет.</p><p>Если конечный индекс не указан, его значение считается равным длине списка.</p><note>Нумерация элементов списка начинается с нуля.</note><p id=\"419636875\">Формат вызова:</p><code-block><code-line>slice($f1, $f2, $f3)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1 = [&quot;Red&quot;, &quot;Green&quot;, &quot;Orange&quot;, &quot;Blue&quot;, &quot;Black&quot;]</code-line><code-line>$f4 = slice($f1, 1, 3)</code-line><code-line># $f4 == [&quot;Green&quot;, &quot;Orange&quot;]</code-line><code-line>datafield1 = join($f4, &quot;, &quot;)</code-line><code-line>time = &quot;2023-10-18T12:00:00Z&quot;</code-line><code-line># Нормализованное событие: &#123;</code-line><code-line>    &quot;datafield1&quot;: &quot;Green, Orange&quot;,</code-line><code-line>    &quot;time&quot;: &quot;2023-10-18T12:00:00.000Z&quot;</code-line><code-line>&#125;</code-line></code-block><table><caption>Приведение типов данных функции slice</caption><colgroup><col style=\"width: 25.0%;\"/><col style=\"width: 25.0%;\"/><col style=\"width: 25.0%;\"/><col style=\"width: 25.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Третий аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">List</p></td><td><p class=\"text-align-left\">Number</p></td><td><p class=\"text-align-left\">Number, Null</p></td><td><p class=\"text-align-left\">List</p></td></tr></tbody></table>",
+  "related": null
+}

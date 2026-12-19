@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_2112310155",
+  "id": "2112310155",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "dropRootDB, удаление БД",
+  "content": "<p>Ключ <monospace>dropRootDB</monospace> позволяет использовать утилиту для удаления БД Knowledge Base.</p><p id=\"788598539\">Формат запуска:</p><code-block><code-line>kbtools</code-line><code-line>    dropRootdb</code-line><code-line>    --db &lt;Идентификатор БД&gt;</code-line><code-line>    --kbHost &lt;IP-адрес&gt; </code-line><code-line>    --login &lt;Логин&gt; </code-line><code-line>    --password &lt;Пароль&gt;</code-line></code-block><p>Ключ для удаления БД:</p><ul><li id=\"2117698699\"><monospace>--db</monospace><p>Идентификатор БД (обязательный ключ).</p></ul><p id=\"2117599115\">Ключи для настройки подключения к Knowledge Base:</p><ul><li id=\"2110929675\"><monospace>--kbHost</monospace><p>Адрес узла установки Knowledge Base (обязательный ключ).</p><li id=\"2110930955\"><monospace>--kbPort</monospace><p>Порт подключения к Knowledge Base (по умолчанию 8091).</p><li id=\"2112045835\"><monospace>--iamHost</monospace><p>Адрес узла установки PT MC (по умолчанию совпадает с узлом установки Knowledge Base).</p><li id=\"11296503435\"><monospace>--iamPort</monospace><p>Порт подключения к PT MC (по умолчанию 443).</p><li id=\"2112048395\"><monospace>--login</monospace><p>Логин для подключения к Knowledge Base (обязательный ключ).</p><note>Создавать, изменять и удалять пользовательские БД могут только пользователи с правами администратора в Knowledge Base.</note><li id=\"2112049675\"><monospace>--password</monospace><p>Пароль для подключения к Knowledge Base (обязательный ключ).</p></ul><p id=\"419633675\">Пример:</p><code-block><code-line id=\"8162909451\">/var/lib/deployed-roles/kb-application/kb/tools/kbtools/kbtools dropRootdb --db TestRootDB --kbHost kb.company.ru --login &lt;Логин&gt; --password &lt;Пароль&gt;</code-line></code-block>",
+  "related": null
+}

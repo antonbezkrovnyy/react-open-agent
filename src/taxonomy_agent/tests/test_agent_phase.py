@@ -2,6 +2,7 @@ import json
 
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
+from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
 from taxonomy_agent.agent.loop import run_suggest
@@ -247,6 +248,18 @@ def test_workbench_prefers_observation_release_for_definition_and_ranking(
     assert found["total"] == 2
     assert found["items"][0]["releases"]["normalization_release"] == observation.parser.normalization_release
     assert found["items"][0]["sources"]
+
+
+def test_workbench_scope_error_returns_expected_and_actual_taxonomy(
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+):
+    workbench = TaxonomyWorkbench(taxonomy, observation)
+    rejected = workbench.upsert_mapping(definition.model_copy(update={"taxonomy": "other"}).model_dump(mode="json"))
+    assert rejected["error"] == "taxonomy_mapping_scope_forbidden"
+    assert rejected["expected_taxonomy"] == taxonomy.taxonomy
+    assert rejected["actual_taxonomy"] == "other"
 
 
 def test_tool_surface_compact_defaults_preserve_full_access(
@@ -520,3 +533,50 @@ def test_fake_model_end_to_end_submits_saves_without_publish_and_rejects_other_r
     assert rejected["case"]["status"] == "submitted"
     assert rejected["case"]["research_id"] == 999999
     assert "draft" not in rejected
+
+
+def test_recursion_stop_recovers_only_current_validated_terminal_submission(
+    taxonomy_service: TaxonomyService,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+    monkeypatch,
+):
+    _patch_inspection(monkeypatch, taxonomy_service, observation)
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {tool.name: tool for tool in captured["tools"]}
+            assert tools["upsert_mapping"].invoke({"mapping": definition.model_dump(mode="json")})["ok"]
+            assert tools["preview_mapping"].invoke({})["ok"] is True
+            validation = tools["validate_draft"].invoke({"detail": "full"})
+            assert validation["ok"] is True
+            assert tools["set_case"].invoke({
+                "case_id": captured["case_id"],
+                "reason": "Exact evidence passes before the graph stop.",
+            })["ok"] is True
+            assert tools["submit"].invoke({"case_id": captured["case_id"]})["ok"] is True
+            raise GraphRecursionError("stop after terminal submit")
+
+    def create(model, tools, system_prompt, middleware=None, **_):
+        captured["tools"] = tools
+        return FakeAgent()
+
+    case = taxonomy_service.start_case(observation.parser.parser_id, observation.raw_evidence)
+    captured["case_id"] = case["case_id"]
+    result = run_suggest(
+        taxonomy_service,
+        observation.parser.parser_id,
+        observation.raw_evidence,
+        case_id=case["case_id"],
+        agent_factory=create,
+        model_factory=lambda: object(),
+        recursion_limit=1,
+    )
+    assert result["ok"] is True, result
+    assert result["error"] is None
+    assert result["budget"]["exceeded"] is True
+    assert result["response"]["decision"] == "new_mapping"
+    assert result["case"]["status"] == "submitted"
+    assert result["case"]["research_id"] == result["research_id"]
+    assert taxonomy_service.feedback("open")["items"] == []

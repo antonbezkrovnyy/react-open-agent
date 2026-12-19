@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629639691",
+  "id": "9629639691",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.shell_exec",
+  "content": "<p>Выполняет запрос Windows Shell.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>code_page</monospace> — кодировка (строка). Значение по умолчанию — <monospace>None</monospace> (используется системная кодировка);<li><monospace>command</monospace> — Shell-команда (строка).</ul><p>Пример 1:</p><code-block><code-line>routes = mpx.windows.shell_exec(command=&apos;route print&apos;)</code-line><code-line>print(routes)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: ===========================================================================</code-line><code-line>root.stdout: Список интерфейсов</code-line><code-line>root.stdout: 25...........................Wintun Userspace Tunnel</code-line><code-line>root.stdout: 13...84 a9 38 e0 b9 86 ......Realtek PCIe GbE Family Controller</code-line><code-line>root.stdout:  9...00 ff 4b 19 a0 fc ......TAP-Windows Adapter V9</code-line><code-line>root.stdout: 12...00 ff 68 88 a6 e8 ......TAP-Windows Adapter V9 #2</code-line><code-line>root.stdout: 22...f8 b5 4d 3f 57 b4 ......Intel(R) Wi-Fi 6 AX201 160MHz</code-line><code-line>root.stdout: 10...f8 b5 4d 3f 57 b5 ......Microsoft Wi-Fi Direct Virtual Adapter</code-line><code-line>root.stdout:  4...fa b5 4d 3f 57 b4 ......Microsoft Wi-Fi Direct Virtual Adapter #2</code-line><code-line>...</code-line></code-block><p>Пример 2 (с кодировкой):</p><code-block><code-line>wecutil = mpx.windows.shell_exec(command=&apos;wecutil es&apos;, code_page=&apos;utf-8-sig&apos;)</code-line><code-line>print(wecutil)</code-line></code-block><p>Пример 3 (с кодировкой):</p><code-block><code-line>license = mpx.windows.shell_exec(command=&apos;java ru.CryptoPro.JCP.tools.License&apos;, code_page=&apos;CP1251&apos;)</code-line><code-line>print(license)</code-line></code-block>",
+  "related": null
+}

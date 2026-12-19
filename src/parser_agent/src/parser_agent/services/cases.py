@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from parser_agent.domain import CaseForm, FieldSpec, ResearchReport
+from parser_agent.domain import CaseForm, CoordinatedExtractionPayload, FieldSpec, ResearchReport
 from parser_agent.engine import dispatch
 from parser_agent.storage import cases as case_repository
 
@@ -39,6 +39,9 @@ def fill_form(
     reason: str | None = None,
     report=None,
     report_record_schema: list | None = None,
+    coordinated: bool | None = None,
+    coordinated_extraction=None,
+    mp_formula: str | None = None,
     expected_draft_id: str | None = None,
     check_draft_unchanged: bool = False,
 ) -> dict:
@@ -72,6 +75,8 @@ def fill_form(
                 **base.model_dump(),
                 "record_schema": [item.model_dump() for item in schema],
             })
+        if isinstance(coordinated_extraction, dict):
+            coordinated_extraction = CoordinatedExtractionPayload.model_validate(coordinated_extraction)
         updates = {
             key: value
             for key, value in {
@@ -81,10 +86,17 @@ def fill_form(
                 "log_description": log_description,
                 "reason": reason,
                 "report": report,
+                "coordinated": coordinated,
+                "coordinated_extraction": coordinated_extraction,
+                "mp_formula": mp_formula,
             }.items()
             if value is not None
         }
-        form = form.model_copy(update=updates)
+        if coordinated is False:
+            # Explicit opt-out also clears the old payload; omitting the flag leaves
+            # an existing coordinated case untouched, just like other optional slots.
+            updates["coordinated_extraction"] = None
+        form = CaseForm.model_validate({**form.model_dump(), **updates})
         updated = case_repository.update_form(session, case_id, form)
     if updated is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
@@ -190,6 +202,13 @@ def case_status(case_id: str) -> dict:
     outstanding = [slot for slot in REQUIRED_SLOTS if not filled[slot]]
     if verdict["decision"] in REPORT_DECISIONS and not filled["report"]:
         outstanding.append("report")
+    if form.coordinated:
+        filled["coordinated_extraction"] = form.coordinated_extraction is not None
+        if not filled["coordinated_extraction"]:
+            outstanding.append("coordinated_extraction")
+        filled["mp_formula"] = bool((form.mp_formula or "").strip())
+        if not filled["mp_formula"]:
+            outstanding.append("mp_formula")
     next_action = f"set_case(case_id='{case_id}', {outstanding[0]}=...)" if outstanding else f"submit(case_id='{case_id}')"
     return {
         "ok": True,

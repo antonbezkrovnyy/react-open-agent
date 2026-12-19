@@ -136,6 +136,20 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   corpus/Dream/ingestion runbook, migrations и resource notes. Не подменяй его
   одноразовым prompt под конкретную RAW.
 
+## Coordinated WP5a (onboarding/reuse)
+
+- `domain/models/coordinated.py` — closed probe-envelope + CEF payload без Native component
+  names, MP TEXT или произвольной grammar. `CaseForm.coordinated_extraction` обязателен при
+  `coordinated=true`; `set_case` и `case_status` выводят outstanding перед submit.
+  Namespace `cef.*` разрешён только CEF header fields; extension captures используют `kv.*`,
+  probe — `envelope.*`. Неверный namespace отклоняется до submit с recoverable error.
+- `run_observation(..., coordinated=True)` помечает case и observation явно; legacy default
+  не меняет prompt или verdict. Submit дополнительно проверяет payload captures/applicability
+  против active parser. Это не clean-slate generation и не отменяет обычный publish gate.
+- `CaseForm.mp_formula` не является частью probe+CEF payload и допустим в обычном case любого
+  формата. `coordinated=false` очищает только `coordinated_extraction`; `mp_task` передаёт
+  target-specific MP-задачу без Dream guidance и без требования менять Native grammar.
+
 ## Dream: автономное обслуживание реестра
 
 - `DREAM.md` — обязательный контракт triggers, statuses, retention и траекторий.

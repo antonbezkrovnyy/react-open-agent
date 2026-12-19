@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_3607594123",
+  "id": "3607594123",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Команда drop",
+  "content": "<p>Команда <monospace>drop</monospace> используется для прекращения нормализации события. Нормализованное событие не создается.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>drop</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: Click 2 times</code-line><code-line>TEXT = &apos;Example: &#123;STRING&#125; &#123;$f=NUMBER&#125; &#123;STRING&#125;&apos;</code-line><code-line>if $f == 1 then</code-line><code-line>    datafield1 = &quot;Сlick again&quot;</code-line><code-line>elif $f == 2 then</code-line><code-line>    datafield1 = &quot;ОК&quot;</code-line><code-line>else</code-line><code-line>    drop</code-line><code-line>endif</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;ОК&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block>",
+  "related": null
+}

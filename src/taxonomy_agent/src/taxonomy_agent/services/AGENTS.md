@@ -2,8 +2,10 @@
 
 - Services own all embedding/provider and reference-file I/O. Engine stays pure;
   storage receives only already loaded domain snapshots and performs persistence.
-- The index always covers the entire snapshot: fields + Enum values + categories
-  (666 documents for MP SIEM 8.0), never only required fields. Vectors and canonical
+- The index always covers the entire selected snapshot: fields + Enum values + categories
+  (666 documents for MP SIEM 8.0; 923 for MP SIEM 28.0), never only required fields.
+  `load_taxonomy()` keeps legacy 8.0 as default; `load_taxonomy("mp_siem_28.0")` explicitly
+  selects the new reference. Vectors and canonical
   all-document state are persistent per model in `taxonomy_semantic_embeddings` and
   `taxonomy_metadata`.
 - Use `agent_core.embedding.encode/encode_many/lexical_score`; do not create a custom
@@ -12,8 +14,9 @@
 - Compact mapping guidelines must preserve semantic invariants, not only fallback:
   action/object/status, complete monotonic severity maps, reviewed category branches,
   subject/event_src roles, dedicated targets and semantic preview review. Meaningful distinct
-  strings use `datafield1..10` and integers use `numfield1..5` only when no dedicated
-  non-automatic target fits; counters search `count.*` first. Search summaries retain
+  strings use `datafield1..10` for 8.0 or `datafield1..20` for 28.0, and integers use
+  `numfield1..5`, only when no dedicated non-automatic target fits; counters search `count.*`
+  first. Search summaries retain
   `metadata`; compact inspection retains normalized `allowed_values`.
 - Mapping search defaults to the current parser and three summaries. `all_parsers=True`
   opts into bounded sibling comparison with tokenized AND matching, constants/value_map

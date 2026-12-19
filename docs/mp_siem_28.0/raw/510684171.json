@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_510684171",
+  "id": "510684171",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "CSV",
+  "content": "<p>Токен <monospace>CSV</monospace> используется для распознавания строки с CSV-разметкой и возвращает список элементов строки. Распознаются все символы до конца строки.</p><p>Токен имеет два аргумента: в первом нужно указать символ, разделяющий элементы строки, во втором — символ экранирования, стоящий перед каждым элементом строки и после него. Если элементы строки не экранированы, во втором аргументе нужно указать любой символ, не встречающийся в строке. Если токен используется без аргументов, считается, что элементы строки разделены запятой и не экранированы.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>TEXT = &apos;&#123;$f=CSV&#125;&apos;</code-line></code-block><p>или</p><code-block><code-line>TEXT = &apos;&#123;$f=CSV(&quot;&lt;Разделитель элементов&gt;&quot;,&quot;&lt;Экранирование элементов&gt;&quot;)&#125;&apos;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: /login=admin/; /password=supercleveradmin/</code-line><code-line>TEXT = &apos;Example: &#123;$f=CSV(&quot;;&quot;,&quot;/&quot;)&#125;&apos;</code-line><code-line>datafield1 = $f[0]</code-line><code-line>datafield2 = $f[1]</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;login=admin&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;password=supercleveradmin&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"510766347\"><caption>Приведение типов данных токена CSV</caption><colgroup><col style=\"width: 50.0%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">List</p></td></tr></tbody></table>",
+  "related": null
+}

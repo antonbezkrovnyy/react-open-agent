@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_736780683",
+  "id": "736780683",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Инструкция on. Обработчик события",
+  "content": "<p>Инструкция <monospace>on</monospace> (обработчик события) предназначена для выполнения блока операторов при регистрации указанного события (событие должно быть объявлено в директиве <monospace>event</monospace>).</p><p>В блоке операторов инструкции <monospace>on</monospace> вы можете объявлять переменные и присваивать значения полям корреляционного события. Для этого вы можете использовать поля указанного в инструкции события; переменные, объявленные ранее в инструкциях <monospace>init</monospace> и <monospace>on</monospace> (для других событий); функции и операторы языка XP.</p><p id=\"1886322699\">Кроме этого, в блоке операторов инструкции <monospace>on</monospace> вы можете использовать команду <monospace>close</monospace> для удаления уже собранной цепочки событий из памяти MP SIEM Server без регистрации корреляционного события.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>rule &lt;Название правила&gt;: &lt;Условие правила корреляции&gt;</code-line><code-line>     init &#123;</code-line><code-line>          &lt;Блок операторов init&gt;</code-line><code-line>     &#125;</code-line><code-line>     on &lt;Название события&gt; &#123;</code-line><code-line>          &lt;Блок операторов on&gt;</code-line><code-line>     &#125;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line>rule Bruteforce_success_by_user: (Login_failure[5,] -&gt; Login_success) within 5m</code-line><code-line>     init&#123;</code-line><code-line>          $count.subevents = 0</code-line><code-line>     &#125;</code-line><code-line>     on Login_failure &#123;</code-line><code-line>          $count.subevents = $count.subevents + 1</code-line><code-line>     &#125;</code-line><code-line>     on Login_success &#123;</code-line><code-line>          $subject.name = subject.name</code-line><code-line>          $subject.domain = subject.domain</code-line><code-line>          $count.subevents = $count.subevents + 1</code-line><code-line>     &#125;</code-line></code-block>",
+  "related": null
+}

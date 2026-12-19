@@ -6,6 +6,7 @@ requires-python = ">=3.14"
 # dotenv/langchain-deepseek — прямой импорт agent/model.py (обвязка сборки модели)
 dependencies = [
     "agent-core",
+    "mp-siem-sdk",
     "parser-agent",
     "alembic>=1.14,<2",
     "python-dotenv>=1.2.4",
@@ -31,6 +32,7 @@ dev = [
 [tool.uv.sources]
 # общее ядро механизмов (src/agent_core)
 agent-core = { path = "../agent_core", editable = true }
+mp-siem-sdk = { path = "../mp_siem_sdk", editable = true }
 parser-agent = { path = "../parser_agent", editable = true }
 
 [tool.pytest.ini_options]

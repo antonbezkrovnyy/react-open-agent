@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629636235",
+  "id": "9629636235",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.get_users_by_privilege",
+  "content": "<p>Возвращает список имен пользователей, у которых есть заданная привилегия.</p><p id=\"9567464715\">Использует параметр <monospace>privilege</monospace> — привилегия (строка), который может принимать следующие значения:</p><ul><li>SeAssignPrimaryTokenPrivilege;<li>SeAuditPrivilege;<li>SeBackupPrivilege;<li>SeBatchLogonRight;<li>SeChangeNotifyPrivilege;<li>SeCreateGlobalPrivilege;<li>SeCreatePagefilePrivilege;<li>SeCreatePermanentPrivilege;<li>SeCreateTokenPrivilege;<li>SeDebugPrivilege;<li>SeDenyBatchLogonRight;<li>SeDenyInteractiveLogonRight;<li>SeDenyNetworkLogonRight;<li>SeDenyServiceLogonRight;<li>SeEnableDelegationPrivilege;<li>SeImpersonatePrivilege;<li>SeIncreaseBasePriorityPrivilege;<li>SeIncreaseQuotaPrivilege;<li>SeInteractiveLogonRight;<li>SeLoadDriverPrivilege;<li>SeLockMemoryPrivilege;<li>SeMachineAccountPrivilege;<li>SeManageVolumePrivilege;<li>SeNetworkLogonRight;<li>SeProfileSingleProcessPrivilege;<li>SeRemoteShutdownPrivilege;<li>SeRestorePrivilege;<li>SeSecurityPrivilege;<li>SeServiceLogonRight;<li>SeShutdownPrivilege;<li>SeSyncAgentPrivilege;<li>SeSystemEnvironment;<li>SeSystemProfilePrivilege;<li>SeSystemtimePrivilege;<li>SeTakeOwnershipPrivilege;<li>SeTcbPrivilege;<li>SeUndockPrivilege;<li>SeUnsolicitedInputPrivilege.</ul><p>Пример:</p><code-block><code-line>users = mpx.windows.get_users_by_privilege(&apos;SeAssignPrimaryTokenPrivilege&apos;)</code-line><code-line>print(users)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: (&apos;NETWORK SERVICE&apos;, &apos;LOCAL SERVICE&apos;)</code-line></code-block>",
+  "related": null
+}

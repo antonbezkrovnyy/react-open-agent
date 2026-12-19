@@ -176,7 +176,36 @@ def _execute(
             validation=validation,
         )
 
-    selected_prompt = system_prompt if system_prompt is not None else build_system_prompt()
+    def terminal_submission() -> TaxonomyResponse | None:
+        """Recover only a fully validated submit from this exact run after a graph stop."""
+        if case_id is None:
+            return None
+        submitted_case = case_service.get_case(case_id)
+        submitted_result = None if submitted_case is None else submitted_case["form"].get("submitted_result")
+        candidate = session.candidate()
+        validation = session.workbench.last_full_validation
+        if (
+            submitted_case is None
+            or submitted_case["status"] != "submitted"
+            or submitted_case["research_id"] != research_id
+            or submitted_result is None
+            or submitted_result.get("state_hash") != candidate.content_hash
+            or validation is None
+            or not validation.get("ok")
+            or validation.get("state_hash") != candidate.content_hash
+            or not session.preview().get("ok")
+        ):
+            return None
+        return TaxonomyResponse(
+            decision=submitted_result["verdict"],
+            parser_id=parser_id,
+            reason=submitted_result["reason"],
+            state_hash=submitted_result["state_hash"],
+            limitations=submitted_result.get("limitations", []),
+            unused_normalized_reasons=submitted_result.get("unused_normalized_reasons", {}),
+        )
+
+    selected_prompt = system_prompt if system_prompt is not None else build_system_prompt(service.taxonomy)
     compact = compaction_settings()
     agent = agent_factory(
         model_factory(),
@@ -214,12 +243,19 @@ def _execute(
     completion_attempts = 0
     final_state = None
     run_state = _RunState()
+    recovered_terminal_submission = False
     scanned = len(messages)
     limits = agent_limits()
     started = time.monotonic()
 
     for attempt in range(1, MAX_COMPLETION_ATTEMPTS + 1):
         completion_attempts = attempt
+        response_data = terminal_submission()
+        if response_data is not None:
+            recovered_terminal_submission = True
+            completion_error = None
+            resolve_recovered(runner_feedback_ids, "Validated terminal submit recovered from the current run.")
+            break
         exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
@@ -233,6 +269,14 @@ def _execute(
             final_state = agent.invoke({"messages": messages}, config=config)
         except GraphRecursionError:
             budget_exceeded = True
+            response_data = terminal_submission()
+            if response_data is not None:
+                recovered_terminal_submission = True
+                completion_error = None
+                resolve_recovered(runner_feedback_ids, "Validated terminal submit recovered after graph recursion stop.")
+                if trajectory is not None:
+                    trajectory.record("terminal_submit_recovered", recursion_limit=recursion_limit)
+                break
             completion_error = "agent_recursion_limit"
             recovered = _recover_partial_messages(agent, config, trajectory)
             if trajectory is not None:
@@ -253,6 +297,12 @@ def _execute(
         exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
+            response_data = terminal_submission()
+            if response_data is not None:
+                recovered_terminal_submission = True
+                completion_error = None
+                resolve_recovered(runner_feedback_ids, "Validated terminal submit recovered at the tool budget boundary.")
+                break
             completion_error = exceeded
             report(exceeded, "Taxonomy loop budget exhausted during tool execution.", "Preserve partial research and limitations.")
             break
@@ -360,7 +410,7 @@ def _execute(
     }
     preview_result = session.preview()
     accepted = response_data is not None and response_data.decision != "blocked"
-    valid = accepted and not budget_exceeded and validation_result["ok"] and preview_result["ok"]
+    valid = accepted and (not budget_exceeded or recovered_terminal_submission) and validation_result["ok"] and preview_result["ok"]
     if allow_publish and not allow_save:
         valid = False
         completion_error = "publish_requires_save"

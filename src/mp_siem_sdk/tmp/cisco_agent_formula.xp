@@ -1,0 +1,50 @@
+TEXT = '{"<"}{$pri=NUMBER}{">"} {$ts=DATETIME} {$host=IPV4} {":"} {"%ASA-"}{$sev=NUMBER}{"-"}{$msgid=NUMBER}{":"} {"access-list"} {$acl=WORDDASH} {$act=WORDDASH} {$proto=WORDDASH} {$in_if=WORDDASH}{"/"}{$srcip=IPV4}{"("}{$sport=NUMBER}{")"} {"->"} {$out_if=WORDDASH}{"/"}{$dstip=IPV4}{"("}{$dport=NUMBER}{")"} {"hit-cnt"} {$hitcnt=NUMBER} {"first"} {"hit"} {"["}{$hex1=WORD}{","}{$hex2=WORD}{"]"}'
+COND = ($msgid == "106100") and ($act == "denied")
+# ASA syslog header timestamps are naive local device time; the parser normalized event_timestamp
+# 2023-02-12T13:00:30+03:00 proves the +03:00 source offset, so shift to UTC (10800 s).
+time = epoch_to_datetime(datetime_to_epoch($ts) - 10800)
+id = "mp_cisco_asa_syslog_106100_first_hit"
+event_src.vendor = "cisco"
+event_src.title = "asa"
+event_src.category = "Firewall"
+action = "deny"
+object = "connection"
+status = "success"
+if $sev == 0 then
+    importance = "high"
+elif $sev == 1 then
+    importance = "high"
+elif $sev == 2 then
+    importance = "high"
+elif $sev == 3 then
+    importance = "high"
+elif $sev == 4 then
+    importance = "medium"
+elif $sev == 5 then
+    importance = "low"
+elif $sev == 6 then
+    importance = "info"
+elif $sev == 7 then
+    importance = "info"
+else
+    importance = "info"
+endif
+category.generic = "Access"
+category.high = "Authorization"
+category.low = "Network"
+subject = "rule"
+subject.name = $acl
+src.ip = $srcip
+src.port = $sport
+dst.ip = $dstip
+dst.port = $dport
+event_src.ip = $host
+protocol = $proto
+msgid = string($msgid)
+interface = $in_if
+count.packets = $hitcnt
+datafield1 = $out_if
+datafield2 = "first_hit"
+datafield3 = $hex1
+datafield4 = $hex2
+numfield1 = $pri

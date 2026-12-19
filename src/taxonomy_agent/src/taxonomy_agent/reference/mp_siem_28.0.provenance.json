@@ -1,0 +1,523 @@
+{
+  "schema": "mp_siem_taxonomy_snapshot_provenance_v1",
+  "taxonomy": "mp_siem_28.0",
+  "product_version": "28.0",
+  "locale": "ru-RU",
+  "extracted_at": "2026-12-18T14:02:13.508060+00:00",
+  "documentation_downloaded_at": "2026-12-18T12:18:38.553400+00:00",
+  "source_portal": "https://help.ptsecurity.com",
+  "manifest": {
+    "local_path": "docs/mp_siem_28.0/manifest.json",
+    "sha256": "e1d0926447a1520493c443c445c5a02168cf74bf0ad32af971f76d00a79a69fb",
+    "unique_documents": 467,
+    "failed_documents": 0
+  },
+  "extraction": {
+    "method": "Parsed raw official API JSON html.content with lxml 6.0.2; Markdown was not used as a data source.",
+    "html_table_handling": "Expanded rowspan/colspan cells. Expanded multi-value category.low cells into every documented generic/high/low combination.",
+    "field_expansion": {
+      "datafield": [
+        1,
+        20
+      ],
+      "numfield": [
+        1,
+        5
+      ]
+    },
+    "sorting": "Fields by name; values by field/value; categories by generic/high/low.",
+    "descriptions": "Only official text was copied. Category rows have empty descriptions because the source table documents none."
+  },
+  "sources": [
+    {
+      "id": "2203906443",
+      "title": "Схема полей событий",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/2203906443",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/2203906443",
+      "local_raw": "docs/mp_siem_28.0/raw/2203906443.json",
+      "raw_json_sha256": "c80d408fea3baa62909869dfb52bb658bc532c050e31c40ad6e6db7416ec2e65",
+      "raw_json_bytes": 102035,
+      "html_content_sha256": "421756a36d211fe9192cb2f2febcb2e5b7dcc30ac5a3f37bf8310f0d5aa958df",
+      "html_content_bytes": 99459,
+      "manifest_content_hash_match": true
+    },
+    {
+      "id": "1084849419",
+      "title": "Значения полей с типом данных Enum",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/1084849419",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/1084849419",
+      "local_raw": "docs/mp_siem_28.0/raw/1084849419.json",
+      "raw_json_sha256": "fe4e3d78a42038a98a7a9115e84d0e90d382ba59f38fcec23fe34d1d99e5d7bb",
+      "raw_json_bytes": 26366,
+      "html_content_sha256": "d099da86174cf08284c0cfa19fe82a071f888dd87b52a257683879a392667c2c",
+      "html_content_bytes": 25429,
+      "manifest_content_hash_match": true
+    },
+    {
+      "id": "1084831115",
+      "title": "Правила заполнения поля event_src.category",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/1084831115",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/1084831115",
+      "local_raw": "docs/mp_siem_28.0/raw/1084831115.json",
+      "raw_json_sha256": "8e430330a152e99edc1107511b0ff09bfdbe5e9db1e5086d139a7f7b2df3e112",
+      "raw_json_bytes": 17971,
+      "html_content_sha256": "eb3e22fc525318fe6ebb95297a7ff44c6e072a167bc3f98e0aa1af42c82638ef",
+      "html_content_bytes": 17310,
+      "manifest_content_hash_match": true
+    },
+    {
+      "id": "1084763531",
+      "title": "Правила заполнения полей category.generic, category.high, category.low для нормализованных событий",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/1084763531",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/1084763531",
+      "local_raw": "docs/mp_siem_28.0/raw/1084763531.json",
+      "raw_json_sha256": "cdeaed768edbd720cf73eb3c8712f0d25e261b70c0bba3f19068004b7243dcca",
+      "raw_json_bytes": 28343,
+      "html_content_sha256": "5f9f4c1a51f55e988c61a7dfae3222a0855921af0d62507433a44081bb598323",
+      "html_content_bytes": 27244,
+      "manifest_content_hash_match": true
+    },
+    {
+      "id": "1083806731",
+      "title": "Типы данных",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/1083806731",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/1083806731",
+      "local_raw": "docs/mp_siem_28.0/raw/1083806731.json",
+      "raw_json_sha256": "19a41ee9b199b905705f12d7c7599078e0ecf8ee0a96631e103bbab8b05d4fa2",
+      "raw_json_bytes": 6137,
+      "html_content_sha256": "fafea7ecbab504adcaaa792924d03a054c92eb979e0c287d501b0cf94294fdee",
+      "html_content_bytes": 5780,
+      "manifest_content_hash_match": true
+    },
+    {
+      "id": "1635850379",
+      "title": "Поля для настройки агрегации инцидентов",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/1635850379",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/1635850379",
+      "local_raw": "docs/mp_siem_28.0/raw/1635850379.json",
+      "raw_json_sha256": "7bca33dc706d93e06f12314505f4ec32f42892f8c24b85059d9b4f786d5118b7",
+      "raw_json_bytes": 6935,
+      "html_content_sha256": "f0a1344b9935a1b6c61038301d4be4f4fe41907f51cea7aed1dd9d589ef81221",
+      "html_content_bytes": 6627,
+      "manifest_content_hash_match": true
+    },
+    {
+      "id": "1635742475",
+      "title": "Поля для заполнения информации об инцидентах",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/1635742475",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/1635742475",
+      "local_raw": "docs/mp_siem_28.0/raw/1635742475.json",
+      "raw_json_sha256": "e92c823dcfd7681a10e86ff8483bd4d1d2c6c6fcb3b9f947f443442c3777c1e2",
+      "raw_json_bytes": 15423,
+      "html_content_sha256": "c0620f46ec201b38804a6a0f834541c2e1f0a5ade57cf2cb31aebbff734c4d1f",
+      "html_content_bytes": 15060,
+      "manifest_content_hash_match": true
+    },
+    {
+      "id": "2079369739",
+      "title": "Правила заполнения полей инцидента category и type",
+      "url": "https://help.ptsecurity.com/ru-RU/projects/siem/28.0/help/2079369739",
+      "api_url": "https://help.ptsecurity.com/api/v2/documents/document/ru-RU/siem/28.0/help/2079369739",
+      "local_raw": "docs/mp_siem_28.0/raw/2079369739.json",
+      "raw_json_sha256": "e071ff78e68c3fa29340ef432e460ed44c84b451d2c405c53c239ba1d3c0505c",
+      "raw_json_bytes": 15662,
+      "html_content_sha256": "14f11e8b9e55c5961eb839007bed66e6e66e4089f2e50b3ea31d38f01b67aa44",
+      "html_content_bytes": 14900,
+      "manifest_content_hash_match": true
+    }
+  ],
+  "artifact": {
+    "local_path": "src/taxonomy_agent/src/taxonomy_agent/reference/mp_siem_28.0.json",
+    "sha256": "e91e615a82dea590de6a86ec1ed628b5e69dcf8b2dee0a4f9e38fd3ca6b7808d",
+    "bytes": 175710,
+    "content_hash": "46690162f81b263d3a8e3b09b63e2aa202af0a52498616eff3e9173ec4e05972",
+    "counts": {
+      "fields": 301,
+      "values": 311,
+      "categories": 311,
+      "documents": 923,
+      "mappings": 0
+    },
+    "required_fields": 9,
+    "automatic_fields": 41,
+    "category_generic_values": 17,
+    "category_generic_high_pairs": 64,
+    "physical_category_table_rows": 242
+  },
+  "validation": {
+    "validated_at": "2026-12-18T14:02:13.508060+00:00",
+    "command": "uv run --no-sync python (TaxonomySnapshot.model_validate, identified, model_validate_json)",
+    "package_environment": "src/taxonomy_agent existing environment; pydantic 2.14.4",
+    "model_validate": "passed",
+    "content_hash_recalculation": "passed",
+    "unique_fields_values_categories": "passed",
+    "field_types_covered_by_official_data_type_page": "passed",
+    "rubackup_constants": {
+      "subject=account": true,
+      "action=remove": true,
+      "object=resource": true,
+      "status=success": true,
+      "importance=info": true,
+      "event_src.category=Backup server": true
+    },
+    "rubackup_targets": {
+      "subject": {
+        "exists": true,
+        "automatic": false
+      },
+      "action": {
+        "exists": true,
+        "automatic": false
+      },
+      "object": {
+        "exists": true,
+        "automatic": false
+      },
+      "status": {
+        "exists": true,
+        "automatic": false
+      },
+      "subject.account.name": {
+        "exists": true,
+        "automatic": false
+      },
+      "object.type": {
+        "exists": true,
+        "automatic": false
+      },
+      "src.ip": {
+        "exists": true,
+        "automatic": false
+      },
+      "time": {
+        "exists": true,
+        "automatic": false
+      },
+      "importance": {
+        "exists": true,
+        "automatic": false
+      },
+      "event_src.vendor": {
+        "exists": true,
+        "automatic": false
+      },
+      "event_src.title": {
+        "exists": true,
+        "automatic": false
+      },
+      "event_src.category": {
+        "exists": true,
+        "automatic": false
+      },
+      "id": {
+        "exists": true,
+        "automatic": false
+      }
+    }
+  },
+  "structural_limitations": [
+    {
+      "kind": "conditional_flags",
+      "fields": {
+        "correlation_type": "При корреляции",
+        "time": "Обязательно при нормализации.Автоматически при корреляции"
+      },
+      "resolution": "TaxonomyField is normalization-oriented. time is required=true and automatic=false; correlation_type is required=false and automatic=false. The exact conditional source labels are preserved here."
+    },
+    {
+      "kind": "duplicate_schema_row",
+      "field": "subevents.missed",
+      "source_rows": [
+        {
+          "name": "subevents.missed",
+          "requirement": "Автоматически",
+          "field_type": "UUIDLis",
+          "description": "Список идентификаторов событий, на основании которых было создано корреляционное событие, но которые были недоступны при его обработке"
+        },
+        {
+          "name": "subevents.missed",
+          "requirement": "Автоматически",
+          "field_type": "UUIDList",
+          "description": "Список идентификаторов исходных событий, на основании которых было создано корреляционное событие, но которые были недоступны при его обработке"
+        }
+      ],
+      "resolution": "Kept the separately documented UUIDList row, whose type is present on source 1083806731. Did not keep the conflicting UUIDLis row because field names must be unique and UUIDLis is not a documented data type."
+    },
+    {
+      "kind": "enum_values_not_documented",
+      "fields": [
+        "object.account.provider",
+        "subject.account.provider"
+      ],
+      "resolution": "No allowed values were invented or copied from unrelated fields."
+    },
+    {
+      "kind": "category_descriptions_not_documented",
+      "resolution": "All TaxonomyCategory.description values are empty strings; no synthetic descriptions were added."
+    },
+    {
+      "kind": "snapshot_cannot_store_incident_type_category_lineage",
+      "resolution": "The 34 incident.category Enum values are in the snapshot. Their official incident type-to-category associations are preserved below in incident_category_enum_associations."
+    },
+    {
+      "kind": "documented_unicode_lookalikes",
+      "values": [
+        {
+          "field": "generator.type",
+          "value": "logсollector",
+          "unicode_escape": "log\\u0441ollector"
+        },
+        {
+          "field": "incident.aggregation.closed_behavior",
+          "value": "аppend",
+          "unicode_escape": "\\u0430ppend"
+        }
+      ],
+      "resolution": "Preserved exactly; no spelling or Latin/Cyrillic normalization was applied."
+    }
+  ],
+  "category_enum_associations": {
+    "category.generic/category.high/category.low": "These fields are documented as String, not Enum. Their valid combinations are represented only by TaxonomySnapshot.categories.",
+    "unresolved": [],
+    "incident_category_enum_associations": {
+      "BackupMalfunction": [
+        {
+          "incident_category": "Malfunction",
+          "incident_category_description": "Нарушение работоспособности",
+          "type_description": "Нарушение работоспособности при резервном копировании данных"
+        }
+      ],
+      "BotNetCC": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Командный центр бот-сети"
+        }
+      ],
+      "BotNetNode": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Узел бот-сети"
+        }
+      ],
+      "BruteForce": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Подбор данных"
+        }
+      ],
+      "CriticalVulnerabilityDetection": [
+        {
+          "incident_category": "VulnerabilityManagement",
+          "incident_category_description": "Управление уязвимостями",
+          "type_description": "Обнаружение критически опасной уязвимости"
+        }
+      ],
+      "DOSAttack": [
+        {
+          "incident_category": "Malfunction",
+          "incident_category_description": "Нарушение работоспособности",
+          "type_description": "Атака типа «Отказ в обслуживании»"
+        }
+      ],
+      "DataLeakage": [
+        {
+          "incident_category": "DataSecurity",
+          "incident_category_description": "Безопасность данных",
+          "type_description": "Утечка данных"
+        }
+      ],
+      "DoSDDoS": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Отказ в обслуживании"
+        }
+      ],
+      "ForbiddenServiceUsage": [
+        {
+          "incident_category": "PolicyViolation",
+          "incident_category_description": "Нарушение политик ИБ",
+          "type_description": "Использование запрещенных сервисов"
+        }
+      ],
+      "HackToolsDetection": [
+        {
+          "incident_category": "MalwareDetection",
+          "incident_category_description": "Обнаружение вредоносного ПО",
+          "type_description": "Обнаружение хакерского ПО"
+        }
+      ],
+      "HostOrSoftCompromising": [
+        {
+          "incident_category": "UnauthorizedAccess",
+          "incident_category_description": "Неавторизованный доступ",
+          "type_description": "Компрометация узла/ПО"
+        }
+      ],
+      "MaliciousResources": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Вредоносные ресурсы"
+        }
+      ],
+      "NetworkScan": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Сканирование сети"
+        }
+      ],
+      "PatchPolicyViolation": [
+        {
+          "incident_category": "PolicyViolation",
+          "incident_category_description": "Нарушение политик ИБ",
+          "type_description": "Нарушение регламента по установке обновлений"
+        }
+      ],
+      "PermissionViolation": [
+        {
+          "incident_category": "PolicyViolation",
+          "incident_category_description": "Нарушение политик ИБ",
+          "type_description": "Превышение служебных полномочий"
+        }
+      ],
+      "Phishing": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Фишинг"
+        }
+      ],
+      "ProtectionBypassing": [
+        {
+          "incident_category": "UnauthorizedAccess",
+          "incident_category_description": "Неавторизованный доступ",
+          "type_description": "Обход средств защиты"
+        }
+      ],
+      "ProtectionMalfunction": [
+        {
+          "incident_category": "Malfunction",
+          "incident_category_description": "Нарушение работоспособности",
+          "type_description": "Неработоспособность средств защиты"
+        }
+      ],
+      "SecurityBackdoorDetection": [
+        {
+          "incident_category": "VulnerabilityManagement",
+          "incident_category_description": "Управление уязвимостями",
+          "type_description": "Обнаружение бэкдора"
+        }
+      ],
+      "SecurityPerimeterBreach": [
+        {
+          "incident_category": "UnauthorizedAccess",
+          "incident_category_description": "Неавторизованный доступ",
+          "type_description": "Нарушение границ внешнего периметра"
+        }
+      ],
+      "ServiceMalfunction": [
+        {
+          "incident_category": "Malfunction",
+          "incident_category_description": "Нарушение работоспособности",
+          "type_description": "Нарушение работоспособности сервиса"
+        }
+      ],
+      "SoftwareInstallationPolicyViolation": [
+        {
+          "incident_category": "PolicyViolation",
+          "incident_category_description": "Нарушение политик ИБ",
+          "type_description": "Установка запрещенного ПО"
+        }
+      ],
+      "SoftwareMalfunction": [
+        {
+          "incident_category": "Malfunction",
+          "incident_category_description": "Нарушение работоспособности",
+          "type_description": "Нарушение работоспособности ПО"
+        }
+      ],
+      "SoftwareSuspiciousActivity": [
+        {
+          "incident_category": "Undefined",
+          "incident_category_description": "Не определена",
+          "type_description": "Подозрительные операции с ПО"
+        }
+      ],
+      "Spam": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Спам"
+        }
+      ],
+      "TrojanHorseDetection": [
+        {
+          "incident_category": "MalwareDetection",
+          "incident_category_description": "Обнаружение вредоносного ПО",
+          "type_description": "Обнаружение троянской программы"
+        }
+      ],
+      "UnauthorizedAccess": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "НСД (несанкционированный доступ)"
+        }
+      ],
+      "UnauthorizedDataChange": [
+        {
+          "incident_category": "DataSecurity",
+          "incident_category_description": "Безопасность данных",
+          "type_description": "Несанкционированное изменение данных"
+        }
+      ],
+      "UnauthorizedDataDeletion": [
+        {
+          "incident_category": "DataSecurity",
+          "incident_category_description": "Безопасность данных",
+          "type_description": "Несанкционированное удаление данных"
+        }
+      ],
+      "Undefined": [
+        {
+          "incident_category": "Undefined",
+          "incident_category_description": "Не определена",
+          "type_description": "Не определен"
+        }
+      ],
+      "UserCompromising": [
+        {
+          "incident_category": "UnauthorizedAccess",
+          "incident_category_description": "Неавторизованный доступ",
+          "type_description": "Компрометация пользователя"
+        }
+      ],
+      "VirusDetection": [
+        {
+          "incident_category": "MalwareDetection",
+          "incident_category_description": "Обнаружение вредоносного ПО",
+          "type_description": "Обнаружение вируса"
+        }
+      ],
+      "VulnerabilityExploitation": [
+        {
+          "incident_category": "Attack",
+          "incident_category_description": "Атака",
+          "type_description": "Эксплуатация уязвимости"
+        }
+      ],
+      "WormDetection": [
+        {
+          "incident_category": "MalwareDetection",
+          "incident_category_description": "Обнаружение вредоносного ПО",
+          "type_description": "Обнаружение сетевого червя"
+        }
+      ]
+    }
+  }
+}

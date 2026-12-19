@@ -11,6 +11,7 @@ from pydantic import Field, model_validator
 
 from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel
 
+from .coordinated import CoordinatedTransformationPayload
 from .registry import NormalizationContext
 
 
@@ -45,7 +46,22 @@ class CaseForm(RegistryModel):
     reason: str | None = Field(default=None, description="Обоснование вердикта")
     limitations: str | None = Field(default=None, description="Ограничения и недоказанные смыслы")
     unused_capture_reasons: dict[str, str] | None = Field(default=None, description="Объяснение для каждого unused capture")
+    coordinated: bool = Field(default=False, description="Whether this is a coordinated onboarding/reuse observation")
+    coordinated_payload: CoordinatedTransformationPayload | None = Field(
+        default=None,
+        description="Closed coordinated operations in canonical JSON shape; required before coordinated submit",
+    )
+    mp_formula: str | None = Field(
+        default=None,
+        description="Optional formula.xp for official SDK validation; coordinated submit requires it, ordinary cases may also store it",
+    )
     submitted_result: CaseResult | None = Field(default=None, description="Собранный submit-ом итог; None до submission")
+
+    @model_validator(mode="after")
+    def check_coordinated_payload(self):
+        if not self.coordinated and self.coordinated_payload is not None:
+            raise ValueError("coordinated_payload_forbidden")
+        return self
 
 
 class ObservationCase(RegistryModel):

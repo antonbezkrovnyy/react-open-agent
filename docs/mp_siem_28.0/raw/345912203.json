@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345912203",
+  "id": "345912203",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "hour, minute, second, timezone",
+  "content": "<p>Функции <monospace>hour</monospace>, <monospace>minute</monospace>, <monospace>second</monospace> и <monospace>timezone</monospace> используются для получения из даты значения часов, минут, секунд и отклонения от UTC. В аргументе функций нужно указать дату с типом данных DateTime. Функции возвращают значения в секундах.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>hour($f1)</code-line><code-line>minute($f1)</code-line><code-line>second($f1)</code-line><code-line>timezone($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 1990-10-31T23:13:04+03:00</code-line><code-line>TEXT = &apos;Example: &#123;$f1=DATETIME&#125;&apos;</code-line><code-line>datafield1 = hour($f1)</code-line><code-line>datafield2 = minute($f1)</code-line><code-line>datafield3 = second($f1)</code-line><code-line>datafield4 = timezone($f1)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;:&quot;20&quot;,</code-line><code-line>#    &quot;datafield2&quot;:&quot;13&quot;,</code-line><code-line>#    &quot;datafield3&quot;:&quot;4&quot;,</code-line><code-line>#    &quot;datafield4&quot;:&quot;10800&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"374722571\"><caption>Приведение типов данных функций hour, minute, second, timezone</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">DateTime</p></td><td><p class=\"text-align-left\">Number</p></td></tr></tbody></table>",
+  "related": null
+}

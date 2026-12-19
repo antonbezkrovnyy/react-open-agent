@@ -41,6 +41,19 @@ Invoke-Step 'taxonomy_agent' @(
     'uv run pytest -q -m "not db"'
 )
 
+Invoke-Step 'rule_orchestration' @(
+    'uv run ruff check src',
+    'uv run pyright',
+    'uv run lint-imports',
+    'uv run pytest -q'
+)
+
+Invoke-Step 'mp_siem_sdk' @(
+    'uv run ruff check src',
+    'uv run pyright',
+    'uv run pytest -q'
+)
+
 Invoke-Step 'web' @(
     'uv run ruff check src',
     'uv run pytest -q'

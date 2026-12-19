@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629591051",
+  "id": "9629591051",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.eight_dot_three_to_fullpath",
+  "content": "<p>Восстанавливает путь к файлу или папке из короткого формата (8.3) в полный.</p><p>Использует параметр <monospace>path</monospace> — путь в формате 8.3 (строка).</p><p>Пример:</p><code-block><code-line>program_files = mpx.windows.eight_dot_three_to_fullpath(r&apos;C:\\PROGRA~1&apos;)</code-line><code-line>print(program_files)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: C:\\Program Files</code-line></code-block>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_343425419",
+  "id": "343425419",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Сравнение: «&gt;=», «&lt;=»",
+  "content": "<p>Результатом применения оператора «меньше или равно» (&lt;=) является значение True, если первый операнд меньше или равен второму, в противном случае — значение False.</p><p>Результатом применения оператора «больше или равно» (&gt;=) является значение True, если первый операнд больше или равен второму, в противном случае — значение False.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>$f1 &gt;= $f2</code-line><code-line>$f1 &lt;= $f2</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 12 2</code-line><code-line>TEXT = &apos;Example: &#123;$f1=NUMBER&#125; &#123;$f2=NUMBER&#125;&apos;</code-line><code-line>datafield1 = $f1 &gt;= $f2</code-line><code-line>datafield2 = $f1 &gt;= 6 * $f2</code-line><code-line>datafield3 = $f1 &gt;= 7 * $f2</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;true&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;true&quot;,</code-line><code-line>#    &quot;datafield3&quot;: &quot;false&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"372892171\"><caption>Приведение типов данных операторов сравнения</caption><colgroup><col style=\"width: 50.0%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Оба операнда</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Number, DateTime</p></td><td><p class=\"text-align-left\">Bool</p></td></tr></tbody></table>",
+  "related": null
+}

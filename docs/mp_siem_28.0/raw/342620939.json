@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_342620939",
+  "id": "342620939",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Математические и логические операторы",
+  "content": "<p>В разделе описаны математические и логические операторы языка XP. При вычислении выражений операторы применяются согласно приоритету.</p><table id=\"368093707\"><caption>Приоритет математических и логических операторов</caption><colgroup><col style=\"width: 14.2%;\"/><col style=\"width: 16.0%;\"/><col style=\"width: 69.7%;\"/></colgroup><thead><tr><th><p class=\"text-align-center-bold\">Приоритет</p></th><th><p class=\"text-align-left-bold\">Оператор</p></th><th><p class=\"text-align-left-bold\">Описание</p></th></tr></thead><tbody><tr><td><p class=\"text-align-center\">1</p></td><td><p class=\"text-align-left\">Вызов функции</p></td><td><p class=\"text-align-left\">—</p></td></tr><tr><td><p class=\"text-align-center\">2</p></td><td><p class=\"text-align-left\">−, not</p></td><td><p class=\"text-align-left\">Унарный минус и логическое отрицание</p></td></tr><tr><td><p class=\"text-align-center\">3</p></td><td><p class=\"text-align-left\">*, div, mod</p></td><td><p class=\"text-align-left\">Умножение, деление и деление по модулю</p></td></tr><tr><td><p class=\"text-align-center\">4</p></td><td><p class=\"text-align-left\">+, −</p></td><td><p class=\"text-align-left\">Сложение и вычитание</p></td></tr><tr><td><p class=\"text-align-center\">5</p></td><td><p class=\"text-align-left\">&lt;, &lt;=, &gt;, &gt;=</p></td><td><p class=\"text-align-left\">Логическое сравнение</p></td></tr><tr><td><p class=\"text-align-center\">6</p></td><td><p class=\"text-align-left\">==, !=</p></td><td><p class=\"text-align-left\">Логические равенство и неравенство</p></td></tr><tr><td><p class=\"text-align-center\">7</p></td><td><p class=\"text-align-left\">and</p></td><td><p class=\"text-align-left\">Конъюнкция (логическое И)</p></td></tr><tr><td><p class=\"text-align-center\">8</p></td><td><p class=\"text-align-left\">or</p></td><td><p class=\"text-align-left\">Дизъюнкция (логическое ИЛИ)</p></td></tr><tr><td><p class=\"text-align-center\">9</p></td><td><p class=\"text-align-left\">=</p></td><td><p class=\"text-align-left\">Присваивание</p></td></tr></tbody></table>",
+  "related": null
+}

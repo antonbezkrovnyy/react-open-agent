@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629396363",
+  "id": "9629396363",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.odbc.mysql_exec",
+  "content": "<p>Выполняет запрос к базе данных MySQL.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li id=\"9567447179\"><monospace>mapping</monospace> — словарь в формате «ключ — значение», который используется в случаях, когда необходимо преобразовать имя столбца из SQL-запроса, например, если в нем есть пробелы, точки или сложно читаемые имена. Ключ — это имя столбца из SQL-запроса, значение — новое имя столбца. Значение по умолчанию — <monospace>None</monospace>;<li id=\"9567448971\"><monospace>port</monospace> — порт (целое число). Значение по умолчанию — <monospace>None</monospace> (используется порт, указанный в профиле);<li id=\"9567450763\"><monospace>query</monospace> — SQL-запрос (строка).</ul><p>Пример:</p><code-block><code-line>users =  mpx.odbc.mysql_exec(query=&apos;SELECT * FROM mysql.user&apos;)</code-line><code-line>result = list()</code-line><code-line>for user in users:</code-line><code-line>    name = user.Name</code-line><code-line>    host = user.Host</code-line><code-line>    password_hash = user.PasswordHash</code-line><code-line>    ssl_type = user.SSLType</code-line><code-line>    # some python code</code-line><code-line>    # some python code</code-line><code-line>    # some python code</code-line><code-line>    result.append(dict(</code-line><code-line>        Name=name,</code-line><code-line>        Host=host,</code-line><code-line>        PasswordHash=password_hash,</code-line><code-line>        SSLType=ssl_type,</code-line><code-line>    ))</code-line><code-line>mpx.data.append(UsersJSON=json.dumps(result, indent=4))</code-line></code-block>",
+  "related": null
+}

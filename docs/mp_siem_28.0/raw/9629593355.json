@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629593355",
+  "id": "9629593355",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.find_files",
+  "content": "<p>Выполняет поиск файлов в заданной папке по маске. Поддерживает рекурсивный поиск и символьные ссылки.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>file_mask</monospace> — маска для поиска файлов в заданной папке (поддерживаются регулярные выражения) (строка);<li><monospace>recursive</monospace> — булево значение: включение (<monospace>True</monospace>) или отключение (<monospace>False</monospace>) рекурсивного поиска на любую глубину;<li><monospace>root_dir</monospace> — корневая папка (строка).</ul><p>Пример:</p><code-block><code-line>files = mpx.windows.find_files(</code-line><code-line>    root_dir=r&apos;C:\\Program Files\\Git&apos;,</code-line><code-line>    file_mask=&apos;*.exe&apos;,</code-line><code-line>    recursive=True</code-line><code-line>)</code-line><code-line>for item in files:</code-line><code-line>    print(item)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: C:\\Program Files\\Git\\git-bash.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\git-cmd.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\unins001.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\bin\\bash.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\bin\\git.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\bin\\sh.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\cmd\\git-gui.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\cmd\\git-lfs.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\cmd\\git-receive-pack.exe</code-line><code-line>root.stdout: C:\\Program Files\\Git\\cmd\\git-upload-pack.exe</code-line></code-block>",
+  "related": null
+}

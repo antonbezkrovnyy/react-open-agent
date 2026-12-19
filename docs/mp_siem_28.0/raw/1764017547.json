@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_1764017547",
+  "id": "1764017547",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Утилита PTSIEMSDK GUI",
+  "content": "<p id=\"5301109899\">Утилита предназначена для создания и отладки отдельных правил нормализации, агрегации, обогащения, корреляции и локализации, для создания табличных списков и макросов, а также для отладки их совместной работы. Добавление правил в MaxPatrol SIEM выполняется через веб-интерфейс Knowledge Base. Утилита входит в комплект поставки MaxPatrol SIEM.</p><h2>Программные требования</h2><p id=\"5301429899\">Поддерживается работа утилиты в Windows 11, 10, 8.1, 7 и Windows Server 2019, 2016, 2012R2, 2008R2 с установленными обновлениями.</p><p>Для работы утилиты требуется следующее ПО:</p><ul><li>Microsoft .NET Framework v4.7.1,<li id=\"5301188491\">Microsoft Visual C++ для Visual Studio 2015, 2017, 2019 и 2022 (x86),<li id=\"5301117963\">Microsoft Visual C++ для Visual Studio 2015, 2017, 2019 и 2022 (x64);<li id=\"5301611787\">Microsoft .NET Runtime 6.0;<li id=\"11646163083\">Microsoft .NET Runtime 10.0.</ul><note>Вы можете скачать это ПО с сайта <a href=\"https://support.microsoft.com\" data-target=\"external\" class=\"mc-link mc-link_underlined\"><span class=\"mc-link__text\">support.microsoft.com</span></a>.</note>",
+  "related": null
+}

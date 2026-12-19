@@ -121,6 +121,30 @@ def lowercase_v1(value: object, context: NormalizationContext) -> str:
     return value.lower()
 
 
+def split_slash_first_v1(value: object, context: NormalizationContext) -> str:
+    if not isinstance(value, str):
+        raise TransformError("invalid_field_type:expected=string")
+    return value.split("/", 1)[0]
+
+
+def iso_datetime_v1(value: object, context: NormalizationContext) -> str:
+    if not isinstance(value, str):
+        raise TransformError("timestamp_requires_string")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise TransformError("invalid_field_type:expected=timestamp") from error
+    if parsed.utcoffset() is not None:
+        return parsed.isoformat()
+    if not context.timezone:
+        raise TransformError("timestamp_requires_timezone")
+    try:
+        zone = ZoneInfo(context.timezone)
+    except ZoneInfoNotFoundError as error:
+        raise TransformError("invalid_context:timezone") from error
+    return parsed.replace(tzinfo=zone).isoformat()
+
+
 def timestamp_parts_v1(value: object, context: NormalizationContext) -> str:
     if not isinstance(value, dict):
         raise TransformError("timestamp_parts_require_object")
@@ -162,6 +186,8 @@ def timestamp_parts_v1(value: object, context: NormalizationContext) -> str:
 TRANSFORM_IMPLEMENTATIONS = {
     "lowercase_v1": lowercase_v1,
     "to_integer_v1": to_integer_v1,
+    "split_slash_first_v1": split_slash_first_v1,
+    "iso_datetime_v1": iso_datetime_v1,
     "bsd_timestamp_no_year_v1": bsd_timestamp_no_year_v1,
     "bsd_timestamp_with_year_v1": bsd_timestamp_with_year_v1,
     "timestamp_parts_v1": timestamp_parts_v1,
@@ -178,6 +204,19 @@ TRANSFORM_METADATA = {
         "input_type": "string",
         "output_type": "integer",
         "description": "Convert a decimal integer token captured as text into a real integer.",
+    },
+    "split_slash_first_v1": {
+        "input_type": "string",
+        "output_type": "string",
+        "description": "Return the first slash-delimited segment without validating or normalizing its contents.",
+    },
+    "iso_datetime_v1": {
+        "input_type": "string",
+        "output_type": "timestamp",
+        "description": (
+            "Parse an ISO 8601 timestamp, preserving an explicit offset; "
+            "naive input requires an explicit context timezone."
+        ),
     },
     "bsd_timestamp_no_year_v1": {
         "input_type": "string",

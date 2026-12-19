@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_6536892043",
+  "id": "6536892043",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "clear_bit",
+  "content": "<p>Функция <monospace>clear_bit</monospace> используется, чтобы установить для конкретного бита числа значение <monospace>0</monospace>. Число указывается в первом аргументе функции, а номер бита, для которого устанавливается значение, — во втором. Нумерация битов начинается с наименьшего значащего бита, имеющего номер 0 (LSb 0).</p><p>Функция возвращает число, которому соответствует измененная последовательность битов.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>clear_bit($f1, $f2)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line># Необработанное событие:</code-line><code-line># Example: 5</code-line><code-line>TEXT = &apos;Example: &#123;$f1=NUMBER&#125;&apos;</code-line><code-line># $f1 == 0000000000000101</code-line><code-line>numfield1 = clear_bit($f1, 2)</code-line><code-line># numfield1 == 0000000000000001</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line># Нормализованное событие &#123;</code-line><code-line>  &quot;numfield1&quot;: 1,</code-line><code-line>  &quot;time&quot;: &quot;2017-10-18T12:00:00.000Z&quot;</code-line><code-line>&#125;</code-line></code-block><table><caption>Приведение типов данных функции clear_bit</caption><colgroup><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Number</p></td><td><p class=\"text-align-left\">Number</p></td><td><p class=\"text-align-left\">Number</p></td></tr></tbody></table>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9562030731",
+  "id": "9562030731",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Примеры заполнения файлов расширения аудита с секциями $converters и $loaders",
+  "content": "<p>В этом разделе приведены примеры заполнения YAML-файлов расширения аудита и Python-скриптов.</p>",
+  "related": null
+}

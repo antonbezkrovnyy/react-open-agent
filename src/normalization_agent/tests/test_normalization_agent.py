@@ -98,6 +98,8 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "request_extraction",
         "explain",
         "report_capability_feedback",
+        "search_mp_siem_reference",
+        "validate_mp_formula",
     ]
     assert {"set_case", "case_status", "submit"}.isdisjoint(names)
     assert "save_draft" not in names

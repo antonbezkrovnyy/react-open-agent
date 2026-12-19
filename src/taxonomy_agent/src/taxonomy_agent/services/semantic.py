@@ -101,7 +101,7 @@ def index_snapshot(
     embedding_model: str | None = None,
     resolve_client: bool = True,
 ) -> dict:
-    """Encode all 666 current documents inside the caller's transaction."""
+    """Encode every document in the selected snapshot inside the caller's transaction."""
     with INDEX_LOCK:
         return _index_snapshot_impl(
             session,

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_662096779",
+  "id": "662096779",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "MACADDR",
+  "content": "<p id=\"1528743819\">Токен <monospace>MACADDR</monospace> используется для распознавания MAC-адреса и преобразования его в тип данных MACAddress.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>TEXT = &apos;&#123;$f=MACADDR&#125;&apos;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: 00:0C:29:27:6E:D0</code-line><code-line>TEXT = &apos;Example: &#123;datafield1=MACADDR&#125;&apos;</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;00:0C:29:27:6E:D0&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"1528742027\"><caption>Приведение типов данных токена MACADDR</caption><colgroup><col style=\"width: 50.0%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">MACAddress</p></td></tr></tbody></table>",
+  "related": null
+}

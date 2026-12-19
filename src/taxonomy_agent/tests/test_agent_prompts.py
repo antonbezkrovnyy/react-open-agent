@@ -5,14 +5,16 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 def test_system_prompt_golden_covers_mapping_and_response_contract():
     prompt = system_prompt()
-    assert prompt_hash(prompt) == "398f94abc1fd860e19934aa364de8d600f00381b449f154951d310cf439306a3"
+    assert prompt_hash(prompt) == "ebb674cdae7712495e7fc2eee2a3ff834efba299cba2510ed27356897c80d177"
     for required in (
         "FULL MP SIEM reference",
         "compact default",
         "search_mappings",
         "ordinary exact and semantic or hybrid",
-        "Author one complete definition with upsert_mapping",
-        "Replace it only for concrete validation or semantic-review repairs",
+        "Author the first complete definition with upsert_mapping within 12 tool calls",
+        "do not research their explicit assignments again with broad synonymous searches",
+        "If a reference query returns no items once, do not reformulate it repeatedly",
+        "Replace the candidate only for concrete validation or semantic-review repairs",
         "controller attaches the exact full observation and computes its evidence",
         "preview_mapping",
         "validate_draft",
@@ -34,6 +36,23 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
         "DateTime output must be UTC",
         "Preserve strict lineage",
         "Do not use vendor-specific prompt hacks",
+        "After every upsert, call validate_draft on that exact latest candidate",
+        "A successful latest validation is a hard stop for research",
+        "preserve the full product identity from parser description",
+        "every candidate must be compiled with official rcc",
+        "the TEXT keyword must remain uppercase",
+        "If rcc reports Missing format",
+        "All nine required fields must precede every optional field",
+        "event_src.vendor and event_src.title must not be placed after subject or object.type",
+        "replayed with normalizer-cli on evidence",
+        "This slot is valid in an ordinary case for any parser",
+        "only coordinated_event is restricted to the scoped RuBackup payload",
+        "mp_formula belongs only in set_case, never inside MappingDefinition",
+        "use inspection.taxonomy and observation.parser.normalization_release exactly",
+        "do not substitute the mp_siem_8.0 schema default",
+        "subject.account.name",
+        "not by mechanically repeating parser_id tokens",
+        "use an evidence-backed constant instead of inventing a normalized source",
         "upsert_mapping JSON schema",
         '"required": ["mappings", "unused_normalized_reasons"]',
         "TaxonomyResponse JSON schema",

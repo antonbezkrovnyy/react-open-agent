@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_10959828491",
+  "id": "10959828491",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "JSON",
+  "content": "<p>Токен <monospace>JSON</monospace> используется для распознавания строки, содержащей объект типа JSON, и преобразует ее в словарь в виде многоуровневого ассоциативного массива. Распознаются все символы до конца строки.</p><p>Особенности токена:</p><ul><li>Не поддерживает квантификаторы.<li>При передаче на вход данных в формате, отличном от объекта типа JSON, событие не будет нормализовано.</ul><p id=\"419636875\">Формат вызова:</p><code-block><code-line>TEXT = &apos;&#123;$f=JSON&#125;&apos;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: &#123;&quot;login&quot;: &quot;admin&quot;, &quot;password&quot;: &quot;supercleveradmin&quot;&#125;</code-line><code-line>TEXT = &apos;Example: &#123;$f = JSON&#125;&apos;</code-line><code-line>datafield1 = $f[&quot;login&quot;]</code-line><code-line>datafield2 = $f[&quot;password&quot;]</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;admin&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;supercleveradmin&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table><caption>Приведение типов данных токена JSON</caption><colgroup><col style=\"width: 50.0%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Dictionary</p></td></tr></tbody></table>",
+  "related": null
+}

@@ -9,6 +9,11 @@
   bundled reference MP SIEM 8.0, SQLAlchemy/Alembic storage, публичный runtime и
   bounded LLM loop с case/research/feedback. Outbox и Dream отсутствуют; их таблицы
   и заготовки запрещены.
+- WP1 MP syntax contour живёт отдельно от `MappingRule` в `domain.models.mp_siem` и
+  `engine.mp_siem`: закрытый AST, renderer/parser и static validation RuBackup 603.
+  `syntax_version="28.0"` не смешивается с taxonomy target/hash; MP runtime, import и
+  codec emulation здесь не реализованы. Новые constructs добавляются только с consumer,
+  официальным evidence, round-trip/static тестами и каталогизированными ошибками.
 - Единственный вход mapping — `TaxonomyObservation`, собранный `build_observation`
   из `NormalizationResult`, ParserDefinition.description, release metadata и полного
   набора FieldDefinition + lineage. Отсутствующие metadata дают typed errors; типы и
@@ -25,7 +30,9 @@
   валидации; `CaseForm` слота verdict не имеет. Модель возвращает decision, который
   loop сверяет с кодовой деривацией и winning submit.
 - Agent tools не сохраняют и не публикуют. `submit` использует последнюю успешную
-  валидацию и case research identity; контроллер затем вызывает save/publish.
+  валидацию и case research identity; контроллер затем вызывает save/publish. Winning terminal
+  submit восстанавливается кодом после graph/budget stop по case+research+state_hash+preview;
+  `budget.exceeded` остаётся честным, незавершённый case по-прежнему failed.
 - Compact `inspect_normalization` не отдаёт lineage или RAW без явного запроса, но включает
   normalized `allowed_values` из FieldDefinition для полных closed-domain value maps.
   Если compaction скрыла inspection, повторяется compact, а не full ради восстановления
@@ -77,8 +84,14 @@
 сортировку и обновить count/hash-тесты осознанно. Старые mapping revisions из той
 же БД не являются источником normalized names.
 
-Ordinary/semantic/hybrid search обязан покрывать ВСЕ 666 documents, включая optional,
-datafield/numfield, descriptions, Enum values и полную category hierarchy. Каждый документ
+Отдельный read-only `reference/mp_siem_28.0.json` содержит 301 field, 311 Enum values и
+311 categories; canonical hash `46690162f81b263d3a8e3b09b63e2aa202af0a52498616eff3e9173ec4e05972`.
+`load_taxonomy("mp_siem_28.0")` загружает его для MP variant validation, а вызов без аргумента
+сохраняет legacy 8.0 behavior. Syntax version и taxonomy content identity не смешиваются.
+
+Ordinary/semantic/hybrid search обязан покрывать ВСЕ documents выбранного snapshot
+(666 для 8.0, 923 для 28.0), включая optional, datafield/numfield, descriptions, Enum values
+и полную category hierarchy. Каждый документ
 имеет `description_en` и aliases (curated для required/network/semantic fields, deterministic
 fallback для остальных); оба языка участвуют в exact text и embeddings без query-time translation.
 Summary сохраняет `metadata` (тип/flags/Enum owner/category hierarchy), а full добавляет
@@ -87,6 +100,19 @@ text/content_hash. Индекс
 `agent_core.embedding`. Lazy reindex и publication reindex атомарны с их транзакцией.
 `provider_mode` честно сообщает `semantic`/`lexical`/`lexical_fallback:<диагноз>`.
 Нельзя сокращать поиск до required fields или глобально отключать настроенный provider.
+
+## Coordinated WP5a и выбор reference
+
+- `TaxonomyService(..., taxonomy="mp_siem_28.0")` явно выбирает 28.0 runtime/search/publication;
+  default `mp_siem_8.0` не меняется. Одна БД не используется как два одновременных active
+  taxonomy registry: cross-reference active release отклоняется typed scope error.
+- `CoordinatedEventPayload` содержит только neutral EventFacts-equivalent значения, не MP
+  assignments. Для scoped RuBackup case `coordinated_event` обязателен перед submit; обычные
+  mappings и legacy cases сохраняют прежний контракт.
+- MP static validation не является runtime replay или external acceptance.
+- `CaseForm.mp_formula` допустим в обычном case любого parser; RuBackup scope ограничивает только
+  `coordinated_event`, а не official XP candidate. `case_status`, `fill_form` и `submit` не должны
+  отклонять non-RuBackup formula как coordinated payload.
 
 ## Проверки
 

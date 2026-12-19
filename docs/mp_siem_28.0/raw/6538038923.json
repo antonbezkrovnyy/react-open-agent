@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_6538038923",
+  "id": "6538038923",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "get_bit",
+  "content": "<p>Функция <monospace>get_bit</monospace> используется для проверки значения конкретного бита числа. Число указывается в первом аргументе функции, а номер бита, значение которого проверяется, — во втором. Нумерация битов начинается с наименьшего значащего бита, имеющего номер 0 (LSb 0).</p><p>Если значение указанного бита равно <monospace>1</monospace>, функция возвращает <monospace>true</monospace>, если <monospace>0</monospace> — <monospace>false</monospace>.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>get_bit($f1, $f2)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line># Необработанное событие:</code-line><code-line># Example: 1</code-line><code-line>TEXT = &apos;Example: &#123;$f1=NUMBER&#125;&apos;</code-line><code-line># $f1 == 0000000000000001</code-line></code-block><p></p><code-block><code-line>datafield1 = string(get_bit($f1, 0))</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line># Нормализованное событие: &#123;</code-line><code-line>  &quot;datafield1&quot;: &quot;true&quot;,</code-line><code-line>  &quot;time&quot;: &quot;2017-10-18T12:00:00.000Z&quot;</code-line><code-line>&#125;</code-line></code-block><table><caption>Приведение типов данных функции get_bit</caption><colgroup><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Number</p></td><td><p class=\"text-align-left\">Number</p></td><td><p class=\"text-align-left\">Bool</p></td></tr></tbody></table>",
+  "related": null
+}

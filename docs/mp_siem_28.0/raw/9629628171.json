@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629628171",
+  "id": "9629628171",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.get_filetime",
+  "content": "<p>Возвращает время создания файла (<monospace>Created</monospace>), последнего изменения файла (<monospace>Changed</monospace>) и последнего открытия файла (<monospace>Opened</monospace>) в формате целого числа.</p><p id=\"9567061387\">Использует параметр <monospace>path</monospace> — полный путь к файлу (строка).</p><p>Пример:</p><code-block><code-line>file_time = mpx.windows.get_filetime(r&apos;C:\\Program Files\\Git\\git-bash.exe&apos;)</code-line><code-line>print(file_time)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: ds~Filesystem.GetFileTime(Changed=1722266288, Created=1663067730, Opened=1742835658)</code-line></code-block>",
+  "related": null
+}

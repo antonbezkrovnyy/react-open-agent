@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_7799360651",
+  "id": "7799360651",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "sort",
+  "content": "<p>Функция <monospace>sort</monospace> используется для сортировки элементов списка.</p><p>Вы можете использовать сортировку только для списков, состоящих из элементов одного типа: строк или чисел. Строки будут отсортированы по алфавиту, числа — по возрастанию.</p><p>Если список состоит из элементов разного типа или содержит элементы неподдерживаемых типов, функция возвращает null.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>sort($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1 = [&quot;Red&quot;, &quot;Green&quot;, &quot;Orange&quot;, &quot;Black&quot;]</code-line><code-line>$f2 = [2, 45, 8, 120]</code-line><code-line>$f4 = sort($f1)</code-line><code-line>$f5 = sort($f2)</code-line><code-line>datafield1 = join($f4, &quot;, &quot;)</code-line><code-line>datafield2 = join($f5, &quot;, &quot;)</code-line><code-line>time = &quot;2024-10-18T12:00:00Z&quot;</code-line><code-line># Нормализованное событие: &#123;</code-line><code-line>  &quot;datafield1&quot;: &quot;Black, Green, Orange, Red&quot;,</code-line><code-line>  &quot;datafield2&quot;: &quot;2, 8, 45, 120&quot;,</code-line><code-line>  &quot;time&quot;: &quot;2024-10-18T12:00:00.000Z&quot;</code-line><code-line>&#125;</code-line></code-block><table><caption>Приведение типов данных функции sort</caption><colgroup><col style=\"width: 50.0%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">List</p></td><td><p class=\"text-align-left\">List, Null</p></td></tr></tbody></table>",
+  "related": null
+}

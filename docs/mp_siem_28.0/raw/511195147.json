@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_511195147",
+  "id": "511195147",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "IPV6",
+  "content": "<p id=\"1526869387\">Токен <monospace>IPV6</monospace> используется для распознавания IP-адреса стандарта IPv6 и преобразования его в тип данных IPAddress.</p><p id=\"2906115467\">Поддерживаются IP-адреса в форматах X:X:X:X:X:X:X.X, X:X:X:X:X:X:D.D.D.D и X:X:X:X:X:X:X.X%S, где X — шестнадцатеричные значения для 16-битовых частей адреса, D — десятичные значения для 8-битовых частей адреса (стандарта IPv4), S — четырехзначное десятичное число. Для замены одного или нескольких нулей в расположенных рядом 16-битовых частях адреса допускается использование двух двоеточий (::).</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>TEXT = &apos;&#123;$f=IPV6&#125;&apos;</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line id=\"2906125835\"># Example: 211:DB8:0:0:8:800:200C:47A 211:DB8:0:0:8:800:192.168.0.1 211:DB8:0:0:8:800:200C:47A%5141</code-line><code-line>TEXT = &apos;Example: &#123;event_src.host=IPV6&#125; &#123;src.host=IPV6&#125; &#123;dst.host=IPV6&#125;&apos;</code-line><code-line>time = &quot;2021-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line id=\"2906153355\">#    &quot;event_src.host&quot;: &quot;211:DB8:0:0:8:800:200C:47A&quot;,</code-line><code-line>#    &quot;src.host&quot;: &quot;211:DB8:0:0:8:800:192.168.0.1&quot;,</code-line><code-line>#    &quot;dst.host&quot;: &quot;211:DB8:0:0:8:800:200C:47A&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2021-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"1526867595\"><caption>Приведение типов данных токена IPV6</caption><colgroup><col style=\"width: 50.0%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">IPAddress</p></td></tr></tbody></table>",
+  "related": null
+}

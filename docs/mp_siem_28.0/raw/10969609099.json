@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_10969609099",
+  "id": "10969609099",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "json",
+  "content": "<attention id=\"385180939\">Функция может использоваться только при создании правил нормализации.</attention><p>Функция <monospace>json</monospace> используется для разбора строки (данные типа String) с разметкой JSON и преобразования ее в словарь в виде многоуровневого ассоциативного массива.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>json($f1)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: Json data: &#123;&quot;login&quot;: &quot;admin&quot;, &quot;password&quot;: &quot;supercleveradmin&quot;&#125; Text data: some text</code-line><code-line>TEXT = &apos;Example: Json data: &#123;$f = UNTIL(&quot;Text data:&quot;)&#125; some text&apos;</code-line><code-line>$j = json($f)</code-line><code-line>datafield1 = $j[&quot;login&quot;]</code-line><code-line>datafield2 = $j[&quot;password&quot;]</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;admin&quot;,</code-line><code-line>#    &quot;datafield2&quot;: &quot;supercleveradmin&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table><caption>Приведение типов данных функции json</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">String</p></td><td><p class=\"text-align-left\">Dictionary</p></td></tr></tbody></table>",
+  "related": null
+}

@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_9629638539",
+  "id": "9629638539",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "mpx.windows.powershell_exec",
+  "content": "<p>Выполняет PowerShell-запрос.</p><p id=\"9567068043\">Использует следующие параметры:</p><ul><li><monospace>scheduler</monospace> — булево значение: разрешает (<monospace>True</monospace>) или запрещает (<monospace>False</monospace>) запуск команды через планировщик задач. Значение по умолчанию — <monospace>False</monospace>;<li><monospace>script</monospace> — PowerShell-скрипт (строка).</ul><p>Пример:</p><code-block><code-line>processes = mpx.windows.powershell_exec(script=&apos;Get-Process&apos;)</code-line><code-line>print(processes)</code-line></code-block><p>Пример результата:</p><code-block><code-line>root.stdout: Handles NPM(K) PM(K) WS(K) CPU(s) Id SI ProcessName</code-line><code-line>root.stdout: ------- ------ ----- ----- ------ -- -- -----------</code-line><code-line>root.stdout: 133 8 1896 6592 7764 0 armsvc</code-line><code-line>root.stdout: 220 17 8504 14512 32,36 16320 0 audiodg</code-line><code-line>root.stdout: 196 13 2672 11668 0,16 7236 1 AutoModeDetect</code-line><code-line>root.stdout: 4162 159 322776 235340 7896 0 avp</code-line><code-line>root.stdout: 455 27 9708 15032 12004 0 avp</code-line><code-line>root.stdout: 460 36 13920 3272 14728 0 avpsus</code-line><code-line>....</code-line></code-block>",
+  "related": null
+}

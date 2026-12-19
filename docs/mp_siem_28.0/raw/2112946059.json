@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_2112946059",
+  "id": "2112946059",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "pack, формирование пакета для импорта",
+  "content": "<p>Ключ <monospace>pack</monospace> позволяет использовать утилиту для формирования пакетов с объектами для импорта в Knowledge Base.</p><p id=\"788598539\">Формат запуска:</p><code-block><code-line>kbtools</code-line><code-line>    pack</code-line><code-line>    --source &lt;Путь к папке с объектами&gt;</code-line><code-line>    --output &lt;Путь к файлу с расширением .kb&gt;</code-line></code-block><p>Ключи для настройки формирования пакета:</p><ul><li><monospace>--source</monospace> или <monospace>-s</monospace><p>Путь к папке с объектами (обязательный ключ).</p><li><monospace>--output</monospace> или <monospace>-o</monospace><p>Путь и название для сохранения файла для импорта (обязательный ключ).</p></ul><p id=\"419633675\">Пример:</p><code-block><code-line id=\"8161257227\">/var/lib/deployed-roles/kb-application/kb/tools/kbtools/kbtools pack --source /var/lib/deployed-roles/kb-application/kb/tools/Set_1 --output /var/lib/deployed-roles/kb-application/kb/tools/Set_1_content_mod.kb</code-line></code-block>",
+  "related": null
+}

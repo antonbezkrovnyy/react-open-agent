@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_7014550539",
+  "id": "7014550539",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Search Parser",
+  "content": "<p>Для передачи данных в секцию <monospace>$loaders</monospace> из трансформера Search Parser используются функции.</p><p>Трансформер Search Parser ищет текст по заданному регулярному выражению, в котором можно определить именованные группы. В результате поиска в группы попадает текст, соответствующий описанному шаблону. Чтобы получить текст из именованной группы, необходимо применить функцию, которая извлекает значение только из этой группы.</p><p>Структура трансформера:</p><code-block><code-line>$transformers:</code-line><code-line>    &lt;Имя трансформера&gt;</code-line><code-line>        $template: &lt;Имя плагина&gt;</code-line><code-line>        $pattern: &lt;Регулярное выражение&gt;</code-line><code-line>        $schema: &lt;Схема получаемых данных&gt;</code-line><code-line>            &lt;Поле&gt;: &lt;Тип данных&gt;</code-line><code-line>     &lt;Название функции&gt;:</code-line><code-line>         $template: function</code-line><code-line>         $apply: &lt;Имя трансформера&gt;</code-line><code-line>         $output: &lt;Поле регулярного выражения&gt;</code-line></code-block><p>Имя трансформера, имя плагина и схема данных являются обязательными полями. Функции используются в секции <monospace>$loaders</monospace> для получения результата работы трансформера.</p><h2 id=\"678118411\">Пример</h2><code-block><code-line>$transformers:</code-line><code-line>    NameVersionParser:</code-line><code-line>        $template: regexp_search</code-line><code-line>        $pattern: &apos;^.*(?P&lt;Name&gt;\\S+)\\s+(?P&lt;Version&gt;\\d+\\.\\d+\\.\\d+).*$&apos;</code-line><code-line>        $schema: </code-line><code-line>            Name: String</code-line><code-line>            Version: String</code-line><code-line>     get_name:</code-line><code-line>         $template: function</code-line><code-line>         $apply: NameVersionParser</code-line><code-line>         $output: Name</code-line><code-line>     get_version:</code-line><code-line>         $template: function</code-line><code-line>         $apply: NameVersionParser</code-line><code-line>         $output: Version</code-line></code-block>",
+  "related": null
+}

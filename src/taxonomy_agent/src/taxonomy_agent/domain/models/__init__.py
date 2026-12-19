@@ -1,6 +1,7 @@
 """Public domain model exports."""
 
 from taxonomy_agent.domain.models.case import CaseForm, CaseResult, ObservationCase, TaxonomyVerdict
+from taxonomy_agent.domain.models.coordinated import COORDINATED_RUBACKUP_PARSER_ID, CoordinatedEventPayload
 from taxonomy_agent.domain.models.errors import ERROR_CATALOG, ErrorSpec, explain_error
 from taxonomy_agent.domain.models.mapping import (
     MappingCondition,
@@ -15,6 +16,25 @@ from taxonomy_agent.domain.models.mapping import (
     TaxonomyObservation,
     UnusedCapture,
 )
+from taxonomy_agent.domain.models.mp_siem import (
+    MpAssignment,
+    MpCsvIndex,
+    MpFieldRef,
+    MpKeyLookup,
+    MpKeyValueToken,
+    MpRuleParseResult,
+    MpSiemRule,
+    MpSiemRuleVariant,
+    MpSimpleToken,
+    MpStaticCapture,
+    MpStringLiteral,
+    MpTextCapture,
+    MpTextChoice,
+    MpTextLiteral,
+    MpTextTemplate,
+    MpUntilToken,
+    MpVariableRef,
+)
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.domain.models.search import TaxonomyDocument, TaxonomyDocumentKind
 from taxonomy_agent.domain.models.tool_results import ToolResult
@@ -23,6 +43,8 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyFiel
 __all__ = [
     "CaseForm",
     "CaseResult",
+    "COORDINATED_RUBACKUP_PARSER_ID",
+    "CoordinatedEventPayload",
     "ERROR_CATALOG",
     "ObservationCase",
     "TaxonomyResponse",
@@ -35,6 +57,23 @@ __all__ = [
     "MappingProvenance",
     "MappingResult",
     "MappingRule",
+    "MpAssignment",
+    "MpCsvIndex",
+    "MpFieldRef",
+    "MpKeyLookup",
+    "MpKeyValueToken",
+    "MpRuleParseResult",
+    "MpSiemRule",
+    "MpSiemRuleVariant",
+    "MpSimpleToken",
+    "MpStaticCapture",
+    "MpStringLiteral",
+    "MpTextCapture",
+    "MpTextChoice",
+    "MpTextLiteral",
+    "MpTextTemplate",
+    "MpUntilToken",
+    "MpVariableRef",
     "ObservationBuildResult",
     "ObservedNormalizedField",
     "ParserMetadata",

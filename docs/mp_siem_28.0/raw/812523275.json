@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_812523275",
+  "id": "812523275",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "Отладка правил корреляции",
+  "content": "<p id=\"1223987467\">Каждое правило корреляции сохраняется в отдельном файле <monospace>&lt;Название правила&gt;.co</monospace>. Файлы правил корреляции MaxPatrol SIEM вы можете найти в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace> в папке <monospace>correlation-rules</monospace>. Для отладки правил корреляции вы можете использовать утилиты <monospace>router-cli</monospace> и <monospace>correlator-cli</monospace>. При отладке вам могут потребоваться дополнительные файлы.</p><h2 id=\"1223897611\">fpta_db.db</h2><p>Файл содержит БД табличных списков. Для создания и изменения БД вы можете использовать утилиту <monospace>fpta_filler</monospace>.</p><h2 id=\"1223976971\">rules_graph.json</h2><p>Граф корреляции — файл формата JSON, описывающий совокупность всех последовательностей событий, приводящих к регистрации корреляционного события, указанных во всех условиях используемых правил корреляции.</p><p>Для создания графа корреляции вы можете использовать утилиту <monospace>rcc</monospace>.</p><h2 id=\"1223936267\">schema.json</h2><p>Файл формата JSON содержит схему для создания БД табличных списков. Вы можете использовать файл, расположенный в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace> или по аналогии <a href=\"ru-RU/1217879691/portal\" class=\"mc-link mc-link_underlined\"><span class=\"mc-link__text\">создать собственный файл</span></a>.</p><h2 id=\"1223593355\">taxonomy.json</h2><p>Файл формата JSON, содержит схему полей событий MaxPatrol SIEM. Вы можете использовать файл, расположенный в архиве <monospace>knowledgebase_&lt;Дата экспорта&gt;.zip</monospace>.</p>",
+  "related": null
+}

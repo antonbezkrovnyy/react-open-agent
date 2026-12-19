@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_345318283",
+  "id": "345318283",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "in_list",
+  "content": "<p>Функция <monospace>in_list</monospace> используется для поиска в списке. В первом аргументе функции указывается список с типом данных List, во втором аргументе — искомое значение. Если значение найдено в списке, функция возвращает True, в ином случае — False. При поиске учитывается тип данных аргументов.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>in_list($f1, $f2)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example</code-line><code-line>TEXT = &apos;Example&apos;</code-line><code-line>$f1 = [&quot;Red&quot;, &quot;Green&quot;, &quot;Orange&quot;]</code-line><code-line>datafield1 = in_list($f1, &quot;Green&quot;)</code-line><code-line>datafield2 = in_list($f1, &quot;Blue&quot;)</code-line><code-line>time = &quot;2017-10-18T12:00:00Z&quot;</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;datafield1&quot;: &quot;true&quot;,</code-line><code-line>#    &quot;datafield1&quot;: &quot;false&quot;,</code-line><code-line>#    &quot;time&quot;: &quot;2017-10-18T12:00:00Z&quot;&#125;</code-line></code-block><table id=\"373748875\"><caption>Приведение типов данных функции in_list</caption><colgroup><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/><col style=\"width: 33.3%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Первый аргумент</p></th><th><p class=\"text-align-left-bold\">Второй аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">List</p></td><td><p class=\"text-align-left\">Любой</p></td><td><p class=\"text-align-left\">Bool</p></td></tr></tbody></table>",
+  "related": null
+}

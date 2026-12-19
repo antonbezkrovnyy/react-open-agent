@@ -5,6 +5,7 @@ description = "Deterministic normalized-event mapping to the MaxPatrol SIEM 8.0 
 requires-python = ">=3.14"
 dependencies = [
     "agent-core",
+    "mp-siem-sdk",
     "normalization-agent",
     "parser-agent",
     "alembic>=1.14,<2",
@@ -31,6 +32,7 @@ dev = [
 
 [tool.uv.sources]
 agent-core = { path = "../agent_core", editable = true }
+mp-siem-sdk = { path = "../mp_siem_sdk", editable = true }
 normalization-agent = { path = "../normalization_agent", editable = true }
 parser-agent = { path = "../parser_agent", editable = true }
 

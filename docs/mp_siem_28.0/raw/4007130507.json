@@ -1,0 +1,11 @@
+{
+  "_id": "ru-RU_siem_28.0_help_4007130507",
+  "id": "4007130507",
+  "locale": "ru-RU",
+  "project": "siem",
+  "version": "28.0",
+  "type": "help",
+  "title": "decode",
+  "content": "<p>Функция <monospace>decode</monospace> используется для преобразования данных типа Buffer в строку (данные типа String). В первом аргументе необходимо указать преобразуемые данные типа Buffer. Во втором аргументе необходимо указать кодировку получаемой строки — UTF-8 или UCS2-LE.</p><p id=\"419636875\">Формат вызова:</p><code-block><code-line>decode($f, &quot;UTF-8&quot;)</code-line></code-block><h2 id=\"678118411\">Пример</h2><code-block><code-line id=\"1274443275\"># Необработанное событие:</code-line><code-line># Example: aGVsbG8gd29ybGQ=</code-line><code-line>TEXT = &apos;Example: &#123;$f=BASE64&#125;&apos;</code-line><code-line>time = &quot;2018-04-27T10:52:47Z&quot;</code-line><code-line>datafield1 = decode(buffer_from_base64($f), &quot;UTF-8&quot;)</code-line><code-line id=\"1274444811\"># Нормализованное событие: &#123;</code-line><code-line>#    &quot;time&quot;: &quot;2018-04-27T10:52:47Z&quot;,</code-line><code-line>#    &quot;datafield1&quot;: &quot;hello world&quot;&#125;</code-line></code-block><table><caption>Приведение типов данных функции decode</caption><colgroup><col style=\"width: 49.9%;\"/><col style=\"width: 50.0%;\"/></colgroup><thead><tr><th><p class=\"text-align-left-bold\">Аргумент</p></th><th><p class=\"text-align-left-bold\">Результат</p></th></tr></thead><tbody><tr><td><p class=\"text-align-left\">Buffer</p></td><td><p class=\"text-align-left\">String</p></td></tr></tbody></table>",
+  "related": null
+}
