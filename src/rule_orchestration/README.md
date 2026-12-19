@@ -108,6 +108,15 @@ import, differential or vendor-acceptance evidence. Real execution still require
 a graph actually built from the generated formula and matching KB/taxonomy, vendor-confirmed evidence,
 and a separate real MP import acceptance check.
 
+## Official artifact handoff
+
+`run_agent_candidate(..., mp_artifact=..., mp_formula=..., mp_validation=...)` принимает один полный
+официальный артефакт вместо повторного lowering. `MpSiemBackend.supply` проверяет formula/graph identity,
+`ok=graph/replay` и покрытие всех evidence case ids, затем ставит MP validation/replay `passed` без второго
+`rcc`. `MpSiemVariant.formula` может существовать без custom AST; `render_mp_formula` возвращает такую
+формулу напрямую. Для следующего acceptance `MpAcceptanceEnvironment(formulas_graph_bytes=...)` безопасно
+материализует graph bytes во временный `formulas_graph.json` и удаляет его после прогона.
+
 ## WP5a agent payload assembly
 
 Три существующих агента могут передать package-local payloads как JSON-compatible mappings:

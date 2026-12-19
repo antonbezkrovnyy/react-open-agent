@@ -1,5 +1,6 @@
 """Public deterministic taxonomy runtime for persistence, search and event mapping."""
 
+from threading import RLock
 from typing import cast
 
 from normalization_agent.domain.models.registry import NormalizationResult
@@ -44,6 +45,8 @@ class TaxonomyService:
         self._embedding_client = embedding_client
         self._embedding_model = embedding_model or model_name()
         self._semantic_mode: SemanticMode = semantic_mode or cast(SemanticMode, configured_semantic_mode())
+        self._search_services: dict[tuple[str, str], TaxonomySearchService] = {}
+        self._search_services_lock = RLock()
 
     def _client(self):
         if self._semantic_mode == "lexical":
@@ -163,42 +166,74 @@ class TaxonomyService:
         )
 
     def _search_service(self, snapshot: TaxonomySnapshot, *, build_semantic_index: bool) -> TaxonomySearchService:
-        client = self._client() if build_semantic_index else None
-        if not build_semantic_index or client is None:
-            return TaxonomySearchService(
+        cache_key = (snapshot.content_hash, self._embedding_model)
+        with self._search_services_lock:
+            cached = self._search_services.get(cache_key)
+            if cached is not None:
+                return cached
+            client = self._client() if build_semantic_index else None
+            if not build_semantic_index or client is None:
+                return TaxonomySearchService(
+                    snapshot,
+                    embedding_client=client,
+                    embedding_model=self._embedding_model,
+                    semantic_mode=self._semantic_mode,
+                )
+            vectors: dict[str, list[float]] = {}
+            index_error = ""
+            try:
+                with session_scope() as session:
+                    indexed = index_snapshot(
+                        session,
+                        snapshot,
+                        client=client,
+                        embedding_model=self._embedding_model,
+                    )
+                    if not indexed.get("ok"):
+                        session.rollback()
+                        index_error = str(indexed.get("error", "semantic_index_failed"))
+                    else:
+                        vectors = {
+                            record.document_id: record.vector
+                            for record in semantic_index.all_embeddings(session, self._embedding_model)
+                        }
+            except Exception as error:
+                index_error = type(error).__name__
+            service = TaxonomySearchService(
                 snapshot,
                 embedding_client=client,
                 embedding_model=self._embedding_model,
                 semantic_mode=self._semantic_mode,
+                preloaded_vectors=vectors if not index_error else None,
+                index_error=index_error,
             )
-        vectors: dict[str, list[float]] = {}
-        index_error = ""
-        try:
-            with session_scope() as session:
-                indexed = index_snapshot(
-                    session,
-                    snapshot,
-                    client=client,
-                    embedding_model=self._embedding_model,
-                )
-                if not indexed.get("ok"):
-                    session.rollback()
-                    index_error = str(indexed.get("error", "semantic_index_failed"))
-                else:
-                    vectors = {
-                        record.document_id: record.vector
-                        for record in semantic_index.all_embeddings(session, self._embedding_model)
-                    }
-        except Exception as error:
-            index_error = type(error).__name__
-        return TaxonomySearchService(
-            snapshot,
-            embedding_client=client,
-            embedding_model=self._embedding_model,
-            semantic_mode=self._semantic_mode,
-            preloaded_vectors=vectors if not index_error else None,
-            index_error=index_error,
-        )
+            if not index_error:
+                self._search_services[cache_key] = service
+            return service
+
+    def prewarm(self) -> dict:
+        """Build and cache the active snapshot's model-scoped search service and persistent vectors."""
+        snapshot = self.load_active()
+        service = self._search_service(snapshot, build_semantic_index=True)
+        index_error = service._index_error
+        if index_error:
+            provider_mode = f"lexical_fallback:{index_error}"
+        elif service.embedding_client is not None:
+            provider_mode = "semantic"
+        elif self._semantic_mode == "semantic":
+            provider_mode = "lexical_fallback:embedding_client_unavailable"
+        else:
+            provider_mode = "lexical"
+        result = {
+            "ok": not index_error,
+            "content_hash": snapshot.content_hash,
+            "embedding_model": self._embedding_model,
+            "indexed": len(service.documents),
+            "provider_mode": provider_mode,
+        }
+        if index_error:
+            result["error"] = index_error
+        return result
 
     def search_taxonomy(
         self,

@@ -18,10 +18,14 @@ Deterministic coordinated-rule contracts. This package is not an LLM agent and h
 - Shared semantics stay target-neutral. Native lowering lives in `engine/native.py` +
   `services/native.py`; MP TEXT/assignments/expressions live only in `engine/mp_siem.py` +
   `services/mp_siem.py`. KUMA artifacts are forbidden without a separate confirmed consumer.
-- MP validation is static taxonomy validation plus AST/text/AST round-trip only. It may set
-  `validation=passed`, never `replay=passed`; replay stays `pending` and external MP acceptance
+- MP validation is static taxonomy validation plus AST/text/AST round-trip only for deterministic lowering.
+  It may set `validation=passed`, never `replay=passed`; replay stays `pending` and external MP acceptance
   stays `unavailable` until a real SDK/KB/MP SIEM environment proves them. Generated rule and
   formula are optional only for pending/failed/unsupported/stale unfinished candidates.
+- Independently validated `MpGraphArtifact + formula + MpValidationReport` may be supplied without
+  custom AST: `MpSiemBackend.supply` checks identities and evidence coverage and may set both
+  validation/replay `passed`. `MpAcceptanceEnvironment(formulas_graph_bytes=...)` materializes the
+  same graph for differential execution instead of compiling it again.
 - Every operation is a discriminated closed model with an actual RuBackup consumer. No generic
   expression language, unused fields, placeholder modules, or future-target stubs.
 - Statuses are derived by controller code, never by a model. Validation, replay and external

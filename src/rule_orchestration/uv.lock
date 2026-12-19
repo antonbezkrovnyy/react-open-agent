@@ -1304,6 +1304,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "agent-core" },
+    { name = "mp-siem-sdk" },
     { name = "normalization-agent" },
     { name = "parser-agent" },
     { name = "pydantic" },
@@ -1321,6 +1322,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "agent-core", editable = "../agent_core" },
+    { name = "mp-siem-sdk", editable = "../mp_siem_sdk" },
     { name = "normalization-agent", editable = "../normalization_agent" },
     { name = "parser-agent", editable = "../parser_agent" },
     { name = "pydantic", specifier = ">=2.12,<3" },

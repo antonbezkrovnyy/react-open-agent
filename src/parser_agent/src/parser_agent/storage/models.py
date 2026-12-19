@@ -103,7 +103,7 @@ class SemanticEmbeddingRecord(Base):
     entity_kind: Mapped[str] = mapped_column(String, primary_key=True)
     entity_id: Mapped[str] = mapped_column(String, primary_key=True)
     content_hash: Mapped[str] = mapped_column(String)
-    model_name: Mapped[str] = mapped_column(String)
+    model_name: Mapped[str] = mapped_column(String, primary_key=True)
     vector: Mapped[list] = mapped_column(JSON_VALUE)
 
 

@@ -269,6 +269,62 @@ def test_semantic_index_batches_and_skips_unchanged_snapshot(postgres_registry, 
     assert client.inputs == []
 
 
+def test_semantic_index_bulk_loads_existing_rows(postgres_registry, monkeypatch):
+    import parser_agent.services.semantic as semantic
+
+    client = FakeEmbeddings()
+    monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
+    monkeypatch.setenv("EMBED_API_MODEL", "fake")
+    loads = 0
+    all_embeddings = semantic.registry_storage.all_embeddings
+
+    def counted_all_embeddings(session, model_name):
+        nonlocal loads
+        loads += 1
+        return all_embeddings(session, model_name)
+
+    def unexpected_per_document_lookup(*args, **kwargs):
+        raise AssertionError("per-document embedding lookup is forbidden")
+
+    monkeypatch.setattr(semantic.registry_storage, "all_embeddings", counted_all_embeddings)
+    monkeypatch.setattr(semantic.registry_storage, "find_embedding", unexpected_per_document_lookup)
+    with postgres_registry.Session(postgres_registry.engine()) as session:
+        result = semantic.index_snapshot(session, characterization_snapshot(), client=client)
+        session.commit()
+    assert result["ok"] is True
+    assert loads == 1
+
+
+def test_semantic_index_isolates_models_across_a_b_a(postgres_registry, monkeypatch):
+    import parser_agent.services.semantic as semantic
+
+    class ModelBatchEmbeddings(FakeEmbeddings):
+        def __init__(self):
+            super().__init__()
+            self.batch_models = []
+
+        def create(self, model, input):
+            if isinstance(input, list):
+                self.batch_models.append(model)
+            return super().create(model, input)
+
+    client = ModelBatchEmbeddings()
+    current_model = "model-a"
+    monkeypatch.setattr(semantic, "model_name", lambda: current_model)
+    snapshot = characterization_snapshot()
+    expected_ids = {(item["kind"], item["id"]) for item in semantic.documents(snapshot)}
+    with postgres_registry.Session(postgres_registry.engine()) as session:
+        for current_model in ("model-a", "model-b", "model-a"):
+            result = semantic.index_snapshot(session, snapshot, client=client)
+            assert result["ok"] is True
+        session.commit()
+        model_a = semantic.registry_storage.all_embeddings(session, "model-a")
+        model_b = semantic.registry_storage.all_embeddings(session, "model-b")
+    assert client.batch_models == ["model-a", "model-b"]
+    assert {(item.entity_kind, item.entity_id) for item in model_a} == expected_ids
+    assert {(item.entity_kind, item.entity_id) for item in model_b} == expected_ids
+
+
 def test_parallel_embedding_upsert_is_atomic(postgres_registry):
     from concurrent.futures import ThreadPoolExecutor
     from parser_agent.storage import semantic_index

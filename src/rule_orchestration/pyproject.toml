@@ -8,6 +8,7 @@ dependencies = [
     "parser-agent",
     "normalization-agent",
     "taxonomy-agent",
+    "mp-siem-sdk",
     "pydantic>=2.12,<3",
 ]
 
@@ -24,6 +25,7 @@ agent-core = { path = "../agent_core", editable = true }
 parser-agent = { path = "../parser_agent", editable = true }
 normalization-agent = { path = "../normalization_agent", editable = true }
 taxonomy-agent = { path = "../taxonomy_agent", editable = true }
+mp-siem-sdk = { path = "../mp_siem_sdk", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

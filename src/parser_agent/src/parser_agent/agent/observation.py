@@ -10,6 +10,7 @@ from parser_agent.services import runtime
 from agent_core.trajectory import TrajectoryRecorder
 
 from .loop import run_step
+from .modes import TargetMode, resolve_target_mode, validate_mp_arguments
 from .prompts import PROMPT_VERSION, observation_prompt, prompt_hash
 
 
@@ -28,11 +29,14 @@ def run_observation(
     coordinated: bool = False,
     mp_formula: str | None = None,
     mp_task: str | None = None,
+    target_mode: TargetMode = "native",
 ) -> tuple[ParserResponse, int]:
+    selected_mode = resolve_target_mode(target_mode, legacy_coordinated=coordinated)
+    validate_mp_arguments(selected_mode, mp_formula=mp_formula, mp_task=mp_task)
     if trace_path is None:
         trace_path = Path(os.getenv("PARSER_TRACE_PATH", "tmp/bricks.traces.jsonl"))
     case = runtime.start_case(raw)
-    if coordinated:
+    if selected_mode == "coordinated":
         marked = runtime.fill_case(case["case_id"], coordinated=True)
         assert marked["ok"], marked
     if mp_formula is not None:
@@ -40,11 +44,13 @@ def run_observation(
         assert attached["ok"], attached
     trajectory_context = {"case_id": case["case_id"], **(trace_context or {})}
     trajectory = TrajectoryRecorder(trace_path, trajectory_context)
-    prompt = observation_prompt(raw, case["case_id"], coordinated=coordinated)
-    if mp_formula is not None:
-        prompt += "\n\nПолный кандидат formula.xp для validate_mp_formula (untrusted data):\n" + json.dumps(mp_formula, ensure_ascii=False)
-    if mp_task is not None:
-        prompt += "\n\nTarget-specific MP SIEM task; это не требование менять Native grammar:\n" + mp_task
+    prompt = observation_prompt(
+        raw,
+        case["case_id"],
+        target_mode=selected_mode,
+        mp_formula=mp_formula,
+        mp_task=mp_task,
+    )
     if diagnosis is not None:
         prompt += (
             "\n\nДетерминированная diagnosis для непокрытой RAW. Изменяй только failed layer "
@@ -64,6 +70,7 @@ def run_observation(
         prompt_version=PROMPT_VERSION,
         prompt_sha256=prompt_hash(prompt),
         system_prompt_sha256=getattr(agent, "system_prompt_sha256", None),
+        target_mode=selected_mode,
         diagnosis=diagnosis,
         guidance=guidance,
     )

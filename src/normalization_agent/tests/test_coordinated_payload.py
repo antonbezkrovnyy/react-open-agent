@@ -182,7 +182,7 @@ def test_set_case_scope_and_tool_submit_gates(published):
         saved_drafts=set(),
         allow_save=False,
     )
-    tools = {item.name: item for item in build_tools(session)}
+    tools = {item.name: item for item in build_tools(session, target_mode="coordinated")}
     case = start_case("test.auth", RAW)
 
     tools["set_case"].invoke({"case_id": case["case_id"], "reason": "Coordinated reuse", "coordinated": True})

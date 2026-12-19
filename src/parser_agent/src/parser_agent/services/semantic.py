@@ -200,11 +200,16 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
         ])
         if registry_storage.index_state(session, model_name()) == state_hash:
             return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
-        pending = []
-        for document in items:
-            existing = registry_storage.find_embedding(session, document["kind"], document["id"], model_name())
-            if existing is None or existing.content_hash != document["content_hash"]:
-                pending.append(document)
+        existing = {
+            (record.entity_kind, record.entity_id): record
+            for record in registry_storage.all_embeddings(session, model_name())
+        }
+        pending = [
+            document
+            for document in items
+            if (record := existing.get((document["kind"], document["id"]))) is None
+            or record.content_hash != document["content_hash"]
+        ]
         for start in range(0, len(pending), 64):
             batch = pending[start:start + 64]
             vectors = encode_batch(client, batch)
@@ -237,7 +242,7 @@ def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], ti
                     mode = f"lexical_fallback:{index_result.get('error', 'semantic_index_failed')}"
                 else:
                     session.commit()
-                    records = registry_storage.all_embeddings(session)
+                    records = registry_storage.all_embeddings(session, model_name())
                     vectors = {(record.entity_kind, record.entity_id): record.vector for record in records}
                     mode = "semantic"
             except Exception as error:

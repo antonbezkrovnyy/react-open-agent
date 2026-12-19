@@ -7,7 +7,7 @@ statistics and a non-empty not-normalized artifact. No schema is invented for --
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import math
@@ -49,6 +49,7 @@ class MpAcceptanceEnvironment:
 
     normalizer_cli: str | Path | None = None
     formulas_graph: str | Path | None = None
+    formulas_graph_bytes: bytes | None = None
     knowledge_base: str | Path | None = None
     sdk_library_dir: str | Path | None = None
     taxonomy: TaxonomySnapshot | None = None
@@ -225,6 +226,18 @@ class MpAcceptanceAdapter:
         self._runner = runner or _default_runner
 
     def run(self, bundle: RuleBundle, environment: MpAcceptanceEnvironment) -> MpAcceptanceRun:
+        """Materialize an in-memory graph when supplied, then execute the differential."""
+        if environment.formulas_graph_bytes is None:
+            return self._run_with_materialized_graph(bundle, environment)
+        with tempfile.TemporaryDirectory(prefix="rule-orchestration-graph-") as temporary:
+            graph_path = Path(temporary) / "formulas_graph.json"
+            graph_path.write_bytes(environment.formulas_graph_bytes)
+            return self._run_with_materialized_graph(
+                bundle,
+                replace(environment, formulas_graph=graph_path),
+            )
+
+    def _run_with_materialized_graph(self, bundle: RuleBundle, environment: MpAcceptanceEnvironment) -> MpAcceptanceRun:
         """Run one process per evidence case, or return explicit acceptance_unavailable."""
         current = bundle.identified()
         graph_hash = ""

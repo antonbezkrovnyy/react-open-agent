@@ -75,6 +75,7 @@ with TrajectoryRecorder(TAXONOMY_TRACE, {"kind": "cisco-agent-authored-mp-formul
             + checkpoint["formula"]
         ),
         create_case=True,
+        target_mode="mp",
         allow_save=True,
         allow_publish=False,
         trajectory=trajectory,

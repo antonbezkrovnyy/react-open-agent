@@ -535,6 +535,55 @@ def test_fake_model_end_to_end_submits_saves_without_publish_and_rejects_other_r
     assert "draft" not in rejected
 
 
+def test_terminal_submit_requires_no_additional_model_turn(
+    taxonomy_service: TaxonomyService,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+    monkeypatch,
+):
+    _patch_inspection(monkeypatch, taxonomy_service, observation)
+    captured = {}
+    turns = {"count": 0}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            turns["count"] += 1
+            tools = {tool.name: tool for tool in captured["tools"]}
+            assert tools["upsert_mapping"].invoke({"mapping": definition.model_dump(mode="json")})["ok"]
+            assert tools["preview_mapping"].invoke({})["ok"] is True
+            validation = tools["validate_draft"].invoke({"detail": "full"})
+            assert validation["ok"] is True
+            assert tools["set_case"].invoke({
+                "case_id": captured["case_id"], "reason": "Exact evidence passes.",
+            })["ok"] is True
+            submitted = tools["submit"].invoke({"case_id": captured["case_id"]})
+            assert submitted["ok"] is True
+            call = AIMessage(content="", tool_calls=[{
+                "id": "submit-1", "name": "submit", "args": {"case_id": captured["case_id"]},
+            }])
+            result = ToolMessage(content=json.dumps(submitted), tool_call_id="submit-1", name="submit")
+            return {"messages": [*payload["messages"], call, result, AIMessage(content="ignored after submit")]}
+
+    def create(model, tools, system_prompt, middleware=None, **_):
+        captured["tools"] = tools
+        return FakeAgent()
+
+    case = taxonomy_service.start_case(observation.parser.parser_id, observation.raw_evidence)
+    captured["case_id"] = case["case_id"]
+    result = run_suggest(
+        taxonomy_service,
+        observation.parser.parser_id,
+        observation.raw_evidence,
+        case_id=case["case_id"],
+        agent_factory=create,
+        model_factory=lambda: object(),
+    )
+    assert result["ok"] is True, result
+    assert turns["count"] == 1
+    assert result["response"]["decision"] == "new_mapping"
+    assert result["case"]["status"] == "submitted"
+
+
 def test_recursion_stop_recovers_only_current_validated_terminal_submission(
     taxonomy_service: TaxonomyService,
     observation: TaxonomyObservation,

@@ -91,6 +91,37 @@ def test_parallel_tool_results_are_all_processed():
     assert state.pending_tool_operations == {}
 
 
+def test_successful_submit_stops_before_another_model_call():
+    from parser_agent.agent.loop import _consume_stream
+
+    submit_call = AIMessage(content="", tool_calls=[{"name": "submit", "args": {"case_id": "c1"}, "id": "s1"}])
+    submit_result = ToolMessage(
+        content=json.dumps({
+            "ok": True,
+            "submitted": True,
+            "response": {"decision": "reuse", "parser_id": "test.auth", "log_description": "x", "reason": "done"},
+        }),
+        tool_call_id="s1",
+        name="submit",
+    )
+    unexpected_model = AIMessage(
+        content="must not be consumed",
+        usage_metadata={"input_tokens": 999, "output_tokens": 0, "total_tokens": 999},
+    )
+
+    class FakeAgent:
+        def stream(self, state, **kwargs):
+            yield {"type": "updates", "data": {"model": {"messages": [submit_call]}}}
+            yield {"type": "updates", "data": {"tools": {"messages": [submit_result]}}}
+            yield {"type": "updates", "data": {"model": {"messages": [unexpected_model]}}}
+
+    state = run_state()
+    _consume_stream(FakeAgent(), [], state, None, False, False, None)
+    assert state.submitted_response is not None
+    assert state.budget["model_calls"] == 1
+    assert state.tool_calls == 1
+
+
 def test_custom_stream_chunks_route_by_kind(tmp_path):
     """compaction-фолды (kind=compaction) и checkpoint-лидеры — один custom-канал;
     трасса обязана различать их, иначе свёртка станет невидимой в бою."""

@@ -4,6 +4,7 @@ from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
+from normalization_agent.agent.modes import TargetMode
 from normalization_agent.agent.prompts import PROMPT_VERSION, prompt_hash, system_prompt
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.domain.models.registry import NormalizationSnapshot
@@ -36,9 +37,12 @@ def suggest(
     trajectory_path: str | Path | None = None,
     trace_context: dict | None = None,
     checkpoint_interval: int = 10,
+    target_mode: TargetMode = "native",
+    mp_formula: str | None = None,
+    mp_task: str | None = None,
 ) -> dict:
     from normalization_agent.agent.loop import run_suggest
-    assembled_prompt = system_prompt()
+    assembled_prompt = system_prompt(target_mode)
     # трасса — источник решений (урок фазы 4 парсера): prompt-хэш в трассу, чтобы прогон воспроизводился
     trajectory = None
     if trajectory_path is not None:
@@ -47,6 +51,7 @@ def suggest(
             "task": message,
             "parser_id": parser_id,
             "case_id": case_id,
+            "target_mode": target_mode,
             "prompt_version": PROMPT_VERSION,
             "system_prompt_hash": prompt_hash(assembled_prompt),
             **(trace_context or {}),
@@ -69,6 +74,9 @@ def suggest(
             system_prompt=assembled_prompt,
             checkpoint_interval=checkpoint_interval,
             trajectory=trajectory,
+            target_mode=target_mode,
+            mp_formula=mp_formula,
+            mp_task=mp_task,
         )
     finally:
         if trajectory is not None:

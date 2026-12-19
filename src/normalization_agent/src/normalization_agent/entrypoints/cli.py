@@ -1,4 +1,5 @@
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 
@@ -49,6 +50,9 @@ def build_parser() -> argparse.ArgumentParser:
     research = commands.add_parser("research")
     research.add_argument("evidence_id")
     research.add_argument("--task", required=True)
+    research.add_argument("--target-mode", choices=["native", "mp", "coordinated"], default="native")
+    research.add_argument("--mp-task")
+    research.add_argument("--mp-formula")
     research.add_argument("--save", action="store_true")
     research.add_argument("--publish", action="store_true")
     batch = commands.add_parser("batch")
@@ -175,7 +179,12 @@ def main(argv: list[str] | None = None) -> int:
             result = service.research(
                 args.evidence_id,
                 args.task,
-                researcher=normalization_agent.suggest,
+                researcher=partial(
+                    normalization_agent.suggest,
+                    target_mode=args.target_mode,
+                    mp_task=args.mp_task,
+                    mp_formula=args.mp_formula,
+                ),
                 save=args.save,
                 publish=args.publish,
             )

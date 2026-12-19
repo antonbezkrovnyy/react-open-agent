@@ -18,8 +18,11 @@ DRAFT_VERDICTS = {"extend", "new_mapping"}
 class TaxonomyCaseService:
     """Coordinate cases without giving the model a persistence or verdict tool."""
 
-    def __init__(self, service: TaxonomyService) -> None:
+    def __init__(self, service: TaxonomyService, *, target_mode: str = "native") -> None:
+        if target_mode not in {"native", "mp", "coordinated"}:
+            raise ValueError("invalid_tool_arguments")
         self.service = service
+        self.target_mode = target_mode
 
     def start_case(self, parser_id: str, raw: str, context: dict | None = None, *, case_id: str | None = None) -> dict:
         active = self.service.load_active()
@@ -113,7 +116,7 @@ class TaxonomyCaseService:
             "limitations": verdict["verdict"] != "blocked" or bool((form.limitations or "").strip()),
             "unused_normalized_reasons": not missing_reasons,
         }
-        if case["parser_id"] == COORDINATED_RUBACKUP_PARSER_ID:
+        if self.target_mode == "coordinated" and case["parser_id"] == COORDINATED_RUBACKUP_PARSER_ID:
             filled["coordinated_event"] = form.coordinated_event is not None
             filled["mp_formula"] = bool((form.mp_formula or "").strip())
         outstanding = [name for name, complete in filled.items() if not complete]

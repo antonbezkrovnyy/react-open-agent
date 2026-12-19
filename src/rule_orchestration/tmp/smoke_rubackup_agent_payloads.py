@@ -104,14 +104,14 @@ from parser_agent.agent.cli import make_agent
 from parser_agent.agent.observation import run_observation
 
 response, parser_research_id = run_observation(
-    make_agent(),
+    make_agent("coordinated"),
     raw,
     show_response=True,
     show_tools=False,
     compact_tools=True,
     trace_path=PARSER_TRACE,
     trace_context={"kind": "rubackup-coordinated-wp5a"},
-    coordinated=True,
+    target_mode="coordinated",
 )
 parser_trace_rows = [json.loads(line) for line in PARSER_TRACE.read_text(encoding="utf-8").splitlines()]
 parser_case_id = next(row["case_id"] for row in parser_trace_rows if row.get("event") == "trace_start")
@@ -149,6 +149,7 @@ normalization_result = normalization_agent.suggest(
     case_id=normalization_case["case_id"],
     trajectory_path=NORMALIZATION_TRACE,
     checkpoint_interval=2,
+    target_mode="coordinated",
 )
 assert normalization_result.get("ok"), normalization_result
 normalization_case = normalization_service.get_case(normalization_case["case_id"])
@@ -183,6 +184,7 @@ with TrajectoryRecorder(TAXONOMY_TRACE, {"smoke": "rubackup-coordinated-wp5a"}) 
         allow_publish=False,
         trajectory=taxonomy_trajectory,
         recursion_limit=140,
+        target_mode="coordinated",
     )
     taxonomy_trace_summary = taxonomy_trajectory.summary()
 assert taxonomy_result.get("ok"), taxonomy_result

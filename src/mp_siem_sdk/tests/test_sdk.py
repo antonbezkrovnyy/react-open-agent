@@ -30,6 +30,8 @@ class FakeRunner:
                     stderr=b"formula.xp:3:1: used enum 'subject' value 'network' is not allowed\n",
                 )
             return subprocess.CompletedProcess(command, self.rcc_returncode, stdout=b"Build success\nTotal warnings: 0\nTotal errors: 0\n")
+        if "--trace" in command:
+            return subprocess.CompletedProcess(command, 0, stdout=b"trace: formula path\n", stderr=b"")
         raw = kwargs["stdin"].read().decode("utf-8").removesuffix("\n")
         not_normalized = next(Path(item.split("=", 1)[1]) for item in command if item.startswith("--not-norm="))
         if raw in self.rejected:

@@ -33,32 +33,45 @@ from agent_core.trajectory import TrajectoryRecorder
 load_dotenv(ROOT.parent / "parser_agent" / ".env")
 
 from parser_agent.services import runtime as parser_runtime
+from normalization_agent.storage.models import Base as NormalizationBase
+from normalization_agent.storage.db import SCHEMA_READY
 from normalization_agent.storage.releases import load_active as load_active_normalization
 from rule_orchestration import NativeBackend, load_mp_siem_28_taxonomy, synthetic_rubackup_603_spec
 from parser_agent.domain.models.contracts import parser_output_contract
 from normalization_agent.services.publication import publish_draft as publish_normalization
 from normalization_agent.storage.drafts import save_draft as save_normalization_draft
 
+# Reset only the isolated test schemas. No other DB-hungry run may execute concurrently.
+taxonomy_database = ROOT.parent / "rule_orchestration" / "tmp" / "rubackup_agent_taxonomy.db"
+taxonomy_database.unlink(missing_ok=True)
+target = parser_runtime.engine()
+parser_runtime.Base.metadata.drop_all(target)
+NormalizationBase.metadata.drop_all(target)
+with target.begin() as connection:
+    connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
+    connection.exec_driver_sql("DROP TABLE IF EXISTS normalization_alembic_version")
+parser_runtime.Base.metadata.create_all(target)
+NormalizationBase.metadata.create_all(target)
+SCHEMA_READY.clear()
+
 formula = (ROOT.parent / "rule_orchestration" / "tmp" / "mp_sdk_acceptance" / "formula.xp").read_text(encoding="utf-8")
 spec = synthetic_rubackup_603_spec()
 evidence_case = next(case for case in spec.evidence.cases if case.case_id == "ipv4_full_aware_timestamp")
 
+candidate = NativeBackend.lower(spec, load_mp_siem_28_taxonomy())
+saved = parser_runtime.save_draft(candidate.parser)
+assert parser_runtime.publish_draft(saved["draft_id"])["ok"]
 active_parser = parser_runtime.load_active()
-if not active_parser.parsers:
-    candidate = NativeBackend.lower(spec, load_mp_siem_28_taxonomy())
-    saved = parser_runtime.save_draft(candidate.parser)
-    assert parser_runtime.publish_draft(saved["draft_id"])["ok"]
-    active_parser = parser_runtime.load_active()
-    profile = candidate.normalization.normalization_profiles[0].model_copy(update={
-        "parser_release": active_parser.version,
-        "parser_schema_version": parser_output_contract(active_parser.parsers[0], active_parser.version).schema_version,
-    })
-    normalization_candidate = candidate.normalization.model_copy(update={
-        "version": 0,
-        "normalization_profiles": [profile],
-    }).identified()
-    normalization_saved = save_normalization_draft(normalization_candidate, parser_release=active_parser.version)
-    assert publish_normalization(normalization_saved["draft_id"], parser_snapshot=active_parser)["ok"]
+profile = candidate.normalization.normalization_profiles[0].model_copy(update={
+    "parser_release": active_parser.version,
+    "parser_schema_version": parser_output_contract(active_parser.parsers[0], active_parser.version).schema_version,
+})
+normalization_candidate = candidate.normalization.model_copy(update={
+    "version": 0,
+    "normalization_profiles": [profile],
+}).identified()
+normalization_saved = save_normalization_draft(normalization_candidate, parser_release=active_parser.version)
+assert publish_normalization(normalization_saved["draft_id"], parser_snapshot=active_parser)["ok"]
 parser_definition = active_parser.parsers[0]
 active_normalization = load_active_normalization()
 
@@ -72,7 +85,7 @@ from parser_agent.agent.cli import make_agent
 from parser_agent.agent.observation import run_observation
 
 response, research_id = run_observation(
-    make_agent(),
+    make_agent("coordinated"),
     evidence_case.raw,
     show_response=True,
     show_tools=False,
@@ -80,6 +93,7 @@ response, research_id = run_observation(
     trace_path=PARSER_TRACE,
     trace_context={"kind": "mp-sdk-validate-live"},
     coordinated=True,
+    target_mode="coordinated",
     mp_formula=formula,
 )
 parser_trace = [json.loads(line) for line in PARSER_TRACE.read_text(encoding="utf-8").splitlines()]
@@ -109,6 +123,7 @@ normalization_result = normalization_agent.suggest(
     normalization_snapshot=active_normalization,
     allow_save=False,
     allow_publish=False,
+    target_mode="coordinated",
     case_id=normalization_case["case_id"],
     trajectory_path=NORMALIZATION_TRACE,
     checkpoint_interval=2,
@@ -135,6 +150,7 @@ with TrajectoryRecorder(TAXONOMY_TRACE, {"kind": "mp-sdk-validate-live"}) as tra
             + formula
         ),
         create_case=True,
+        target_mode="coordinated",
         allow_save=False,
         allow_publish=False,
         trajectory=trajectory,

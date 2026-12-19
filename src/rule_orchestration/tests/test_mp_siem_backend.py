@@ -124,18 +124,22 @@ def test_public_render_rejects_stale_or_tampered_artifact(bundle: RuleBundle) ->
 
 
 def test_variant_artifact_pair_and_completed_state_are_structurally_checked(spec: SemanticRuleSpec) -> None:
-    pending = RuleController.create_bundle(spec).target("mp_siem_28.0")
-    data = pending.model_dump(mode="json")
-    data["formula"] = "orphan formula"
-    with pytest.raises(ValueError, match="mp_artifact_state_invalid:rule_formula_pair"):
-        MpSiemVariant.model_validate(data)
-
-    data = pending.model_dump(mode="json")
-    data["states"]["validation"]["state"] = "passed"
-    with pytest.raises(ValueError, match="mp_artifact_state_invalid:passed_without_artifact"):
-        MpSiemVariant.model_validate(data)
-
     completed = synthetic_rubackup_603_bundle().target("mp_siem_28.0").model_dump(mode="json")
+    without_formula = dict(completed)
+    without_formula["formula"] = None
+    without_formula["states"]["validation"]["state"] = "pending"
+    with pytest.raises(ValueError, match="mp_artifact_state_invalid:rule_formula_pair"):
+        MpSiemVariant.model_validate(without_formula)
+    without_formula["states"]["validation"]["state"] = "passed"
+    without_formula["rule"] = None
+    with pytest.raises(ValueError, match="mp_artifact_state_invalid:passed_without_artifact"):
+        MpSiemVariant.model_validate(without_formula)
+
+    official_only = dict(completed)
+    official_only["rule"] = None
+    variant = MpSiemVariant.model_validate(official_only)
+    assert variant.formula is not None
+
     completed["taxonomy_reference_hash"] = None
     with pytest.raises(ValueError, match="mp_artifact_state_invalid:missing_taxonomy_hash"):
         MpSiemVariant.model_validate(completed)

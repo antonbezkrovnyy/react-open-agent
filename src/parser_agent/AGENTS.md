@@ -136,19 +136,22 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   corpus/Dream/ingestion runbook, migrations и resource notes. Не подменяй его
   одноразовым prompt под конкретную RAW.
 
-## Coordinated WP5a (onboarding/reuse)
+## Controller target modes и coordinated WP5a
 
+- `make_agent`/`run_observation` принимают `target_mode=native|mp|coordinated` (default `native`).
+  Native не получает MP SDK tools, formula/task arguments или MP/coordinated prompt instructions и
+  не запускает SDK. `mp` добавляет reference/validation tools и разрешает `mp_formula`/`mp_task`;
+  `coordinated` дополнительно включает closed payload и требует оба artifacts. Старый
+  `coordinated=True` остаётся alias для `target_mode="coordinated"`; agent и observation должны
+  собираться с одним режимом.
 - `domain/models/coordinated.py` — closed probe-envelope + CEF payload без Native component
-  names, MP TEXT или произвольной grammar. `CaseForm.coordinated_extraction` обязателен при
-  `coordinated=true`; `set_case` и `case_status` выводят outstanding перед submit.
-  Namespace `cef.*` разрешён только CEF header fields; extension captures используют `kv.*`,
-  probe — `envelope.*`. Неверный namespace отклоняется до submit с recoverable error.
-- `run_observation(..., coordinated=True)` помечает case и observation явно; legacy default
-  не меняет prompt или verdict. Submit дополнительно проверяет payload captures/applicability
-  против active parser. Это не clean-slate generation и не отменяет обычный publish gate.
-- `CaseForm.mp_formula` не является частью probe+CEF payload и допустим в обычном case любого
-  формата. `coordinated=false` очищает только `coordinated_extraction`; `mp_task` передаёт
-  target-specific MP-задачу без Dream guidance и без требования менять Native grammar.
+  names, MP TEXT или произвольной grammar. `CaseForm.coordinated_extraction` обязателен в
+  coordinated case; `set_case` и `case_status` выводят outstanding перед submit. Namespace
+  `cef.*` разрешён только CEF header fields; extension captures используют `kv.*`, probe —
+  `envelope.*`. Неверный namespace отклоняется до submit с recoverable error.
+- Coordinated submit дополнительно проверяет payload captures/applicability против active parser.
+  Это не clean-slate generation и не отменяет обычный publish gate или verdict derivation.
+  `mp_task` передаёт target-specific MP-задачу без Dream guidance и без требования менять Native grammar.
 
 ## Dream: автономное обслуживание реестра
 

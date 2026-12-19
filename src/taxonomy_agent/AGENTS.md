@@ -101,18 +101,21 @@ text/content_hash. Индекс
 `provider_mode` честно сообщает `semantic`/`lexical`/`lexical_fallback:<диагноз>`.
 Нельзя сокращать поиск до required fields или глобально отключать настроенный provider.
 
-## Coordinated WP5a и выбор reference
+## Controller target modes, coordinated WP5a и выбор reference
 
+- `suggest`/`run_suggest` принимают `target_mode=native|mp|coordinated` (default `native`).
+  Native не получает MP SDK tools, formula/task arguments или XP/coordinated prompt instructions и
+  не запускает SDK; обычный taxonomy search/mapping остаётся. `mp` добавляет SDK tools и formula,
+  `coordinated` дополнительно включает neutral payload. Собранный prompt всегда получает и
+  `service.taxonomy`, и target mode, поэтому 28.0 guidance не подменяется 8.0.
 - `TaxonomyService(..., taxonomy="mp_siem_28.0")` явно выбирает 28.0 runtime/search/publication;
   default `mp_siem_8.0` не меняется. Одна БД не используется как два одновременных active
   taxonomy registry: cross-reference active release отклоняется typed scope error.
 - `CoordinatedEventPayload` содержит только neutral EventFacts-equivalent значения, не MP
-  assignments. Для scoped RuBackup case `coordinated_event` обязателен перед submit; обычные
-  mappings и legacy cases сохраняют прежний контракт.
+  assignments. Для scoped RuBackup case в coordinated mode `coordinated_event` и `mp_formula`
+  обязательны перед submit; native/mp не наследуют это coordinated outstanding-требование.
+  Существующие verdict derivation и release gates не меняются.
 - MP static validation не является runtime replay или external acceptance.
-- `CaseForm.mp_formula` допустим в обычном case любого parser; RuBackup scope ограничивает только
-  `coordinated_event`, а не official XP candidate. `case_status`, `fill_form` и `submit` не должны
-  отклонять non-RuBackup formula как coordinated payload.
 
 ## Проверки
 

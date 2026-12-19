@@ -160,7 +160,7 @@ class MpSiemVariant(RegistryModel):
     )
     formula: str | None = Field(
         default=None,
-        description="Canonical formula.xp text rendered from rule, or null together with an unfinished rule artifact",
+        description="Official formula.xp from deterministic lowering or an independently validated candidate; custom AST is optional",
     )
     expected_events: dict[str, dict[str, object]] = Field(
         default_factory=dict,
@@ -174,9 +174,9 @@ class MpSiemVariant(RegistryModel):
 
     @model_validator(mode="after")
     def check_artifact(self) -> "MpSiemVariant":
-        if (self.rule is None) != (self.formula is None):
+        if self.formula is None and self.rule is not None:
             raise ValueError("mp_artifact_state_invalid:rule_formula_pair")
-        if self.states.validation.state == "passed" and self.rule is None:
+        if self.states.validation.state == "passed" and self.formula is None:
             raise ValueError("mp_artifact_state_invalid:passed_without_artifact")
         if self.rule is not None and self.taxonomy_reference_hash is None:
             raise ValueError("mp_artifact_state_invalid:missing_taxonomy_hash")

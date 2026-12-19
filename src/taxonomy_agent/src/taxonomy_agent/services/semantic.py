@@ -67,11 +67,15 @@ def _index_snapshot_impl(
             and semantic_index.count_embeddings(session, model) == len(documents)
         ):
             return {"ok": True, "mode": "semantic", "model": model, "indexed": len(documents)}
-        pending = []
-        for document in documents:
-            existing = semantic_index.find_embedding(session, document.id, model)
-            if existing is None or existing.content_hash != document.content_hash:
-                pending.append(document)
+        existing = {
+            record.document_id: record
+            for record in semantic_index.all_embeddings(session, model)
+        }
+        pending = [
+            document
+            for document in documents
+            if (record := existing.get(document.id)) is None or record.content_hash != document.content_hash
+        ]
         for start in range(0, len(pending), 64):
             batch = pending[start:start + 64]
             vectors = encode_many(client, [document.text for document in batch], model)

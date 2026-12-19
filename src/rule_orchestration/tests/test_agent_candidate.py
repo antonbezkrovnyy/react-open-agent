@@ -1,8 +1,10 @@
+import hashlib
 import json
 
 import pytest
 from pydantic import ValidationError
 
+from mp_siem_sdk import MpCaseResult, MpGraphArtifact, MpValidationReport
 from rule_orchestration import (
     AgentCandidateRun,
     assemble_agent_candidate,
@@ -183,3 +185,71 @@ def test_invalid_operation_and_event_types_are_rejected_by_canonical_models(spec
     event["importance"] = "critical"
     with pytest.raises(ValidationError):
         assemble_agent_candidate(parser, normalization, taxonomy, evidence=spec.evidence)
+
+
+def _official_artifact(spec: SemanticRuleSpec) -> tuple[str, MpGraphArtifact, MpValidationReport]:
+    formula = "TEXT = 'agent supplied official formula'"
+    formula_hash = hashlib.sha256(formula.encode()).hexdigest()
+    graph_hash = hashlib.sha256(b'{"official": "graph"}').hexdigest()
+    artifact = MpGraphArtifact(
+        graph_bytes=b'{"official": "graph"}',
+        graph_sha256=graph_hash,
+        formula_sha256=formula_hash,
+        config_fingerprint="config-test",
+        environment_fingerprint="environment-test",
+        automatic_fields=frozenset(),
+    )
+    cases = [
+        MpCaseResult(case_id=case.case_id, ok=True, status="normalized")
+        for case in spec.evidence.cases
+    ]
+    report = MpValidationReport(
+        ok=True,
+        graph_ok=True,
+        replay_ok=True,
+        formula_sha256=formula_hash,
+        graph_sha256=graph_hash,
+        config_fingerprint="config-test",
+        environment_fingerprint="environment-test",
+        cases=cases,
+    )
+    return formula, artifact, report
+
+
+def test_supplied_official_artifact_is_not_lowered_or_compiled_again(spec: SemanticRuleSpec) -> None:
+    parser, normalization, taxonomy = _payloads(spec)
+    formula, artifact, report = _official_artifact(spec)
+    run = run_agent_candidate(
+        parser,
+        normalization,
+        taxonomy,
+        evidence=spec.evidence,
+        mp_artifact=artifact,
+        mp_formula=formula,
+        mp_validation=report,
+    )
+    assert run.mp.rule is None
+    assert run.mp.formula == formula
+    assert run.mp.artifact == artifact
+    assert run.mp.bundle.target("mp_siem_28.0").states.validation.state == "passed"
+    assert run.mp.bundle.target("mp_siem_28.0").states.replay.state == "passed"
+    assert run.native.replay is not None and run.native.replay.ok
+
+
+def test_supplied_artifact_requires_complete_identity_and_evidence(spec: SemanticRuleSpec) -> None:
+    parser, normalization, taxonomy = _payloads(spec)
+    formula, artifact, report = _official_artifact(spec)
+    with pytest.raises(ValueError, match="coordinated_payload_invalid:mp_artifact"):
+        run_agent_candidate(parser, normalization, taxonomy, evidence=spec.evidence, mp_formula=formula)
+
+    incomplete = report.model_copy(update={"cases": report.cases[:-1], "ok": False, "replay_ok": False})
+    with pytest.raises(ValueError, match="mp_artifact_not_ready:official_validation"):
+        run_agent_candidate(
+            parser,
+            normalization,
+            taxonomy,
+            evidence=spec.evidence,
+            mp_artifact=artifact,
+            mp_formula=formula,
+            mp_validation=incomplete,
+        )

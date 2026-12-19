@@ -235,3 +235,25 @@ case `2fb9e37d4693457280275e052f69bdcb`, trace `4ffbb225d6f442008c0ac1210e3542c8
 `checks/check-fast.ps1`: **633 tests** (parser 190, normalization 172, taxonomy 164,
 rule_orchestration 96, mp_siem_sdk 6, web 5), Ruff/Pyright/import contracts зелёные. Это не MP
 import acceptance и не vendor-confirmed coverage.
+
+## Дополнение: audit hardening и clean Cisco single-pass (2026-12-19)
+
+- Target modes скрывают MP tools из Native; paginated reference pages, process-wide caches, hybrid
+  provider ranking и official graph/formula/report handoff не используют custom XP interpreter.
+  Real semantic reference smoke завершился `provider_mode=hybrid`; embedding identity включает модель
+  и provider, changed documents переиндексируются, scoring failures остаются в lexical fallback.
+- SDK compile/replay/compare, bounded caches, exact field diffs, trailing-safe process capture и
+  rejected/error trace покрыты tests и official smoke. Terminal normalization submit больше не принимает
+  stale candidate, пропущенные unused reasons, failed validation или превышенный budget.
+- Clean Cisco ASA 106100 chain завершён без resume: parser `reuse`, normalization `new_profile`,
+  taxonomy `new_mapping`, open feedback 0. Official positive/near-miss replay проверил static message-ID
+  applicability, truncated rejection, exact UTC/timezone, protocol, required frame, reviewed categories,
+  severity map и meaningful datafield/count fallback. Артефакты —
+  `mp_siem_sdk/tmp/cisco_agent_formula.xp` и `.report.json`. Это не MP import/vendor acceptance;
+  `-10800` относится только к доказанному `+03:00` fixture, production timezone требует конфигурации.
+- Live RuBackup smoke трёх loops: parser 1, normalization 2, taxonomy 1 validation call, submitted
+  cases, точное сохранение supplied formula, open feedback 0; taxonomy trace 85 events / 1 duplicate.
+- Текущий fast-gate: **682 non-DB tests**, Ruff/Pyright/import contracts зелёные. DB-gate:
+  parser **83 passed / 2 skipped**, normalization **113 passed**, taxonomy **1 passed**, включая
+  lossless embedding migration и terminal-submit cases. Wheels SDK, orchestration и taxonomy собраны,
+  новые modules/prompts/reference присутствуют в дистрибутивах.

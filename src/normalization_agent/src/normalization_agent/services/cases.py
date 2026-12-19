@@ -161,11 +161,12 @@ def derive_verdict(case: dict, *, candidate: NormalizationSnapshot | None = None
     }
 
 
-def build_result(case: dict) -> CaseResult:
-    """Итог наблюдения: фактический прогон (draft-snapshot при наличии работы)."""
-    verdict = derive_verdict(case)
+def build_result(case: dict, *, candidate: NormalizationSnapshot | None = None) -> CaseResult:
+    """Итог из attached draft либо controller-only unsaved candidate, не из чужого active release."""
     draft = pending_draft(case)
-    snapshot = draft["snapshot"] if draft is not None else load_active()
+    effective_candidate = draft["snapshot"] if draft is not None else candidate
+    verdict = derive_verdict(case, candidate=effective_candidate)
+    snapshot = effective_candidate if effective_candidate is not None else load_active()
     result = normalize(
         parser_registry.load_active(), snapshot, case["parser_id"], case["raw"], case["context"],
     )

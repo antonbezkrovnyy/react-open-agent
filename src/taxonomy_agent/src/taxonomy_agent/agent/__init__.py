@@ -6,6 +6,7 @@ from typing import Any
 from langchain.agents import create_agent
 
 from taxonomy_agent.agent.loop import run_suggest
+from taxonomy_agent.agent.modes import TargetMode
 from taxonomy_agent.agent.model import make_model
 from taxonomy_agent.services.runtime import TaxonomyService
 
@@ -15,6 +16,10 @@ def suggest(
     parser_id: str,
     raw: str,
     task: str = "Create or validate the MP SIEM mapping for this normalized event.",
+    *,
+    target_mode: TargetMode = "native",
+    mp_formula: str | None = None,
+    mp_task: str | None = None,
     **kwargs,
 ) -> dict:
     """Run the default LangChain agent while preserving injectable test factories."""
@@ -27,6 +32,9 @@ def suggest(
         task,
         agent_factory=agent_factory,
         model_factory=model_factory,
+        target_mode=target_mode,
+        mp_formula=mp_formula,
+        mp_task=mp_task,
         **kwargs,
     )
 

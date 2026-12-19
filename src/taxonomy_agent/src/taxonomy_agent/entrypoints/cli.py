@@ -27,6 +27,9 @@ def build_parser() -> argparse.ArgumentParser:
     mapping.add_argument("--raw", required=True)
     mapping.add_argument("--context", type=_json_object, default={})
     mapping.add_argument("--task", default="Create or validate the MP SIEM mapping for this normalized event.")
+    mapping.add_argument("--target-mode", choices=["native", "mp", "coordinated"], default="native")
+    mapping.add_argument("--mp-task")
+    mapping.add_argument("--mp-formula")
     mapping.add_argument("--case-id")
     mapping.add_argument("--case-less", action="store_true")
     mapping.add_argument("--save", action="store_true")
@@ -85,6 +88,9 @@ def main(argv: list[str] | None = None) -> int:
                         allow_save=args.save,
                         allow_publish=args.publish,
                         trajectory=recorder,
+                        target_mode=args.target_mode,
+                        mp_task=args.mp_task,
+                        mp_formula=args.mp_formula,
                     )
                     if recorder is not None:
                         result["trace"] = recorder.summary()

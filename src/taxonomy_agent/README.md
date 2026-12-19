@@ -60,6 +60,9 @@ uv run taxonomy-agent research 1             # полный результат �
 `--case-less` запрещает case tools и не выдумывает идентификатор. `--save` сохраняет
 только независимо провалидированный candidate; `--publish` требует `--save` и идёт
 исключительно через `publish_draft`. В tool surface нет `save_draft`/`publish_draft`.
+`--target-mode native|mp|coordinated` принадлежит контроллеру (default `native`): SDK reference/
+validation tools и XP instructions доступны только в `mp`/`coordinated`; formula/task arguments
+в native отклоняются. Coordinated RuBackup дополнительно требует neutral event и formula.
 
 Agent sequence: `inspect_normalization` → scoped `search_mappings` → полный ordinary/semantic
 reference search → один `upsert_mapping` с mappings и unused reasons → `preview_mapping` →

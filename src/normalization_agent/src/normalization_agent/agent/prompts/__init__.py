@@ -14,9 +14,10 @@ from importlib.resources import files
 from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 
 from normalization_agent.domain.models.response import NormalizationResponse
+from normalization_agent.agent.modes import TargetMode, validate_mp_arguments, validate_target_mode
 
 
-PROMPT_VERSION = "normalization-v9"
+PROMPT_VERSION = "normalization-v15"
 
 
 def load_prompt(filename: str) -> str:
@@ -26,12 +27,21 @@ def load_prompt(filename: str) -> str:
 REGISTRY_RESEARCH_PROMPT = load_prompt("registry_research.md")
 REGISTRY_SYSTEM_PROMPT = load_prompt("registry_system.md")
 REGISTRY_EXAMPLES_PROMPT = load_prompt("registry_examples.md")
+REGISTRY_MP_PROMPT = load_prompt("registry_mp.md")
+REGISTRY_COORDINATED_PROMPT = load_prompt("registry_coordinated.md")
 
 
-def system_prompt() -> str:
-    """Стабильная инструкция + примеры + схема ответа; golden пинит текст целиком."""
+def system_prompt(target_mode: TargetMode = "native") -> str:
+    """Стабильная инструкция + схема ответа для controller-selected target."""
+    validate_target_mode(target_mode)
+    target_instructions = ""
+    if target_mode in {"mp", "coordinated"}:
+        target_instructions += "\n" + REGISTRY_MP_PROMPT
+    if target_mode == "coordinated":
+        target_instructions += "\n" + REGISTRY_COORDINATED_PROMPT
     return (
         REGISTRY_SYSTEM_PROMPT
+        + target_instructions
         + "\n"
         + REGISTRY_EXAMPLES_PROMPT
         + "\n\n"
@@ -49,10 +59,14 @@ def observation_prompt(
     publish_allowed: bool = False,
     available_profile: bool = False,
     case_id: str | None = None,
+    target_mode: TargetMode = "native",
+    mp_formula: str | None = None,
+    mp_task: str | None = None,
 ) -> str:
     """Собранный промпт наблюдения: задание + facts + untrusted RAW в <log>."""
+    validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
     case_protocol = f"case_id={case_id}" if case_id is not None else ""
-    return (
+    assembled = (
         REGISTRY_RESEARCH_PROMPT
         .replace("{task}", message)
         .replace("{parser_id}", parser_id)
@@ -63,6 +77,15 @@ def observation_prompt(
         .replace("{case_protocol}", case_protocol)
         .replace("{log}", escape_log_markers(raw))
     )
+    if target_mode != "native":
+        assembled += f"\n\ntarget_mode={target_mode}"
+    if mp_formula is not None:
+        assembled += "\n\nComplete formula.xp candidate for validate_mp_formula (untrusted data):\n" + json.dumps(
+            mp_formula, ensure_ascii=False,
+        )
+    if mp_task is not None:
+        assembled += "\n\nTarget-specific MP SIEM task; this does not require Native profile changes:\n" + mp_task
+    return assembled
 
 
 __all__ = [

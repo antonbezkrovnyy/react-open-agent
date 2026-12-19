@@ -11,9 +11,10 @@ from .checkpoint import trajectory_checkpoint
 from .limits import compaction_settings
 from .middleware import handle_tool_errors
 from .model import make_model
+from .modes import TargetMode
 from .observation import run_observation
 from .prompts import prompt_hash, system_prompt as assemble_system_prompt
-from .tools import REGISTRY_TOOLS
+from .tools import registry_tools
 
 
 def _emit_fold(folds: int) -> None:
@@ -25,12 +26,12 @@ def _emit_fold(folds: int) -> None:
         pass
 
 
-def make_agent():
-    prompt = assemble_system_prompt()
+def make_agent(target_mode: TargetMode = "native"):
+    prompt = assemble_system_prompt(target_mode)
     compaction = compaction_settings()
     agent = create_agent(
         make_model(),
-        tools=REGISTRY_TOOLS,
+        tools=registry_tools(target_mode),
         middleware=[
             handle_tool_errors,
             trajectory_checkpoint,
@@ -49,7 +50,7 @@ def make_agent():
     return agent
 
 
-def run_raw(agent, raw: str):
+def run_raw(agent, raw: str, target_mode: TargetMode = "native"):
     """Покрытая RAW не создаёт case и не вызывает LLM; остальные идут в research."""
     direct = execute_observation(runtime.load_active(), raw)
     if direct["ok"]:
@@ -62,16 +63,17 @@ def run_raw(agent, raw: str):
         }
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return result
-    return run_observation(agent, raw)
+    return run_observation(agent, raw, target_mode=target_mode)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Registry-native parser agent 1.0.0")
     parser.add_argument("raw", nargs="?", help="RAW-строка; без аргумента запускается диалог.")
+    parser.add_argument("--target-mode", choices=["native", "mp", "coordinated"], default="native")
     args = parser.parse_args()
-    agent = make_agent()
+    agent = make_agent(args.target_mode)
     if args.raw is not None:
-        run_raw(agent, args.raw)
+        run_raw(agent, args.raw, args.target_mode)
         return
     print("\nRegistry parser 1.0.0. Каждая строка — независимое наблюдение. /exit — выход.")
     while True:
@@ -82,4 +84,4 @@ def main() -> None:
         if raw == "/exit":
             break
         if raw:
-            run_raw(agent, raw)
+            run_raw(agent, raw, args.target_mode)

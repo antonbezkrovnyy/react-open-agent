@@ -27,7 +27,7 @@ RAW / corpus
   → taxonomy описывает смысл события
   → общий Semantic RuleSpec + evidence
   ├── Native Backend → существующие Registry-релизы → replay в своём движке
-  └── MP SIEM Backend → MP AST → текст правила → import/replay в MP SIEM
+  └── MP SIEM Backend → MP AST или agent formula.xp → official rcc/normalizer-cli → import/replay
 ```
 
 ## 2. Главное архитектурное решение
@@ -267,8 +267,10 @@ MpSiemRuleVariant
 - `UNTIL`, `KEYVALUE`, `$kv["key"]`, `csv(...)[index]` и другой подтверждённый subset;
 - MP assignments, required fields, Enum, automatic fields и category hierarchy;
 - учёт direct extraction targets из `TEXT` в required/duplicate validation;
-- детерминированный renderer;
-- round-trip `AST → текст → AST` без потерь;
+- детерминированный renderer для closed RuBackup subset;
+- round-trip `AST → текст → AST` без потерь для этого subset;
+- handoff agent-authored `formula.xp + MpGraphArtifact + MpValidationReport` без custom AST и без
+  повторной компиляции, с проверкой identity и evidence coverage контроллером;
 - typed unsupported errors;
 - фактический import и differential replay в тестовом MP SIEM.
 
@@ -523,7 +525,7 @@ RuBackup-срез считается завершённым, когда:
   (`docs/RUBACKUP_MP_CAPABILITY.md`).
 - [x] Извлечь и применить machine-readable `mp_siem_28.0` reference из официальных schema,
   Enum и category pages с provenance; не валидировать новый variant против legacy 8.0.
-- [ ] Проверить, что незавершённые пользовательские документы `IMPLEMENTATION_PROMPT.md` и
+- [x] Проверить, что незавершённые пользовательские документы `IMPLEMENTATION_PROMPT.md` и
   `PORTING_TASKS.md` не перезаписываются и не смешиваются с этой работой.
 
 Результат: зафиксированные module boundaries и отсутствие параллельной работы над одними
@@ -615,9 +617,16 @@ Acceptance: submitted candidate проходит тот же deterministic WP1�
 - [x] Доказать `rcc + normalizer-cli` replay через tools всех трёх пакетов и lexical reference
   search (6/6 synthetic cases, включая MP-specific invalid-IP semantics).
 - [x] Выполнить вызов `validate_mp_formula` из живого LLM loop каждого агента и проверить traces.
-  `tmp/smoke_agent_tools_live.py`: parser/normalization по 1 вызову и taxonomy 2 вызова, все cases
-  `submitted`, исходная формула сохранена, open feedback 0, 73 taxonomy trace events и 0 duplicate
-  tool calls; report — `rule_orchestration/tmp/live_agent_sdk.report.json`.
+  `tmp/smoke_agent_tools_live.py`: parser 1, normalization 2 и taxonomy 1 вызов, все cases
+  `submitted`, исходная формула сохранена точно, open feedback 0, 85 taxonomy trace events и 1 duplicate
+  tool call; report — `rule_orchestration/tmp/live_agent_sdk.report.json`.
+- [x] Разделить controller-owned `native|mp|coordinated`, добавить paginated `get_mp_siem_reference_page`,
+  process-wide bounded caches и handoff `MpGraphArtifact + formula.xp + MpValidationReport` без custom AST.
+- [x] Добавить optional injected-provider hybrid reference ranking с model/provider-scoped identity,
+  document refresh и честным `lexical_fallback:<диагноз>`; live `smoke_semantic_reference.py` завершился
+  с `provider_mode=hybrid` и релевантными datetime/timezone результатами.
+- [x] Ограничить процессы/deadlines/output, добавить exact mismatch diffs, replay cache и trace только
+  для rejected/error по умолчанию; successful normalized event не требует второго `normalizer-cli`.
 
 Embedding provider восстановлен: normalization non-DB suite — **171 passed**, включая ранее
 падавшие publication tests с реальным provider. Embeddings не отключались.
@@ -707,3 +716,36 @@ AST round-trip и полную 28.0 validation. Semantic WP2 и Native WP3 за�
 `rule_orchestration` gate перед MP-bundle integration — **51 passed**; synthetic RuBackup
 replay **6/6** exact cases, повторные lowering/replay равны, lineage проверен на всех positive
 paths. Это не vendor-confirmed evidence и не MP execution proof.
+
+## 18. Audit hardening и clean agent-authored Cisco (2026-12-19)
+
+- Controller-owned `native|mp|coordinated` отделяет обычную работу от MP tools; SDK factories
+  переиспользуют bounded compile/replay/reference caches. Official `MpGraphArtifact + formula.xp +
+  MpValidationReport` передаётся в orchestration без custom AST и повторной компиляции.
+- Reference search получил exact/AND/OR ranking, paginated full pages, tokenized lexical и optional
+  injected-provider hybrid mode с model+provider identity, document refresh, finite/dimension checks и
+  честным `lexical_fallback:<диагноз>`. Реальный provider smoke: `provider_mode=hybrid`, релевантные
+  datetime/timezone pages. Parser embedding identity дополнительно включает `model_name` через migration
+  `0007_semantic_embedding_model.py`; migration-only backup сохраняет дополнительные model rows при
+  downgrade и восстанавливает их при повторном upgrade без потери данных.
+- SDK разделяет compile/replay/compare, ограничивает deadlines/input/output, возвращает exact mismatch
+  diffs и runtime trace для rejected/error. Process stdout/stderr дренируется с bounded head+tail, поэтому
+  trailing `--stat` не теряется при шумном output. Successful normalized case не запускает лишний trace.
+- Terminal normalization submit связан с submitted result/candidate hash/current full validation/preview,
+  budget и unused-capture reasons. Unsaved candidate больше не подменяется пустым active release; attached
+  vs session mismatch отклоняется до submit.
+- Clean `tmp/smoke_cisco_agent_formula.py` без checkpoint/resume и supplied formula: parser `reuse`,
+  normalization `new_profile`, taxonomy `new_mapping`, все cases submitted, open feedback 0. Official
+  controller replay подтверждает positive и near-miss wrong-ID/truncated negatives; exact
+  `time=2023-02-12T10:00:30.000Z`, `protocol=tcp`, required frame, reviewed categories и
+  interface/hit-kind/hex fallback.
+  Формула: `src/mp_siem_sdk/tmp/cisco_agent_formula.xp`; это не MP import/vendor acceptance. Offset
+  `-10800` доказан только fixture `+03:00`; production timezone configuration остаётся обязательной.
+- Live `tmp/smoke_agent_tools_live.py` на изолированном RuBackup registry: parser 1, normalization 2,
+  taxonomy 1 SDK validation call, все cases submitted, supplied formula сохранена байт-в-байт,
+  open feedback 0; taxonomy trace 85 events / 1 duplicate call. Это также не MP import acceptance.
+- `checks/check-fast.ps1`: **682 non-DB tests** (parser 196, normalization 176, taxonomy 168,
+  orchestration 100, SDK 37, web 5), Ruff/Pyright/import contracts зелёные. `checks/check-db.ps1`:
+  parser **83 passed / 2 skipped**, normalization **113 passed**, taxonomy **1 passed**, включая
+  lossless embedding migration round-trip и terminal-submit coverage. Wheels для SDK,
+  orchestration и taxonomy собраны; новые services/prompts/reference включены в дистрибутивы.

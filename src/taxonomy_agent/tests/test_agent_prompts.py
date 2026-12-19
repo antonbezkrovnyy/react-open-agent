@@ -1,3 +1,5 @@
+import pytest
+
 from taxonomy_agent.agent.checkpoint import checkpoint_for_messages
 from taxonomy_agent.agent.prompts import observation_prompt, prompt_hash, system_prompt
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -5,14 +7,13 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 def test_system_prompt_golden_covers_mapping_and_response_contract():
     prompt = system_prompt()
-    assert prompt_hash(prompt) == "ebb674cdae7712495e7fc2eee2a3ff834efba299cba2510ed27356897c80d177"
+    assert prompt_hash(prompt) == "ba2e23bb93df430d28a8ebb8c5803c059e1e68f69f7404b29379792d37ae7f44"
     for required in (
         "FULL MP SIEM reference",
         "compact default",
         "search_mappings",
         "ordinary exact and semantic or hybrid",
         "Author the first complete definition with upsert_mapping within 12 tool calls",
-        "do not research their explicit assignments again with broad synonymous searches",
         "If a reference query returns no items once, do not reformulate it repeatedly",
         "Replace the candidate only for concrete validation or semantic-review repairs",
         "controller attaches the exact full observation and computes its evidence",
@@ -38,16 +39,8 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
         "Do not use vendor-specific prompt hacks",
         "After every upsert, call validate_draft on that exact latest candidate",
         "A successful latest validation is a hard stop for research",
-        "preserve the full product identity from parser description",
-        "every candidate must be compiled with official rcc",
-        "the TEXT keyword must remain uppercase",
-        "If rcc reports Missing format",
         "All nine required fields must precede every optional field",
         "event_src.vendor and event_src.title must not be placed after subject or object.type",
-        "replayed with normalizer-cli on evidence",
-        "This slot is valid in an ordinary case for any parser",
-        "only coordinated_event is restricted to the scoped RuBackup payload",
-        "mp_formula belongs only in set_case, never inside MappingDefinition",
         "use inspection.taxonomy and observation.parser.normalization_release exactly",
         "do not substitute the mp_siem_8.0 schema default",
         "subject.account.name",
@@ -61,6 +54,52 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
     for rejected in ("mapping_skeleton", "expected_event"):
         assert rejected not in prompt
     assert "MappingEvidenceCase" not in prompt
+    for mp_only in ("search_mp_siem_reference", "validate_mp_formula", "mp_formula", "normalizer-cli", "coordinated_event"):
+        assert mp_only not in prompt
+
+
+def test_mp_and_coordinated_prompts_preserve_taxonomy_selection_and_target_instructions():
+    mp = system_prompt("mp_siem_28.0", "mp")
+    coordinated = system_prompt("mp_siem_28.0", "coordinated")
+    for prompt in (mp, coordinated):
+        assert "all 923 documents" in prompt
+        assert "datafield1..20" in prompt
+        assert "search_mp_siem_reference" in prompt
+        assert "get_mp_siem_reference_page" in prompt
+        assert "every candidate must be compiled with official rcc" in prompt
+        assert "replayed with normalizer-cli on evidence" in prompt
+        assert "near-miss negative" in prompt
+        assert "implicit UTC default" in prompt
+        assert "numeric IANA code" in prompt
+        assert "never event bytes" in prompt
+        assert "Required+dedicated fields are not a stop condition" in prompt
+        assert "event_src.category alone does not replace them" in prompt
+        assert "the TEXT keyword must remain uppercase" in prompt
+        assert "If rcc reports Missing format" in prompt
+        assert "mp_formula belongs only in set_case, never inside MappingDefinition" in prompt
+    assert "coordinated_event" not in mp
+    assert "coordinated_event" in coordinated
+    assert "preserve the full product identity from parser description" in coordinated
+    assert "only coordinated_event is restricted to the scoped RuBackup payload" in coordinated
+    native_28 = system_prompt("mp_siem_28.0")
+    assert "all 923 documents" in native_28
+    assert "datafield1..20" in native_28
+
+
+def test_mp_formula_and_task_require_non_native_controller_mode():
+    with pytest.raises(ValueError, match="invalid_tool_arguments"):
+        observation_prompt("task", "raw", "test.auth", mp_task="Build formula")
+    prompt = observation_prompt(
+        "task",
+        "raw",
+        "test.auth",
+        target_mode="mp",
+        mp_formula="TEXT = 'example'",
+        mp_task="Build formula",
+    )
+    assert "target_mode=mp" in prompt
+    assert "formula.xp" in prompt
+    assert "Build formula" in prompt
 
 
 def test_observation_is_short_scoped_and_escapes_untrusted_raw():

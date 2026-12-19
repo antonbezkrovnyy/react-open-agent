@@ -10,7 +10,7 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
             assert config == {"sdk": "test"}
             return MpValidationReport(ok=True, graph_ok=True, replay_ok=True)
 
-    monkeypatch.setattr(tools, "MpSiemSdk", FakeSdk)
+    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
     monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
     report = tools.validate_mp_formula.func(
         "TEXT = 'example'",
@@ -24,7 +24,22 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
     assert found["ok"] and any(item["title"] == "csv" for item in found["items"])
 
 
-def test_mp_tools_are_in_public_registry():
-    names = {item.name for item in tools.REGISTRY_TOOLS}
-    assert "search_mp_siem_reference" in names
-    assert "validate_mp_formula" in names
+def test_mp_tools_are_opt_in_public_registry():
+    assert {"search_mp_siem_reference", "get_mp_siem_reference_page", "validate_mp_formula"}.isdisjoint(
+        item.name for item in tools.REGISTRY_TOOLS
+    )
+    for mode in ("mp", "coordinated"):
+        names = {item.name for item in tools.registry_tools(mode)}
+        assert "search_mp_siem_reference" in names
+        assert "get_mp_siem_reference_page" in names
+        assert "validate_mp_formula" in names
+
+
+def test_reference_error_codes_are_public_contract():
+    assert {
+        "mp_reference_page_not_found",
+        "mp_reference_invalid_offset",
+        "mp_reference_invalid_manifest",
+        "mp_reference_document_unavailable",
+        "mp_reference_config_invalid",
+    } <= set(tools.ERROR_CATALOG)

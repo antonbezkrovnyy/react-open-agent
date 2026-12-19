@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from agent_core.compaction import compaction_middleware
 from normalization_agent.agent.checkpoint import checkpoint_middleware
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
+from normalization_agent.agent.modes import TargetMode, validate_mp_arguments
 from normalization_agent.agent.limits import agent_limits, check_agent_limits, compaction_settings
 from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
 from normalization_agent.agent.session import NormalizationSession
@@ -19,6 +20,7 @@ from normalization_agent.agent.tools import build_tools
 from normalization_agent.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.agent.text import text_content
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
@@ -38,6 +40,9 @@ class _RunState:
     notified_tool_operations: set[str] = field(default_factory=set)
     mutation_generation: int = 0
     pending_correction: str | None = None
+    submit_succeeded: bool = False
+    submit_candidate_hash: str | None = None
+    submitted_result: dict | None = None
 
 
 def _tool_payload(message: ToolMessage) -> dict:
@@ -80,6 +85,10 @@ def _handle_tool_result(message: ToolMessage, state: _RunState, mutating: set[st
     if operation is None:
         return
     name, signature = operation
+    if name == "submit" and not failed:
+        state.submit_succeeded = True
+        state.submit_candidate_hash = payload.get("candidate_hash")
+        state.submitted_result = (payload.get("case") or {}).get("form", {}).get("submitted_result")
     if failed:
         _guard_repeated_failure(state, mutating, name, signature)
     else:
@@ -164,7 +173,11 @@ def run_suggest(
     case_id: str | None = None,
     checkpoint_interval: int = 10,
     trajectory: TrajectoryRecorder | None = None,
+    target_mode: TargetMode = "native",
+    mp_formula: str | None = None,
+    mp_task: str | None = None,
 ) -> dict:
+    validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
     if parser_snapshot is None:
         from parser_agent.services import runtime as registry_storage
         parser_snapshot = registry_storage.load_active()
@@ -172,12 +185,22 @@ def run_suggest(
         from normalization_agent.storage.releases import load_active
         normalization_snapshot = load_active()
     initial_case_draft_id = None
+    if mp_formula is not None and case_id is None:
+        raise ValueError("invalid_tool_arguments")
     if case_id is not None:
         from normalization_agent.services import cases as case_service
         initial_case = case_service.get_case(case_id)
         initial_case_draft_id = None if initial_case is None else initial_case["form"].get("draft_id")
+        if target_mode == "coordinated":
+            marked = case_service.fill_form(case_id, coordinated=True, parser_scope=parser_id)
+            if not marked.get("ok"):
+                raise ValueError("invalid_tool_arguments")
+        if mp_formula is not None:
+            attached = case_service.fill_form(case_id, mp_formula=mp_formula, parser_scope=parser_id)
+            if not attached.get("ok"):
+                raise ValueError("invalid_tool_arguments")
     session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot, allow_save=allow_save)
-    tools = build_tools(session, include_case_tools=case_id is not None)
+    tools = build_tools(session, include_case_tools=case_id is not None, target_mode=target_mode)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = make_model_metrics()
 
@@ -217,11 +240,52 @@ def run_suggest(
             }
         return status
 
+    def terminal_submission() -> NormalizationResponse | None:
+        """Accept only this run's successful submit with current validation and replay evidence."""
+        if case_id is None or not run_state.submit_succeeded:
+            return None
+        from normalization_agent.services import cases as case_service
+
+        submitted_case = case_service.get_case(case_id)
+        submitted_result = None if submitted_case is None else submitted_case["form"].get("submitted_result")
+        candidate_hash = session.candidate().content_hash()
+        validation = session.last_full_validation
+        form = {} if submitted_case is None else submitted_case["form"]
+        preview_result = session.preview(raw, context)
+        reasons = form.get("unused_capture_reasons") or {}
+        missing_reasons = sorted(
+            name for name in (preview_result.get("unused_captures") or {})
+            if not str(reasons.get(name, "")).strip()
+        )
+        if (
+            submitted_case is None
+            or submitted_case["status"] != "submitted"
+            or submitted_result is None
+            or submitted_result != run_state.submitted_result
+            or submitted_result.get("parser_id") != parser_id
+            or run_state.submit_candidate_hash != candidate_hash
+            or validation is None
+            or not validation.get("ok")
+            or validation.get("state_hash") != candidate_hash
+            or not preview_result.get("ok")
+            or missing_reasons
+        ):
+            return None
+        limitations = form.get("limitations")
+        return NormalizationResponse(
+            decision=submitted_result["verdict"],
+            parser_id=parser_id,
+            reason=form.get("reason") or submitted_result["verdict"],
+            state_hash=candidate_hash,
+            limitations=[limitations] if limitations else [],
+            unused_capture_reasons=submitted_result.get("unused_capture_reasons", {}),
+        )
+
     compaction = compaction_settings()
     agent = agent_factory(
         model_factory(),
         tools=tools,
-        system_prompt=system_prompt if system_prompt is not None else build_system_prompt(),
+        system_prompt=system_prompt if system_prompt is not None else build_system_prompt(target_mode),
         middleware=[
             handle_normalization_tool_errors,
             NormalizationMetricsMiddleware(metrics),
@@ -246,6 +310,9 @@ def run_suggest(
         publish_allowed=allow_publish,
         available_profile=bool(session.work.get("normalization_profiles")),
         case_id=case_id,
+        target_mode=target_mode,
+        mp_formula=mp_formula,
+        mp_task=mp_task,
     ))]
     if trajectory is not None:
         trajectory.record("step_start", parser_id=parser_id, case_id=case_id)
@@ -322,6 +389,26 @@ def run_suggest(
                 "Бюджет цикла нормализации исчерпан по ходу прогона.",
                 "Частичный результат лучше зависшего: зафиксируй feedback или blocked.",
                 raw, {"model_calls": metrics["model_calls"], "tool_calls": run_state.tool_calls},
+            )
+            break
+        response_data = terminal_submission()
+        if response_data is not None:
+            completion_error = None
+            validation_result = session.last_full_validation
+            preview_result = session.preview(raw, context)
+            resolve_recovered(runner_feedback_ids, "Validated terminal submit accepted without another model call.")
+            break
+        if run_state.submit_succeeded:
+            completion_error = (
+                "case_draft_changed"
+                if run_state.submit_candidate_hash != session.candidate().content_hash()
+                else "case_form_incomplete"
+            )
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "Submitted case no longer matches the validated terminal candidate.",
+                "Do not reuse an old submit after changing work; restart with a fresh case.",
+                raw, {"case_id": case_id, "submitted_candidate_hash": run_state.submit_candidate_hash},
             )
             break
         if run_state.pending_correction is not None:

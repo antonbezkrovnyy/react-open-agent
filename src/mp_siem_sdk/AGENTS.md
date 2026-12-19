@@ -7,6 +7,12 @@
 - `rcc` — единственный compiler/linker формул; `normalizer-cli` — единственный MP runtime.
 - Не писать собственный XP parser/interpreter и не проверять формулу через узкий custom AST.
 - Пакет только передаёт formula/evidence, запускает процессы безопасно и возвращает typed reports.
+- `MpGraphArtifact` передаёт graph bytes только контроллеру; `compile_formula`/`replay`/`compare`
+  отделяют официальную компиляцию от expectation comparison и кэшируют observations.
+- Reference search имеет exact/lexical и опциональный injected-provider hybrid mode с честным
+  `lexical_fallback:<диагноз>`; `get_page` обязателен для полных таблиц/секций и pagination.
+- Process-wide factories переиспользуют bounded compile/replay/reference caches между агентами;
+  `reset_shared_instances` только для изолированных тестов.
 - Домен не импортирует parser/normalization/taxonomy/rule_orchestration/agent_core.
 - Ошибки процессов/данных — стабильные коды в typed report, не traceback вместо результата.
 - Успешный `rcc` не является доказательством semantics. Replay обязателен.

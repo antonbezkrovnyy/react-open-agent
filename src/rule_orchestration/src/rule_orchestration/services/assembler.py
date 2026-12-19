@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pydantic import TypeAdapter
+from mp_siem_sdk import MpGraphArtifact, MpValidationReport
 
 from rule_orchestration.domain.models.bundle import RuleBundle
 from rule_orchestration.domain.models.evidence import EvidenceCorpus
@@ -102,8 +103,11 @@ def run_agent_candidate(
     taxonomy_payload: PayloadMapping,
     *,
     evidence: EvidenceCorpus | None,
+    mp_artifact: MpGraphArtifact | None = None,
+    mp_formula: str | None = None,
+    mp_validation: MpValidationReport | None = None,
 ) -> AgentCandidateRun:
-    """Run the deterministic WP1-WP4 onboarding sequence against the pinned MP28 taxonomy."""
+    """Run deterministic assembly or consume one already validated official MP artifact."""
     spec = assemble_agent_candidate(
         parser_payload,
         normalization_payload,
@@ -112,6 +116,12 @@ def run_agent_candidate(
     )
     taxonomy = load_mp_siem_28_taxonomy()
     candidate = RuleController.create_bundle(spec)
-    mp = MpSiemBackend.run(candidate, taxonomy)
+    supplied = (mp_artifact, mp_formula, mp_validation)
+    if any(item is not None for item in supplied) and not all(item is not None for item in supplied):
+        raise ValueError("coordinated_payload_invalid:mp_artifact:formula_graph_validation")
+    if mp_artifact is not None and mp_formula is not None and mp_validation is not None:
+        mp = MpSiemBackend.supply(candidate, mp_formula, mp_artifact, mp_validation)
+    else:
+        mp = MpSiemBackend.run(candidate, taxonomy)
     native = NativeBackend.run(mp.bundle, taxonomy)
     return AgentCandidateRun(spec=spec, mp=mp, native=native, bundle=native.bundle)

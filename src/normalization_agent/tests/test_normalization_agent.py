@@ -1,6 +1,10 @@
-from langchain_core.messages import AIMessage
+import json
+
+from langchain_core.messages import AIMessage, ToolMessage
+import pytest
 
 from normalization_agent import agent as normalization_agent
+from normalization_agent.agent import loop as agent_loop
 from normalization_agent.agent.limits import agent_limits
 from normalization_agent.services.workbench import normalization_work
 from tests.agent_support import accepted, blocked, fake_model
@@ -98,8 +102,6 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
         "request_extraction",
         "explain",
         "report_capability_feedback",
-        "search_mp_siem_reference",
-        "validate_mp_formula",
     ]
     assert {"set_case", "case_status", "submit"}.isdisjoint(names)
     assert "save_draft" not in names
@@ -545,6 +547,79 @@ def test_capability_feedback_accepts_custom_categories(postgres_registry):
     assert list_feedback("open", category="search_backend")[0]["summary"] == "Search backend is unavailable"
 
 
+@pytest.mark.parametrize(
+    ("max_tool_calls", "expected_ok", "mutate_after_submit", "skip_initial_validation"),
+    [(80, True, False, False), (0, False, False, False), (80, False, True, False), (80, True, False, True)],
+)
+def test_terminal_submit_requires_no_additional_model_turn(
+    monkeypatch, postgres_registry, max_tool_calls, expected_ok, mutate_after_submit, skip_initial_validation,
+):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    import normalization_agent.services.parser_registry as parser_registry_shim
+    monkeypatch.setattr(parser_registry_shim, "load_active", lambda: parser_snapshot)
+    from normalization_agent.services.cases import start_case
+    from normalization_agent.services.publication import publish_draft
+    from normalization_agent.storage.drafts import save_draft
+
+    saved = save_draft(normalization_snapshot, parser_release=parser_snapshot.version)
+    assert publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
+    case = start_case("test.auth", RAW)
+    fake_model(monkeypatch)
+    monkeypatch.setattr(agent_loop, "agent_limits", lambda: {
+        "max_model_calls": 40, "max_tool_calls": max_tool_calls, "deadline_seconds": 600,
+    })
+    captured = {}
+    turns = {"count": 0}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            turns["count"] += 1
+            tools = {item.name: item for item in captured["tools"]}
+            if not skip_initial_validation:
+                validation = tools["validate_draft"].invoke({})
+                assert validation["ok"] is True
+            tools["set_case"].invoke({"case_id": case["case_id"], "reason": "active release covers the row", "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"}})
+            submitted = tools["submit"].invoke({"case_id": case["case_id"]})
+            assert submitted["ok"] is True
+            if mutate_after_submit:
+                changed = tools["upsert_field"].invoke({"field": {
+                    "name": "post_submit_change", "type": "string", "description": "Must not reuse old submit",
+                }})
+                assert changed["ok"] is True
+                assert tools["validate_draft"].invoke({})["ok"] is True
+            call = AIMessage(content="", tool_calls=[{
+                "id": "submit-1", "name": "submit", "args": {"case_id": case["case_id"]},
+            }])
+            result = ToolMessage(content=json.dumps(submitted), tool_call_id="submit-1", name="submit")
+            return {"messages": [*payload["messages"], call, result, AIMessage(content="ignored after submit")]}
+
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Проверь покрытие строки активным релизом",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+        allow_save=True,
+        case_id=case["case_id"],
+    )
+    assert result["ok"] is expected_ok, result
+    assert turns["count"] == 1
+    assert result["case"]["status"] == "submitted"
+    if expected_ok:
+        assert result["response"]["decision"] == "reuse"
+    elif mutate_after_submit:
+        assert result["error"] == "case_draft_changed"
+        assert result["budget"]["exceeded"] is False
+    else:
+        assert result["error"] == "agent_tool_call_limit"
+        assert result["budget"]["exceeded"] is True
+
+
 def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgres_registry):
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     import normalization_agent.services.parser_registry as parser_registry_shim
@@ -568,7 +643,7 @@ def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgre
             if turns["n"] == 1:
                 # модель пытается уйти валидным ответом без submit - гейт не пропустит
                 return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row")]}
-            tools["set_case"].invoke({"case_id": case["case_id"], "reason": "active release covers the row"})
+            tools["set_case"].invoke({"case_id": case["case_id"], "reason": "active release covers the row", "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"}})
             submitted = tools["submit"].invoke({"case_id": case["case_id"]})
             assert submitted["ok"] is True, submitted
             return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row")]}
@@ -595,7 +670,7 @@ def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgre
         "verdict": "reuse", "parser_id": "test.auth", "normalization_release": 1,
         "draft_id": None, "normalized": final["form"]["submitted_result"]["normalized"],
         "field_metadata": final["form"]["submitted_result"]["field_metadata"],
-        "unused_capture_reasons": {},
+        "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},
         "blocking_feedback_ids": [],
     }
     assert "draft" not in result, "reuse без изменений не заводит черновик"

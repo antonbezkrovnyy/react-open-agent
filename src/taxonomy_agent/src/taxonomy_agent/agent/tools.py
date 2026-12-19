@@ -7,6 +7,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
+from taxonomy_agent.agent.modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
 from taxonomy_agent.agent.session import TaxonomySession
 from taxonomy_agent.agent.validation import validation_error_response
 from taxonomy_agent.domain import ERROR_CATALOG, explain_error
@@ -14,7 +15,8 @@ from taxonomy_agent.domain.models.coordinated import CoordinatedEventPayload
 from taxonomy_agent.domain.models.tool_results import ToolResult
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.runtime import TaxonomyService
-from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, config_from_env
+from taxonomy_agent.services.semantic import embedding_client, model_name
+from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
@@ -66,12 +68,12 @@ class RegistryTool(StructuredTool):
             )
 
 
-def registry_tool(*, mutates: bool = False):
+def registry_tool(*, mutates: bool = False, return_direct: bool = False):
     def decorator(func):
         @functools.wraps(func)
         def typed_result(*args, **kwargs):
             return ToolResult.model_validate(func(*args, **kwargs)).model_dump(mode="json")
-        return RegistryTool.from_function(typed_result, mutates=mutates)
+        return RegistryTool.from_function(typed_result, mutates=mutates, return_direct=return_direct)
     return decorator
 
 
@@ -88,8 +90,15 @@ def _validation_for_model(report: dict, detail: str) -> dict:
     }
 
 
-def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_case_tools: bool = True) -> list:
-    cases = TaxonomyCaseService(service)
+def build_tools(
+    session: TaxonomySession,
+    service: TaxonomyService,
+    *,
+    include_case_tools: bool = True,
+    target_mode: TargetMode = "native",
+) -> list:
+    validate_target_mode(target_mode)
+    cases = TaxonomyCaseService(service, target_mode=target_mode)
 
     @registry_tool()
     def inspect_normalization(
@@ -202,6 +211,9 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         """Add MappingDefinition only, never mp_formula; scope errors return expected/actual values."""
         return _ensure_recovery(session.upsert_mapping(mapping))
 
+    if target_mode == "native":
+        upsert_mapping.description = "Add a MappingDefinition for the selected taxonomy; scope errors return expected/actual values."
+
     @registry_tool()
     def preview_mapping(detail: InspectionDetail = "compact") -> dict:
         """Preview event and errors; full also includes normalized+mapping lineage."""
@@ -252,6 +264,12 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         """Fill case slots; coordinated_event is required only for the scoped RuBackup onboarding case."""
         if case_id != session.case_id:
             return _with_recovery("taxonomy_case_scope_forbidden", case_id=case_id)
+        rejected = case_argument_error(target_mode, {
+            "coordinated_event": coordinated_event,
+            "mp_formula": mp_formula,
+        })
+        if rejected is not None:
+            return _ensure_recovery(rejected)
         return _ensure_recovery(cases.fill_form(
             case_id,
             parser_id=session.parser_id,
@@ -279,7 +297,7 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
             validation=validation,
         ))
 
-    @registry_tool(mutates=True)
+    @registry_tool(mutates=True, return_direct=True)
     def submit(case_id: str) -> dict:
         """Submit once after the latest successful validation; code derives verdict and never saves or publishes."""
         if case_id != session.case_id:
@@ -311,15 +329,38 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
             expected_draft_id=case["form"].get("draft_id"),
         ))
 
+    case_function = set_case.func
+    assert case_function is not None
+    case_description = set_case.description
+    if target_mode == "native":
+        case_description = "Fill Native case reason, limitations and unused-normalized reasons; then call submit."
+    elif target_mode == "mp":
+        case_description = "Fill Native case fields and optional MP formula.xp; then call submit."
+    set_case = RegistryTool.from_function(
+        case_function,
+        name="set_case",
+        description=case_description,
+        args_schema=case_tool_schema(set_case.args_schema, target_mode),
+        mutates=True,
+    )
+
     @registry_tool()
     def search_mp_siem_reference(query: str, limit: int = 8, snippet_chars: int = 500) -> dict:
         """Searches official MP docs: exact AND terms first, then a ranked OR fallback."""
-        return MpReferenceSearch().search(query, limit=limit, snippet_chars=snippet_chars)
+        return get_reference_search(
+            embedding_client=embedding_client(),
+            embedding_model=model_name(),
+        ).search(query, limit=limit, snippet_chars=snippet_chars)
+
+    @registry_tool()
+    def get_mp_siem_reference_page(page: str, offset: int = 0, limit_chars: int = 6000) -> dict:
+        """Reads one official reference page with exact offsets and pagination metadata."""
+        return get_reference_search().get_page(page, offset=offset, limit_chars=limit_chars)
 
     @registry_tool()
     def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
         """Builds/replays XP; on failure use exact rcc diagnostics, never blind formula bisection."""
-        report = MpSiemSdk().validate(formula, evidence, config_from_env())
+        report = get_mp_siem_sdk().validate(formula, evidence, config_from_env())
         return report.model_dump(mode="json")
 
     tools = [
@@ -335,9 +376,9 @@ def build_tools(session: TaxonomySession, service: TaxonomyService, *, include_c
         validate_draft,
         explain,
         report_capability_feedback,
-        search_mp_siem_reference,
-        validate_mp_formula,
     ]
+    if target_mode in {"mp", "coordinated"}:
+        tools.extend([search_mp_siem_reference, get_mp_siem_reference_page, validate_mp_formula])
     if include_case_tools:
         tools.extend([set_case, case_status, submit])
     return tools

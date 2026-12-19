@@ -6,12 +6,11 @@ from tests.examples.cisco_registry import publish_cisco
 from parser_agent.domain import ParserResponse
 
 
-def test_agent_has_exact_fifteen_operations(postgres_registry):
+def test_agent_has_exact_thirteen_native_operations(postgres_registry):
     from parser_agent.agent.tools import REGISTRY_TOOLS
     assert [item.name for item in REGISTRY_TOOLS] == [
         "inspect", "web_search", "execute", "save_draft", "preview_draft", "remove_components",
         "validate_draft", "publish_draft", "feedback", "explain", "set_case", "case_status", "submit",
-        "search_mp_siem_reference", "validate_mp_formula",
     ]
 
 
@@ -70,6 +69,7 @@ def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monk
         FakeAgent(), raw, show_response=False, show_tools=False, model_metrics=metrics,
         guidance="Typed extraction requirement",
         mp_task="Build MP formula without Native changes",
+        target_mode="mp",
     )
     assert actual == expected
     assert research_id == 1

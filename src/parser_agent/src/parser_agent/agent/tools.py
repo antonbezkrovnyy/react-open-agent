@@ -30,10 +30,11 @@ from parser_agent.engine import (
 from parser_agent.domain.models import Atom, Composite, FieldSpec, ParserDefinition
 from parser_agent.domain.models import Literal as LiteralComponent
 from parser_agent.domain.models.tool_results import ToolResult
-from parser_agent.services.semantic import search as semantic_search
+from parser_agent.services.semantic import embedding_client, model_name, search as semantic_search
 from parser_agent.services.websearch import searxng_search
-from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, config_from_env
+from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
 
+from .modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
 from .validation import check_coordinated_extraction, check_response
 
 # Код — не проза: сообщение ValueError движка попадает в `error` только если это
@@ -85,7 +86,7 @@ class RegistryTool(StructuredTool):
             )
 
 
-def registry_tool(*, mutates: bool = False):
+def registry_tool(*, mutates: bool = False, return_direct: bool = False):
     """Тул агента: результат пропускается через ToolResult, мутируемость — метаданные.
 
     functools.wraps сохраняет сигнатуру и docstring для схемы аргументов LangChain;
@@ -97,7 +98,7 @@ def registry_tool(*, mutates: bool = False):
         def typed_result(*args, **kwargs):
             return ToolResult.model_validate(func(*args, **kwargs)).model_dump(mode="json")
 
-        return RegistryTool.from_function(typed_result, mutates=mutates)
+        return RegistryTool.from_function(typed_result, mutates=mutates, return_direct=return_direct)
 
     return decorator
 
@@ -681,7 +682,7 @@ def case_status(case_id: str) -> dict:
     return runtime.case_status(case_id)
 
 
-@registry_tool(mutates=True)
+@registry_tool(mutates=True, return_direct=True)
 def submit(case_id: str) -> dict:
     """Собирает и проверяет итоговый ParserResponse из формы; decision и parser_id выводит система.
 
@@ -745,7 +746,16 @@ def submit(case_id: str) -> dict:
 @registry_tool()
 def search_mp_siem_reference(query: str, limit: int = 8, snippet_chars: int = 500) -> dict:
     """Searches official MP docs: exact AND terms first, then a ranked OR fallback."""
-    return MpReferenceSearch().search(query, limit=limit, snippet_chars=snippet_chars)
+    return get_reference_search(
+        embedding_client=embedding_client(),
+        embedding_model=model_name(),
+    ).search(query, limit=limit, snippet_chars=snippet_chars)
+
+
+@registry_tool()
+def get_mp_siem_reference_page(page: str, offset: int = 0, limit_chars: int = 6000) -> dict:
+    """Reads one official reference page with exact offsets and pagination metadata."""
+    return get_reference_search().get_page(page, offset=offset, limit_chars=limit_chars)
 
 
 @registry_tool()
@@ -756,21 +766,55 @@ def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
     compilation, per-case replay and external acceptance; no custom XP interpreter is used.
     On failure, read diagnostics for the exact rcc file/line/message instead of blind bisection.
     """
-    report = MpSiemSdk().validate(formula, evidence, config_from_env())
+    report = get_mp_siem_sdk().validate(formula, evidence, config_from_env())
     return report.model_dump(mode="json")
 
 
-REGISTRY_TOOLS = [
-    inspect, web_search, execute, save_draft, preview_draft, remove_components,
-    validate_draft, publish_draft, feedback, explain, set_case, case_status, submit,
-    search_mp_siem_reference, validate_mp_formula,
-]
+def _case_tool_for_mode(target_mode: TargetMode):
+    """Bind controller target to set_case without exposing a model-controlled mode argument."""
+    def checked_set_case(**arguments):
+        rejected = case_argument_error(target_mode, arguments)
+        if rejected is not None:
+            return ToolResult.model_validate(rejected).model_dump(mode="json")
+        function = set_case.func
+        assert function is not None
+        return function(**arguments)
+
+    description = set_case.description
+    if target_mode == "native":
+        description = "Заполняет слоты Native case: описание, reason и ResearchReport; затем вызови submit."
+    elif target_mode == "mp":
+        description = "Заполняет Native case и optional MP formula.xp; затем вызови submit."
+    return RegistryTool.from_function(
+        checked_set_case,
+        name=set_case.name,
+        description=description,
+        args_schema=case_tool_schema(set_case.args_schema, target_mode),
+        mutates=True,
+    )
+
+
+def registry_tools(target_mode: TargetMode = "native") -> list:
+    """Return exactly the operations allowed by the controller-selected target."""
+    validate_target_mode(target_mode)
+    tools = [
+        inspect, web_search, execute, save_draft, preview_draft, remove_components,
+        validate_draft, publish_draft, feedback, explain, _case_tool_for_mode(target_mode), case_status, submit,
+    ]
+    if target_mode in {"mp", "coordinated"}:
+        tools.extend([search_mp_siem_reference, get_mp_siem_reference_page, validate_mp_formula])
+    return tools
+
+
+# Compatibility name for callers that iterate the default controller tool surface.
+REGISTRY_TOOLS = registry_tools()
 
 MUTATING_TOOLS = {item.name for item in REGISTRY_TOOLS if getattr(item, "mutates", False)}
 
 # Коды, которые тулы возвращают в поле `error`; boundary-тест сверяет их с
 # доменным каталогом (каждый — llm-код с recovery).
 TOOL_ERROR_CODES = {
+    "invalid_tool_arguments",
     "component_not_found",
     "draft_not_found",
     "published_draft_is_immutable",
@@ -817,4 +861,9 @@ TOOL_ERROR_CODES = {
     "mp_sdk_timeout",
     "mp_reference_query_empty",
     "mp_reference_unavailable",
+    "mp_reference_page_not_found",
+    "mp_reference_invalid_offset",
+    "mp_reference_invalid_manifest",
+    "mp_reference_document_unavailable",
+    "mp_reference_config_invalid",
 }

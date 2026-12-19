@@ -120,6 +120,7 @@ def test_case_tools_drive_form_to_submission(published):
         item.name: item
         for item in build_tools(SimpleNamespace(
             parser_id="test.auth", message="", raw=RAW, work={}, saved_drafts=set(), allow_save=False,
+            preview=lambda raw, context: {"ok": True, "unused_captures": {"host": "host1"}},
         ))
     }
     case = start_case("test.auth", RAW)
@@ -133,7 +134,15 @@ def test_case_tools_drive_form_to_submission(published):
 
     filled = tools["set_case"].invoke({"case_id": case["case_id"], "reason": "release covers the row"})
     assert filled["ok"]
+    rejected = tools["submit"].invoke({"case_id": case["case_id"]})
+    assert rejected["error"] == "case_form_incomplete"
+    assert rejected["missing_reasons"] == ["host"]
+    assert get_case(case["case_id"])["status"] == "open"
 
+    tools["set_case"].invoke({
+        "case_id": case["case_id"],
+        "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},
+    })
     done = tools["submit"].invoke({"case_id": case["case_id"]})
     assert done["ok"] and done["case"]["status"] == "submitted"
     # конверт ToolResult доходит до модели тул-результатом
@@ -154,16 +163,75 @@ def test_submit_takes_session_draft_and_derives_extend(published):
     session = SimpleNamespace(
         parser_id="test.auth", message="", raw=RAW, work={},
         saved_drafts={saved["draft_id"]}, allow_save=False,
+        candidate=lambda: extended,
     )
     tools = {item.name: item for item in build_tools(session)}
     case = start_case("test.auth", RAW)
-    tools["set_case"].invoke({"case_id": case["case_id"], "reason": "profile needs the new field"})
+    tools["set_case"].invoke({
+        "case_id": case["case_id"], "reason": "profile needs the new field",
+        "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},
+    })
 
     done = tools["submit"].invoke({"case_id": case["case_id"]})
     assert done["ok"] and done["case"]["status"] == "submitted"
     result = done["case"]["form"]["submitted_result"]
     assert result["verdict"] == "extend"
     assert result["draft_id"] == saved["draft_id"]
+
+
+def test_submit_rejects_attached_candidate_mismatch(published):
+    parser_snapshot, snapshot = published
+    extended = snapshot.model_copy(update={
+        "normalization_fields": [
+            *snapshot.normalization_fields,
+            FieldDefinition(name="attached_field", description="Attached candidate field", type="string"),
+        ],
+    }).identified()
+    saved = save_draft(extended, parser_release=parser_snapshot.version)
+    case = start_case("test.auth", RAW)
+    attach_draft(case["case_id"], saved["draft_id"])
+    session = SimpleNamespace(
+        parser_id="test.auth", message="", raw=RAW, work={},
+        saved_drafts=set(), allow_save=False, candidate=lambda: snapshot,
+    )
+    tools = {item.name: item for item in build_tools(session)}
+    tools["set_case"].invoke({
+        "case_id": case["case_id"], "reason": "must use one candidate",
+        "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},
+    })
+
+    rejected = tools["submit"].invoke({"case_id": case["case_id"]})
+    assert rejected["error"] == "case_draft_changed"
+    assert rejected["expected_candidate_hash"] == extended.content_hash()
+    assert rejected["actual_candidate_hash"] == snapshot.content_hash()
+    assert get_case(case["case_id"])["status"] == "open"
+
+
+def test_submit_uses_unsaved_candidate_without_save_permission(published):
+    parser_snapshot, snapshot = published
+    extended = snapshot.model_copy(update={
+        "normalization_fields": [
+            *snapshot.normalization_fields,
+            FieldDefinition(name="unsaved_field", description="Controller-only candidate field", type="string"),
+        ],
+    }).identified()
+    session = SimpleNamespace(
+        parser_id="test.auth", message="", raw=RAW, work={},
+        saved_drafts=set(), allow_save=False, candidate=lambda: extended,
+    )
+    tools = {item.name: item for item in build_tools(session)}
+    case = start_case("test.auth", RAW)
+    tools["set_case"].invoke({
+        "case_id": case["case_id"], "reason": "validate candidate without saving",
+        "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},
+    })
+
+    done = tools["submit"].invoke({"case_id": case["case_id"]})
+    assert done["ok"] and done["case"]["status"] == "submitted"
+    result = done["case"]["form"]["submitted_result"]
+    assert result["verdict"] == "extend"
+    assert result["draft_id"] is None
+    assert result["normalized"]
 
 
 def test_cleanup_stale_cases_closes_forgotten_observations(published):

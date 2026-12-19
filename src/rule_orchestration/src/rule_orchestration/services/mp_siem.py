@@ -1,7 +1,9 @@
 """Deterministic MP backend assembly, formula rendering and independent validation states."""
 
 from dataclasses import dataclass
+import hashlib
 
+from mp_siem_sdk import MpGraphArtifact, MpValidationReport
 from rule_orchestration.domain.models.bundle import MpSiemVariant, RuleBundle
 from rule_orchestration.domain.models.rule import SemanticRuleSpec
 from rule_orchestration.engine.mp_siem import (
@@ -14,6 +16,7 @@ from rule_orchestration.engine.mp_siem import (
     lower_mp_siem,
 )
 from rule_orchestration.services.controller import RuleController
+from rule_orchestration.services.native import load_mp_siem_28_taxonomy
 from taxonomy_agent.domain.models.mp_siem import (
     MpSiemRule,
     MpSiemRuleVariant as TaxonomyMpSiemRuleVariant,
@@ -29,10 +32,47 @@ class MpSiemRun:
     rule: MpSiemRule | None
     formula: str | None
     bundle: RuleBundle
+    artifact: MpGraphArtifact | None = None
 
 
 class MpSiemBackend:
     """Lower, render and statically validate MP candidates without MP runtime replay."""
+
+    @staticmethod
+    def supply(
+        bundle: RuleBundle,
+        formula: str,
+        artifact: MpGraphArtifact,
+        validation: MpValidationReport,
+    ) -> MpSiemRun:
+        """Consume an official agent artifact without a second lowering or compilation."""
+        mp = bundle.target("mp_siem_28.0")
+        if not isinstance(mp, MpSiemVariant):
+            raise MpSiemLoweringError("mp_artifact_state_invalid:target_variant")
+        reference = load_mp_siem_28_taxonomy().identified()
+        formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest()
+        if not formula.strip() or artifact.formula_sha256 != formula_hash or validation.formula_sha256 != formula_hash:
+            raise MpSiemLoweringError("mp_artifact_state_invalid:formula_identity")
+        if artifact.graph_sha256 != validation.graph_sha256:
+            raise MpSiemLoweringError("mp_artifact_state_invalid:graph_identity")
+        if not validation.ok or not validation.graph_ok or not validation.replay_ok:
+            raise MpSiemLoweringError("mp_artifact_not_ready:official_validation")
+        observed = {case.case_id: case for case in validation.cases}
+        expected_ids = {case.case_id for case in bundle.spec.evidence.cases}
+        if set(observed) != expected_ids or any(not case.ok for case in observed.values()):
+            raise MpSiemLoweringError("mp_artifact_not_ready:evidence_coverage")
+        upgraded = mp.model_copy(update={
+            "provenance": mp.provenance.model_copy(update={"backend_version": MP_BACKEND_VERSION}),
+            "rule": None,
+            "formula": formula,
+            "taxonomy_reference_hash": reference.content_hash,
+            "expected_events": expected_mp_events(bundle.spec),
+            "expected_rejections": expected_mp_rejections(bundle.spec),
+        })
+        current = RuleController.replace_target(bundle, upgraded)
+        current = RuleController.record_validation(current, "mp_siem_28.0", "passed")
+        current = RuleController.record_replay(current, "mp_siem_28.0", "passed")
+        return MpSiemRun(rule=None, formula=formula, bundle=current, artifact=artifact)
 
     @staticmethod
     def lower(spec: SemanticRuleSpec) -> MpSiemRule:
@@ -113,8 +153,11 @@ def render_mp_formula(bundle: RuleBundle) -> str:
         or variant.provenance.evidence_hash != bundle.spec.evidence_hash
     ):
         raise MpSiemLoweringError("mp_artifact_not_ready:stale_provenance")
-    if variant.rule is None or variant.formula is None:
+    if variant.formula is None:
         raise MpSiemLoweringError("mp_artifact_not_ready:mp_siem_28.0")
+    if variant.rule is None:
+        # Official SDK-validated formulas do not require a second custom AST representation.
+        return variant.formula
     rendered = render_mp_rule(variant.rule)
     if rendered != variant.formula:
         raise MpSiemLoweringError("mp_artifact_state_invalid:formula_mismatch")

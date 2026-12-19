@@ -2,6 +2,7 @@ import pytest
 
 from rule_orchestration.domain.models.bundle import MpSiemVariant, NativeVariant, RuleBundle
 from rule_orchestration.services.controller import RuleController
+from rule_orchestration.services.mp_siem import render_mp_formula
 
 
 def _passed_native(bundle: RuleBundle) -> RuleBundle:
@@ -124,6 +125,16 @@ def test_bundle_rejects_invalid_target_set(bundle: RuleBundle) -> None:
     data = bundle.model_copy(update={"targets": [native, native]}).model_dump(mode="json")
     with pytest.raises(ValueError, match="bundle_target_set_invalid"):
         RuleBundle.model_validate(data)
+
+
+def test_official_formula_without_custom_ast_is_a_valid_artifact(bundle: RuleBundle) -> None:
+    mp = bundle.target("mp_siem_28.0")
+    supplied = mp.model_copy(update={"rule": None, "formula": "TEXT = 'officially validated example'"})
+    changed = RuleController.record_validation(bundle.with_target(supplied), "mp_siem_28.0", "passed")
+    assert render_mp_formula(changed) == "TEXT = 'officially validated example'"
+    restored = RuleController.loads(RuleController.dumps(changed))
+    assert restored.target("mp_siem_28.0").rule is None
+    assert render_mp_formula(restored) == "TEXT = 'officially validated example'"
 
 
 def test_target_lookup_has_stable_error_for_broken_bundle(bundle: RuleBundle) -> None:

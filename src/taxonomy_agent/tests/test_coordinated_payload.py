@@ -38,7 +38,7 @@ def test_neutral_event_payload_is_closed_and_has_no_mp_assignments():
 
 
 def test_coordinated_event_is_required_only_for_scoped_case(taxonomy_service, taxonomy):
-    cases = TaxonomyCaseService(taxonomy_service)
+    cases = TaxonomyCaseService(taxonomy_service, target_mode="coordinated")
     case = {"parser_id": COORDINATED_RUBACKUP_PARSER_ID}
     verdict = {"verdict": "new_mapping"}
 

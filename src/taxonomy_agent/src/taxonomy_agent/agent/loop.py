@@ -17,6 +17,7 @@ from agent_core.trajectory import TrajectoryRecorder
 from taxonomy_agent.agent.checkpoint import checkpoint_middleware
 from taxonomy_agent.agent.limits import agent_limits, check_agent_limits, compaction_settings
 from taxonomy_agent.agent.middleware import TaxonomyMetricsMiddleware, handle_taxonomy_tool_errors
+from taxonomy_agent.agent.modes import TargetMode, validate_mp_arguments
 from taxonomy_agent.agent.model import make_model
 from taxonomy_agent.agent.prompts import observation_prompt, prompt_hash, system_prompt as build_system_prompt
 from taxonomy_agent.agent.session import TaxonomySession
@@ -134,10 +135,13 @@ def _execute(
     trajectory: TrajectoryRecorder | None,
     allow_save: bool,
     allow_publish: bool,
+    target_mode: TargetMode,
+    mp_formula: str | None,
+    mp_task: str | None,
 ) -> dict:
     parser_id = session.parser_id
-    case_service = TaxonomyCaseService(service)
-    tools = build_tools(session, service, include_case_tools=case_id is not None)
+    case_service = TaxonomyCaseService(service, target_mode=target_mode)
+    tools = build_tools(session, service, include_case_tools=case_id is not None, target_mode=target_mode)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = metrics_factory()
     runner_feedback_ids: list[int] = []
@@ -205,7 +209,7 @@ def _execute(
             unused_normalized_reasons=submitted_result.get("unused_normalized_reasons", {}),
         )
 
-    selected_prompt = system_prompt if system_prompt is not None else build_system_prompt(service.taxonomy)
+    selected_prompt = system_prompt if system_prompt is not None else build_system_prompt(service.taxonomy, target_mode)
     compact = compaction_settings()
     agent = agent_factory(
         model_factory(),
@@ -231,6 +235,9 @@ def _execute(
         context=context,
         case_id=case_id,
         available_mapping=any(item.parser_id == parser_id for item in session.base.mappings),
+        target_mode=target_mode,
+        mp_formula=mp_formula,
+        mp_task=mp_task,
     ))]
     if trajectory is not None:
         trajectory.record("step_start", parser_id=parser_id, case_id=case_id, research_id=research_id, prompt_hash=prompt_hash(selected_prompt))
@@ -294,6 +301,11 @@ def _execute(
             report(completion_error, "A mutating taxonomy operation failed repeatedly.", "Change arguments or record feedback.")
             break
         scanned = len(messages)
+        response_data = terminal_submission()
+        if response_data is not None:
+            completion_error = None
+            resolve_recovered(runner_feedback_ids, "Validated terminal submit accepted without another model call.")
+            break
         exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
@@ -509,8 +521,14 @@ def run_suggest(
     checkpoint_interval: int = 10,
     system_prompt: str | None = None,
     trajectory: TrajectoryRecorder | None = None,
+    target_mode: TargetMode = "native",
+    mp_formula: str | None = None,
+    mp_task: str | None = None,
 ) -> dict:
     """Run one durable investigation; only this controller saves or publishes valid work."""
+    validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
+    if mp_formula is not None and not create_case and case_id is None:
+        return {"ok": False, "error": "invalid_tool_arguments", "message": "mp_formula requires a case."}
     if create_case and case_id is not None:
         return {"ok": False, "error": "invalid_tool_arguments", "message": "Use case_id or create_case, not both."}
     if create_case:
@@ -534,6 +552,15 @@ def run_suggest(
         loaded_base = service.load_release(case["base_release"])
         if loaded_base is not None:
             base = loaded_base
+    if mp_formula is not None:
+        assert case_id is not None
+        attached = TaxonomyCaseService(service, target_mode=target_mode).fill_form(
+            case_id,
+            parser_id=parser_id,
+            mp_formula=mp_formula,
+        )
+        if not attached.get("ok"):
+            return attached
     inspection = service.inspect_normalization(parser_id, raw, context)
     run_id = uuid4().hex
     research = start_research(
@@ -548,7 +575,7 @@ def run_suggest(
     )
     research_id = research["research_id"]
     if case_id is not None:
-        TaxonomyCaseService(service).attach_research(case_id, research_id)
+        TaxonomyCaseService(service, target_mode=target_mode).attach_research(case_id, research_id)
     if trajectory is not None:
         trajectory.record("research_start", run_id=run_id, research_id=research_id, case_id=case_id)
     try:
@@ -593,6 +620,9 @@ def run_suggest(
                 trajectory=trajectory,
                 allow_save=allow_save,
                 allow_publish=allow_publish,
+                target_mode=target_mode,
+                mp_formula=mp_formula,
+                mp_task=mp_task,
             )
     except Exception as error:
         if trajectory is not None:

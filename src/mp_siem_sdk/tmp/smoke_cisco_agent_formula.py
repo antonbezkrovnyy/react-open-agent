@@ -78,13 +78,14 @@ from parser_agent.agent.cli import make_agent
 from parser_agent.agent.observation import run_observation
 
 response, parser_research_id = run_observation(
-    make_agent(),
+    make_agent("mp"),
     raw,
     show_response=True,
     show_tools=False,
     compact_tools=True,
     trace_path=PARSER_TRACE,
     trace_context={"kind": "cisco-agent-authored-mp-formula"},
+    target_mode="mp",
     mp_task=(
         "Build a complete MP SIEM 28.0 formula.xp for the observed event using the official MP "
         "reference, validate it with validate_mp_formula on positive and negative evidence, store "
@@ -211,11 +212,7 @@ seed_replay = normalization_service.normalize(parser_definition.parser_id, raw, 
 assert seed_replay["ok"] and seed_replay["normalized"] == fixture["normalized"], seed_replay
 normalization_case = normalization_service.start_case(parser_definition.parser_id, raw, context)
 normalization_result = normalization_agent.suggest(
-    "Build the complete MP SIEM 28.0 formula.xp for this observation, starting from the parser "
-    "candidate below. Preserve the active normalized profile, own XP value expressions and "
-    "types, validate the complete candidate with validate_mp_formula on positive and negative "
-    "evidence, and store the exact latest validated formula in mp_formula. Do not publish and do "
-    "not use a custom AST.\n\n" + parser_formula,
+    "Complete the MP SIEM 28.0 formula.xp for this observation while preserving the active Native profile.",
     raw,
     parser_definition.parser_id,
     normalization_work(seed_normalization, parser_definition.parser_id),
@@ -223,6 +220,13 @@ normalization_result = normalization_agent.suggest(
     normalization_snapshot=seed_normalization,
     allow_save=False,
     allow_publish=False,
+    target_mode="mp",
+    mp_formula=parser_formula,
+    mp_task=(
+        "Start from the supplied candidate. Own XP value expressions and types, validate the complete "
+        "candidate with official positive and near-miss negative evidence including exact context time, "
+        "and store the latest validated formula in mp_formula. Do not publish or use a custom AST."
+    ),
     case_id=normalization_case["case_id"],
     trajectory_path=NORMALIZATION_TRACE,
     checkpoint_interval=2,
@@ -235,7 +239,9 @@ normalization_case = normalization_service.get_case(normalization_case["case_id"
 assert normalization_case["status"] == "submitted", normalization_case
 normalization_formula = (normalization_case["form"].get("mp_formula") or "").strip()
 assert normalization_formula, normalization_case
-normalized_work = NormalizationSnapshot.model_validate(normalization_result["work"])
+normalized_work = NormalizationSnapshot.model_validate(
+    normalization_result.get("work") or seed_normalization.model_dump(mode="json")
+)
 
 # Stage 3: taxonomy owns final MP fields, Enum values, categories and assignments.
 from taxonomy_agent import agent as taxonomy_agent
@@ -257,6 +263,7 @@ with TrajectoryRecorder(TAXONOMY_TRACE, {"kind": "cisco-agent-authored-mp-formul
             + normalization_formula
         ),
         create_case=True,
+        target_mode="mp",
         allow_save=True,
         allow_publish=False,
         trajectory=trajectory,
@@ -278,10 +285,35 @@ report = MpSiemSdk().validate(
     [
         MpEvidenceCase(case_id="cisco_106100_first_hit", raw=raw),
         MpEvidenceCase(case_id="wrong_message_id", raw=wrong_id, expect="rejected"),
+        MpEvidenceCase(case_id="truncated", raw=raw.split(" hit-cnt", 1)[0], expect="rejected"),
     ],
     config_from_env(),
 )
 assert report.ok, report.model_dump(mode="json")
+actual = report.cases[0].actual_event or {}
+expected_subset = {
+    "time": "2023-02-12T10:00:30.000Z",
+    "event_src.vendor": "cisco",
+    "event_src.title": "asa",
+    "event_src.category": "Firewall",
+    "event_src.ip": "10.11.200.67",
+    "action": "deny",
+    "object": "connection",
+    "status": "success",
+    "protocol": "tcp",
+    "src.ip": "182.67.171.242",
+    "src.port": 14015,
+    "dst.ip": "215.75.79.189",
+    "dst.port": 22,
+}
+assert {key: actual.get(key) for key in expected_subset} == expected_subset, actual
+assert actual.get("id"), actual
+assert {
+    "category.generic": "Access",
+    "category.high": "Authorization",
+    "category.low": "Network",
+}.items() <= actual.items(), actual
+assert {"PUB_DMZ", "first_hit", "0x6921d058", "0x00000000"} <= set(actual.values()), actual
 
 from normalization_agent.storage.feedback import list_feedback as list_normalization_feedback
 

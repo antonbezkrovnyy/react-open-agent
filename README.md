@@ -31,11 +31,15 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 |---|---|
 | `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage; MP AST для coordinated variant |
 | `src/rule_orchestration` | Детерминированный Semantic RuleSpec/RuleBundle, Native lowering/replay и генерация MP SIEM 28.0 `formula.xp`; не является четвёртым LLM-агентом |
-| `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools |
+| `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools. Native по умолчанию, MP/coordinated выбираются контроллером |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
 | `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры parser/normalization, case-form, dream-отчёты и фидбеки; taxonomy в web пока не подключена |
 | `src/rust_log_data_plane` | Детерминированный рантайм для одобренных Family Bundles (исполнение утверждённых парсеров вне LLM-цикла) |
 | `src/deploy` | `compose.yaml`: Postgres 16 (127.0.0.1:55432) + SearXNG (127.0.0.1:58080) |
+
+LLM-контуры получают controller-owned `target_mode=native|mp|coordinated` (default `native`).
+Native не предоставляет MP SDK tools/инструкции и не запускает SDK; `mp` включает formula/task,
+`coordinated` сохраняет Native artifacts + MP formula + closed neutral payloads.
 
 План coordinated Native/MP-контура и фактические статусы WP0–WP6 —
 `MP_SIEM_GENERATION_PLAN.md`. Официальный developer reference MP SIEM 28.0 сохранён в
@@ -48,7 +52,8 @@ Official `rcc + normalizer-cli` replay той же MP formula — 6/6 synthetic 
 (`src/mp_siem_sdk/tmp/official_sdk_report.json`); live tool-invocation smoke —
 `src/mp_siem_sdk/tmp/smoke_agent_tools_live.py`: все три агента вызвали SDK, cases `submitted`,
 open feedback 0. Оба не являются MP import acceptance. Агентский Cisco ASA 106100 `formula.xp`
-и positive/negative replay — `src/mp_siem_sdk/tmp/cisco_agent_formula.xp` и `.report.json`.
+и clean single-pass positive/near-miss replay — `src/mp_siem_sdk/tmp/cisco_agent_formula.xp` и
+`.report.json`: точные UTC/protocol/required fields, reviewed categories и meaningful fallback проверены.
 
 ## Как устроен агент (общая форма)
 

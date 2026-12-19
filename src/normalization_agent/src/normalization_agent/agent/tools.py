@@ -7,6 +7,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
+from normalization_agent.agent.modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.validation import validation_error_response
 from normalization_agent.domain import explain_error
@@ -14,8 +15,8 @@ from normalization_agent.domain.models.coordinated import CoordinatedTransformat
 from normalization_agent.domain.models.tool_results import ToolResult
 from normalization_agent.services import cases as case_service
 from normalization_agent.storage.feedback import capability_problem
-from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, config_from_env
-from normalization_agent.services.semantic import search_research as search_research_records
+from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
+from normalization_agent.services.semantic import embedding_client, model_name, search_research as search_research_records
 from normalization_agent.services.workbench import inspect_parser as inspect_one_parser
 from normalization_agent.services.workbench import (
     inspect_definition as inspect_one_definition,
@@ -143,7 +144,7 @@ class RegistryTool(StructuredTool):
             )
 
 
-def registry_tool(*, mutates: bool = False):
+def registry_tool(*, mutates: bool = False, return_direct: bool = False):
     """Тул агента: результат пропускается через ToolResult, мутируемость — метаданные.
 
     functools.wraps сохраняет сигнатуру и docstring для схемы аргументов LangChain;
@@ -155,7 +156,7 @@ def registry_tool(*, mutates: bool = False):
         def typed_result(*args, **kwargs):
             return ToolResult.model_validate(func(*args, **kwargs)).model_dump(mode="json")
 
-        return RegistryTool.from_function(typed_result, mutates=mutates)
+        return RegistryTool.from_function(typed_result, mutates=mutates, return_direct=return_direct)
 
     return decorator
 
@@ -200,7 +201,13 @@ def _validation_for_model(report: dict, detail: str) -> dict:
     }
 
 
-def build_tools(session: NormalizationSession, *, include_case_tools: bool = True) -> list:
+def build_tools(
+    session: NormalizationSession,
+    *,
+    include_case_tools: bool = True,
+    target_mode: TargetMode = "native",
+) -> list:
+    validate_target_mode(target_mode)
     @registry_tool()
     def inspect_parser(parser_id: str) -> dict:
         """Показывает parser.description, record_schema[].description, output contract, Layers, компоненты, Evidence и normalization profile ровно одного parser."""
@@ -385,6 +392,13 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
         coordinated_payload. Payload обязателен перед coordinated submit и разрешён только
         для case_id текущего parser_id. Обычные наблюдения оставляют оба аргумента пустыми.
         """
+        rejected = case_argument_error(target_mode, {
+            "coordinated": coordinated,
+            "coordinated_payload": coordinated_payload,
+            "mp_formula": mp_formula,
+        })
+        if rejected is not None:
+            return _ensure_recovery(rejected)
         return _ensure_recovery(case_service.fill_form(
             case_id,
             draft_id=draft_id or None,
@@ -402,7 +416,7 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
         """Заполненность формы наблюдения, превью вердикта и следующий шаг."""
         return _ensure_recovery(case_service.case_status(case_id))
 
-    @registry_tool(mutates=True)
+    @registry_tool(mutates=True, return_direct=True)
     def submit(case_id: str) -> dict:
         """Собирает итог наблюдения: черновик берётся из сессии, вердикт выводит код, не модель."""
         status = case_service.case_status(case_id)
@@ -441,22 +455,84 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
         final_case = case_service.get_case(case_id)
         if final_case is None:
             return _with_recovery("case_not_found", case_id=case_id)
-        return _ensure_recovery(case_service.mark_submitted(
+        candidate = session.candidate() if hasattr(session, "candidate") else None
+        attached = case_service.pending_draft(final_case)
+        if (
+            candidate is not None and attached is not None
+            and candidate.content_hash() != attached["snapshot"].content_hash()
+        ):
+            return _with_recovery(
+                "case_draft_changed",
+                case_id=case_id,
+                expected_candidate_hash=attached["snapshot"].content_hash(),
+                actual_candidate_hash=candidate.content_hash(),
+            )
+        effective_candidate = attached["snapshot"] if attached is not None else candidate
+        if hasattr(session, "validate") and effective_candidate is not None:
+            validation = getattr(session, "last_full_validation", None)
+            if validation is None or validation.get("state_hash") != effective_candidate.content_hash():
+                validation = session.validate()
+            if not validation.get("ok"):
+                return _with_recovery(
+                    "normalization_validation_failed", case_id=case_id, issues=validation.get("issues", []),
+                )
+        if hasattr(session, "preview"):
+            observed = session.preview(session.raw, final_case["context"])
+            if not observed.get("ok"):
+                return _with_recovery(
+                    "normalization_validation_failed", case_id=case_id, preview_errors=observed.get("errors", []),
+                )
+            reasons = final_case["form"].get("unused_capture_reasons") or {}
+            missing = sorted(
+                name for name in (observed.get("unused_captures") or {})
+                if not str(reasons.get(name, "")).strip()
+            )
+            if missing:
+                return _with_recovery(
+                    "case_form_incomplete", case_id=case_id, missing_reasons=missing,
+                )
+        submitted = case_service.mark_submitted(
             case_id,
-            case_service.build_result(final_case),
+            case_service.build_result(final_case, candidate=candidate),
             expected_draft_id=final_case["form"].get("draft_id"),
             check_draft_unchanged=True,
-        ))
+        )
+        if submitted.get("ok") and effective_candidate is not None:
+            submitted["candidate_hash"] = effective_candidate.content_hash()
+        return _ensure_recovery(submitted)
+
+    case_function = set_case.func
+    assert case_function is not None
+    case_description = set_case.description
+    if target_mode == "native":
+        case_description = "Fill Native case reason, limitations and unused-capture reasons; then call submit."
+    elif target_mode == "mp":
+        case_description = "Fill Native case fields and optional MP formula.xp; then call submit."
+    set_case = RegistryTool.from_function(
+        case_function,
+        name="set_case",
+        description=case_description,
+        args_schema=case_tool_schema(set_case.args_schema, target_mode),
+        mutates=True,
+    )
 
     @registry_tool()
     def search_mp_siem_reference(query: str, limit: int = 8, snippet_chars: int = 500) -> dict:
         """Searches official MP docs: exact AND terms first, then a ranked OR fallback."""
-        return MpReferenceSearch().search(query, limit=limit, snippet_chars=snippet_chars)
+        return get_reference_search(
+            embedding_client=embedding_client(),
+            embedding_model=model_name(),
+        ).search(query, limit=limit, snippet_chars=snippet_chars)
+
+    @registry_tool()
+    def get_mp_siem_reference_page(page: str, offset: int = 0, limit_chars: int = 6000) -> dict:
+        """Reads one official reference page with exact offsets and pagination metadata."""
+        return get_reference_search().get_page(page, offset=offset, limit_chars=limit_chars)
 
     @registry_tool()
     def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
         """Builds/replays XP; on failure use exact rcc diagnostics, never blind formula bisection."""
-        report = MpSiemSdk().validate(formula, evidence, config_from_env())
+        report = get_mp_siem_sdk().validate(formula, evidence, config_from_env())
         return report.model_dump(mode="json")
 
     tools = [
@@ -483,9 +559,9 @@ def build_tools(session: NormalizationSession, *, include_case_tools: bool = Tru
         request_extraction,
         explain,
         report_capability_feedback,
-        search_mp_siem_reference,
-        validate_mp_formula,
     ]
+    if target_mode in {"mp", "coordinated"}:
+        tools.extend([search_mp_siem_reference, get_mp_siem_reference_page, validate_mp_formula])
     if include_case_tools:
         tools.extend([set_case, case_status, submit])
     return tools

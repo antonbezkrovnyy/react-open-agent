@@ -256,6 +256,28 @@ def test_fake_all_case_match_checks_command_cleanup_and_still_does_not_claim_acc
         assert not call.not_normalized_path.exists()
 
 
+def test_in_memory_graph_bytes_are_materialized_and_cleaned_up(
+    tmp_path: Path,
+    bundle: RuleBundle,
+) -> None:
+    taxonomy = load_mp_siem_28_taxonomy()
+    graph_bytes = b'{"prebuilt":true}\n'
+    environment = replace(
+        _environment(tmp_path, taxonomy),
+        formulas_graph=None,
+        formulas_graph_bytes=graph_bytes,
+    )
+    runner = _FakeRunner(_successful_handler(bundle, taxonomy))
+
+    run = MpAcceptanceAdapter(runner=runner).run(bundle, environment)  # type: ignore[arg-type]
+
+    assert run.report.differential == "passed"
+    assert run.report.formulas_graph_sha256 == hashlib.sha256(graph_bytes).hexdigest()
+    for call in runner.calls:
+        graph_path = Path(call.command[5])
+        assert graph_path.exists() is False
+
+
 def test_fake_exact_comparison_rejects_changed_and_extra_nonautomatic_fields(
     tmp_path: Path,
     bundle: RuleBundle,

@@ -85,6 +85,48 @@ def test_semantic_index_persists_all_666_documents_and_is_reused(
     assert reloaded.status()["semantic_indexed"] is True
 
 
+def test_prewarm_bulk_loads_index_and_warm_searches_reuse_service_and_vectors(
+    normalization_service: NormalizationService,
+    monkeypatch,
+    tmp_path,
+):
+    client = PersistentFakeEmbeddings()
+    service = _service(normalization_service, client, monkeypatch, tmp_path)
+
+    def unexpected_per_document_lookup(*args, **kwargs):
+        raise AssertionError("per-document embedding lookup is forbidden")
+
+    monkeypatch.setattr(
+        "taxonomy_agent.services.semantic.semantic_index.find_embedding",
+        unexpected_per_document_lookup,
+    )
+    warmed = service.prewarm()
+    assert warmed == {
+        "ok": True,
+        "content_hash": service.load_active().content_hash,
+        "embedding_model": "persistent-fake",
+        "indexed": 666,
+        "provider_mode": "semantic",
+    }
+    assert client.batch_calls == 11
+    assert client.query_calls == 0
+
+    def unexpected_reload(*args, **kwargs):
+        raise AssertionError("warm search must not reload or rebuild the semantic index")
+
+    monkeypatch.setattr("taxonomy_agent.services.runtime.index_snapshot", unexpected_reload)
+    monkeypatch.setattr("taxonomy_agent.services.runtime.semantic_index.all_embeddings", unexpected_reload)
+    monkeypatch.setattr("taxonomy_agent.services.search.build_taxonomy_documents", unexpected_reload)
+    first = service.search_semantic("peer endpoint", kind="field")
+    second = service.search_hybrid("src.port", kind="field", limit=1000)
+    assert first["provider_mode"] == "semantic"
+    assert first["items"][0]["id"] == "field:src.port"
+    assert second["provider_mode"] == "semantic"
+    assert next(item for item in second["items"] if item["id"] == "field:src.port")["exact_score"] == 1.0
+    assert client.batch_calls == 11
+    assert client.query_calls == 2
+
+
 def test_provider_failure_rolls_back_release_metadata_draft_and_partial_vectors(
     normalization_service: NormalizationService,
     candidate: TaxonomySnapshot,

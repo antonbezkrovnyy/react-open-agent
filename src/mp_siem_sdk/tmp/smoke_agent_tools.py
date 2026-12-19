@@ -59,7 +59,7 @@ reports = {}
 reports["parser"] = parser_tools.validate_mp_formula.func(formula, evidence)
 
 normalization_session = SimpleNamespace(parser_id="rubackup.603.pool_group_deleted", message="", raw="raw", work={}, saved_drafts=set(), allow_save=False)
-normalization_registry = {item.name: item for item in normalization_tools.build_tools(normalization_session)}
+normalization_registry = {item.name: item for item in normalization_tools.build_tools(normalization_session, target_mode="mp")}
 reports["normalization"] = normalization_registry["validate_mp_formula"].invoke({"formula": formula, "evidence": evidence})
 
 observation = TaxonomyObservation(
@@ -72,12 +72,14 @@ observation = TaxonomyObservation(
 )
 taxonomy_service = TaxonomyService(NormalizationService(RegistrySnapshot(version=1), NormalizationSnapshot(version=1)), taxonomy="mp_siem_28.0", semantic_mode="lexical")
 taxonomy_session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy_service.load_active(), run_id="smoke", case_id="smoke")
-taxonomy_registry = {item.name: item for item in taxonomy_tools.build_tools(taxonomy_session, taxonomy_service)}
+taxonomy_registry = {item.name: item for item in taxonomy_tools.build_tools(taxonomy_session, taxonomy_service, target_mode="mp")}
 reports["taxonomy"] = taxonomy_registry["validate_mp_formula"].invoke({"formula": formula, "evidence": evidence})
 
 for agent, report in reports.items():
     assert report["ok"] and report["graph_ok"] and report["replay_ok"], (agent, report)
     assert report["cases"][0]["ok"], (agent, report["cases"][0])
+for agent in ("normalization", "taxonomy"):
+    assert {"compile", "replay"} <= set(reports[agent]["cache_hits"]), (agent, reports[agent]["cache_hits"])
 
 references = {
     "parser": parser_tools.search_mp_siem_reference.func("csv", limit=2),
@@ -86,6 +88,14 @@ references = {
 }
 for agent, found in references.items():
     assert found["ok"] and any(item["title"] == "csv" for item in found["items"]), (agent, found)
+
+pages = {
+    "parser": parser_tools.get_mp_siem_reference_page.func("347197963", limit_chars=1000),
+    "normalization": normalization_registry["get_mp_siem_reference_page"].invoke({"page": "347197963", "limit_chars": 1000}),
+    "taxonomy": taxonomy_registry["get_mp_siem_reference_page"].invoke({"page": "347197963", "limit_chars": 1000}),
+}
+for agent, found in pages.items():
+    assert found["ok"] and found["title"] == "csv" and found["returned_chars"] == 1000, (agent, found)
 
 print({agent: {"graph_ok": report["graph_ok"], "replay_ok": report["replay_ok"], "case_ok": report["cases"][0]["ok"]} for agent, report in reports.items()})
 print("Reference search passed for all three agents")

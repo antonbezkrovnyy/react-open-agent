@@ -25,15 +25,13 @@ def research_records(session: Session) -> list[ResearchRecord]:
 
 
 def find_embedding(session: Session, kind: str, identifier: str, model_name: str) -> SemanticEmbeddingRecord | None:
-    return session.scalar(select(SemanticEmbeddingRecord).where(
-        SemanticEmbeddingRecord.entity_kind == kind,
-        SemanticEmbeddingRecord.entity_id == identifier,
+    return session.get(SemanticEmbeddingRecord, (kind, identifier, model_name))
+
+
+def all_embeddings(session: Session, model_name: str) -> list[SemanticEmbeddingRecord]:
+    return list(session.scalars(select(SemanticEmbeddingRecord).where(
         SemanticEmbeddingRecord.model_name == model_name,
-    ))
-
-
-def all_embeddings(session: Session) -> list[SemanticEmbeddingRecord]:
-    return list(session.scalars(select(SemanticEmbeddingRecord)).all())
+    )).all())
 
 
 def index_state(session: Session, model_name: str) -> str | None:
@@ -57,6 +55,10 @@ def upsert_embedding(session: Session, document: dict, model_name: str, vector: 
         model_name=model_name,
         vector=vector,
     ).on_conflict_do_update(
-        index_elements=[SemanticEmbeddingRecord.entity_kind, SemanticEmbeddingRecord.entity_id],
-        set_={"content_hash": document["content_hash"], "model_name": model_name, "vector": vector},
+        index_elements=[
+            SemanticEmbeddingRecord.entity_kind,
+            SemanticEmbeddingRecord.entity_id,
+            SemanticEmbeddingRecord.model_name,
+        ],
+        set_={"content_hash": document["content_hash"], "vector": vector},
     ))

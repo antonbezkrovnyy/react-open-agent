@@ -9,8 +9,9 @@
 
 Единая точка сборки — модель видит не .md-файлы, а собранные тексты:
 
-- `system_prompt()` — стабильная инструкция `registry_system.md`, vendor-neutral
-  примеры `registry_examples.md` + JSON-схема `NormalizationResponse`;
+- `system_prompt(target_mode="native")` — стабильная инструкция `registry_system.md`,
+  vendor-neutral примеры `registry_examples.md` + JSON-схема `NormalizationResponse`;
+  MP/coordinated addenda подключаются только соответствующим controller mode;
 - `observation_prompt(...)` — короткий шаблон `registry_research.md`: только
   задание, parser_id/profile/context/permissions, литерал `case_id=<id>` и
   untrusted строка в `<log>`; общий протокол не дублируется в observation.
@@ -41,7 +42,14 @@
   коррекцию. Код `repeated_failed_tool_operation`.
 - **Submit-гейт**: валидный финальный ответ не принимается, пока case
   `status=="open"` — модель обязана вызвать `submit(case_id)`; post-loop
-  code-ритуал — safety-net, не основной путь.
+  code-ритуал — safety-net, не основной путь. Submit выводит результат из session candidate,
+  включая controller-only unsaved work при `allow_save=False`, а не из несвязанного active release.
+  Перед `mark_submitted` tool независимо выполняет full validation текущего candidate при необходимости
+  и проверяет preview; failed validation не меняет case status. `return_direct` submit принимается
+  только внутри budget, с nonempty unused-capture reasons и при
+  совпадении submitted result, candidate hash, последней full validation и preview; после изменения
+  work старый terminal submit нельзя переиспользовать. Hash mismatch между attached draft и session
+  candidate отклоняется до submit, поэтому preview/verdict/submitted identity всегда относятся к одному snapshot.
 - **Runner-feedback контур**: провал runner-проверок → `runner_problem`
   (blocking feedback), принятый ответ замыкает его `resolve_recovered`.
 - **Checkpoint**: `checkpoint.py` — каждые N tool-вызовов MEMORY не более 8
@@ -62,9 +70,10 @@
 
 ## Инструменты (`tools.py`)
 
-До 26 инструментов (`build_tools`): inspect/execute parser, search кирпичей +
+`build_tools(target_mode=...)`: inspect/execute parser, search кирпичей +
 research + web_search (гарды обезличивания parser-сервиса SearXNG), upsert-ы
-рабочей копии, preview/validate, extraction-запрос, capability feedback. Три
+рабочей копии, preview/validate, extraction-запрос, capability feedback. Два MP SDK
+tools добавляются только в `mp`/`coordinated`; native их не получает. Три
 case-тула (`set_case`/`case_status`/`submit`) передаются только при явном case_id;
 в case-less batch reasons идут в `NormalizationResponse`. `save_draft`/`publish_draft`
 модели **не** передаются. Мутируемость — метаданные (`RegistryTool.mutates`),

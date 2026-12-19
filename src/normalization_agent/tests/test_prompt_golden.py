@@ -11,6 +11,8 @@ import os
 from pathlib import Path
 import re
 
+import pytest
+
 from normalization_agent.agent.prompts import (
     REGISTRY_EXAMPLES_PROMPT,
     observation_prompt,
@@ -58,11 +60,29 @@ def test_system_prompt_golden():
     golden("system_prompt.txt", system_prompt())
 
 
-def test_system_prompt_allows_mp_formula_without_artificial_coordinated_payload():
-    prompt = system_prompt()
-    assert "и в обычном, и в coordinated case" in prompt
-    assert "не эмулируй CEF operations для других форматов" in prompt
-    assert "прекрати diagnostic probes" in prompt
+def test_system_prompt_golden_mp():
+    golden("system_prompt_mp.txt", system_prompt("mp"))
+
+
+def test_system_prompt_golden_coordinated():
+    golden("system_prompt_coordinated.txt", system_prompt("coordinated"))
+
+
+def test_system_prompt_target_modes_expose_only_selected_mp_instructions():
+    native = system_prompt()
+    mp = system_prompt("mp")
+    coordinated = system_prompt("coordinated")
+    assert "search_mp_siem_reference" not in native
+    assert "validate_mp_formula" not in native
+    assert "coordinated_payload" not in native
+    for prompt in (mp, coordinated):
+        assert "search_mp_siem_reference" in prompt
+        assert "validate_mp_formula" in prompt
+        assert "diagnostic probes" in prompt
+        assert "supplied candidate read-only" in prompt
+    assert "coordinated_payload" not in mp
+    assert "coordinated_payload" in coordinated
+    assert "эмулируй CEF" in coordinated
 
 
 def test_observation_prompt_golden():
@@ -97,6 +117,46 @@ def test_registry_json_examples_are_schema_valid():
 def test_prompt_hash_is_stable_sha256():
     assert prompt_hash("x") == prompt_hash("x")
     assert len(prompt_hash("x")) == 64
+
+
+def test_target_mode_filters_mp_tools_and_validates_case_arguments():
+    from types import SimpleNamespace
+    from normalization_agent.agent.tools import build_tools
+
+    session = SimpleNamespace(parser_id="test.auth", message="", raw="")
+    native = {tool.name: tool for tool in build_tools(session)}
+    assert {"search_mp_siem_reference", "validate_mp_formula"}.isdisjoint(native)
+    assert {"mp_formula", "coordinated", "coordinated_payload"}.isdisjoint(native["set_case"].args)
+    assert "mp_formula" not in native["set_case"].description
+    assert native["submit"].return_direct is True
+    for mode in ("mp", "coordinated"):
+        selected = {tool.name: tool for tool in build_tools(session, target_mode=mode)}
+        assert {"search_mp_siem_reference", "validate_mp_formula"} <= set(selected)
+        assert "mp_formula" in selected["set_case"].args
+    assert "coordinated_payload" not in {tool.name: tool for tool in build_tools(session, target_mode="mp")}["set_case"].args
+    coordinated_case = {tool.name: tool for tool in build_tools(session, target_mode="coordinated")}["set_case"]
+    assert {"coordinated", "coordinated_payload", "mp_formula"} <= set(coordinated_case.args)
+    rejected = native["set_case"].invoke({"case_id": "unused", "mp_formula": "TEXT = 'x'"})
+    assert rejected["error"] == "invalid_tool_arguments"
+    mp_case = {tool.name: tool for tool in build_tools(session, target_mode="mp")}["set_case"]
+    rejected = mp_case.invoke({"case_id": "unused", "coordinated": True})
+    assert rejected["error"] == "invalid_tool_arguments"
+
+
+def test_mp_formula_and_task_require_non_native_controller_mode():
+    with pytest.raises(ValueError, match="invalid_tool_arguments"):
+        observation_prompt("task", SAMPLE_RAW, "test.auth", mp_task="Build formula")
+    prompt = observation_prompt(
+        "task",
+        SAMPLE_RAW,
+        "test.auth",
+        target_mode="mp",
+        mp_formula="TEXT = 'example'",
+        mp_task="Build formula",
+    )
+    assert "target_mode=mp" in prompt
+    assert "formula.xp" in prompt
+    assert "Build formula" in prompt
 
 
 def test_log_markers_inside_raw_cannot_forge_boundary():

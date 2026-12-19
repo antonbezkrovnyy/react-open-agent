@@ -5,26 +5,44 @@ taxonomy. Пакет не реализует XP и не заменяет офи�
 
 ## Возможности
 
-- `MpSiemSdk.validate(formula, evidence, config)`:
-  - записывает formula во временную изолированную папку;
-  - вызывает `rcc --lang=normalization` и собирает `formulas_graph.json`;
-  - запускает `normalizer-cli` отдельно для каждого RAW;
-  - возвращает typed `MpValidationReport` с graph/replay результатами, per-case events и bounded
-    `diagnostics` с точными `rcc` file/line/message (stdout/stderr захватываются через PIPE).
-- `MpReferenceSearch.search(query)` — bounded lexical search по полной локальной документации:
-  сначала AND всех terms, затем ranked OR fallback с `match_mode` вместо серии пустых ответов.
-- `config_from_env()` — конфигурация SDK путей контроллера, без передачи host paths модели.
+- `MpSiemSdk.validate(formula, evidence, config)` сохраняет прежний one-call контракт:
+  - записывает formula во временную изолированную папку и вызывает `rcc --lang=normalization`;
+  - запускает normalization для каждого RAW в безопасной indexed case directory; дополнительный
+    `normalizer-cli --trace` pass по умолчанию нужен только rejected/error outcomes (trace stdout не
+    подменяет normalized JSON, для normalized events второй процесс не создаётся);
+  - ограничивает formula/RAW/graph/output bytes, число cases, каждый процесс и общий deadline;
+  - возвращает typed `MpValidationReport` с per-stage timings, config/environment fingerprints,
+    graph/replay результатами, per-case events, exit code/stderr, exact `field_diffs` и bounded
+    `diagnostics` (stdout/stderr непрерывно дренируются reader threads с bounded head+tail; trailing
+    runtime statistics сохраняются без неограниченного роста памяти или capture-файлов).
+- Раздельные `compile_formula()`, `replay()` и `compare()` передают `MpGraphArtifact` с graph bytes
+  только через контроллер. Bounded LRU caches повторно используют compile и expectation-independent
+  replay: изменение `expect`/`expected_event` не запускает SDK повторно. Ключи включают содержимое
+  supporting files и runtime environment fingerprints.
+- `MpReferenceSearch.search(query)` — bounded tokenized search по полной локальной
+  документации: exact title/section boosts, AND, ranked OR fallback, result pagination
+  и source offsets для видимо ограниченных snippets. `get_page()` возвращает Unicode-correct pages
+  с `next_offset`/`previous_offset`/`truncated`; immutable manifest/document snapshots кешируются.
+  Опциональный injected embedding provider добавляет hybrid ranking с Euclidean/finite vector checks,
+  обновлением changed documents и model+endpoint+credential-hash cache identity; `provider_mode` честно
+  сообщает `lexical`, `hybrid` или `lexical_fallback:<диагноз>`.
+- `config_from_env()` — конфигурация SDK путей и resource limits контроллера, без передачи host paths модели.
+- Process-wide `get_mp_siem_sdk()` и `get_reference_search()` переиспользуют caches между всеми тремя
+  агентами; `reset_shared_instances()` предназначен только для изолированных тестов.
 
 Нет собственного XP parser/interpreter, LLM loop, БД, таблиц или скрытых defaults.
 
 ## Agent tools
 
-Во всех трёх пакетах доступны:
+Controller-owned target modes:
 
-- `search_mp_siem_reference` — поиск по полному developer reference;
-- `validate_mp_formula` — graph build и replay через настоящий SDK;
-- `mp_formula` в case-form для сохранения кандидата, включая обычные non-coordinated cases;
-  закрытые probe+CEF payloads нужны только специальному RuBackup coordinated mode.
+- `native` (default) — MP tools и MP addenda отсутствуют, SDK не создаётся;
+- `mp` — `search_mp_siem_reference`, `get_mp_siem_reference_page`, `validate_mp_formula`, `mp_formula` и `mp_task`;
+- `coordinated` — Native + MP artifacts и closed RuBackup payloads.
+
+`get_mp_siem_reference_page` выдаёт полный документ/секцию с pagination вместо повторных поисковых запросов.
+`mp_formula` сохраняется в case-form, включая обычные non-coordinated cases; закрытые probe+CEF payloads
+нужны только специальному RuBackup coordinated mode.
 
 Разделение ответственности:
 
@@ -52,6 +70,14 @@ MP_SIEM_SDK_APPENDIX      = /path/to/appendix.xp
 MP_SIEM_SDK_LIB_PATH      = /path/to/macros
 MP_SIEM_SDK_DOTNET_ROOT   = /path/to/dotnet
 MP_SIEM_SDK_TIMEOUT_SECONDS = 30
+MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS = 120
+MP_SIEM_SDK_MAX_CASES = 100
+MP_SIEM_SDK_MAX_FORMULA_BYTES = 1000000
+MP_SIEM_SDK_MAX_RAW_BYTES = 1000000
+MP_SIEM_SDK_MAX_GRAPH_BYTES = 64000000
+MP_SIEM_SDK_MAX_SUPPORT_FILE_BYTES = 16000000
+MP_SIEM_SDK_MAX_OUTPUT_BYTES = 16000000
+MP_SIEM_SDK_TRACE_REJECTED_ONLY = true
 ```
 
 Если `schema`/`appendix` не заданы, используются `{}` и пустой файл соответственно. Это подходит
@@ -65,10 +91,12 @@ MP_SIEM_SDK_TIMEOUT_SECONDS = 30
 - `ok` — graph и все expected replay outcomes успешны;
 - `graph_ok` — `rcc` собрал graph;
 - `replay_ok` — все normalizer-cli cases совпали с ожиданиями;
-- `errors` со стабильными кодами и `diagnostics` с точными official compiler/runtime messages;
-- `warnings`;
-- SHA-256 formula и graph;
-- per-case `status`, `expected_event`, `actual_event`, `error`;
+- `errors` со стабильными кодами (`mp_sdk_timeout:<stage>`, filesystem/config/process/output) и
+  `diagnostics` с точными official compiler/runtime messages;
+- отфильтрованные `warnings` без успешных `Total warnings: 0` summaries;
+- SHA-256 formula/graph, config/environment fingerprints, `timings_ms` и `cache_hits`;
+- per-case `status`, `expected_event`, `actual_event`, `error`, `field_diffs`, `exit_code`, bounded
+  `stderr`/trace diagnostics и duration;
 - `external_acceptance = "not_run"` — MP import и vendor coverage не выдумываются.
 
 `Build success` от `rcc` не является semantic acceptance. Успешный replay не является MP import
@@ -81,18 +109,32 @@ uv sync
 just test
 uv run python tmp\smoke_official_sdk.py
 uv run python tmp\smoke_agent_tools.py
-uv run python tmp\smoke_agent_tools_live.py
 ```
 
+Cross-package live smoke запускаются из `src/rule_orchestration`, где доступны зависимости всех
+агентов и `python-dotenv`:
+
+```powershell
+uv run python ..\mp_siem_sdk\tmp\smoke_agent_tools_live.py
+uv run python ..\mp_siem_sdk\tmp\smoke_semantic_reference.py
+```
+
+Последний требует настроенный embedding provider и завершается успехом только при
+`provider_mode=hybrid`; lexical fallback не считается semantic acceptance.
+
 Агентский Cisco ASA 106100 пример без заранее supplied formula и без custom AST:
-`tmp/cisco_agent_formula.xp` + `tmp/cisco_agent_formula.report.json`. Исходный RAW нормализуется,
-wrong message ID отклоняется. `tmp/smoke_diagnostics.py` отдельно доказывает получение точного
-`rcc` diagnostics и ranked reference fallback.
+`tmp/cisco_agent_formula.xp` + `tmp/cisco_agent_formula.report.json`. Clean single-pass завершил parser
+`reuse`, normalization `new_profile`, taxonomy `new_mapping`; все cases submitted, open feedback 0.
+Независимый controller replay подтверждает исходный RAW и отклонение wrong message ID/truncated line.
+Semantic assertions проверяют UTC `2023-02-12T10:00:30.000Z` из доказанного `+03:00` fixture, `protocol=tcp`,
+required frame, reviewed categories и interface/hit-kind/hex fallback. Это не MP import acceptance;
+для других timezone требуется явная production конфигурация offset. `tmp/smoke_diagnostics.py` отдельно
+доказывает получение точного `rcc` diagnostics и ranked reference fallback.
 
 `smoke_agent_tools.py` вызывает agent-facing tools из всех трёх пакетов и подтверждает graph/replay
 и docs search. `smoke_agent_tools_live.py` дополнительно проверяет, что каждый живой LLM loop сам
 вызывает `validate_mp_formula`, сохраняет исходную формулу в submitted case и оставляет JSONL trace;
 он не заменяет deterministic SDK acceptance и требует настроенные LLM/embeddings. Подтверждённый
-результат: parser/normalization по 1 вызову и taxonomy 2 вызова, все cases `submitted`, open
-feedback 0, 73 taxonomy trace events и 0 duplicate tool calls; report —
-`rule_orchestration/tmp/live_agent_sdk.report.json`.
+результат: parser 1, normalization 2 и taxonomy 1 вызов `validate_mp_formula`, все cases `submitted`,
+исходная formula сохранена точно, open feedback 0, 85 taxonomy trace events и 1 duplicate tool call;
+report — `rule_orchestration/tmp/live_agent_sdk.report.json`.
