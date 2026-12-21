@@ -161,7 +161,7 @@ def test_existing_parser_metadata_is_normalized():
     assert all(field.description for parser in rebuilt.parsers for field in parser.record_schema)
 
 
-def test_history_does_not_downgrade_expected_values():
+def test_current_expected_replaces_partial_history():
     from parser_agent.engine import merge_parser_evidence
     snapshot = build_cisco_snapshot()
     parser = snapshot.parsers[0]
@@ -177,6 +177,25 @@ def test_history_does_not_downgrade_expected_values():
     })
     merged = merge_parser_evidence(previous, current)
     assert set(parser.required_fields).issubset(merged.evidence[0].expected)
+
+
+def test_current_evidence_replaces_stale_expected_and_negative_assertions():
+    from parser_agent.engine import merge_parser_evidence
+
+    snapshot = build_cisco_snapshot()
+    parser = snapshot.parsers[0]
+    pinned = parser.evidence[0]
+    previous = parser.model_copy(update={
+        "evidence": [pinned.model_copy(update={"expected": {"stale": "old", "value": "old"}})],
+        "negative_evidence": ["stale negative", "kept negative"],
+    })
+    current = parser.model_copy(update={
+        "evidence": [pinned.model_copy(update={"expected": {"value": "new"}})],
+        "negative_evidence": ["kept negative", "fresh negative"],
+    })
+    merged = merge_parser_evidence(previous, current)
+    assert merged.evidence[0].expected == {"value": "new"}
+    assert merged.negative_evidence == ["kept negative", "fresh negative"]
 
 
 def test_every_parser_has_sibling_near_miss():

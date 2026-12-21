@@ -229,17 +229,31 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   `KeyError: 'script'` из боя 4 воспроизведён и закрыт schema lock; правила разбора
   остальных жалоб — `ERROR_HANDLING.md`.
 
-- **Накопленные фидбеки боев case-form — ждут разбора** (источник: трассы,
-  ящик `parser_test` волатилен; оба неблокирующие):
-  - `draft_evidence_append_only` (бой 4) — ошибочный `negative_evidence`
-    нельзя отозвать в продолженном черновике: `merge_parser_evidence`
-    (`engine/build.py`) склеивает негативы previous+current union'ом, и
-    релизная валидация валит `kind=negative_evidence` на уже удалённый raw.
-    Подтверждено кодом; обходной путь — новая линия черновика. Контракт от
-    модели: негативы заменяемые (или валидировать только текущую версию).
-  - `validate_release_evidence_typing` (бой 1) — `capture_mismatch` на
-    числово-выглядящие захваты в старой линии черновика: evidence-ожидания
-    проверялись не против текущей версии парсера. Частично снято нашим
-    derive `expected` (`_fill_expected_evidence`): захваты больше не нужно
-    пересказывать руками; в боях 2–4 боль не воспроизвелась — закрыть
-    наблюдением на следующем прогоне.
+- **Финализация case-form и Registry history (закрыто 2026-12-21).**
+  - `draft_evidence_append_only`: позитивные RAW остаются append-only, но case на
+    той же RAW заменяет прежний expected, а `negative_evidence` — replacement-set
+    текущей версии. История релизов больше не воскрешает удалённые assertions;
+    пины — `test_current_evidence_replaces_stale_expected_and_negative_assertions`
+    и `test_corrected_negative_is_not_resurrected_by_release_history`.
+  - `validate_release_evidence_typing`: derive пустого expected дополнен заменой
+    stale expected текущей версии; изменённые/удалённые captures не смешиваются
+    со старым словарём.
+  - Текстовый ParserResponse без submit больше не принимается. Loop завершает
+    наблюдение только submit текущего case; case-aware tools ограничены его
+    ContextVar-scope до любых side effects. Пины —
+    `test_valid_final_json_without_current_case_submit_is_not_accepted`,
+    `test_case_tools_reject_other_case_before_any_side_effect`,
+    `test_submit_from_another_case_is_not_accepted`.
+  - Dream читает полный typed requirement из Exchange payload; обратного импорта
+    `normalization_agent.storage` нет. ID-only legacy mail остаётся открытым с
+    `typed_requirement_not_found`, malformed payload — `typed_requirement_invalid`.
+  - Semantic search не использует `zip` при разной размерности vectors: результат
+    честно деградирует в `lexical_fallback:embedding_provider_dimension_mismatch`.
+  - MP SDK/reference коды проверяются в тестах фактического эмитента
+    `mp_siem_sdk`; parser checker объединяет локальные и SDK test roots.
+
+- **Граница этой финализации.** Открытый `ToolResult` остаётся документированным
+  маркером, полная декомпозиция ResearchReport и Code Evolution не являются долгом
+  текущего контура. Общие находки `agent_core` (absolute websearch privacy и
+  finite/nonzero embedding validation) требуют отдельного решения владельца и smoke
+  всех потребителей; они не маскируются под parser-only правки.

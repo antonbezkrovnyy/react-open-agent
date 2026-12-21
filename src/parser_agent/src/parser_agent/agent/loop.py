@@ -7,10 +7,9 @@ from pydantic import ValidationError
 
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
-from .tools import MUTATING_TOOLS
-from agent_core.prompting import unwrap_json_fence  # ре-экспорт через namespace loop ждали entrypoints/dream и тесты
+from .tools import MUTATING_TOOLS, bind_observation_case
+from agent_core.prompting import unwrap_json_fence as unwrap_json_fence  # ре-экспорт для entrypoints/dream
 from agent_core.trajectory import TrajectoryRecorder
-from .validation import check_response
 
 from .limits import agent_limits, check_agent_limits
 from .metrics import make_model_metrics, record_model_metrics
@@ -47,6 +46,7 @@ class _RunState:
     limits: dict
     started: float
     budget: dict
+    case_id: str = ""
     tool_calls: int = 0
     pending_tool_operations: dict[str, tuple[str, str]] = field(default_factory=dict)
     failed_tool_operations: dict[str, int] = field(default_factory=dict)
@@ -112,8 +112,16 @@ def _handle_tool_result(
             if name in MUTATING_TOOLS:
                 state.mutation_generation += 1
     if payload.get("submitted") is True and payload.get("response") is not None:
-        # Форма собрана submit-ом: итоговый ответ пришёл из case, цикл завершён.
-        state.submitted_response = payload["response"]
+        operation_name = operation[0] if operation is not None else message.name
+        if operation_name == "submit" and payload.get("case_id") == state.case_id:
+            # Только submit текущего case может завершить наблюдение.
+            state.submitted_response = payload["response"]
+        else:
+            state.pending_correction = error_response(
+                "case_scope_mismatch",
+                "Submit не относится к текущему наблюдению.",
+                expected_case_id=state.case_id,
+            )
     if show_tools and not compact_tools:
         print(f"Tool result: {message.content}", flush=True)
 
@@ -199,36 +207,6 @@ def _consume_stream(
     return final_state
 
 
-def _final_content(final_state: dict) -> str | None:
-    for message in reversed(final_state["messages"]):
-        if isinstance(message, AIMessage) and isinstance(message.content, str) and message.content:
-            return message.content
-    return None
-
-
-def _validation_recovery(
-    error: ValidationError,
-    final_state: dict,
-    raw: str,
-    trajectory: TrajectoryRecorder | None,
-    runner_feedback_ids: list[int],
-) -> list[BaseMessage]:
-    reported = feedback.runner_problem(
-        agent="parser",
-        category="invalid_response",
-        message="Parser-агент вернул ParserResponse вне схемы.",
-        recovery="Исправь только финальный ParserResponse без markdown и пояснений.",
-        evidence=[raw],
-        details={"validation_errors": validation_error_details(error)},
-    )
-    runner_feedback_ids.append(reported["id"])
-    if trajectory is not None:
-        trajectory.record("runner_feedback", category="invalid_response", feedback_id=reported["id"])
-    messages = list(final_state["messages"])
-    messages.append(HumanMessage(content=validation_error_response(error)))
-    return messages
-
-
 def _issue_recovery(
     issue: dict,
     final_state: dict,
@@ -261,6 +239,7 @@ def run_step(
     agent,
     history: list[BaseMessage],
     raw: str,
+    case_id: str,
     show_response: bool = True,
     show_tools: bool = True,
     compact_tools: bool = False,
@@ -268,43 +247,48 @@ def run_step(
     trajectory: TrajectoryRecorder | None = None,
 ) -> ParserResponse:
     if trajectory is not None:
-        trajectory.record("step_start", raw=raw)
+        trajectory.record("step_start", raw=raw, case_id=case_id)
     messages = history
     runner_feedback_ids = []
-    state = _RunState(limits=agent_limits(), started=time.monotonic(), budget=make_model_metrics())
-    while True:
-        _check_limits(state)
-        if state.budget["model_calls"] >= state.limits["max_model_calls"]:
-            raise RuntimeError("agent_model_call_limit")
-        final_state = _consume_stream(
-            agent, messages, state, trajectory, show_tools, compact_tools, model_metrics,
-        )
-        if state.submitted_response is not None:
-            # форма собрана submit-ом: ответ уже прошёл раннер-гейт в инструменте
-            response = ParserResponse.model_validate(state.submitted_response)
-        else:
-            if final_state is None:
-                raise RuntimeError("Агент не вернул финальное состояние")
-            if state.pending_correction is not None:
-                messages = list(final_state["messages"])
-                messages.append(HumanMessage(content=state.pending_correction))
-                state.pending_correction = None
-                continue
-            try:
-                response = ParserResponse.model_validate_json(unwrap_json_fence(_final_content(final_state) or ""))
-            except ValidationError as error:
-                messages = _validation_recovery(error, final_state, raw, trajectory, runner_feedback_ids)
-                continue
-            issue = check_response(response, raw)
-            if issue:
+    state = _RunState(
+        limits=agent_limits(),
+        started=time.monotonic(),
+        budget=make_model_metrics(),
+        case_id=case_id,
+    )
+    with bind_observation_case(case_id):
+        while True:
+            _check_limits(state)
+            if state.budget["model_calls"] >= state.limits["max_model_calls"]:
+                raise RuntimeError("agent_model_call_limit")
+            final_state = _consume_stream(
+                agent, messages, state, trajectory, show_tools, compact_tools, model_metrics,
+            )
+            if state.submitted_response is not None:
+                # Форма собрана submit-ом: ответ уже прошёл гейт в инструменте.
+                response = ParserResponse.model_validate(state.submitted_response)
+            else:
+                if final_state is None:
+                    raise RuntimeError("Агент не вернул финальное состояние")
+                if state.pending_correction is not None:
+                    messages = list(final_state["messages"])
+                    messages.append(HumanMessage(content=state.pending_correction))
+                    state.pending_correction = None
+                    continue
+                issue = {
+                    "error": "case_submit_required",
+                    "message": "Текстовый финальный ответ не принимается: наблюдение завершается только submit текущего case.",
+                    "recovery": f"Заполни форму и вызови submit(case_id='{case_id}').",
+                    "details": {"case_id": case_id},
+                }
                 messages = _issue_recovery(issue, final_state, raw, trajectory, runner_feedback_ids)
                 continue
-        feedback.resolve_recovered(runner_feedback_ids, "ParserResponse прошёл Registry schema, execution и persistence checks.")
-        if trajectory is not None:
-            trajectory.record("response_accepted", response=response.model_dump(mode="json"))
-        history.append(AIMessage(content=response.model_dump_json()))
-        if show_response:
-            print(f"Агент: {response.model_dump_json(indent=2)}")
-        return response
+            feedback.resolve_recovered(runner_feedback_ids, "Submit текущего case прошёл все Registry checks.")
+            if trajectory is not None:
+                trajectory.record("response_accepted", case_id=case_id, response=response.model_dump(mode="json"))
+            history.append(AIMessage(content=response.model_dump_json()))
+            if show_response:
+                print(f"Агент: {response.model_dump_json(indent=2)}")
+            return response
 
 

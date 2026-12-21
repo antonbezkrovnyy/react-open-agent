@@ -27,21 +27,17 @@
 в снапшоте). Имя парсера кодирует принадлежность семейству через dot-separated структуру
 (`cisco.firewall.syslog`).
 
-### Язык описания: сейчас и планы
+### Язык описания и target-режимы
 
-Сегодня язык описания парсеров — **встроенный**: Literal/Atom/Composite и слои парсера
-определяются pydantic-моделями домена (`domain/models/`: registry.py — реестр,
-research.py — ответы агента), а исполнение — движком
-(`engine/`, regex + собственный tree-matcher). Это единственный поддерживаемый способ
-описания в текущей версии.
+Native grammar — **встроенная**: Literal/Atom/Composite и слои парсера определяются
+pydantic-моделями домена (`domain/models/`: registry.py — реестр, research.py — ответы
+агента), а исполняются движком (`engine/`, regex + собственный tree-matcher).
 
-В планах — подключение **XP (eXtraction and Processing language)** от Positive
-Technologies: языка создания правил конверсии данных для обработки событий в
-MaxPatrol SIEM (XP используется для нормализации, корреляции и enrichment;
-[документация](https://help.ptsecurity.com/en-US/projects/siem/7.1/help/1566366731)).
-План — интеграция с процессорами MP SIEM через внешний синтаксис-бэкенд; точка
-подключения — паттерны `Composite` (tree-DSL).
-Статус: не реализовано, направление зафиксировано.
+Controller выбирает `target_mode=native|mp|coordinated`. В режимах `mp` и `coordinated`
+агент дополнительно работает с `formula.xp` через независимый `mp_siem_sdk`: компиляция
+и replay выполняются только официальными `rcc` и `normalizer-cli`. Собственного XP
+интерпретатора у parser_agent нет; MP formula не заменяет Native Registry, а coordinated
+submit требует оба артефакта. Границы режимов описаны в `AGENTS.md` и `REFERENCE.md`.
 
 ## Что требуется для работы
 
@@ -186,7 +182,8 @@ feedback — внутренний канал «агент → разработч
 - **Корпус**: пакетный прогон по лог-файлу (`parser-corpus`), например из тестовых
   фикстур (`tests/fixtures/`) или реальных логов устройств;
 - **Dream**: агенты могут предлагать RAW как evidence для review;
-- **Будущее**: ingestion-контур экосистемы (не реализован в текущей версии).
+- **Persistent ingestion**: `parser-ingest` и `parser_ingestion_outbox` принимают RAW с
+  dedup, retry/dead_letter, advisory lock и per-record traces; runbook — `REFERENCE.md`.
 
 ## Глоссарий
 

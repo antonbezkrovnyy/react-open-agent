@@ -37,22 +37,19 @@ run_observation(observation.py)
 
 1. проверяет лимиты (`limits.py`) и бюджет токенов/вызовов (`metrics.py`);
 2. считает tool-вызовы, детектит **повторно провалившиеся мутации** с теми же
-   аргументами (`MUTATING_TOOLS`: `save_draft`, `publish_draft`, `set_case`,
-   `submit`) — при втором прогоне вставляет модели corrective-HumanMessage, при
-   третьем кидает `RuntimeError("repeated_failed_tool_operation")`; провалы
+   аргументами (`MUTATING_TOOLS`: `save_draft`, `remove_components`, `publish_draft`,
+   `set_case`, `submit`) — при втором прогоне вставляет модели corrective-HumanMessage,
+   при третьем кидает `RuntimeError("repeated_failed_tool_operation")`; провалы
    read-only инструментов убивать прогон не вправе — только коррекция;
-3. **основной путь завершения:** ToolMessage от `submit` с `submitted: true` —
-   итоговый `ParserResponse` пришёл из case-формы и уже прошёл runner-гейт
-   внутри инструмента; цикл обрывает стрим и возвращает его;
-4. **fallback-путь** (смоделированный диктуемый JSON вместо submit — защита
-   границы): срезает markdown-обёртку (`unwrap_json_fence`), валидирует
-   `ParserResponse` и прогоняет **runner-проверки** (`validation.check_response`:
-   log_description, обязательный report при `extend/new_branch`, blocking-feedback
-   при `unknown`, существование parser, совпадение record_schema, исполнение RAW,
-   однозначность dispatch); при провале — пишет проблему в `services.feedback`
-   (runner_problem), докидывает модели recoverable-сообщение и повторяет цикл;
+3. **единственный путь завершения:** ToolMessage от `submit` с `submitted: true` и
+   `case_id` текущего наблюдения — итоговый `ParserResponse` пришёл из case-формы и
+   уже прошёл runner-гейт внутри инструмента; цикл обрывает стрим и возвращает его;
+4. текстовый финальный JSON без submit не разбирается и не принимается: модель
+   получает recoverable `case_submit_required`, runner пишет feedback и повторяет
+   цикл в пределах budget. Submit чужого case отклоняется `case_scope_mismatch`;
 5. при успехе — закрывает runner-feedback, пишет `response_accepted` в трассу и
-   возвращает `ParserResponse`.
+   возвращает `ParserResponse`; `run_observation` повторно сверяет submitted case
+   перед сохранением research.
 
 ## Файлы
 
@@ -63,7 +60,7 @@ run_observation(observation.py)
 | `tools.py` | `REGISTRY_TOOLS` — доменные инструменты (см. ниже); каждый результат пропускается через `ToolResult`; `RegistryTool.invoke` возвращает схемные ошибки как `invalid_tool_arguments` до перехвата ToolNode; мутируемость — поле `RegistryTool.mutates` |
 | `loop.py` | `run_step` — цикл со стримингом, лимитами, recovery-петлями; `unwrap_json_fence`; формат ошибок `error_response` |
 | `observation.py` | `run_observation` — обёртка одного наблюдения: case-форма, промпт, трасса, feedback при провале, сохранение research |
-| `validation.py` | `check_response` — детерминированные runner-проверки `ParserResponse` против active release (вызываются submit-ом и fallback-путём цикла); `schema_drift` — расхождение output contract в `details` отказа |
+| `validation.py` | `check_response` — детерминированные runner-проверки `ParserResponse` против active release (вызываются submit-ом); `schema_drift` — расхождение output contract в `details` отказа |
 | `middleware.py` | `handle_tool_errors` — ловит исключения инструментов, превращает в ToolMessage со `status="error"` и recoverable-JSON |
 | `checkpoint.py` | `trajectory_checkpoint` — каждые 10 tool calls добавляет короткий MEMORY, актуальный путь `preview → … → submit`, attempt ledger и детерминированный `case_status.workspace`; `_STATES` защищён `RLock`, workspace пишется в трассу |
 | `limits.py` | лимиты цикла + `check_agent_limits` + `compaction_settings` (см. таблицу env) |
@@ -110,7 +107,9 @@ run_observation(observation.py)
 Протокол наблюдения: `run_observation` заводит case (`services/cases.py`,
 таблица `parser_cases`) и сообщает `case_id` в задании; модель заполняет форму
 инструментами и завершает `submit` — итоговый ответ собирает система, а не
-диктует LLM (`DESIGN_case-form.md`). Цикл завершает прогон на `submitted`.
+диктует LLM (`DESIGN_case-form.md`). `bind_observation_case` ограничивает все
+case-aware tools текущим ID до side effects. Цикл завершает прогон только на
+`submitted` этого case.
 
 ## Лимиты и budget
 

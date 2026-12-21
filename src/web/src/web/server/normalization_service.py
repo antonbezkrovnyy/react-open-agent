@@ -73,6 +73,7 @@ class NormalizationRegistryService:
                 "requirement_id": artifact["requirement_id"],
                 "revision": artifact["revision"],
                 "source": "normalization_workspace",
+                "requirement": artifact,
             },
         )
         return {**result, "feedback_id": linked["id"], "target_agent": "parser"}

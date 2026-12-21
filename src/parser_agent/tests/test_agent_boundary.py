@@ -55,6 +55,8 @@ BOUNDARY_CODES = [
     "case_not_found",
     "case_already_submitted",
     "case_form_incomplete",
+    "case_scope_mismatch",
+    "case_submit_required",
     "draft_id_required",
     "remove_candidates_required",
     "published_component_removal_forbidden",

@@ -86,6 +86,35 @@ def test_reuse_flow_derives_decision_from_dispatch(cisco):
     assert again["ok"] is False and again["error"] == "case_already_submitted"
 
 
+def test_case_tools_reject_other_case_before_any_side_effect(cisco):
+    from parser_agent.agent import tools
+
+    raw = covered_raw(cisco)
+    current = cisco.start_case(raw)["case_id"]
+    other = cisco.start_case(raw)["case_id"]
+    before = cisco.get_case(other)
+    calls = [
+        (tools.set_case, {"case_id": other, "log_description": "cross-case", "reason": "forbidden"}),
+        (tools.case_status, {"case_id": other}),
+        (tools.submit, {"case_id": other}),
+        (tools.save_draft, {"case_id": other}),
+        (tools.preview_draft, {"case_id": other}),
+        (tools.remove_components, {"case_id": other, "prune_unused": True}),
+        (tools.validate_draft, {"case_id": other}),
+        (tools.publish_draft, {"case_id": other}),
+    ]
+    with tools.bind_observation_case(current):
+        for tool, arguments in calls:
+            rejected = tool.invoke(arguments)
+            assert rejected["ok"] is False, tool.name
+            assert rejected["error"] == "case_scope_mismatch", tool.name
+            assert rejected["expected_case_id"] == current
+        accepted = tools.set_case.invoke({"case_id": current, "log_description": "own case", "reason": "allowed"})
+        assert accepted["ok"] is True
+    assert cisco.get_case(other) == before
+    assert cisco.load_active().version == 1
+
+
 def test_unknown_flow_requires_blocking_feedback_before_submit(cisco):
     from parser_agent.agent.tools import feedback, set_case, submit
 

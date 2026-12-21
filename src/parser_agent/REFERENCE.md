@@ -56,7 +56,9 @@ extension. Заголовок содержит `device_vendor`, `device_product`
 - `allowed_when`: поле разрешено только при совпадении указанных captures.
 - `CaptureCondition`: `equals`, `one_of` или `present`; читает captures, а не RAW.
 - `0` и `false` — значения, а не отсутствие поля.
-- `EvidenceCase.expected={}` выводится кодом; прежняя evidence append-only.
+- `EvidenceCase.expected={}` выводится кодом. Позитивная evidence на разных RAW
+  append-only; на той же RAW текущий case заменяет прежний expected. `negative_evidence`
+  — replacement-set текущей версии, старые негативы из истории не наследуются.
 
 `IssueKind` — тип validation issue, не обязан совпадать с `error`. `error` — строка
 публичного operational failure. `covered/parsed/open/submitted` — статусы, не ошибки.

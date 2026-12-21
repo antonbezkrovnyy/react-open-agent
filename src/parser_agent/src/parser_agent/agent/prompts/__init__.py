@@ -9,7 +9,7 @@ from parser_agent.domain.models import ParserResponse
 from parser_agent.agent.modes import TargetMode, resolve_target_mode, validate_mp_arguments, validate_target_mode
 
 
-PROMPT_VERSION = "registry-v14"
+PROMPT_VERSION = "registry-v15"
 
 
 def load_prompt(filename: str) -> str:

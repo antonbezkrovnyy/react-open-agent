@@ -142,7 +142,9 @@ code-like сообщение найдено в ERROR_CATALOG
 - `agent_tool_call_limit`;
 - `agent_deadline_exceeded`;
 - `repeated_failed_tool_operation`;
-- `invalid_response`.
+- `case_scope_mismatch` при попытке использовать чужой case;
+- `case_submit_required` при текстовом финале без submit;
+- `invalid_response` при невозможности собрать доменный response в submit.
 
 `agent/loop.py:_handle_tool_result` считает вызов failed, если:
 
@@ -152,7 +154,7 @@ message.status == "error"
 или payload.error != null
 ```
 
-Read-only failure может получить recovery. Повторяющаяся failed mutation после шанса исправить останавливает прогон. `submitted=true` завершает цикл без дополнительного финального ответа модели.
+Read-only failure может получить recovery. Повторяющаяся failed mutation после шанса исправить останавливает прогон. Только `submitted=true` с `case_id` текущего наблюдения завершает цикл без дополнительного финального ответа модели; текстовый ParserResponse в обход submit не принимается.
 
 ## 3. ERROR_CATALOG и recovery
 

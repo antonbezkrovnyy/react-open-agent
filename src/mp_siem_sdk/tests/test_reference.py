@@ -40,4 +40,12 @@ def test_reference_search_is_bounded_and_uses_all_documents(tmp_path: Path) -> N
     exact = MpReferenceSearch(tmp_path).search("csv function")
     assert exact["match_mode"] == "and"
     assert exact["items"][0]["title"] == "csv"
-    assert MpReferenceSearch(tmp_path).search(" ")["ok"] is False
+    empty = MpReferenceSearch(tmp_path).search(" ")
+    assert empty["ok"] is False and empty["error"] == "mp_reference_query_empty"
+
+
+def test_reference_unavailable_is_distinct_from_an_empty_match(tmp_path: Path) -> None:
+    missing = MpReferenceSearch(tmp_path / "missing").search("csv")
+    assert missing["ok"] is False
+    assert missing["error"] == "mp_reference_unavailable"
+    assert missing["items"] == []

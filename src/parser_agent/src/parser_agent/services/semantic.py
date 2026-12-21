@@ -248,6 +248,10 @@ def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], ti
             except Exception as error:
                 session.rollback()
                 mode = f"lexical_fallback:{error_detail(error)}"
+        if mode == "semantic" and query_vector is not None:
+            if any(len(vector) != len(query_vector) for vector in vectors.values()):
+                # zip() would silently truncate dimensions and invent semantic scores.
+                mode = "lexical_fallback:embedding_provider_dimension_mismatch"
         results = []
         for request in requests:
             kinds = request.get("kinds")

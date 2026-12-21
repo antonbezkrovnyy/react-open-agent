@@ -336,6 +336,30 @@ def test_apply_compaction_publishes_equivalent_release(postgres_registry):
     assert unchanged["version"] == 2
 
 
+def test_extraction_requirement_uses_exchange_payload_without_reverse_storage_import():
+    import inspect
+    from parser_agent.entrypoints import dream as dream_entrypoint
+
+    payload = {
+        "requirement_id": "requirement-1",
+        "parser_id": "test.auth",
+        "field": "tail",
+        "expected_contract": {"type": "string", "nullable": True},
+        "golden_tests": [{"raw": "left right extra", "expected": {"tail": "extra"}}],
+        "evidence": {"sample_rows": ["left right extra"], "coverage": 1.0},
+    }
+    requirement, error = dream_entrypoint._load_extraction_requirement({"details": {"requirement": payload}})
+    assert error is None and requirement is not None
+    assert requirement.requirement_id == "requirement-1"
+    assert requirement.golden_tests[0].expected == {"tail": "extra"}
+
+    legacy, legacy_error = dream_entrypoint._load_extraction_requirement({"details": {"requirement_id": "legacy-only"}})
+    assert legacy is None and legacy_error == "typed_requirement_not_found"
+    malformed, malformed_error = dream_entrypoint._load_extraction_requirement({"details": {"requirement": {"parser_id": "test.auth"}}})
+    assert malformed is None and malformed_error == "typed_requirement_invalid"
+    assert "normalization_agent.storage" not in inspect.getsource(dream_entrypoint)
+
+
 def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgres_registry, monkeypatch):
     pytest.importorskip("normalization_agent")
     from normalization_agent.domain.models.requirements import ExtractionRequirement
@@ -366,7 +390,7 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
         "Нужен новый capture tail на новой RAW",
         [raw],
         "Извлечь tail как string и пройти golden tests",
-        details={"requirement_id": requirement_id},
+        details={"requirement_id": requirement_id, "requirement": proposed["requirement"]},
     )
     normalization_to_parser(
         "uncovered_raw",

@@ -177,6 +177,28 @@ def test_semantic_preflight_checks_real_vector(monkeypatch):
     assert preflight()["ok"] is False
 
 
+def test_embedding_dimension_mismatch_uses_honest_lexical_fallback(postgres_registry, monkeypatch):
+    import parser_agent.services.semantic as semantic
+
+    monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
+    monkeypatch.setenv("EMBED_API_MODEL", "fake")
+    monkeypatch.setattr(semantic, "model_name", lambda: "fake")
+    monkeypatch.setattr(semantic, "embedding_client", lambda *args, **kwargs: FakeEmbeddings())
+    snapshot = characterization_snapshot()
+    saved = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(saved["draft_id"])["ok"] is True
+    snapshot = postgres_registry.load_active()
+    with postgres_registry.Session(postgres_registry.engine()) as session:
+        for record in semantic.registry_storage.all_embeddings(session, "fake"):
+            record.vector = [1.0]
+        session.commit()
+
+    ranked = search(snapshot, "cisco")
+    assert ranked["mode"] == "lexical_fallback:embedding_provider_dimension_mismatch"
+    assert ranked["mode"].split(":")[-1] == "embedding_provider_dimension_mismatch"
+    assert ranked["candidates"]
+
+
 def test_search_many_encodes_query_once(postgres_registry, monkeypatch):
     import parser_agent.services.semantic as registry_semantic
 

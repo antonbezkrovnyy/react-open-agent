@@ -180,4 +180,5 @@ def test_missing_capture_becomes_typed_requirement_through_parser_gate(postgres_
     assert result["target_agent"] == "parser"
     assert parser_snapshot.content_hash() == before
     incoming = postgres_registry.list_exchange_messages(status="open", recipient="parser")
-    assert any(item["payload"].get("requirement_id") == result["requirement"]["requirement_id"] for item in incoming)
+    linked = next(item for item in incoming if item["payload"].get("requirement_id") == result["requirement"]["requirement_id"])
+    assert linked["payload"]["requirement"] == result["requirement"]

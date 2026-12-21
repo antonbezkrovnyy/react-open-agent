@@ -54,7 +54,9 @@
   Не переиспользуй компонент с неподходящим именем и не создавай probe/dummy ради валидации.
 - Не создавай эквивалентные альтернативы: два полных разбора дают ambiguous_parse.
   Движок детерминирован, без backtracking; числовые альтернативы упорядочивай longest-first.
-- Прежняя evidence append-only. Для несовместимой grammar создай отдельную ветку, не сужай старую.
+- Позитивная evidence на разных RAW append-only. Для той же RAW текущий EvidenceCase заменяет старый expected.
+  negative_evidence — полный желаемый набор текущей версии: старые негативы не наследуются, ошибочный удали из набора.
+  Для несовместимой grammar создай отдельную ветку, не сужай старую.
 - publish_draft создаёт один release всего Registry и фиксирует его в case.
 
 # Ошибки и ограничения
@@ -74,7 +76,8 @@
 - Для unknown до submit нужен open blocking Feedback с этой RAW.
 - set_case возвращает filled/outstanding/next_action/workspace. Если next_action=submit, отдельный case_status не нужен.
 - submit собирает ParserResponse и выполняет schema, execution и persistence checks. Не возвращай parser JSON или markdown.
-- Если submit недоступен, верни только JSON по схеме:
+- Текстовый финальный ответ и самодельный ParserResponse без submit не принимаются. При ошибке submit читай recovery,
+  исправь текущий case и повтори submit(case_id из задания). Схема собранного ответа:
 
 
 # Минимальные примеры

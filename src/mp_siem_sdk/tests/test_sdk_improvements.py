@@ -124,6 +124,7 @@ def test_compile_and_replay_timeouts_are_specific_and_bounded(tmp_path: Path) ->
         make_config(tmp_path, overall_timeout_seconds=1e-12),
     )
     assert expired.errors == ["mp_sdk_timeout:overall"]
+    assert expired.errors[0].split(":")[0] == "mp_sdk_timeout"
 
     runner = Runner()
     runner.timeout_stage = "compile"
@@ -184,6 +185,7 @@ def test_runtime_trace_exit_stderr_and_warning_filtering(tmp_path: Path) -> None
     report = MpSiemSdk(runner=runner).validate("formula", [case()], make_config(tmp_path))
     observed = report.cases[0]
     assert observed.error == "mp_sdk_process_failed:returncode"
+    assert observed.error.split(":")[0] == "mp_sdk_process_failed"
     assert observed.exit_code == 7
     assert "trace: enter formula" in observed.stderr
     assert "trace: normalization path" in observed.trace
@@ -236,6 +238,19 @@ def test_unexpected_normalization_includes_actual_event(tmp_path: Path) -> None:
     assert result.status == "normalized"
     assert result.actual_event == {"value": "surprise"}
     assert result.exit_code == 0
+
+
+def test_expected_normalization_cannot_be_replaced_by_rejection(tmp_path: Path) -> None:
+    runner = Runner(rejected={"raw"})
+    report = MpSiemSdk(runner=runner).validate(
+        "formula",
+        [case(expect="normalized")],
+        make_config(tmp_path),
+    )
+    result = report.cases[0]
+    assert result.error == "mp_sdk_expected_normalized"
+    assert result.status == "rejected"
+    assert result.ok is False and report.replay_ok is False
 
 
 def test_split_compile_replay_compare_and_expectation_only_cache(tmp_path: Path) -> None:
@@ -360,6 +375,7 @@ def test_graph_and_normalized_output_size_limits(tmp_path: Path) -> None:
         "formula", [case()], make_config(tmp_path, max_graph_bytes=4)
     )
     assert graph.errors == ["mp_sdk_invalid_output:file_too_large:formulas_graph.json"]
+    assert graph.errors[0].split(":")[0] == "mp_sdk_invalid_output"
 
     runner = Runner()
     output = MpSiemSdk(runner=runner).validate("formula", [case()], make_config(tmp_path, max_output_bytes=4))

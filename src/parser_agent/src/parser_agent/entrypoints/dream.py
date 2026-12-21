@@ -1,11 +1,11 @@
 import argparse
-import importlib
 import json
 from pathlib import Path
 import re
 import time
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.agent.cli import make_agent
@@ -28,6 +28,42 @@ from parser_agent.services.dream import (
     research_localization_targets,
     research_needs_localization,
 )
+
+
+class _ExpectedRequirementContract(BaseModel):
+    """Consumer projection of normalization's typed contract; unrelated fields stay forward-compatible."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    type: str = Field(min_length=1)
+    nullable: bool = False
+    keep_raw: bool = False
+    source_capture: str | None = None
+
+    @model_validator(mode="after")
+    def check_capture_source(self):
+        if self.keep_raw and not self.source_capture:
+            raise ValueError("typed_requirement_invalid")
+        return self
+
+
+class _RequirementGoldenTest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    raw: str = Field(min_length=1)
+    expected: dict[str, object] = Field(min_length=1)
+
+
+class _ExtractionRequirementView(BaseModel):
+    """The exact parser-owned slice read from a full Exchange requirement payload."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    requirement_id: str = Field(min_length=1)
+    parser_id: str = Field(min_length=1)
+    field: str = Field(min_length=1)
+    expected_contract: _ExpectedRequirementContract
+    golden_tests: list[_RequirementGoldenTest] = Field(min_length=1)
 
 
 RECOVERED_FEEDBACK_CATEGORIES = {
@@ -198,18 +234,16 @@ def recover_observations(raws: list[str], agent=None, *, dream_run_id: str = "",
     }
 
 
-def _load_extraction_requirement(item: dict):
-    requirement_id = item.get("details", {}).get("requirement_id")
-    if not requirement_id:
-        return None
+def _load_extraction_requirement(item: dict) -> tuple[_ExtractionRequirementView | None, str | None]:
+    """Read the self-contained Exchange payload; never reach into normalization storage."""
+    payload = item.get("details", {}).get("requirement")
+    if not isinstance(payload, dict):
+        # ID-only legacy mail has no executable typed payload and remains open.
+        return None, "typed_requirement_not_found"
     try:
-        # нормализатор — опциональный сосед по монорепо (в venv парсера его может не быть);
-        # импорт именно runtime-опциональный, поэтому importlib, а не from-import.
-        requirements = importlib.import_module("normalization_agent.storage.requirements")
-        stored = requirements.get_requirement(requirement_id)
-        return stored["requirement"] if stored is not None else None
-    except Exception:
-        return None
+        return _ExtractionRequirementView.model_validate(payload), None
+    except ValidationError:
+        return None, "typed_requirement_invalid"
 
 
 def _requirement_errors(snapshot, requirement) -> list[str]:
@@ -264,13 +298,13 @@ def process_extraction_feedback(inbox: list[dict], agent=None, *, dream_run_id: 
     for item in inbox:
         if item["category"] != "extraction_requirement":
             continue
-        requirement = _load_extraction_requirement(item)
+        requirement, load_error = _load_extraction_requirement(item)
         verification_raws.extend(item["evidence"])
         if requirement is None:
             items.append({
                 "feedback_id": item["id"],
                 "status": "failed",
-                "errors": ["typed_requirement_not_found"],
+                "errors": [load_error or "typed_requirement_not_found"],
                 "source": item.get("source", "feedback"),
                 "signature": item.get("signature", ""),
             })

@@ -1,3 +1,4 @@
+import json
 import time
 
 import pytest
@@ -59,6 +60,26 @@ class UnknownResponseAgent:
         yield {"type": "values", "data": {"messages": [message]}}
 
 
+class SubmittedResponseAgent:
+    def __init__(self, response, case_id):
+        self.response = response
+        self.case_id = case_id
+
+    def stream(self, *args, **kwargs):
+        call = {"name": "submit", "args": {"case_id": self.case_id}, "id": "submit-1"}
+        model = AIMessage(content="", tool_calls=[call], usage_metadata={
+            "input_tokens": 15, "output_tokens": 15, "total_tokens": 30,
+        })
+        result = ToolMessage(content=json.dumps({
+            "ok": True,
+            "submitted": True,
+            "case_id": self.case_id,
+            "response": self.response.model_dump(mode="json"),
+        }), tool_call_id="submit-1", name="submit")
+        yield {"type": "updates", "data": {"model": {"messages": [model]}}}
+        yield {"type": "updates", "data": {"tools": {"messages": [result]}}}
+
+
 class SlowAgent:
     def stream(self, *args, **kwargs):
         time.sleep(0.01)
@@ -96,8 +117,26 @@ def test_model_call_budget_stops_and_records_feedback(postgres_registry, monkeyp
             trace_path=tmp_path / "trace.jsonl",
         )
     categories = {item["category"] for item in postgres_registry.list_feedback("open")}
-    assert "invalid_response" in categories
+    assert "case_submit_required" in categories
     assert "research_failed" in categories
+
+
+def test_valid_final_json_without_current_case_submit_is_not_accepted(postgres_registry, monkeypatch, tmp_path):
+    from parser_agent.domain import ParserResponse
+
+    monkeypatch.setenv("PARSER_AGENT_MAX_MODEL_CALLS", "1")
+    response = ParserResponse(decision="unknown", log_description="Observed raw", reason="No parser")
+    with pytest.raises(RuntimeError, match="agent_model_call_limit"):
+        observation.run_observation(
+            UnknownResponseAgent(response),
+            "valid json without submit",
+            show_response=False,
+            show_tools=False,
+            trace_path=tmp_path / "trace.jsonl",
+        )
+    categories = {item["category"] for item in postgres_registry.list_feedback("open")}
+    assert "case_submit_required" in categories
+    assert postgres_registry.list_research_records() == []
 
 
 def test_tool_call_budget_stops(postgres_registry, monkeypatch, tmp_path):
@@ -152,12 +191,11 @@ def test_model_budget_is_per_observation_not_corpus_total(postgres_registry, mon
         reason="No applicable parser",
     )
     for raw in ["first raw", "second raw"]:
-        postgres_registry.report_feedback("test_unknown", "Unknown test raw", [raw], blocking=True)
-    for raw in ["first raw", "second raw"]:
         actual = loop.run_step(
-            UnknownResponseAgent(response),
+            SubmittedResponseAgent(response, "budget-case"),
             [],
             raw,
+            "budget-case",
             show_response=False,
             show_tools=False,
             model_metrics=shared_metrics,

@@ -336,6 +336,7 @@ class NormalizationSession:
                 "tool": "request_extraction",
                 "requirement_id": artifact["requirement_id"],
                 "revision": artifact["revision"],
+                "requirement": artifact,
             },
         )
         return {**result, "feedback_id": linked["id"], "target_agent": "parser"}

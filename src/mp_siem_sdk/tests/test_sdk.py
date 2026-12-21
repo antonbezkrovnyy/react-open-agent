@@ -82,6 +82,7 @@ def test_rcc_failure_stops_before_replay(tmp_path: Path) -> None:
     report = MpSiemSdk(runner=runner).validate("TEXT = 'bad'", evidence, config(tmp_path))
     assert not report.ok and not report.graph_ok and not report.replay_ok
     assert report.errors == ["mp_sdk_rcc_failed:2"]
+    assert report.errors[0].split(":")[0] == "mp_sdk_rcc_failed"
     assert report.diagnostics == ["formula.xp:3:1: used enum 'subject' value 'network' is not allowed"]
     assert runner.kwargs[0]["stdout"] is subprocess.PIPE
     assert runner.kwargs[0]["stderr"] is subprocess.PIPE
@@ -92,6 +93,7 @@ def test_empty_evidence_is_a_config_error(tmp_path: Path) -> None:
     report = MpSiemSdk(runner=FakeRunner()).validate("TEXT = 'raw'", [], config(tmp_path))
     assert not report.ok
     assert report.errors == ["mp_sdk_config_invalid:evidence_empty"]
+    assert report.errors[0].split(":")[0] == "mp_sdk_config_invalid"
 
 
 def test_config_from_env_requires_controller_owned_paths(monkeypatch):

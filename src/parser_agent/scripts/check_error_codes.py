@@ -16,10 +16,32 @@ from agent_core.checks import main_error_codes  # noqa: E402
 from parser_agent.domain import ERROR_CATALOG  # noqa: E402
 from error_coverage import main_error_coverage  # noqa: E402
 
+
+SDK_TESTED_CODES = {
+    "mp_reference_query_empty",
+    "mp_reference_unavailable",
+    "mp_sdk_config_invalid",
+    "mp_sdk_event_mismatch",
+    "mp_sdk_expected_normalized",
+    "mp_sdk_expected_rejection",
+    "mp_sdk_invalid_output",
+    "mp_sdk_process_failed",
+    "mp_sdk_rcc_failed",
+    "mp_sdk_timeout",
+}
+
+
 if __name__ == "__main__":
     verbose = "--verbose" in sys.argv or "-v" in sys.argv
     package_root = Path(__file__).parent.parent
-    legacy = main_error_codes(ERROR_CATALOG, package_root / "tests", verbose)
+    # These codes are emitted by the independent SDK package. Pin them in its
+    # behavioral tests instead of duplicating fake SDK failures in parser tests.
+    sdk_catalog = {code: ERROR_CATALOG[code] for code in SDK_TESTED_CODES}
+    local_catalog = {code: spec for code, spec in ERROR_CATALOG.items() if code not in SDK_TESTED_CODES}
+    legacy = max(
+        main_error_codes(local_catalog, package_root / "tests", verbose),
+        main_error_codes(sdk_catalog, package_root.parent / "mp_siem_sdk" / "tests", verbose),
+    )
     coverage = main_error_coverage(
         package_root / "src" / "parser_agent",
         package_root / "tests",

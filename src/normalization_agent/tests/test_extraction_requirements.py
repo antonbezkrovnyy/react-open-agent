@@ -316,6 +316,7 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
     linked = next(item for item in incoming if item["payload"].get("requirement_id") == artifact["requirement_id"])
     assert linked["recipient"] == "parser"
     assert linked["payload"]["parser_id"] == "test.count"
+    assert linked["payload"]["requirement"] == artifact
     from normalization_agent.storage.feedback import list_feedback
     outgoing = next(item for item in list_feedback("open", category="extraction_requirement") if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert outgoing["target_agent"] == "parser"

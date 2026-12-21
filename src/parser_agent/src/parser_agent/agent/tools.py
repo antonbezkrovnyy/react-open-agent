@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+from contextvars import ContextVar
 import functools
 import json
 import re
@@ -40,6 +42,30 @@ from .validation import check_coordinated_extraction, check_response
 # Код — не проза: сообщение ValueError движка попадает в `error` только если это
 # код из каталога (с суффиксом динамических кодов), иначе остаётся invalid_draft.
 ENGINE_CODE = re.compile(r"[a-z][a-z0-9_]*(?::[A-Za-z0-9_.:%=/-]+)?")
+_OBSERVATION_CASE_ID: ContextVar[str | None] = ContextVar("parser_observation_case_id", default=None)
+
+
+@contextmanager
+def bind_observation_case(case_id: str):
+    """Bind all case-aware tools to the single case owned by this observation."""
+    token = _OBSERVATION_CASE_ID.set(case_id)
+    try:
+        yield
+    finally:
+        _OBSERVATION_CASE_ID.reset(token)
+
+
+def _case_scope_error(case_id: str | None) -> dict | None:
+    bound = _OBSERVATION_CASE_ID.get()
+    if bound is None or case_id == bound:
+        return None
+    return {
+        "ok": False,
+        "error": "case_scope_mismatch",
+        "case_id": case_id,
+        "expected_case_id": bound,
+        "recovery": ERROR_CATALOG["case_scope_mismatch"].recovery,
+    }
 
 
 def engine_error_code(message: str) -> str | None:
@@ -230,6 +256,9 @@ def execute(
 
 def _draft_base(draft_id: str | None, case_id: str | None):
     """Разрешает case-owned draft; запись выполняется только после успешной сборки."""
+    scope_error = _case_scope_error(case_id)
+    if scope_error is not None:
+        return None, None, scope_error
     case = None
     if case_id is not None:
         case = runtime.get_case(case_id)
@@ -346,8 +375,9 @@ def save_draft(
     тот же draft. Если передан только case_id, продолжается его последний рабочий
     draft (либо создаётся от active release) и привязка обновляется автоматически.
     В EvidenceCase достаточно raw с пустым expected — движок допишет захваты
-    прогоном. Одним вызовом меняй минимальную связку (кирпичи либо один parser),
-    parser — отдельным вызовом после его кирпичей.
+    прогоном. Evidence на той же RAW и negative_evidence заменяют старые assertions;
+    негативы передавай полным желаемым набором. Одним вызовом меняй минимальную
+    связку (кирпичи либо один parser), parser — отдельным вызовом после его кирпичей.
 
     Args:
         atoms: атомы для добавления/замены.
@@ -531,6 +561,9 @@ def validate_draft(
         case_id: рабочая сессия с актуальным draft.
         detail: summary — первые 10 ошибок и последний failure; full — весь отчёт.
     """
+    scope_error = _case_scope_error(case_id)
+    if scope_error is not None:
+        return scope_error
     if draft_id is None and case_id is not None:
         case = runtime.get_case(case_id)
         if case is None:
@@ -548,6 +581,9 @@ def validate_draft(
 @registry_tool(mutates=True)
 def publish_draft(draft_id: str | None = None, case_id: str | None = None) -> dict:
     """Публикует проверенный Registry и фиксирует published draft/release в case."""
+    scope_error = _case_scope_error(case_id)
+    if scope_error is not None:
+        return scope_error
     if draft_id is None and case_id is not None:
         case = runtime.get_case(case_id)
         if case is None:
@@ -655,6 +691,9 @@ def set_case(
         mp_formula: полный кандидат formula.xp для official rcc/normalizer-cli;
             обязателен для coordinated MP submit и сохраняется в case.
     """
+    scope_error = _case_scope_error(case_id)
+    if scope_error is not None:
+        return scope_error
     filled = runtime.fill_case(
         case_id,
         log_description=log_description,
@@ -679,6 +718,9 @@ def case_status(case_id: str) -> dict:
     Args:
         case_id: форма наблюдения из начала задания.
     """
+    scope_error = _case_scope_error(case_id)
+    if scope_error is not None:
+        return scope_error
     return runtime.case_status(case_id)
 
 
@@ -689,6 +731,9 @@ def submit(case_id: str) -> dict:
     Args:
         case_id: заполненная форма наблюдения.
     """
+    scope_error = _case_scope_error(case_id)
+    if scope_error is not None:
+        return scope_error
     case = runtime.get_case(case_id)
     if case is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
@@ -839,6 +884,7 @@ TOOL_ERROR_CODES = {
     "case_not_found",
     "case_already_submitted",
     "case_form_incomplete",
+    "case_scope_mismatch",
     "case_draft_changed",
     "feedback_category_and_summary_required",
     "feedback_not_found",

@@ -1,6 +1,6 @@
 import json
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.examples.cisco_registry import publish_cisco
 from parser_agent.domain import ParserResponse
@@ -46,22 +46,39 @@ def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registr
     postgres_registry.resolve_feedback(saved["id"], "documented")
 
 
-def test_react_response_is_validated_and_saved(postgres_registry, tmp_path, monkeypatch):
+def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monkeypatch):
+    from parser_agent.agent import tools
     from parser_agent.agent.metrics import make_model_metrics
     from parser_agent.agent.observation import run_observation
     publish_cisco()
     snapshot = postgres_registry.load_active()
     raw = snapshot.parsers[0].evidence[0].raw
     expected = ParserResponse(decision="reuse", parser_id=snapshot.parsers[0].parser_id, log_description="Observed test log", reason="matched")
-    message = AIMessage(
-        content=expected.model_dump_json(),
-        usage_metadata={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
-    )
 
     class FakeAgent:
-        def stream(self, *args, **kwargs):
+        def stream(self, state, **kwargs):
+            prompt = state["messages"][0].content
+            case_id = prompt.split("\ncase_id=", 1)[1].splitlines()[0]
+            filled = tools.set_case.invoke({
+                "case_id": case_id,
+                "log_description": expected.log_description,
+                "reason": expected.reason,
+            })
+            assert filled["ok"] is True
+            submitted = tools.submit.invoke({"case_id": case_id})
+            assert submitted["ok"] is True and submitted["case_id"] == case_id
+            message = AIMessage(
+                content="",
+                tool_calls=[{"name": "submit", "args": {"case_id": case_id}, "id": "submit-current"}],
+                usage_metadata={"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+            )
+            result = ToolMessage(
+                content=json.dumps(submitted),
+                tool_call_id="submit-current",
+                name="submit",
+            )
             yield {"type": "updates", "data": {"model": {"messages": [message]}}}
-            yield {"type": "values", "data": {"messages": [message]}}
+            yield {"type": "updates", "data": {"tools": {"messages": [result]}}}
 
     monkeypatch.setenv("PARSER_TRACE_PATH", str(tmp_path / "trace.jsonl"))
     metrics = make_model_metrics()

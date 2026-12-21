@@ -79,16 +79,18 @@ def run_observation(
             agent,
             [HumanMessage(content=prompt)],
             raw,
+            case["case_id"],
             show_response=show_response,
             show_tools=show_tools,
             compact_tools=compact_tools,
             model_metrics=model_metrics,
             trajectory=trajectory,
         )
+        if not runtime.case_was_submitted(case["case_id"], response):
+            raise RuntimeError("case_submit_required")
         saved = runtime.save_research(response)
-        if runtime.case_was_submitted(case["case_id"], response):
-            runtime.attach_case_research(case["case_id"], saved["id"])
-            trajectory.record("case_submitted", case_id=case["case_id"], research_id=saved["id"])
+        runtime.attach_case_research(case["case_id"], saved["id"])
+        trajectory.record("case_submitted", case_id=case["case_id"], research_id=saved["id"])
         trajectory.record("research_saved", research_id=saved["id"])
     except Exception as error:
         trajectory.record("trace_error", error=f"{type(error).__name__}: {error}")

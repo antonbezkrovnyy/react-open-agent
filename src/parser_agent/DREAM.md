@@ -22,7 +22,8 @@ compaction, localization и связанную почту. Контур изме
 Выполняет только typed maintenance operations:
 
 - recovery известных RAW через обычный parser cycle;
-- typed normalization requirements с golden tests;
+- typed normalization requirements с golden tests; Exchange несёт полный requirement
+  payload, поэтому Dream не импортирует storage normalization и не делает backend lookup;
 - compaction при `compaction_equivalence`;
 - localization с проверкой неизменного execution;
 - verification, semantic index, draft cleanup;

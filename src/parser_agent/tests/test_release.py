@@ -21,7 +21,9 @@ def test_fresh_process_full_cisco_replay(postgres_registry):
     try:
         completed = subprocess.run(
             [sys.executable, "-m", "parser_agent.entrypoints.corpus", str(Path(__file__).resolve().parent / "data" / "artifact_cisco_firewall.log"), "--run-name", run_name],
-            cwd=Path.cwd(), env=environment, capture_output=True, text=True, timeout=120, check=False,
+            # 1763 RAW replayed twice with per-line JSONL flush. The original 120 s
+            # was an arbitrary smoke budget and is flaky on a loaded Windows host.
+            cwd=Path.cwd(), env=environment, capture_output=True, text=True, timeout=600, check=False,
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
         summary = json.loads(paths[1].read_text(encoding="utf-8"))

@@ -102,6 +102,64 @@ def test_parser_evidence_survives_replacement_and_release_history(postgres_regis
     assert len(restored.evidence) == len(parser.evidence) + 1
 
 
+def test_corrected_negative_is_not_resurrected_by_release_history(postgres_registry):
+    from parser_agent.domain import EvidenceCase, Literal, ParserDefinition, make_layer
+
+    literal = Literal(
+        name="VALUE",
+        values=["allowed"],
+        description="Accepted value",
+        negative_examples=["denied", "other"],
+    )
+    composite = Composite(
+        name="ROOT",
+        pattern="%{VALUE:value}",
+        description="Root value",
+        positive_examples=["allowed"],
+        negative_examples=["denied", "other"],
+    )
+    parser = ParserDefinition(
+        parser_id="test.value",
+        family="test",
+        layers=[make_layer(id="root", kind="pattern", composite="ROOT")],
+        required_fields=["value"],
+        evidence=[EvidenceCase(raw="allowed", expected={"value": "allowed"})],
+        negative_evidence=["denied"],
+        description="Value parser",
+    )
+    initial = build_snapshot(literals=[literal], composites=[composite], parsers=[parser])
+    saved = postgres_registry.save_draft(initial)
+    assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
+
+    active = postgres_registry.load_active()
+    revised_literal = active.literals[0].model_copy(update={
+        "values": ["allowed", "denied"],
+        "negative_examples": ["other"],
+    })
+    revised_composite = active.composites[0].model_copy(update={
+        "positive_examples": ["allowed", "denied"],
+        "negative_examples": ["other"],
+    })
+    revised_parser = active.parsers[0].model_copy(update={
+        "evidence": [EvidenceCase(raw="denied", expected={"value": "denied"})],
+        "negative_evidence": ["other"],
+    })
+    candidate = build_snapshot(
+        active,
+        literals=[revised_literal],
+        composites=[revised_composite],
+        parsers=[revised_parser],
+    )
+    saved = postgres_registry.save_draft(candidate)
+    published = postgres_registry.publish_draft(saved["draft_id"])
+    assert published["ok"] is True, published
+
+    current = postgres_registry.load_active().parsers[0]
+    assert current.negative_evidence == ["other"]
+    assert {case.raw for case in current.evidence} == {"allowed", "denied"}
+    assert execute_parser(postgres_registry.load_active(), current, "denied")["ok"] is True
+
+
 def test_empty_expected_is_derived_and_filled_never_rewritten():
     from parser_agent.domain import EvidenceCase
     snapshot = build_cisco_snapshot()

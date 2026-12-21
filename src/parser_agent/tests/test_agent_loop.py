@@ -38,6 +38,7 @@ def run_state() -> _RunState:
         limits={"max_model_calls": 40, "max_tool_calls": 80, "deadline_seconds": 600},
         started=time.monotonic(),
         budget=make_model_metrics(),
+        case_id="c1",
     )
 
 
@@ -99,6 +100,7 @@ def test_successful_submit_stops_before_another_model_call():
         content=json.dumps({
             "ok": True,
             "submitted": True,
+            "case_id": "c1",
             "response": {"decision": "reuse", "parser_id": "test.auth", "log_description": "x", "reason": "done"},
         }),
         tool_call_id="s1",
@@ -120,6 +122,19 @@ def test_successful_submit_stops_before_another_model_call():
     assert state.submitted_response is not None
     assert state.budget["model_calls"] == 1
     assert state.tool_calls == 1
+
+
+def test_submit_from_another_case_is_not_accepted():
+    state = run_state()
+    exchange(state, "submit", "s1", json.dumps({
+        "ok": True,
+        "submitted": True,
+        "case_id": "other-case",
+        "response": {"decision": "reuse", "parser_id": "test.auth", "log_description": "x", "reason": "done"},
+    }), case_id="other-case")
+    assert state.submitted_response is None
+    assert state.pending_correction is not None
+    assert json.loads(state.pending_correction)["error"] == "case_scope_mismatch"
 
 
 def test_custom_stream_chunks_route_by_kind(tmp_path):

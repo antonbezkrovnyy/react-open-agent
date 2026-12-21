@@ -71,14 +71,14 @@ def _fill_expected_evidence(
 
 
 def merge_parser_evidence(previous: ParserDefinition, current: ParserDefinition) -> ParserDefinition:
+    """Keep distinct positive history, but let the current version replace stale assertions."""
     evidence = list(previous.evidence)
     positions = {case.raw: index for index, case in enumerate(evidence)}
     for case in current.evidence:
         if case.raw in positions:
-            previous_case = evidence[positions[case.raw]]
-            evidence[positions[case.raw]] = case.model_copy(update={
-                "expected": {**case.expected, **previous_case.expected},
-            })
+            # A new grammar may change or remove captures on the same RAW. Empty
+            # expected is re-derived after the merge; old keys must not survive.
+            evidence[positions[case.raw]] = case
         else:
             evidence.append(case)
     schema = {field.name: field for field in previous.record_schema}
@@ -93,10 +93,10 @@ def merge_parser_evidence(previous: ParserDefinition, current: ParserDefinition)
             schema[field.name] = field
     return current.model_copy(update={
         "evidence": evidence,
-        "negative_evidence": list(dict.fromkeys([
-            *previous.negative_evidence,
-            *current.negative_evidence,
-        ])),
+        # Negative assertions are a replacement set: retaining a stale negative
+        # makes a corrected parser impossible to publish. ensure_near_miss_evidence
+        # adds a fresh proven near-miss after this merge.
+        "negative_evidence": list(dict.fromkeys(current.negative_evidence)),
         "required_fields": list(dict.fromkeys([
             *previous.required_fields,
             *current.required_fields,
