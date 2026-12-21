@@ -888,6 +888,7 @@ dependencies = [
 requires-dist = [
     { name = "agent-core", editable = "../agent_core" },
     { name = "alembic", specifier = ">=1.14,<2" },
+    { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.168.3" },
     { name = "httpx2", specifier = ">=2.16.2,<3" },
     { name = "langchain", specifier = ">=1.5.2" },
     { name = "langchain-deepseek", specifier = ">=1.2.1" },
@@ -900,10 +901,13 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.2,<7" },
     { name = "regex", specifier = ">=2026.11.19" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
+    { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.58.0" },
 ]
+provides-extras = ["api"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "fastapi", specifier = ">=0.168.3" },
     { name = "import-linter", specifier = ">=2.0" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pyright", specifier = ">=1.1.400" },
@@ -911,6 +915,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "pytest-xdist", specifier = ">=3.9.0" },
     { name = "ruff", specifier = ">=0.15" },
+    { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 
 [[package]]

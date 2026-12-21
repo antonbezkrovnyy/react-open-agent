@@ -13,8 +13,10 @@ import subprocess
 from uuid import uuid4
 
 from agent_core.trajectory import TrajectoryRecorder
+from parser_agent.agent.modes import StandaloneTargetMode, standalone_target_mode
 from parser_agent.agent.prompts import REGISTRY_RESEARCH_PROMPT, prompt_hash, system_prompt
-from parser_agent.agent.tools import REGISTRY_TOOLS
+from parser_agent.agent.tools import registry_tools
+from parser_agent.config import Settings
 from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.entrypoints import dream as dream_entrypoint
 from parser_agent.services import exchange as exchange_service
@@ -31,12 +33,12 @@ TERMINAL_DEAD_LETTER = "dead_letter"
 TERMINAL_INTERRUPTED = "interrupted"
 
 
-def _tool_schema_hash() -> str:
+def _tool_schema_hash(target_mode: StandaloneTargetMode) -> str:
     return canonical_hash([{
         "name": tool.name,
         "description": tool.description,
         "args": tool.args,
-    } for tool in REGISTRY_TOOLS])
+    } for tool in registry_tools(target_mode)])
 
 
 def _commit_sha() -> str:
@@ -48,7 +50,7 @@ def _commit_sha() -> str:
         return os.getenv("GIT_COMMIT", "")
 
 
-def _source_provenance() -> dict:
+def _source_provenance(target_mode: StandaloneTargetMode) -> dict:
     status = subprocess.check_output(
         ["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL,
     ).strip()
@@ -67,31 +69,33 @@ def _source_provenance() -> dict:
     return {
         "worktree_dirty": bool(status),
         "source_snapshot_sha256": canonical_hash(sources),
-        "system_prompt_sha256": prompt_hash(system_prompt()),
+        "system_prompt_sha256": prompt_hash(system_prompt(target_mode)),
         "observation_template_sha256": prompt_hash(REGISTRY_RESEARCH_PROMPT),
     }
 
 
-def _baseline_key(mode: str) -> str:
-    return f"dream:baseline:{mode}"
+def _baseline_key(mode: str, target_mode: StandaloneTargetMode) -> str:
+    return f"dream:baseline:{target_mode}:{mode}"
 
 
-def _read_baseline(mode: str) -> dict:
+def _read_baseline(mode: str, target_mode: StandaloneTargetMode | None = None) -> dict:
+    selected_mode = standalone_target_mode(target_mode)
     with runtime.session_scope() as session:
-        record = session.get(MetadataRecord, _baseline_key(mode))
+        record = session.get(MetadataRecord, _baseline_key(mode, selected_mode))
         value = record.value if record is not None else None
     if value is None:
         return {"parser_ids": [], "at": None}
     return json.loads(value)
 
 
-def _save_baseline(mode: str, snapshot, at: datetime) -> None:
+def _save_baseline(mode: str, target_mode: StandaloneTargetMode | None, snapshot, at: datetime) -> None:
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+    selected_mode = standalone_target_mode(target_mode)
     value = json.dumps({"parser_ids": sorted(item.parser_id for item in snapshot.parsers), "at": at.isoformat()})
     with runtime.session_scope() as session:
         session.execute(pg_insert(MetadataRecord).values(
-            key=_baseline_key(mode), value=value,
+            key=_baseline_key(mode, selected_mode), value=value,
         ).on_conflict_do_update(
             index_elements=[MetadataRecord.key], set_={"value": value},
         ))
@@ -148,6 +152,7 @@ def _finish_run(
 
 
 def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) -> tuple[bool, dict]:
+    selected_mode = standalone_target_mode(options.get("target_mode"))
     dream_run_id = uuid4().hex
     snapshot = runtime.load_active()
     run_dir = Path("tmp") / "dream_runs" / dream_run_id
@@ -157,14 +162,15 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
         "dream_run_id": dream_run_id,
         "trigger": trigger,
         "mode": mode,
+        "target_mode": selected_mode,
         "status": "running",
         "base_release": snapshot.version,
         "parser_ids": [item.parser_id for item in snapshot.parsers],
         "evidence_count": len(evidence),
         "options": options,
         "code_commit": _commit_sha(),
-        "tool_schema_sha256": _tool_schema_hash(),
-        **_source_provenance(),
+        "tool_schema_sha256": _tool_schema_hash(selected_mode),
+        **_source_provenance(selected_mode),
         "created_at": utc_datetime().isoformat(),
     }
     trace_path = run_dir / "dream.trace.jsonl"
@@ -186,7 +192,7 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
         "name": tool.name,
         "description": tool.description,
         "args": tool.args,
-    } for tool in REGISTRY_TOOLS])
+    } for tool in registry_tools(selected_mode)])
     recorder = TrajectoryRecorder(trace_path, {
         "dream_run_id": dream_run_id,
         "trigger": trigger,
@@ -203,7 +209,11 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
         else:
             recorder.record("application_start")
             report = dream_entrypoint.apply_dream(
-                DreamRequest(trigger="automatic"), evidence, dream_run_id=dream_run_id, trace_dir=run_dir,
+                DreamRequest(trigger="automatic"),
+                evidence,
+                dream_run_id=dream_run_id,
+                trace_dir=run_dir,
+                target_mode=selected_mode,
             )
             _write_json(run_dir / "application.json", report)
             ok = report["application"]["ok"]
@@ -234,7 +244,7 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
             metrics,
             None if ok else "dream_application_failed",
         )
-        return ok, {"dream_run_id": dream_run_id, "mode": mode, "ok": ok, "report": report, "trace_path": str(trace_path), "options": options}
+        return ok, {"dream_run_id": dream_run_id, "mode": mode, "target_mode": selected_mode, "ok": ok, "report": report, "trace_path": str(trace_path), "options": options}
     except Exception as error:
         error_code = type(error).__name__
         try:
@@ -255,17 +265,23 @@ def _run_once(mode: str, trigger: str, raws: list[str] | None, options: dict) ->
         for path in sorted((run_dir / "observations").glob("*.trace.jsonl")):
             _store_artifact(dream_run_id, f"observation:{path.name}", path)
         _finish_run(dream_run_id, TERMINAL_FAILURE, report, {}, error_code)
-        return False, {"dream_run_id": dream_run_id, "mode": mode, "ok": False, "report": report, "trace_path": str(trace_path), "options": options}
+        return False, {"dream_run_id": dream_run_id, "mode": mode, "target_mode": selected_mode, "ok": False, "report": report, "trace_path": str(trace_path), "options": options}
 
 
-def _latest_dead_letter_apply() -> dict | None:
+def _latest_dead_letter_apply(target_mode: StandaloneTargetMode | None = None) -> dict | None:
+    selected_mode = standalone_target_mode(target_mode)
     with runtime.session_scope() as session:
-        runs = dream_runs.list_runs(session, status=TERMINAL_DEAD_LETTER, limit=1)
-    return runs[0] if runs else None
+        scan_limit = Settings.from_env(require_database=False).dream_run_scan_limit
+        runs = dream_runs.list_runs(session, status=TERMINAL_DEAD_LETTER, limit=scan_limit)
+    matches = [
+        run for run in runs
+        if run["mode"] == "apply" and run["options"].get("target_mode", "native") == selected_mode
+    ]
+    return matches[0] if matches else None
 
 
-def _retry_allowed(now: datetime) -> bool:
-    latest = _latest_dead_letter_apply()
+def _retry_allowed(now: datetime, target_mode: StandaloneTargetMode | None = None) -> bool:
+    latest = _latest_dead_letter_apply(target_mode)
     if latest is None:
         return True
     next_retry = latest["options"].get("next_retry_at")
@@ -274,7 +290,14 @@ def _retry_allowed(now: datetime) -> bool:
 
 def _mark_dead_letter_backoff(run: dict, previous: dict | None) -> None:
     previous_delay = 0 if previous is None else int(previous["options"].get("backoff_seconds", 0))
-    delay = min(3600, max(60, previous_delay * 2 if previous_delay else 60))
+    settings = Settings.from_env(require_database=False)
+    delay = min(
+        settings.dream_backoff_max_seconds,
+        max(
+            settings.dream_backoff_min_seconds,
+            previous_delay * 2 if previous_delay else settings.dream_backoff_min_seconds,
+        ),
+    )
     options = {
         **run.get("options", {}),
         "backoff_seconds": delay,
@@ -295,16 +318,28 @@ def _mark_dead_letter_backoff(run: dict, previous: dict | None) -> None:
     run["backoff_seconds"] = delay
 
 
-def _execute_with_retries(mode: str, trigger: str, raws: list[str] | None, max_attempts: int) -> dict:
+def _execute_with_retries(
+    mode: str,
+    trigger: str,
+    raws: list[str] | None,
+    max_attempts: int,
+    target_mode: StandaloneTargetMode | None = None,
+) -> dict:
+    selected_mode = standalone_target_mode(target_mode)
     retry_of = None
     for attempt in range(1, max_attempts + 1):
-        options = {"attempt": attempt, "max_attempts": max_attempts, "retry_of": retry_of}
+        options = {
+            "attempt": attempt,
+            "max_attempts": max_attempts,
+            "retry_of": retry_of,
+            "target_mode": selected_mode,
+        }
         ok, run = _run_once(mode, trigger, raws, options)
         retry_of = run["dream_run_id"]
         if ok:
             return run
     run["status"] = TERMINAL_DEAD_LETTER
-    previous = _latest_dead_letter_apply()
+    previous = _latest_dead_letter_apply(selected_mode)
     _mark_dead_letter_backoff(run, previous)
     return run
 
@@ -314,46 +349,53 @@ def _maybe_run_unlocked(
     trigger: str,
     apply: bool = False,
     raws: list[str] | None = None,
-    threshold: int = 3,
-    max_age_seconds: int = 86400,
-    max_attempts: int = 2,
+    threshold: int | None = None,
+    max_age_seconds: int | None = None,
+    max_attempts: int | None = None,
     force: bool = False,
+    target_mode: StandaloneTargetMode | None = None,
 ) -> dict:
     """Execute due review/apply runs without human involvement."""
+    settings = Settings.from_env(require_database=False)
+    selected_mode = standalone_target_mode(target_mode)
+    threshold = settings.dream_review_parsers if threshold is None else threshold
+    max_age_seconds = settings.dream_max_age_seconds if max_age_seconds is None else max_age_seconds
+    max_attempts = settings.dream_max_attempts if max_attempts is None else max_attempts
     now = utc_datetime()
     snapshot = runtime.load_active()
     results = []
-    review_baseline = _read_baseline("review")
+    review_baseline = _read_baseline("review", selected_mode)
     review_new = _new_parser_ids(snapshot, review_baseline)
     review_age = _baseline_age(review_baseline, now)
     review_due = force or len(review_new) >= threshold or (
         review_age is not None and review_age >= max_age_seconds
     )
     if review_due:
-        result = _execute_with_retries("review", trigger, raws, max_attempts)
+        result = _execute_with_retries("review", trigger, raws, max_attempts, selected_mode)
         results.append(result)
         if result["ok"]:
-            _save_baseline("review", runtime.load_active(), now)
+            _save_baseline("review", selected_mode, runtime.load_active(), now)
     if apply:
-        apply_baseline = _read_baseline("apply")
+        apply_baseline = _read_baseline("apply", selected_mode)
         apply_new = _new_parser_ids(snapshot, apply_baseline)
         apply_age = _baseline_age(apply_baseline, now)
         actionable = _has_actionable_feedback()
-        apply_due = _retry_allowed(now) and (
+        apply_due = _retry_allowed(now, selected_mode) and (
             force or actionable or len(apply_new) >= threshold or (
                 apply_age is not None and apply_age >= max_age_seconds
             )
         )
         if apply_due:
-            result = _execute_with_retries("apply", trigger, raws, max_attempts)
+            result = _execute_with_retries("apply", trigger, raws, max_attempts, selected_mode)
             results.append(result)
             if result["ok"]:
-                _save_baseline("apply", runtime.load_active(), now)
+                _save_baseline("apply", selected_mode, runtime.load_active(), now)
     return {
         "ok": all(item["ok"] for item in results) if results else True,
         "due": bool(results),
         "runs": results,
         "new_review_parsers": review_new,
+        "target_mode": selected_mode,
     }
 
 
@@ -368,8 +410,10 @@ def _has_actionable_feedback() -> bool:
 
 
 def maybe_run(**kwargs) -> dict:
-    """Serialize scheduler work across processes with a PostgreSQL advisory lock."""
-    lock_name = "parser_dream_registry"
+    """Serialize scheduler work per target with a PostgreSQL advisory lock."""
+    selected_mode = standalone_target_mode(kwargs.get("target_mode"))
+    kwargs["target_mode"] = selected_mode
+    lock_name = f"parser_dream_registry:{selected_mode}"
     with DbSession(runtime.engine()) as session:
         if not try_advisory_lock(session, lock_name):
             return {"ok": True, "due": False, "leader": False, "runs": []}
@@ -385,7 +429,8 @@ def recover_interrupted_runs(stale_after_seconds: int = 3600) -> dict:
     changed = []
     with runtime.session_scope() as session:
         for status in ("pending", "running"):
-            for run in dream_runs.list_runs(session, status=status, limit=1000):
+            scan_limit = Settings.from_env(require_database=False).dream_run_scan_limit
+            for run in dream_runs.list_runs(session, status=status, limit=scan_limit):
                 started = run["started_at"] or run["created_at"]
                 age = (now - datetime.fromisoformat(started)).total_seconds()
                 if age < stale_after_seconds:

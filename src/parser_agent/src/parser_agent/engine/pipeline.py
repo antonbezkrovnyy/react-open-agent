@@ -3,7 +3,7 @@ import json
 import re
 from typing import Any
 
-
+from parser_agent.config import Settings
 
 
 EXTENSION_KEY_RE = re.compile(r"([A-Za-z][A-Za-z0-9_]*)=")
@@ -326,7 +326,14 @@ def parse_kv(raw: str, params: dict[str, Any]) -> dict:
     return {"ok": True, "fields": fields, "residual": "", "error": None}
 
 
-def json_resource_error(value: Any, max_depth: int = 64, max_fields: int = 10000) -> str | None:
+def json_resource_error(
+    value: Any,
+    max_depth: int | None = None,
+    max_fields: int | None = None,
+) -> str | None:
+    settings = Settings.from_env(require_database=False)
+    max_depth = settings.max_json_depth if max_depth is None else max_depth
+    max_fields = settings.max_json_fields if max_fields is None else max_fields
     pending = [(value, 1)]
     fields = 0
     while pending:
@@ -348,8 +355,9 @@ def parse_json(raw: str, params: dict[str, Any]) -> dict:
     allowed = {"max_depth", "max_fields"}
     if set(params) - allowed:
         return failure(raw, f"unsupported_params:{sorted(set(params) - allowed)}:допустимы max_depth/max_fields")
-    max_depth = params.get("max_depth", 64)
-    max_fields = params.get("max_fields", 10000)
+    settings = Settings.from_env(require_database=False)
+    max_depth = params.get("max_depth", settings.max_json_depth)
+    max_fields = params.get("max_fields", settings.max_json_fields)
     if any(isinstance(value, bool) or not isinstance(value, int) or value < 1 for value in (max_depth, max_fields)):
         return failure(raw, "invalid_json_resource_limits")
     try:

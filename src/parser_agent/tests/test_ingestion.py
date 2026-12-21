@@ -1,5 +1,8 @@
 """Persistent ingestion outbox: dedup, covered/researched outcomes and retries."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+
+import pytest
 
 from parser_agent.domain import ParserResponse
 from parser_agent.entrypoints import ingest
@@ -13,6 +16,44 @@ def test_enqueue_is_deduplicated_by_raw(postgres_registry):
     second = ingest.enqueue_raw(LITERAL_RAW)
     assert first["ingestion_id"] == second["ingestion_id"]
     assert second["status"] == "pending"
+
+
+def test_duplicate_at_capacity_returns_existing_instead_of_backpressure(postgres_registry):
+    first = ingest.enqueue_raw("capacity raw", target_mode="native", max_pending=1)
+    duplicate = ingest.enqueue_raw("capacity raw", target_mode="native", max_pending=1)
+    assert duplicate["ingestion_id"] == first["ingestion_id"]
+    with pytest.raises(RuntimeError, match="ingestion_backpressure"):
+        ingest.enqueue_raw("different raw", target_mode="native", max_pending=1)
+
+
+def test_concurrent_enqueue_cannot_exceed_target_budget(postgres_registry):
+    def submit(index):
+        try:
+            return ingest.enqueue_raw(f"concurrent raw {index}", target_mode="native", max_pending=2)
+        except RuntimeError as error:
+            assert str(error) == "ingestion_backpressure"
+            return error
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(submit, range(4)))
+    assert sum(isinstance(item, dict) for item in results) == 2
+    assert sum(isinstance(item, RuntimeError) for item in results) == 2
+    assert len(postgres_registry.list_ingestion()) == 2
+
+
+def test_native_and_mp_have_distinct_identities_and_work_queues(postgres_registry):
+    raw = "same raw for both targets"
+    native = ingest.enqueue_raw(raw, target_mode="native")
+    mp = ingest.enqueue_raw(raw, target_mode="mp")
+
+    assert native["ingestion_id"] != mp["ingestion_id"]
+    assert native["target_mode"] == "native"
+    assert mp["target_mode"] == "mp"
+    with postgres_registry.session_scope() as session:
+        native_pending = outbox.next_pending(session, 100, target_mode="native")
+        mp_pending = outbox.next_pending(session, 100, target_mode="mp")
+    assert [item["ingestion_id"] for item in native_pending] == [native["ingestion_id"]]
+    assert [item["ingestion_id"] for item in mp_pending] == [mp["ingestion_id"]]
 
 
 def test_covered_raw_needs_no_llm(postgres_registry):

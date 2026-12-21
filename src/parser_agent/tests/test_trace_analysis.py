@@ -210,6 +210,7 @@ def test_cli_research_invokes_independent_analysis_scheduler(monkeypatch):
     from parser_agent.domain import ParserResponse
 
     response = ParserResponse(decision="unknown", log_description="Observed", reason="No parser")
+    monkeypatch.setattr(cli.runtime, "load_active", lambda: object())
     monkeypatch.setattr(cli, "execute_observation", lambda snapshot, raw: {"ok": False})
     monkeypatch.setattr(cli, "run_observation", lambda agent, raw, target_mode: (response, 1))
     calls = []

@@ -5,6 +5,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import TypeAlias
 
+from parser_agent.config import Settings
 from parser_agent.domain.models import Composite
 from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE, compile_pattern
 
@@ -165,6 +166,7 @@ class Executor:
         self.max_candidates = max_candidates
         self.max_backtracks = max_backtracks
         self.deadline = time.monotonic() + deadline_seconds
+        self.regex_timeout_seconds = deadline_seconds
         self.steps = 0
         self.backtracks = 0
         self.memo = {}
@@ -199,7 +201,7 @@ class Executor:
         for end in range(offset + 1, len(self.input) + 1):
             self.tick()
             try:
-                matched = compiled.fullmatch(self.input[offset:end], timeout=1)
+                matched = compiled.fullmatch(self.input[offset:end], timeout=self.regex_timeout_seconds)
             except Exception:
                 matched = None
                 scan_failed = True
@@ -379,17 +381,35 @@ def failure_result(name: str, raw: str, failures: list[Failure], error: str = "c
     }
 
 
+def _execution_limits(
+    max_steps: int | None,
+    max_candidates: int | None,
+    max_backtracks: int | None,
+    deadline_seconds: float | None,
+) -> tuple[int, int, int, float]:
+    settings = Settings.from_env(require_database=False)
+    return (
+        settings.max_parse_steps if max_steps is None else max_steps,
+        settings.max_parse_candidates if max_candidates is None else max_candidates,
+        settings.max_parse_backtracks if max_backtracks is None else max_backtracks,
+        settings.regex_timeout_seconds if deadline_seconds is None else deadline_seconds,
+    )
+
+
 def execute_composite(
     name: str,
     raw: str,
     components: dict,
     definitions: dict[str, str],
-    max_steps: int = 10000,
-    max_candidates: int = 1000,
-    max_backtracks: int = 1000,
-    deadline_seconds: float = 1.0,
+    max_steps: int | None = None,
+    max_candidates: int | None = None,
+    max_backtracks: int | None = None,
+    deadline_seconds: float | None = None,
     mode: str = "fullmatch",
 ) -> dict:
+    max_steps, max_candidates, max_backtracks, deadline_seconds = _execution_limits(
+        max_steps, max_candidates, max_backtracks, deadline_seconds,
+    )
     executor = Executor(
         raw,
         components,
@@ -456,12 +476,15 @@ def search_composite(
     raw: str,
     components: dict,
     definitions: dict[str, str],
-    max_steps: int = 10000,
-    max_candidates: int = 1000,
-    max_backtracks: int = 1000,
-    deadline_seconds: float = 1.0,
+    max_steps: int | None = None,
+    max_candidates: int | None = None,
+    max_backtracks: int | None = None,
+    deadline_seconds: float | None = None,
 ) -> dict:
     """Левейшее вхождение паттерна в raw (аналог regex.search для атомов)."""
+    max_steps, max_candidates, max_backtracks, deadline_seconds = _execution_limits(
+        max_steps, max_candidates, max_backtracks, deadline_seconds,
+    )
     executor = Executor(
         raw,
         components,

@@ -55,36 +55,44 @@ all: test characterization
 
 # Docker: поднять инфраструктуру (Postgres + SearXNG)
 up:
-    docker compose -f ../deploy/compose.yaml up -d
+    docker compose --env-file .env -f compose.yaml up -d
 
 # Docker: остановить инфраструктуру
 down:
-    docker compose -f ../deploy/compose.yaml down
+    docker compose --env-file .env -f compose.yaml down
 
 # Docker: перезапустить инфраструктуру
 restart: down up
 
 # Docker: статус контейнеров
 status:
-    docker compose -f ../deploy/compose.yaml ps
+    docker compose --env-file .env -f compose.yaml ps
 
 # Docker: логи (последние 100 строк)
 logs:
-    docker compose -f ../deploy/compose.yaml logs --tail=100
+    docker compose --env-file .env -f compose.yaml logs --tail=100
 
 # Docker: полный цикл — поднять, подождать, проверить БД
 up-check:
-    docker compose -f ../deploy/compose.yaml up -d
+    docker compose --env-file .env -f compose.yaml up -d
     @powershell -Command "Write-Host 'Ожидание готовности Postgres...'; Start-Sleep -Seconds 10"
-    @powershell -Command "docker exec dag-v1-postgres pg_isready -U parser -d parser"
+    docker compose --env-file .env -f compose.yaml exec -T postgres pg_isready -U parser -d parser
+
+# Собрать standalone parser image без запуска workers
+docker-build:
+    docker compose --env-file .env -f compose.yaml build api
+
+# HTTP API с persistent ingestion worker; режим берётся из обязательного PARSER_TARGET_MODE
+api:
+    uv run parser-api
 
 # Подготовить тестовую БД: создать parser_test и накатить миграции
 # (требует поднятого Postgres: сначала just up)
 db-setup:
-    @powershell -Command "docker exec dag-v1-postgres psql -U parser -d postgres -c 'CREATE DATABASE parser_test;' 2>&1 | Out-Null; Write-Host 'БД parser_test готова'"
-    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"; uv run alembic upgrade head
+    @powershell -Command "docker compose --env-file .env -f compose.yaml exec -T postgres psql -U parser -d postgres -c 'CREATE DATABASE parser_test;' 2>&1 | Out-Null; Write-Host 'БД parser_test готова'"
+    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"; uv run alembic upgrade head
     @powershell -Command "Write-Host 'Миграции накатаны'"
 
 # Полный цикл для тестов: поднять инфраструктуру + подготовить БД + прогнать тесты
 test-full: up-check db-setup
-    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"; uv run pytest -x
+    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"; uv run pytest -x

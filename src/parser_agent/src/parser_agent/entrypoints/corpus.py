@@ -1,7 +1,6 @@
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
 import re
 import time
@@ -9,6 +8,7 @@ import time
 from parser_agent.config import Settings
 from parser_agent.services import feedback, runtime
 from parser_agent.agent.cli import make_agent
+from parser_agent.agent.modes import add_target_mode_argument, standalone_target_mode
 from parser_agent.agent.metrics import make_model_metrics
 from parser_agent.agent.observation import run_observation
 from parser_agent.engine import execute_observation
@@ -32,13 +32,16 @@ def metrics_delta(before: dict, after: dict) -> dict:
 
 
 def main() -> None:
+    settings = Settings.from_env(require_database=False)
     parser = argparse.ArgumentParser(description="Parser Registry research and replay")
     parser.add_argument("file", type=Path)
-    parser.add_argument("--run-name", default=os.getenv("PARSER_RUN_NAME", "bricks-local"))
+    parser.add_argument("--run-name", default=settings.run_name)
     parser.add_argument("--start-line", type=int)
     parser.add_argument("--end-line", type=int)
     parser.add_argument("--reset-progress", action="store_true")
+    add_target_mode_argument(parser)
     args = parser.parse_args()
+    selected_mode = standalone_target_mode(args.target_mode)
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.run_name):
         parser.error("run-name может содержать только буквы, цифры, _ и -")
     progress_path = Path("tmp") / f"{args.run_name}.progress.jsonl"
@@ -59,9 +62,9 @@ def main() -> None:
                 prior_researched += event.get("status") == "researched"
 
     snapshot = runtime.load_active()
-    dream_auto = Settings.config_value("PARSER_DREAM_AUTO") in {"1", "true", "yes", "on"}
-    dream_apply_auto = Settings.config_value("PARSER_DREAM_APPLY_AUTO") in {"1", "true", "yes", "on"}
-    dream_threshold = int(Settings.config_value("PARSER_DREAM_REVIEW_PARSERS") or "3")
+    dream_auto = settings.dream_auto
+    dream_apply_auto = settings.dream_apply_auto
+    dream_threshold = settings.dream_review_parsers
     model_metrics = make_model_metrics()
     agent = None
     started = time.monotonic()
@@ -133,7 +136,7 @@ def main() -> None:
         trace_metrics = {}
         try:
             if agent is None:
-                agent = make_agent()
+                agent = make_agent(selected_mode)
             response, research_id = run_observation(
                 agent,
                 raw,
@@ -142,8 +145,9 @@ def main() -> None:
                 compact_tools=True,
                 model_metrics=model_metrics,
                 diagnosis=selected.get("diagnosis"),
-                trace_context={"line": index, "run_name": args.run_name},
+                trace_context={"line": index, "run_name": args.run_name, "target_mode": selected_mode},
                 trace_metrics=trace_metrics,
+                target_mode=selected_mode,
             )
             snapshot = runtime.load_active()
             if dream_auto or dream_apply_auto:
@@ -153,6 +157,7 @@ def main() -> None:
                     trigger="corpus",
                     apply=dream_apply_auto,
                     threshold=dream_threshold,
+                    target_mode=selected_mode,
                 )
                 if scheduled["due"]:
                     print(f"[{index}/{source_total}] DREAM {json.dumps(scheduled, ensure_ascii=False)}", flush=True)
@@ -206,6 +211,7 @@ def main() -> None:
         "run_name": args.run_name,
         "registry_format": "bricks-v1",
         "database": "postgresql",
+        "target_mode": selected_mode,
         "total_lines": len(lines),
         "source_start_line": start_line,
         "source_end_line": end_line,
@@ -236,6 +242,7 @@ def main() -> None:
             raws=lines,
             threshold=dream_threshold,
             force=True,
+            target_mode=selected_mode,
         )
         dream_path = Path("tmp") / f"{args.run_name}.dream.json"
         dream_path.write_text(json.dumps(dream, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from parser_agent.config import Settings
 from parser_agent.storage import observation_traces
 from parser_agent.storage.db import Session, engine, session_scope
 
@@ -38,7 +39,10 @@ def save_from_file(
             path=str(path),
             raw=raw,
         )
-        retention = observation_traces.prune_traces(session, per_status=5)
+        retention = observation_traces.prune_traces(
+            session,
+            per_status=Settings.from_env(require_database=False).observation_trace_retention,
+        )
     return {**stored, "retention": retention}
 
 
@@ -47,8 +51,11 @@ def get(trace_id: str) -> dict | None:
         return observation_traces.get_trace(session, trace_id)
 
 
-def list_latest(*, per_status: int = 5, include_content: bool = True) -> list[dict]:
+def list_latest(*, per_status: int | None = None, include_content: bool = True) -> list[dict]:
     """Read the analyzer input from PostgreSQL, never from the provenance path."""
+    per_status = (
+        Settings.from_env(require_database=False).analysis_retention_per_status if per_status is None else per_status
+    )
     with Session(engine()) as session:
         metadata = [
             *observation_traces.list_traces(session, status="succeeded", limit=per_status),

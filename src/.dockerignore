@@ -1,0 +1,13 @@
+**/.env
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.import_linter_cache
+**/*.py[cod]
+**/tmp
+**/node_modules
+rust_log_data_plane/target
+parser_agent/tests
+agent_core/tests
+mp_siem_sdk/tests

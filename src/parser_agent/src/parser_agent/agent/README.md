@@ -148,8 +148,9 @@ case-aware tools текущим ID до side effects. Цикл завершае�
 ## Запуск
 
 ```powershell
-# диалог или одно наблюдение (требуются .env: PARSER_AI_API_KEY и т.д., поднятая БД)
-uv run parser-agent "Jan 10 06:17:42 host app[1]: msg"   # console script = agent.cli:main
+# Требуются .env, поднятая БД и явный native/mp режим
+uv run parser-agent --target-mode native "Jan 10 06:17:42 host app[1]: msg"
+# Python: make_agent("native") / run_observation(..., target_mode="native"); implicit default нет
 ```
 
 Проверка изменений слоя: `just check` (быстро, без БД) и полный `just test`

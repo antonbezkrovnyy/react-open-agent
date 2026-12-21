@@ -1,0 +1,70 @@
+[project]
+name = "coordinated-workflow"
+version = "0.1.0"
+description = "Optional three-agent coordinated rule authoring entrypoint"
+requires-python = ">=3.14"
+dependencies = [
+    "agent-core",
+    "parser-agent",
+    "normalization-agent",
+    "taxonomy-agent",
+    "rule-orchestration",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2.12,<3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.15",
+    "pyright>=1.1.400",
+    "import-linter>=2.1",
+]
+
+[tool.uv.sources]
+agent-core = { path = "../agent_core", editable = true }
+parser-agent = { path = "../parser_agent", editable = true }
+normalization-agent = { path = "../normalization_agent", editable = true }
+taxonomy-agent = { path = "../taxonomy_agent", editable = true }
+rule-orchestration = { path = "../rule_orchestration", editable = true }
+
+[project.scripts]
+coordinated-workflow = "coordinated_workflow.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = ["tmp", ".venv"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+include = ["src/coordinated_workflow"]
+exclude = ["tests", ".venv", "tmp"]
+venvPath = "."
+venv = ".venv"
+
+[tool.importlinter]
+root_packages = ["coordinated_workflow", "parser_agent", "normalization_agent", "taxonomy_agent", "rule_orchestration"]
+
+[[tool.importlinter.contracts]]
+name = "Agents and rule library never depend on coordinated workflow"
+type = "forbidden"
+source_modules = ["parser_agent", "normalization_agent", "taxonomy_agent", "rule_orchestration"]
+forbidden_modules = ["coordinated_workflow"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/coordinated_workflow"]

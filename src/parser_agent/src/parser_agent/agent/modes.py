@@ -1,11 +1,34 @@
 """Controller-owned target selection and target-specific argument guards."""
 
-from typing import Literal
+from typing import Literal, cast
+
+from parser_agent.config import Settings
 
 
+StandaloneTargetMode = Literal["native", "mp"]
 TargetMode = Literal["native", "mp", "coordinated"]
 TARGET_MODES = frozenset({"native", "mp", "coordinated"})
 _COORDINATED_ARGUMENTS = {"coordinated", "coordinated_extraction"}
+
+
+def standalone_target_mode(value: str | None = None) -> StandaloneTargetMode:
+    """Resolve an explicitly supplied CLI/API value or require PARSER_TARGET_MODE."""
+    if value is None:
+        return Settings.from_env(require_database=False).require_target_mode()
+    if value not in {"native", "mp"}:
+        raise ValueError("PARSER_TARGET_MODE must be native or mp")
+    return cast(StandaloneTargetMode, value)
+
+
+def add_target_mode_argument(parser) -> None:
+    configured = Settings.from_env(require_database=False).target_mode
+    parser.add_argument(
+        "--target-mode",
+        choices=["native", "mp"],
+        default=configured,
+        required=configured is None,
+        help="Required execution target; PARSER_TARGET_MODE may supply the explicit process default.",
+    )
 
 
 def validate_target_mode(target_mode: str) -> None:

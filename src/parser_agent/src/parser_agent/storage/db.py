@@ -106,3 +106,8 @@ def try_advisory_lock(session: Session, name: str) -> bool:
 
 def advisory_unlock(session: Session, name: str) -> None:
     session.execute(text("SELECT pg_advisory_unlock(hashtext(:name))"), {"name": name})
+
+
+def advisory_xact_lock(session: Session, name: str) -> None:
+    """Serialize a short transaction across processes; release is automatic on commit/rollback."""
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": name})

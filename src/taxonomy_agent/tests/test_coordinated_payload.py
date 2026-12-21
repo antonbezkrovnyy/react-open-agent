@@ -1,5 +1,9 @@
 """Neutral coordinated event payload, scoped case requirements and 28.0 prompt guidance."""
 
+from contextlib import contextmanager
+from types import SimpleNamespace
+import warnings
+
 import pytest
 
 from taxonomy_agent.agent.prompts import prompt_hash, system_prompt
@@ -71,6 +75,52 @@ def test_coordinated_event_rejects_other_parser_scope(taxonomy_service):
     accepted = cases.fill_form(case["case_id"], parser_id=PARSER_ID, mp_formula="TEXT = 'example'")
     assert accepted["ok"] is True
     assert accepted["case"]["form"]["mp_formula"] == "TEXT = 'example'"
+
+
+def test_fill_form_validates_dict_coordinated_event_before_serialization(monkeypatch):
+    from taxonomy_agent.services import cases as case_module
+
+    case_id = "case-rubackup"
+    stored = {
+        "case_id": case_id,
+        "parser_id": COORDINATED_RUBACKUP_PARSER_ID,
+        "status": "open",
+        "base_release": 0,
+        "parser_release": 1,
+        "normalization_release": 1,
+        "form": {},
+    }
+    service = SimpleNamespace(
+        load_active=lambda: SimpleNamespace(version=0),
+        normalization_service=SimpleNamespace(
+            parser_snapshot=SimpleNamespace(version=1),
+            snapshot=SimpleNamespace(version=1),
+        ),
+    )
+
+    @contextmanager
+    def fake_scope():
+        yield object()
+
+    def update_form(session, actual_id, form):
+        assert actual_id == case_id
+        return {**stored, "form": form}
+
+    monkeypatch.setattr(case_module, "session_scope", fake_scope)
+    monkeypatch.setattr(case_module.case_repository, "get_case", lambda *args, **kwargs: stored)
+    monkeypatch.setattr(case_module.case_repository, "update_form", update_form)
+    cases = TaxonomyCaseService(service, target_mode="coordinated")
+
+    with warnings.catch_warnings(record=True) as captured:
+        warnings.simplefilter("always")
+        updated = cases.fill_form(
+            case_id,
+            parser_id=COORDINATED_RUBACKUP_PARSER_ID,
+            coordinated_event=event().model_dump(mode="json"),
+        )
+    assert updated["ok"] is True
+    assert updated["case"]["form"]["coordinated_event"]["operation"] == "delete"
+    assert not [item for item in captured if item.category.__name__ == "PydanticSerializationUnexpectedValue"]
 
 
 def test_28_prompt_changes_only_reference_dependent_guidance():

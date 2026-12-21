@@ -5,13 +5,14 @@ from agent_core.compaction import compaction_middleware
 from langchain.agents import create_agent
 from langgraph.config import get_stream_writer
 
+from parser_agent.config import Settings
 from parser_agent.engine import execute_observation
 from parser_agent.services import runtime
 from .checkpoint import trajectory_checkpoint
 from .limits import compaction_settings
 from .middleware import handle_tool_errors
 from .model import make_model
-from .modes import TargetMode
+from .modes import StandaloneTargetMode, TargetMode, add_target_mode_argument, standalone_target_mode
 from .observation import run_observation
 from .prompts import prompt_hash, system_prompt as assemble_system_prompt
 from .tools import registry_tools
@@ -26,7 +27,8 @@ def _emit_fold(folds: int) -> None:
         pass
 
 
-def make_agent(target_mode: TargetMode = "native"):
+def _make_agent(target_mode: TargetMode):
+    Settings.bind_external_adapters()
     prompt = assemble_system_prompt(target_mode)
     compaction = compaction_settings()
     agent = create_agent(
@@ -50,8 +52,19 @@ def make_agent(target_mode: TargetMode = "native"):
     return agent
 
 
-def run_raw(agent, raw: str, target_mode: TargetMode = "native"):
+def make_agent(target_mode: StandaloneTargetMode | None = None):
+    """Build a standalone agent; there is deliberately no implicit native default."""
+    return _make_agent(standalone_target_mode(target_mode))
+
+
+def make_coordinated_agent():
+    """Integration-only seam used by coordinated_workflow, never by standalone entrypoints."""
+    return _make_agent("coordinated")
+
+
+def run_raw(agent, raw: str, target_mode: StandaloneTargetMode | None = None):
     """Покрытая RAW не создаёт case и не вызывает LLM; остальные идут в research."""
+    selected_mode = standalone_target_mode(target_mode)
     direct = execute_observation(runtime.load_active(), raw)
     if direct["ok"]:
         result = {
@@ -63,7 +76,7 @@ def run_raw(agent, raw: str, target_mode: TargetMode = "native"):
         }
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return result
-    result = run_observation(agent, raw, target_mode=target_mode)
+    result = run_observation(agent, raw, target_mode=selected_mode)
     from parser_agent.entrypoints import trace_analysis
 
     analysis = trace_analysis.maybe_run(trigger="cli")
@@ -78,11 +91,12 @@ def run_raw(agent, raw: str, target_mode: TargetMode = "native"):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Registry-native parser agent 1.0.0")
     parser.add_argument("raw", nargs="?", help="RAW-строка; без аргумента запускается диалог.")
-    parser.add_argument("--target-mode", choices=["native", "mp", "coordinated"], default="native")
+    add_target_mode_argument(parser)
     args = parser.parse_args()
-    agent = make_agent(args.target_mode)
+    selected_mode = standalone_target_mode(args.target_mode)
+    agent = make_agent(selected_mode)
     if args.raw is not None:
-        run_raw(agent, args.raw, args.target_mode)
+        run_raw(agent, args.raw, selected_mode)
         return
     print("\nRegistry parser 1.0.0. Каждая строка — независимое наблюдение. /exit — выход.")
     while True:
@@ -93,4 +107,4 @@ def main() -> None:
         if raw == "/exit":
             break
         if raw:
-            run_raw(agent, raw, args.target_mode)
+            run_raw(agent, raw, selected_mode)

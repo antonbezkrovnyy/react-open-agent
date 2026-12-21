@@ -2,6 +2,8 @@ from functools import lru_cache
 
 import regex
 
+from parser_agent.config import Settings
+
 
 PATTERN_REFERENCE = regex.compile(r"%\{([A-Za-z0-9_]+)(?::([A-Za-z_][A-Za-z0-9_]*))?\}")
 
@@ -39,10 +41,16 @@ def _compile_pattern_cached(pattern: str, definition_items: tuple[tuple[str, str
     raise ValueError("pattern_reference_depth_exceeded; проверьте циклические ссылки в patterns")
 
 
-def run_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
+def run_pattern(
+    pattern: str,
+    value: str,
+    patterns: dict[str, str],
+    timeout_seconds: float | None = None,
+) -> dict:
+    timeout = timeout_seconds or Settings.from_env(require_database=False).regex_timeout_seconds
     try:
         compiled = compile_pattern(pattern, patterns)
-        match = compiled.fullmatch(value, timeout=1)
+        match = compiled.fullmatch(value, timeout=timeout)
     except Exception as error:
         return {"ok": False, "captures": {}, "matched": "", "residual": value, "error": str(error)}
     if not match:
@@ -62,16 +70,27 @@ def run_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
     }
 
 
-def execute_pattern(pattern: str, input_value: str, patterns: dict[str, str]) -> dict:
+def execute_pattern(
+    pattern: str,
+    input_value: str,
+    patterns: dict[str, str],
+    timeout_seconds: float | None = None,
+) -> dict:
     if pattern in patterns:
         pattern = f"%{{{pattern}}}"
-    return run_pattern(pattern, input_value, patterns)
+    return run_pattern(pattern, input_value, patterns, timeout_seconds)
 
 
-def probe_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
+def probe_pattern(
+    pattern: str,
+    value: str,
+    patterns: dict[str, str],
+    timeout_seconds: float | None = None,
+) -> dict:
+    timeout = timeout_seconds or Settings.from_env(require_database=False).regex_timeout_seconds
     try:
         compiled = compile_pattern(pattern, patterns)
-        match = compiled.match(value, timeout=1)
+        match = compiled.match(value, timeout=timeout)
     except Exception as error:
         return {"ok": False, "captures": {}, "matched": "", "residual": value, "error": str(error)}
     if not match:
@@ -86,12 +105,18 @@ def probe_pattern(pattern: str, value: str, patterns: dict[str, str]) -> dict:
     }
 
 
-def search_pattern(pattern: str, value: str, patterns: dict[str, str], timeout_seconds: float = 1.0) -> dict:
+def search_pattern(
+    pattern: str,
+    value: str,
+    patterns: dict[str, str],
+    timeout_seconds: float | None = None,
+) -> dict:
+    timeout = timeout_seconds or Settings.from_env(require_database=False).regex_timeout_seconds
     if pattern in patterns:
         pattern = f"%{{{pattern}}}"
     try:
         compiled = compile_pattern(pattern, patterns)
-        match = compiled.search(value, timeout=timeout_seconds)
+        match = compiled.search(value, timeout=timeout)
     except Exception as error:
         return {"ok": False, "captures": {}, "matched": "", "residual": value, "error": str(error)}
     if not match or match.start() == match.end():

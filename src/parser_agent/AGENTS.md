@@ -14,9 +14,10 @@
   (OpenAI-совместимый API), эмбеддинги — отдельный endpoint;
 - **regex** (НЕ стандартный `re`) — все паттерны: именованные группы, ресурсные лимиты;
 - **httpx** — HTTP-клиенты (SearXNG, LLM API);
-- Инфраструктура: `docker compose` в `src/deploy/compose.yaml` (Postgres 16 на
-  127.0.0.1:55432, SearXNG на 127.0.0.1:58080); ключи LLM/embeddings (`PARSER_AI_API_KEY`,
-  `EMBED_API_KEY`) — в `.env`, выдаёт владелец проекта;
+- Standalone инфраструктура: `src/parser_agent/compose.yaml` + `Dockerfile` (собственные
+  Postgres 16, SearXNG, API, CLI и opt-in workers/volumes). Ключи LLM/embeddings
+  (`PARSER_AI_API_KEY`, `EMBED_API_KEY`) — в `.env`, выдаёт владелец проекта;
+  `src/deploy/compose.yaml` остаётся shared/legacy инфраструктурой остальных пакетов;
 - Качество: **ruff** (line-length 120, target py314), **pyright**, **import-linter**
   (контракты слоёв — см. ниже), **pre-commit**.
 
@@ -136,22 +137,39 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   corpus/Dream/ingestion runbook, migrations и resource notes. Не подменяй его
   одноразовым prompt под конкретную RAW.
 
-## Controller target modes и coordinated WP5a
+## Standalone target modes и coordinated integration
 
-- `make_agent`/`run_observation` принимают `target_mode=native|mp|coordinated` (default `native`).
-  Native не получает MP SDK tools, formula/task arguments или MP/coordinated prompt instructions и
-  не запускает SDK. `mp` добавляет reference/validation tools и разрешает `mp_formula`/`mp_task`;
-  `coordinated` дополнительно включает closed payload и требует оба artifacts. Старый
-  `coordinated=True` остаётся alias для `target_mode="coordinated"`; agent и observation должны
-  собираться с одним режимом.
+- Standalone `make_agent`/`run_raw`/`run_observation` принимают только `native|mp`; неявного
+  `default=native` нет. CLI и Docker требуют `--target-mode` или `PARSER_TARGET_MODE`.
+  Режим валидируется до dispatch, case creation и других side effects. Native не получает MP SDK
+  tools/formula/task и не запускает SDK; `mp` добавляет official reference/validation tools.
+- `make_coordinated_agent`/`run_coordinated_observation` — отдельный controller-only integration
+  seam для `src/coordinated_workflow`, а не standalone mode. Persisted coordinated CaseForm и
+  error codes сохраняются для существующих JSONB cases; generic standalone API отклоняет
+  `coordinated=True` и `target_mode='coordinated'`.
 - `domain/models/coordinated.py` — closed probe-envelope + CEF payload без Native component
   names, MP TEXT или произвольной grammar. `CaseForm.coordinated_extraction` обязателен в
   coordinated case; `set_case` и `case_status` выводят outstanding перед submit. Namespace
   `cef.*` разрешён только CEF header fields; extension captures используют `kv.*`, probe —
   `envelope.*`. Неверный namespace отклоняется до submit с recoverable error.
-- Coordinated submit дополнительно проверяет payload captures/applicability против active parser.
-  Это не clean-slate generation и не отменяет обычный publish gate или verdict derivation.
+- Coordinated submit дополнительно проверяет payload captures/applicability против active parser
+  и требует полный CEF header capture schema; required flags совпадают с active record_schema.
+  Проверка на submit сохраняет чтение legacy JSONB;
+  старые incomplete payloads не мигрируются молча. Это не clean-slate generation и не отменяет
+  обычный publish gate или verdict derivation.
   `mp_task` передаёт target-specific MP-задачу без Dream guidance и без требования менять Native grammar.
+
+## Standalone HTTP и конфигурация
+
+- `parser-api` — FastAPI поверх существующего persistent ingestion outbox: `POST /v1/observations`,
+  `GET /v1/observations/{id}`, registry summary, readiness и sanitized `/v1/config`.
+  Режим фиксирован при старте процесса; native/mp не смешиваются внутри agent instance.
+- Ingestion identity включает target mode; workers выбирают только свой target и используют
+  target-scoped advisory lock. Миграция `0009` backfill-ит старые записи как native.
+- Полный каталог env, defaults, caller-controlled и code-owned constants — `SETTINGS.md`;
+  `.env.example` и документ проверяются тестом на полноту по `Settings.model_fields`.
+- API по умолчанию loopback-only; optional Bearer token не является заявлением production
+  authn/authz. Для сетевого exposure нужен отдельный security контур.
 
 ## Dream: автономное обслуживание реестра
 
@@ -161,7 +179,7 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
 - `parser_dream_runs` — manifest всех прогонов; `parser_dream_artifacts` — полные
   gzip JSONL последних 5 succeeded + 5 failed/dead_letter/interrupted, pinned не
   удаляются. Новая таблица/миграция обязательна для любого нового run-контура.
-- `parser-dream --watch --apply` — автономный режим без corpus; apply не должен
+- `parser-dream --target-mode native --watch --apply` — автономный режим без corpus; apply не должен
   запускать grammar rewrite по одному candidate, только typed operations через
   обычные гейты. `dead_letter` после исчерпания attempts — честный статус, не `ok`.
 - Trace run-specific: `tmp/dream_runs/<id>/` + recovery observations + localization;

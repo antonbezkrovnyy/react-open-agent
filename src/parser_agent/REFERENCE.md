@@ -104,7 +104,7 @@ Dream manifest содержит `code_commit`, `worktree_dirty`, `source_snapsho
 ## Corpus runbook
 
 ```powershell
-parser-corpus <file> --run-name NAME [--start-line N] [--end-line N] [--reset-progress]
+parser-corpus <file> --target-mode native|mp --run-name NAME [--start-line N] [--end-line N] [--reset-progress]
 ```
 
 Progress: `tmp/NAME.progress.jsonl`. Summaries: `NAME.initial.summary.json` или
@@ -116,34 +116,40 @@ observations. `parser_ok` и `maintenance_ok` независимы; общий `
 - Review каждые `PARSER_DREAM_REVIEW_PARSERS=3` новых parser_id.
 - `PARSER_DREAM_AUTO=1` — scheduled review.
 - `PARSER_DREAM_APPLY_AUTO=1` — также apply.
-- `parser-dream --watch --apply --interval-seconds 60 --review-parsers 3` —
-  автономный worker. PostgreSQL advisory lock не даёт второму worker захватить
-  реестр одновременно.
+- `parser-dream --target-mode native --watch --apply --interval-seconds 60 --review-parsers 3` —
+  автономный worker. PostgreSQL advisory lock и baselines разделены по target mode.
 - `dead_letter` — статус конкретного run. Повтор задачи разрешается только после
   `next_retry_at`; backoff начинается с 60 секунд и удваивается до 3600.
 - `interrupted` восстанавливается при запуске watch по lease expiry.
 
 См. `DREAM.md` для статусов и retention 5+5.
 
-## Production ingestion
+## Authoring ingestion и HTTP API
 
 ```powershell
 # enqueue + одна обработка
-parser-ingest "<RAW>"
+parser-ingest --target-mode native "<RAW>"
 
 # persistent worker
-parser-ingest --watch --interval-seconds 5 --limit 100
+parser-ingest --target-mode native --watch --interval-seconds 5 --limit 100
+
+# HTTP: режим фиксирован при старте процесса через PARSER_TARGET_MODE
+parser-api
 ```
 
-`parser_ingestion_outbox` дедуплирует RAW по canonical hash. Статусы:
+`parser_ingestion_outbox` дедуплирует identity v2 из `(target_mode, raw)`; workers разных
+режимов используют разные advisory locks и не читают чужую очередь. Статусы:
 `pending/running/covered/researched/failed/dead_letter`. `failed` имеет
 `next_retry_at`; после второй неуспешной попытки — `dead_letter`.
-Worker singleton через advisory lock. Stale `running` возвращается в `failed`.
-API: `get_ingestion`, `list_ingestion`.
+Stale `running` возвращается в `failed`. Python read API: `get_ingestion`, `list_ingestion`.
+
+HTTP endpoints: `POST /v1/observations`, `GET /v1/observations/{id}`, `GET /v1/registry/summary`,
+`GET /v1/config` и health checks. Это вход для parser research/replay, не высокопроизводительный
+production log data plane. Полный env/default reference — `SETTINGS.md`.
 
 ## Миграции и ресурсы
 
-- `uv run alembic upgrade head` после backup; downgrade идёт по цепочке 0008→…→0001.
+- `uv run alembic upgrade head` после backup; downgrade идёт по цепочке 0009→…→0001.
 - `parser_test` волатилен и пересоздаётся smoke/tests; постоянные acceptance-артефакты
   хранятся в `tmp/`.
 - На 16-ГБ хосте использовать `pytest -n 2`, а не `-n auto`.

@@ -6,14 +6,16 @@ Deterministic coordinated-rule contracts. This package is not an LLM agent and h
 ## Boundary
 
 - Dependency direction is `rule_orchestration -> taxonomy/parser public contracts`; existing
-  agents must never import this package. WP2-WP4 use public parser/normalization/taxonomy
-  domain and engine seams plus `agent_core` check mechanisms.
+  agents must never import this package. `coordinated_workflow` is the outer composition root
+  and imports this library; this package must never import the workflow or agent services/loops.
+  WP2-WP4 use public parser/normalization/taxonomy domain and engine seams plus `agent_core`
+  check mechanisms.
 - `domain/` owns closed Pydantic models, structural invariants and content identity. It may
   use stdlib, pydantic, public parser domain primitives and the public taxonomy MP AST, but
   no services.
 - `services/` owns deterministic bundle assembly, provenance/status transitions, reference-file
   I/O and JSON serialization. It must not interpret RAW or execute a second runtime.
-  `services/agent_payloads.py` accepts only JSON-compatible local payload shapes from existing
+  `services/assembler.py` accepts only JSON-compatible local payload shapes from existing
   agents and validates them into canonical models; agent services/loops remain forbidden.
 - Shared semantics stay target-neutral. Native lowering lives in `engine/native.py` +
   `services/native.py`; MP TEXT/assignments/expressions live only in `engine/mp_siem.py` +

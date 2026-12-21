@@ -11,8 +11,10 @@ from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.agent.cli import make_agent
 from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
+from parser_agent.agent.modes import StandaloneTargetMode, add_target_mode_argument, standalone_target_mode
 from parser_agent.agent.model import make_model as make_localization_model
 from parser_agent.agent.observation import run_observation
+from parser_agent.config import Settings
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import compaction_equivalence, execute_observation, execute_parser
 from parser_agent.services import exchange as exchange_service
@@ -159,7 +161,15 @@ def _verify(raws: list[str]) -> dict:
     return {"ok": not unresolved, "covered": covered, "unresolved": unresolved}
 
 
-def recover_observations(raws: list[str], agent=None, *, dream_run_id: str = "", trace_dir: Path | None = None) -> dict:
+def recover_observations(
+    raws: list[str],
+    agent=None,
+    *,
+    dream_run_id: str = "",
+    trace_dir: Path | None = None,
+    target_mode: StandaloneTargetMode | None = None,
+) -> dict:
+    selected_mode = standalone_target_mode(target_mode)
     snapshot = runtime.load_active()
     metrics = make_model_metrics()
     covered_without_model = 0
@@ -189,7 +199,7 @@ def recover_observations(raws: list[str], agent=None, *, dream_run_id: str = "",
                 semantic_preflight = preflight()
                 if not semantic_preflight["ok"]:
                     raise RuntimeError(f"semantic_preflight_failed:{semantic_preflight}")
-                agent = make_agent()
+                agent = make_agent(selected_mode)
             trace_path = None
             if trace_dir is not None:
                 trace_path = trace_dir / "observations" / f"{index:04d}.trace.jsonl"
@@ -203,7 +213,13 @@ def recover_observations(raws: list[str], agent=None, *, dream_run_id: str = "",
                 model_metrics=metrics,
                 diagnosis=selected.get("diagnosis"),
                 trace_path=trace_path,
-                trace_context={"dream": True, "observation": index, "dream_run_id": dream_run_id},
+                trace_context={
+                    "dream": True,
+                    "observation": index,
+                    "dream_run_id": dream_run_id,
+                    "target_mode": selected_mode,
+                },
+                target_mode=selected_mode,
             )
             snapshot = runtime.load_active()
             selected = execute_observation(snapshot, raw)
@@ -291,7 +307,15 @@ def _requirement_guidance(requirement) -> str:
     )
 
 
-def process_extraction_feedback(inbox: list[dict], agent=None, *, dream_run_id: str = "", trace_dir: Path | None = None) -> dict:
+def process_extraction_feedback(
+    inbox: list[dict],
+    agent=None,
+    *,
+    dream_run_id: str = "",
+    trace_dir: Path | None = None,
+    target_mode: StandaloneTargetMode | None = None,
+) -> dict:
+    selected_mode = standalone_target_mode(target_mode)
     metrics = make_model_metrics()
     items = []
     verification_raws = []
@@ -322,7 +346,7 @@ def process_extraction_feedback(inbox: list[dict], agent=None, *, dream_run_id: 
                     semantic_preflight = preflight()
                     if not semantic_preflight["ok"]:
                         raise RuntimeError(f"semantic_preflight_failed:{semantic_preflight}")
-                    agent = make_agent()
+                    agent = make_agent(selected_mode)
                 before = dict(metrics)
                 trace_path = None
                 if trace_dir is not None:
@@ -337,7 +361,13 @@ def process_extraction_feedback(inbox: list[dict], agent=None, *, dream_run_id: 
                     model_metrics=metrics,
                     guidance=_requirement_guidance(requirement),
                     trace_path=trace_path,
-                    trace_context={"dream": True, "feedback_id": item["id"], "dream_run_id": dream_run_id},
+                    trace_context={
+                        "dream": True,
+                        "feedback_id": item["id"],
+                        "dream_run_id": dream_run_id,
+                        "target_mode": selected_mode,
+                    },
+                    target_mode=selected_mode,
                 )
                 research.append({
                     "research_id": research_id,
@@ -549,7 +579,9 @@ def apply_dream(
     *,
     dream_run_id: str = "",
     trace_dir: Path | None = None,
+    target_mode: StandaloneTargetMode | None = None,
 ) -> dict:
+    selected_mode = standalone_target_mode(target_mode)
     analysis = runtime.run_dream(request)
     exchange_inbox = exchange_service.list_messages(status="open", recipient="parser")
     exchange_as_feedback = [
@@ -572,10 +604,18 @@ def apply_dream(
         for raw in item["evidence"]
     ]))
     recovery = recover_observations(
-        [*raws, *coverage_raws], agent=agent, dream_run_id=dream_run_id, trace_dir=trace_dir,
+        [*raws, *coverage_raws],
+        agent=agent,
+        dream_run_id=dream_run_id,
+        trace_dir=trace_dir,
+        target_mode=selected_mode,
     )
     extraction = process_extraction_feedback(
-        exchange_as_feedback, agent=agent, dream_run_id=dream_run_id, trace_dir=trace_dir,
+        exchange_as_feedback,
+        agent=agent,
+        dream_run_id=dream_run_id,
+        trace_dir=trace_dir,
+        target_mode=selected_mode,
     )
     compaction = runtime.apply_compaction()
     localization = apply_localization(localization_model, dream_run_id=dream_run_id, trace_dir=trace_dir)
@@ -620,6 +660,7 @@ def apply_dream(
         "summary": {**analysis["summary"], "applied_ok": ok},
         "application": {
             "ok": ok,
+            "target_mode": selected_mode,
             "recovery": recovery,
             "feedback": {
                 "ok": feedback_ok,
@@ -642,6 +683,7 @@ def apply_dream(
 
 
 def main() -> None:
+    settings = Settings.from_env(require_database=False)
     parser = argparse.ArgumentParser(description="Run Dream analysis, recovery and safe Registry compaction")
     parser.add_argument("--trigger", choices=["manual", "normalization", "automatic"], default="manual")
     parser.add_argument("--proposal", action="append", default=[], help="JSON file with DreamProposal (repeatable)")
@@ -652,11 +694,13 @@ def main() -> None:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--json", action="store_true", help="Print the full report instead of the summary")
     parser.add_argument("--watch", action="store_true", help="Run the autonomous Dream scheduler continuously")
-    parser.add_argument("--interval-seconds", type=int, default=60)
-    parser.add_argument("--review-parsers", type=int, default=3)
-    parser.add_argument("--max-attempts", type=int, default=2)
-    parser.add_argument("--stale-after-seconds", type=int, default=3600)
+    parser.add_argument("--interval-seconds", type=float, default=settings.dream_interval_seconds)
+    parser.add_argument("--review-parsers", type=int, default=settings.dream_review_parsers)
+    parser.add_argument("--max-attempts", type=int, default=settings.dream_max_attempts)
+    parser.add_argument("--stale-after-seconds", type=int, default=settings.dream_stale_after_seconds)
+    add_target_mode_argument(parser)
     args = parser.parse_args()
+    selected_mode = standalone_target_mode(args.target_mode)
 
     if args.watch:
         if args.interval_seconds < 1 or args.review_parsers < 1 or args.max_attempts < 1 or args.stale_after_seconds < 1:
@@ -671,6 +715,7 @@ def main() -> None:
                 threshold=args.review_parsers,
                 max_age_seconds=args.interval_seconds,
                 max_attempts=args.max_attempts,
+                target_mode=selected_mode,
             )
             from parser_agent.entrypoints import trace_analysis
 
@@ -701,7 +746,7 @@ def main() -> None:
     raws = []
     if args.corpus is not None:
         raws = [line for line in args.corpus.read_text(encoding="utf-8").splitlines() if line.strip()]
-    report = apply_dream(request, raws) if args.apply else runtime.run_dream(request, raws)
+    report = apply_dream(request, raws, target_mode=selected_mode) if args.apply else runtime.run_dream(request, raws)
     payload = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)

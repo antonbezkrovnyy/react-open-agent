@@ -19,6 +19,12 @@ dependencies = [
     "alembic>=1.14,<2",
 ]
 
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
@@ -28,6 +34,9 @@ dev = [
     "pre-commit>=4.0",
     "import-linter>=2.0",
     "pytest-xdist>=3.9.0",
+    # HTTP API tests and local parser-api; production image selects the api extra.
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
 ]
 
 [tool.uv]
@@ -43,6 +52,7 @@ parser-agent = "parser_agent.agent.cli:main"
 parser-corpus = "parser_agent.entrypoints.corpus:main"
 parser-dream = "parser_agent.entrypoints.dream:main"
 parser-ingest = "parser_agent.entrypoints.ingest:main"
+parser-api = "parser_agent.entrypoints.api:main"
 parser-analyze = "parser_agent.entrypoints.trace_analysis:main"
 parser-visualize = "parser_agent.entrypoints.visualize:main"
 

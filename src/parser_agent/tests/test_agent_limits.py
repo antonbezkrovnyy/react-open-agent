@@ -99,7 +99,6 @@ def test_model_timeout_is_finite(monkeypatch):
 
     # сборка модели переехала в agent_core.llm; обвязка (env/dotenv) осталась у парсера
     monkeypatch.setattr(core_llm, "ChatDeepSeek", FakeModel)
-    monkeypatch.setattr(model, "load_dotenv", lambda: None)
     monkeypatch.setenv("PARSER_AI_TIMEOUT_SECONDS", "12.5")
     model.make_model()
     assert captured["timeout"] is not None

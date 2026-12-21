@@ -2,15 +2,12 @@ import time
 
 from parser_agent.config import Settings
 
-
-def positive_limit(name: str, default: int) -> int:
-    return Settings.positive_int(name, default)
-
 def agent_limits() -> dict:
+    settings = Settings.from_env(require_database=False)
     return {
-        "max_model_calls": positive_limit("PARSER_AGENT_MAX_MODEL_CALLS", 40),
-        "max_tool_calls": positive_limit("PARSER_AGENT_MAX_TOOL_CALLS", 80),
-        "deadline_seconds": positive_limit("PARSER_AGENT_DEADLINE_SECONDS", 600),
+        "max_model_calls": settings.agent_max_model_calls,
+        "max_tool_calls": settings.agent_max_tool_calls,
+        "deadline_seconds": settings.agent_deadline_seconds,
     }
 
 def compaction_settings() -> dict:
@@ -20,9 +17,10 @@ def compaction_settings() -> dict:
     и трасса остаются полными. Выключить — значение заведомо больше числа
     раундов прогона (например, 1000); env принимает только положительные.
     """
+    settings = Settings.from_env(require_database=False)
     return {
-        "keep_rounds": positive_limit("PARSER_AGENT_COMPACT_KEEP_ROUNDS", 6),
-        "preview_chars": positive_limit("PARSER_AGENT_COMPACT_PREVIEW", 160),
+        "keep_rounds": settings.agent_compact_keep_rounds,
+        "preview_chars": settings.agent_compact_preview_chars,
     }
 
 

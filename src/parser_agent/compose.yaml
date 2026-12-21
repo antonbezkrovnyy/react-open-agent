@@ -1,0 +1,110 @@
+name: parser-agent
+
+x-parser-common: &parser-common
+  image: ${PARSER_IMAGE:-parser-agent:local}
+  build:
+    context: ..
+    dockerfile: parser_agent/Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  environment: &parser-environment
+    PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?Set PARSER_TARGET_MODE=native or mp}
+    PARSER_DATABASE_URL: ${PARSER_DOCKER_DATABASE_URL:-postgresql+psycopg://parser:parser-local-only@postgres:5432/parser}
+    PARSER_API_HOST: 0.0.0.0
+    PARSER_API_PORT: 8800
+    PARSER_API_WORKER_ENABLED: ${PARSER_API_WORKER_ENABLED:-true}
+    SEARXNG_BASE_URL: http://searxng:8080
+    PARSER_TRACE_PATH: /var/lib/parser-agent/traces/observations.jsonl
+    PARSER_INGESTION_TRACE_DIR: /var/lib/parser-agent/ingestion
+    MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
+  volumes: &parser-volumes
+    - parser-agent-data:/var/lib/parser-agent
+    - ${MP_SIEM_DOCS_HOST_DIR:-../../docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
+    - ${MP_SIEM_SDK_HOST_ROOT:-./docker/mp-sdk}:/opt/mp-siem/sdk:ro
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: parser
+      POSTGRES_PASSWORD: parser-local-only
+      POSTGRES_DB: parser
+    ports:
+      - "127.0.0.1:${PARSER_POSTGRES_PUBLISH_PORT:-55433}:5432"
+    volumes:
+      - parser-agent-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parser -d parser"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  searxng:
+    image: searxng/searxng@sha256:5ed0323b5f5f8701264ef65e239a2bd83cb57098f2b971fa30bf79c06eeae271
+    restart: unless-stopped
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8080/
+    ports:
+      - "127.0.0.1:${PARSER_SEARXNG_PUBLISH_PORT:-58081}:8080"
+    volumes:
+      - ./docker/searxng:/etc/searxng:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    <<: *parser-common
+    depends_on:
+      postgres:
+        condition: service_healthy
+      searxng:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PARSER_API_PUBLISH_PORT:-8800}:8800"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8800/health/ready', timeout=2)\""]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+
+  cli:
+    <<: *parser-common
+    profiles: ["cli"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      searxng:
+        condition: service_healthy
+    entrypoint: ["parser-agent"]
+    command: []
+    stdin_open: true
+    tty: true
+    restart: "no"
+
+  ingestion:
+    <<: *parser-common
+    profiles: ["workers"]
+    depends_on:
+      api:
+        condition: service_healthy
+    entrypoint: ["parser-ingest"]
+    command: ["--watch"]
+
+  dream:
+    <<: *parser-common
+    profiles: ["dream"]
+    depends_on:
+      api:
+        condition: service_healthy
+    entrypoint: ["parser-dream"]
+    command: ["--watch"]
+
+volumes:
+  parser-agent-data:
+  parser-agent-postgres:

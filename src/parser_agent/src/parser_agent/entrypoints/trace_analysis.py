@@ -9,7 +9,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from agent_core.prompting import prompt_hash, unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
+from parser_agent.agent.modes import add_target_mode_argument, standalone_target_mode
 from parser_agent.agent.prompts import TRACE_ANALYSIS_PROMPT_VERSION, trace_analysis_system_prompt
+from parser_agent.config import Settings
 from parser_agent.domain.models import TraceAnalysisReport, TypedFinding
 from parser_agent.services import observation_traces, runtime
 from parser_agent.storage import trace_analysis as analysis_repository
@@ -18,13 +20,8 @@ from parser_agent.storage.models import MetadataRecord
 
 BASELINE_KEY = "trace_analysis:baseline"
 ANALYSIS_LOCK = "parser_trace_analysis"
-ANALYSIS_THRESHOLD = 5
-MAX_OPEN_FEEDBACK = 100
-MAX_ERROR_EVENTS = 20
-MAX_DUPLICATE_CALLS = 20
-
-
-def _clip(value: object, limit: int = 4000) -> str:
+def _clip(value: object, limit: int | None = None) -> str:
+    limit = limit or Settings.from_env(require_database=False).analysis_clip_chars
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
     return text if len(text) <= limit else text[:limit] + "…"
 
@@ -44,6 +41,7 @@ def _tool_failure(event: dict) -> bool:
 
 def project_trace(trace: dict) -> dict:
     """Bound model input while retaining exact failures and evidence references."""
+    settings = Settings.from_env(require_database=False)
     projection = {
         "trace_id": trace["trace_id"],
         "case_id": trace["case_id"],
@@ -68,7 +66,7 @@ def project_trace(trace: dict) -> dict:
         event = json.loads(line)
         projection["events"] += 1
         if event.get("event") == "observation_start":
-            projection["raw"] = _clip(event.get("raw", ""), 2000)
+            projection["raw"] = _clip(event.get("raw", ""), settings.analysis_raw_chars)
         if event.get("event") == "response_accepted":
             projection["accepted"] = True
         if event.get("event") == "compaction":
@@ -78,8 +76,11 @@ def project_trace(trace: dict) -> dict:
             projection["tool_calls"][name] = projection["tool_calls"].get(name, 0) + 1
             if event.get("duplicate"):
                 duplicate_count += 1
-                if len(duplicates) < MAX_DUPLICATE_CALLS:
-                    duplicates.append({"name": name, "arguments": _clip(event.get("arguments"), 2000)})
+                if len(duplicates) < settings.analysis_max_duplicate_calls:
+                    duplicates.append({
+                    "name": name,
+                    "arguments": _clip(event.get("arguments"), settings.analysis_argument_chars),
+                })
         if event.get("message_type") == "ai":
             projection["model_calls"] += 1
             usage = event.get("usage_metadata") or {}
@@ -90,11 +91,11 @@ def project_trace(trace: dict) -> dict:
         )
         if is_error:
             error_count += 1
-        if event.get("event") == "trace_error" and len(errors) < MAX_ERROR_EVENTS:
+        if event.get("event") == "trace_error" and len(errors) < settings.analysis_max_error_events:
             errors.append({"at": event.get("at"), "kind": "trace_error", "error": event.get("error")})
-        if event.get("event") == "runner_feedback" and len(errors) < MAX_ERROR_EVENTS:
+        if event.get("event") == "runner_feedback" and len(errors) < settings.analysis_max_error_events:
             errors.append({"at": event.get("at"), "kind": "runner_feedback", "category": event.get("category")})
-        if event.get("message_type") == "tool" and _tool_failure(event) and len(errors) < MAX_ERROR_EVENTS:
+        if event.get("message_type") == "tool" and _tool_failure(event) and len(errors) < settings.analysis_max_error_events:
             errors.append({
                 "at": event.get("at"),
                 "kind": "tool_failure",
@@ -110,6 +111,7 @@ def project_trace(trace: dict) -> dict:
 
 
 def project_feedback(item: dict) -> dict:
+    settings = Settings.from_env(require_database=False)
     details = json.dumps(item.get("details") or {}, ensure_ascii=False, default=str)
     return {
         "id": item["id"],
@@ -119,7 +121,10 @@ def project_feedback(item: dict) -> dict:
         "summary": item["summary"],
         "blocking": item["blocking"],
         "occurrences": item["occurrences"],
-        "evidence": [_clip(value, 1000) for value in item["evidence"][:5]],
+        "evidence": [
+            _clip(value, settings.analysis_feedback_evidence_chars)
+            for value in item["evidence"][:settings.analysis_feedback_evidence_limit]
+        ],
         "proposed_contract": item["proposed_contract"],
         "details_json": _clip(details),
     }
@@ -165,16 +170,18 @@ def _new_parser_ids(snapshot, baseline: dict) -> list[str]:
 
 
 def _run_once(snapshot, new_parser_ids: list[str], *, trigger: str, model=None) -> dict:
+    settings = Settings.from_env(require_database=False)
     analysis_id = uuid4().hex
-    traces = observation_traces.list_latest(per_status=5, include_content=True)
+    retention = settings.analysis_retention_per_status
+    traces = observation_traces.list_latest(per_status=retention, include_content=True)
     open_feedback = runtime.list_feedback("open", agent="parser", inbox=True)
-    selected_feedback = open_feedback[:MAX_OPEN_FEEDBACK]
+    selected_feedback = open_feedback[:settings.analysis_max_open_feedback]
     trace_ids = [item["trace_id"] for item in traces]
     feedback_ids = [item["id"] for item in selected_feedback]
     evidence_input = {
         "base_release": snapshot.version,
         "new_parser_ids": new_parser_ids,
-        "trace_scope": "latest_5_succeeded_plus_5_failed",
+        "trace_scope": f"latest_{retention}_succeeded_plus_{retention}_failed",
         "traces": [project_trace(item) for item in traces],
         "open_feedback": [project_feedback(item) for item in selected_feedback],
         "open_feedback_total": len(open_feedback),
@@ -243,8 +250,17 @@ def _run_once(snapshot, new_parser_ids: list[str], *, trigger: str, model=None) 
         return {"ok": False, "due": True, "leader": True, "run": run}
 
 
-def maybe_run(*, trigger: str = "automatic", threshold: int = ANALYSIS_THRESHOLD, force: bool = False, model=None) -> dict:
-    """Run after every five new parser IDs; never advance baseline after failure."""
+def maybe_run(
+    *,
+    trigger: str = "automatic",
+    threshold: int | None = None,
+    force: bool = False,
+    model=None,
+) -> dict:
+    """Run after the configured number of new parser IDs; never advance baseline after failure."""
+    threshold = (
+        Settings.from_env(require_database=False).analysis_threshold if threshold is None else threshold
+    )
     if threshold < 1:
         raise ValueError("trace_analysis_threshold_positive")
     with Session(runtime.engine()) as lock_session:
@@ -274,7 +290,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--force", action="store_true", help="Analyze even without five new parser IDs")
     parser.add_argument("--trigger", default="manual")
+    add_target_mode_argument(parser)
     args = parser.parse_args()
+    standalone_target_mode(args.target_mode)
     print(json.dumps(maybe_run(trigger=args.trigger, force=args.force), ensure_ascii=False, indent=2, default=str))
 
 

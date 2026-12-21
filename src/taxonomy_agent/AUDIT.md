@@ -195,7 +195,7 @@ external acceptance — `unavailable` до предоставления SDK/KB/t
 
 ## Дополнение: WP5a onboarding/reuse live-smoke
 
-Последовательный smoke `rule_orchestration/tmp/smoke_rubackup_agent_payloads.py` подтвердил на
+Последовательный smoke `coordinated_workflow/tmp/smoke_rubackup_agent_payloads.py` подтвердил на
 живой модели и реальных embeddings:
 
 - parser `reuse`, case `submitted`, closed extraction payload;

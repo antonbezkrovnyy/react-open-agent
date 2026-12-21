@@ -1,5 +1,4 @@
 import json
-import os
 import re
 from typing import Protocol
 
@@ -30,22 +29,25 @@ class LexicalFallback:
         return lexical_score(query, text, name)
 
 
-config_value = Settings.config_value
-
-
 def model_name() -> str:
-    return config_value("EMBED_API_MODEL") or "lexical"
+    return Settings.from_env(require_database=False).embedding_model or "lexical"
 
 
-def embedding_client(timeout=30.0, max_retries=2):
-    if os.getenv("PARSER_SEMANTIC_MODE", "auto") == "lexical":
+def embedding_client(timeout: float | None = None, max_retries: int | None = None):
+    settings = Settings.from_env(require_database=False)
+    if settings.semantic_mode == "lexical":
         return None
-    model = config_value("EMBED_API_MODEL")
-    base_url = config_value("EMBED_API_BASE_URL") or config_value("PARSER_AI_BASE_URL")
-    api_key = config_value("EMBED_API_KEY") or config_value("PARSER_AI_API_KEY")
+    model = settings.embedding_model
+    base_url = settings.embedding_base_url or settings.ai_base_url
+    api_key = settings.embedding_api_key or settings.ai_api_key
     if not model or not base_url or not api_key:
         return None
-    return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=max_retries)
+    return OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        timeout=timeout or settings.embedding_timeout_seconds,
+        max_retries=settings.embedding_max_retries if max_retries is None else max_retries,
+    )
 
 
 def encode(client, text: str) -> list[float]:
@@ -177,7 +179,7 @@ def error_detail(error: Exception) -> str:
 def preflight() -> dict:
     client = embedding_client()
     if client is None:
-        if os.getenv("PARSER_SEMANTIC_MODE", "auto") == "lexical":
+        if Settings.from_env(require_database=False).semantic_mode == "lexical":
             return {"ok": True, "mode": "lexical"}
         return {"ok": False, "error": "embedding_client_unavailable"}
     try:
@@ -210,8 +212,9 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
             if (record := existing.get((document["kind"], document["id"]))) is None
             or record.content_hash != document["content_hash"]
         ]
-        for start in range(0, len(pending), 64):
-            batch = pending[start:start + 64]
+        batch_size = Settings.from_env(require_database=False).embedding_batch_size
+        for start in range(0, len(pending), batch_size):
+            batch = pending[start:start + batch_size]
             vectors = encode_batch(client, batch)
             for document, vector in zip(batch, vectors, strict=True):
                 registry_storage.upsert_embedding(session, document, model_name(), vector)
@@ -224,7 +227,8 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
 
 
 
-def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], timeout=8.0) -> dict:
+def search_many(snapshot: RegistrySnapshot, query: str, requests: list[dict], timeout: float | None = None) -> dict:
+    timeout = timeout or Settings.from_env(require_database=False).embedding_search_timeout_seconds
     with registry_storage.Session(registry_storage.engine()) as session:
         research_records = registry_storage.research_records(session)
         all_documents = documents(snapshot, research_records, localization_storage.english_texts(session))

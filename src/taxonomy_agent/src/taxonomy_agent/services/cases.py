@@ -219,6 +219,8 @@ class TaxonomyCaseService:
             ):
                 return {"ok": False, "error": "taxonomy_case_stale", "case_id": case_id}
             form = CaseForm.model_validate(case["form"])
+            if isinstance(coordinated_event, dict):
+                coordinated_event = CoordinatedEventPayload.model_validate(coordinated_event)
             if coordinated_event is not None and case["parser_id"] != COORDINATED_RUBACKUP_PARSER_ID:
                 return {"ok": False, "error": "taxonomy_coordinated_scope_forbidden", "case_id": case_id}
             if check_draft_unchanged and form.draft_id != expected_draft_id:

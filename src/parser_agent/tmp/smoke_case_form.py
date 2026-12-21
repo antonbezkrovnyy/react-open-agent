@@ -42,10 +42,10 @@ trace.unlink(missing_ok=True)
 metrics = make_model_metrics()
 started = time.time()
 response, research_id = run_observation(
-    make_agent(), raw,
+    make_agent("native"), raw,
     show_response=True, show_tools=False, compact_tools=True,
     model_metrics=metrics, trace_path=trace,
-    trace_context={"kind": "smoke-case-form"},
+    trace_context={"kind": "smoke-case-form"}, target_mode="native",
 )
 elapsed = time.time() - started
 

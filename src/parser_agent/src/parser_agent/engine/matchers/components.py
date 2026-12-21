@@ -1,5 +1,6 @@
 import re
 
+from parser_agent.config import Settings
 from parser_agent.domain.models import Atom, Composite, RegistrySnapshot
 
 from .atoms import (
@@ -91,7 +92,7 @@ def execute_component(
     components = component_map(snapshot)
     component = components.get(name)
     defs = definitions(snapshot)
-    timeout = 1.0 if deadline_seconds is None else deadline_seconds
+    timeout = Settings.from_env(require_database=False).regex_timeout_seconds if deadline_seconds is None else deadline_seconds
     if isinstance(component, Composite):
         if mode == "search":
             return search_composite(name, raw, components, defs, deadline_seconds=timeout)
@@ -99,5 +100,5 @@ def execute_component(
     if mode == "search":
         return search_pattern(f"%{{{name}}}", raw, defs, timeout_seconds=timeout)
     if mode in {"probe", "prefix"}:
-        return probe_pattern(f"%{{{name}}}", raw, defs)
-    return execute_pattern(name, raw, defs)
+        return probe_pattern(f"%{{{name}}}", raw, defs, timeout_seconds=timeout)
+    return execute_pattern(name, raw, defs, timeout_seconds=timeout)

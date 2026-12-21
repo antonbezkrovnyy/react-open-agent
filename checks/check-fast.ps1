@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $failed = @()
 
+# Текущий gate — agent/parser контур. Web и Rust намеренно исключены по решению
+# владельца 2026-12-21; при будущих изменениях тех пакетов нужен отдельный целевой gate.
+
 # Каждая команда шага проверяется отдельно: раньше проверялся только
 # $LASTEXITCODE последней команды блока, и падение ruff/pyright/per-commit
 # линтеров затиралось зелёным pytest.
@@ -61,32 +64,18 @@ Invoke-Step 'rule_orchestration' @(
     'uv run pytest -q'
 )
 
+Invoke-Step 'coordinated_workflow' @(
+    'uv run ruff check src',
+    'uv run pyright',
+    'uv run lint-imports',
+    'uv run pytest -q'
+)
+
 Invoke-Step 'mp_siem_sdk' @(
     'uv run ruff check src',
     'uv run pyright',
     'uv run pytest -q'
 )
-
-Invoke-Step 'web' @(
-    'uv run ruff check src',
-    'uv run pytest -q',
-    'npm --prefix frontend test',
-    'npm --prefix frontend run build'
-)
-
-if (Get-Command cargo -ErrorAction SilentlyContinue) {
-    Invoke-Step 'rust_log_data_plane' @(
-        'cargo fmt --check',
-        'cargo test',
-        'cargo clippy --all-targets -- -D warnings'
-    )
-} elseif (Get-Command docker -ErrorAction SilentlyContinue) {
-    Invoke-Step 'rust_log_data_plane' @(
-        'docker run --rm -v "${PWD}:/work" -w /work rust:1.85-bookworm cargo test'
-    )
-} else {
-    Write-Host '[rust_log_data_plane] SKIP: neither cargo nor Docker toolchain is available'
-}
 
 if ($failed.Count -gt 0) {
     Write-Host "Checks failed: $($failed -join ', ')"

@@ -59,6 +59,17 @@ def validate_coordinated_parser_scope(
         if name in captures and value is not None and not isinstance(value, str):
             return _mismatch(f"capture_type:{capture.path}", capture=capture.path)
 
+    required_by_field = {field.name: field.required for field in parser.record_schema}
+    for capture in payload.captures:
+        name = _capture_name(capture.path)
+        if name in required_by_field and capture.required != required_by_field[name]:
+            return _mismatch(
+                f"capture_required:{capture.path}",
+                capture=capture.path,
+                expected=required_by_field[name],
+                actual=capture.required,
+            )
+
     body = payload.body
     static_expected = {
         "cef_version": str(body.cef_version),

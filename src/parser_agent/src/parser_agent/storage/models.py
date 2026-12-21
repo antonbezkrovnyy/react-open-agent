@@ -155,6 +155,7 @@ class IngestionRecord(Base):
 
     ingestion_id: Mapped[str] = mapped_column(String, primary_key=True)
     raw: Mapped[str] = mapped_column(Text)
+    target_mode: Mapped[str] = mapped_column(String)
     status: Mapped[str] = mapped_column(String)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

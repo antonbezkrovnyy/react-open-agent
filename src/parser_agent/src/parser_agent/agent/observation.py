@@ -1,16 +1,17 @@
+from collections.abc import Callable
 import json
-import os
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage
 
+from parser_agent.config import Settings
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from parser_agent.services import runtime
 from agent_core.trajectory import TrajectoryRecorder
 
 from .loop import run_step
-from .modes import TargetMode, resolve_target_mode, validate_mp_arguments
+from .modes import StandaloneTargetMode, standalone_target_mode, validate_mp_arguments
 from .prompts import PROMPT_VERSION, observation_prompt, prompt_hash
 
 
@@ -26,15 +27,22 @@ def run_observation(
     trace_context: dict | None = None,
     trace_metrics: dict | None = None,
     guidance: str | None = None,
+    case_started: Callable[[dict], None] | None = None,
     coordinated: bool = False,
     mp_formula: str | None = None,
     mp_task: str | None = None,
-    target_mode: TargetMode = "native",
+    target_mode: StandaloneTargetMode | None = None,
+    _workflow_mode: bool = False,
 ) -> tuple[ParserResponse, int]:
-    selected_mode = resolve_target_mode(target_mode, legacy_coordinated=coordinated)
+    if _workflow_mode:
+        selected_mode = "coordinated"
+    else:
+        if coordinated:
+            raise ValueError("invalid_tool_arguments")
+        selected_mode = standalone_target_mode(target_mode)
     validate_mp_arguments(selected_mode, mp_formula=mp_formula, mp_task=mp_task)
     if trace_path is None:
-        trace_path = Path(os.getenv("PARSER_TRACE_PATH", "tmp/bricks.traces.jsonl"))
+        trace_path = Path(Settings.from_env(require_database=False).trace_path)
     case = runtime.start_case(raw)
     if selected_mode == "coordinated":
         marked = runtime.fill_case(case["case_id"], coordinated=True)
@@ -42,6 +50,8 @@ def run_observation(
     if mp_formula is not None:
         attached = runtime.fill_case(case["case_id"], mp_formula=mp_formula)
         assert attached["ok"], attached
+    if case_started is not None:
+        case_started(case)
     trajectory_context = {"case_id": case["case_id"], **(trace_context or {})}
     trace_start_offset = trace_path.stat().st_size if trace_path.exists() else 0
     trajectory = TrajectoryRecorder(trace_path, trajectory_context)
@@ -123,3 +133,10 @@ def run_observation(
     print(f"Research result saved: id={saved['id']}")
     print(f"Trace saved: id={trajectory.trace_id} path={trace_path}")
     return response, saved["id"]
+
+
+def run_coordinated_observation(agent, raw: str, **kwargs) -> tuple[ParserResponse, int]:
+    """Controller-only integration seam; standalone callers use run_observation(native|mp)."""
+    if {"target_mode", "coordinated", "_workflow_mode"} & set(kwargs):
+        raise ValueError("invalid_tool_arguments")
+    return run_observation(agent, raw, coordinated=True, _workflow_mode=True, **kwargs)

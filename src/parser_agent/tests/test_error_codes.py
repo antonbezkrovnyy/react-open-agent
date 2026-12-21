@@ -170,6 +170,14 @@ def test_storage_exception_codes_are_declared():
         "timeout_seconds must be positive",
         "ingestion_empty_raw",
         "ingestion_backpressure",
+        "ingestion_invalid_target_mode",
+        "ingestion_downgrade_non_native_rows",
+        "ingestion_not_found",
+        "api_unauthorized",
+        "database_not_ready",
+        "PARSER_TARGET_MODE is required; choose native or mp",
+        "PARSER_TARGET_MODE must be native or mp",
+        "PARSER_DREAM_BACKOFF_MIN_SECONDS must not exceed PARSER_DREAM_BACKOFF_MAX_SECONDS",
     ]:
         assert code in ERROR_CATALOG
 

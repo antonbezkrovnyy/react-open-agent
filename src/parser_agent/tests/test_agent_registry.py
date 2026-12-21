@@ -115,7 +115,6 @@ def test_model_uses_bounded_sdk_retries(monkeypatch):
 
     # сборка переехала в agent_core.llm (seam closed), обвязка — на месте
     monkeypatch.setattr(core_llm, "ChatDeepSeek", FakeModel)
-    monkeypatch.setattr(agent, "load_dotenv", lambda: None)
     agent.make_model()
     assert captured["max_retries"] == 5
     assert captured["temperature"] == 0

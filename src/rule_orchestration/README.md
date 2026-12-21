@@ -141,28 +141,23 @@ bundle = run.bundle
 импортируют этот пакет, а assembler не импортирует их services/loops. Это onboarding/reuse
 контур, не clean-slate generation, full-corpus authoring или coordinated publication.
 
-## Live WP5a smoke и артефакты
+## Coordinated Workflow и live smoke
 
-Последовательный onboarding/reuse smoke трёх существующих агентов:
+Последовательный вход новых RAW/corpus для supported combined authoring вынесен в
+`src/coordinated_workflow`. Этот пакет вызывает трёх агентов и затем `run_agent_candidate()`;
+`rule_orchestration` остаётся детерминированной библиотекой и не импортирует workflow.
 
 ```powershell
+cd src/coordinated_workflow
+uv run coordinated-workflow path/to/request.json --output-dir tmp/workflow
 uv run python tmp\smoke_rubackup_agent_payloads.py
 ```
 
-Он использует изолированную `parser_test` и отдельную SQLite taxonomy, реальные embeddings и
-три traces. Текущий подтверждённый результат: parser `reuse`, normalization `reuse`, taxonomy
-`new_mapping`, все cases `submitted`, Native replay **6/6**, MP validation `passed`, MP replay
-`pending`, external `unavailable`, open feedback **0**. Это не clean-slate generation и не
-coordinated publication.
-
-Материализация уже submitted cases без нового LLM-вызова:
-
-```powershell
-uv run python tmp\finalize_rubackup_agent_payloads.py
-```
-
-Финальные артефакты — `tmp/rubackup_agent_payloads/formula.xp`, `bundle.json`, `summary.json`;
-formula совпадает с golden. Основной live report — `tmp/rubackup_agent_payloads.report.json`.
+Smoke использует изолированную `parser_test` и отдельную SQLite taxonomy, реальные embeddings и
+три traces. Подтверждённая граница: RuBackup onboarding/reuse, Native replay **6/6**, MP validation
+`passed`, MP replay `pending`, external `unavailable`. Это не clean-slate generation, coordinated
+publication или MP import acceptance. Production runner не сбрасывает схемы и не выбирает latest
+case; все случайные/development материализаторы живут только в `tmp/` нового workflow.
 
 ## Checks
 

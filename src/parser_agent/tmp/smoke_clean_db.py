@@ -41,10 +41,10 @@ metrics = make_model_metrics()
 started = time.time()
 try:
     response, research_id = run_observation(
-        make_agent(), raw,
+        make_agent("native"), raw,
         show_response=True, show_tools=False, compact_tools=True,
         model_metrics=metrics, trace_path=trace,
-        trace_context={"kind": "smoke-clean-db"},
+        trace_context={"kind": "smoke-clean-db"}, target_mode="native",
     )
 except Exception as error:
     print(f"RUN FAILED: {type(error).__name__}: {error}", flush=True)

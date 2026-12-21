@@ -5,6 +5,7 @@ from threading import RLock
 
 from langchain.agents.middleware import before_model
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from parser_agent.config import Settings
 from parser_agent.services import runtime as case_runtime
 
 
@@ -12,7 +13,8 @@ MARKER = re.compile(r"TRAJECTORY_CHECKPOINT:\d+")
 CASE_ID = re.compile(r"case_id=([A-Za-z0-9_-]+)")
 
 
-def bounded(value: object, limit: int = 500) -> str:
+def bounded(value: object, limit: int | None = None) -> str:
+    limit = limit or Settings.from_env(require_database=False).agent_checkpoint_clip_chars
     serialized = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
     return serialized if len(serialized) <= limit else serialized[:limit] + "…"
 
@@ -57,7 +59,8 @@ def state_for(messages: list) -> CheckpointState:
             state = CheckpointState(messages)
         _STATES[identifier] = state
         _STATES.move_to_end(identifier)
-        while len(_STATES) > 32:
+        max_states = Settings.from_env(require_database=False).agent_checkpoint_state_cache
+        while len(_STATES) > max_states:
             _STATES.popitem(last=False)
         state.advance()
         return state
@@ -94,7 +97,8 @@ def _workspace_for_messages(messages: list, status_provider) -> dict | None:
     }
 
 
-def checkpoint_for_messages(messages: list, interval: int = 10, status_provider=None) -> dict | None:
+def checkpoint_for_messages(messages: list, interval: int | None = None, status_provider=None) -> dict | None:
+    interval = interval or Settings.from_env(require_database=False).agent_checkpoint_interval
     with _STATES_LOCK:
         state = state_for(messages)
         tool_calls = state.tool_calls

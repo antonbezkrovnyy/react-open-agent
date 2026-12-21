@@ -3,7 +3,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $failed = @()
 
 if (-not $env:PARSER_DATABASE_URL) {
-    $env:PARSER_DATABASE_URL = 'postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test'
+    $env:PARSER_DATABASE_URL = 'postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test'
 }
 $env:PARSER_SEMANTIC_MODE = 'lexical'
 

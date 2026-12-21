@@ -13,11 +13,12 @@ ExecutionCache = dict[tuple[str, str], ExecutionResult]
 
 
 class DispatchCache:
-    def __init__(self, max_snapshots: int = 32, max_results: int = 4096):
-        self.max_snapshots = max_snapshots
-        self.max_results = max_results
+    def __init__(self, max_snapshots: int | None = None, max_results: int | None = None):
+        settings = Settings.from_env(require_database=False)
+        self.max_snapshots = max_snapshots or settings.dispatch_cache_snapshots
+        self.max_results = max_results or settings.dispatch_cache_results
         self._hashes: OrderedDict[int, tuple[RegistrySnapshot, str]] = OrderedDict()
-        self._results: OrderedDict[tuple[str, str, int], DispatchResult] = OrderedDict()
+        self._results: OrderedDict[tuple[str, str, tuple[object, ...]], DispatchResult] = OrderedDict()
         self._lock = RLock()
 
     def content_hash(self, snapshot: RegistrySnapshot) -> str:
@@ -39,7 +40,7 @@ class DispatchCache:
         key = (
             self.content_hash(snapshot),
             raw,
-            Settings.positive_int("PARSER_MAX_RAW_CHARS", 100000),
+            Settings.from_env(require_database=False).execution_fingerprint(),
         )
         with self._lock:
             if key in self._results:

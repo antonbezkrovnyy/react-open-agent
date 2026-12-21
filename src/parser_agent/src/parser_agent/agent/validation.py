@@ -90,6 +90,27 @@ def check_coordinated_extraction(form: CaseForm, response: ParserResponse, raw: 
             "Coordinated case не содержит extraction payload.",
             "Передай coordinated_extraction через set_case и повтори submit.",
         )
+    payload = form.coordinated_extraction
+    declared = {item.path: item for item in payload.captures}
+    expected = {
+        "cef.cef_version",
+        "cef.device_vendor",
+        "cef.device_product",
+        "cef.device_version",
+        "cef.signature_id",
+        "cef.name",
+        "cef.severity",
+    }
+    missing = sorted(expected - set(declared))
+    not_required = sorted(path for path in expected - {"cef.severity"} if path in declared and not declared[path].required)
+    if missing or not_required:
+        return problem(
+            "coordinated_header_capture_required",
+            f"Coordinated CEF header schema incomplete: missing={missing}, not_required={not_required}",
+            "Объяви все CEF header captures; cef_version/device_vendor/device_product/device_version/"
+            "signature_id/name имеют required=true, severity объявлен с фактической required-семантикой.",
+            {"missing": missing, "not_required": not_required},
+        )
     if response.parser_id is None:
         return problem(
             "coordinated_parser_required",

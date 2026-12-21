@@ -13,10 +13,11 @@
 | Нормализатор (capture → record) | `src/normalization_agent/AGENTS.md` |
 | Таксономия (normalized → MP SIEM) | `src/taxonomy_agent/AGENTS.md` (+ `AUDIT.md`) |
 | Общее ядро механизмов | `src/agent_core/AGENTS.md` (расширения — обсуждать до кода) |
-| Координация правил и backends | `src/rule_orchestration/AGENTS.md` (Semantic RuleSpec/RuleBundle, Native/MP; без LLM-агента) |
+| Combined authoring workflow | `src/coordinated_workflow/AGENTS.md` (точка входа RAW/corpus; вызывает агентов и rule library) |
+| RuleSpec/RuleBundle и backends | `src/rule_orchestration/AGENTS.md` (детерминированная библиотека coordinated workflow; без LLM/runtime) |
 | Официальный MP SDK adapter | `src/mp_siem_sdk/AGENTS.md` (rcc/normalizer-cli и reference search; без своего XP) |
 | Веб-оператор | `src/web/` (README/pyproject пакета) |
-| Инфраструктура | `src/deploy/compose.yaml`, `just up` из парсера |
+| Инфраструктура | `src/parser_agent/compose.yaml` (standalone parser), `src/deploy/compose.yaml` (shared/legacy) |
 
 ## Непреодолимые правила (работают везде)
 
@@ -53,23 +54,30 @@
 - MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
   `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse
   dependencies. Не является реализацией XP и не заменяет официальный runtime.
-- Rule Orchestration (`src/rule_orchestration`) — детерминированный coordinated contour
-  поверх parser/normalization/taxonomy: Semantic RuleSpec, RuleBundle и target backends.
-  Это не четвёртый LLM-агент и не общее ядро: существующие агенты его не импортируют,
-  MP/KUMA-семантика в `agent_core` не переносится. Первый срез — Native и MP SIEM 28.0;
-  KUMA-заготовки без фактического потребителя запрещены.
+- Coordinated Workflow (`src/coordinated_workflow`) — опциональная точка входа новых
+  RAW/corpus для combined authoring. Вызывает parser/normalization/taxonomy через их
+  контракты и затем rule library; standalone parser его не импортирует. Текущий срез —
+  RuBackup onboarding/reuse, не универсальный clean-slate generator и не production data plane.
+- Rule Orchestration (`src/rule_orchestration`) — детерминированная библиотека Semantic
+  RuleSpec, RuleBundle и target backends, вызываемая coordinated workflow. Это не четвёртый
+  LLM-агент, runtime или общее ядро: reverse imports запрещены, MP/KUMA-семантика в
+  `agent_core` не переносится. Первый срез — Native и MP SIEM 28.0; заготовки без потребителя
+  запрещены.
 - Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный работающий
   read-only контур анализа сохранённых observation traces и open feedback после
   каждых 5 новых parser ID. Typed findings хранятся в СУБД; кода/Registry он не
   изменяет и не должен смешиваться с Parser Dream или normalization.
-- Ingestion (`src/parser_agent/entrypoints/ingest.py` + `REFERENCE.md`) — persistent
-  RAW outbox, не поток в памяти: dedup, attempts, retry/dead_letter, advisory lock,
-  per-record traces. Это не задача Dream.
+- Parser ingestion (`src/parser_agent/entrypoints/ingest.py` + `api.py` + `SETTINGS.md`) —
+  persistent RAW outbox и HTTP API: target-scoped dedup/locks, attempts, retry/dead_letter,
+  per-record traces. Это authoring/research input, не production data plane и не задача Dream.
 
 ## Ритуалы проверки
 
-- Быстрое — `checks/check-fast.ps1`; с БД — `checks/check-db.ps1` (Postgres из
-  `src/deploy`). Внутри пакета — его `just`-команды (`just test` / `just db` у
+- Быстрое — `checks/check-fast.ps1` для agent/parser контура; web и Rust пока исключены
+  по решению владельца 2026-12-21 и проверяются отдельно только при работе с ними.
+  С БД — `checks/check-db.ps1` (по умолчанию standalone Postgres из `src/parser_agent`
+  на 55433; shared 55432 — через явный database URL).
+  Внутри пакета — его `just`-команды (`just test` / `just db` у
   parser, normalization и taxonomy; у taxonomy `just db` требует заданный database URL).
 - **После правок цикла/промптов/ядра обязателен live-smoke** на живой LLM
   (скрипты `tmp/smoke_*`); правки ядра — смоки ВСЕХ затронутых потребителей.

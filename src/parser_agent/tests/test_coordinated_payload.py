@@ -36,11 +36,13 @@ RAW = (
 def payload() -> CoordinatedExtractionPayload:
     captures = [
         CoordinatedCapture(path="envelope.source", description="Emitting host", required=True),
+        CoordinatedCapture(path="cef.cef_version", description="CEF version", required=True),
         CoordinatedCapture(path="cef.device_vendor", description="CEF vendor", required=True),
         CoordinatedCapture(path="cef.device_product", description="CEF product", required=True),
         CoordinatedCapture(path="cef.device_version", description="Product version", required=True),
         CoordinatedCapture(path="cef.signature_id", description="Message id", required=True),
         CoordinatedCapture(path="cef.name", description="Event name", required=True),
+        CoordinatedCapture(path="cef.severity", description="Optional CEF severity", required=False),
         CoordinatedCapture(path="kv.user", description="Optional account", required=False),
         CoordinatedCapture(path="kv.src", description="Optional source path", required=False),
         CoordinatedCapture(path="kv.eventTime", description="Event timestamp", required=True),
@@ -134,6 +136,57 @@ def parser_snapshot():
 def test_payload_scope_matches_real_parser_capture_contract():
     checked = validate_coordinated_parser_scope(payload(), parser_snapshot(), parser_snapshot().parsers[0], RAW)
     assert checked == {"ok": True}
+
+
+def test_capture_required_flags_must_match_active_record_schema():
+    wrong = payload().model_dump(mode="json")
+    for item in wrong["captures"]:
+        if item["path"] == "kv.user":
+            item["required"] = True
+    checked = validate_coordinated_parser_scope(
+        CoordinatedExtractionPayload.model_validate(wrong),
+        parser_snapshot(),
+        parser_snapshot().parsers[0],
+        RAW,
+    )
+    assert checked["ok"] is False
+    assert "capture_required:kv.user" in checked["message"]
+    assert checked["details"]["expected"] is False
+    assert checked["details"]["actual"] is True
+
+
+def test_payload_requires_complete_cef_header_capture_schema_on_submit():
+    response = ParserResponse(
+        decision="reuse",
+        parser_id=PARSER_ID,
+        log_description="RuBackup",
+        reason="reuse",
+    )
+    incomplete = payload().model_dump(mode="json")
+    incomplete["captures"] = [
+        item for item in incomplete["captures"] if item["path"] != "cef.cef_version"
+    ]
+    # Legacy JSONB remains readable; completeness is a submit gate, not a storage migration trap.
+    legacy = CoordinatedExtractionPayload.model_validate(incomplete)
+    issue = check_coordinated_extraction(
+        CaseForm(coordinated=True, coordinated_extraction=legacy),
+        response,
+        RAW,
+    )
+    assert issue["error"] == "coordinated_header_capture_required"
+    assert issue["details"]["missing"] == ["cef.cef_version"]
+
+    wrong_required = payload().model_dump(mode="json")
+    for item in wrong_required["captures"]:
+        if item["path"] == "cef.cef_version":
+            item["required"] = False
+    issue = check_coordinated_extraction(
+        CaseForm(coordinated=True, coordinated_extraction=CoordinatedExtractionPayload.model_validate(wrong_required)),
+        response,
+        RAW,
+    )
+    assert issue["error"] == "coordinated_header_capture_required"
+    assert issue["details"]["not_required"] == ["cef.cef_version"]
 
 
 def test_payload_scope_rejects_static_and_required_capture_mismatch():

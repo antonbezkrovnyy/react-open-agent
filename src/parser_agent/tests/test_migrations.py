@@ -2,8 +2,10 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 import time
 
+import pytest
 from sqlalchemy import DateTime, String, inspect, text
 
+from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.storage import db
 from parser_agent.storage.migrations import migrate
 
@@ -105,6 +107,59 @@ def test_semantic_embedding_model_migration_preserves_rows_and_round_trips(postg
     with target.connect() as connection:
         count = connection.execute(text("SELECT count(*) FROM parser_semantic_embeddings")).scalar_one()
     assert count == 2
+
+
+def test_ingestion_target_mode_migration_preserves_legacy_rows(postgres_registry):
+    from parser_agent.entrypoints import ingest
+
+    target = postgres_registry.engine()
+    legacy_raw = "legacy raw with canonical identity"
+    legacy_id = canonical_hash(legacy_raw)
+    migrate(target)
+    migrate(target, "0008")
+    with target.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO parser_ingestion_outbox "
+            "(ingestion_id, raw, status, attempts, trace_path, created_at, updated_at) "
+            "VALUES (:identifier, :raw, 'pending', 0, 'tmp/legacy.jsonl', now(), now())"
+        ), {"identifier": legacy_id, "raw": legacy_raw})
+
+    migrate(target, "head")
+    columns = {column["name"] for column in inspect(target).get_columns("parser_ingestion_outbox")}
+    assert "target_mode" in columns
+    with target.connect() as connection:
+        mode = connection.execute(text(
+            "SELECT target_mode FROM parser_ingestion_outbox WHERE ingestion_id = :identifier"
+        ), {"identifier": legacy_id}).scalar_one()
+    assert mode == "native"
+
+    existing = ingest.enqueue_raw(legacy_raw, target_mode="native")
+    assert existing["ingestion_id"] == legacy_id
+    with target.connect() as connection:
+        count = connection.execute(text("SELECT count(*) FROM parser_ingestion_outbox")).scalar_one()
+    assert count == 1
+
+    migrate(target, "0008")
+    columns = {column["name"] for column in inspect(target).get_columns("parser_ingestion_outbox")}
+    assert "target_mode" not in columns
+    migrate(target, "head")
+
+
+@pytest.mark.parametrize("status", ["pending", "covered"])
+def test_ingestion_downgrade_refuses_any_non_native_rows(postgres_registry, status):
+    target = postgres_registry.engine()
+    migrate(target)
+    with target.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO parser_ingestion_outbox "
+            "(ingestion_id, raw, target_mode, status, attempts, trace_path, created_at, updated_at) "
+            "VALUES (:identifier, 'raw', 'mp', :status, 0, 'tmp/mp.jsonl', now(), now())"
+        ), {"identifier": f"mp-{status}", "status": status})
+
+    with pytest.raises(RuntimeError, match="ingestion_downgrade_non_native_rows"):
+        migrate(target, "0008")
+    columns = {column["name"] for column in inspect(target).get_columns("parser_ingestion_outbox")}
+    assert "target_mode" in columns
 
 
 def test_ensure_schema_serializes_concurrent_alembic_calls(postgres_registry, monkeypatch):

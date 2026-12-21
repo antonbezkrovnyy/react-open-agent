@@ -135,7 +135,7 @@ review; `PARSER_DREAM_APPLY_AUTO` включает также apply. Summary с�
 ### Автономный watch без corpus
 
 ```powershell
-parser-dream --watch --apply --interval-seconds 60 --review-parsers 3
+parser-dream --target-mode native --watch --apply --interval-seconds 60 --review-parsers 3
 ```
 
 Watch восстанавливает stale runs как `interrupted`, затем непрерывно проверяет

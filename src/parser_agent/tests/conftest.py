@@ -4,7 +4,7 @@ import re
 import pytest
 
 # Дефолтный URL для тестовой БД (если не задан через окружение)
-DEFAULT_TEST_DB_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+DEFAULT_TEST_DB_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"
 
 # Тестовая БД: parser_test или её xdist-клон parser_test_gwN (каждый воркер
 # дропает схему на каждом тесте — клоны нужны, чтобы не толкаться лоб в лоб)
@@ -24,6 +24,7 @@ def _ensure_database(url: str) -> None:
     """Создать тестовую БД, если её нет (CREATE DATABASE в Postgres без IF NOT EXISTS)."""
     from sqlalchemy import create_engine, text
     from sqlalchemy.engine import make_url
+    from sqlalchemy.exc import SQLAlchemyError
 
     parsed = make_url(url)
     name = parsed.database
@@ -31,12 +32,17 @@ def _ensure_database(url: str) -> None:
         return
     admin = create_engine(parsed.set(database="postgres"), isolation_level="AUTOCOMMIT")
     try:
-        with admin.connect() as connection:
-            exists = connection.execute(
-                text("select 1 from pg_database where datname = :name"), {"name": name}
-            ).scalar()
-            if not exists:
-                connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
+        try:
+            with admin.connect() as connection:
+                exists = connection.execute(
+                    text("select 1 from pg_database where datname = :name"), {"name": name}
+                ).scalar()
+                if not exists:
+                    connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
+        except SQLAlchemyError:
+            # Non-DB tests must collect without infrastructure. Actual db-marked tests
+            # still connect/reset through postgres_registry and fail if DB is unavailable.
+            return
     finally:
         admin.dispose()
 
@@ -46,6 +52,8 @@ def _ensure_database(url: str) -> None:
 _effective_url = _worker_url(os.getenv("PARSER_DATABASE_URL") or DEFAULT_TEST_DB_URL)
 _ensure_database(_effective_url)
 os.environ["PARSER_DATABASE_URL"] = _effective_url
+# Test processes explicitly select native; production has no implicit target default.
+os.environ["PARSER_TARGET_MODE"] = "native"
 
 
 def pytest_collection_modifyitems(items):

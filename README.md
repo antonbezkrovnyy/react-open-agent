@@ -30,23 +30,26 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 | Пакет | Что |
 |---|---|
 | `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage; MP AST для coordinated variant |
-| `src/rule_orchestration` | Детерминированный Semantic RuleSpec/RuleBundle, Native lowering/replay и генерация MP SIEM 28.0 `formula.xp`; не является четвёртым LLM-агентом |
-| `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools. Native по умолчанию, MP/coordinated выбираются контроллером |
+| `src/parser_agent` | Standalone `compose.yaml` + `Dockerfile`: PostgreSQL `55433`, SearXNG `58081`, HTTP API `8800`, CLI/workers; обязательный `native|mp`, настройки — `SETTINGS.md` |
+| `src/coordinated_workflow` | Опциональная точка входа combined authoring: последовательно вызывает трёх агентов и передаёт exact submitted payloads в rule library; standalone parser от него не зависит |
+| `src/rule_orchestration` | Детерминированная библиотека Semantic RuleSpec/RuleBundle, Native lowering/replay и MP SIEM 28.0 `formula.xp`; используется coordinated workflow, не является LLM-агентом или runtime |
+| `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
 | `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры parser/normalization, case-form, dream-отчёты и фидбеки; taxonomy в web пока не подключена |
 | `src/rust_log_data_plane` | Детерминированный рантайм для одобренных Family Bundles (исполнение утверждённых парсеров вне LLM-цикла) |
 | `src/deploy` | `compose.yaml`: Postgres 16 (127.0.0.1:55432) + SearXNG (127.0.0.1:58080) |
 
-LLM-контуры получают controller-owned `target_mode=native|mp|coordinated` (default `native`).
-Native не предоставляет MP SDK tools/инструкции и не запускает SDK; `mp` включает formula/task,
-`coordinated` сохраняет Native artifacts + MP formula + closed neutral payloads.
+Standalone Parser Agent требует явный `target_mode=native|mp` без implicit default: через CLI или
+`PARSER_TARGET_MODE`. Native не предоставляет MP SDK tools/инструкции и не запускает SDK; `mp`
+включает formula/task. Coordinated не является третьим standalone mode: workflow использует
+controller-only integration seams и closed neutral payloads для combined Native+MP authoring.
 
 План coordinated Native/MP-контура и фактические статусы WP0–WP6 —
 `MP_SIEM_GENERATION_PLAN.md`. Официальный developer reference MP SIEM 28.0 сохранён в
 `docs/mp_siem_28.0/`; границы первого syntax subset — `docs/RUBACKUP_MP_CAPABILITY.md`.
 Пример детерминированной генерации RuBackup — `src/rule_orchestration/README.md` и
 `src/rule_orchestration/tmp/smoke_rubackup_offline.py` (артефакты в `tmp/`, не release).
-Onboarding/reuse live-smoke трёх агентов — `src/rule_orchestration/tmp/smoke_rubackup_agent_payloads.py`:
+Onboarding/reuse live-smoke трёх агентов — `src/coordinated_workflow/tmp/smoke_rubackup_agent_payloads.py`:
 parser/normalization `reuse`, taxonomy `new_mapping`, Native replay 6/6, open feedback 0.
 Official `rcc + normalizer-cli` replay той же MP formula — 6/6 synthetic cases
 (`src/mp_siem_sdk/tmp/official_sdk_report.json`); live tool-invocation smoke —
@@ -100,15 +103,17 @@ storage — персистентность, services — оркестрацию,
 
 ## Запуск и проверки
 
-Инфраструктура: `docker compose -f src/deploy/compose.yaml up -d` (или
-`just up` из `src/parser_agent`). Ключи LLM/embeddings — `src/parser_agent/.env`
-(`PARSER_AI_API_KEY`, `EMBED_API_KEY`); модель — DeepSeek, `temperature=0`
-(детерминизм прогона не гарантируется — трасса важнее повтора). Python 3.14+,
-зависимости только через `uv`.
+Standalone Parser Agent: `just up` из `src/parser_agent` использует его собственный
+`compose.yaml`; API слушает `127.0.0.1:8800`. Shared/legacy инфраструктура остальных пакетов —
+`docker compose -f src/deploy/compose.yaml up -d`. Ключи LLM/embeddings — parser `.env`
+(`PARSER_AI_API_KEY`, `EMBED_API_KEY`); обязательный `PARSER_TARGET_MODE` выбирается явно.
+LLM temperature по умолчанию `0` и настраивается (`SETTINGS.md`); детерминизм прогона не
+гарантируется — трасса важнее повтора. Python 3.14+, зависимости только через `uv`.
 
 ```powershell
-checks\check-fast.ps1   # ruff + pyright + контракты + pytest без БД (все пакеты)
+checks\check-fast.ps1   # agent/parser: ruff + pyright + контракты + pytest без БД
 checks\check-db.ps1     # alembic + pytest -m db (нужен поднятый Postgres)
+# Web и Rust пока не входят в fast/CI по решению владельца (2026-12-21).
 ```
 
 Полные прогоны и детали — в `src/*/AGENTS.md` и `just`-рецептах парсера;

@@ -111,8 +111,8 @@ uv run python tmp\smoke_official_sdk.py
 uv run python tmp\smoke_agent_tools.py
 ```
 
-Cross-package live smoke запускаются из `src/rule_orchestration`, где доступны зависимости всех
-агентов и `python-dotenv`:
+Cross-package live smoke запускаются из `src/coordinated_workflow`, где собраны зависимости
+всех агентов, rule library и `python-dotenv`:
 
 ```powershell
 uv run python ..\mp_siem_sdk\tmp\smoke_agent_tools_live.py
@@ -137,4 +137,4 @@ required frame, reviewed categories и interface/hit-kind/hex fallback. Это �
 он не заменяет deterministic SDK acceptance и требует настроенные LLM/embeddings. Подтверждённый
 результат: parser 1, normalization 2 и taxonomy 1 вызов `validate_mp_formula`, все cases `submitted`,
 исходная formula сохранена точно, open feedback 0, 85 taxonomy trace events и 1 duplicate tool call;
-report — `rule_orchestration/tmp/live_agent_sdk.report.json`.
+исторический report — `rule_orchestration/tmp/live_agent_sdk.report.json`.

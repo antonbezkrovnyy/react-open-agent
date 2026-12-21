@@ -93,7 +93,7 @@ recoverable-подсказка). Хвост probe-слоя обязан съес
 
 ## Три матчера
 
-- **Атом (regex).** Библиотека `regex` (не `re`), `timeout=1` на прогон;
+- **Атом (regex).** Библиотека `regex` (не `re`), `PARSER_REGEX_TIMEOUT_SECONDS=1` на прогон;
   ссылки `%{имя}` раскрываются в regex с depth-лимитом (20 проходов). Компиляция
   кэшируется `lru_cache(4096)`. Нет совпадения — код `no_match`, сбой regex —
   текст ошибки; исключений матчер не поднимает никогда.
@@ -121,12 +121,12 @@ recoverable-подсказка). Хвост probe-слоя обязан съес
 | Бюджет | Значение | Код при превышении |
 |---|---|---|
 | длина строки | `PARSER_MAX_RAW_CHARS` (100000) | `resource_limit:max_raw_chars` |
-| шаги tree-Executor'а | 10000 | `resource_limit:max_parse_steps` |
-| wall-clock на компонент | `deadline_seconds` (default 1 s) | `resource_limit:parse_deadline` |
-| кандидатов / бэктреков | 1000 / 1000 | `resource_limit:max_candidates` / `:max_backtracks` |
-| regex атома | timeout 1 s | сбой/таймаут — текст ошибки в результате (матчер не бросает) |
+| шаги tree-Executor'а | `PARSER_MAX_PARSE_STEPS=10000` | `resource_limit:max_parse_steps` |
+| wall-clock на компонент | `PARSER_REGEX_TIMEOUT_SECONDS=1`; явный `deadline_seconds` важнее | `resource_limit:parse_deadline` |
+| кандидатов / бэктреков | `PARSER_MAX_PARSE_CANDIDATES=1000` / `PARSER_MAX_PARSE_BACKTRACKS=1000` | `resource_limit:max_candidates` / `:max_backtracks` |
+| regex атома | `PARSER_REGEX_TIMEOUT_SECONDS=1` | сбой/таймаут — текст ошибки в результате (матчер не бросает) |
 | раскрытие `%{имя}` | 20 проходов | `pattern_reference_depth_exceeded` — тоже текст в результате |
-| JSON глубина/поля | 64 / 10000 (параметры кодека) | `resource_limit:max_json_depth` / `:max_json_fields` |
+| JSON глубина/поля | `PARSER_MAX_JSON_DEPTH=64` / `PARSER_MAX_JSON_FIELDS=10000`; codec params важнее | `resource_limit:max_json_depth` / `:max_json_fields` |
 
 Учёт шагов (`tick`) — часть поведения: тёплый путь кэша leaf-сканов
 (`leaf_ends`) проигрывает ровно те же тики, что холодный цикл, поэтому бюджеты
@@ -151,8 +151,8 @@ recoverable-подсказка). Хвост probe-слоя обязан съес
 
 | Кэш | Ключ / размер | Зачем |
 |---|---|---|
-| dispatch LRU | `(отпечаток снапшота, raw, бюджет max_raw)`; 4096 результатов, 32 отпечатка | coverage-прогоны гоняют одни строки всеми парсерами; возврат — `deepcopy`, кэш не протечёт мутацией |
-| memo отпечатков | `id(snapshot)` + проверка `is`; 32 | `content_hash()` дороги, снапшоты живут объектами |
+| dispatch LRU | `(snapshot hash, raw, execution_fingerprint всех execution budgets)`; `PARSER_DISPATCH_CACHE_RESULTS=4096` | coverage-прогоны гоняют одни строки всеми парсерами; возврат — `deepcopy`, кэш не протечёт мутацией |
+| memo отпечатков | `id(snapshot)` + проверка `is`; `PARSER_DISPATCH_CACHE_SNAPSHOTS=32` | `content_hash()` дороги, снапшоты живут объектами |
 | leaf_ends LRU | `(текст regex, источник, offset)`; 4096 записей, источник ≤ 4096 символов | атом матчат тысячи раз на срезах; тик-парити с холодным путём |
 | `Executor.memo`, hoist компиляции | per-run | внутри одного прогона дерево и regex переиспользуются |
 

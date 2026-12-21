@@ -33,11 +33,13 @@ Native grammar — **встроенная**: Literal/Atom/Composite и слои 
 pydantic-моделями домена (`domain/models/`: registry.py — реестр, research.py — ответы
 агента), а исполняются движком (`engine/`, regex + собственный tree-matcher).
 
-Controller выбирает `target_mode=native|mp|coordinated`. В режимах `mp` и `coordinated`
-агент дополнительно работает с `formula.xp` через независимый `mp_siem_sdk`: компиляция
-и replay выполняются только официальными `rcc` и `normalizer-cli`. Собственного XP
-интерпретатора у parser_agent нет; MP formula не заменяет Native Registry, а coordinated
-submit требует оба артефакта. Границы режимов описаны в `AGENTS.md` и `REFERENCE.md`.
+Standalone controller требует явный `target_mode=native|mp` через `--target-mode` или
+`PARSER_TARGET_MODE`; неявного `native` нет. В режиме `mp` агент дополнительно работает с
+`formula.xp` через независимый `mp_siem_sdk`: компиляция и replay выполняются только
+официальными `rcc` и `normalizer-cli`. Собственного XP интерпретатора у parser_agent нет;
+MP formula не заменяет Native Registry. Coordinated — отдельный integration workflow в
+`src/coordinated_workflow`, а не третий standalone mode. Границы описаны в `AGENTS.md` и
+`REFERENCE.md`.
 
 ## Что требуется для работы
 
@@ -45,8 +47,8 @@ submit требует оба артефакта. Границы режимов �
   и `EMBED_API_KEY` в `.env` (выдаёт владелец проекта). Используется
   для исследования незнакомых форматов и генерации описаний;
 - **PostgreSQL** — хранение реестра (релизы, drafts, feedback, research, эмбеддинги).
-  Поднимается через `docker compose` в `src/deploy/compose.yaml`;
-- **SearXNG** — внешний поиск документации форматов (тоже из `compose.yaml`).
+  Поднимается через parser-local `compose.yaml`;
+- **SearXNG** — внешний поиск документации форматов из того же standalone Compose.
   RAW-строки при поиске обезличиваются;
 - **Python 3.14+** и **uv** — окружение и зависимости проекта.
 
@@ -60,31 +62,36 @@ submit требует оба артефакта. Границы режимов �
 замените `copy` на `cp` и пути на POSIX-вид.
 
 ```powershell
-# 1. Поднять инфраструктуру (Postgres + SearXNG)
-docker compose -f src/deploy/compose.yaml up -d
-
-# 2. Настроить окружение
 cd src/parser_agent
-copy .env.example .env   # затем заполнить PARSER_AI_API_KEY, EMBED_API_KEY
-                         # (ключи LLM и embeddings выдаёт владелец проекта)
+copy .env.example .env
+# В .env обязательно выберите PARSER_TARGET_MODE=native или mp и заполните ключи.
 
-# 3. Установить зависимости
+# Полный standalone stack: PostgreSQL + SearXNG + HTTP API + ingestion worker
+docker compose --env-file .env -f compose.yaml build api
+docker compose --env-file .env -f compose.yaml up -d
+
+# Принять RAW через persistent ingestion (ответ содержит ingestion_id)
+$body = @{ raw = "<RAW-строка>" } | ConvertTo-Json
+Invoke-RestMethod -Uri http://127.0.0.1:8800/v1/observations -Method Post -Body $body -ContentType "application/json"
+Invoke-RestMethod -Uri http://127.0.0.1:8800/v1/observations/<ingestion_id>
+
+# Разовый CLI в том же образе
+docker compose --env-file .env -f compose.yaml run --rm cli --target-mode native "<RAW-строка>"
+```
+
+Локальный вариант без контейнерного образа:
+
+```powershell
 uv sync
-
-# 4. Запустить агента (разовый прогон по RAW-строке)
-uv run parser-agent "<RAW-строка>"
-
-# 5. Или интерактивный режим
-uv run parser-agent
-
-# Тесты
-uv run pytest
+uv run parser-agent --target-mode native "<RAW-строка>"
+uv run parser-api
 ```
 
 CLI-точки входа: `parser-agent` (агент), `parser-corpus` (пакетный прогон по корпусу),
-`parser-dream` (запуск Dream), `parser-ingest` (persistent ingestion outbox),
-`parser-analyze` (read-only trace/feedback analysis), `parser-visualize` (HTML-визуализация реестра).
-Подробный формат аргументов — `uv run <command> --help`.
+`parser-dream` (запуск Dream), `parser-ingest` (persistent ingestion outbox), `parser-api`
+(HTTP API + persistent worker, отключаемый настройкой), `parser-analyze` (read-only trace/feedback analysis),
+`parser-visualize` (HTML-визуализация реестра). Подробный формат аргументов —
+`uv run <command> --help`. Все настройки и hardcoded defaults собраны в `SETTINGS.md`.
 
 ## Как это работает
 
@@ -156,7 +163,7 @@ flowchart TD
 ### 4. Dream — активный режим «сна» над реестром
 
 Полный автономный контракт scheduler, triggers, retention и траекторий — в
-[`DREAM.md`](DREAM.md). Watch без corpus: `parser-dream --watch --apply`.
+[`DREAM.md`](DREAM.md). Watch без corpus: `parser-dream --target-mode native --watch --apply`.
 Активный фоновый режим (`services/dream.py`): агент-исследователь **проводит review
 собственной базы знаний**, ничего не применяя автоматически. Ищет дубли и мёртвые
 кирпичики, пустые описания, конфликты типов полей, кандидаты на локализацию и
@@ -180,12 +187,14 @@ feedback — внутренний канал «агент → разработч
 
 ### 6. Входной поток: откуда берутся RAW-строки
 Вход для агента — RAW-строка телеметрии. Источники:
-- **CLI**: разовый прогон (`parser-agent "<raw>"`) или интерактивный диалог;
+- **CLI**: разовый прогон (`parser-agent --target-mode native "<raw>"`) или интерактивный диалог;
 - **Корпус**: пакетный прогон по лог-файлу (`parser-corpus`), например из тестовых
   фикстур (`tests/fixtures/`) или реальных логов устройств;
 - **Dream**: агенты могут предлагать RAW как evidence для review;
+- **HTTP API**: `parser-api` принимает RAW через `POST /v1/observations`, а статус/результат
+  отдаёт по `ingestion_id`; ответы не содержат исходный RAW или host trace path;
 - **Persistent ingestion**: `parser-ingest` и `parser_ingestion_outbox` принимают RAW с
-  dedup, retry/dead_letter, advisory lock и per-record traces; runbook — `REFERENCE.md`.
+  target-scoped dedup, retry/dead_letter, advisory lock и per-record traces; runbook — `REFERENCE.md`.
 
 ## Глоссарий
 
@@ -213,6 +222,10 @@ feedback — внутренний канал «агент → разработч
 
 - `parser_agent` (этот) — разбор строк телеметрии в структурированные поля;
 - `normalization_agent` — нормализация и семантика полей, отправитель предложений;
+- `coordinated_workflow` — опциональная точка входа combined authoring; использует агентов
+  через публичные API и `rule_orchestration`, standalone parser от неё не зависит;
+- `rule_orchestration` — детерминированная библиотека `SemanticRuleSpec`/`RuleBundle`,
+  не runtime и не агент;
 - `web` — операторский UI для реестров (parser registry, normalization registry);
 - `rust_log_data_plane` — Rust-реализация парсинга/нормализации логов (высокопроизводительный контур).
 

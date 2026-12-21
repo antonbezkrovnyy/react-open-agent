@@ -20,6 +20,22 @@ def test_make_chat_model_builds_deterministic_agent_model(monkeypatch):
     assert model.kwargs["timeout"] is not None
 
 
+def test_make_chat_model_accepts_explicit_runtime_controls(monkeypatch):
+    monkeypatch.setattr(llm, "ChatDeepSeek", FakeChatDeepSeek)
+    model = llm.make_chat_model(
+        model="m",
+        base_url="http://x/v1",
+        api_key="k",
+        timeout_seconds=12.5,
+        temperature=0.2,
+        max_retries=1,
+        streaming=False,
+    )
+    assert model.kwargs["temperature"] == 0.2
+    assert model.kwargs["max_retries"] == 1
+    assert model.kwargs["streaming"] is False
+
+
 def test_make_chat_model_without_key_passes_none(monkeypatch):
     monkeypatch.setattr(llm, "ChatDeepSeek", FakeChatDeepSeek)
     model = llm.make_chat_model(model="m", base_url="http://x/v1", api_key=None, timeout_seconds=1)
