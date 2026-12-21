@@ -9,7 +9,7 @@ from parser_agent.services import exchange as exchange_service
 from parser_agent.services.publication import publish_draft as publish_release
 from parser_agent.services.publication import with_evidence_history as merge_release_history
 from parser_agent.services.research import save_research as save_research_result
-from parser_agent.storage import drafts, dream_artifacts, dream_runs, feedback as feedback_repository, ingestion, localization, releases, research
+from parser_agent.storage import drafts, dream_artifacts, dream_runs, feedback as feedback_repository, ingestion, localization, releases, research, trace_analysis as analysis_repository
 from parser_agent.storage.db import SessionFactory, database_url, engine_for
 from parser_agent.storage.models import (
     Base as Base,
@@ -228,6 +228,39 @@ def get_dream_artifact(dream_run_id: str, kind: str) -> dict | None:
 def list_dream_artifacts(dream_run_id: str) -> list[dict]:
     with Session(engine()) as session:
         return dream_artifacts.list_artifacts(session, dream_run_id)
+
+
+def persist_observation_trace(**trace) -> dict:
+    from parser_agent.services import observation_traces
+
+    return observation_traces.save_from_file(**trace)
+
+
+def get_observation_trace(trace_id: str) -> dict | None:
+    from parser_agent.services import observation_traces
+
+    return observation_traces.get(trace_id)
+
+
+def list_observation_traces(*, include_content: bool = False) -> list[dict]:
+    from parser_agent.services import observation_traces
+
+    return observation_traces.list_latest(include_content=include_content)
+
+
+def get_analysis_run(analysis_id: str) -> dict | None:
+    with Session(engine()) as session:
+        return analysis_repository.get_run(session, analysis_id)
+
+
+def list_analysis_runs(status: str | None = None, limit: int = 50) -> list[dict]:
+    with Session(engine()) as session:
+        return analysis_repository.list_runs(session, status=status, limit=limit)
+
+
+def list_analysis_findings(analysis_id: str = "", limit: int = 100) -> list[dict]:
+    with Session(engine()) as session:
+        return analysis_repository.list_findings(session, analysis_id=analysis_id, limit=limit)
 
 
 def get_ingestion(ingestion_id: str) -> dict | None:

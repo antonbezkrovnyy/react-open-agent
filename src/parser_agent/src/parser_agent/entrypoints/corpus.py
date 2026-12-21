@@ -69,6 +69,7 @@ def main() -> None:
     researched = 0
     failures = []
     observation_metrics = []
+    analysis_reports = []
 
     open_feedback = runtime.list_feedback("open")
 
@@ -156,6 +157,17 @@ def main() -> None:
                 if scheduled["due"]:
                     print(f"[{index}/{source_total}] DREAM {json.dumps(scheduled, ensure_ascii=False)}", flush=True)
             researched += 1
+            from parser_agent.entrypoints import trace_analysis
+
+            analysis = trace_analysis.maybe_run(trigger="corpus")
+            if analysis["due"]:
+                run = analysis["run"]
+                analysis_reports.append({
+                    "analysis_id": run["analysis_id"],
+                    "status": run["status"],
+                    "error": run["error"],
+                })
+                print(f"[{index}/{source_total}] TRACE_ANALYSIS {run['status']} {run['analysis_id']}", flush=True)
             metric = metrics_delta(before, model_metrics)
             observation_metrics.append({"line": index, "research_id": research_id, "metrics": metric, "trace": trace_metrics})
             append_progress(progress_path, {
@@ -210,6 +222,7 @@ def main() -> None:
         "usage": usage,
         "research_results": runtime.research_count(),
         "observation_metrics": observation_metrics,
+        "trace_analysis_runs": analysis_reports,
         **model_metrics,
         "duration_seconds": round(time.monotonic() - started, 3),
         "completed_at": datetime.now(timezone.utc).isoformat(),

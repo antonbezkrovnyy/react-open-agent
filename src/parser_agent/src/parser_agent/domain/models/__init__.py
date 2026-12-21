@@ -17,6 +17,7 @@
 Импорты всего сразу — отсюда, из `__init__`; отдельные группы — из подмодулей.
 """
 from .primitives import CONFIDENCE, NAME, PARSER_ID, RegistryModel, canonical_hash
+from .analysis import FindingEvidence, TraceAnalysisReport, TypedFinding
 from .registry import (
     Atom,
     CaptureCondition,
@@ -60,6 +61,10 @@ __all__ = [
     "PARSER_ID",
     "RegistryModel",
     "canonical_hash",
+    # read-only trace analysis
+    "FindingEvidence",
+    "TypedFinding",
+    "TraceAnalysisReport",
     # ядро реестра
     "Literal",
     "Atom",

@@ -43,6 +43,7 @@ parser-agent = "parser_agent.agent.cli:main"
 parser-corpus = "parser_agent.entrypoints.corpus:main"
 parser-dream = "parser_agent.entrypoints.dream:main"
 parser-ingest = "parser_agent.entrypoints.ingest:main"
+parser-analyze = "parser_agent.entrypoints.trace_analysis:main"
 parser-visualize = "parser_agent.entrypoints.visualize:main"
 
 [tool.pytest.ini_options]

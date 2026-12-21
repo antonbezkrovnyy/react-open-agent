@@ -68,6 +68,9 @@ def process_pending(limit: int = 100, agent=None) -> dict:
                             trace_path=Path(record["trace_path"]),
                             trace_context={"ingestion_id": ingestion_id},
                         )
+                        from parser_agent.entrypoints import trace_analysis
+
+                        trace_analysis.maybe_run(trigger="ingestion")
                         with runtime.session_scope() as session:
                             result = outbox.mark_finished(
                                 session,

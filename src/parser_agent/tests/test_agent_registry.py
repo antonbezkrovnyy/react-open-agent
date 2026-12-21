@@ -98,6 +98,10 @@ def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monk
     assert "Typed extraction requirement" in started["prompt"]
     assert "Build MP formula without Native changes" in started["prompt"]
     assert events[-1]["event"] == "research_saved"
+    stored_trace = postgres_registry.get_observation_trace(events[0]["trace_id"])
+    assert stored_trace["status"] == "succeeded"
+    assert stored_trace["case_id"] == events[0]["case_id"]
+    assert '"event": "research_saved"' in stored_trace["content"]
 
 
 def test_model_uses_bounded_sdk_retries(monkeypatch):

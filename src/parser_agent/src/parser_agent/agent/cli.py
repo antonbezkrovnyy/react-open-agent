@@ -63,7 +63,16 @@ def run_raw(agent, raw: str, target_mode: TargetMode = "native"):
         }
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return result
-    return run_observation(agent, raw, target_mode=target_mode)
+    result = run_observation(agent, raw, target_mode=target_mode)
+    from parser_agent.entrypoints import trace_analysis
+
+    analysis = trace_analysis.maybe_run(trigger="cli")
+    if analysis["due"]:
+        print(json.dumps({
+            "trace_analysis_id": analysis["run"]["analysis_id"],
+            "trace_analysis_status": analysis["run"]["status"],
+        }, ensure_ascii=False))
+    return result
 
 
 def main() -> None:

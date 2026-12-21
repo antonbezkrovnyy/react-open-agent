@@ -18,7 +18,7 @@ layers» сторожит import-linter). О смысле парсинга он 
    `ensure_schema` — прогон alembic-миграций до `head` плюс seed metadata
    (`active_release=0`, `registry_format`). Подключаться к Postgres умеет
    только этот модуль.
-2. **Семь таблиц** (`models.py`) — перечислены ниже; у каждой один хозяин-репозиторий.
+2. **Таблицы** (`models.py`) — перечислены ниже; у каждой один хозяин-репозиторий.
 3. **Репозитории по темам** (`releases`, `drafts`, `research`, `feedback`,
    `localization`, `semantic_index`) — функции, берущие `Session` первым
    аргументом. Транзакцию диктует вызывающий: репозитории делают `flush`,
@@ -42,6 +42,9 @@ normalization_agent до таблиц не доходят, их путь обр�
 | `parser_localized_descriptions` | английские зеркала описаний | PK `(kind, id, field)` + content_hash |
 | `parser_research` | ответы исследования (+ локализованные `_ru`) | PK id |
 | `parser_cases` | формы наблюдения: слоты + собранный submit-ом ответ | PK `case_id`; форма при чтении проходит `CaseForm.model_validate` |
+| `parser_observation_traces` | полные observation JSONL, gzip+base64 + SHA-256 | PK `trace_id`; retention 5 succeeded + 5 failed |
+| `parser_analysis_runs` | read-only runs, входной evidence snapshot, metrics | PK `analysis_id`; baseline продвигается только после succeeded |
+| `parser_analysis_findings` | typed findings с trace/feedback evidence | UNIQUE `(analysis_id, finding_id)`; content ID вычисляет домен |
 
 ## Форма и границы
 
@@ -78,6 +81,8 @@ normalization_agent до таблиц не доходят, их путь обр�
 | 0001 | `create_all` по моделям + seed metadata |
 | 0002 | timestamps String→timestamptz; partial unique индекс feedback |
 | 0003 | research `_ru`-колонки + таблица локализованных описаний |
+| 0004–0007 | cases, exchange, Dream runs/artifacts, ingestion и model-aware embeddings |
+| 0008 | observation traces + analysis runs/findings |
 
 Round-trip (вверх/вниз/вверх) — тестируемый контракт (`test_migrations.py`),
 поэтому `downgrade` у ревизий не декоративный.
@@ -87,7 +92,7 @@ Round-trip (вверх/вниз/вверх) — тестируемый конт�
 | Файл | Что в нём |
 |---|---|
 | `db.py` | движки (кэш), `SessionFactory`, `session_scope`, `utc_datetime` |
-| `models.py` | восемь таблиц; `JSON_VALUE` = JSON с JSONB-вариантом для Postgres |
+| `models.py` | все таблицы; `JSON_VALUE` = JSON с JSONB-вариантом для Postgres |
 | `migrations.py` | alembic из кода: upgrade head / downgrade до ревизии |
 | `releases.py` | активный указатель, загрузка снапшотов, история, поиск по hash |
 | `drafts.py` | save (хэш=id), get, update статуса, чистка опубликованных |
@@ -95,6 +100,8 @@ Round-trip (вверх/вниз/вверх) — тестируемый конт�
 | `research.py` | сохранение/чтение/локализация исследований, счётчик |
 | `localization.py` | upsert/english_texts описаний (content_hash — skip unchanged) |
 | `semantic_index.py` | эмбеддинги + состояние индекса; re-export `Session`/`engine` — их зовёт services/semantic |
+| `observation_traces.py` | compressed traces, чтение и retention 5+5 |
+| `trace_analysis.py` | analysis runs и отдельные typed finding rows |
 
 ## Тесты слоя
 
@@ -103,4 +110,4 @@ Round-trip (вверх/вниз/вверх) — тестируемый конт�
 stale, rejection, идемпотентность, evidence-история),
 `test_feedback_agents.py` (дедуп и маршруты жалоб), `test_error_codes.py`
 (guard-коды репозиториев), `test_semantic.py` (таблица индекса через
-services).
+services), `test_trace_analysis.py` (trace retention и findings).

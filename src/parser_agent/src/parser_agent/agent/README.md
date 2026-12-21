@@ -109,7 +109,13 @@ run_observation(observation.py)
 инструментами и завершает `submit` — итоговый ответ собирает система, а не
 диктует LLM (`DESIGN_case-form.md`). `bind_observation_case` ограничивает все
 case-aware tools текущим ID до side effects. Цикл завершает прогон только на
-`submitted` этого case.
+`submitted` этого case. После close контроллер сохраняет полный JSONL в
+`parser_observation_traces` со статусом succeeded/failed и retention 5+5.
+
+Отдельный `entrypoints/trace_analysis.py` после каждых 5 новых parser ID читает эти
+записи и open feedback через tool-less `model.invoke`; typed findings сохраняются в
+`parser_analysis_runs`/`parser_analysis_findings`. Он не входит в agent loop и не меняет
+его verdict или Registry.
 
 ## Лимиты и budget
 

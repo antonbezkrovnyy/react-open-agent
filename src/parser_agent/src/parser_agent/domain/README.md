@@ -223,6 +223,16 @@ dream — фоновый review-режим агента, делающий обз
   цена горячего пути; форму гарантирует движок, TypedDict даёт подсказки типов.
   Осознанное исключение из «всё проходит проверку формы».
 
+### Read-only analysis (`models/analysis.py`)
+
+- **FindingEvidence** — ссылки на сохранённые trace IDs и open feedback IDs плюс только
+  фактические error/event/file/function. Пустая evidence запрещена.
+- **TypedFinding** — закрытые category/confidence, проблема, minimal_change,
+  required_tests и affected_packages. `identified()` вычисляет content ID; finding не
+  даёт права менять код или Registry.
+- **TraceAnalysisReport** — закрытая схема ответа tool-less анализатора. Контроллер
+  дополнительно отклоняет ссылки на trace/feedback, которых не было во входных данных.
+
 ### Примитивы (`models/primitives.py`)
 
 - **`RegistryModel`** — база всех сущностей: `extra="forbid"`. Реестр — контракт,

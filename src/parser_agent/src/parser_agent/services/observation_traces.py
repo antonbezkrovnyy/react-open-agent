@@ -1,0 +1,61 @@
+"""Observation-trace persistence and DB-only reads for the analysis contour."""
+import json
+from pathlib import Path
+
+from parser_agent.storage import observation_traces
+from parser_agent.storage.db import Session, engine, session_scope
+
+
+def save_from_file(
+    *,
+    trace_id: str,
+    case_id: str,
+    status: str,
+    path: Path,
+    start_offset: int,
+) -> dict:
+    """Persist only this recorder's segment, including append-only shared JSONL files."""
+    with path.open("rb") as stream:
+        stream.seek(start_offset)
+        segment = stream.read()
+    selected = []
+    for line in segment.splitlines(keepends=True):
+        try:
+            event = json.loads(line)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError("observation_trace_invalid") from error
+        if event.get("trace_id") == trace_id:
+            selected.append(line)
+    raw = b"".join(selected)
+    if not raw:
+        raise ValueError("observation_trace_missing")
+    with session_scope() as session:
+        stored = observation_traces.put_trace(
+            session,
+            trace_id=trace_id,
+            case_id=case_id,
+            status=status,
+            path=str(path),
+            raw=raw,
+        )
+        retention = observation_traces.prune_traces(session, per_status=5)
+    return {**stored, "retention": retention}
+
+
+def get(trace_id: str) -> dict | None:
+    with Session(engine()) as session:
+        return observation_traces.get_trace(session, trace_id)
+
+
+def list_latest(*, per_status: int = 5, include_content: bool = True) -> list[dict]:
+    """Read the analyzer input from PostgreSQL, never from the provenance path."""
+    with Session(engine()) as session:
+        metadata = [
+            *observation_traces.list_traces(session, status="succeeded", limit=per_status),
+            *observation_traces.list_traces(session, status="failed", limit=per_status),
+        ]
+        if not include_content:
+            return sorted(metadata, key=lambda item: item["created_at"], reverse=True)
+        items = [observation_traces.get_trace(session, item["trace_id"]) for item in metadata]
+    result = [item for item in items if item is not None]
+    return sorted(result, key=lambda item: item["created_at"], reverse=True)

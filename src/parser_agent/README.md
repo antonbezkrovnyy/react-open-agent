@@ -83,7 +83,7 @@ uv run pytest
 
 CLI-точки входа: `parser-agent` (агент), `parser-corpus` (пакетный прогон по корпусу),
 `parser-dream` (запуск Dream), `parser-ingest` (persistent ingestion outbox),
-`parser-visualize` (HTML-визуализация реестра).
+`parser-analyze` (read-only trace/feedback analysis), `parser-visualize` (HTML-визуализация реестра).
 Подробный формат аргументов — `uv run <command> --help`.
 
 ## Как это работает
@@ -127,6 +127,8 @@ flowchart TD
   research, собранный submit-ом ответ, выведенный вердикт) — аудит «что знала модель
   и что вывела система».
 - **Feedback-записи** — о чём агенту не хватило (см. «Киллер-фичи»).
+- **Typed findings** — отдельный read-only анализ последних observation traces и open
+  feedback после каждых 5 новых parser ID; runs и findings хранятся в PostgreSQL.
 
 ## Киллер-фичи
 
@@ -280,7 +282,7 @@ flowchart TD
 - `ERROR_HANDLING.md` — уровни ошибок, переходы `ok/error/status/exception` и
   пошаговый разбор JSONL-трассы.
 - `LESSONS.md` — краткий журнал найденных проблем и исправлений.
-- `CODE_EVOLUTION.md` — граница будущего read-only контура анализа кода и
+- `CODE_EVOLUTION.md` — действующий read-only контур анализа трасс/feedback и
   доказанное происхождение typed findings; автоматический apply не реализован.
 - `REFERENCE.md` — codec params, fields, ToolResult, provenance, corpus/Dream/
   ingestion runbook, migrations и acceptance-ограничения.

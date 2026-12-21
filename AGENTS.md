@@ -58,9 +58,10 @@
   Это не четвёртый LLM-агент и не общее ядро: существующие агенты его не импортируют,
   MP/KUMA-семантика в `agent_core` не переносится. Первый срез — Native и MP SIEM 28.0;
   KUMA-заготовки без фактического потребителя запрещены.
-- Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный предлагаемый
-  read-only контур анализа исходного кода. Сейчас не реализован и не должен
-  смешиваться с Parser Dream или normalization.
+- Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный работающий
+  read-only контур анализа сохранённых observation traces и open feedback после
+  каждых 5 новых parser ID. Typed findings хранятся в СУБД; кода/Registry он не
+  изменяет и не должен смешиваться с Parser Dream или normalization.
 - Ingestion (`src/parser_agent/entrypoints/ingest.py` + `REFERENCE.md`) — persistent
   RAW outbox, не поток в памяти: dedup, attempts, retry/dead_letter, advisory lock,
   per-record traces. Это не задача Dream.

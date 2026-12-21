@@ -43,6 +43,7 @@ def run_observation(
         attached = runtime.fill_case(case["case_id"], mp_formula=mp_formula)
         assert attached["ok"], attached
     trajectory_context = {"case_id": case["case_id"], **(trace_context or {})}
+    trace_start_offset = trace_path.stat().st_size if trace_path.exists() else 0
     trajectory = TrajectoryRecorder(trace_path, trajectory_context)
     prompt = observation_prompt(
         raw,
@@ -74,6 +75,7 @@ def run_observation(
         diagnosis=diagnosis,
         guidance=guidance,
     )
+    trace_status = "failed"
     try:
         response = run_step(
             agent,
@@ -92,6 +94,7 @@ def run_observation(
         runtime.attach_case_research(case["case_id"], saved["id"])
         trajectory.record("case_submitted", case_id=case["case_id"], research_id=saved["id"])
         trajectory.record("research_saved", research_id=saved["id"])
+        trace_status = "succeeded"
     except Exception as error:
         trajectory.record("trace_error", error=f"{type(error).__name__}: {error}")
         if trace_metrics is not None:
@@ -107,6 +110,13 @@ def run_observation(
         raise
     finally:
         trajectory.close()
+        runtime.persist_observation_trace(
+            trace_id=trajectory.trace_id,
+            case_id=case["case_id"],
+            status=trace_status,
+            path=trace_path,
+            start_offset=trace_start_offset,
+        )
     if trace_metrics is not None:
         trace_metrics.clear()
         trace_metrics.update(trajectory.summary())

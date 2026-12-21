@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from parser_agent.agent.prompts import observation_prompt, system_prompt
+from parser_agent.agent.prompts import observation_prompt, system_prompt, trace_analysis_system_prompt
 
 GOLDEN_ROOT = Path(__file__).resolve().parent / "fixtures" / "prompts"
 
@@ -34,6 +34,10 @@ def golden(name: str, assembled: str) -> None:
 
 def test_system_prompt_golden():
     golden("system_prompt.txt", system_prompt())
+
+
+def test_trace_analysis_prompt_golden():
+    golden("trace_analysis_prompt.txt", trace_analysis_system_prompt())
 
 
 def test_observation_prompt_golden():

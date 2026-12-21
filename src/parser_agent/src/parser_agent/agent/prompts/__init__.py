@@ -5,11 +5,12 @@ from importlib.resources import files
 # публичной точкой агента: cli/observation/тесты импортируют их отсюда.
 from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 
-from parser_agent.domain.models import ParserResponse
+from parser_agent.domain.models import ParserResponse, TraceAnalysisReport
 from parser_agent.agent.modes import TargetMode, resolve_target_mode, validate_mp_arguments, validate_target_mode
 
 
 PROMPT_VERSION = "registry-v15"
+TRACE_ANALYSIS_PROMPT_VERSION = "trace-analysis-v1"
 
 
 def load_prompt(filename: str) -> str:
@@ -21,6 +22,7 @@ REGISTRY_SYSTEM_PROMPT = load_prompt("registry_system.md")
 REGISTRY_EXAMPLES_PROMPT = load_prompt("registry_examples.md")
 REGISTRY_MP_PROMPT = load_prompt("registry_mp.md")
 REGISTRY_COORDINATED_PROMPT = load_prompt("registry_coordinated.md")
+TRACE_ANALYSIS_SYSTEM_PROMPT = load_prompt("trace_analysis_system.md")
 
 
 def system_prompt(target_mode: TargetMode = "native") -> str:
@@ -39,6 +41,11 @@ def system_prompt(target_mode: TargetMode = "native") -> str:
         + "\n\n"
         + json.dumps(ParserResponse.model_json_schema(), ensure_ascii=False)
     )
+
+
+def trace_analysis_system_prompt() -> str:
+    """Tool-less analyzer contract with the typed-finding response schema."""
+    return TRACE_ANALYSIS_SYSTEM_PROMPT + json.dumps(TraceAnalysisReport.model_json_schema(), ensure_ascii=False)
 
 
 def observation_prompt(
@@ -71,6 +78,9 @@ def observation_prompt(
 
 __all__ = [
     "PROMPT_VERSION",
+    "TRACE_ANALYSIS_PROMPT_VERSION",
+    "TRACE_ANALYSIS_SYSTEM_PROMPT",
+    "trace_analysis_system_prompt",
     "REGISTRY_RESEARCH_PROMPT",
     "REGISTRY_SYSTEM_PROMPT",
     "REGISTRY_EXAMPLES_PROMPT",

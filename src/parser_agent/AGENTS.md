@@ -167,15 +167,21 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
 - Trace run-specific: `tmp/dream_runs/<id>/` + recovery observations + localization;
   второй агент читает artifacts только read-only через `runtime`.
 
-## Code Evolution (только предложение, не действующий контур)
+## Code Evolution / Trace Analysis (read-only)
 
-- `CODE_EVOLUTION.md` — граница read-only typed findings и обязательная evidence
-  модель. Автоматический apply/auto-merge сейчас не реализован.
-- Любой finding должен содержать trace/event/file:function, фактический error,
-  minimal_change, required_tests и confidence (`confirmed/reproduced/suspected/
-  interpretation`). Нельзя выдавать придуманную мотивацию модели за факт.
-- Примеры в документации собраны вручную из реальных инцидентов; не описывай их как
-  вывод существующего второго агента.
+- `CODE_EVOLUTION.md` — действующий контракт tool-less анализатора. Автоматический
+  apply/auto-merge не реализован и не разрешён этим контуром.
+- Каждый finding содержит хотя бы один существующий trace_id/feedback_id, фактические
+  evidence, minimal_change, required_tests и confidence (`confirmed/reproduced/
+  suspected/interpretation`). Неизвестные ссылки отклоняют весь run без baseline advance.
+- `parser_observation_traces` хранит gzip JSONL последних 5 succeeded + 5 failed;
+  `parser_analysis_runs` — runs/evidence snapshots; `parser_analysis_findings` — каждый
+  validated finding отдельно. Анализатор читает traces только из СУБД.
+- Автозапуск после 5 новых parser ID подключён к CLI/corpus/ingestion/watch;
+  `parser-analyze --force` — ручной запуск. Модель получает `invoke` без tools;
+  записи результатов выполняет контроллер через storage.
+- Исторические примеры в документации не описывай как вывод текущего анализатора,
+  если они не прочитаны из сохранённого analysis run.
 
 ## Известные долги (зафиксировано, не делать молча)
 
@@ -253,7 +259,7 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
     `mp_siem_sdk`; parser checker объединяет локальные и SDK test roots.
 
 - **Граница этой финализации.** Открытый `ToolResult` остаётся документированным
-  маркером, полная декомпозиция ResearchReport и Code Evolution не являются долгом
-  текущего контура. Общие находки `agent_core` (absolute websearch privacy и
+  маркером, полная декомпозиция ResearchReport и Code Evolution auto-apply не являются
+  долгом текущего контура. Общие находки `agent_core` (absolute websearch privacy и
   finite/nonzero embedding validation) требуют отдельного решения владельца и smoke
   всех потребителей; они не маскируются под parser-only правки.

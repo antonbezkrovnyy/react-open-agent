@@ -166,6 +166,58 @@ class IngestionRecord(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ObservationTraceRecord(Base):
+    __tablename__ = "parser_observation_traces"
+
+    trace_id: Mapped[str] = mapped_column(String, primary_key=True)
+    case_id: Mapped[str] = mapped_column(String, index=True)
+    status: Mapped[str] = mapped_column(String, index=True)
+    path: Mapped[str] = mapped_column(String)
+    sha256: Mapped[str] = mapped_column(String)
+    content_encoding: Mapped[str] = mapped_column(String)
+    content: Mapped[str] = mapped_column(Text)
+    bytes: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class AnalysisRunRecord(Base):
+    __tablename__ = "parser_analysis_runs"
+
+    analysis_id: Mapped[str] = mapped_column(String, primary_key=True)
+    trigger: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String)
+    base_release: Mapped[int] = mapped_column(Integer)
+    parser_ids: Mapped[list] = mapped_column(JSON_VALUE)
+    new_parser_ids: Mapped[list] = mapped_column(JSON_VALUE)
+    trace_ids: Mapped[list] = mapped_column(JSON_VALUE)
+    feedback_ids: Mapped[list] = mapped_column(JSON_VALUE)
+    report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    metrics: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AnalysisFindingRecord(Base):
+    __tablename__ = "parser_analysis_findings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    analysis_id: Mapped[str] = mapped_column(String, index=True)
+    finding_id: Mapped[str] = mapped_column(String)
+    category: Mapped[str] = mapped_column(String)
+    evidence: Mapped[dict] = mapped_column(JSON_VALUE)
+    problem: Mapped[str] = mapped_column(Text)
+    minimal_change: Mapped[str] = mapped_column(Text)
+    required_tests: Mapped[list] = mapped_column(JSON_VALUE)
+    affected_packages: Mapped[list] = mapped_column(JSON_VALUE)
+    confidence: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("uq_parser_analysis_findings_run_identity", "analysis_id", "finding_id", unique=True),
+    )
+
+
 class ResearchRecord(Base):
     __tablename__ = "parser_research"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

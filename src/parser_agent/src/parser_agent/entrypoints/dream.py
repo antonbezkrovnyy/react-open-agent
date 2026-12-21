@@ -672,6 +672,14 @@ def main() -> None:
                 max_age_seconds=args.interval_seconds,
                 max_attempts=args.max_attempts,
             )
+            from parser_agent.entrypoints import trace_analysis
+
+            analysis = trace_analysis.maybe_run(trigger="watch")
+            if analysis["due"]:
+                print(json.dumps({
+                    "trace_analysis_id": analysis["run"]["analysis_id"],
+                    "trace_analysis_status": analysis["run"]["status"],
+                }, ensure_ascii=False), flush=True)
             if report["due"]:
                 payload = json.dumps(report, ensure_ascii=False, indent=2)
                 if args.output is not None:

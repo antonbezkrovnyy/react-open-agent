@@ -1,25 +1,30 @@
 # Code Evolution Contour — граница и доказательства
 
-Статус: **предложение следующего контура, не работающая система**. Сейчас никакого
-автономного агента анализа/изменения исходного кода нет. Этот документ задаёт его
-границу и формат доказательств, но не разрешает изменять код.
+Статус: **этап 1 реализован 2026-12-21**. Tool-less read-only анализатор читает
+сохранённые observation traces и open feedback, а контроллер сохраняет typed findings
+в PostgreSQL. Изменять исходный код, инструменты, Parser Registry или feedback этот
+контур не вправе; auto-apply/auto-merge отсутствуют.
 
 ## Граница
 
-Parser Dream обслуживает Parser Registry. Code Evolution Contour должен анализировать
-только исходный код, инструменты, prompts, тесты, миграции и архитектурные правила.
+Parser Dream обслуживает Parser Registry. Code Evolution Contour формирует findings
+об исходном коде, инструментах, prompts, тестах, миграциях и архитектурных правилах,
+но текущий входной срез ограничен observation traces и open feedback. Прямого читателя
+репозитория у модели нет; file/function разрешены только при наличии evidence.
 Он не решает задачи parser grammar или normalization.
 
-Этап 1 — только read-only typed findings. Автоматический apply не реализован.
+Этап 1 — только read-only typed findings. Модель вызывается через `invoke` без tools;
+запись собственных analysis tables выполняет детерминированный контроллер.
 
 ## Источники доказательств
 
-- `AGENTS.md`, `ERROR_HANDLING.md`, `DREAM.md`, `LESSONS.md`;
-- полные JSONL-траектории observations/Dream;
-- `parser_dream_runs` и последние 5 succeeded + 5 failed/dead_letter/interrupted
-  artifacts (plus pinned);
-- error coverage, tests, migrations, acceptance/corpus reports;
-- фактические exceptions и `file:function`.
+- `parser_observation_traces`: полные gzip JSONL последних 5 succeeded + 5 failed;
+- открытые записи `parser_feedback`, включая входящие для parser;
+- `parser_dream_runs` и Dream artifacts остаются отдельным источником со своим retention;
+- фактические exceptions, tool failures, duplicates, budgets, feedback details и
+  явно доказанные `file:function`.
+
+Анализатор получает traces через runtime/СУБД, не через файловые provenance paths.
 
 Выводы строятся по возвращённым текстам, tool calls, errors, states и code. Нельзя
 выдумывать скрытые reasoning модели или мотивацию.
@@ -97,6 +102,20 @@ Parser Dream обслуживает Parser Registry. Code Evolution Contour до
 - Parser/normalization задачи не подменяются код-анализом.
 - Предложения apply проходят отдельную оценку на исторических инцидентах до любого
   worktree/auto-merge.
+
+## Запуск и персистентность
+
+- Автоматический запуск — после каждых 5 новых parser ID из CLI, corpus, ingestion
+  и watch. Baseline продвигается только после `succeeded`; failed run повторяется на
+  следующем вызове и не сохраняет findings.
+- Ручной запуск: `parser-analyze --force`.
+- `parser_analysis_runs` хранит входной evidence snapshot, trace/feedback IDs, prompt
+  hash, metrics и терминальный статус. `parser_analysis_findings` хранит каждый finding
+  отдельной строкой с content-derived `finding_id`.
+- Read API: `get_analysis_run`, `list_analysis_runs`, `list_analysis_findings`,
+  `get_observation_trace`, `list_observation_traces`.
+- Модель не получает tools и не закрывает feedback. Read-only не запрещает контроллеру
+  писать в собственные audit-таблицы.
 
 ## Будущие, но ещё не реализованные гейты
 

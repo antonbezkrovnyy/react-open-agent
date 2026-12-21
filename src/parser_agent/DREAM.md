@@ -1,8 +1,9 @@
 # Dream — автономное обслуживание Parser Registry
 
 Dream обслуживает только **реестр**: качество компонентов, evidence, recovery,
-compaction, localization и связанную почту. Контур изменения кода/тулов находится
-вне этой зоны ответственности.
+compaction, localization и связанную почту. Анализ observation traces/open feedback
+и typed findings выполняет отдельный read-only Code Evolution-контур (`CODE_EVOLUTION.md`)
+с собственным threshold 5 и таблицами; он не меняет Dream baseline или Registry.
 
 ## Режимы
 

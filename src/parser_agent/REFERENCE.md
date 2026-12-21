@@ -85,6 +85,21 @@ Dream manifest содержит `code_commit`, `worktree_dirty`, `source_snapsho
 
 Обычная trajectory не содержит raw HTTP request и `reasoning_content`. Видимые
 `content`, tool calls, usage_metadata и tool results — не скрытые рассуждения модели.
+После close полный observation JSONL сохраняется в `parser_observation_traces`
+(`gzip+base64`, SHA-256), retention — последние 5 succeeded + 5 failed. JSONL path —
+только provenance; read-only анализатор читает содержимое из СУБД.
+
+## Trace Analysis runbook
+
+- Автозапуск после каждых 5 новых parser ID из CLI/corpus/ingestion/watch.
+- `parser-analyze --force` — ручной запуск независимо от threshold.
+- Вход: сохранённые traces + open parser feedback. Модель не получает tools.
+- `parser_analysis_runs` хранит status, evidence snapshot и metrics; каждый typed finding
+  отдельно хранится в `parser_analysis_findings`.
+- Baseline продвигается только после `succeeded`; unknown evidence и невалидный response
+  дают `failed` без findings и без baseline advance.
+- Read API: `get_analysis_run`, `list_analysis_runs`, `list_analysis_findings`,
+  `get_observation_trace`, `list_observation_traces`.
 
 ## Corpus runbook
 
@@ -128,7 +143,7 @@ API: `get_ingestion`, `list_ingestion`.
 
 ## Миграции и ресурсы
 
-- `uv run alembic upgrade head` после backup; downgrade идёт по цепочке 0006→…→0001.
+- `uv run alembic upgrade head` после backup; downgrade идёт по цепочке 0008→…→0001.
 - `parser_test` волатилен и пересоздаётся smoke/tests; постоянные acceptance-артефакты
   хранятся в `tmp/`.
 - На 16-ГБ хосте использовать `pytest -n 2`, а не `-n auto`.
