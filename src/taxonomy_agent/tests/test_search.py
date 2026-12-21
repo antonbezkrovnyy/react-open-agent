@@ -28,6 +28,26 @@ class FakeEmbeddings:
         return SimpleNamespace(data=[SimpleNamespace(embedding=self.vector(text)) for text in texts])
 
 
+class IncompleteBatchEmbeddings(FakeEmbeddings):
+    def create(self, model, input):
+        response = super().create(model, input)
+        if isinstance(input, list):
+            response.data.pop()
+        return response
+
+
+class MalformedQueryEmbeddings(FakeEmbeddings):
+    def __init__(self, vector: list[float]):
+        super().__init__()
+        self.vector_override = vector
+
+    def create(self, model, input):
+        if not isinstance(input, list):
+            self.query_calls += 1
+            return SimpleNamespace(data=[SimpleNamespace(embedding=self.vector_override)])
+        return super().create(model, input)
+
+
 def test_full_index_and_ordinary_search_cover_fields_values_categories(taxonomy: TaxonomySnapshot):
     service = TaxonomySearchService(taxonomy, semantic_mode="lexical")
     listed = service.search_taxonomy("", limit=1000, detail="full")
@@ -175,6 +195,41 @@ def test_semantic_and_hybrid_fallbacks_are_honest_and_do_not_disable_configurati
     assert fallback["provider_mode"] == "lexical_fallback:embedding_client_unavailable"
     automatic = TaxonomySearchService(taxonomy, semantic_mode="auto")
     assert automatic.search_taxonomy("src.port", mode="hybrid")["provider_mode"] == "lexical"
+
+
+def test_embedding_provider_codes_reach_behavioral_search_diagnostics(taxonomy: TaxonomySnapshot):
+    incomplete = TaxonomySearchService(
+        taxonomy,
+        embedding_client=IncompleteBatchEmbeddings(),
+        embedding_model="fake-embeddings",
+        semantic_mode="auto",
+    )
+    assert incomplete.search_taxonomy("src.port", mode="semantic")["provider_mode"] == (
+        "lexical_fallback:embedding_provider_batch_size_mismatch"
+    )
+
+    mismatched = TaxonomySearchService(
+        taxonomy,
+        embedding_client=FakeEmbeddings(),
+        embedding_model="fake-embeddings",
+        semantic_mode="auto",
+        preloaded_vectors={"field:src.port": [1.0]},
+    )
+    assert mismatched.search_taxonomy("src.port", mode="semantic")["provider_mode"] == (
+        "lexical_fallback:embedding_provider_dimension_mismatch"
+    )
+
+    for vector, code in [
+        ([], "embedding_provider_invalid_vector"),
+        ([0.0, 0.0], "embedding_provider_returned_zero_vector"),
+    ]:
+        malformed = TaxonomySearchService(
+            taxonomy,
+            embedding_client=MalformedQueryEmbeddings(vector),
+            embedding_model="fake-embeddings",
+            semantic_mode="auto",
+        )
+        assert malformed.search_taxonomy("src.port", mode="semantic")["provider_mode"] == f"lexical_fallback:{code}"
 
 
 def test_search_argument_errors_are_catalogued(taxonomy: TaxonomySnapshot):

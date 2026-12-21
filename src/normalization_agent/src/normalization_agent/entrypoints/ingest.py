@@ -116,8 +116,12 @@ def _replay(service: NormalizationService, evidence: dict, snapshot) -> dict:
 def _capture_and_replay(service: NormalizationService, record: dict) -> tuple[dict, dict, dict]:
     if service.parser_snapshot.version != record["parser_release"]:
         raise PermanentIngestionError("stale_normalization_evidence")
+    context = dict(record["context"])
+    if context.get("reference_time") is None:
+        # One persisted admission instant is reused on every retry; the engine never reads the clock.
+        context["reference_time"] = record["created_at"]
     captured = service.ingest(
-        record["parser_id"], record["raw"], context=record["context"], expected=record["expected"],
+        record["parser_id"], record["raw"], context=context, expected=record["expected"],
     )
     if not captured.get("ok"):
         raise RuntimeError(str(captured.get("error") or "parser_context_not_proven"))
@@ -245,7 +249,8 @@ def process_pending(
     with Session(engine()) as lock_session:
         if not try_advisory_lock(lock_session, WORKER_LOCK):
             return {"ok": True, "leader": False, "processed": []}
-        lock_session.commit()
+        # Session-level PostgreSQL locks belong to the connection: keep this transaction/connection
+        # until advisory_unlock instead of releasing it to the pool at an intermediate commit.
         try:
             # Recovery and every JIT claim happen while this worker is the leader.
             with session_scope() as session:

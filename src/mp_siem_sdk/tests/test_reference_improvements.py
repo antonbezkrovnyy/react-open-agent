@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from mp_siem_sdk import MpReferenceSearch
 
 
@@ -152,9 +154,36 @@ def test_changed_document_hash_and_path_traversal_are_not_trusted(tmp_path: Path
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["documents"][0]["markdown"] = "../outside.md"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    escaped = MpReferenceSearch(tmp_path).search("outside")
+    reference = MpReferenceSearch(tmp_path)
+    escaped = reference.search("outside")
     assert escaped["items"] == []
     assert escaped["warnings"] == ["doc:mp_reference_invalid_page"]
+    assert reference.get_page("doc")["error"] == "mp_reference_invalid_page"
+
+
+def test_document_size_utf8_and_availability_fail_closed(tmp_path: Path) -> None:
+    write_reference(tmp_path, [("doc", "Document", ["Reference"], "token")])
+    oversized = MpReferenceSearch(tmp_path, max_document_bytes=3)
+    found = oversized.search("token")
+    assert found["items"] == []
+    assert found["warnings"] == ["doc:mp_reference_document_too_large"]
+    assert oversized.get_page("doc")["error"] == "mp_reference_document_too_large"
+
+    page = tmp_path / "pages" / "doc.md"
+    page.write_bytes(b"\xff")
+    reference = MpReferenceSearch(tmp_path)
+    invalid = reference.search("token")
+    assert invalid["items"] == []
+    assert invalid["warnings"] == ["doc:mp_reference_document_invalid"]
+    assert reference.get_page("doc")["error"] == "mp_reference_document_invalid"
+
+    page.unlink()
+    assert MpReferenceSearch(tmp_path).get_page("doc")["error"] == "mp_reference_document_unavailable"
+
+
+def test_reference_cache_configuration_is_validated(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="mp_reference_config_invalid"):
+        MpReferenceSearch(tmp_path, document_cache_entries=-1)
 
 
 def test_malformed_manifest_returns_typed_error(tmp_path: Path) -> None:

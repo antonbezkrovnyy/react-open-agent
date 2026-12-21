@@ -174,16 +174,17 @@ def test_coordinated_submit_requires_payload_and_preserves_verdict(published):
 
 
 def test_set_case_scope_and_tool_submit_gates(published):
+    case = start_case("test.auth", RAW)
     session = SimpleNamespace(
         parser_id="test.auth",
         message="",
         raw=RAW,
         work={},
+        case_id=case["case_id"],
         saved_drafts=set(),
         allow_save=False,
     )
     tools = {item.name: item for item in build_tools(session, target_mode="coordinated")}
-    case = start_case("test.auth", RAW)
 
     tools["set_case"].invoke({"case_id": case["case_id"], "reason": "Coordinated reuse", "coordinated": True})
     incomplete = tools["submit"].invoke({"case_id": case["case_id"]})
@@ -205,9 +206,9 @@ def test_set_case_scope_and_tool_submit_gates(published):
         "coordinated": True,
         "coordinated_payload": [item.model_dump(mode="json") for item in transformation_payload()],
     })
-    assert wrong_scope["error"] == "coordinated_parser_scope_forbidden"
-    assert wrong_scope["expected_parser_id"] == "test.auth"
-    assert wrong_scope["actual_parser_id"] == "test.other"
+    assert wrong_scope["error"] == "case_scope_mismatch"
+    assert wrong_scope["expected_case_id"] == case["case_id"]
+    assert get_case(wrong_case["case_id"])["form"]["coordinated"] is False
 
     accepted = tools["set_case"].invoke({
         "case_id": case["case_id"],

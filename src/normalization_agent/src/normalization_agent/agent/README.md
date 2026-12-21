@@ -48,8 +48,10 @@
   и проверяет preview; failed validation не меняет case status. `return_direct` submit принимается
   только внутри budget, с nonempty unused-capture reasons и при
   совпадении submitted result, candidate hash, последней full validation и preview; после изменения
-  work старый terminal submit нельзя переиспользовать. Hash mismatch между attached draft и session
-  candidate отклоняется до submit, поэтому preview/verdict/submitted identity всегда относятся к одному snapshot.
+  work старый terminal submit нельзя переиспользовать. Чужой attached draft с другим hash отклоняется;
+  после failed submit свой candidate сохраняется как новый version-zero draft и заменяет прежний под
+  optimistic `expected_draft_id`, поэтому preview/verdict/submitted identity относятся к одному snapshot.
+  Финальный `decision` (включая case-less JSON без submit) сверяется с кодовой деривацией.
 - **Runner-feedback контур**: провал runner-проверок → `runner_problem`
   (blocking feedback), принятый ответ замыкает его `resolve_recovered`.
 - **Checkpoint**: `checkpoint.py` — каждые N tool-вызовов MEMORY не более 8
@@ -84,7 +86,7 @@ case-тула (`set_case`/`case_status`/`submit`) передаются толь�
 
 | Файл | Роль |
 |---|---|
-| `session.py` | `NormalizationSession`: локальная work-копия, `saved_drafts`, `allow_save`/`allow_publish` |
+| `session.py` | `NormalizationSession`: локальная work-копия, controller-bound `case_id`, explicit `latest_saved_draft_id`, `allow_save`/`allow_publish` |
 | `validation.py` | разбор и сверка финального `NormalizationResponse` (схема, scoped parser_id) |
 | `middleware.py` | метрики модели из `usage_metadata` (честный `token_usage_status` через parser-metrics) |
 | `discovery.py` | Dream-discovery: находки LLM как валидируемый контракт (`DreamDiscoveryResponse`) |

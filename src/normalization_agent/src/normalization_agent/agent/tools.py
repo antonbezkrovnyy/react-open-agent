@@ -62,6 +62,7 @@ TOOL_ERROR_CODES = {
     "draft_not_created_by_this_normalization_session",
     "tool_execution_failed",
     "case_not_found",
+    "case_scope_mismatch",
     "case_already_submitted",
     "case_draft_changed",
     "case_form_incomplete",
@@ -124,6 +125,30 @@ def _ensure_recovery(result: dict) -> dict:
             **{k: v for k, v in result.items() if k not in ("ok", "error")},
         )
     return result
+
+
+def _scoped_case(session: NormalizationSession, case_id: str) -> tuple[dict | None, dict | None]:
+    """Case tools may touch only the controller-bound observation and its exact parser/RAW."""
+    bound_case_id = getattr(session, "case_id", None)
+    if bound_case_id != case_id:
+        return None, _with_recovery(
+            "case_scope_mismatch",
+            case_id=case_id,
+            expected_case_id=bound_case_id,
+        )
+    case = case_service.get_case(case_id)
+    if case is None:
+        return None, _with_recovery("case_not_found", case_id=case_id)
+    if case["parser_id"] != session.parser_id or case["raw"] != session.raw:
+        return None, _with_recovery(
+            "case_scope_mismatch",
+            case_id=case_id,
+            expected_case_id=bound_case_id,
+            expected_parser_id=session.parser_id,
+            actual_parser_id=case["parser_id"],
+            raw_mismatch=case["raw"] != session.raw,
+        )
+    return case, None
 
 
 class RegistryTool(StructuredTool):
@@ -399,6 +424,9 @@ def build_tools(
         })
         if rejected is not None:
             return _ensure_recovery(rejected)
+        _, scope_error = _scoped_case(session, case_id)
+        if scope_error is not None:
+            return scope_error
         return _ensure_recovery(case_service.fill_form(
             case_id,
             draft_id=draft_id or None,
@@ -414,37 +442,69 @@ def build_tools(
     @registry_tool()
     def case_status(case_id: str) -> dict:
         """Заполненность формы наблюдения, превью вердикта и следующий шаг."""
+        _, scope_error = _scoped_case(session, case_id)
+        if scope_error is not None:
+            return scope_error
         return _ensure_recovery(case_service.case_status(case_id))
 
     @registry_tool(mutates=True, return_direct=True)
     def submit(case_id: str) -> dict:
         """Собирает итог наблюдения: черновик берётся из сессии, вердикт выводит код, не модель."""
+        case, scope_error = _scoped_case(session, case_id)
+        if scope_error is not None:
+            return scope_error
+        assert case is not None
         status = case_service.case_status(case_id)
         if not status["ok"]:
             return _ensure_recovery(status)
-        case = case_service.get_case(case_id)
-        if case is None:
-            return _with_recovery("case_not_found", case_id=case_id)
-        if case["form"].get("draft_id") is None:
-            draft_id = sorted(session.saved_drafts)[0] if session.saved_drafts else None
+
+        candidate = session.candidate() if hasattr(session, "candidate") else None
+        candidate_hash = candidate.content_hash() if candidate is not None else None
+        current_draft_id = case["form"].get("draft_id")
+        attached = case_service.pending_draft(case)
+        attached_hash = attached["snapshot"].content_hash() if attached is not None else None
+        owned_drafts = getattr(session, "saved_drafts", set())
+        if (
+            current_draft_id is not None
+            and current_draft_id not in owned_drafts
+            and (candidate_hash is None or attached_hash != candidate_hash)
+        ):
+            return _with_recovery(
+                "case_draft_changed",
+                case_id=case_id,
+                expected_candidate_hash=attached_hash,
+                actual_candidate_hash=candidate_hash,
+            )
+
+        if candidate is not None and attached_hash != candidate_hash:
+            draft_id = None
+            latest_draft_id = getattr(session, "latest_saved_draft_id", None)
+            if latest_draft_id is not None:
+                from normalization_agent.storage.drafts import get_draft
+                latest = get_draft(latest_draft_id)
+                if (
+                    latest is not None
+                    and latest["status"] == "draft"
+                    and latest["snapshot"].content_hash() == candidate_hash
+                ):
+                    draft_id = latest_draft_id
             if draft_id is None and getattr(session, "allow_save", False):
-                # черновик нужен только когда работа отличается от active release: reuse — без черновика
+                # A repaired candidate gets its own version-zero draft, even after a failed submit.
                 from normalization_agent.storage.releases import load_active
-                changed = session.candidate().content_hash() != load_active().content_hash()
-                if changed:
+                if candidate_hash != load_active().content_hash():
                     saved = session.save(True)
                     draft_id = saved.get("draft_id") if saved.get("ok") else None
                     if draft_id is None:
                         return _with_recovery("normalization_draft_not_created", case_id=case_id)
-            if draft_id is not None:
-                attached = case_service.attach_draft(
+            if draft_id is not None and draft_id != current_draft_id:
+                attached_result = case_service.attach_draft(
                     case_id,
                     draft_id,
-                    expected_draft_id=case["form"].get("draft_id"),
+                    expected_draft_id=current_draft_id,
                     check_draft_unchanged=True,
                 )
-                if not attached["ok"]:
-                    return _ensure_recovery(attached)
+                if not attached_result["ok"]:
+                    return _ensure_recovery(attached_result)
                 status = case_service.case_status(case_id)
         if status["outstanding"]:
             return _with_recovery(
@@ -455,7 +515,6 @@ def build_tools(
         final_case = case_service.get_case(case_id)
         if final_case is None:
             return _with_recovery("case_not_found", case_id=case_id)
-        candidate = session.candidate() if hasattr(session, "candidate") else None
         attached = case_service.pending_draft(final_case)
         if (
             candidate is not None and attached is not None

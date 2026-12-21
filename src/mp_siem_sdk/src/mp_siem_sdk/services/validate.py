@@ -36,6 +36,7 @@ _ZERO_WARNINGS = re.compile(r"\b(?:total\s+)?warnings\s*:\s*0\b", re.IGNORECASE)
 _MAX_STDERR_CHARS = 20_000
 _MAX_PROCESS_OUTPUT_BYTES = 80_000
 _MAX_DIFFS = 100
+_MAX_FINGERPRINT_FILES = 4096
 
 
 def _bounded_output_bytes(data: bytes) -> bytes:
@@ -636,6 +637,7 @@ class MpSiemSdk:
     def _compare_case(observed: MpObservedCase, expected: MpEvidenceCase) -> MpCaseResult:
         values = {
             "case_id": expected.case_id,
+            "raw_sha256": observed.raw_sha256,
             "status": observed.status,
             "expected_event": expected.expected_event,
             "actual_event": observed.actual_event,
@@ -649,6 +651,8 @@ class MpSiemSdk:
         }
         if observed.status == "error":
             return MpCaseResult(**values, ok=False, error=observed.error or "mp_sdk_case_failed")
+        if observed.raw_sha256 != _sha256_bytes(expected.raw.encode("utf-8")):
+            return MpCaseResult(**values, ok=False, error="mp_sdk_config_invalid:replay_raw_mismatch")
         if expected.expect == "rejected":
             if observed.status == "normalized":
                 return MpCaseResult(**values, ok=False, error="mp_sdk_expected_rejection")
@@ -733,6 +737,7 @@ class MpSiemSdk:
             warnings = _warning_lines(stderr + "\n" + trace)
             common = {
                 "case_id": case.case_id,
+                "raw_sha256": _sha256_bytes(case.raw.encode("utf-8")),
                 "exit_code": exit_code,
                 "stderr": stderr,
                 "trace_exit_code": trace_exit_code,
@@ -928,6 +933,30 @@ class MpSiemSdk:
         }
 
     @classmethod
+    def _fingerprint_content(cls, path: Path, config: MpSiemSdkConfig) -> list[str]:
+        """Content-hash KB/lib files with explicit count and per-file size budgets."""
+        if not path.is_dir():
+            return [_sha256_bytes(cls._read_support(path, config.max_support_file_bytes))]
+        files = sorted((item for item in path.rglob("*") if item.is_file()), key=os.fspath)
+        if len(files) > _MAX_FINGERPRINT_FILES:
+            raise ValueError(f"mp_sdk_config_invalid:fingerprint_file_budget:{path}")
+        identity = []
+        for child in files:
+            identity.extend([
+                os.fspath(child.relative_to(path)),
+                _sha256_bytes(cls._read_support(child, config.max_support_file_bytes)),
+            ])
+        return identity
+
+    @classmethod
+    def identity_fingerprints(cls, config: MpSiemSdkConfig) -> dict[str, str]:
+        """Recompute config/environment identities for an independent artifact handoff."""
+        return {
+            "config": cls._config_fingerprint(config),
+            "environment": cls._environment_fingerprint(config),
+        }
+
+    @classmethod
     def _config_fingerprint(cls, config: MpSiemSdkConfig) -> str:
         digest = hashlib.sha256()
         digest.update(json.dumps(config.model_dump(mode="json"), sort_keys=True).encode("utf-8"))
@@ -943,12 +972,8 @@ class MpSiemSdk:
             if path in (config.rcc, config.normalizer_cli):
                 with path.open("rb") as stream:
                     identity.append(hashlib.file_digest(stream, "sha256").hexdigest())
-            if path.is_dir() and path == config.lib_path:
-                for child in sorted((item for item in path.rglob("*") if item.is_file()), key=os.fspath):
-                    identity.extend([
-                        os.fspath(child.relative_to(path)),
-                        _sha256_bytes(cls._read_support(child, config.max_support_file_bytes)),
-                    ])
+            if path in (config.knowledge_base, config.lib_path):
+                identity.extend(cls._fingerprint_content(path, config))
             digest.update("\0".join(identity).encode("utf-8", errors="surrogatepass"))
         return digest.hexdigest()
 

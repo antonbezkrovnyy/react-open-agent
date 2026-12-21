@@ -120,8 +120,11 @@ fn validate(bundles: Vec<PathBuf>) -> Result<()> {
     }
     println!(
         "{}",
-        serde_json::json!({"ok": failed == 0, "evidence": total, "passed": total - failed, "failed": failed})
+        serde_json::json!({"ok": total > 0 && failed == 0, "evidence": total, "passed": total - failed, "failed": failed})
     );
+    if total == 0 {
+        bail!("validation_no_evidence");
+    }
     if failed > 0 {
         bail!("validation_failed:{failed}");
     }
@@ -168,5 +171,32 @@ fn main() -> Result<()> {
         Command::Validate { bundles } => validate(bundles),
         Command::Verify { bundle, golden } => verify(bundle, golden),
         Command::Route { bundles, raw } => route(bundles, raw),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use log_data_plane::bundle::calculate_compatibility_hash;
+
+    #[test]
+    fn validate_rejects_zero_evidence() {
+        let mut bundle: Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/r030-cisco-acl-verdict.bundle.json"
+        ))
+        .unwrap();
+        bundle["mapping"]["evidence"] = Value::Array(Vec::new());
+        let compatibility_hash = calculate_compatibility_hash(&bundle).unwrap();
+        bundle["compatibility_hash"] = Value::String(compatibility_hash);
+        let path = std::env::temp_dir().join(format!(
+            "log-data-plane-zero-evidence-{}.json",
+            std::process::id()
+        ));
+        fs::write(&path, bundle.to_string()).unwrap();
+
+        let result = validate(vec![path.clone()]);
+        let _ = fs::remove_file(path);
+
+        assert_eq!(result.unwrap_err().to_string(), "validation_no_evidence");
     }
 }

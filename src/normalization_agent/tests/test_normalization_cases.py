@@ -1,4 +1,5 @@
 """Case-form наблюдения: вердикт выводит код (normalize + diff), форма знает только слоты."""
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -39,6 +40,7 @@ def published(monkeypatch, postgres_registry):
 def test_reuse_verdict_guidance_and_submission(published):
     case = start_case("test.auth", RAW)
     assert case["status"] == "open"
+    assert datetime.fromisoformat(case["context"]["reference_time"]).utcoffset() is not None
     assert case["base_release"] == 1
     assert derive_verdict(case)["verdict"] == "reuse"
 
@@ -115,15 +117,51 @@ def test_case_tools_are_not_exposed_without_explicit_case_binding():
     assert {"set_case", "case_status", "submit"} <= default_names
 
 
+@pytest.mark.parametrize("target_mode", ["native", "mp"])
+def test_case_tools_reject_other_parser_and_raw_before_any_side_effect(published, target_mode):
+    _, snapshot = published
+    bound = start_case("test.auth", RAW)
+    other_parser = start_case("test.other", RAW)
+    other_raw = start_case("test.auth", "Failed 22 host1")
+    session = SimpleNamespace(
+        parser_id="test.auth",
+        message="",
+        raw=RAW,
+        work={},
+        case_id=bound["case_id"],
+        saved_drafts=set(),
+        latest_saved_draft_id=None,
+        allow_save=True,
+        candidate=lambda: snapshot,
+    )
+    tools = {item.name: item for item in build_tools(session, target_mode=target_mode)}
+
+    for wrong in (other_parser, other_raw):
+        for name in ("set_case", "case_status", "submit"):
+            arguments = {"case_id": wrong["case_id"]}
+            if name == "set_case":
+                arguments["reason"] = "must not write to another observation"
+            rejected = tools[name].invoke(arguments)
+            assert rejected["error"] == "case_scope_mismatch"
+            assert rejected["expected_case_id"] == bound["case_id"]
+            stored = get_case(wrong["case_id"])
+            assert stored["status"] == "open"
+            assert stored["form"]["reason"] is None
+            assert stored["form"]["draft_id"] is None
+    assert session.saved_drafts == set()
+    assert tools["case_status"].invoke({"case_id": bound["case_id"]})["ok"] is True
+
+
 def test_case_tools_drive_form_to_submission(published):
+    case = start_case("test.auth", RAW)
     tools = {
         item.name: item
         for item in build_tools(SimpleNamespace(
             parser_id="test.auth", message="", raw=RAW, work={}, saved_drafts=set(), allow_save=False,
+            case_id=case["case_id"],
             preview=lambda raw, context: {"ok": True, "unused_captures": {"host": "host1"}},
         ))
     }
-    case = start_case("test.auth", RAW)
 
     incomplete = tools["submit"].invoke({"case_id": case["case_id"]})
     assert incomplete["error"] == "case_form_incomplete"
@@ -159,14 +197,14 @@ def test_submit_takes_session_draft_and_derives_extend(published):
         ],
     }).identified()
     saved = save_draft(extended, parser_release=parser_snapshot.version)
+    case = start_case("test.auth", RAW)
     # черновик есть у сессии, но allow_save=False: submit берёт сохранённое, не экономит права
     session = SimpleNamespace(
-        parser_id="test.auth", message="", raw=RAW, work={},
-        saved_drafts={saved["draft_id"]}, allow_save=False,
+        parser_id="test.auth", message="", raw=RAW, work={}, case_id=case["case_id"],
+        saved_drafts={saved["draft_id"]}, latest_saved_draft_id=saved["draft_id"], allow_save=False,
         candidate=lambda: extended,
     )
     tools = {item.name: item for item in build_tools(session)}
-    case = start_case("test.auth", RAW)
     tools["set_case"].invoke({
         "case_id": case["case_id"], "reason": "profile needs the new field",
         "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},
@@ -191,7 +229,7 @@ def test_submit_rejects_attached_candidate_mismatch(published):
     case = start_case("test.auth", RAW)
     attach_draft(case["case_id"], saved["draft_id"])
     session = SimpleNamespace(
-        parser_id="test.auth", message="", raw=RAW, work={},
+        parser_id="test.auth", message="", raw=RAW, work={}, case_id=case["case_id"],
         saved_drafts=set(), allow_save=False, candidate=lambda: snapshot,
     )
     tools = {item.name: item for item in build_tools(session)}
@@ -215,12 +253,12 @@ def test_submit_uses_unsaved_candidate_without_save_permission(published):
             FieldDefinition(name="unsaved_field", description="Controller-only candidate field", type="string"),
         ],
     }).identified()
+    case = start_case("test.auth", RAW)
     session = SimpleNamespace(
-        parser_id="test.auth", message="", raw=RAW, work={},
+        parser_id="test.auth", message="", raw=RAW, work={}, case_id=case["case_id"],
         saved_drafts=set(), allow_save=False, candidate=lambda: extended,
     )
     tools = {item.name: item for item in build_tools(session)}
-    case = start_case("test.auth", RAW)
     tools["set_case"].invoke({
         "case_id": case["case_id"], "reason": "validate candidate without saving",
         "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},

@@ -32,6 +32,14 @@ class PersistentFakeEmbeddings:
         return SimpleNamespace(data=data)
 
 
+class IncompletePersistentFakeEmbeddings(PersistentFakeEmbeddings):
+    def create(self, model, input):
+        response = super().create(model, input)
+        if isinstance(input, list):
+            response.data.pop()
+        return response
+
+
 def _service(normalization_service: NormalizationService, client, monkeypatch, tmp_path) -> TaxonomyService:
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'semantic.db'}")
     return TaxonomyService(
@@ -145,6 +153,23 @@ def test_provider_failure_rolls_back_release_metadata_draft_and_partial_vectors(
     with Session(engine()) as session:
         assert count_embeddings(session, "persistent-fake") == 0
         assert index_state(session, "persistent-fake") is None
+
+
+def test_provider_batch_mismatch_preserves_public_error_and_rolls_back(
+    normalization_service: NormalizationService,
+    candidate: TaxonomySnapshot,
+    monkeypatch,
+    tmp_path,
+):
+    client = IncompletePersistentFakeEmbeddings()
+    service = _service(normalization_service, client, monkeypatch, tmp_path)
+    saved = service.save_draft(candidate, normalization_release=1)
+    result = service.publish_draft(saved["draft_id"])
+    assert result["ok"] is False
+    assert result["error"] == "semantic_index_failed"
+    assert result["semantic_index"]["error"] == "embedding_provider_batch_size_mismatch"
+    assert service.load_active().version == 0
+    assert service.get_draft(saved["draft_id"])["status"] == "draft"
 
 
 def test_runtime_search_remains_read_only_with_honest_lexical_fallback(

@@ -23,6 +23,12 @@ class NormalizationContext(RegistryModel):
         default="past", description="Как разрешать год без явного указания")
     metadata: dict[str, object] = Field(default_factory=dict, description="Дополнительные доказательства контекста")
 
+    @model_validator(mode="after")
+    def check_reference_time(self):
+        if self.reference_time is not None and self.reference_time.utcoffset() is None:
+            raise ValueError("reference_time must include a timezone offset")
+        return self
+
 
 class FieldDefinition(RegistryModel):
     """Нормализованное поле выходного контракта."""

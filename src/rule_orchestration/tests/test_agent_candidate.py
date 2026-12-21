@@ -1,10 +1,11 @@
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from mp_siem_sdk import MpCaseResult, MpGraphArtifact, MpValidationReport
+from mp_siem_sdk import MpCaseResult, MpGraphArtifact, MpSiemSdk, MpSiemSdkConfig, MpValidationReport
 from rule_orchestration import (
     AgentCandidateRun,
     assemble_agent_candidate,
@@ -14,6 +15,7 @@ from rule_orchestration import (
 from rule_orchestration.domain.models.errors import ERROR_CATALOG
 from rule_orchestration.domain.models.evidence import EvidenceCorpus
 from rule_orchestration.domain.models.rule import SemanticRuleSpec
+from rule_orchestration.engine.mp_siem import expected_mp_events, expected_mp_rejections, expected_mp_unsupported
 from rule_orchestration.services.controller import RuleController
 
 
@@ -187,46 +189,93 @@ def test_invalid_operation_and_event_types_are_rejected_by_canonical_models(spec
         assemble_agent_candidate(parser, normalization, taxonomy, evidence=spec.evidence)
 
 
-def _official_artifact(spec: SemanticRuleSpec) -> tuple[str, MpGraphArtifact, MpValidationReport]:
+def _supported_spec(spec: SemanticRuleSpec) -> SemanticRuleSpec:
+    unsupported = set(expected_mp_unsupported(spec))
+    evidence = spec.evidence.model_copy(update={
+        "cases": [case for case in spec.evidence.cases if case.case_id not in unsupported],
+        "content_hash": "",
+    }).identified()
+    return spec.model_copy(update={
+        "evidence": evidence,
+        "evidence_hash": "",
+        "content_hash": "",
+    }).identified()
+
+
+def _sdk_config(tmp_path: Path) -> MpSiemSdkConfig:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    normalizer = tmp_path / "normalizer-cli"
+    rcc = tmp_path / "rcc"
+    normalizer.write_bytes(b"normalizer-test")
+    rcc.write_bytes(b"rcc-test")
+    taxonomy = tmp_path / "taxonomy.json"
+    taxonomy.write_text('{"time":{"auto":false},"uuid":{"auto":true}}', encoding="utf-8")
+    return MpSiemSdkConfig(
+        normalizer_cli=normalizer,
+        rcc=rcc,
+        taxonomy=taxonomy,
+        knowledge_base=tmp_path,
+    )
+
+
+def _official_artifact(
+    spec: SemanticRuleSpec,
+    tmp_path: Path,
+) -> tuple[str, MpGraphArtifact, MpValidationReport, MpSiemSdkConfig]:
     formula = "TEXT = 'agent supplied official formula'"
     formula_hash = hashlib.sha256(formula.encode()).hexdigest()
     graph_hash = hashlib.sha256(b'{"official": "graph"}').hexdigest()
+    config = _sdk_config(tmp_path)
+    fingerprints = MpSiemSdk.identity_fingerprints(config)
     artifact = MpGraphArtifact(
         graph_bytes=b'{"official": "graph"}',
         graph_sha256=graph_hash,
         formula_sha256=formula_hash,
-        config_fingerprint="config-test",
-        environment_fingerprint="environment-test",
+        config_fingerprint=fingerprints["config"],
+        environment_fingerprint=fingerprints["environment"],
         automatic_fields=frozenset(),
     )
-    cases = [
-        MpCaseResult(case_id=case.case_id, ok=True, status="normalized")
-        for case in spec.evidence.cases
-    ]
+    events = expected_mp_events(spec)
+    rejections = set(expected_mp_rejections(spec))
+    cases = []
+    for case in spec.evidence.cases:
+        normalized = case.kind == "positive"
+        expected_event = events.get(case.case_id) if normalized else None
+        cases.append(MpCaseResult(
+            case_id=case.case_id,
+            raw_sha256=hashlib.sha256(case.raw.encode()).hexdigest(),
+            ok=True,
+            status="normalized" if normalized else "rejected",
+            expected_event=expected_event,
+            actual_event=expected_event,
+        ))
+        assert normalized or case.case_id in rejections or case.case_id in set(expected_mp_unsupported(spec))
     report = MpValidationReport(
         ok=True,
         graph_ok=True,
         replay_ok=True,
         formula_sha256=formula_hash,
         graph_sha256=graph_hash,
-        config_fingerprint="config-test",
-        environment_fingerprint="environment-test",
+        config_fingerprint=fingerprints["config"],
+        environment_fingerprint=fingerprints["environment"],
         cases=cases,
     )
-    return formula, artifact, report
+    return formula, artifact, report, config
 
 
-def test_supplied_official_artifact_is_not_lowered_or_compiled_again(spec: SemanticRuleSpec) -> None:
-    parser, normalization, taxonomy = _payloads(spec)
-    formula, artifact, report = _official_artifact(spec)
+def test_supplied_official_artifact_is_not_lowered_or_compiled_again(spec: SemanticRuleSpec, tmp_path: Path) -> None:
+    supported = _supported_spec(spec)
+    parser, normalization, taxonomy = _payloads(supported)
+    formula, artifact, report, config = _official_artifact(supported, tmp_path)
     run = run_agent_candidate(
         parser,
         normalization,
         taxonomy,
-        evidence=spec.evidence,
+        evidence=supported.evidence,
         mp_artifact=artifact,
         mp_formula=formula,
         mp_validation=report,
+        mp_config=config,
     )
     assert run.mp.rule is None
     assert run.mp.formula == formula
@@ -236,11 +285,12 @@ def test_supplied_official_artifact_is_not_lowered_or_compiled_again(spec: Seman
     assert run.native.replay is not None and run.native.replay.ok
 
 
-def test_supplied_artifact_requires_complete_identity_and_evidence(spec: SemanticRuleSpec) -> None:
-    parser, normalization, taxonomy = _payloads(spec)
-    formula, artifact, report = _official_artifact(spec)
+def test_supplied_artifact_requires_complete_identity_and_evidence(spec: SemanticRuleSpec, tmp_path: Path) -> None:
+    supported = _supported_spec(spec)
+    parser, normalization, taxonomy = _payloads(supported)
+    formula, artifact, report, config = _official_artifact(supported, tmp_path)
     with pytest.raises(ValueError, match="coordinated_payload_invalid:mp_artifact"):
-        run_agent_candidate(parser, normalization, taxonomy, evidence=spec.evidence, mp_formula=formula)
+        run_agent_candidate(parser, normalization, taxonomy, evidence=supported.evidence, mp_formula=formula)
 
     incomplete = report.model_copy(update={"cases": report.cases[:-1], "ok": False, "replay_ok": False})
     with pytest.raises(ValueError, match="mp_artifact_not_ready:official_validation"):
@@ -248,8 +298,104 @@ def test_supplied_artifact_requires_complete_identity_and_evidence(spec: Semanti
             parser,
             normalization,
             taxonomy,
-            evidence=spec.evidence,
+            evidence=supported.evidence,
             mp_artifact=artifact,
             mp_formula=formula,
             mp_validation=incomplete,
+            mp_config=config,
+        )
+
+
+def test_supply_rejects_unsupported_native_outcomes_and_requires_config(
+    spec: SemanticRuleSpec,
+    tmp_path: Path,
+) -> None:
+    parser, normalization, taxonomy = _payloads(spec)
+    formula, artifact, report, config = _official_artifact(spec, tmp_path)
+    with pytest.raises(ValueError, match="mp_artifact_not_ready:unsupported_evidence"):
+        run_agent_candidate(
+            parser, normalization, taxonomy,
+            evidence=spec.evidence,
+            mp_artifact=artifact,
+            mp_formula=formula,
+            mp_validation=report,
+            mp_config=config,
+        )
+
+    supported = _supported_spec(spec)
+    parser, normalization, taxonomy = _payloads(supported)
+    formula, artifact, report, _ = _official_artifact(supported, tmp_path / "missing-config")
+    with pytest.raises(ValueError, match="coordinated_payload_invalid:mp_config:required"):
+        run_agent_candidate(
+            parser, normalization, taxonomy,
+            evidence=supported.evidence,
+            mp_artifact=artifact,
+            mp_formula=formula,
+            mp_validation=report,
+        )
+
+
+def test_supply_rejects_graph_bytes_and_config_fingerprint_tampering(
+    spec: SemanticRuleSpec,
+    tmp_path: Path,
+) -> None:
+    supported = _supported_spec(spec)
+    parser, normalization, taxonomy = _payloads(supported)
+    formula, artifact, report, config = _official_artifact(supported, tmp_path)
+    graph_tampered = artifact.model_copy(update={"graph_bytes": b'{"tampered":true}'})
+    with pytest.raises(ValueError, match="mp_artifact_state_invalid:graph_content"):
+        run_agent_candidate(
+            parser, normalization, taxonomy,
+            evidence=supported.evidence,
+            mp_artifact=graph_tampered,
+            mp_formula=formula,
+            mp_validation=report,
+            mp_config=config,
+        )
+
+    wrong_config = config.model_copy(update={"timeout_seconds": config.timeout_seconds + 1})
+    with pytest.raises(ValueError, match="mp_artifact_state_invalid:fingerprint_identity"):
+        run_agent_candidate(
+            parser, normalization, taxonomy,
+            evidence=supported.evidence,
+            mp_artifact=artifact,
+            mp_formula=formula,
+            mp_validation=report,
+            mp_config=wrong_config,
+        )
+
+
+@pytest.mark.parametrize("mutation", ["raw", "negative", "event", "duplicate"])
+def test_supply_recomputes_actual_outcomes_instead_of_trusting_case_ok(
+    mutation: str,
+    spec: SemanticRuleSpec,
+    tmp_path: Path,
+) -> None:
+    supported = _supported_spec(spec)
+    parser, normalization, taxonomy = _payloads(supported)
+    formula, artifact, report, config = _official_artifact(supported, tmp_path)
+    cases = list(report.cases)
+    if mutation == "raw":
+        cases[0] = cases[0].model_copy(update={"raw_sha256": hashlib.sha256(b"other raw").hexdigest()})
+    elif mutation == "negative":
+        negative_id = next(case.case_id for case in supported.evidence.cases if case.kind == "negative")
+        index = next(index for index, case in enumerate(cases) if case.case_id == negative_id)
+        cases[index] = cases[index].model_copy(update={"status": "normalized", "actual_event": {}})
+    elif mutation == "event":
+        index = next(index for index, case in enumerate(cases) if case.actual_event is not None)
+        cases[index] = cases[index].model_copy(update={"actual_event": {"msgid": "wrong"}})
+    else:
+        cases.append(cases[0])
+    report = report.model_copy(update={"cases": cases})
+
+    with pytest.raises(ValueError, match="mp_artifact_not_ready:evidence_mismatch"):
+        run_agent_candidate(
+            parser,
+            normalization,
+            taxonomy,
+            evidence=supported.evidence,
+            mp_artifact=artifact,
+            mp_formula=formula,
+            mp_validation=report,
+            mp_config=config,
         )

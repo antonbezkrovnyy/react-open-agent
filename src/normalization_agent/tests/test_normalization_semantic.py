@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from normalization_agent.services import semantic
 from normalization_agent.storage.releases import load_active, load_release
 from normalization_agent.storage.drafts import save_draft
@@ -198,6 +200,37 @@ def test_normalization_semantic_mode_is_independent_from_parser_lexical_mode(mon
     client = semantic.embedding_client()
     assert client["base_url"] == "https://embeddings.example/v1"
     assert client["api_key"] == "test-key"
+
+
+@pytest.mark.parametrize(
+    ("vector", "code"),
+    [
+        ([float("nan"), 1.0], "embedding_provider_invalid_vector"),
+        ([0.0, 0.0], "embedding_provider_returned_zero_vector"),
+    ],
+)
+def test_invalid_embedding_vectors_are_rejected_by_real_encoder(vector, code):
+    client = SimpleNamespace(embeddings=SimpleNamespace(
+        create=lambda model, input: SimpleNamespace(data=[SimpleNamespace(embedding=vector)]),
+    ))
+    with pytest.raises(ValueError, match=code):
+        semantic.encode(client, "evidence")
+
+
+def test_query_dimension_mismatch_uses_honest_lexical_fallback(postgres_registry, monkeypatch):
+    client = semantic_provider(monkeypatch)
+    original_create = client.create
+
+    def mismatched_query(model, input):
+        if input == "mismatch":
+            return SimpleNamespace(data=[SimpleNamespace(embedding=[1.0, 0.0, 0.0])])
+        return original_create(model=model, input=input)
+
+    monkeypatch.setattr(client, "create", mismatched_query)
+    _, snapshot = runtime_snapshot()
+    result = semantic.search_entities(snapshot, "mismatch", "field", mode="semantic")
+    assert result["provider_mode"] == "lexical_fallback:embedding_provider_dimension_mismatch"
+    assert all(item["semantic_score"] is None for item in result["items"])
 
 
 def test_parallel_schema_initialization_and_semantic_search_are_thread_safe(tmp_path, monkeypatch):

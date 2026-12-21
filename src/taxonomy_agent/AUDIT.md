@@ -138,11 +138,11 @@ candidate отклоняется, а не исправляется контро�
 ## Статические и integration gates
 
 - `src/taxonomy_agent`: `just test` — Ruff, Pyright, domain docs, error catalog,
-  4 import contracts и **73 passed / 1 deselected**.
+  4 import contracts и **178 passed / 5 deselected**.
 - `checks/check-fast.ps1`: parser **182 passed**, normalization **164 passed**,
   taxonomy **73 passed**, web **5 passed**; Ruff/Pyright/import contracts зелёные.
-- `checks/check-db.ps1`: parser **79 passed / 2 skipped**, normalization
-  **104 passed**, taxonomy **1 passed**; Alembic upgrade head выполнен для всех схем.
+- Последний отдельный taxonomy DB gate: **5 passed**; Alembic upgrade head выполнен.
+  Исторические агрегированные counts выше относятся к исходному прогону, а не к текущему дереву.
 - `git diff --check` не выявил whitespace errors.
 
 ## Границы доказательства
@@ -153,9 +153,11 @@ candidate отклоняется, а не исправляется контро�
   reviewed acceptance и live assertions; только explicit deny/status invariant вынесен в код.
 - Live-smoke исследует один representative parser. Остальные 10 definitions проходят offline
   full-corpus validation; 11 обязательных LLM-запусков и resume по-прежнему нет.
-- Публикация покрыта unit/PostgreSQL gates, но отдельный live end-to-end с фактическим
-  `publish_draft → TaxonomyService.map()` пока не выполнялся: smoke и acceptance намеренно
-  не публикуют releases.
+- Публикация покрыта unit/PostgreSQL gates, включая duplicate submit/publish races,
+  rollback после частичной записи vectors и cross-reference scope. Отдельный live
+  `publish_draft → TaxonomyService.map()` выполнен на реальном runtime/PostgreSQL с
+  aware reference_time, точным event/lineage и повторным map из нового service instance.
+  MP SIEM external acceptance этим не доказывается.
 - Taxonomy отсутствует в `src/web`; операторский web UI обслуживает parser и normalization.
 - Exchange с parser/normalization у taxonomy не реализован. Текущий typed input —
   observation; feedback хранится в собственной taxonomy схеме.

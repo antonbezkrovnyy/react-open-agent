@@ -70,6 +70,33 @@ def test_advisor_saves_only_after_explicit_request_and_confirmation(monkeypatch)
     assert "publish_draft" not in [item.name for item in captured["tools"]]
 
 
+def test_failed_upsert_rolls_back_only_current_change(monkeypatch):
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload):
+            upsert = next(item for item in captured["tools"] if item.name == "upsert_current_component")
+            first = upsert.invoke({
+                "kind": "literal",
+                "component": {"name": "STATUS", "values": ["ok"], "negative_examples": ["fail"], "description": "Status"},
+            })
+            assert first["ok"] is True
+            second = upsert.invoke({
+                "kind": "literal",
+                "component": {"name": "BROKEN", "values": [], "negative_examples": [], "description": "Broken"},
+            })
+            assert second["ok"] is False
+            return {"messages": [AIMessage(content="Первое изменение сохранено в working copy")]}
+
+    monkeypatch.setattr(advisor, "make_model", lambda: object())
+    monkeypatch.setattr(advisor, "create_agent", lambda model, tools, system_prompt: captured.setdefault("tools", tools) and FakeAgent())
+    result = advisor.chat("Проверь два изменения", "", {"parsers": []})
+
+    assert result["work"]["literals"][0]["name"] == "STATUS"
+    assert all(item["name"] != "BROKEN" for item in result["work"]["literals"])
+    assert result["changes"] == [{"operation": "upsert", "kind": "literal", "name": "STATUS"}]
+
+
 def test_save_request_recognizes_explicit_negation():
     assert advisor.save_requested("Сохрани текущую работу") is True
     assert advisor.save_requested("Проверь, но не сохраняй") is False

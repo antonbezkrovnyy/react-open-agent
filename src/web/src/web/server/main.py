@@ -141,7 +141,9 @@ def create_app(service: RegistryService | None = None, normalization_service: No
     def connect(payload: dict):
         database_url = payload.get("database_url", "")
         try:
-            return service.connect(database_url)
+            result = service.connect(database_url)
+            normalization_service.refresh()
+            return result
         except ValueError as error:
             raise HTTPException(status_code=400, detail=validation_detail(error)) from error
 
@@ -434,6 +436,7 @@ def create_app(service: RegistryService | None = None, normalization_service: No
         result = registry_tools.publish_draft.invoke({"draft_id": draft_id})
         if result.get("ok"):
             service.refresh()
+            normalization_service.refresh()
         return result
 
     @app.get("/api/drafts/{draft_id}")

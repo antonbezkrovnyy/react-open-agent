@@ -3,7 +3,15 @@
 from dataclasses import dataclass
 import hashlib
 
-from mp_siem_sdk import MpGraphArtifact, MpValidationReport
+from mp_siem_sdk import (
+    MpEvidenceCase,
+    MpGraphArtifact,
+    MpObservedCase,
+    MpReplayReport,
+    MpSiemSdk,
+    MpSiemSdkConfig,
+    MpValidationReport,
+)
 from rule_orchestration.domain.models.bundle import MpSiemVariant, RuleBundle
 from rule_orchestration.domain.models.rule import SemanticRuleSpec
 from rule_orchestration.engine.mp_siem import (
@@ -13,6 +21,7 @@ from rule_orchestration.engine.mp_siem import (
     MpSiemUnsupportedError,
     expected_mp_events,
     expected_mp_rejections,
+    expected_mp_unsupported,
     lower_mp_siem,
 )
 from rule_orchestration.services.controller import RuleController
@@ -44,30 +53,82 @@ class MpSiemBackend:
         formula: str,
         artifact: MpGraphArtifact,
         validation: MpValidationReport,
+        config: MpSiemSdkConfig,
     ) -> MpSiemRun:
-        """Consume an official agent artifact without a second lowering or compilation."""
+        """Re-verify an official artifact against current config and exact evidence without recompilation."""
         mp = bundle.target("mp_siem_28.0")
         if not isinstance(mp, MpSiemVariant):
             raise MpSiemLoweringError("mp_artifact_state_invalid:target_variant")
+        unsupported = expected_mp_unsupported(bundle.spec)
+        if unsupported:
+            raise MpSiemLoweringError(f"mp_artifact_not_ready:unsupported_evidence:{','.join(unsupported)}")
         reference = load_mp_siem_28_taxonomy().identified()
         formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest()
         if not formula.strip() or artifact.formula_sha256 != formula_hash or validation.formula_sha256 != formula_hash:
             raise MpSiemLoweringError("mp_artifact_state_invalid:formula_identity")
         if artifact.graph_sha256 != validation.graph_sha256:
             raise MpSiemLoweringError("mp_artifact_state_invalid:graph_identity")
+        if hashlib.sha256(artifact.graph_bytes).hexdigest() != artifact.graph_sha256:
+            raise MpSiemLoweringError("mp_artifact_state_invalid:graph_content")
+        fingerprints = MpSiemSdk.identity_fingerprints(config)
+        if (
+            artifact.config_fingerprint != validation.config_fingerprint
+            or artifact.environment_fingerprint != validation.environment_fingerprint
+            or artifact.config_fingerprint != fingerprints["config"]
+            or artifact.environment_fingerprint != fingerprints["environment"]
+        ):
+            raise MpSiemLoweringError("mp_artifact_state_invalid:fingerprint_identity")
         if not validation.ok or not validation.graph_ok or not validation.replay_ok:
             raise MpSiemLoweringError("mp_artifact_not_ready:official_validation")
-        observed = {case.case_id: case for case in validation.cases}
-        expected_ids = {case.case_id for case in bundle.spec.evidence.cases}
-        if set(observed) != expected_ids or any(not case.ok for case in observed.values()):
-            raise MpSiemLoweringError("mp_artifact_not_ready:evidence_coverage")
+
+        expected_events = expected_mp_events(bundle.spec)
+        rejections = set(expected_mp_rejections(bundle.spec))
+        evidence = [
+            MpEvidenceCase(
+                case_id=case.case_id,
+                raw=case.raw,
+                expect="rejected" if case.case_id in rejections else "normalized",
+                expected_event=expected_events.get(case.case_id) if case.kind == "positive" else None,
+            )
+            for case in bundle.spec.evidence.cases
+        ]
+        observed = [
+            MpObservedCase(
+                case_id=case.case_id,
+                raw_sha256=case.raw_sha256,
+                status=case.status,
+                actual_event=case.actual_event,
+                error=case.error,
+                exit_code=case.exit_code,
+                stderr=case.stderr,
+                trace_exit_code=case.trace_exit_code,
+                trace=case.trace,
+                diagnostics=case.diagnostics,
+                warnings=case.warnings,
+                duration_ms=case.duration_ms,
+            )
+            for case in validation.cases
+        ]
+        replay = MpReplayReport(
+            ok=True,
+            graph_sha256=artifact.graph_sha256,
+            formula_sha256=formula_hash,
+            config_fingerprint=artifact.config_fingerprint,
+            environment_fingerprint=artifact.environment_fingerprint,
+            cases=observed,
+        )
+        compared = MpSiemSdk().compare(replay, evidence)
+        if not compared.ok:
+            raise MpSiemLoweringError("mp_artifact_not_ready:evidence_mismatch")
+
         upgraded = mp.model_copy(update={
             "provenance": mp.provenance.model_copy(update={"backend_version": MP_BACKEND_VERSION}),
             "rule": None,
             "formula": formula,
             "taxonomy_reference_hash": reference.content_hash,
-            "expected_events": expected_mp_events(bundle.spec),
-            "expected_rejections": expected_mp_rejections(bundle.spec),
+            "expected_events": expected_events,
+            "expected_rejections": sorted(rejections),
+            "expected_unsupported": [],
         })
         current = RuleController.replace_target(bundle, upgraded)
         current = RuleController.record_validation(current, "mp_siem_28.0", "passed")
@@ -132,6 +193,7 @@ class MpSiemBackend:
             "formula": formula,
             "expected_events": expected_mp_events(current.spec),
             "expected_rejections": expected_mp_rejections(current.spec),
+            "expected_unsupported": expected_mp_unsupported(current.spec),
         })
         current = RuleController.replace_target(current, completed)
         current = RuleController.record_validation(

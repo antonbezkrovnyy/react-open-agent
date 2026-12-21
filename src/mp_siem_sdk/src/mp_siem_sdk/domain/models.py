@@ -39,7 +39,7 @@ class MpSiemSdkConfig(SdkModel):
     max_formula_bytes: int = Field(default=1_000_000, ge=1, description="Maximum UTF-8 formula.xp size")
     max_raw_bytes: int = Field(default=1_000_000, ge=1, description="Maximum UTF-8 bytes in one physical RAW line")
     max_graph_bytes: int = Field(default=64_000_000, ge=1, description="Maximum graph artifact size retained in memory")
-    max_support_file_bytes: int = Field(default=16_000_000, ge=1, description="Maximum taxonomy/schema/appendix size")
+    max_support_file_bytes: int = Field(default=16_000_000, ge=1, description="Maximum taxonomy/schema/appendix or fingerprinted KB/lib file size")
     max_output_bytes: int = Field(default=16_000_000, ge=1, description="Maximum normalized JSON output size per case")
     trace_rejected_only: bool = Field(
         default=True,
@@ -72,6 +72,7 @@ class MpCaseResult(SdkModel):
     """Actual result of one normalizer-cli process compared with its expectation."""
 
     case_id: str = Field(description="Evidence case identifier")
+    raw_sha256: str = Field(default="", description="SHA-256 of the exact replayed RAW, before the trailing process newline")
     ok: bool = Field(description="Whether actual MP outcome matches the expectation")
     status: Literal["normalized", "rejected", "error"] = Field(description="Observed MP process outcome")
     expected_event: dict[str, object] | None = Field(default=None, description="Expected non-automatic event, if declared")
@@ -91,6 +92,7 @@ class MpObservedCase(SdkModel):
     """Expectation-independent runtime observation suitable for safe replay caching."""
 
     case_id: str
+    raw_sha256: str = Field(default="", description="SHA-256 identity of the exact observed RAW")
     status: Literal["normalized", "rejected", "error"]
     actual_event: dict[str, object] | None = None
     error: str | None = None

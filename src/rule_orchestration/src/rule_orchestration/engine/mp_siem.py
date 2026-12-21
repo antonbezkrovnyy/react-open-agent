@@ -1,5 +1,7 @@
 """Pure lowering of the closed RuBackup Semantic RuleSpec into the taxonomy MP AST."""
 
+from datetime import datetime, timezone
+import ipaddress
 from typing import NoReturn, cast
 
 from rule_orchestration.domain.models.operations import (
@@ -35,14 +37,61 @@ COORDINATED_MP_TAXONOMY = "mp_siem_28.0"
 RUBACKUP_RULE_ID = "rubackup.603.pool_group_deleted"
 
 
+def _parse_time(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _mp_time(case) -> str | None:
+    """Preserve the evidence instant; a non-UTC naive MP interpretation is unsupported."""
+    source = _parse_time(case.expected_captures.get("kv.eventTime"))
+    expected = _parse_time(case.expected_event.event_time)
+    if source is None or expected is None or expected.tzinfo is None:
+        return None
+    if source.tzinfo is None:
+        assumed = source.replace(tzinfo=timezone.utc)
+        if expected != assumed:
+            return None
+        source = assumed
+    rendered = source.isoformat(timespec="milliseconds")
+    if str(case.expected_captures.get("kv.eventTime")).endswith("Z"):
+        rendered = rendered.removesuffix("+00:00") + "Z"
+    return rendered
+
+
+def expected_mp_unsupported(spec: SemanticRuleSpec) -> list[str]:
+    """Evidence whose Native meaning cannot be preserved by the current MP lowering."""
+    if spec.rule_id != RUBACKUP_RULE_ID:
+        return []
+    unsupported = []
+    for case in spec.evidence.cases:
+        if case.kind == "positive" and _mp_time(case) is None:
+            unsupported.append(case.case_id)
+        if case.kind == "negative" and case.expected_error == "invalid_capture":
+            # MP may normalize and omit an invalid typed field; Native requires rejection.
+            unsupported.append(case.case_id)
+    return sorted(unsupported)
+
+
 def expected_mp_events(spec: SemanticRuleSpec) -> dict[str, dict[str, object]]:
-    """Return exact MP-specific non-automatic expectations for the RuBackup fixture."""
+    """Derive exact MP events from current evidence, allowing representation-only time changes."""
     if spec.rule_id != RUBACKUP_RULE_ID:
         return {}
-
-    def event(time: str, source: str, account: str | None, ip: str | None) -> dict[str, object]:
-        result: dict[str, object] = {
-            "time": time,
+    unsupported = set(expected_mp_unsupported(spec))
+    results = {}
+    for case in spec.evidence.cases:
+        if case.kind != "positive" or case.case_id in unsupported:
+            continue
+        expected = case.expected_event
+        source = expected.event_source
+        if not isinstance(source, str):
+            continue
+        event: dict[str, object] = {
+            "time": _mp_time(case),
             "id": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted",
             "event_src.vendor": "astra",
             "event_src.title": "rubackup",
@@ -55,31 +104,28 @@ def expected_mp_events(spec: SemanticRuleSpec) -> dict[str, dict[str, object]]:
             "object.type": "pool group",
             "msgid": "603",
         }
-        if account is not None:
-            result["subject.account.name"] = account
-        if ip is not None:
-            result["src.ip"] = ip
-        if source == "backup01.example.com":
-            result["event_src.hostname"] = source
+        if expected.account_name is not None:
+            event["subject.account.name"] = expected.account_name
+        if expected.source_ip is not None:
+            event["src.ip"] = expected.source_ip
+        try:
+            ipaddress.ip_address(source)
+        except ValueError:
+            event["event_src.hostname"] = source
         else:
-            result["event_src.ip"] = source
-        return result
-
-    return {
-        "ipv4_full_aware_timestamp": event("2026-12-18T12:34:56.000+03:00", "192.0.2.1", "admin", "192.0.2.10"),
-        "ipv6_naive_timestamp_with_context": event(
-            "2026-12-18T12:34:56.000Z", "2001:db8::1", "backup-operator", "2001:db8::20"
-        ),
-        "hostname_missing_optional_user_and_src": event(
-            "2026-12-18T12:00:00.000Z", "backup01.example.com", None, None
-        ),
-        "reject_invalid_source_ip": event("2026-12-18T12:00:00.000Z", "192.0.2.1", None, None),
-    }
+            event["event_src.ip"] = source
+        results[case.case_id] = event
+    return results
 
 
 def expected_mp_rejections(spec: SemanticRuleSpec) -> list[str]:
-    """Return evidence cases that MP must reject for the current fixture."""
-    return ["reject_missing_event_time", "reject_other_message_id"] if spec.rule_id == RUBACKUP_RULE_ID else []
+    """Every non-unsupported negative case must reject, independent of its stable ID."""
+    unsupported = set(expected_mp_unsupported(spec))
+    return sorted(
+        case.case_id
+        for case in spec.evidence.cases
+        if case.kind == "negative" and case.case_id not in unsupported
+    ) if spec.rule_id == RUBACKUP_RULE_ID else []
 
 
 class MpSiemLoweringError(ValueError):

@@ -396,43 +396,15 @@
           "subject": "account",
           "subject.account.name": "admin",
           "time": "2026-12-18T12:34:56.000+03:00"
-        },
-        "ipv6_naive_timestamp_with_context": {
-          "action": "remove",
-          "event_src.category": "Backup server",
-          "event_src.ip": "2001:db8::1",
-          "event_src.title": "rubackup",
-          "event_src.vendor": "astra",
-          "id": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted",
-          "importance": "info",
-          "msgid": "603",
-          "object": "resource",
-          "object.type": "pool group",
-          "src.ip": "2001:db8::20",
-          "status": "success",
-          "subject": "account",
-          "subject.account.name": "backup-operator",
-          "time": "2026-12-18T12:34:56.000Z"
-        },
-        "reject_invalid_source_ip": {
-          "action": "remove",
-          "event_src.category": "Backup server",
-          "event_src.ip": "192.0.2.1",
-          "event_src.title": "rubackup",
-          "event_src.vendor": "astra",
-          "id": "PT_Astra_RuBackup_syslog_603_Pool_group_deleted",
-          "importance": "info",
-          "msgid": "603",
-          "object": "resource",
-          "object.type": "pool group",
-          "status": "success",
-          "subject": "account",
-          "time": "2026-12-18T12:00:00.000Z"
         }
       },
       "expected_rejections": [
         "reject_missing_event_time",
         "reject_other_message_id"
+      ],
+      "expected_unsupported": [
+        "ipv6_naive_timestamp_with_context",
+        "reject_invalid_source_ip"
       ],
       "formula": "TEXT = '{event_src.ip=IPV4|event_src.ip=IPV6|event_src.hostname=HOSTNAME} RuBackup: CEF:{NUMBER}|RuBackup|RuBackup|{$version=UNTIL(\"|\")}{msgid=\"603\"}|Pool group deleted|{NUMBER}|{$kv=KEYVALUE(\" \", \"=\", \"\")}'\n\nsubject = \"account\"\naction = \"remove\"\nobject = \"resource\"\nstatus = \"success\"\nsubject.account.name = $kv[\"user\"]\nobject.type = \"pool group\"\nsrc.ip = csv($kv[\"src\"], \"/\", \"\")[0]\ntime = $kv[\"eventTime\"]\nimportance = \"info\"\nevent_src.vendor = \"astra\"\nevent_src.title = \"rubackup\"\nevent_src.category = \"Backup server\"\nid = \"PT_Astra_RuBackup_syslog_603_Pool_group_deleted\"\n",
       "provenance": {
@@ -710,7 +682,7 @@
       },
       "states": {
         "external": {
-          "detail": "MP import and differential replay have not run; SDK, KB and test MP SIEM are not confirmed.",
+          "detail": "No external result exists for the current artifact and replay run.",
           "evidence_hash": "",
           "spec_hash": "",
           "state": "unavailable"

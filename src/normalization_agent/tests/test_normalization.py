@@ -414,7 +414,7 @@ def timestamp_snapshot():
     context = CONTEXT
     transform = TransformDefinition(
         name="bsd_no_year",
-        description="Completes BSD timestamp with explicit context or current year in Moscow",
+        description="Completes BSD timestamp from an explicit aware observation reference",
         input_type="string",
         output_type="timestamp",
         implementation="bsd_timestamp_no_year_v1",
@@ -478,27 +478,30 @@ def timestamp_snapshot():
     return parser_snapshot, normalization_snapshot
 
 
-def test_timestamp_defaults_to_current_year_and_moscow(monkeypatch):
-    from datetime import datetime
-    from normalization_agent.engine import transforms
-
-    class FixedDateTime(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return cls(2026, 12, 10, 12, 0, 0, tzinfo=tz)
-
-    monkeypatch.setattr(transforms, "datetime", FixedDateTime)
+def test_timestamp_requires_aware_reference_and_is_repeatable_at_year_boundary():
     parser_snapshot, normalization_snapshot = timestamp_snapshot()
     result = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", CONTEXT)
+    repeated = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", CONTEXT)
+    assert result == repeated
     assert result.ok is True
     assert result.normalized["event_time"] == "2026-10-23T08:51:09+03:00"
     assert result.lineage[0].context["reference_time"] == "2026-12-04T12:00:00+03:00"
-    defaulted = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09")
-    assert defaulted.ok is True
-    assert defaulted.normalized["event_time"] == "2026-10-23T08:51:09+03:00"
+
+    missing = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09")
+    assert missing.ok is False
+    assert "event_time_computed:timestamp_requires_reference_time" in missing.errors
+
     january = NormalizationContext(reference_time="2026-01-01T00:00:00+03:00", timezone="Europe/Moscow")
     rolled = normalize(parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", january)
+    assert rolled == normalize(
+        parser_snapshot, normalization_snapshot, "test.timestamp", "Oct 23 08:51:09", january,
+    )
     assert rolled.normalized["event_time"] == "2025-10-23T08:51:09+03:00"
+
+
+def test_naive_reference_time_is_rejected_by_domain_contract():
+    with pytest.raises(ValueError, match="reference_time must include a timezone offset"):
+        NormalizationContext(reference_time="2026-01-01T00:00:00", timezone="Europe/Moscow")
 
 
 def test_bsd_timestamp_with_year_transform_uses_explicit_timezone_without_reference_time():
@@ -897,6 +900,26 @@ def test_multi_source_timestamp_parts_transform_with_and_without_year():
             ),
             TransformExample(
                 input={"month": "Feb", "day": "12", "time": "13:21:55"},
+                expected="2026-02-12T13:21:55+03:00",
+                context=context,
+            ),
+            TransformExample(
+                input={"year": "2023", "month": 2, "day": "12", "time": "13:21:55"},
+                expected="2023-02-12T13:21:55+03:00",
+                context=NormalizationContext(timezone="Europe/Moscow"),
+            ),
+            TransformExample(
+                input={"year": "2023", "month": "2", "day": "12", "time": "13:21:55"},
+                expected="2023-02-12T13:21:55+03:00",
+                context=NormalizationContext(timezone="Europe/Moscow"),
+            ),
+            TransformExample(
+                input={"month": 2, "day": "12", "time": "13:21:55"},
+                expected="2026-02-12T13:21:55+03:00",
+                context=context,
+            ),
+            TransformExample(
+                input={"month": "2", "day": "12", "time": "13:21:55"},
                 expected="2026-02-12T13:21:55+03:00",
                 context=context,
             ),

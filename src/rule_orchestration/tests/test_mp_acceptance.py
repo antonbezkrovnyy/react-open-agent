@@ -18,6 +18,7 @@ from rule_orchestration.services.mp_acceptance import (
 )
 from rule_orchestration.services.mp_siem import MpSiemBackend
 from rule_orchestration.services.native import NativeBackend, load_mp_siem_28_taxonomy
+from rule_orchestration.engine.mp_siem import expected_mp_unsupported
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 
 
@@ -139,6 +140,25 @@ def _successful_handler(bundle: RuleBundle, taxonomy: TaxonomySnapshot) -> Calla
     return handle
 
 
+@pytest.fixture
+def bundle() -> RuleBundle:
+    """Process tests use the evidence subset whose Native semantics MP can preserve."""
+    from rule_orchestration.services.rubackup import synthetic_rubackup_603_bundle
+
+    initial = synthetic_rubackup_603_bundle()
+    unsupported = set(expected_mp_unsupported(initial.spec))
+    evidence = initial.spec.evidence.model_copy(update={
+        "cases": [case for case in initial.spec.evidence.cases if case.case_id not in unsupported],
+        "content_hash": "",
+    }).identified()
+    spec = initial.spec.model_copy(update={
+        "evidence": evidence,
+        "evidence_hash": "",
+        "content_hash": "",
+    }).identified()
+    return MpSiemBackend.run(RuleController.create_bundle(spec), load_mp_siem_28_taxonomy()).bundle
+
+
 def test_missing_environment_inputs_are_explicitly_acceptance_unavailable(
     tmp_path: Path,
     bundle: RuleBundle,
@@ -214,6 +234,24 @@ def test_invalid_timeout_is_unavailable_before_execution(
     run = MpAcceptanceAdapter(runner=_NoRunner()).run(bundle, environment)  # type: ignore[arg-type]
     assert run.report.state == "acceptance_unavailable"
     assert run.report.processes_started == 0
+
+
+def test_unsupported_native_outcomes_block_differential_before_any_process(tmp_path: Path) -> None:
+    from rule_orchestration.services.rubackup import synthetic_rubackup_603_bundle
+
+    bundle = synthetic_rubackup_603_bundle()
+    taxonomy = load_mp_siem_28_taxonomy()
+    run = MpAcceptanceAdapter(runner=_NoRunner()).run(bundle, _environment(tmp_path, taxonomy))  # type: ignore[arg-type]
+
+    assert run.report.state == "acceptance_unavailable"
+    assert run.report.differential == "not_run"
+    assert run.report.processes_started == 0
+    assert {case.case_id for case in run.report.cases} == {
+        "ipv6_naive_timestamp_with_context",
+        "reject_invalid_source_ip",
+    }
+    assert all(case.status == "acceptance_unavailable" for case in run.report.cases)
+    assert run.bundle.target("mp_siem_28.0").states.replay.state == "pending"
 
 
 def test_fake_all_case_match_checks_command_cleanup_and_still_does_not_claim_acceptance(

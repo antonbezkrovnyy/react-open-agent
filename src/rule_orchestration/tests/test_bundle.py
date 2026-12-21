@@ -137,6 +137,39 @@ def test_official_formula_without_custom_ast_is_a_valid_artifact(bundle: RuleBun
     assert render_mp_formula(restored) == "TEXT = 'officially validated example'"
 
 
+@pytest.mark.parametrize("change", ["formula", "taxonomy"])
+def test_artifact_change_and_failed_validation_reset_downstream_results(
+    bundle: RuleBundle,
+    change: str,
+) -> None:
+    mp = bundle.target("mp_siem_28.0").model_copy(update={
+        "rule": None,
+        "formula": "TEXT = 'old official artifact'",
+        "expected_unsupported": [],
+    })
+    current = RuleController.replace_target(bundle, mp)
+    current = RuleController.record_validation(current, "mp_siem_28.0", "passed")
+    current = RuleController.record_replay(current, "mp_siem_28.0", "passed")
+    current = RuleController.record_external(current, "mp_siem_28.0", "passed")
+    old = current.target("mp_siem_28.0")
+    changed = old.model_copy(update=(
+        {"formula": "TEXT = 'new official artifact'"}
+        if change == "formula" else {"taxonomy_reference_hash": "0" * 64}
+    ))
+
+    reset = RuleController.replace_target(current, changed)
+    states = reset.target("mp_siem_28.0").states
+    assert states.validation.state == "pending"
+    assert states.replay.state == "pending"
+    assert states.external.state == "unavailable"
+
+    failed = RuleController.record_validation(reset, "mp_siem_28.0", "failed")
+    states = failed.target("mp_siem_28.0").states
+    assert states.validation.state == "failed"
+    assert states.replay.state == "pending"
+    assert states.external.state == "unavailable"
+
+
 def test_target_lookup_has_stable_error_for_broken_bundle(bundle: RuleBundle) -> None:
     broken = RuleBundle.model_construct(
         schema_version=1,

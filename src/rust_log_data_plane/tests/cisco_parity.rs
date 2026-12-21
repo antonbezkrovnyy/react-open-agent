@@ -8,7 +8,7 @@ use serde_json::Value;
 
 fn artifact(name: &str) -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../research")
+        .join("tests/fixtures")
         .join(name)
 }
 

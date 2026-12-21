@@ -203,6 +203,26 @@ def test_run_updates_only_native_states_and_preserves_offline_release(spec: Sema
     assert mp.states.external.state == "unavailable"
 
 
+def test_failed_native_rerun_never_preserves_previous_replay_success(
+    spec: SemanticRuleSpec,
+    bundle: RuleBundle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = NativeBackend.run(bundle, load_mp_siem_28_taxonomy())
+    assert first.bundle.target("native").states.replay.state == "passed"
+
+    def fail_lowering(*_args):
+        raise NativeLoweringError("native_candidate_validation_failed:synthetic_rerun")
+
+    monkeypatch.setattr("rule_orchestration.services.native.lower_native", fail_lowering)
+    second = NativeBackend.run(first.bundle, load_mp_siem_28_taxonomy())
+    native = second.bundle.target("native")
+    assert second.candidate is None and second.replay is None
+    assert native.states.validation.state == "failed"
+    assert native.states.replay.state == "pending"
+    assert native.states.external.state == "not_applicable"
+
+
 def test_replay_rejects_candidate_from_other_spec_identity(spec: SemanticRuleSpec) -> None:
     candidate = lower_native(spec, load_mp_siem_28_taxonomy())
     changed = spec.model_copy(update={"description": "Changed semantic identity", "content_hash": ""}).identified()

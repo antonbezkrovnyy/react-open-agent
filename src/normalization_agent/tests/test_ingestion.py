@@ -1,5 +1,5 @@
 """Normalization outbox identity, leased claims, controller research and replay gates."""
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from normalization_agent.entrypoints import ingest
@@ -32,6 +32,19 @@ def test_enqueue_identity_includes_release_exact_raw_and_validated_context(postg
     assert first["parser_release"] == service.parser_snapshot.version
     assert first["context"]["timestamp_rollover"] == "past"
     assert get_ingestion(first["ingestion_id"])["raw"] == RAW
+
+
+def test_ingestion_controller_persists_one_aware_reference_time_across_replays(postgres_registry):
+    service = _service()
+    record = ingest.enqueue_raw("test.auth", RAW, service=service)
+    first, replay, expected = ingest._capture_and_replay(service, record)
+    second, _, _ = ingest._capture_and_replay(service, record)
+    reference = datetime.fromisoformat(first["context"]["reference_time"])
+    assert reference.utcoffset() is not None
+    assert reference == datetime.fromisoformat(record["created_at"])
+    assert second["evidence_id"] == first["evidence_id"]
+    assert second["context"] == first["context"]
+    assert replay["ok"] is True and expected["ok"] is True
 
 
 def test_claim_due_is_atomic_across_sessions(postgres_registry):

@@ -10,10 +10,21 @@ import re
 
 
 def normalize_vector(vector: list[float]) -> list[float]:
-    norm = math.sqrt(sum(value * value for value in vector))
-    if not norm:
+    """Return a finite unit vector or reject malformed provider data before indexing."""
+    try:
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in vector):
+            raise ValueError("embedding_provider_invalid_vector")
+        values = [float(value) for value in vector]
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError("embedding_provider_invalid_vector") from error
+    if not values or any(not math.isfinite(value) for value in values):
+        raise ValueError("embedding_provider_invalid_vector")
+    norm = math.hypot(*values)
+    if not math.isfinite(norm):
+        raise ValueError("embedding_provider_invalid_vector")
+    if norm == 0:
         raise ValueError("embedding_provider_returned_zero_vector")
-    return [value / norm for value in vector]
+    return [value / norm for value in values]
 
 
 def encode(client, text: str, model: str) -> list[float]:

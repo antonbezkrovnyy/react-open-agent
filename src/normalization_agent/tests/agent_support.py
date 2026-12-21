@@ -14,11 +14,11 @@ def fake_model(monkeypatch):
     monkeypatch.setattr(normalization_agent, "make_model", lambda: object())
 
 
-def accepted(tools, parser_id, reason, usage=None):
+def accepted(tools, parser_id, reason, usage=None, decision="extend"):
     validation = tools["validate_draft"].invoke({})
     assert validation["ok"] is True, validation
     response = NormalizationResponse(
-        decision="extend",
+        decision=decision,
         parser_id=parser_id,
         reason=reason,
         state_hash=validation["state_hash"],

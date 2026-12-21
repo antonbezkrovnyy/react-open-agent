@@ -260,6 +260,7 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
 
 - **Граница этой финализации.** Открытый `ToolResult` остаётся документированным
   маркером, полная декомпозиция ResearchReport и Code Evolution auto-apply не являются
-  долгом текущего контура. Общие находки `agent_core` (absolute websearch privacy и
-  finite/nonzero embedding validation) требуют отдельного решения владельца и smoke
-  всех потребителей; они не маскируются под parser-only правки.
+  долгом текущего контура. Общие находки `agent_core` закрыты 2026-12-21: vectors
+  проверяются на numeric/finite/nonzero, websearch блокирует известные RAW/IPv4/IPv6
+  до HTTP и честно документирует conservative, а не абсолютную гарантию. Прогоны всех
+  потребителей и live-smoke выполнены в общем audit remediation.

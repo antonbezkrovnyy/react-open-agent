@@ -32,6 +32,9 @@ pub fn verify_golden(engine: &FamilyEngine, golden: &Value) -> Result<GoldenRepo
     let cases = golden["cases"]
         .as_array()
         .ok_or_else(|| "invalid_golden_cases".to_string())?;
+    if cases.is_empty() {
+        return Err("empty_golden_cases".to_string());
+    }
     let mut mismatches = Vec::new();
     let mut matched = 0;
     for (index, case) in cases.iter().enumerate() {
@@ -79,4 +82,29 @@ fn result_differences(actual: &ProcessResult, expected: &Value) -> Vec<String> {
         }
     }
     differences
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bundle::FamilyBundle;
+    use serde_json::json;
+
+    #[test]
+    fn empty_golden_cases_are_rejected() {
+        let bundle = FamilyBundle::from_json(include_str!(
+            "../tests/fixtures/r030-cisco-acl-verdict.bundle.json"
+        ))
+        .unwrap();
+        let engine = FamilyEngine::new(bundle).unwrap();
+        let golden = json!({
+            "compatibility_hash": engine.bundle.compatibility_hash.as_str(),
+            "cases": []
+        });
+
+        assert_eq!(
+            verify_golden(&engine, &golden).unwrap_err(),
+            "empty_golden_cases"
+        );
+    }
 }

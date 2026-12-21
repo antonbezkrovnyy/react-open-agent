@@ -103,7 +103,7 @@ def test_invoke_loop_records_checkpoint_and_marks_session_work_unsaved(monkeypat
     from normalization_agent import agent as normalization_agent
     from normalization_agent.services import cases
     from normalization_agent.services.workbench import normalization_work
-    from tests.agent_support import blocked, fake_model
+    from tests.agent_support import accepted, fake_model
     from tests.test_normalization import RAW, runtime_snapshot
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()
@@ -117,17 +117,24 @@ def test_invoke_loop_records_checkpoint_and_marks_session_work_unsaved(monkeypat
                 {"messages": messages}, SimpleNamespace(stream_writer=lambda _: None),
             )
             assert update is not None
-            return {"messages": [blocked("test.auth", "Checkpoint trace only.")]}
+            tools = {item.name: item for item in captured["tools"]}
+            return {"messages": [accepted(tools, "test.auth", "Checkpoint trace only.")]}
 
     def create(model, tools, system_prompt, middleware=None, **_):
         captured["middleware"] = middleware
+        captured["tools"] = tools
         return FakeAgent()
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", create)
     monkeypatch.setattr(cases, "case_status", lambda _: status())
     monkeypatch.setattr(cases, "get_case", lambda _: {
-        "case_id": "case-workspace", "status": "submitted", "form": {},
+        "case_id": "case-workspace",
+        "status": "submitted",
+        "parser_id": "test.auth",
+        "raw": RAW,
+        "context": {"reference_time": "2026-12-04T12:00:00+03:00"},
+        "form": {},
     })
     monkeypatch.setattr(cases, "derive_verdict", lambda *_args, **_kwargs: {
         "verdict": "extend", "parser_id": "test.auth", "normalize_errors": [],

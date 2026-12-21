@@ -1,4 +1,6 @@
+import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -253,6 +255,20 @@ def test_expected_normalization_cannot_be_replaced_by_rejection(tmp_path: Path) 
     assert result.ok is False and report.replay_ok is False
 
 
+def test_compare_rejects_observation_from_another_raw(tmp_path: Path) -> None:
+    sdk = MpSiemSdk(runner=Runner())
+    config = make_config(tmp_path)
+    compiled = sdk.compile_formula("formula", config)
+    assert compiled.artifact is not None
+    replayed = sdk.replay(compiled.artifact, [case()], config)
+    observed = replayed.cases[0].model_copy(update={
+        "raw_sha256": hashlib.sha256(b"other raw").hexdigest(),
+    })
+    compared = sdk.compare(replayed.model_copy(update={"cases": [observed]}), [case()])
+    assert compared.ok is False
+    assert compared.cases[0].error == "mp_sdk_config_invalid:replay_raw_mismatch"
+
+
 def test_split_compile_replay_compare_and_expectation_only_cache(tmp_path: Path) -> None:
     runner = Runner()
     sdk = MpSiemSdk(runner=runner)
@@ -295,6 +311,24 @@ def test_cache_keys_include_config_and_environment(tmp_path: Path, monkeypatch) 
     changed_environment = sdk.validate("formula", [case()], config)
     assert changed_environment.environment_fingerprint != first.environment_fingerprint
     assert runner.rcc_calls == 3
+
+
+def test_nested_knowledge_base_content_changes_invalidate_replay_cache(tmp_path: Path) -> None:
+    nested = tmp_path / "nested" / "rules.txt"
+    nested.parent.mkdir()
+    nested.write_bytes(b"one")
+    runner = Runner()
+    sdk = MpSiemSdk(runner=runner)
+    config = make_config(tmp_path)
+    first = sdk.validate("formula", [case()], config)
+    before = nested.stat()
+
+    # Preserve size and mtime: only a content hash can detect this edit.
+    nested.write_bytes(b"two")
+    os.utime(nested, ns=(before.st_atime_ns, before.st_mtime_ns))
+    second = sdk.validate("formula", [case()], config)
+    assert second.config_fingerprint != first.config_fingerprint
+    assert runner.rcc_calls == 2
 
 
 def test_cache_is_lru_bounded_and_results_are_defensive_copies(tmp_path: Path) -> None:
@@ -359,6 +393,7 @@ def test_filesystem_and_invalid_taxonomy_errors_do_not_escape(tmp_path: Path, mo
     monkeypatch.setattr(Path, "open", denied)
     failed = sdk.validate("formula", [case()], config)
     assert failed.errors == ["mp_sdk_filesystem_failed:config:PermissionError"]
+    assert failed.errors[0].split(":")[0] == "mp_sdk_filesystem_failed"
 
 
 def test_graph_and_normalized_output_size_limits(tmp_path: Path) -> None:

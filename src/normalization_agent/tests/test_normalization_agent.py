@@ -210,7 +210,7 @@ def test_agent_save_and_publish_use_existing_gates(monkeypatch, postgres_registr
             tools = {item.name: item for item in captured["tools"]}
             assert "save_draft" not in tools
             assert "publish_draft" not in tools
-            return {"messages": [accepted(tools, "test.auth", "Draft passed the release gates.")]}
+            return {"messages": [accepted(tools, "test.auth", "Draft passed the release gates.", decision="reuse")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
@@ -266,7 +266,7 @@ def test_failed_upsert_mapping_does_not_mutate_local_work(monkeypatch):
             assert validation["ok"] is True
             preview = tools["preview_normalization"].invoke({"raw": RAW})
             assert preview["normalized"]["event"] == "Accepted"
-            return {"messages": [accepted(tools, "test.auth", "Invalid upsert rejected without partial mutation.")]}
+            return {"messages": [accepted(tools, "test.auth", "Invalid upsert rejected without partial mutation.", decision="reuse")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
@@ -291,11 +291,13 @@ def test_repeated_failed_preview_stops_with_validation_loop_feedback(monkeypatch
 
     class FakeAgent:
         def invoke(self, payload, config=None):
-            preview = next(item for item in captured["tools"] if item.name == "preview_normalization")
-            first = preview.invoke({"raw": RAW})
-            second = preview.invoke({"raw": RAW})
-            assert first["stop_required"] is False
-            assert second["stop_required"] is True
+            if not captured.get("previewed"):
+                preview = next(item for item in captured["tools"] if item.name == "preview_normalization")
+                first = preview.invoke({"raw": RAW})
+                second = preview.invoke({"raw": RAW})
+                assert first["stop_required"] is False
+                assert second["stop_required"] is True
+                captured["previewed"] = True
             return {"messages": [blocked("test.auth", "Stopped before a third identical preview.")]}
 
     fake_model(monkeypatch)
@@ -414,7 +416,7 @@ def test_premature_text_response_is_rejected_and_repaired_with_structured_respon
             recovery = payload["messages"][-1]
             assert recovery.type == "human"
             assert "invalid_structured_response" in recovery.content
-            return {"messages": [accepted(tools, "test.auth", "Structured response completed after recovery.")]}
+            return {"messages": [accepted(tools, "test.auth", "Structured response completed after recovery.", decision="reuse")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(normalization_agent, "create_agent", lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent())
@@ -428,7 +430,7 @@ def test_premature_text_response_is_rejected_and_repaired_with_structured_respon
     )
     assert result["ok"] is True
     assert result["completion_attempts"] == 2
-    assert result["response"]["decision"] == "extend"
+    assert result["response"]["decision"] == "reuse"
     assert result["response"]["state_hash"] == result["validation"]["state_hash"]
 
 
@@ -444,7 +446,7 @@ def test_trajectory_records_prompt_hash_messages_and_summary(monkeypatch, tmp_pa
     class FakeAgent:
         def invoke(self, payload, config=None):
             tools = {item.name: item for item in captured["tools"]}
-            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "Готово")]}
+            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "Готово", decision="reuse")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(
@@ -519,7 +521,7 @@ def test_runner_feedback_closes_after_recovery(monkeypatch, postgres_registry):
             if turns["n"] == 1:
                 return {"messages": [*payload["messages"], AIMessage(content="не JSON")]}
             tools = {item.name: item for item in captured["tools"]}
-            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "Готово")]}
+            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "Готово", decision="reuse")]}
 
     fake_model(monkeypatch)
     monkeypatch.setattr(
@@ -642,11 +644,11 @@ def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgre
             tools = {item.name: item for item in captured["tools"]}
             if turns["n"] == 1:
                 # модель пытается уйти валидным ответом без submit - гейт не пропустит
-                return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row")]}
+                return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row", decision="reuse")]}
             tools["set_case"].invoke({"case_id": case["case_id"], "reason": "active release covers the row", "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"}})
             submitted = tools["submit"].invoke({"case_id": case["case_id"]})
             assert submitted["ok"] is True, submitted
-            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row")]}
+            return {"messages": [*payload["messages"], accepted(tools, "test.auth", "covers the row", decision="reuse")]}
 
     monkeypatch.setattr(
         normalization_agent, "create_agent",
@@ -674,3 +676,167 @@ def test_case_form_gate_requires_submit_before_final_answer(monkeypatch, postgre
         "blocking_feedback_ids": [],
     }
     assert "draft" not in result, "reuse без изменений не заводит черновик"
+
+
+@pytest.mark.parametrize(("scenario", "expected", "wrong"), [
+    ("reuse", "reuse", "extend"),
+    ("extend", "extend", "reuse"),
+    ("new_profile", "new_profile", "blocked"),
+    ("blocked", "blocked", "reuse"),
+])
+def test_case_less_wrong_decision_is_rejected_for_every_derived_branch(
+    monkeypatch, postgres_registry, scenario, expected, wrong,
+):
+    from normalization_agent.domain.models.registry import NormalizationSnapshot
+    from normalization_agent.domain.models.response import NormalizationResponse
+
+    parser_snapshot, snapshot = runtime_snapshot()
+    base = NormalizationSnapshot() if scenario == "new_profile" else snapshot
+    raw = "Failed 22 host1" if scenario == "blocked" else RAW
+    captured = {}
+    turns = {"count": 0}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            turns["count"] += 1
+            if turns["count"] == 2:
+                captured["recovery"] = json.loads(payload["messages"][-1].content)
+            tools = {item.name: item for item in captured["tools"]}
+            if scenario == "extend" and turns["count"] == 1:
+                assert tools["upsert_field"].invoke({"field": {
+                    "name": "decision_extension", "type": "string", "description": "Derived extend fixture",
+                }})["ok"] is True
+            validation = tools["validate_draft"].invoke({})
+            assert validation["ok"] is True, validation
+            decision = wrong if turns["count"] == 1 else expected
+            response = NormalizationResponse(
+                decision=decision,
+                parser_id="test.auth",
+                reason="Decision must be derived from registry facts.",
+                state_hash=validation["state_hash"],
+                limitations=["Parser rejects this observation."] if decision == "blocked" else [],
+            )
+            return {"messages": [*payload["messages"], AIMessage(content=response.model_dump_json())]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Return a verified decision without case tools",
+        raw,
+        "test.auth",
+        normalization_work(snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=base,
+    )
+
+    assert turns["count"] == 2, result
+    assert captured["recovery"]["error"] == "decision_mismatch"
+    assert captured["recovery"]["expected_decision"] == expected
+    assert captured["recovery"]["actual_decision"] == wrong
+    assert result["response"]["decision"] == expected
+    assert result["ok"] is (expected != "blocked")
+    from normalization_agent.storage.feedback import list_feedback
+    assert list_feedback("open", category="decision_mismatch") == []
+
+
+@pytest.mark.parametrize("target_mode", ["native", "mp"])
+def test_controller_rejects_mismatched_case_before_model_or_case_writes(
+    monkeypatch, postgres_registry, target_mode,
+):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    import normalization_agent.services.parser_registry as parser_registry_shim
+    monkeypatch.setattr(parser_registry_shim, "load_active", lambda: parser_snapshot)
+    from normalization_agent.services.cases import get_case, start_case
+
+    wrong_cases = [start_case("test.other", RAW), start_case("test.auth", "Failed 22 host1")]
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("model must not start")),
+    )
+    for wrong in wrong_cases:
+        with pytest.raises(ValueError, match="case_scope_mismatch"):
+            normalization_agent.suggest(
+                "Use only the bound observation",
+                RAW,
+                "test.auth",
+                normalization_work(normalization_snapshot, "test.auth"),
+                parser_snapshot=parser_snapshot,
+                normalization_snapshot=normalization_snapshot,
+                case_id=wrong["case_id"],
+                target_mode=target_mode,
+            )
+        assert get_case(wrong["case_id"])["form"]["reason"] is None
+        assert get_case(wrong["case_id"])["form"]["draft_id"] is None
+
+
+def test_failed_submit_can_repair_and_resubmit_latest_draft(monkeypatch, postgres_registry):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    import normalization_agent.services.parser_registry as parser_registry_shim
+    monkeypatch.setattr(parser_registry_shim, "load_active", lambda: parser_snapshot)
+    from normalization_agent.services.cases import get_case, start_case
+    from normalization_agent.services.publication import publish_draft
+    from normalization_agent.storage.drafts import save_draft
+
+    saved = save_draft(normalization_snapshot, parser_release=parser_snapshot.version)
+    assert publish_draft(saved["draft_id"], parser_snapshot)["ok"] is True
+    case = start_case("test.auth", RAW)
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {item.name: item for item in captured["tools"]}
+            assert tools["upsert_field"].invoke({"field": {
+                "name": "before_failed_submit", "type": "string", "description": "First saved candidate",
+            }})["ok"] is True
+            first = tools["submit"].invoke({"case_id": case["case_id"]})
+            assert first["error"] == "case_form_incomplete"
+            first_draft_id = get_case(case["case_id"])["form"]["draft_id"]
+            assert first_draft_id is not None
+            assert get_case(case["case_id"])["status"] == "open"
+
+            assert tools["upsert_field"].invoke({"field": {
+                "name": "after_failed_submit", "type": "string", "description": "Repaired saved candidate",
+            }})["ok"] is True
+            assert tools["set_case"].invoke({
+                "case_id": case["case_id"],
+                "reason": "The repaired candidate now has a complete observation form",
+                "unused_capture_reasons": {"host": "Peer hostname is not required by this normalized profile"},
+            })["ok"] is True
+            second = tools["submit"].invoke({"case_id": case["case_id"]})
+            assert second["ok"] is True, second
+            second_draft_id = second["case"]["form"]["submitted_result"]["draft_id"]
+            assert second_draft_id is not None and second_draft_id != first_draft_id
+            captured["draft_ids"] = (first_draft_id, second_draft_id)
+            call = AIMessage(content="", tool_calls=[{
+                "id": "submit-repaired", "name": "submit", "args": {"case_id": case["case_id"]},
+            }])
+            message = ToolMessage(
+                content=json.dumps(second), tool_call_id="submit-repaired", name="submit",
+            )
+            return {"messages": [*payload["messages"], call, message]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent, "create_agent",
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Repair the failed submission and submit the latest draft",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+        allow_save=True,
+        case_id=case["case_id"],
+    )
+
+    assert result["ok"] is True, result
+    first_draft_id, second_draft_id = captured["draft_ids"]
+    assert result["draft"]["draft_id"] == second_draft_id != first_draft_id
+    assert result["case"]["form"]["submitted_result"]["draft_id"] == second_draft_id
+    assert result["response"]["decision"] == "extend"

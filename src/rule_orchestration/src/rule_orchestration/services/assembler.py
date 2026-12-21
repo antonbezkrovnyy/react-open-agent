@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pydantic import TypeAdapter
-from mp_siem_sdk import MpGraphArtifact, MpValidationReport
+from mp_siem_sdk import MpGraphArtifact, MpSiemSdkConfig, MpValidationReport
 
 from rule_orchestration.domain.models.bundle import RuleBundle
 from rule_orchestration.domain.models.evidence import EvidenceCorpus
@@ -106,6 +106,7 @@ def run_agent_candidate(
     mp_artifact: MpGraphArtifact | None = None,
     mp_formula: str | None = None,
     mp_validation: MpValidationReport | None = None,
+    mp_config: MpSiemSdkConfig | None = None,
 ) -> AgentCandidateRun:
     """Run deterministic assembly or consume one already validated official MP artifact."""
     spec = assemble_agent_candidate(
@@ -119,9 +120,14 @@ def run_agent_candidate(
     supplied = (mp_artifact, mp_formula, mp_validation)
     if any(item is not None for item in supplied) and not all(item is not None for item in supplied):
         raise ValueError("coordinated_payload_invalid:mp_artifact:formula_graph_validation")
+    if any(item is not None for item in supplied) and mp_config is None:
+        raise ValueError("coordinated_payload_invalid:mp_config:required")
     if mp_artifact is not None and mp_formula is not None and mp_validation is not None:
-        mp = MpSiemBackend.supply(candidate, mp_formula, mp_artifact, mp_validation)
+        assert mp_config is not None
+        mp = MpSiemBackend.supply(candidate, mp_formula, mp_artifact, mp_validation, mp_config)
     else:
+        if mp_config is not None:
+            raise ValueError("coordinated_payload_invalid:mp_config:artifact_required")
         mp = MpSiemBackend.run(candidate, taxonomy)
     native = NativeBackend.run(mp.bundle, taxonomy)
     return AgentCandidateRun(spec=spec, mp=mp, native=native, bundle=native.bundle)

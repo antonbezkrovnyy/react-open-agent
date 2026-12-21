@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from mp_siem_sdk import MpReferenceSearch
-from mp_siem_sdk.services.semantic import normalize_vector
+from mp_siem_sdk.services.semantic import SemanticIndex, normalize_vector
 
 
 class _Embeddings:
@@ -61,6 +61,13 @@ def test_vector_normalization_uses_euclidean_norm() -> None:
         normalize_vector([0.0, 0.0])
 
 
+def test_semantic_index_rejects_provider_cardinality_mismatch() -> None:
+    client = _Client()
+    client.embeddings.create = lambda *, model, input: type("Response", (), {"data": []})()
+    with pytest.raises(ValueError, match="embedding_provider_count_mismatch"):
+        SemanticIndex(client, "fake").ensure_complete({"doc": "text"})
+
+
 def test_semantic_fallback_retrieves_concepts_and_reuses_index(tmp_path: Path) -> None:
     _corpus(tmp_path)
     client = _Client()
@@ -115,6 +122,17 @@ def test_provider_failure_preserves_stable_diagnostic_code(tmp_path: Path) -> No
     found = search.search("TEXT")
     assert found["provider_mode"] == "lexical_fallback:ValueError:embedding_provider_count_mismatch"
     assert found["warnings"] == [found["provider_mode"]]
+
+
+def test_provider_failure_drops_semantic_only_candidates(tmp_path: Path) -> None:
+    _corpus(tmp_path)
+    search = MpReferenceSearch(tmp_path, embedding_client=_Client(fail=True), embedding_model="fake")
+    found = search.search("term-that-does-not-occur")
+    assert found["ok"] is True
+    assert found["provider_mode"] == "lexical_fallback:RuntimeError"
+    assert found["match_mode"] == "none"
+    assert found["items"] == []
+    assert found["total"] == 0
 
 
 def test_provider_failure_is_honest_lexical_fallback(tmp_path: Path) -> None:

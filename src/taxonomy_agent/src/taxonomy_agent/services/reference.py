@@ -13,7 +13,7 @@ SUPPORTED_TAXONOMIES = (DEFAULT_TAXONOMY, "mp_siem_28.0")
 @lru_cache(maxsize=2)
 def _reference_content(taxonomy: str) -> str:
     if taxonomy not in SUPPORTED_TAXONOMIES:
-        raise ValueError(f"Unsupported bundled taxonomy reference: {taxonomy}")
+        raise ValueError(f"taxonomy_reference_scope_mismatch:expected={SUPPORTED_TAXONOMIES}:actual={taxonomy}")
     return files("taxonomy_agent.reference").joinpath(f"{taxonomy}.json").read_text(encoding="utf-8")
 
 

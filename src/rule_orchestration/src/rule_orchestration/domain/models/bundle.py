@@ -164,11 +164,15 @@ class MpSiemVariant(RegistryModel):
     )
     expected_events: dict[str, dict[str, object]] = Field(
         default_factory=dict,
-        description="MP-specific exact non-automatic events by evidence case id, including accepted negative-source cases",
+        description="MP-specific exact non-automatic events for supported positive evidence case ids",
     )
     expected_rejections: list[str] = Field(
         default_factory=list,
         description="Evidence case ids that MP must reject instead of producing a normalized event",
+    )
+    expected_unsupported: list[str] = Field(
+        default_factory=list,
+        description="Evidence case ids whose Native meaning the current MP lowering cannot preserve",
     )
     states: TargetStates = Field(description="Independent MP validation, replay and external states")
 
@@ -180,9 +184,13 @@ class MpSiemVariant(RegistryModel):
             raise ValueError("mp_artifact_state_invalid:passed_without_artifact")
         if self.rule is not None and self.taxonomy_reference_hash is None:
             raise ValueError("mp_artifact_state_invalid:missing_taxonomy_hash")
-        conflicts = sorted(set(self.expected_events).intersection(self.expected_rejections))
-        if conflicts:
-            raise ValueError(f"mp_evidence_conflict:{','.join(conflicts)}")
+        supported = set(self.expected_events).union(self.expected_rejections)
+        conflicts = sorted(supported.intersection(self.expected_unsupported))
+        duplicate_outcomes = sorted(set(self.expected_events).intersection(self.expected_rejections))
+        if conflicts or duplicate_outcomes:
+            raise ValueError(f"mp_evidence_conflict:{','.join(sorted(set(conflicts + duplicate_outcomes)))}")
+        if self.states.replay.state == "passed" and self.expected_unsupported:
+            raise ValueError("mp_artifact_not_ready:unsupported_evidence")
         return self
 
     def invalidate(self, spec_hash: str, evidence_hash: str) -> "MpSiemVariant":

@@ -1,110 +1,47 @@
+from pathlib import Path
+import sys
+
+import pytest
+
+from agent_core.error_coverage import duplicate_catalog_codes, scan_source
 from taxonomy_agent.domain import ERROR_CATALOG
+from taxonomy_agent.services.reference import SUPPORTED_TAXONOMIES, load_taxonomy
 
 
-# Bare public literals complement the real-emitter assertions in the other test modules.
-CATALOGUED_EMITTER_CODES = {
-    "taxonomy_content_hash_mismatch",
-    "taxonomy_mismatch",
-    "taxonomy_reference_scope_mismatch",
-    "taxonomy_coordinated_scope_forbidden",
-    "parser_id_mismatch",
-    "normalization_release_mismatch",
-    "missing_parser_description",
-    "missing_normalized_metadata",
-    "missing_normalized_lineage",
-    "normalization_failed",
-    "taxonomy_observation_mismatch",
-    "unknown_taxonomy_field",
-    "automatic_field_forbidden",
-    "unsupported_condition_format",
-    "invalid_mapping_timezone",
-    "naive_datetime_requires_timezone",
-    "invalid_datetime",
-    "unmapped_value",
-    "unmapped_normalized",
-    "mapping_evidence_mismatch",
-    "mapping_order_violation",
-    "mp_parse_error",
-    "mp_unsupported_construct",
-    "mp_duplicate_target",
-    "mp_duplicate_variable",
-    "mp_undefined_variable",
-    "mp_capture_type_mismatch",
-    "mp_expression_type_mismatch",
-    "mp_keyvalue_not_terminal",
-    "mp_reference_hash_mismatch",
-    "missing_required_field",
-    "invalid_number",
-    "invalid_ip",
-    "invalid_datetime_utc",
-    "invalid_enum",
-    "invalid_field_type",
-    "unsupported_taxonomy_type",
-    "invalid_source_name",
-    "invalid_id_format",
-    "invalid_event_src_hostname",
-    "invalid_category_hierarchy",
-    "semantic_action_result_conflict",
-    "invalid_taxonomy_kind",
-    "invalid_search_mode",
-    "invalid_search_limit",
-    "taxonomy_mapping_not_found",
-    "stale_normalization_release",
-    "taxonomy_draft_not_found",
-    "taxonomy_draft_version_must_be_zero",
-    "stale_taxonomy_draft",
-    "taxonomy_validation_failed",
-    "semantic_index_failed",
-    "taxonomy_active_release_metadata_missing",
-    "taxonomy_active_release_missing",
-    "taxonomy_observation_failed",
-    "taxonomy_case_not_found",
-    "taxonomy_case_already_submitted",
-    "taxonomy_case_stale",
-    "taxonomy_case_scope_forbidden",
-    "taxonomy_case_form_incomplete",
-    "taxonomy_case_draft_changed",
-    "taxonomy_case_validation_required",
-    "taxonomy_case_verdict_mismatch",
-    "taxonomy_mapping_not_created",
-    "taxonomy_mapping_scope_forbidden",
-    "taxonomy_mapping_missing",
-    "taxonomy_research_not_found",
-    "taxonomy_research_already_finished",
-    "taxonomy_feedback_not_found",
-    "taxonomy_feedback_resolution_required",
-    "invalid_tool_arguments",
-    "unknown_error_code",
-    "tool_execution_failed",
-    "invalid_structured_response",
-    "state_hash_mismatch",
-    "taxonomy_validation_failed",
-    "research_blocked",
-    "agent_recursion_limit",
-    "agent_model_call_limit",
-    "agent_tool_call_limit",
-    "agent_deadline_exceeded",
-    "repeated_failed_tool_operation",
-    "publish_requires_save",
-    "taxonomy_release_not_published",
-    "mp_reference_query_empty",
-    "mp_reference_unavailable",
-    "mp_reference_page_not_found",
-    "mp_reference_invalid_offset",
-    "mp_reference_invalid_manifest",
-    "mp_reference_document_unavailable",
-    "mp_reference_config_invalid",
-    "mp_sdk_config_invalid",
-    "mp_sdk_event_mismatch",
-    "mp_sdk_expected_normalized",
-    "mp_sdk_expected_rejection",
-    "mp_sdk_invalid_output",
-    "mp_sdk_process_failed",
-    "mp_sdk_rcc_failed",
-    "mp_sdk_timeout",
-}
+PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PACKAGE_ROOT))
+
+from scripts.error_coverage import NON_PUBLIC_EMITTERS, triage_emissions  # noqa: E402
 
 
-def test_catalog_matches_real_emitter_regressions_and_has_recovery():
-    assert set(ERROR_CATALOG) == CATALOGUED_EMITTER_CODES
+SOURCE_ROOT = PACKAGE_ROOT / "src" / "taxonomy_agent"
+
+
+def test_catalog_has_recovery_and_no_duplicate_specs():
     assert all(spec.recovery.strip() for spec in ERROR_CATALOG.values())
+    assert duplicate_catalog_codes(SOURCE_ROOT / "domain" / "models" / "errors.py") == []
+
+
+def test_source_emitters_are_catalogued_or_explicitly_non_public():
+    public, internal, missing = triage_emissions(scan_source(SOURCE_ROOT, ERROR_CATALOG))
+    assert public
+    assert missing == []
+    assert {(item.path, item.kind, item.literal) for item in internal} == set(NON_PUBLIC_EMITTERS)
+
+
+def test_non_public_triage_does_not_hide_new_emitters(tmp_path: Path):
+    (tmp_path / "sample.py").write_text(
+        "def f():\n    raise ValueError('uncatalogued_test_code')\n",
+        encoding="utf-8",
+    )
+    _, internal, missing = triage_emissions(scan_source(tmp_path, ERROR_CATALOG))
+    assert internal == []
+    assert [item.literal for item in missing] == ["uncatalogued_test_code"]
+
+
+def test_unknown_bundled_taxonomy_uses_public_scope_error():
+    with pytest.raises(ValueError, match="taxonomy_reference_scope_mismatch") as raised:
+        load_taxonomy("mp_siem_unknown")
+    assert str(raised.value) == (
+        f"taxonomy_reference_scope_mismatch:expected={SUPPORTED_TAXONOMIES}:actual=mp_siem_unknown"
+    )

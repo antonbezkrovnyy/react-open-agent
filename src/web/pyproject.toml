@@ -28,8 +28,8 @@ parser-agent = { path = "../parser_agent", editable = true }
 normalization-agent = { path = "../normalization_agent", editable = true }
 
 [tool.pytest.ini_options]
-testpaths = ["tests_pytest"]
-pythonpath = ["src"]
+testpaths = ["tests_pytest", "tests"]
+pythonpath = ["src", "../normalization_agent/tests"]
 addopts = "--strict-markers"
 
 [tool.ruff]

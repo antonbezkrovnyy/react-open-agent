@@ -9,12 +9,19 @@ from sqlalchemy.orm import Session
 from agent_core.embedding import encode_many
 from parser_agent.config import Settings
 from parser_agent.domain.models.primitives import canonical_hash
+from taxonomy_agent.domain import explain_error
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.taxonomy import build_taxonomy_documents
 from taxonomy_agent.storage import semantic_index
 
 
 INDEX_LOCK = threading.RLock()
+
+
+def provider_error_diagnosis(error: Exception) -> str:
+    """Expose catalogued provider codes while keeping unexpected exceptions type-only."""
+    message = str(error).strip()
+    return message if explain_error(message) is not None else type(error).__name__
 
 
 def semantic_mode() -> str:
@@ -92,7 +99,7 @@ def _index_snapshot_impl(
             "ok": False,
             "mode": "lexical_fallback",
             "model": model,
-            "error": type(error).__name__,
+            "error": provider_error_diagnosis(error),
             "indexed": 0,
         }
 

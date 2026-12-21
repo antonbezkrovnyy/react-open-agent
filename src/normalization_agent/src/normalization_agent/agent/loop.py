@@ -19,7 +19,7 @@ from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
 from normalization_agent.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
 from normalization_agent.engine.validate import validate_normalization
-from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.domain.models.registry import NormalizationContext, NormalizationSnapshot
 from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.agent.text import text_content
 from normalization_agent.services.workbench import preview
@@ -178,6 +178,7 @@ def run_suggest(
     mp_task: str | None = None,
 ) -> dict:
     validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
+    context = NormalizationContext.model_validate(context or {}).model_dump(mode="json")
     if parser_snapshot is None:
         from parser_agent.services import runtime as registry_storage
         parser_snapshot = registry_storage.load_active()
@@ -190,7 +191,13 @@ def run_suggest(
     if case_id is not None:
         from normalization_agent.services import cases as case_service
         initial_case = case_service.get_case(case_id)
-        initial_case_draft_id = None if initial_case is None else initial_case["form"].get("draft_id")
+        if initial_case is None:
+            raise ValueError("case_not_found")
+        if initial_case["parser_id"] != parser_id or initial_case["raw"] != raw:
+            raise ValueError("case_scope_mismatch")
+        # The persisted case is authoritative for the observation context as well as parser/RAW.
+        context = initial_case["context"]
+        initial_case_draft_id = initial_case["form"].get("draft_id")
         if target_mode == "coordinated":
             marked = case_service.fill_form(case_id, coordinated=True, parser_scope=parser_id)
             if not marked.get("ok"):
@@ -199,7 +206,10 @@ def run_suggest(
             attached = case_service.fill_form(case_id, mp_formula=mp_formula, parser_scope=parser_id)
             if not attached.get("ok"):
                 raise ValueError("invalid_tool_arguments")
-    session = NormalizationSession(message, raw, parser_id, work, parser_snapshot, normalization_snapshot, allow_save=allow_save)
+    session = NormalizationSession(
+        message, raw, parser_id, work, parser_snapshot, normalization_snapshot,
+        allow_save=allow_save, case_id=case_id,
+    )
     tools = build_tools(session, include_case_tools=case_id is not None, target_mode=target_mode)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
     metrics = make_model_metrics()
@@ -444,11 +454,9 @@ def run_suggest(
                 actual=candidate_response.parser_id,
             ))]
             continue
-        if candidate_response.decision == "blocked":
-            response_data = candidate_response
-            break
         try:
-            actual_hash = session.candidate().content_hash()
+            candidate = session.candidate()
+            actual_hash = candidate.content_hash()
         except Exception as error:
             completion_error = "invalid_work"
             _report_runner(
@@ -463,6 +471,60 @@ def run_suggest(
                 error_detail=f"{type(error).__name__}: {error}",
             ))]
             continue
+        from normalization_agent.services import cases as case_service
+        if case_id is None:
+            derived = case_service.derive_verdict(
+                {
+                    "parser_id": parser_id,
+                    "raw": raw,
+                    "context": context,
+                    "base_release": normalization_snapshot.version,
+                    "form": {},
+                },
+                candidate=candidate,
+                active=normalization_snapshot,
+                base=normalization_snapshot,
+                parser_snapshot=parser_snapshot,
+            )
+        else:
+            observed_case = case_service.get_case(case_id)
+            if observed_case is None:
+                completion_error = "case_not_found"
+                _report_runner(
+                    runner_feedback_ids, completion_error,
+                    "Controller-bound case disappeared during the run.",
+                    "Start a new observation; do not substitute another case_id.",
+                    raw, {"case_id": case_id},
+                )
+                messages = [*messages, HumanMessage(content=completion_recovery(
+                    completion_error,
+                    "The controller-bound case no longer exists; do not substitute another case_id.",
+                    case_id=case_id,
+                ))]
+                continue
+            derived = case_service.derive_verdict(
+                observed_case, candidate=candidate, parser_snapshot=parser_snapshot,
+            )
+        expected_decision = derived["verdict"]
+        if candidate_response.decision != expected_decision:
+            completion_error = "decision_mismatch"
+            _report_runner(
+                runner_feedback_ids, completion_error,
+                "NormalizationResponse decision расходится с кодовой деривацией.",
+                "Верни decision, выведенный кодом из base/candidate/facts; не выбирай verdict текстом.",
+                raw, {"expected_decision": expected_decision, "actual_decision": candidate_response.decision},
+            )
+            messages = [*messages, HumanMessage(content=completion_recovery(
+                completion_error,
+                "Return the decision derived from the current base, candidate and normalization facts.",
+                expected_decision=expected_decision,
+                actual_decision=candidate_response.decision,
+            ))]
+            continue
+        if candidate_response.decision == "blocked":
+            resolve_recovered(runner_feedback_ids, "Blocked decision matches the code-derived normalization facts.")
+            response_data = candidate_response
+            break
         if candidate_response.state_hash != actual_hash:
             completion_error = "state_hash_mismatch"
             _report_runner(
@@ -497,7 +559,6 @@ def run_suggest(
             continue
         if case_id is not None:
             # протокол case-form: валидный ответ принимается только когда наблюдение закрыто submit-ом
-            from normalization_agent.services import cases as case_service
             open_case = case_service.get_case(case_id)
             if open_case is not None and open_case["status"] == "open":
                 # backfill причин unused captures из финального ответа в форму перед проверкой
@@ -567,9 +628,9 @@ def run_suggest(
     draft_result = None
     if valid and allow_save:
         from normalization_agent.storage.releases import load_active
-        if session.saved_drafts:
-            # submit уже мог сохранить черновик этой сессии - второй save не нужен
-            draft_result = {"ok": True, "draft_id": sorted(session.saved_drafts)[0]}
+        if session.latest_saved_draft_id is not None:
+            # submit уже мог сохранить несколько repair-черновиков: результат — explicit latest.
+            draft_result = {"ok": True, "draft_id": session.latest_saved_draft_id}
         elif session.candidate().content_hash() != load_active().content_hash():
             draft_result = session.save(True)
         else:

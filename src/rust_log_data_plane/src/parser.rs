@@ -457,7 +457,10 @@ fn parse_cef_extension(extension: &str) -> std::result::Result<Captures, String>
             let mut end = None;
             while position < extension.len() {
                 match extension.as_bytes()[position] {
-                    b'\\' if position + 1 < extension.len() => position += 2,
+                    b'\\' if position + 1 < extension.len() => {
+                        position += 1;
+                        position += extension[position..].chars().next().unwrap().len_utf8();
+                    }
                     b'"' => {
                         end = Some(position);
                         break;
@@ -478,7 +481,8 @@ fn parse_cef_extension(extension: &str) -> std::result::Result<Captures, String>
             let mut next_key = extension.len();
             while position < extension.len() {
                 if extension.as_bytes()[position] == b'\\' && position + 1 < extension.len() {
-                    position += 2;
+                    position += 1;
+                    position += extension[position..].chars().next().unwrap().len_utf8();
                     continue;
                 }
                 if extension.as_bytes()[position].is_ascii_whitespace() {
@@ -955,7 +959,7 @@ mod tests {
     #[test]
     fn deny_log_numeric_protocol_is_captured() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../research/r032-cisco-acl-deny-log.bundle.json");
+            .join("tests/fixtures/r032-cisco-acl-deny-log.bundle.json");
         let bundle = crate::bundle::FamilyBundle::from_path(&path).unwrap();
         let definitions = bundle
             .parser
@@ -983,6 +987,43 @@ mod tests {
         assert_eq!(fields.get("src").unwrap(), "10.0.0.1");
         assert_eq!(fields.get("msg").unwrap(), "hello world");
         assert_eq!(fields.get("dst").unwrap(), "10.0.0.2");
+    }
+
+    #[test]
+    fn cef_escape_before_multibyte_character_preserves_utf8() {
+        for character in ['é', 'Ж', '💥'] {
+            let expected = format!("before\\{character}after");
+            for extension in [
+                format!("msg=before\\{character}after next=ok"),
+                format!("msg=\"before\\{character}after\" next=ok"),
+            ] {
+                let fields = parse_cef_extension(&extension).unwrap();
+                assert_eq!(fields.get("msg"), Some(&expected));
+                assert_eq!(fields.get("next").map(String::as_str), Some("ok"));
+            }
+        }
+    }
+
+    #[test]
+    fn cef_extension_valid_utf8_never_panics() {
+        let boundary_scalars = [
+            0x00, 0x7f, 0x80, 0x7ff, 0x800, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff,
+        ];
+        for scalar in (0..=0x10ffff).step_by(257).chain(boundary_scalars) {
+            let Some(character) = char::from_u32(scalar) else {
+                continue;
+            };
+            for extension in [
+                format!("msg=before\\{character}after next=ok"),
+                format!("msg=\"before\\{character}after\" next=ok"),
+            ] {
+                let result = std::panic::catch_unwind(|| parse_cef_extension(&extension));
+                assert!(
+                    result.is_ok(),
+                    "valid UTF-8 escaped character U+{scalar:04X} panicked"
+                );
+            }
+        }
     }
 
     #[test]

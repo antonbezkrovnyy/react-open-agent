@@ -184,6 +184,9 @@ class MpReferenceSearch:
                 provider_mode = "hybrid"
             except Exception as error:
                 query_vector = None
+                # Semantic-only candidates have no fallback evidence. Never turn
+                # a provider outage into an unfiltered full-corpus response.
+                candidates = [item for item in candidates if item["_coverage"] > 0]
                 for item in candidates:
                     item.pop("_semantic_score", None)
                 provider_mode = f"lexical_fallback:{error_detail(error)}"

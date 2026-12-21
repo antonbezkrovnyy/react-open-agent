@@ -230,6 +230,8 @@ def _search_index(session: Session, snapshot: NormalizationSnapshot, query: str,
                 if record.model_name == model_name()
             ]
             vectors = {(record.entity_kind, record.entity_id): record.vector for record in records}
+        if any(len(vector) != len(query_vector) for vector in vectors.values()):
+            return "lexical_fallback:embedding_provider_dimension_mismatch", None, {}
         return "semantic", query_vector, vectors
     except Exception as error:
         session.rollback()

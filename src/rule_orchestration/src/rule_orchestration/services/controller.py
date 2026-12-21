@@ -124,9 +124,24 @@ class RuleController:
         }).invalidate_stale()
 
     @staticmethod
+    def _fresh_states(target: TargetName) -> TargetStates:
+        """No result survives a new artifact or a new upstream validation/replay run."""
+        return TargetStates(
+            validation=ValidationResult(state="pending"),
+            replay=ReplayResult(state="pending"),
+            external=ExternalResult(
+                state="not_applicable" if target == "native" else "unavailable",
+                detail="No external result exists for the current artifact and replay run.",
+            ),
+        )
+
+    @staticmethod
     def replace_target(bundle: RuleBundle, variant: NativeVariant | MpSiemVariant) -> RuleBundle:
-        """Replace a target only when its provenance matches the bundle's current identities."""
+        """Replace a current target and reset results when any artifact/reference identity changes."""
         RuleController._require_current(bundle, variant)
+        previous = bundle.target(variant.target)
+        if previous.model_dump(mode="json", exclude={"states"}) != variant.model_dump(mode="json", exclude={"states"}):
+            variant = variant.model_copy(update={"states": RuleController._fresh_states(variant.target)})
         return bundle.with_target(variant).invalidate_stale()
 
     @staticmethod
@@ -139,7 +154,7 @@ class RuleController:
     ) -> RuleBundle:
         """Record code-derived validation without changing replay or external acceptance."""
         variant = RuleController._current_target(bundle, target)
-        states = variant.states.model_copy(update={
+        states = RuleController._fresh_states(target).model_copy(update={
             "validation": ValidationResult(
                 state=state,
                 spec_hash=bundle.spec.content_hash,
@@ -159,6 +174,8 @@ class RuleController:
     ) -> RuleBundle:
         """Record deterministic replay independently of validation and external acceptance."""
         variant = RuleController._current_target(bundle, target)
+        if isinstance(variant, MpSiemVariant) and state == "passed" and variant.expected_unsupported:
+            raise ValueError("mp_artifact_not_ready:unsupported_evidence")
         states = variant.states.model_copy(update={
             "replay": ReplayResult(
                 state=state,
@@ -166,6 +183,7 @@ class RuleController:
                 evidence_hash=bundle.spec.evidence_hash,
                 errors=list(errors),
             ),
+            "external": RuleController._fresh_states(target).external,
         })
         return bundle.with_target(variant.model_copy(update={"states": states}))
 

@@ -15,8 +15,8 @@ function Invoke-Step([string]$project, [string[]]$commands) {
         foreach ($command in $commands) {
             Invoke-Expression $command
             if ($LASTEXITCODE -ne 0) {
-                Write-Error "[$project] failed: $command"
-                $script:failed += $project
+                Write-Host "[$project] failed: $command"
+                $script:failed += "$project`: $command"
             }
         }
     } finally {
@@ -54,6 +54,6 @@ try {
 }
 
 if ($failed.Count -gt 0) {
-    Write-Error "Database checks failed: $($failed -join ', ')"
+    Write-Host "Database checks failed: $($failed -join ', ')"
     exit 1
 }

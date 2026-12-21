@@ -44,6 +44,18 @@ def test_normalize_vector_rejects_zero_vector():
         normalize_vector([0.0, 0.0])
 
 
+@pytest.mark.parametrize("vector", [[], [float("nan")], [float("inf")], [float("-inf")], [True], ["1"]])
+def test_normalize_vector_rejects_non_finite_or_non_numeric_vectors(vector):
+    with pytest.raises(ValueError, match="embedding_provider_invalid_vector"):
+        normalize_vector(vector)
+
+
+def test_normalize_vector_handles_large_finite_components_without_overflow():
+    result = normalize_vector([1e308, 1e308])
+    assert result == pytest.approx([2**-0.5, 2**-0.5])
+    assert all(component != 0 and abs(component) < 1 for component in result)
+
+
 def test_lexical_score_bounds_and_stopword_behaviour():
     assert lexical_score("", "anything", "name") == 0.0
     assert lexical_score("source_port", "Field: source_port ...", "source_port") == 1.0

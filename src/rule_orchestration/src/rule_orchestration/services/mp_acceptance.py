@@ -408,6 +408,25 @@ class MpAcceptanceAdapter:
                 "Acceptance unavailable: static MP validation has not passed for the current artifact.",
                 taxonomy_hash=taxonomy_hash,
             )
+        if mp.expected_unsupported:
+            unsupported = set(mp.expected_unsupported)
+            cases = [
+                MpAcceptanceCase(
+                    case_id=case.case_id,
+                    kind=case.kind,
+                    status="acceptance_unavailable",
+                    detail="Current MP lowering cannot preserve this Native evidence outcome.",
+                )
+                for case in current.spec.evidence.cases
+                if case.case_id in unsupported
+            ]
+            return finish(
+                "acceptance_unavailable",
+                "not_run",
+                f"Acceptance unavailable: unsupported Native evidence outcomes: {sorted(unsupported)}.",
+                cases,
+                taxonomy_hash,
+            )
         try:
             render_mp_formula(current)
         except ValueError as error:

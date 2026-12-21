@@ -46,6 +46,7 @@ def chat(message: str, raw: str, work: dict) -> dict:
         from parser_agent.domain import Literal as LiteralComponent
 
         before = copy.deepcopy(work)
+        change_start = len(changes)
         try:
             model = {"literal": LiteralComponent, "atom": Atom, "composite": Composite}[kind]
             collections = {"literal": "literals", "atom": "atoms", "composite": "composites"}
@@ -114,7 +115,7 @@ def chat(message: str, raw: str, work: dict) -> dict:
         except Exception as error:
             work.clear()
             work.update(before)
-            changes.clear()
+            del changes[change_start:]
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
 
     tools = [inspect, web_search, execute, preview_current, upsert_current_component]

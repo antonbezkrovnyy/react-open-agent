@@ -216,6 +216,9 @@ class FakeNormalizationService:
     def publish(self, draft_id):
         return {"ok": True, "draft_id": draft_id, "version": 1, "status": "published"}
 
+    def refresh(self):
+        pass
+
     def entities(self, kind, query="", mode="hybrid"):
         return {"ok": True, "items": [{"id": "outcome", "name": "outcome", "kind": kind, "parser_ids": ["test.auth"]}], "provider_mode": mode}
 
@@ -486,7 +489,11 @@ class RegistryServiceTest(unittest.TestCase):
         db = MagicMock()
         db.__enter__.return_value = db
         db.scalars.return_value.all.return_value = records
-        with patch("web.server.registry.registry_storage.Session", return_value=db), patch("web.server.registry.registry_storage.load_release", return_value=SimpleNamespace(parsers=[])) as load:
+        with (
+            patch("web.server.registry.registry_storage.Session", return_value=db),
+            patch("web.server.registry.registry_storage.engine", return_value=MagicMock()),
+            patch("web.server.registry.registry_storage.load_release", return_value=SimpleNamespace(parsers=[])) as load,
+        ):
             result = service.drafts()
         self.assertEqual(load.call_count, 1)
         self.assertEqual(result["items"][0]["parser_ids"], ["test.codec"])
@@ -567,8 +574,8 @@ class RegistryServiceTest(unittest.TestCase):
 
 class NormalizationServiceTest(unittest.TestCase):
     def test_solaris_preview_fields_and_diff_use_real_registry_contract(self):
-        from normalization_agent.tests.examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
-        from normalization_agent.workbench import diff_snapshots, normalization_work
+        from examples.solaris_normalization import ACCEPTED, build_solaris_normalization_snapshot, solaris_release
+        from normalization_agent.services.workbench import diff_snapshots, normalization_work
         from web.server.normalization_service import NormalizationRegistryService
 
         snapshot = build_solaris_normalization_snapshot()
@@ -594,9 +601,10 @@ class NormalizationServiceTest(unittest.TestCase):
 
         from normalization_agent.domain.models.registry import NormalizationSnapshot
         diff = diff_snapshots(NormalizationSnapshot(), snapshot, "normalization-test")
-        self.assertEqual(diff["counts"], {"added": 13})
+        expected_entities = len(snapshot.normalization_fields) + len(snapshot.lookups) + len(snapshot.normalization_profiles)
+        self.assertEqual(diff["counts"], {"added": expected_entities})
         self.assertFalse(any(entry["kind"] == "parser" for entry in diff["entries"]))
-        self.assertEqual({entry["kind"] for entry in diff["entries"]}, {"normalization_field", "value_set", "lookup", "normalization_profile"})
+        self.assertEqual({entry["kind"] for entry in diff["entries"]}, {"normalization_field", "lookup", "normalization_profile"})
 
 
 if __name__ == "__main__":

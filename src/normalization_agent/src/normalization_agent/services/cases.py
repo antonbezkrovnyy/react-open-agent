@@ -5,6 +5,7 @@ release + наличие черновика относительно base_releas
 что знает модель: reason, limitations. Вердикты доменные:
 reuse / extend / new_profile / blocked (зеркало парсерной case-form).
 """
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from normalization_agent.domain.models.case import CaseForm, CaseResult, FieldMetadata, ObservationCase
@@ -18,6 +19,7 @@ from normalization_agent.storage.db import engine, session_scope
 from normalization_agent.storage.drafts import get_draft
 from normalization_agent.storage.feedback import list_feedback
 from normalization_agent.storage.releases import load_active, load_release
+from parser_agent.domain import RegistrySnapshot
 
 REQUIRED_SLOTS = ("reason",)
 DRAFT_VERDICTS = ("extend", "new_profile")
@@ -26,13 +28,16 @@ DRAFT_VERDICTS = ("extend", "new_profile")
 def start_case(parser_id: str, raw: str, context: dict | None = None) -> dict:
     snapshot = load_active()
     parser_snapshot = parser_registry.load_active()
+    observation_context = dict(context or {})
+    if observation_context.get("reference_time") is None:
+        observation_context["reference_time"] = datetime.now(timezone.utc)
     with session_scope() as session:
         return case_repository.create_case(
             session,
             uuid4().hex,
             parser_id,
             raw,
-            NormalizationContext.model_validate(context or {}).model_dump(mode="json"),
+            NormalizationContext.model_validate(observation_context).model_dump(mode="json"),
             snapshot.version,
             parser_snapshot.version,
         )
@@ -137,15 +142,22 @@ def attach_draft(
     )
 
 
-def derive_verdict(case: dict, *, candidate: NormalizationSnapshot | None = None) -> dict:
+def derive_verdict(
+    case: dict,
+    *,
+    candidate: NormalizationSnapshot | None = None,
+    active: NormalizationSnapshot | None = None,
+    base: NormalizationSnapshot | None = None,
+    parser_snapshot: RegistrySnapshot | None = None,
+) -> dict:
     """Вердикт из persisted draft либо явно переданного unsaved candidate, не из текста модели."""
-    active = load_active()
+    active = load_active() if active is None else active
     snapshot = candidate if candidate is not None else active
-    parser_snapshot = parser_registry.load_active()
+    parser_snapshot = parser_registry.load_active() if parser_snapshot is None else parser_snapshot
     result = normalize(parser_snapshot, snapshot, case["parser_id"], case["raw"], case["context"])
     candidate_changed = candidate is not None and candidate.content_hash() != active.content_hash()
     if pending_draft(case) is not None or candidate_changed:
-        base = load_release(case["base_release"])
+        base = load_release(case["base_release"]) if base is None else base
         had_profile = base is not None and any(
             item.parser_id == case["parser_id"] for item in base.normalization_profiles
         )

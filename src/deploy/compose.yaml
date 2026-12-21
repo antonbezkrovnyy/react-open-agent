@@ -24,7 +24,8 @@ services:
       retries: 30
 
   searxng:
-    image: searxng/searxng:latest
+    # Pinned to the locally smoke-tested image; update the digest only with search smoke.
+    image: searxng/searxng@sha256:5ed0323b5f5f8701264ef65e239a2bd83cb57098f2b971fa30bf79c06eeae271
     container_name: dag-v1-searxng
     restart: unless-stopped
     environment:

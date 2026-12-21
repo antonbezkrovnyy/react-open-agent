@@ -27,10 +27,12 @@ class NormalizationSession:
         parser_snapshot: RegistrySnapshot,
         normalization_snapshot: NormalizationSnapshot,
         allow_save: bool = False,
+        case_id: str | None = None,
     ):
         self.message = message
         self.raw = raw
         self.parser_id = parser_id
+        self.case_id = case_id
         self.allow_save = allow_save
         self.parser_snapshot = parser_snapshot
         self.normalization_snapshot = normalization_snapshot
@@ -40,6 +42,7 @@ class NormalizationSession:
         self.draft_result = None
         self.publish_result = None
         self.saved_drafts = set()
+        self.latest_saved_draft_id = None
         self.failed_operations = set()
         self.last_full_validation = None
 
@@ -348,6 +351,7 @@ class NormalizationSession:
         if result.get("ok"):
             self.draft_result = result
             self.saved_drafts.add(result["draft_id"])
+            self.latest_saved_draft_id = result["draft_id"]
         return result
 
     def publish(self, draft_id: str, confirm: bool) -> dict:

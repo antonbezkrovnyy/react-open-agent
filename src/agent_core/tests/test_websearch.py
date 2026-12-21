@@ -35,6 +35,12 @@ def test_guards_reject_before_any_network():
     assert searxng_search("", config_value=config, http=http)["error"] == "empty_query"
     assert searxng_search("Junos denied\n<134>Oct 21 host", config_value=config, http=http)["error"] == "unsafe_query"
     assert searxng_search("Junos denied 192.0.2.1/4851", config_value=config, http=http)["error"] == "unsafe_query"
+    assert searxng_search("src=2001:db8::1 eventTime=now", config_value=config, http=http)["error"] == "unsafe_query"
+    assert searxng_search(
+        "Accepted password for alice from host.example.com",
+        config_value=config,
+        http=http,
+    )["error"] == "unsafe_query"
     assert searxng_search("Junos", 11, config_value=config, http=http)["error"] == "invalid_limit"
     assert http.calls == []
 

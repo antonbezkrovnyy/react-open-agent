@@ -9,6 +9,7 @@ from agent_core.embedding import encode, encode_many, lexical_score
 from taxonomy_agent.domain.models.search import TaxonomyDocument
 from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyField, TaxonomySnapshot, TaxonomyValue
 from taxonomy_agent.engine.taxonomy import build_taxonomy_documents
+from taxonomy_agent.services.semantic import provider_error_diagnosis
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
@@ -153,7 +154,7 @@ class TaxonomySearchService:
                 raise ValueError("embedding_provider_dimension_mismatch")
             return "semantic", query_vector, self._vectors
         except Exception as error:
-            return f"lexical_fallback:{type(error).__name__}", None, {}
+            return f"lexical_fallback:{provider_error_diagnosis(error)}", None, {}
 
     def search_taxonomy(
         self,

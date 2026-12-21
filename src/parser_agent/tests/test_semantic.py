@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import pytest
+
 from tests.examples.cisco_registry import build_cisco_snapshot, publish_cisco
 from parser_agent.domain import FieldSpec, ParserResponse, ResearchReport, StructureNode
 from parser_agent.services.semantic import documents, search, search_many
@@ -175,6 +177,24 @@ def test_semantic_preflight_checks_real_vector(monkeypatch):
     assert preflight() == {"ok": True, "mode": "semantic", "model": "embedding", "dimension": 2}
     monkeypatch.setattr("parser_agent.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings(RuntimeError("provider down")))
     assert preflight()["ok"] is False
+
+
+def test_non_finite_embedding_uses_honest_lexical_fallback(postgres_registry, monkeypatch):
+    import parser_agent.services.semantic as semantic
+
+    class NonFiniteEmbeddings(FakeEmbeddings):
+        def create(self, model, input):
+            item = type("Item", (), {"embedding": [float("nan"), 1.0]})
+            return type("Response", (), {"data": [item]})()
+
+    monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
+    monkeypatch.setattr(semantic, "model_name", lambda: "fake")
+    monkeypatch.setattr(semantic, "embedding_client", lambda *args, **kwargs: NonFiniteEmbeddings())
+    with pytest.raises(ValueError, match="embedding_provider_invalid_vector"):
+        semantic.normalize_vector([float("nan"), 1.0])
+    ranked = search(characterization_snapshot(), "cisco")
+    assert ranked["mode"] == "lexical_fallback:ValueError:embedding_provider_invalid_vector"
+    assert ranked["candidates"]
 
 
 def test_embedding_dimension_mismatch_uses_honest_lexical_fallback(postgres_registry, monkeypatch):

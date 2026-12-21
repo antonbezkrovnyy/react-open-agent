@@ -3,9 +3,9 @@
 Исполнение без LLM: из captures одного `parser_id` и профиля собрать
 `normalized` + `lineage`. Тот же вход (snapshots + raw/captures + context) даёт
 байт-в-байт тот же результат — движок вызывают пакетные прогоны и валидация
-релизов. Исключение: timestamp-transform без `reference_time` использует
-текущую дату/время для подстановки года, поэтому для строгой детерминированности
-нужно передавать `context.reference_time`.
+релизов. Timestamp-transform без года требует aware `context.reference_time` от
+controller/ingestion; без него возвращается `timestamp_requires_reference_time`.
+Движок не читает системные часы и не использует локальную зону хоста.
 
 Собственного парсинга здесь нет: исполнение grammar — общий `parser_agent.engine.execute_parser`
 (seam ядра); нормализатор зависит от parser-**domain** (схемы) и этого исполнения.

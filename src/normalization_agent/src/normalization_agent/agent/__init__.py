@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from pathlib import Path
 
 from langchain.agents import create_agent
@@ -57,6 +58,9 @@ def suggest(
             **(trace_context or {}),
         })
     try:
+        observation_context = dict(context or {})
+        if observation_context.get("reference_time") is None:
+            observation_context["reference_time"] = datetime.now(timezone.utc).isoformat()
         return run_suggest(
             message,
             raw,
@@ -64,7 +68,7 @@ def suggest(
             work,
             parser_snapshot=parser_snapshot,
             normalization_snapshot=normalization_snapshot,
-            context=context,
+            context=observation_context,
             allow_save=allow_save,
             allow_publish=allow_publish,
             case_id=case_id,

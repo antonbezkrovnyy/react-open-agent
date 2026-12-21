@@ -6,7 +6,14 @@ from rule_orchestration.domain.models.bundle import MpSiemVariant, RuleBundle
 from rule_orchestration.domain.models.errors import ERROR_CATALOG
 from rule_orchestration.domain.models.operations import ValueReference
 from rule_orchestration.domain.models.rule import SemanticRuleSpec
-from rule_orchestration.engine.mp_siem import MP_BACKEND_VERSION, MpSiemUnsupportedError, lower_mp_siem
+from rule_orchestration.engine.mp_siem import (
+    MP_BACKEND_VERSION,
+    MpSiemUnsupportedError,
+    expected_mp_events,
+    expected_mp_rejections,
+    expected_mp_unsupported,
+    lower_mp_siem,
+)
 from rule_orchestration.services.controller import RuleController
 from rule_orchestration.services.mp_siem import MpSiemBackend, render_mp_formula
 from rule_orchestration.services.native import load_mp_siem_28_taxonomy
@@ -82,6 +89,31 @@ def test_run_stores_typed_artifact_and_only_changes_mp_validation(spec: Semantic
     assert mp.states.external.state == "unavailable"
     assert run.bundle.target("native") == native_before
     assert render_mp_formula(run.bundle) == _golden_formula()
+
+
+def test_mp_expectations_preserve_evidence_semantics_and_mark_unsupported_cases(spec: SemanticRuleSpec) -> None:
+    unsupported = expected_mp_unsupported(spec)
+    events = expected_mp_events(spec)
+    rejections = expected_mp_rejections(spec)
+
+    assert unsupported == ["ipv6_naive_timestamp_with_context", "reject_invalid_source_ip"]
+    assert "ipv6_naive_timestamp_with_context" not in events
+    assert "reject_invalid_source_ip" not in events
+    assert "reject_invalid_source_ip" not in rejections
+    assert events["ipv4_full_aware_timestamp"]["time"] == "2026-12-18T12:34:56.000+03:00"
+    assert events["hostname_missing_optional_user_and_src"]["time"] == "2026-12-18T12:00:00.000Z"
+    assert set(rejections) == {"reject_missing_event_time", "reject_other_message_id"}
+
+    # Stable IDs are labels, not hidden selectors for semantic expectations.
+    renamed_case = next(
+        case for case in spec.evidence.cases if case.case_id == "ipv4_full_aware_timestamp"
+    ).model_copy(update={"case_id": "renamed_positive"})
+    evidence = spec.evidence.model_copy(update={
+        "cases": [renamed_case if case.case_id == "ipv4_full_aware_timestamp" else case for case in spec.evidence.cases],
+        "content_hash": "",
+    }).identified()
+    renamed = spec.model_copy(update={"evidence": evidence, "evidence_hash": "", "content_hash": ""}).identified()
+    assert expected_mp_events(renamed)["renamed_positive"] == events["ipv4_full_aware_timestamp"]
 
 
 def test_synthetic_bundle_contains_generated_ast_and_json_round_trip(spec: SemanticRuleSpec) -> None:
@@ -243,3 +275,4 @@ def test_mp_evidence_cannot_require_normalization_and_rejection_for_same_case(sp
     })
     with pytest.raises(ValueError, match="mp_evidence_conflict:case-x"):
         variant.check_artifact()
+    assert "mp_evidence_conflict" in ERROR_CATALOG

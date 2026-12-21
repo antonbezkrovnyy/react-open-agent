@@ -75,8 +75,8 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   передаются; публикация — контроллер после независимой валидации. В ingestion
   exact saved draft проходит expected/golden replay **до** publish.
 - **Case-тулы только при явном `case_id`**: `set_case`/`case_status`/`submit` не
-  предоставляются case-less batch; reasons тогда идут в `NormalizationResponse`,
-  id не угадывается. Durable runs/artifacts и outbox — `DREAM.md` и
+  предоставляются case-less batch и принимают только controller-bound case с его
+  parser/RAW; reasons тогда идут в `NormalizationResponse`, id не угадывается. Durable runs/artifacts и outbox — `DREAM.md` и
   `entrypoints/{dream_runner,ingest}.py`; leases/CAS обязательны.
 - **Коды ошибок — публичный контракт** (доходят до LLM): новый код = запись в
   `ERROR_CATALOG` + bare-литерал в тестах; инструментальные коды тулов —

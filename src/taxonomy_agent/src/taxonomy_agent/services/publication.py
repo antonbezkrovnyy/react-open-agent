@@ -114,6 +114,11 @@ def publish_draft(
                 return {"ok": False, "error": "taxonomy_draft_not_found", "draft_id": draft_id}
             if metadata is None:
                 raise RuntimeError("taxonomy_active_release_metadata_missing")
+            # Another process may have published this exact draft while we waited
+            # for its row lock. Return its committed report instead of overwriting
+            # the terminal state as stale because active_version has advanced.
+            if draft.status == "published":
+                return {"ok": True, "draft_id": draft_id, **draft.report}
             active_version = int(metadata.value)
             if draft.base_release != active_version:
                 report = {
