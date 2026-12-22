@@ -51,7 +51,7 @@ class CaseForm(RegistryModel):
     mp_formula: str | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
-        description="Optional formula.xp for official SDK validation; RuBackup coordinated submit requires it, ordinary cases may also store it",
+        description="Complete formula.xp required for MP target submit and scoped coordinated submit; optional for native cases",
     )
     submitted_result: CaseResult | None = Field(default=None, description="Code-assembled result present only after submission")
 

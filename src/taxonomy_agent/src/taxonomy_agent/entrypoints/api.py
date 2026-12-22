@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request as HttpRequest, status
+from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
@@ -15,8 +16,10 @@ from normalization_agent.domain.models.registry import NormalizationResult
 from agent_core.trajectory import TrajectoryRecorder
 from taxonomy_agent import agent as taxonomy_agent
 from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services import analysis as analysis_service
+from taxonomy_agent.services import mp_artifacts as mp_artifact_service
 from taxonomy_agent.services import traces as trace_service
 
 
@@ -118,10 +121,33 @@ def create_app(
             parser_release=request.parser_release,
             normalization_release=request.normalization_release,
         )
+        taxonomy_release = service.load_active().version
+        mp_artifact = None
+        if result.ok and settings.target_mode == "mp":
+            mp_artifact = next(
+                (
+                    item
+                    for item in mp_artifact_service.list_mp_artifacts(
+                        parser_id=request.normalization.parser_id,
+                        limit=100,
+                    )
+                    if item["taxonomy_release"] == taxonomy_release
+                ),
+                None,
+            )
+        payload = result.model_dump(mode="json")
+        if result.ok and settings.target_mode == "mp" and mp_artifact is None:
+            payload.update({
+                "ok": False,
+                "event": {},
+                "lineage": [],
+                "errors": ["taxonomy_mp_artifact_not_found"],
+            })
         return _with_run_id({
-            **result.model_dump(mode="json"),
+            **payload,
             "taxonomy": service.taxonomy,
-            "taxonomy_release": service.load_active().version,
+            "taxonomy_release": taxonomy_release,
+            **({"mp_artifact": mp_artifact} if mp_artifact is not None else {}),
         }, http_request)
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
@@ -186,7 +212,8 @@ def create_app(
                     allow_save=True,
                     allow_publish=True,
                     trajectory=trajectory,
-                    target_mode="native",
+                    target_mode=settings.target_mode,
+                    runtime_run_id=_runtime_run_id(http_request),
                 )
         except Exception as error:
             persist_trace("failed", None, service.load_active().version)
@@ -213,6 +240,21 @@ def create_app(
             normalization_release=request.normalization_release,
         )
         taxonomy_release = service.load_active().version
+        mp_artifact = result.get("mp_artifact")
+        stored_artifact = None
+        if mapped.ok and settings.target_mode == "mp":
+            artifact_id = mp_artifact.get("artifact_id") if isinstance(mp_artifact, dict) else None
+            stored = mp_artifact_service.get_mp_artifact(artifact_id) if isinstance(artifact_id, str) else None
+            stored_artifact = stored.public_dict() if stored is not None else None
+            if stored_artifact != mp_artifact:
+                persist_trace("failed", result.get("research_id"), taxonomy_release)
+                return {
+                    "ok": False,
+                    "error": "taxonomy_mp_artifact_mismatch",
+                    "case_id": case.get("case_id"),
+                    "research_id": result.get("research_id"),
+                    "trace_id": trajectory.trace_id,
+                }
         persist_trace(
             "succeeded" if mapped.ok else "failed",
             result.get("research_id"),
@@ -241,8 +283,82 @@ def create_app(
                 "taxonomy_release": taxonomy_release,
             },
             "active_release": taxonomy_release,
+            **({"mp_artifact": stored_artifact} if stored_artifact is not None else {}),
             "open_feedback": service.feedback("open")["total"],
         }, http_request)
+
+    def required_artifact(artifact_id: str) -> MpXpArtifact:
+        artifact = mp_artifact_service.get_mp_artifact(artifact_id)
+        if artifact is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "taxonomy_mp_artifact_not_found", "artifact_id": artifact_id},
+            )
+        return artifact
+
+    @app.get("/v1/mp-artifacts", dependencies=[Depends(authorize)])
+    def list_artifacts(runtime_run_id: str | None = None, parser_id: str | None = None, limit: int = 50) -> dict:
+        items = mp_artifact_service.list_mp_artifacts(
+            runtime_run_id=runtime_run_id,
+            parser_id=parser_id,
+            limit=max(1, min(limit, 100)),
+        )
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/mp-artifacts/{artifact_id}", dependencies=[Depends(authorize)])
+    def get_artifact(artifact_id: str) -> dict:
+        artifact = required_artifact(artifact_id)
+        return {
+            "ok": True,
+            "artifact": artifact.public_dict(),
+            "downloads": {
+                "package": f"/v1/mp-artifacts/{artifact_id}/package.zip",
+                "formula": f"/v1/mp-artifacts/{artifact_id}/formula.xp",
+                "graph": f"/v1/mp-artifacts/{artifact_id}/formulas_graph.json",
+                "validation": f"/v1/mp-artifacts/{artifact_id}/validation.json",
+            },
+        }
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/formula.xp", dependencies=[Depends(authorize)])
+    def download_formula(artifact_id: str) -> Response:
+        artifact = required_artifact(artifact_id)
+        return Response(
+            content=artifact.formula,
+            media_type="text/plain; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="formula.xp"',
+                "X-Artifact-Sha256": artifact.formula_sha256,
+            },
+        )
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/formulas_graph.json", dependencies=[Depends(authorize)])
+    def download_graph(artifact_id: str) -> Response:
+        artifact = required_artifact(artifact_id)
+        return Response(
+            content=artifact.graph,
+            media_type="application/json",
+            headers={
+                "Content-Disposition": 'attachment; filename="formulas_graph.json"',
+                "X-Artifact-Sha256": artifact.graph_sha256,
+            },
+        )
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/validation.json", dependencies=[Depends(authorize)])
+    def download_validation(artifact_id: str) -> JSONResponse:
+        artifact = required_artifact(artifact_id)
+        return JSONResponse(
+            content=artifact.validation,
+            headers={"Content-Disposition": 'attachment; filename="validation.json"'},
+        )
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/package.zip", dependencies=[Depends(authorize)])
+    def download_package(artifact_id: str) -> Response:
+        artifact = required_artifact(artifact_id)
+        return Response(
+            content=mp_artifact_service.artifact_package(artifact),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="mp-xp-{artifact_id[:12]}.zip"'},
+        )
 
     @app.post("/v1/analysis/run", dependencies=[Depends(authorize)])
     def run_analysis(http_request: HttpRequest, force: bool = False) -> dict:

@@ -8,6 +8,7 @@ from normalization_agent.services.runtime import NormalizationService
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.mapping import MappingEvidenceCase, MappingResult
+from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyField, TaxonomySnapshot, TaxonomyValue
 from taxonomy_agent.engine.mapping import apply_mapping
 from taxonomy_agent.engine.observation import build_observation
@@ -154,8 +155,8 @@ class TaxonomyService:
                 base_release=base_release,
             )
 
-    def publish_draft(self, draft_id: str) -> dict:
-        """Publish through the sole release path, with provider failure rollback."""
+    def publish_draft(self, draft_id: str, *, mp_artifact: MpXpArtifact | None = None) -> dict:
+        """Publish through the sole release path, optionally atomically storing its validated XP."""
         return publish_release(
             draft_id,
             normalization_release=lambda: self.normalization_service.snapshot.version,
@@ -163,6 +164,7 @@ class TaxonomyService:
             embedding_model=self._embedding_model,
             resolve_embedding_client=self._semantic_mode != "lexical",
             taxonomy=self.taxonomy,
+            mp_artifact=mp_artifact,
         )
 
     def _search_service(self, snapshot: TaxonomySnapshot, *, build_semantic_index: bool) -> TaxonomySearchService:

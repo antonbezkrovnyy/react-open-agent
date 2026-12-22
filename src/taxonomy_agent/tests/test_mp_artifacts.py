@@ -1,0 +1,334 @@
+import hashlib
+import io
+import json
+from types import SimpleNamespace
+import zipfile
+
+from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
+from mp_siem_sdk import MpCompileReport, MpGraphArtifact, MpValidationReport
+import pytest
+
+from taxonomy_agent.agent.loop import run_suggest
+from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.domain.models.mapping import MappingResult
+from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
+from taxonomy_agent.entrypoints.api import create_app
+from taxonomy_agent.services import publication
+from taxonomy_agent.services.mp_artifacts import (
+    _canonical_expected_event,
+    artifact_package,
+    get_mp_artifact,
+    list_mp_artifacts,
+    prepare_mp_artifact,
+    store_unchanged_mp_artifact,
+)
+
+from conftest import expected_cisco_event
+
+
+FORMULA = b"TEXT = '<{$message=STRING}>'\n"
+GRAPH = b'{"formulas_graph": "official"}\n'
+RUNTIME_RUN_ID = "a" * 32
+
+
+def make_artifact(observation) -> MpXpArtifact:
+    formula_sha256 = hashlib.sha256(FORMULA).hexdigest()
+    graph_sha256 = hashlib.sha256(GRAPH).hexdigest()
+    return MpXpArtifact(
+        case_id="case-1",
+        research_id=1,
+        runtime_run_id=RUNTIME_RUN_ID,
+        parser_id=observation.parser.parser_id,
+        parser_release=observation.parser.parser_release,
+        normalization_release=observation.parser.normalization_release,
+        taxonomy_release=0,
+        taxonomy="mp_siem_8.0",
+        formula=FORMULA,
+        graph=GRAPH,
+        validation=MpValidationReport(
+            ok=True,
+            graph_ok=True,
+            replay_ok=True,
+            formula_sha256=formula_sha256,
+            graph_sha256=graph_sha256,
+        ).model_dump(mode="json"),
+    )
+
+
+def test_artifact_identity_requires_nonempty_official_content(observation):
+    artifact = make_artifact(observation)
+    with pytest.raises(ValueError, match="taxonomy_mp_artifact_content_required"):
+        artifact.model_copy(update={"formula": b""}).identified(taxonomy_release=1, created_at="now")
+    with pytest.raises(ValueError, match="taxonomy_mp_artifact_mismatch"):
+        artifact.model_copy(update={"graph": b"changed"}).identified(taxonomy_release=1, created_at="now")
+
+
+def test_prepare_artifact_uses_independent_official_report(observation, monkeypatch):
+    formula_sha256 = hashlib.sha256(FORMULA).hexdigest()
+    graph_sha256 = hashlib.sha256(GRAPH).hexdigest()
+
+    class Sdk:
+        evidence = []
+
+        def validate(self, formula, evidence, config):
+            self.evidence = list(evidence)
+            return MpValidationReport(
+                ok=True,
+                graph_ok=True,
+                replay_ok=True,
+                formula_sha256=formula_sha256,
+                graph_sha256=graph_sha256,
+            )
+
+        def compile_formula(self, formula, config):
+            return MpCompileReport(
+                ok=True,
+                artifact=MpGraphArtifact(
+                    graph_bytes=GRAPH,
+                    graph_sha256=graph_sha256,
+                    formula_sha256=formula_sha256,
+                    config_fingerprint="config",
+                    environment_fingerprint="environment",
+                ),
+                formula_sha256=formula_sha256,
+                graph_sha256=graph_sha256,
+            )
+
+    sdk = Sdk()
+    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.get_mp_siem_sdk", lambda: sdk)
+    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.config_from_env", lambda: object())
+    result = prepare_mp_artifact(
+        observation,
+        negative_evidence=["negative raw"],
+        case_id="case-1",
+        research_id=1,
+        runtime_run_id=RUNTIME_RUN_ID,
+        taxonomy="mp_siem_8.0",
+        formula=FORMULA.decode(),
+        expected_event=expected_cisco_event(),
+    )
+    assert result["ok"] is True
+    assert result["artifact"].formula == FORMULA
+    assert result["artifact"].graph == GRAPH
+    assert [case.expect for case in sdk.evidence] == ["normalized", "rejected"]
+    assert sdk.evidence[0].expected_event["time"] == "2023-02-12T10:00:30.000Z"
+    assert {
+        key: value
+        for key, value in sdk.evidence[0].expected_event.items()
+        if key != "time"
+    } == {key: value for key, value in expected_cisco_event().items() if key != "time"}
+
+
+def test_expected_mp_datetimes_use_official_utc_milliseconds():
+    event = _canonical_expected_event("mp_siem_8.0", {
+        "time": "2023-02-12T13:00:30.123456+03:00",
+        "original_time": "2023-02-12T10:00:30Z",
+        "msgid": "106100",
+    })
+    assert event == {
+        "time": "2023-02-12T10:00:30.123Z",
+        "original_time": "2023-02-12T10:00:30.000Z",
+        "msgid": "106100",
+    }
+
+
+def test_failed_official_validation_creates_no_artifact(observation, monkeypatch):
+    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.config_from_env", lambda: object())
+
+    class Sdk:
+        def validate(self, formula, evidence, config):
+            return MpValidationReport(ok=False, graph_ok=False, replay_ok=False)
+
+    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.get_mp_siem_sdk", lambda: Sdk())
+    result = prepare_mp_artifact(
+        observation,
+        negative_evidence=[],
+        case_id="case-1",
+        research_id=1,
+        runtime_run_id=None,
+        taxonomy="mp_siem_8.0",
+        formula=FORMULA.decode(),
+        expected_event=expected_cisco_event(),
+    )
+    assert result["ok"] is False
+    assert result["error"] == "taxonomy_mp_validation_failed"
+    assert "artifact" not in result
+
+
+def test_mp_controller_publishes_only_with_durable_artifact(
+    taxonomy_service,
+    observation,
+    definition,
+    monkeypatch,
+):
+    monkeypatch.setattr(taxonomy_service, "inspect_normalization", lambda *args: {
+        "ok": True,
+        "errors": [],
+        "observation": observation.model_dump(mode="json"),
+        "normalization": {
+            "normalized": {field.name: field.value for field in observation.normalized},
+            "lineage": [field.lineage.model_dump(mode="json") for field in observation.normalized],
+        },
+        "field_metadata": [],
+    })
+    captured = {}
+
+    def prepared(observed, **kwargs):
+        captured.update(kwargs)
+        return {
+            "ok": True,
+            "artifact": make_artifact(observed).model_copy(update={"case_id": kwargs["case_id"]}),
+            "validation": make_artifact(observed).validation,
+        }
+
+    monkeypatch.setattr("taxonomy_agent.agent.loop.prepare_mp_artifact", prepared)
+    tools_by_name = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {tool.name: tool for tool in tools_by_name["tools"]}
+            assert tools["upsert_mapping"].invoke({"mapping": definition.model_dump(mode="json")})["ok"]
+            assert tools["preview_mapping"].invoke({})["ok"] is True
+            validation = tools["validate_draft"].invoke({"detail": "full"})
+            assert validation["ok"] is True
+            assert tools["set_case"].invoke({
+                "case_id": captured["case_id"],
+                "reason": "Exact mapping and official XP evidence pass.",
+                "mp_formula": FORMULA.decode(),
+            })["ok"] is True
+            assert tools["submit"].invoke({"case_id": captured["case_id"]})["ok"] is True
+            return {"messages": [AIMessage(content=json.dumps({
+                "decision": "new_mapping",
+                "parser_id": observation.parser.parser_id,
+                "reason": "Exact mapping and official XP evidence pass.",
+                "state_hash": validation["state_hash"],
+                "limitations": [],
+                "unused_normalized_reasons": {},
+            }))]}
+
+    def create(model, tools, system_prompt, middleware=None, **kwargs):
+        tools_by_name["tools"] = tools
+        return FakeAgent()
+
+    original_start_case = taxonomy_service.start_case
+
+    def start_case(*args, **kwargs):
+        case = original_start_case(*args, **kwargs)
+        captured["case_id"] = case["case_id"]
+        return case
+
+    monkeypatch.setattr(taxonomy_service, "start_case", start_case)
+    result = run_suggest(
+        taxonomy_service,
+        observation.parser.parser_id,
+        observation.raw_evidence,
+        create_case=True,
+        allow_save=True,
+        allow_publish=True,
+        target_mode="mp",
+        runtime_run_id=RUNTIME_RUN_ID,
+        agent_factory=create,
+        model_factory=lambda: object(),
+    )
+    assert result["ok"] is True, result
+    assert captured["runtime_run_id"] == RUNTIME_RUN_ID
+    assert captured["formula"] == FORMULA.decode()
+    metadata = result["mp_artifact"]
+    assert metadata["case_id"] == captured["case_id"]
+    assert metadata["taxonomy_release"] == 1
+    stored = get_mp_artifact(metadata["artifact_id"])
+    assert stored is not None and stored.formula == FORMULA and stored.graph == GRAPH
+
+
+def test_publication_stores_exact_artifact_idempotently(taxonomy_service, candidate, observation):
+    artifact = make_artifact(observation)
+    saved = taxonomy_service.save_draft(candidate, normalization_release=1)
+    published = taxonomy_service.publish_draft(saved["draft_id"], mp_artifact=artifact)
+    assert published["ok"] is True
+    metadata = published["mp_artifact"]
+    assert metadata["taxonomy_release"] == 1
+    assert "formula" not in metadata and "graph" not in metadata
+
+    stored = get_mp_artifact(metadata["artifact_id"])
+    assert stored is not None
+    assert stored.formula == FORMULA
+    assert stored.graph == GRAPH
+    assert stored.public_dict() == metadata
+    assert taxonomy_service.publish_draft(saved["draft_id"], mp_artifact=artifact)["mp_artifact"] == metadata
+    assert list_mp_artifacts(runtime_run_id=RUNTIME_RUN_ID) == [metadata]
+
+
+def test_artifact_failure_rolls_back_mapping_release(taxonomy_service, candidate, observation, monkeypatch):
+    artifact = make_artifact(observation)
+    saved = taxonomy_service.save_draft(candidate, normalization_release=1)
+    monkeypatch.setattr(publication, "index_snapshot", lambda *args, **kwargs: {"ok": False})
+    result = taxonomy_service.publish_draft(saved["draft_id"], mp_artifact=artifact)
+    assert result["ok"] is False
+    assert taxonomy_service.load_active().version == 0
+    artifact_id = artifact.identified(taxonomy_release=1, created_at="probe").artifact_id
+    assert get_mp_artifact(artifact_id) is None
+
+
+def test_mp_map_requires_artifact_for_active_mapping(taxonomy_service, observation, normalization_result):
+    class Service:
+        taxonomy = "mp_siem_8.0"
+
+        def status(self):
+            return {"ok": True}
+
+        def load_active(self):
+            return SimpleNamespace(version=1)
+
+        def map_normalized(self, normalization, *, parser_release, normalization_release):
+            return MappingResult(ok=True, event={"msgid": "106100"}, lineage=[], errors=[], unmapped_normalized=[])
+
+    request = {
+        "normalization": normalization_result.model_dump(mode="json"),
+        "parser_release": 1,
+        "normalization_release": 1,
+    }
+    with TestClient(create_app(ApiSettings(target_mode="mp"), taxonomy_service=Service())) as client:
+        missing = client.post("/v1/map", json=request)
+        metadata = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=1)
+        covered = client.post("/v1/map", json=request)
+    assert missing.json()["ok"] is False
+    assert missing.json()["errors"] == ["taxonomy_mp_artifact_not_found"]
+    assert covered.json()["ok"] is True
+    assert covered.json()["mp_artifact"] == metadata
+
+
+def test_release_parser_artifact_cannot_be_replaced(observation):
+    original = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=0)
+    conflicting = make_artifact(observation).model_copy(update={"case_id": "case-2"})
+    with pytest.raises((RuntimeError, ValueError), match="taxonomy_mp_artifact_mismatch"):
+        store_unchanged_mp_artifact(conflicting, taxonomy_release=0)
+    assert get_mp_artifact(original["artifact_id"]).public_dict() == original
+
+
+def test_artifact_api_downloads_exact_bytes_and_package(taxonomy_service, observation):
+    metadata = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=0)
+    artifact_id = metadata["artifact_id"]
+    with TestClient(create_app(ApiSettings(target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
+        listed = client.get(f"/v1/mp-artifacts?runtime_run_id={RUNTIME_RUN_ID}")
+        detail = client.get(f"/v1/mp-artifacts/{artifact_id}")
+        formula = client.get(f"/v1/mp-artifacts/{artifact_id}/formula.xp")
+        graph = client.get(f"/v1/mp-artifacts/{artifact_id}/formulas_graph.json")
+        validation = client.get(f"/v1/mp-artifacts/{artifact_id}/validation.json")
+        package = client.get(f"/v1/mp-artifacts/{artifact_id}/package.zip")
+        repeated = client.get(f"/v1/mp-artifacts/{artifact_id}/package.zip")
+        missing = client.get("/v1/mp-artifacts/missing")
+
+    assert listed.json()["items"] == [metadata]
+    assert detail.json()["artifact"] == metadata
+    assert formula.content == FORMULA
+    assert formula.headers["x-artifact-sha256"] == hashlib.sha256(FORMULA).hexdigest()
+    assert graph.content == GRAPH
+    assert validation.json()["ok"] is True
+    assert package.content == repeated.content == artifact_package(get_mp_artifact(artifact_id))
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+        assert set(archive.namelist()) == {"formula.xp", "formulas_graph.json", "manifest.json", "validation.json"}
+        assert archive.read("formula.xp") == FORMULA
+        assert archive.read("formulas_graph.json") == GRAPH
+    assert missing.status_code == 404
+    assert missing.json()["detail"]["error"] == "taxonomy_mp_artifact_not_found"

@@ -79,7 +79,7 @@ normalized + event + lineage + releases + authoring.stages
 ```
 
 Исследование может занимать минуты. Таймаут одного authoring-вызова — `RUNTIME_AUTHORING_TIMEOUT_SECONDS`,
-default 1800 секунд. Повтор того же формата после публикации уже не требует LLM.
+default 3600 секунд. Повтор того же формата после публикации уже не требует LLM.
 
 ### Только normalized-поля
 
@@ -175,6 +175,35 @@ Traces хранятся в owning catalogs (`parser_observation_traces`, `normal
 `taxonomy_traces`) и возвращаются без host paths. Analysis у Normalization/Taxonomy детерминированный:
 failed traces, duplicate calls и open feedback становятся typed findings. Baseline продвигается только
 после `succeeded`; auto-apply отсутствует. Для Parser сохраняется отдельный Code Evolution.
+
+### MP target и скачивание XP
+
+Для XP-producing контура все три controller target выбираются явно:
+
+```powershell
+$env:PARSER_TARGET_MODE="mp"
+$env:NORMALIZATION_MODE="mp"
+$env:TAXONOMY_TARGET_MODE="mp"
+docker compose up -d --build --wait
+```
+
+Official Linux-compatible SDK и KB передаются через read-only mounts `MP_SIEM_SDK_HOST_ROOT` и
+`MP_SIEM_DOCS_HOST_DIR`; `MP_SIEM_SDK_*` в `src/parser_agent/.env` должны указывать на пути внутри
+контейнеров. Без них MP authoring честно завершается `taxonomy_mp_validation_failed`, а не mapping-only success.
+
+После успешного research Taxonomy независимо повторяет `rcc + normalizer-cli`, атомарно сохраняет release и
+`taxonomy_mp_xp_artifacts` в общем PostgreSQL и возвращает `mp_artifact.artifact_id`. Deterministic `/v1/map`
+также находит XP по parser/active release. Скачивание через единый Gateway:
+
+```powershell
+$artifact = $result.mp_artifact.artifact_id
+Invoke-WebRequest "http://127.0.0.1:8880/v1/mp-artifacts/$artifact/package.zip" -OutFile "mp-xp.zip"
+Invoke-WebRequest "http://127.0.0.1:8880/v1/mp-artifacts/$artifact/formula.xp" -OutFile "formula.xp"
+```
+
+ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `manifest.json` с hashes/release lineage.
+`external_acceptance=not_run`: пользователь выполняет последующий MP import отдельно. Native target не создаёт
+XP и сохраняет прежний mapping-only результат.
 
 ## 5. Что делает каждый агент
 

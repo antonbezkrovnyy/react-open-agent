@@ -6,7 +6,7 @@ import hmac
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
@@ -180,6 +180,57 @@ def create_app(
             )
         return body
 
+    def download(stage: str, base_url: str, path: str) -> Response:
+        runtime_run_id = _RUNTIME_RUN_ID.get()
+        request_headers = {"X-Runtime-Run-Id": runtime_run_id} if runtime_run_id is not None else None
+        try:
+            response = client.get(
+                f"{base_url.rstrip('/')}{path}",
+                headers=request_headers,
+                timeout=settings.timeout_seconds,
+            )
+        except httpx.HTTPError as error:
+            raise UpstreamError(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                {
+                    "ok": False,
+                    "stage": stage,
+                    "error": "upstream_unavailable",
+                    "exception_type": type(error).__name__,
+                },
+            ) from error
+        if response.is_error:
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            upstream_status = response.status_code
+            response_status = (
+                upstream_status
+                if upstream_status in {400, 404, 409, 413, 422, 429}
+                else status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+            raise UpstreamError(
+                response_status,
+                {
+                    "ok": False,
+                    "stage": stage,
+                    "error": "upstream_request_failed",
+                    "upstream_status": upstream_status,
+                    "upstream": body if isinstance(body, dict) else {},
+                },
+            )
+        headers = {
+            key: response.headers[key]
+            for key in ("content-disposition", "x-artifact-sha256")
+            if key in response.headers
+        }
+        return Response(
+            content=response.content,
+            media_type=response.headers.get("content-type", "application/octet-stream"),
+            headers=headers,
+        )
+
     def require_ok(stage: str, body: dict) -> None:
         runtime_run_id = _RUNTIME_RUN_ID.get()
         if body.get("ok") is True:
@@ -228,7 +279,7 @@ def create_app(
         decision = body.get("decision")
         if decision is None and isinstance(response, dict):
             decision = response.get("decision")
-        return {
+        summary = {
             "stage": stage,
             "decision": decision,
             "case_id": body.get("case_id"),
@@ -236,6 +287,9 @@ def create_app(
             "active_release": body.get("active_release"),
             "open_feedback": body.get("open_feedback"),
         }
+        if body.get("mp_artifact") is not None:
+            summary["mp_artifact"] = body["mp_artifact"]
+        return summary
 
     @app.get("/health/live")
     def live() -> dict:
@@ -349,6 +403,7 @@ def create_app(
             "authoring": {"mode": input.authoring, "stages": authoring_stages},
         }
         mapped = None
+        mp_artifact = None
         if input.target == "event":
             normalization_input = {
                 key: value
@@ -369,7 +424,10 @@ def create_app(
             if (
                 mapped.get("ok") is not True
                 and input.authoring == "auto"
-                and has_error(mapped, "taxonomy_mapping_not_found")
+                and (
+                    has_error(mapped, "taxonomy_mapping_not_found")
+                    or has_error(mapped, "taxonomy_mp_artifact_not_found")
+                )
             ):
                 researched = request(
                     "POST",
@@ -386,6 +444,7 @@ def create_app(
                 )
                 require_ok("taxonomy_authoring", researched)
                 mapped = nested("taxonomy_authoring", researched, "mapping")
+                mp_artifact = researched.get("mp_artifact")
                 authoring_stages.append(authoring_summary("taxonomy", researched))
             try:
                 require_ok("taxonomy", mapped)
@@ -398,11 +457,15 @@ def create_app(
                     status.HTTP_502_BAD_GATEWAY,
                     {"ok": False, "stage": "taxonomy", "error": "upstream_invalid_response", "details": mapped},
                 )
+            if mapped.get("mp_artifact") is not None:
+                mp_artifact = mapped["mp_artifact"]
             result["event"] = mapped.get("event", {})
             result["taxonomy"] = mapped.get("taxonomy")
             result["unmapped_normalized"] = mapped.get("unmapped_normalized", [])
             result["lineage"]["taxonomy"] = mapped.get("lineage", [])
             result["releases"]["taxonomy"] = taxonomy_release
+            if mp_artifact is not None:
+                result["mp_artifact"] = mp_artifact
         if input.include_trace:
             result["stages"] = {
                 "parser": parsed,
@@ -449,6 +512,51 @@ def create_app(
         finally:
             _RUNTIME_RUN_ID.reset(run_token)
             _CURRENT_STAGE.reset(stage_token)
+
+    @app.get("/v1/mp-artifacts", dependencies=[Depends(authorize)])
+    def list_mp_artifacts(runtime_run_id: str | None = None, parser_id: str | None = None) -> dict:
+        query = httpx.QueryParams({
+            key: value
+            for key, value in {"runtime_run_id": runtime_run_id, "parser_id": parser_id, "limit": 100}.items()
+            if value is not None
+        })
+        return request(
+            "GET",
+            "taxonomy_artifact",
+            settings.taxonomy_url,
+            f"/v1/mp-artifacts?{query}",
+            track_stage=False,
+        )
+
+    @app.get("/v1/mp-artifacts/{artifact_id}", dependencies=[Depends(authorize)])
+    def get_mp_artifact(artifact_id: str) -> dict:
+        return request(
+            "GET",
+            "taxonomy_artifact",
+            settings.taxonomy_url,
+            f"/v1/mp-artifacts/{artifact_id}",
+            track_stage=False,
+        )
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/formula.xp", dependencies=[Depends(authorize)])
+    def download_mp_formula(artifact_id: str) -> Response:
+        return download("taxonomy_artifact", settings.taxonomy_url, f"/v1/mp-artifacts/{artifact_id}/formula.xp")
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/formulas_graph.json", dependencies=[Depends(authorize)])
+    def download_mp_graph(artifact_id: str) -> Response:
+        return download(
+            "taxonomy_artifact",
+            settings.taxonomy_url,
+            f"/v1/mp-artifacts/{artifact_id}/formulas_graph.json",
+        )
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/validation.json", dependencies=[Depends(authorize)])
+    def download_mp_validation(artifact_id: str) -> Response:
+        return download("taxonomy_artifact", settings.taxonomy_url, f"/v1/mp-artifacts/{artifact_id}/validation.json")
+
+    @app.get("/v1/mp-artifacts/{artifact_id}/package.zip", dependencies=[Depends(authorize)])
+    def download_mp_package(artifact_id: str) -> Response:
+        return download("taxonomy_artifact", settings.taxonomy_url, f"/v1/mp-artifacts/{artifact_id}/package.zip")
 
     @app.get("/v1/runs", dependencies=[Depends(authorize)])
     def list_runtime_runs(status: str | None = None, limit: int = 50) -> dict:

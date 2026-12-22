@@ -17,6 +17,7 @@ from taxonomy_agent.domain.models.mapping import (
     TaxonomyObservation,
     UnusedCapture,
 )
+from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.mp_siem import (
     MpAssignment,
     MpCsvIndex,
@@ -77,6 +78,7 @@ __all__ = [
     "MpTextTemplate",
     "MpUntilToken",
     "MpVariableRef",
+    "MpXpArtifact",
     "ObservationBuildResult",
     "ObservedNormalizedField",
     "ParserMetadata",

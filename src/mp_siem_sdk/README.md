@@ -131,6 +131,14 @@ required frame, reviewed categories и interface/hit-kind/hex fallback. Это �
 для других timezone требуется явная production конфигурация offset. `tmp/smoke_diagnostics.py` отдельно
 доказывает получение точного `rcc` diagnostics и ranked reference fallback.
 
+После введения durable XP контура `smoke_cisco_agent_formula.py` дополнительно требует `allow_publish=True`,
+независимый controller compile/replay и read-back из `taxonomy_mp_xp_artifacts`.
+`tmp/replay_cisco_mp_artifact.py` повторяет сохранённый live case без новых LLM-вызовов, публикует через
+обычный gate и проверяет HTTP downloads. Подтверждённый artifact:
+`19b8ebc1627788e8a154de4b2bd1454f0a11c9307158e3dd517f04aee46c8a1f` (taxonomy release 1,
+graph/replay true, positive + 3 rejected negatives, open feedback 0). Package SHA-256 и полный official report —
+`tmp/cisco_agent_xp_recovery.report.json`; `external_acceptance=not_run`.
+
 `smoke_agent_tools.py` вызывает agent-facing tools из всех трёх пакетов и подтверждает graph/replay
 и docs search. `smoke_agent_tools_live.py` дополнительно проверяет, что каждый живой LLM loop сам
 вызывает `validate_mp_formula`, сохраняет исходную формулу в submitted case и оставляет JSONL trace;

@@ -109,6 +109,98 @@ def test_full_pipeline_returns_normalized_fields_and_event():
     assert all(call[3] == body["runtime_run_id"] for call in calls)
 
 
+def test_mp_artifact_is_returned_and_downloaded_through_gateway(tmp_path):
+    artifact = {"artifact_id": "a" * 64, "formula_sha256": "b" * 64, "taxonomy_release": 4}
+    formula = b"TEXT = 'example'\n"
+    package = b"PK\x05\x06" + (b"\x00" * 18)
+
+    def handler(request: httpx.Request):
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json={**mapping_body(), "mp_artifact": artifact})
+        if request.url.path == "/v1/mp-artifacts":
+            assert request.url.params["runtime_run_id"] == "a" * 32
+            assert request.url.params["limit"] == "100"
+            return httpx.Response(200, json={"ok": True, "items": [artifact], "total": 1})
+        if request.url.path == f"/v1/mp-artifacts/{artifact['artifact_id']}":
+            return httpx.Response(200, json={"ok": True, "artifact": artifact})
+        if request.url.path == f"/v1/mp-artifacts/{artifact['artifact_id']}/formula.xp":
+            return httpx.Response(
+                200,
+                content=formula,
+                headers={"content-type": "text/plain", "content-disposition": 'attachment; filename="formula.xp"'},
+            )
+        if request.url.path == f"/v1/mp-artifacts/{artifact['artifact_id']}/package.zip":
+            return httpx.Response(200, content=package, headers={"content-type": "application/zip"})
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    url = f"sqlite:///{(tmp_path / 'artifacts.db').as_posix()}"
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=httpx.MockTransport(handler),
+    )) as client:
+        processed = client.post("/v1/process", json={"raw": "raw message", "authoring": "never"})
+        listed = client.get(f"/v1/mp-artifacts?runtime_run_id={'a' * 32}")
+        detail = client.get(f"/v1/mp-artifacts/{artifact['artifact_id']}")
+        downloaded = client.get(f"/v1/mp-artifacts/{artifact['artifact_id']}/formula.xp")
+        zipped = client.get(f"/v1/mp-artifacts/{artifact['artifact_id']}/package.zip")
+    assert processed.status_code == 200, processed.text
+    assert processed.json()["mp_artifact"] == artifact
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"] == [artifact]
+    assert detail.json()["artifact"] == artifact
+    assert downloaded.content == formula
+    assert downloaded.headers["content-disposition"] == 'attachment; filename="formula.xp"'
+    assert zipped.content == package
+
+
+def test_missing_mp_artifact_triggers_explicit_taxonomy_research(tmp_path):
+    artifact = {"artifact_id": "c" * 64, "taxonomy_release": 4}
+    paths = []
+
+    def handler(request: httpx.Request):
+        paths.append(request.url.path)
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json={
+                **mapping_body(),
+                "ok": False,
+                "event": {},
+                "errors": ["taxonomy_mp_artifact_not_found"],
+            })
+        if request.url.path == "/v1/research" and request.url.host == "taxonomy":
+            return httpx.Response(200, json={
+                "ok": True,
+                "decision": "reuse",
+                "case_id": "case-xp",
+                "research_id": 9,
+                "active_release": 4,
+                "open_feedback": 0,
+                "mapping": mapping_body(),
+                "mp_artifact": artifact,
+            })
+        return httpx.Response(404, json={"ok": False})
+
+    url = f"sqlite:///{(tmp_path / 'artifact-recovery.db').as_posix()}"
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=httpx.MockTransport(handler),
+    )) as client:
+        response = client.post("/v1/process", json={"raw": "raw message", "authoring": "auto"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["mp_artifact"] == artifact
+    assert body["authoring"]["stages"][0]["decision"] == "reuse"
+    assert body["authoring"]["stages"][0]["mp_artifact"] == artifact
+    assert paths == ["/v1/parse", "/v1/normalize", "/v1/map", "/v1/research"]
+
+
 def test_identical_raw_gets_distinct_durable_run_ids_readable_after_restart(tmp_path):
     database = tmp_path / "runtime-runs.db"
     url = f"sqlite:///{database.as_posix()}"

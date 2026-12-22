@@ -16,6 +16,7 @@ class ApiSettings(BaseSettings):
     bearer_token: str | None = Field(default=None, validation_alias="TAXONOMY_API_BEARER_TOKEN")
     trace_dir: str = Field(default="tmp/taxonomy-api", validation_alias="TAXONOMY_TRACE_DIR")
     trace_retention: int = Field(default=5, gt=0, validation_alias="TAXONOMY_TRACE_RETENTION")
+    target_mode: Literal["native", "mp"] = Field(default="native", validation_alias="TAXONOMY_TARGET_MODE")
     taxonomy: Literal["mp_siem_8.0", "mp_siem_28.0"] = Field(
         default="mp_siem_8.0",
         validation_alias="TAXONOMY_REFERENCE",
@@ -29,5 +30,6 @@ class ApiSettings(BaseSettings):
             "bearer_token": bool(self.bearer_token),
             "trace_dir": self.trace_dir,
             "trace_retention": self.trace_retention,
+            "target_mode": self.target_mode,
             "taxonomy": self.taxonomy,
         }

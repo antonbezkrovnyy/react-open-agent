@@ -25,6 +25,7 @@ tmp/
 # рантайм-артефакты sqlite-дефолтов локальных хранилищ
 src/normalization_agent/normalization_agent.db
 src/runtime_gateway/runtime_gateway.db
+src/taxonomy_agent/taxonomy_agent.db
 # диск-кэш золотых корпусов тестов (ключ — хэш движка/сборщика, см. tests/examples)
 .cache/
 tests/.cache/

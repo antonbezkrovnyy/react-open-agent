@@ -1,5 +1,8 @@
 """Let the three live agents author a Cisco formula.xp without a supplied formula."""
 
+# ruff: noqa: E402 - package paths and official SDK environment precede staged imports.
+
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -259,23 +262,35 @@ with TrajectoryRecorder(TAXONOMY_TRACE, {"kind": "cisco-agent-authored-mp-formul
             "normalization candidate below. Complete ordinary mapping research, own MP fields, "
             "Enum values, categories and assignments, validate the complete candidate with "
             "validate_mp_formula on positive and negative evidence, and store the exact latest "
-            "validated formula in mp_formula. Do not publish and do not use a custom AST.\n\n"
+            "validated formula in mp_formula. Let the controller publish only after independent official "
+            "validation and durable XP artifact persistence. Do not use a custom AST.\n\n"
             + normalization_formula
         ),
         create_case=True,
         target_mode="mp",
         allow_save=True,
-        allow_publish=False,
+        allow_publish=True,
         trajectory=trajectory,
-        recursion_limit=140,
+        recursion_limit=400,
     )
     taxonomy_trace_summary = trajectory.summary()
 assert taxonomy_result.get("ok"), taxonomy_result
 taxonomy_case_data = taxonomy_result.get("case") or {}
 taxonomy_case = taxonomy_service.get_case(taxonomy_case_data["case_id"])
 assert taxonomy_case["status"] == "submitted", taxonomy_case
-formula = (taxonomy_case["form"].get("mp_formula") or "").strip()
-assert formula, taxonomy_case
+formula = taxonomy_case["form"].get("mp_formula") or ""
+assert formula.strip(), taxonomy_case
+
+from taxonomy_agent.services.mp_artifacts import artifact_package, get_mp_artifact
+
+artifact_metadata = taxonomy_result.get("mp_artifact")
+assert artifact_metadata, taxonomy_result
+stored_artifact = get_mp_artifact(artifact_metadata["artifact_id"])
+assert stored_artifact is not None
+assert stored_artifact.formula == formula.encode("utf-8")
+assert stored_artifact.graph
+assert stored_artifact.public_dict() == artifact_metadata
+package_bytes = artifact_package(stored_artifact)
 
 # Independent controller replay: the agents authored the formula; the controller only verifies it.
 from mp_siem_sdk import MpEvidenceCase, MpSiemSdk, config_from_env
@@ -290,6 +305,8 @@ report = MpSiemSdk().validate(
     config_from_env(),
 )
 assert report.ok, report.model_dump(mode="json")
+assert report.formula_sha256 == artifact_metadata["formula_sha256"]
+assert report.graph_sha256 == artifact_metadata["graph_sha256"]
 actual = report.cases[0].actual_event or {}
 expected_subset = {
     "time": "2023-02-12T10:00:30.000Z",
@@ -315,6 +332,21 @@ assert {
 }.items() <= actual.items(), actual
 assert {"PUB_DMZ", "first_hit", "0x6921d058", "0x00000000"} <= set(actual.values()), actual
 
+from fastapi.testclient import TestClient
+from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.entrypoints.api import create_app
+
+with TestClient(create_app(
+    ApiSettings(target_mode="mp", taxonomy="mp_siem_28.0"),
+    taxonomy_service=taxonomy_service,
+)) as client:
+    downloaded_formula = client.get(f"/v1/mp-artifacts/{artifact_metadata['artifact_id']}/formula.xp")
+    downloaded_package = client.get(f"/v1/mp-artifacts/{artifact_metadata['artifact_id']}/package.zip")
+assert downloaded_formula.status_code == 200, downloaded_formula.text
+assert downloaded_formula.content == formula.encode("utf-8")
+assert downloaded_package.status_code == 200, downloaded_package.text
+assert downloaded_package.content == package_bytes
+
 from normalization_agent.storage.feedback import list_feedback as list_normalization_feedback
 
 open_feedback = {
@@ -323,7 +355,7 @@ open_feedback = {
     "taxonomy": taxonomy_service.feedback("open")["items"],
 }
 assert not any(open_feedback.values()), open_feedback
-FORMULA.write_text(formula + "\n", encoding="utf-8")
+FORMULA.write_text(formula.rstrip() + "\n", encoding="utf-8")
 output = {
     "ok": True,
     "parser": {
@@ -347,6 +379,9 @@ output = {
         "case_id": taxonomy_case["case_id"],
         "verdict": (taxonomy_case["form"].get("submitted_result") or {}).get("verdict"),
         "trace": taxonomy_trace_summary,
+        "mp_artifact": artifact_metadata,
+        "package_sha256": hashlib.sha256(package_bytes).hexdigest(),
+        "artifact_database": str(DATABASE),
     },
     "controller_validation": report.model_dump(mode="json"),
     "open_feedback": open_feedback,

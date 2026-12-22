@@ -26,6 +26,7 @@ from taxonomy_agent.agent.validation import completion_recovery, final_content, 
 from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.services.cases import TaxonomyCaseService
+from taxonomy_agent.services.mp_artifacts import prepare_mp_artifact, store_unchanged_mp_artifact
 from taxonomy_agent.services.research import finish_research, resolve_recovered, runner_problem, start_research
 from taxonomy_agent.services.runtime import TaxonomyService
 
@@ -126,6 +127,7 @@ def _execute(
     case_id: str | None,
     run_id: str,
     research_id: int,
+    runtime_run_id: str | None,
     agent_factory: Callable[..., Any],
     model_factory: Callable[[], Any],
     metrics_factory: Callable[[], dict],
@@ -429,7 +431,40 @@ def _execute(
 
     draft_result = None
     publish_result = None
+    mp_artifact = None
+    mp_artifact_report = None
     candidate = session.candidate()
+    if valid and allow_publish and target_mode in {"mp", "coordinated"}:
+        submitted_case = case_service.get_case(case_id) if case_id is not None else None
+        formula = None if submitted_case is None else submitted_case["form"].get("mp_formula")
+        if not formula:
+            if target_mode == "mp":
+                valid = False
+                completion_error = "taxonomy_case_form_incomplete"
+        else:
+            parser = next(
+                (
+                    item
+                    for item in service.normalization_service.parser_snapshot.parsers
+                    if item.parser_id == parser_id
+                ),
+                None,
+            )
+            mp_artifact_report = prepare_mp_artifact(
+                session.observation,
+                negative_evidence=[] if parser is None else list(parser.negative_evidence),
+                case_id=case_id or "",
+                research_id=research_id,
+                runtime_run_id=runtime_run_id,
+                taxonomy=service.taxonomy,
+                formula=formula,
+                expected_event=preview_result["event"],
+            )
+            if not mp_artifact_report.get("ok"):
+                valid = False
+                completion_error = mp_artifact_report.get("error", "taxonomy_mp_validation_failed")
+            else:
+                mp_artifact = mp_artifact_report["artifact"]
     if valid and allow_save:
         active = service.load_active()
         if active.content_hash != session.base.content_hash:
@@ -462,10 +497,29 @@ def _execute(
                 valid = False
                 completion_error = attached.get("error", "taxonomy_case_draft_changed")
         if valid and allow_publish and draft_result.get("draft_id"):
-            publish_result = service.publish_draft(draft_result["draft_id"])
+            if mp_artifact is None:
+                publish_result = service.publish_draft(draft_result["draft_id"])
+            else:
+                publish_result = service.publish_draft(draft_result["draft_id"], mp_artifact=mp_artifact)
             if not publish_result.get("ok"):
                 valid = False
                 completion_error = "taxonomy_release_not_published"
+        elif valid and allow_publish and mp_artifact is not None:
+            try:
+                publish_result = {
+                    "ok": True,
+                    "status": "unchanged",
+                    "version": active.version,
+                    "mp_artifact": store_unchanged_mp_artifact(mp_artifact, taxonomy_release=active.version),
+                }
+            except ValueError as error:
+                valid = False
+                completion_error = str(error)
+        if valid and allow_publish and mp_artifact is not None and not (
+            publish_result and publish_result.get("mp_artifact")
+        ):
+            valid = False
+            completion_error = "taxonomy_mp_artifact_mismatch"
     if response_data is not None and response_data.decision == "blocked":
         valid = False
         completion_error = "research_blocked"
@@ -498,6 +552,10 @@ def _execute(
         result["draft"] = draft_result
     if publish_result is not None:
         result["publish"] = publish_result
+    if mp_artifact_report is not None:
+        result["mp_validation"] = {key: value for key, value in mp_artifact_report.items() if key != "artifact"}
+    if publish_result is not None and publish_result.get("mp_artifact") is not None:
+        result["mp_artifact"] = publish_result["mp_artifact"]
     if trajectory is not None:
         trajectory.record("trace_end", ok=valid, error=result["error"], completion_attempts=completion_attempts)
     return result
@@ -524,6 +582,7 @@ def run_suggest(
     target_mode: TargetMode = "native",
     mp_formula: str | None = None,
     mp_task: str | None = None,
+    runtime_run_id: str | None = None,
 ) -> dict:
     """Run one durable investigation; only this controller saves or publishes valid work."""
     validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
@@ -611,6 +670,7 @@ def run_suggest(
                 case_id=case_id,
                 run_id=run_id,
                 research_id=research_id,
+                runtime_run_id=runtime_run_id,
                 agent_factory=agent_factory,
                 model_factory=model_factory,
                 metrics_factory=metrics_factory,

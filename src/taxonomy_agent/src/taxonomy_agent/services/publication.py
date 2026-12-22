@@ -5,12 +5,14 @@ import threading
 
 from sqlalchemy.orm import Session
 
+from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.mapping import validate_mapping
+from taxonomy_agent.services.mp_artifacts import store_mp_artifact
 from taxonomy_agent.services.reference import DEFAULT_TAXONOMY, load_taxonomy
 from taxonomy_agent.services.semantic import index_snapshot, model_name
 from taxonomy_agent.storage import drafts, releases
-from taxonomy_agent.storage.db import engine, ensure_schema, session_scope, utcnow
+from taxonomy_agent.storage.db import ensure_schema, session_scope, utcnow
 from taxonomy_agent.storage.models import TaxonomyDraftRecord, TaxonomyMetadataRecord, TaxonomyReleaseRecord
 
 
@@ -58,6 +60,7 @@ def publish_draft(
     embedding_model: str | None = None,
     resolve_embedding_client: bool = True,
     taxonomy: str = DEFAULT_TAXONOMY,
+    mp_artifact: MpXpArtifact | None = None,
 ) -> dict:
     """Publish every mapping and evidence case, or leave the release untouched."""
     current_normalization_release = (
@@ -65,7 +68,7 @@ def publish_draft(
     )
     with PUBLICATION_LOCK:
         ensure_schema()
-        with Session(engine()) as session:
+        with session_scope() as session:
             candidate = drafts.get_draft(session, draft_id)
             if candidate is None:
                 return {"ok": False, "error": "taxonomy_draft_not_found", "draft_id": draft_id}
@@ -77,7 +80,14 @@ def publish_draft(
                     "draft_id": draft_id,
                 }
             if candidate["status"] == "published":
-                return {"ok": True, "draft_id": draft_id, **candidate["report"]}
+                report = {"ok": True, "draft_id": draft_id, **candidate["report"]}
+                if mp_artifact is not None:
+                    report["mp_artifact"] = store_mp_artifact(
+                        session,
+                        mp_artifact,
+                        taxonomy_release=int(candidate["report"]["version"]),
+                    )
+                return report
             active = releases.load_active(session, load_taxonomy(taxonomy))
             if active.taxonomy != taxonomy:
                 return {
@@ -118,7 +128,14 @@ def publish_draft(
             # for its row lock. Return its committed report instead of overwriting
             # the terminal state as stale because active_version has advanced.
             if draft.status == "published":
-                return {"ok": True, "draft_id": draft_id, **draft.report}
+                report = {"ok": True, "draft_id": draft_id, **draft.report}
+                if mp_artifact is not None:
+                    report["mp_artifact"] = store_mp_artifact(
+                        session,
+                        mp_artifact,
+                        taxonomy_release=int(draft.report["version"]),
+                    )
+                return report
             active_version = int(metadata.value)
             if draft.base_release != active_version:
                 report = {
@@ -168,6 +185,12 @@ def publish_draft(
                         "semantic_index": semantic_index,
                     }
                 report = _report(active, active.version, "unchanged", semantic_index)
+                if mp_artifact is not None:
+                    report["mp_artifact"] = store_mp_artifact(
+                        session,
+                        mp_artifact,
+                        taxonomy_release=active.version,
+                    )
                 draft.status = "published"
                 draft.report = report
                 draft.updated_at = utcnow()
@@ -199,6 +222,8 @@ def publish_draft(
                     "semantic_index": semantic_index,
                 }
             report = _report(published, version, "published", semantic_index)
+            if mp_artifact is not None:
+                report["mp_artifact"] = store_mp_artifact(session, mp_artifact, taxonomy_release=version)
             draft.status = "published"
             draft.report = report
             draft.updated_at = utcnow()

@@ -80,6 +80,7 @@ def main() -> None:
     environment.update({
         "PARSER_TARGET_MODE": "native",
         "TAXONOMY_REFERENCE": "mp_siem_28.0",
+        "TAXONOMY_TARGET_MODE": "native",
         "PARSER_API_PUBLISH_PORT": "0",
         "NORMALIZATION_API_PUBLISH_PORT": "0",
         "TAXONOMY_API_PUBLISH_PORT": "0",

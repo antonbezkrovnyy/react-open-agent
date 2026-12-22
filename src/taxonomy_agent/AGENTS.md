@@ -110,7 +110,8 @@ text/content_hash. Индекс
 
 - `suggest`/`run_suggest` принимают `target_mode=native|mp|coordinated` (default `native`).
   Native не получает MP SDK tools, formula/task arguments или XP/coordinated prompt instructions и
-  не запускает SDK; обычный taxonomy search/mapping остаётся. `mp` добавляет SDK tools и formula,
+  не запускает SDK; обычный taxonomy search/mapping остаётся. `mp` добавляет SDK tools и обязательную
+  `mp_formula`; controller независимо повторяет official compile/replay перед publication.
   `coordinated` дополнительно включает neutral payload. Собранный prompt всегда получает и
   `service.taxonomy`, и target mode, поэтому 28.0 guidance не подменяется 8.0.
 - `TaxonomyService(..., taxonomy="mp_siem_28.0")` явно выбирает 28.0 runtime/search/publication;
@@ -125,14 +126,16 @@ text/content_hash. Индекс
 ## Deterministic HTTP runtime и Docker
 
 - `Dockerfile` собирает `taxonomy-api` с `--extra api`; root `compose.yaml` публикует порт 8802 на
-  loopback. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE` и `TAXONOMY_TRACE_DIR`
-  (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы в `config.ApiSettings`.
+  loopback. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE`, `TAXONOMY_TARGET_MODE=native|mp`
+  и `TAXONOMY_TRACE_DIR` (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы
+  в `config.ApiSettings`; native сохраняет mapping-only behavior, MP требует downloadable XP.
 - `POST /v1/map` принимает полный NormalizationResult и обе upstream release identities. Публичный
   `TaxonomyService.map_normalized` сверяет их с активными реестрами, заново присоединяет trusted
   parser/field metadata и вызывает `apply_mapping`; повторной нормализации и LLM-вызова нет.
 - Отдельный `POST /v1/research` принимает typed NormalizationResult + releases, запускает durable case и
   live agent с `allow_save=True + allow_publish=True`, затем выполняет `map_normalized` replay. Gateway
-  вызывает его только при `taxonomy_mapping_not_found`; blocked/replay failure не считаются событием.
+  вызывает его только при `taxonomy_mapping_not_found` или `taxonomy_mp_artifact_not_found`;
+  blocked/replay failure не считаются событием.
   Перед research при stale `MappingDefinition.normalization_release` вызывается
   `TaxonomyService.refresh_normalization_release`: fresh observations + exact-event replay всех stale
   evidence и только затем rebase через обычный publish. При изменении смысла —
@@ -144,6 +147,10 @@ text/content_hash. Индекс
   `TAXONOMY_TRACE_RETENTION` (default 5) ограничивает artifacts per status.
 - `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
   baseline только после `succeeded`; auto-apply запрещён. Analysis run сам содержит runtime_run_id.
+- Migration 0005 добавляет `taxonomy_mp_xp_artifacts`: exact formula/graph bytes, official validation и
+  case/research/runtime/release lineage. Новый mapping и XP сохраняются в одной publication transaction;
+  `/v1/mp-artifacts` и `/v1/mp-artifacts/{id}/{formula.xp|formulas_graph.json|validation.json|package.zip}`
+  выполняют read-back/download. Без XP в MP target нет successful event. `external_acceptance=not_run`.
 - Подробный сквозной контракт и команды — корневой `RUNTIME.md`.
 
 ## Проверки

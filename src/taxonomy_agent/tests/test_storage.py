@@ -22,6 +22,7 @@ EXPECTED_TABLES = {
     "taxonomy_traces",
     "taxonomy_analysis_runs",
     "taxonomy_analysis_findings",
+    "taxonomy_mp_xp_artifacts",
     "taxonomy_alembic_version",
 }
 
@@ -36,7 +37,7 @@ def test_migration_roundtrip_uses_only_owned_tables(tmp_path):
     assert set(inspect(target).get_table_names()) == EXPECTED_TABLES
     with target.begin() as connection:
         version = connection.exec_driver_sql("SELECT version_num FROM taxonomy_alembic_version").scalar_one()
-    assert version == "0004"
+    assert version == "0005"
 
 
 def test_draft_identity_publish_reload_and_monotonic_release(

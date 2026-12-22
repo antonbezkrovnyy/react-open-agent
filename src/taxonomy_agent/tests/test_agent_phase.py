@@ -141,6 +141,33 @@ def test_workbench_derives_new_mapping_and_single_submit(
     assert status["outstanding"] == []
 
 
+def test_mp_submit_requires_complete_formula(
+    taxonomy_service: TaxonomyService,
+    candidate: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+):
+    cases = TaxonomyCaseService(taxonomy_service, target_mode="mp")
+    case = cases.start_case(observation.parser.parser_id, observation.raw_evidence)
+    workbench = TaxonomyWorkbench(candidate, observation)
+    validation = workbench.validate()
+    preview = workbench.preview()
+    assert cases.fill_form(case["case_id"], parser_id=observation.parser.parser_id, reason="Exact evidence passes.")["ok"]
+    incomplete = cases.submit(
+        case["case_id"], candidate=candidate, observation=observation, validation=validation, preview=preview,
+    )
+    assert incomplete["error"] == "taxonomy_case_form_incomplete"
+    assert incomplete["outstanding"] == ["mp_formula"]
+    assert cases.fill_form(
+        case["case_id"],
+        parser_id=observation.parser.parser_id,
+        mp_formula="TEXT = 'example'",
+    )["ok"]
+    submitted = cases.submit(
+        case["case_id"], candidate=candidate, observation=observation, validation=validation, preview=preview,
+    )
+    assert submitted["ok"] is True, submitted
+
+
 def test_case_derivation_reuse_extend_blocked_and_optimistic_draft_guard(
     taxonomy_service: TaxonomyService,
     candidate: TaxonomySnapshot,

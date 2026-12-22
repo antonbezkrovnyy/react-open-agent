@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services import publication
 from taxonomy_agent.services.cases import TaxonomyCaseService
+from taxonomy_agent.services.mp_artifacts import get_mp_artifact
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 from taxonomy_agent.storage import cases as case_repository
@@ -21,6 +22,7 @@ from taxonomy_agent.storage.migrations import migrate
 from taxonomy_agent.storage.models import TaxonomyMetadataRecord, TaxonomyReleaseRecord
 
 from conftest import PARSER_ID, expected_cisco_event
+from test_mp_artifacts import FORMULA, GRAPH, make_artifact
 from test_runtime import real_normalization_service
 from test_runtime_28 import candidate_28
 from test_semantic_storage import PersistentFakeEmbeddings
@@ -33,6 +35,7 @@ TAXONOMY_TABLES = (
     "taxonomy_research",
     "taxonomy_analysis_findings",
     "taxonomy_analysis_runs",
+    "taxonomy_mp_xp_artifacts",
     "taxonomy_traces",
     "taxonomy_cases",
     "taxonomy_semantic_embeddings",
@@ -71,6 +74,7 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     replay_data,
     field_metadata,
     candidate: TaxonomySnapshot,
+    observation,
 ):
     target = postgres_database
     assert "taxonomy_alembic_version" in inspect(target).get_table_names()
@@ -83,9 +87,12 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     assert missing.errors == [f"taxonomy_mapping_not_found:{PARSER_ID}:1"]
 
     saved = service.save_draft(candidate, normalization_release=1)
-    published = service.publish_draft(saved["draft_id"])
+    published = service.publish_draft(saved["draft_id"], mp_artifact=make_artifact(observation))
     assert published["ok"] is True, published
     assert published["version"] == 1
+    stored_artifact = get_mp_artifact(published["mp_artifact"]["artifact_id"])
+    assert stored_artifact is not None
+    assert stored_artifact.formula == FORMULA and stored_artifact.graph == GRAPH
     result = service.map(PARSER_ID, replay_data["raw"], context)
     assert result.ok is True, result.errors
     assert result.event == expected_cisco_event()

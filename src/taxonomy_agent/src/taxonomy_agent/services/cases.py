@@ -116,6 +116,8 @@ class TaxonomyCaseService:
             "limitations": verdict["verdict"] != "blocked" or bool((form.limitations or "").strip()),
             "unused_normalized_reasons": not missing_reasons,
         }
+        if self.target_mode == "mp":
+            filled["mp_formula"] = bool((form.mp_formula or "").strip())
         if self.target_mode == "coordinated" and case["parser_id"] == COORDINATED_RUBACKUP_PARSER_ID:
             filled["coordinated_event"] = form.coordinated_event is not None
             filled["mp_formula"] = bool((form.mp_formula or "").strip())

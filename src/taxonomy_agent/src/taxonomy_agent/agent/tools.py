@@ -335,7 +335,7 @@ def build_tools(
     if target_mode == "native":
         case_description = "Fill Native case reason, limitations and unused-normalized reasons; then call submit."
     elif target_mode == "mp":
-        case_description = "Fill Native case fields and optional MP formula.xp; then call submit."
+        case_description = "Fill Native case fields and the complete validated MP formula.xp; then call submit."
     set_case = RegistryTool.from_function(
         case_function,
         name="set_case",

@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     )
     timeout_seconds: float = Field(default=30, gt=0, validation_alias="RUNTIME_UPSTREAM_TIMEOUT_SECONDS")
     authoring_timeout_seconds: float = Field(
-        default=1800,
+        default=3600,
         gt=0,
         validation_alias="RUNTIME_AUTHORING_TIMEOUT_SECONDS",
     )

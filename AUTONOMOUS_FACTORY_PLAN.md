@@ -15,10 +15,14 @@
   Найденные в live composite finding identity, reference propagation, dynamic-port smoke и Taxonomy
   checkpoint conflict исправлены и покрыты тестами; Taxonomy budget увеличен до recursion 400 /
   160 model calls / 400 tool calls / 3600 seconds.
-- **Этап 2 не выполнен.** Reverse Exchange отсутствует. Существующий проверенный
-  `src/mp_siem_sdk/tmp/cisco_agent_formula.xp` пока является tmp-артефактом отдельного MP run, а не
-  durable downloadable результатом Gateway/Taxonomy release. Требование хранить XP в общей БД и
-  скачивать его для последующего MP import добавлено в Этап 2A и ещё не реализовано.
+- **Этап 2A выполнен.** MP target требует formula и независимый official compile/replay; migration 0005
+  сохраняет exact XP bytes/validation/release lineage в owning БД атомарно с mapping release. Taxonomy и
+  Gateway выдают formula/graph/report/ZIP по exact artifact ID, поддерживается recovery mapping без XP.
+  PostgreSQL integration подтверждает BYTEA read-back; persistent `log_runtime` обновлён без потери releases.
+  Live case `f04ce59d6bbc4239a6fcabaf7b331336` после исправления MP DateTime representation прошёл official
+  replay и download: artifact `19b8ebc1627788e8a154de4b2bd1454f0a11c9307158e3dd517f04aee46c8a1f`,
+  positive normalized, 3 negatives rejected, open feedback 0, `external_acceptance=not_run`.
+- **Этап 2B не выполнен.** Reverse Exchange отсутствует.
 - **Этапы 3–7 не выполнены.** В частности, нативный Factory Core/Origin/modules, Taxonomy Dream и
   сквозная reverse-цепочка пока нельзя считать готовыми.
 

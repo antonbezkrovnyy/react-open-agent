@@ -28,6 +28,11 @@ Gateway не импортирует код агентов и сам не изм�
 `runtime_run_id` не заменяет agent-local `case_id`, `research_id` или taxonomy `run_id`; все ссылки
 возвращаются раздельно.
 
+В `TAXONOMY_TARGET_MODE=mp` успешный authoring дополнительно возвращает durable `mp_artifact`. Точные
+`formula.xp`, `formulas_graph.json`, `validation.json` и ZIP скачиваются через
+`GET /v1/mp-artifacts/{artifact_id}/...`; bytes принадлежат Taxonomy DB, Gateway их только проксирует.
+MP import acceptance не заявляется. Подробный контракт — корневой `RUNTIME.md`.
+
 ## Настройки
 
 | Env | Default | Назначение |
@@ -41,7 +46,7 @@ Gateway не импортирует код агентов и сам не изм�
 | `RUNTIME_TAXONOMY_URL` | `http://127.0.0.1:8802` | Taxonomy API base URL |
 | `RUNTIME_STATE_DATABASE_URL` | `sqlite:///runtime_gateway.db` | Gateway-owned run store; Compose использует общий PostgreSQL |
 | `RUNTIME_UPSTREAM_TIMEOUT_SECONDS` | `30` | Таймаут обычного upstream HTTP call |
-| `RUNTIME_AUTHORING_TIMEOUT_SECONDS` | `1800` | Таймаут одного `/v1/research` вызова |
+| `RUNTIME_AUTHORING_TIMEOUT_SECONDS` | `3600` | Таймаут одного `/v1/research` вызова |
 
 Compose дополнительно использует `RUNTIME_*_PUBLISH_PORT`, `RUNTIME_POSTGRES_PUBLISH_PORT` и опциональный
 `RUNTIME_DATABASE_URL`; они описаны в корневом `.env.example`.

@@ -1,24 +1,5 @@
-TEXT = '<{$pri=NUMBER}>{$ts=DATETIME_SYSLOG} {$host=STRING} : %ASA-{$level=NUMBER}-106100: access-list {$acl=WORDDASH} denied {$proto=WORD} {$src_if=WORDDASH}/{$src_ip=IPV4}({$src_port=NUMBER}) -> {$dst_if=WORDDASH}/{$dst_ip=IPV4}({$dst_port=NUMBER}) hit-cnt {$hit_cnt=NUMBER} first hit [{$hash_first=WORDDASH}, {$hash_last=WORDDASH}]'
-
-# Naive syslog timestamp without an offset: the Normalization Registry contract for
-# this parser (rule event_timestamp_from_syslog_parts, host zone +03:00) proves the
-# offset, so the naive parts are shifted by -10800 s into UTC.
-time = epoch_to_datetime(datetime_to_epoch($ts) - 10800)
-
-id = "PT_Cisco_ASA_syslog_106100_ACL_DENY_CONNECTION"
-
-event_src.vendor = "cisco"
-event_src.title = "asa"
-event_src.category = "Firewall"
-event_src.ip = $host
-
-action = "deny"
-object = "connection"
-status = "success"
-
-# Syslog severity name domain: emergency/alert/critical/error=high, warning=medium,
-# notice=low, informational/debug=info. Complete monotonic mapping over levels 0..7.
-importance = switch $level
+TEXT = '{"<" $pri = NUMBER ">" $ts = DATETIME_SYSLOG $devip = IPV4 ":" "%ASA-" $sev = NUMBER "-106100" ":" "access-list" $acl = WORD "denied" $proto = WORD $srcif = WORD "/" $srcip = IPV4 "(" $srcport = NUMBER ")" "->" $dstif = WORD "/" $dstip = IPV4 "(" $dstport = NUMBER ")" "hit-cnt" $hitcnt = NUMBER "first" "hit" "[" $h1 = WORD "," $h2 = WORD "]"}'
+$imp = switch $sev
      case 0 "high"
      case 1 "high"
      case 2 "high"
@@ -28,27 +9,30 @@ importance = switch $level
      case 6 "info"
      case 7 "info"
 endswitch
-
+id = "PT_Cisco_ASA_syslog_ACCESS_LIST_DENIED_FIRST_HIT"
+time = $ts + (-10800)
+msgid = "106100"
+event_src.vendor = "cisco"
+event_src.title = "asa"
+event_src.category = "Firewall"
+event_src.ip = $devip
+action = "deny"
+object = "connection"
+status = "success"
+importance = $imp
 category.generic = "Access"
 category.high = "Authorization"
 category.low = "Network"
-
 subject = "rule"
 subject.name = $acl
-
 protocol = $proto
-src.ip = $src_ip
-src.port = number($src_port)
-dst.ip = $dst_ip
-dst.port = number($dst_port)
-
-msgid = "106100"
-
-interface = $src_if
-
-count.packets = number($hit_cnt)
-
-datafield1 = $hash_first
-datafield2 = $hash_last
-datafield3 = $dst_if
-datafield4 = "first_hit"
+src.ip = $srcip
+src.port = $srcport
+dst.ip = $dstip
+dst.port = $dstport
+interface = $srcif
+count.packets = $hitcnt
+datafield1 = $h1
+datafield2 = $h2
+datafield3 = "first_hit"
+datafield4 = $dstif

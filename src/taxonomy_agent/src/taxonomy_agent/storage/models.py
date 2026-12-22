@@ -1,6 +1,6 @@
 """ORM persistence records; domain meaning remains in taxonomy_agent.domain."""
 
-from sqlalchemy import Boolean, Index, Integer, String, Text
+from sqlalchemy import Boolean, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from taxonomy_agent.storage.db import Base, JSON_VALUE
@@ -92,6 +92,36 @@ class TaxonomyResearchRecord(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(String)
     updated_at: Mapped[str] = mapped_column(String)
+
+
+class TaxonomyMpXpArtifactRecord(Base):
+    """Immutable downloadable XP bytes linked to one validated publication."""
+
+    __tablename__ = "taxonomy_mp_xp_artifacts"
+    __table_args__ = (
+        Index(
+            "uq_taxonomy_mp_xp_artifact_release_parser",
+            "taxonomy_release",
+            "parser_id",
+            unique=True,
+        ),
+    )
+
+    artifact_id: Mapped[str] = mapped_column(String, primary_key=True)
+    case_id: Mapped[str] = mapped_column(String, index=True)
+    research_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    runtime_run_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    parser_id: Mapped[str] = mapped_column(String, index=True)
+    parser_release: Mapped[int] = mapped_column(Integer)
+    normalization_release: Mapped[int] = mapped_column(Integer)
+    taxonomy_release: Mapped[int] = mapped_column(Integer, index=True)
+    taxonomy: Mapped[str] = mapped_column(String)
+    formula_sha256: Mapped[str] = mapped_column(String, index=True)
+    graph_sha256: Mapped[str] = mapped_column(String)
+    formula: Mapped[bytes] = mapped_column(LargeBinary)
+    graph: Mapped[bytes] = mapped_column(LargeBinary)
+    validation: Mapped[dict] = mapped_column(JSON_VALUE)
+    created_at: Mapped[str] = mapped_column(String)
 
 
 class TaxonomyTraceRecord(Base):

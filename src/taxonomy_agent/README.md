@@ -41,7 +41,8 @@ assert result.ok, result.errors
 `POST /v1/map` с полным `NormalizationResult` и обеими release identities. Сквозной пользовательский вход —
 Gateway `POST /v1/process`; см. корневой `RUNTIME.md`. `/v1/map` не вызывает LLM и ничего не публикует.
 Отдельный `/v1/research` исследует отсутствующий mapping через живой агентский loop, gated save/publish
-и обязательный replay; Gateway вызывает его в `authoring="auto"` только при `taxonomy_mapping_not_found`.
+и обязательный replay; Gateway вызывает его в `authoring="auto"` только при `taxonomy_mapping_not_found`
+или `taxonomy_mp_artifact_not_found`.
 
 `load_active()` возвращает version 0 из полного bundled seed до первой публикации.
 Доступны `load_release`, `get_draft`, `drafts`, `releases`, taxonomy getters и
@@ -56,7 +57,29 @@ uv run alembic -c alembic.ini upgrade head
 
 Migration `0001` создаёт `taxonomy_metadata`, `taxonomy_releases`, `taxonomy_drafts`,
 `taxonomy_semantic_embeddings`. Migration `0002` добавляет фактически используемые
-`taxonomy_cases`, `taxonomy_research` и `taxonomy_feedback`.
+`taxonomy_cases`, `taxonomy_research` и `taxonomy_feedback`. Migrations `0003`–`0004` добавляют
+traces/analysis, `0005` — durable MP XP artifacts.
+
+## Durable MP SIEM XP artifacts
+
+HTTP process с `TAXONOMY_TARGET_MODE=mp` требует полную `mp_formula` перед submit. После agent loop
+controller сам выполняет official `rcc + normalizer-cli` на точной formula и positive/negative evidence.
+Изменённый mapping release и exact `formula.xp + formulas_graph.json + validation report` сохраняются
+атомарно в `taxonomy_mp_xp_artifacts`; metadata включает case/research/runtime и все release identities.
+
+```text
+GET /v1/mp-artifacts?runtime_run_id=...
+GET /v1/mp-artifacts/{artifact_id}
+GET /v1/mp-artifacts/{artifact_id}/formula.xp
+GET /v1/mp-artifacts/{artifact_id}/formulas_graph.json
+GET /v1/mp-artifacts/{artifact_id}/validation.json
+GET /v1/mp-artifacts/{artifact_id}/package.zip
+```
+
+ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `manifest.json`; повторное чтение
+даёт byte-identical содержимое. Без formula, successful official gates или durable read-back MP target
+возвращает ошибку вместо successful event. `external_acceptance=not_run`: скачивание не является
+доказательством последующего import в MP SIEM. Native target сохраняет прежний mapping-only контракт.
 
 ## LLM mapping research и cases
 

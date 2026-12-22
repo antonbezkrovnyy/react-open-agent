@@ -5,8 +5,8 @@
 - The schema is owned exclusively by `migrations/` and `taxonomy_alembic_version`.
   Runtime DDL and `Base.metadata.create_all` are forbidden.
 - Only consumed tables belong here: metadata, releases, drafts, semantic embeddings,
-  cases, per-run research and feedback (migration 0002). Outbox/Dream tables require
-  a later phase with an actual consumer.
+  cases, per-run research/feedback, traces/analysis and validated downloadable MP XP artifacts.
+  Outbox/Dream tables require a later phase with an actual consumer.
 - Repositories perform persistence and dialect-compatible upserts. Release eligibility,
   validation, stale decisions and provider policy belong to services.
 - ORM objects do not escape their session. Public read helpers return domain models or
