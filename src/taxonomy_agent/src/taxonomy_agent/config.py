@@ -23,6 +23,15 @@ class ApiSettings(BaseSettings):
     normalization_url: str = Field(default="http://127.0.0.1:8801", validation_alias="TAXONOMY_NORMALIZATION_URL")
     trace_dir: str = Field(default="tmp/taxonomy-api", validation_alias="TAXONOMY_TRACE_DIR")
     trace_retention: int = Field(default=5, gt=0, validation_alias="TAXONOMY_TRACE_RETENTION")
+    factory_archive_dir: str = Field(
+        default="tmp/taxonomy-factory-archive",
+        validation_alias="TAXONOMY_FACTORY_ARCHIVE_DIR",
+    )
+    clickhouse_host: str = Field(default="127.0.0.1", validation_alias="TAXONOMY_CLICKHOUSE_HOST")
+    clickhouse_http_port: int = Field(default=8123, ge=1, le=65535, validation_alias="TAXONOMY_CLICKHOUSE_HTTP_PORT")
+    clickhouse_user: str = Field(default="default", validation_alias="TAXONOMY_CLICKHOUSE_USER")
+    clickhouse_password: str | None = Field(default=None, validation_alias="TAXONOMY_CLICKHOUSE_PASSWORD")
+    clickhouse_database: str = Field(default="factory", validation_alias="TAXONOMY_CLICKHOUSE_DATABASE")
     mode: Literal["mp", "factory"] = Field(default="factory", validation_alias="TAXONOMY_MODE")
     target_mode: Literal["native", "mp"] = Field(default="native", validation_alias="TAXONOMY_TARGET_MODE")
     taxonomy: Literal["mp_siem_8.0", "mp_siem_28.0"] = Field(
@@ -48,4 +57,13 @@ class ApiSettings(BaseSettings):
         }
         if self.mode == "mp":
             result["taxonomy"] = self.taxonomy
+        else:
+            result["factory_persistence"] = {
+                "archive_dir": "<redacted>",
+                "clickhouse_host": "<redacted>",
+                "clickhouse_http_port": self.clickhouse_http_port,
+                "clickhouse_database": "<redacted>",
+                "clickhouse_user": "<redacted>",
+                "clickhouse_password": bool(self.clickhouse_password),
+            }
         return result

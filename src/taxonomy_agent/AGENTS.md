@@ -132,6 +132,10 @@ text/content_hash. Индекс
 - `FactoryService` отделён от MP `TaxonomyService`. Migration 0007 хранит exact Factory releases/drafts;
   empty DB не имеет synthetic snapshot. Genesis и последующие drafts публикуются только после exact evidence/
   regression gates; active metadata и draft rows блокируются в одной транзакции.
+- Migration 0008 добавляет per-record archive/Core state. `POST /v1/factory/persist` сохраняет versioned
+  canonical JSON+gzip envelope с read-back, затем девять Core-полей в ClickHouse и `core_ready`; `/v1/map`
+  остаётся чистым. Identity-first `ORDER BY (tenant_id, record_id)` выбран измеренным benchmark; retries,
+  post-insert crash и cross-tenant reads проходят exact reconciliation без дублей.
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed

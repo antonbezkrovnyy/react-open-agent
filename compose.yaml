@@ -110,6 +110,24 @@ services:
       retries: 24
       start_period: 15s
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8.14
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: factory
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: factory-local-only
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PUBLISH_PORT:-8123}:8123"
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
   taxonomy:
     image: ${TAXONOMY_IMAGE:-taxonomy-agent:local}
     build:
@@ -131,14 +149,23 @@ services:
       TAXONOMY_REFERENCE: ${TAXONOMY_REFERENCE:-mp_siem_28.0}
       TAXONOMY_TARGET_MODE: ${TAXONOMY_TARGET_MODE:-native}
       TAXONOMY_TRACE_DIR: /var/lib/taxonomy-agent/traces
+      TAXONOMY_FACTORY_ARCHIVE_DIR: /var/lib/taxonomy-agent/factory-archive
+      TAXONOMY_CLICKHOUSE_HOST: clickhouse
+      TAXONOMY_CLICKHOUSE_HTTP_PORT: 8123
+      TAXONOMY_CLICKHOUSE_USER: default
+      TAXONOMY_CLICKHOUSE_PASSWORD: factory-local-only
+      TAXONOMY_CLICKHOUSE_DATABASE: factory
       SEARXNG_BASE_URL: http://searxng:8080
       MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
     volumes:
       - taxonomy-data:/var/lib/taxonomy-agent
+      - factory-archive:/var/lib/taxonomy-agent/factory-archive
       - ${MP_SIEM_DOCS_HOST_DIR:-./docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
       - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk:ro
     depends_on:
       normalization:
+        condition: service_healthy
+      clickhouse:
         condition: service_healthy
     ports:
       - "127.0.0.1:${TAXONOMY_API_PUBLISH_PORT:-8802}:8802"
@@ -213,3 +240,5 @@ volumes:
   parser-data:
   normalization-data:
   taxonomy-data:
+  clickhouse-data:
+  factory-archive:

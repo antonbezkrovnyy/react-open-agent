@@ -55,7 +55,8 @@
   Taxonomy RequirementClient запрашивает capabilities у Normalization через typed durable Exchange.
   `TAXONOMY_MODE` default `factory`, MP — только явный opt-in. Factory Core стабилен из девяти полей;
   `event_type` — массив dictionary values с `module_refs`. Обязательный `origin_v1` создаёт модель как обычную model-authored extension; отдельного
-  `FactoryResult.origin`, code-owned Origin-схемы и origin-specific executor нет.
+  `FactoryResult.origin`, code-owned Origin-схемы и origin-specific executor нет. `persist=none` — default;
+  `persist=runtime` явно разрешает immutable archive + nine-column ClickHouse Core с read-back/retry gates.
 - MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
   `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse
   dependencies. Не является реализацией XP и не заменяет официальный runtime.

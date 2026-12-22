@@ -254,6 +254,14 @@ requirements/artifacts/analysis/traces/feedback в Factory mode отклоняю
 Изолированный acceptance с genesis и restart — `src/runtime_gateway/scripts/smoke_factory_docker.py`; он создаёт
 и удаляет только отдельные project/volumes и не меняет существующие реестры.
 
+По умолчанию `persist="none"` и data-plane writes отсутствуют. Для Factory `target="event"` можно явно передать
+`persist="runtime"`: Taxonomy сохранит versioned canonical JSON+gzip archive envelope, проверит read-back,
+запишет девять Core-полей в ClickHouse и вернёт `persistence.state="core_ready"` с content hash.
+`authoring="never"` не запрещает эти явно запрошенные operational writes. Retry deduplicated, identity conflict и
+persistence failure не считаются успехом и не маскируются под `persist="none"`. Real acceptance —
+`src/runtime_gateway/scripts/smoke_factory_runtime_docker.py`; Core sorting key выбран отдельным benchmark,
+а не предположением. Parquet/materialization на этом срезе ещё не реализованы.
+
 ### Reverse requirements: Taxonomy → Normalization → Parser (MP mode)
 
 Если Taxonomy не хватает semantic input, она создаёт requirement только по смыслу и evidence, без навязанного

@@ -9,6 +9,14 @@ ERROR_CATALOG: dict[str, dict[str, str]] = {
         "meaning": "Factory record metadata has an invalid UUID, tenant, aware timestamp or raw reference",
         "recovery": "Correct the marked fields using a UUID, nonblank tenant, offset-aware datetime and nonblank raw reference",
     },
+    "persist_runtime_requires_event": {
+        "meaning": "Runtime archive/Core persistence is available only for a completed Factory event",
+        "recovery": "Use target=event with persist=runtime, or persist=none for normalized-only processing",
+    },
+    "persist_runtime_requires_factory": {
+        "meaning": "Runtime archive/Core persistence was requested outside Factory mode",
+        "recovery": "Use Factory mode or remove persist=runtime; MP behavior does not use Factory persistence",
+    },
     "config_mode_mismatch": {
         "meaning": "An MP-only operation was requested while the Gateway uses the Factory taxonomy registry",
         "recovery": "Use Factory process orchestration or explicitly configure both Gateway and Taxonomy with mode=mp",

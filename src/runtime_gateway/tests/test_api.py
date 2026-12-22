@@ -216,10 +216,123 @@ def test_default_factory_pipeline_returns_typed_result_and_factory_release(tmp_p
     assert "taxonomy" not in body
     assert "unmapped_normalized" not in body
     assert "mp_artifact" not in body
+    assert "persistence" not in body
     assert [call[0] for call in calls] == ["/v1/parse", "/v1/normalize", "/v1/map"]
     stored = store.get_run(body["runtime_run_id"])
     assert stored["status"] == "succeeded"
     assert next(stage for stage in stored["stages"] if stage["stage"] == "taxonomy")["release"] == 9
+
+
+def test_factory_persist_runtime_runs_even_with_authoring_never(tmp_path):
+    paths = []
+    persistence = {
+        "ok": True,
+        "state": "core_ready",
+        "tenant_id": "tenant-a",
+        "record_id": "123e4567-e89b-12d3-a456-426655440000",
+        "content_hash": "a" * 64,
+        "deduplicated": False,
+        "errors": [],
+    }
+
+    def handler(request: httpx.Request):
+        paths.append(request.url.path)
+        payload = json.loads(request.content)
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json=factory_mapping_body())
+        if request.url.path == "/v1/factory/persist":
+            assert payload["expected"] == factory_mapping_body()["result"]
+            for name, value in factory_metadata().items():
+                assert payload[name] == value
+            return httpx.Response(200, json=persistence)
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    store = RunStore(f"sqlite:///{(tmp_path / 'factory-persist.db').as_posix()}")
+    with TestClient(create_app(
+        factory_configured(state_database_url=store.database_url),
+        transport=httpx.MockTransport(handler),
+        run_store=store,
+    )) as client:
+        response = client.post("/v1/process", json={
+            "raw": "raw message",
+            "authoring": "never",
+            "persist": "runtime",
+            **factory_metadata(),
+        })
+
+    assert response.status_code == 200, response.text
+    assert response.json()["persistence"] == persistence
+    assert paths == ["/v1/parse", "/v1/normalize", "/v1/map", "/v1/factory/persist"]
+    stored = store.get_run(response.json()["runtime_run_id"])
+    assert stored["status"] == "succeeded"
+    assert stored["stages"][-1]["stage"] == "factory_persistence"
+    assert stored["stages"][-1]["status"] == "succeeded"
+
+
+def test_persist_runtime_rejects_normalized_target_and_mp_before_agent_calls():
+    for settings, payload, expected_status, expected_error in (
+        (
+            factory_configured(),
+            {"raw": "raw message", "target": "normalized", "persist": "runtime", **factory_metadata()},
+            422,
+            "persist_runtime_requires_event",
+        ),
+        (configured(), {"raw": "raw message", "persist": "runtime"}, 409, "persist_runtime_requires_factory"),
+    ):
+        calls = []
+
+        def handler(request: httpx.Request):
+            calls.append(request.url.path)
+            return httpx.Response(500, json={"ok": False, "error": "agent_must_not_be_called"})
+
+        with TestClient(create_app(settings, transport=httpx.MockTransport(handler))) as client:
+            response = client.post("/v1/process", json=payload)
+        assert response.status_code == expected_status, response.text
+        assert response.json()["error"] == expected_error
+        assert expected_error in ERROR_CATALOG
+        assert calls == []
+
+
+def test_factory_persistence_failure_fails_instead_of_degrading_to_none():
+    paths = []
+
+    def handler(request: httpx.Request):
+        paths.append(request.url.path)
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json=factory_mapping_body())
+        if request.url.path == "/v1/factory/persist":
+            return httpx.Response(200, json={
+                "ok": False,
+                "state": "core_failed",
+                "tenant_id": "tenant-a",
+                "record_id": "123e4567-e89b-12d3-a456-426655440000",
+                "content_hash": "a" * 64,
+                "deduplicated": False,
+                "errors": ["factory_core_persist_failed:ConnectError"],
+            })
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    with TestClient(create_app(factory_configured(), transport=httpx.MockTransport(handler))) as client:
+        response = client.post("/v1/process", json={
+            "raw": "raw message",
+            "authoring": "never",
+            "persist": "runtime",
+            **factory_metadata(),
+        })
+
+    assert response.status_code == 422, response.text
+    assert response.json()["error"] == "factory_core_persist_failed:ConnectError"
+    assert response.json()["stage"] == "factory_persistence"
+    assert "persistence" not in response.json()
+    assert paths == ["/v1/parse", "/v1/normalize", "/v1/map", "/v1/factory/persist"]
 
 
 def test_factory_requires_each_record_metadata_field_before_any_agent_call(tmp_path):

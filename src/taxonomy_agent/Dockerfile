@@ -19,7 +19,7 @@ COPY taxonomy_agent /app/taxonomy_agent
 RUN uv sync --frozen --no-dev --no-editable --extra api --compile-bytecode \
     && groupadd --system taxonomy-agent \
     && useradd --system --gid taxonomy-agent --home /app/taxonomy-agent taxonomy-agent \
-    && mkdir -p /var/lib/taxonomy-agent \
+    && mkdir -p /var/lib/taxonomy-agent/factory-archive \
     && chown -R taxonomy-agent:taxonomy-agent /var/lib/taxonomy-agent
 
 ENV PATH="/app/taxonomy_agent/.venv/bin:${PATH}"

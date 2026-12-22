@@ -47,8 +47,12 @@
   Taxonomy 250, Gateway 26 и 6 PostgreSQL tests прошли. Isolated default-Factory Docker acceptance опубликовал
   model-authored genesis 1 (`b13ed5ec27fd2fcc8182ce17ad50c36ae103258607ab9471b146c4adfdd79e48`),
   подтвердил `origin_v1`, typed `/v1/process`, identical replay до/после restart и нулевые cases/MP artifacts.
-- **Этапы 4–7 не выполнены.** ClickHouse/Parquet data plane, autonomous Factory research, Taxonomy Dream и
-  reverse-цепочку у Factory consumer пока нельзя считать готовыми.
+- **Этап 4A выполнен.** Immutable archive envelope, migration 0008, `persist=none|runtime` и девять Core-полей
+  в ClickHouse работают с independent read-back и tenant-scoped retry reconciliation. Benchmark на 50k rows
+  выбрал `ORDER BY (tenant_id, record_id)`; isolated acceptance подтвердил `core_ready`, dedup/restart,
+  post-insert crash recovery, identity conflict и cross-tenant denial без LLM/cases/MP artifacts.
+- **Этапы 4B–7 не выполнены.** Parquet/materialization catalog и lazy module projections, autonomous Factory
+  research, Taxonomy Dream и reverse-цепочку у Factory consumer пока нельзя считать готовыми.
 
 ## 1. Цель
 

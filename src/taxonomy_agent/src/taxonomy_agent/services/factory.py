@@ -284,7 +284,30 @@ class FactoryService:
         parser_release: int,
         normalization_release: int,
     ) -> FactoryExecutionResult:
-        """Rebuild trusted observation metadata, construct FactoryInput and execute the active registry."""
+        """Rebuild and execute a FactoryInput without retaining it or adding persistence side effects."""
+        _, execution = self.map_normalized_detailed(
+            normalization,
+            record_id=record_id,
+            tenant_id=tenant_id,
+            received_timestamp=received_timestamp,
+            raw_reference=raw_reference,
+            parser_release=parser_release,
+            normalization_release=normalization_release,
+        )
+        return execution
+
+    def map_normalized_detailed(
+        self,
+        normalization: NormalizationResult | dict,
+        *,
+        record_id: UUID,
+        tenant_id: UUID | str,
+        received_timestamp: datetime,
+        raw_reference: str,
+        parser_release: int,
+        normalization_release: int,
+    ) -> tuple[FactoryInput | None, FactoryExecutionResult]:
+        """Return the exact typed input and execution for a separate explicit runtime-persistence call."""
         normalized = NormalizationResult.model_validate(normalization)
         failure_metadata = {
             "record_id": record_id,
@@ -295,21 +318,21 @@ class FactoryService:
             "normalization_release": normalization_release,
         }
         if not normalized.ok or normalized.errors:
-            return self._failure(
+            return None, self._failure(
                 **failure_metadata,
                 snapshot=None,
                 errors=normalized.errors or ["normalization_failed"],
             )
         actual_parser_release = self.normalization_service.parser_snapshot.version
         if parser_release != actual_parser_release:
-            return self._failure(
+            return None, self._failure(
                 **failure_metadata,
                 snapshot=None,
                 errors=[f"parser_release_mismatch:expected={actual_parser_release}:actual={parser_release}"],
             )
         actual_normalization_release = self.normalization_service.snapshot.version
         if normalization_release != actual_normalization_release:
-            return self._failure(
+            return None, self._failure(
                 **failure_metadata,
                 snapshot=None,
                 errors=[
@@ -319,7 +342,7 @@ class FactoryService:
             )
         active = self.load_active()
         if active is None:
-            return self._failure(
+            return None, self._failure(
                 **failure_metadata,
                 snapshot=None,
                 errors=["factory_active_release_missing"],
@@ -333,7 +356,7 @@ class FactoryService:
             None,
         )
         if parser is None:
-            return self._failure(
+            return None, self._failure(
                 **failure_metadata,
                 snapshot=active,
                 errors=[f"factory_mapping_not_found:{normalized.parser_id}:{normalization_release}"],
@@ -347,15 +370,16 @@ class FactoryService:
             field_metadata=self.normalization_service.snapshot.normalization_fields,
         )
         if not built.ok or built.observation is None:
-            return self._failure(
+            return None, self._failure(
                 **failure_metadata,
                 snapshot=active,
                 errors=built.errors,
             )
-        return apply_factory(active, FactoryInput(
+        record = FactoryInput(
             record_id=record_id,
             tenant_id=tenant_id,
             received_timestamp=received_timestamp,
             raw_reference=raw_reference,
             observation=built.observation,
-        ))
+        )
+        return record, apply_factory(active, record)

@@ -68,6 +68,21 @@ class TaxonomyFactoryDraftRecord(Base):
     updated_at: Mapped[str] = mapped_column(String)
 
 
+class TaxonomyFactoryRecordStateRecord(Base):
+    """Per-tenant record archive identity and retryable ClickHouse Core persistence state."""
+
+    __tablename__ = "taxonomy_factory_record_states"
+
+    tenant_id: Mapped[str] = mapped_column(String, primary_key=True)
+    record_id: Mapped[str] = mapped_column(String, primary_key=True)
+    schema_version: Mapped[int] = mapped_column(Integer)
+    content_hash: Mapped[str] = mapped_column(String)
+    state: Mapped[str] = mapped_column(String)
+    failure: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
 class TaxonomySemanticEmbeddingRecord(Base):
     """One complete-taxonomy document vector scoped to an embedding model."""
 

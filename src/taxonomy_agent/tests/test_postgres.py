@@ -45,6 +45,7 @@ TAXONOMY_TABLES = (
     "taxonomy_analysis_runs",
     "taxonomy_mp_xp_artifacts",
     "taxonomy_semantic_requirements",
+    "taxonomy_factory_record_states",
     "taxonomy_factory_drafts",
     "taxonomy_factory_releases",
     "taxonomy_traces",

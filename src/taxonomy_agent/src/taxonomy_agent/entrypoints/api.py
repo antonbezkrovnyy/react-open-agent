@@ -20,11 +20,12 @@ from normalization_agent.domain.models.transformations import SemanticCapability
 from agent_core.trajectory import TrajectoryRecorder
 from taxonomy_agent import agent as taxonomy_agent
 from taxonomy_agent.config import ApiSettings, validate_api_mode
-from taxonomy_agent.domain.models.factory import NonBlank
+from taxonomy_agent.domain.models.factory import FactoryResult, NonBlank
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.services import requirements as requirement_service
 from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory_persistence import FactoryPersistenceService
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services import mp_artifacts as mp_artifact_service
@@ -48,6 +49,12 @@ class FactoryMapRequest(MapRequest):
     tenant_id: UUID | NonBlank = Field(description="Tenant ownership and access-boundary identifier")
     received_timestamp: AwareDatetime = Field(description="Timestamp when the log manager accepted the record")
     raw_reference: NonBlank = Field(description="Reference to the immutable original representation")
+
+
+class FactoryPersistRequest(FactoryMapRequest):
+    """Exact normalized input and expected successful FactoryResult for explicit runtime persistence."""
+
+    expected: FactoryResult = Field(description="Expected FactoryResult independently checked before archive creation")
 
 
 class ResearchMapRequest(MapRequest):
@@ -110,6 +117,7 @@ def create_app(
     normalization_maintenance_runner: Callable | None = None,
     semantic_research_runner: Callable | None = None,
     semantic_replay_runner: Callable | None = None,
+    factory_persistence_service: FactoryPersistenceService | None = None,
 ) -> FastAPI:
     settings = settings or ApiSettings()
     validate_api_mode(settings.mode, settings.target_mode)
@@ -125,6 +133,11 @@ def create_app(
         if taxonomy_service is not None:
             return cast(FactoryService, taxonomy_service)
         return FactoryService()
+
+    def factory_persistence_runtime() -> FactoryPersistenceService:
+        if factory_persistence_service is not None:
+            return factory_persistence_service
+        return FactoryPersistenceService.from_settings(factory_runtime_service(), settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -207,6 +220,20 @@ def create_app(
                 normalization_release=request.normalization_release,
             )
             return _with_run_id({**result.model_dump(mode="json"), "mode": "factory"}, http_request)
+
+        @app.post("/v1/factory/persist", dependencies=[Depends(authorize)])
+        def persist_factory_event(request: FactoryPersistRequest, http_request: HttpRequest) -> dict:
+            result = factory_persistence_runtime().persist_normalized(
+                request.normalization,
+                record_id=request.record_id,
+                tenant_id=request.tenant_id,
+                received_timestamp=request.received_timestamp,
+                raw_reference=request.raw_reference,
+                parser_release=request.parser_release,
+                normalization_release=request.normalization_release,
+                expected=request.expected,
+            )
+            return _with_run_id(result.model_dump(mode="json"), http_request)
     else:
         @app.post("/v1/map", dependencies=[Depends(authorize), Depends(require_mp_mode)])
         def map_normalized(request: MapRequest, http_request: HttpRequest) -> dict:

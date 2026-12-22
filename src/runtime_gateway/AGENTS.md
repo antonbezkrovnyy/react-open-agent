@@ -12,7 +12,9 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   `target=event` also calls Taxonomy. Known releases always execute deterministically without LLM.
   Default semantic mode is `factory`: callers supply record_id/tenant_id/received_timestamp/raw_reference and
   receive typed Factory `result`, never a flat MP event. MP requires explicit `RUNTIME_TAXONOMY_MODE=mp`;
-  MP-only proxies reject Factory mode before agent side effects.
+  MP-only proxies reject Factory mode before agent side effects. `persist=none` is the default; `persist=runtime`
+  is Factory event-only and invokes archive/ClickHouse persistence with read-back. `authoring=never` does not
+  prohibit these requested operational writes; failures never degrade silently to `persist=none`.
 - `authoring=never` forbids LLM, agent cases, drafts and registry releases; durable runtime audit writes
   are separate and documented. `authoring=auto` (the user-selected default) may call the
   owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found`,

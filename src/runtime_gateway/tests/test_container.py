@@ -8,14 +8,14 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_root_compose_contains_only_deterministic_runtime_services():
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    for service in ("postgres", "searxng", "parser", "normalization", "taxonomy", "gateway"):
+    for service in ("postgres", "searxng", "parser", "normalization", "clickhouse", "taxonomy", "gateway"):
         assert f"\n  {service}:\n" in compose
     assert 'PARSER_API_WORKER_ENABLED: "false"' in compose
     assert "PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?" in compose
     assert "RUNTIME_TAXONOMY_MODE: ${TAXONOMY_MODE:-factory}" in compose
     assert "src/web" not in compose
     assert "rust_log_data_plane" not in compose
-    for port in ("8800", "8801", "8802", "8880", "55434"):
+    for port in ("8123", "8800", "8801", "8802", "8880", "55434"):
         assert f"{port}" in compose
 
 
@@ -30,6 +30,12 @@ def test_agent_images_expose_their_runtime_entrypoints():
         assert f'CMD ["{entrypoint}"]' in dockerfile
         assert f"EXPOSE {port}" in dockerfile
         assert "USER root" not in dockerfile
+
+
+def test_taxonomy_image_prepares_factory_archive_volume_for_non_root_writer():
+    dockerfile = (ROOT / "src" / "taxonomy_agent" / "Dockerfile").read_text(encoding="utf-8")
+    assert "mkdir -p /var/lib/taxonomy-agent/factory-archive" in dockerfile
+    assert "chown -R taxonomy-agent:taxonomy-agent /var/lib/taxonomy-agent" in dockerfile
 
 
 def test_gateway_dockerfile_does_not_copy_agent_packages():

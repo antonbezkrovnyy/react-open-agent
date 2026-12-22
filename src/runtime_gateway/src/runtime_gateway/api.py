@@ -54,6 +54,10 @@ class ProcessRequest(BaseModel):
         default=None,
         description="Required Factory immutable original-record reference; unused by MP",
     )
+    persist: Literal["none", "runtime"] = Field(
+        default="none",
+        description="Explicit Factory event-only archive/Core persistence; default issues no persistence calls",
+    )
 
 
 class UpstreamError(Exception):
@@ -384,6 +388,20 @@ def create_app(
             reports[stage] = report
         return {"ok": True, "service": "runtime-gateway", "upstreams": reports}
 
+    def require_persist_mode(input: ProcessRequest) -> None:
+        if input.persist == "none":
+            return
+        if input.target != "event":
+            raise UpstreamError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                {"ok": False, "stage": "gateway", "error": "persist_runtime_requires_event"},
+            )
+        if settings.taxonomy_mode != "factory":
+            raise UpstreamError(
+                status.HTTP_409_CONFLICT,
+                {"ok": False, "stage": "gateway", "error": "persist_runtime_requires_factory"},
+            )
+
     def require_factory_metadata(input: ProcessRequest) -> None:
         if settings.taxonomy_mode != "factory":
             return
@@ -406,6 +424,7 @@ def create_app(
             )
 
     def process_untracked(input: ProcessRequest, *, replay_only: bool = False) -> dict:
+        require_persist_mode(input)
         require_factory_metadata(input)
         authoring_stages = []
         parsed = request(
@@ -671,6 +690,20 @@ def create_app(
                 result["mode"] = "factory"
                 result["result"] = factory_result
                 result["releases"]["factory"] = factory_release
+                if input.persist == "runtime":
+                    persisted = request(
+                        "POST",
+                        "factory_persistence",
+                        settings.taxonomy_url,
+                        "/v1/factory/persist",
+                        {**map_payload, "expected": factory_result},
+                    )
+                    try:
+                        require_ok("factory_persistence", persisted)
+                    except UpstreamError as error:
+                        error.detail["normalized"] = normalized.get("normalized", {})
+                        raise
+                    result["persistence"] = persisted
             else:
                 taxonomy_release = mapped.get("taxonomy_release")
                 if not isinstance(taxonomy_release, int):

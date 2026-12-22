@@ -4,7 +4,7 @@ from datetime import timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from normalization_agent.domain.models.registry import FieldType, Provenance
+from normalization_agent.domain.models.registry import FieldType, NormalizationResult, Provenance
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from parser_agent.domain.models.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
@@ -18,6 +18,7 @@ FactorySeverity = Literal["debug", "info", "warning", "error", "critical"]
 FactoryTransform = Literal["lowercase", "strip_trailing_dot"]
 FACTORY_CORE_SCHEMA_VERSION = 1
 FACTORY_ORIGIN_MODULE = "origin_v1"
+FACTORY_ARCHIVE_SCHEMA_VERSION = 1
 
 
 class FactoryCore(RegistryModel):
@@ -376,3 +377,44 @@ class FactoryExecutionResult(RegistryModel):
     ok: bool = Field(description="True exactly when errors is empty")
     result: FactoryResult = Field(description="Core and any fully successful modules; failed modules are never partially emitted")
     errors: list[str] = Field(default_factory=list, description="Stable ordered catalogued registry, mapping and applicability errors")
+
+
+class FactoryArchiveEnvelope(RegistryModel):
+    """Versioned immutable archive contract joining exact input, normalization and successful Factory output."""
+
+    schema_version: Literal[1] = Field(description="Archive envelope contract version")
+    input: FactoryInput = Field(description="Exact record metadata and typed observation used by apply_factory")
+    normalization: NormalizationResult = Field(description="Complete NormalizationResult that produced the typed observation")
+    expected: FactoryResult = Field(description="Complete successful FactoryResult independently replayed before archiving")
+    content_hash: str = Field(default="", description="Canonical envelope content identity filled by identified()")
+
+    @model_validator(mode="after")
+    def check_content_hash(self) -> "FactoryArchiveEnvelope":
+        if self.content_hash and self.content_hash != self.compute_content_hash():
+            raise ValueError("factory_content_hash_mismatch")
+        return self
+
+    def compute_content_hash(self) -> str:
+        """Hash every archived field and exclude only the identity field itself."""
+        return canonical_hash(self.model_dump(mode="json", exclude={"content_hash"}))
+
+    def identified(self) -> "FactoryArchiveEnvelope":
+        """Return the exact archive envelope with its canonical content identity."""
+        return self.model_copy(update={"content_hash": self.compute_content_hash()})
+
+
+class FactoryPersistenceResult(RegistryModel):
+    """Sanitized Factory archive/Core persistence outcome containing logical identities only."""
+
+    ok: bool = Field(description="True exactly when archive, catalog and ClickHouse Core read-back all succeeded")
+    state: Literal["failed", "archived", "core_failed", "core_ready"] = Field(
+        description="Durable persistence stage reached by this record; core_failed is retryable",
+    )
+    tenant_id: UUID | NonBlank = Field(description="Logical tenant boundary used by every catalog and Core read")
+    record_id: UUID = Field(description="Logical record identifier within the tenant")
+    content_hash: str = Field(description="Canonical FactoryArchiveEnvelope identity")
+    deduplicated: bool = Field(
+        default=False,
+        description="True when the exact tenant/record/content operation was already fully durable",
+    )
+    errors: list[str] = Field(default_factory=list, description="Sanitized catalogued persistence errors without paths or DSNs")
