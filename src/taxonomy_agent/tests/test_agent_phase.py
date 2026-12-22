@@ -5,6 +5,8 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
+from taxonomy_agent.agent import TAXONOMY_AGENT_RECURSION_LIMIT
+from taxonomy_agent.agent.limits import agent_limits
 from taxonomy_agent.agent.loop import run_suggest
 from taxonomy_agent.agent.session import TaxonomySession
 from taxonomy_agent.agent.tools import build_tools
@@ -58,6 +60,21 @@ def _response(decision: str, parser_id: str, state_hash: str) -> AIMessage:
         "limitations": [],
         "unused_normalized_reasons": {},
     }))
+
+
+def test_extended_default_research_budget(monkeypatch):
+    for name in (
+        "TAXONOMY_AGENT_MAX_MODEL_CALLS",
+        "TAXONOMY_AGENT_MAX_TOOL_CALLS",
+        "TAXONOMY_AGENT_DEADLINE_SECONDS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    assert TAXONOMY_AGENT_RECURSION_LIMIT == 400
+    assert agent_limits() == {
+        "max_model_calls": 160,
+        "max_tool_calls": 400,
+        "deadline_seconds": 3600,
+    }
 
 
 def test_domain_response_and_case_form_contracts():

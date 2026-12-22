@@ -29,6 +29,11 @@
 - Вердикты `reuse/extend/new_mapping/blocked` выводит код из base/candidate и
   валидации; `CaseForm` слота verdict не имеет. Модель возвращает decision, который
   loop сверяет с кодовой деривацией и winning submit.
+- Production `taxonomy_agent.suggest` использует `recursion_limit=400`; дефолтные budgets —
+  160 model calls, 400 tool calls и 3600 seconds (`TAXONOMY_AGENT_MAX_MODEL_CALLS`,
+  `TAXONOMY_AGENT_MAX_TOOL_CALLS`, `TAXONOMY_AGENT_DEADLINE_SECONDS`). `InMemorySaver` сохраняет
+  partial history для trace после recursion stop; checkpoint даёт read-only ledger и не запрашивает
+  MEMORY/final/blocked вместо продолжения tools. Превышение бюджета остаётся failed, а не публикацией preview.
 - Agent tools не сохраняют и не публикуют. `submit` использует последнюю успешную
   валидацию и case research identity; контроллер затем вызывает save/publish. Winning terminal
   submit восстанавливается кодом после graph/budget stop по case+research+state_hash+preview;
@@ -128,8 +133,17 @@ text/content_hash. Индекс
 - Отдельный `POST /v1/research` принимает typed NormalizationResult + releases, запускает durable case и
   live agent с `allow_save=True + allow_publish=True`, затем выполняет `map_normalized` replay. Gateway
   вызывает его только при `taxonomy_mapping_not_found`; blocked/replay failure не считаются событием.
+  Перед research при stale `MappingDefinition.normalization_release` вызывается
+  `TaxonomyService.refresh_normalization_release`: fresh observations + exact-event replay всех stale
+  evidence и только затем rebase через обычный publish. При изменении смысла —
+  `taxonomy_maintenance_failed`, numeric pin молча не меняется и case не создаётся.
 - HTTP API создаёт свежий runtime service на запрос, чтобы видеть releases, опубликованные после старта.
   Существующий `TaxonomyService.map(parser_id, raw, context)` остаётся совместимым библиотечным путём.
+- `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0003
+  добавляет durable `taxonomy_traces` и analysis tables; reads идут из owning DB, без host paths.
+  `TAXONOMY_TRACE_RETENTION` (default 5) ограничивает artifacts per status.
+- `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
+  baseline только после `succeeded`; auto-apply запрещён. Analysis run сам содержит runtime_run_id.
 - Подробный сквозной контракт и команды — корневой `RUNTIME.md`.
 
 ## Проверки

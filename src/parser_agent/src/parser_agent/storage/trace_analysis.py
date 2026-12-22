@@ -11,6 +11,7 @@ from .models import AnalysisFindingRecord, AnalysisRunRecord
 def _run_dict(record: AnalysisRunRecord) -> dict:
     return {
         "analysis_id": record.analysis_id,
+        "runtime_run_id": record.runtime_run_id,
         "trigger": record.trigger,
         "status": record.status,
         "base_release": record.base_release,
@@ -36,9 +37,11 @@ def create_run(
     new_parser_ids: list[str],
     trace_ids: list[str],
     feedback_ids: list[int],
+    runtime_run_id: str | None = None,
 ) -> dict:
     record = AnalysisRunRecord(
         analysis_id=analysis_id,
+        runtime_run_id=runtime_run_id,
         trigger=trigger,
         status="running",
         base_release=base_release,
@@ -100,10 +103,18 @@ def get_run(session: Session, analysis_id: str) -> dict | None:
     return None if record is None else _run_dict(record)
 
 
-def list_runs(session: Session, *, status: str | None = None, limit: int = 50) -> list[dict]:
+def list_runs(
+    session: Session,
+    *,
+    status: str | None = None,
+    runtime_run_id: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
     statement = select(AnalysisRunRecord)
     if status is not None:
         statement = statement.where(AnalysisRunRecord.status == status)
+    if runtime_run_id is not None:
+        statement = statement.where(AnalysisRunRecord.runtime_run_id == runtime_run_id)
     records = session.scalars(statement.order_by(AnalysisRunRecord.created_at.desc()).limit(limit)).all()
     return [_run_dict(record) for record in records]
 

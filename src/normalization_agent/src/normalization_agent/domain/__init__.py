@@ -1,5 +1,7 @@
 from normalization_agent.domain.models import (
     ERROR_CATALOG,
+    AnalysisEvidence,
+    AnalysisFinding,
     CaptureReference,
     CoordinatedOperation,
     CoordinatedOperationBase,
@@ -16,6 +18,8 @@ from normalization_agent.domain.models import (
 
 __all__ = [
     "ERROR_CATALOG",
+    "AnalysisEvidence",
+    "AnalysisFinding",
     "CaptureReference",
     "CoordinatedOperation",
     "CoordinatedOperationBase",

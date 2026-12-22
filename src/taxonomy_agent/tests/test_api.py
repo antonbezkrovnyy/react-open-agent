@@ -1,12 +1,22 @@
 """HTTP boundary for deterministic taxonomy mapping without provider I/O."""
 
+import json
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+import pytest
 
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.domain.models.mapping import MappingResult
 from taxonomy_agent.entrypoints.api import create_app
+
+
+@pytest.fixture(autouse=True)
+def fake_trace_writes(monkeypatch):
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.trace_service.save_from_file",
+        lambda **kwargs: {"trace_id": kwargs["trace_id"]},
+    )
 
 
 class FakeTaxonomyService:
@@ -84,19 +94,54 @@ def test_research_uses_gated_save_publish_and_replays_mapping(tmp_path):
         }
 
     settings = ApiSettings(taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
+    runtime_run_id = "c" * 32
     with TestClient(create_app(settings, taxonomy_service=service, research_runner=runner)) as client:
-        response = client.post("/v1/research", json={
-            "normalization": normalization(),
-            "parser_release": 2,
-            "normalization_release": 3,
-            "context": {"timezone": "UTC"},
-        })
+        response = client.post(
+            "/v1/research",
+            json={
+                "normalization": normalization(),
+                "parser_release": 2,
+                "normalization_release": 3,
+                "context": {"timezone": "UTC"},
+            },
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
     assert response.status_code == 200
+    assert response.json()["runtime_run_id"] == runtime_run_id
+    assert response.headers["x-runtime-run-id"] == runtime_run_id
+    trace_file = next(tmp_path.glob("*.jsonl"))
+    trace_start = json.loads(trace_file.read_text(encoding="utf-8").splitlines()[0])
+    assert trace_start["runtime_run_id"] == runtime_run_id
     assert response.json()["mapping"]["event"] == {"msgid": "603"}
     assert response.json()["decision"] == "new_mapping"
     assert calls[0]["create_case"] is True
     assert calls[0]["allow_save"] is True
     assert calls[0]["allow_publish"] is True
+
+
+def test_stale_mapping_requires_successful_maintenance_before_research(tmp_path):
+    class StaleService(FakeTaxonomyService):
+        def load_active(self):
+            return SimpleNamespace(version=4, mappings=[SimpleNamespace(
+                parser_id="custom.old",
+                normalization_release=1,
+            )])
+
+        def refresh_normalization_release(self):
+            return {"ok": False, "error": "taxonomy_maintenance_failed"}
+
+    settings = ApiSettings(taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
+    with TestClient(create_app(
+        settings,
+        taxonomy_service=StaleService(),
+        research_runner=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("research must not run")),
+    )) as client:
+        response = client.post("/v1/research", json={
+            "normalization": normalization(),
+            "parser_release": 2,
+            "normalization_release": 3,
+        })
+    assert response.json()["error"] == "taxonomy_maintenance_failed"
 
 
 def test_research_failure_and_replay_failure_are_explicit(tmp_path):
@@ -153,6 +198,43 @@ def test_research_exception_is_a_typed_failure(tmp_path):
         })
     assert response.json()["error"] == "taxonomy_authoring_failed"
     assert "provider secret" not in response.text
+
+
+def test_missing_trace_is_a_typed_404(monkeypatch, tmp_path):
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'traces.db').as_posix()}")
+    service = FakeTaxonomyService()
+    settings = ApiSettings(taxonomy="mp_siem_28.0")
+    with TestClient(create_app(settings, taxonomy_service=service)) as client:
+        response = client.get("/v1/traces/missing")
+    assert response.status_code == 404
+    assert response.json()["detail"]["error"] == "taxonomy_trace_not_found"
+
+
+def test_analysis_uses_selected_taxonomy_reference(monkeypatch):
+    service = FakeTaxonomyService()
+    captured = {}
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.analysis_service.maybe_run",
+        lambda **kwargs: captured.update(kwargs) or {"ok": True},
+    )
+    settings = ApiSettings(taxonomy="mp_siem_28.0")
+    runtime_run_id = "d" * 32
+    with TestClient(create_app(settings, taxonomy_service=service)) as client:
+        response = client.post("/v1/analysis/run?force=true", headers={"X-Runtime-Run-Id": runtime_run_id})
+    assert response.status_code == 200
+    assert captured["taxonomy"] == "mp_siem_28.0"
+    assert captured["runtime_run_id"] == runtime_run_id
+    assert captured["force"] is True
+
+
+def test_missing_analysis_run_is_a_typed_404(monkeypatch):
+    service = FakeTaxonomyService()
+    monkeypatch.setattr("taxonomy_agent.entrypoints.api.analysis_service.get_analysis_run", lambda _: None)
+    settings = ApiSettings(taxonomy="mp_siem_28.0")
+    with TestClient(create_app(settings, taxonomy_service=service)) as client:
+        response = client.get("/v1/analysis/runs/missing")
+    assert response.status_code == 404
+    assert response.json()["detail"]["error"] == "taxonomy_analysis_run_not_found"
 
 
 def test_ready_reports_database_failure():

@@ -6,15 +6,19 @@ import hmac
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request as HttpRequest, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
 
+from agent_core.trajectory import TrajectoryRecorder
 from normalization_agent import agent as normalization_agent
+from normalization_agent.agent import dream as dream_agent
 from normalization_agent.config import ApiSettings
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult
 from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services import analysis as analysis_service
+from normalization_agent.services import traces as trace_service
 from normalization_agent.services.workbench import normalization_work
 
 
@@ -42,6 +46,18 @@ class ResearchRequest(BaseModel):
     parser_release: int = Field(ge=0, description="Parser release that proved the captures")
 
 
+def _runtime_run_id(request: HttpRequest | None) -> str | None:
+    if request is None:
+        return None
+    value = request.headers.get("x-runtime-run-id", "")
+    return value if len(value) == 32 and all(char in "0123456789abcdef" for char in value) else None
+
+
+def _with_run_id(payload: dict, request: HttpRequest) -> dict:
+    runtime_run_id = _runtime_run_id(request)
+    return {**payload, **({"runtime_run_id": runtime_run_id} if runtime_run_id is not None else {})}
+
+
 def create_app(
     settings: ApiSettings | None = None,
     *,
@@ -66,6 +82,14 @@ def create_app(
         lifespan=lifespan,
         description="Deterministic active-release normalization; no LLM calls are made by this API.",
     )
+
+    @app.middleware("http")
+    async def propagate_runtime_run_id(request: HttpRequest, call_next):
+        response = await call_next(request)
+        runtime_run_id = _runtime_run_id(request)
+        if runtime_run_id is not None:
+            response.headers["X-Runtime-Run-Id"] = runtime_run_id
+        return response
 
     def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
         expected = settings.bearer_token
@@ -96,7 +120,7 @@ def create_app(
         return {**report, "service": "normalization-agent"}
 
     @app.post("/v1/normalize", dependencies=[Depends(authorize)])
-    def normalize(request: NormalizeRequest) -> dict:
+    def normalize(request: NormalizeRequest, http_request: HttpRequest) -> dict:
         service = runtime_service()
         parser_release = service.parser_snapshot.version
         normalization_release = service.snapshot.version
@@ -113,11 +137,11 @@ def create_app(
                 errors=[f"parser_release_mismatch:expected={parser_release}:actual={request.parser_release}"],
                 parser_trace=request.trace or [],
             ).model_dump(mode="json")
-            return {
+            return _with_run_id({
                 **result,
                 "parser_release": parser_release,
                 "normalization_release": normalization_release,
-            }
+            }, http_request)
         result = service.normalize(
             request.parser_id,
             request.raw,
@@ -125,14 +149,14 @@ def create_app(
             captures=request.captures,
             trace=request.trace,
         )
-        return {
+        return _with_run_id({
             **result,
             "parser_release": parser_release,
             "normalization_release": normalization_release,
-        }
+        }, http_request)
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
-    def research(request: ResearchRequest) -> dict:
+    def research(request: ResearchRequest, http_request: HttpRequest) -> dict:
         service = runtime_service()
         parser_release = service.parser_snapshot.version
         if request.parser_release != parser_release:
@@ -142,28 +166,74 @@ def create_app(
                 "errors": [f"parser_release_mismatch:expected={parser_release}:actual={request.parser_release}"],
                 "parser_release": parser_release,
             }
+        stale_profiles = [
+            profile.parser_id
+            for profile in getattr(service.snapshot, "normalization_profiles", [])
+            if profile.parser_release != parser_release
+        ]
+        if stale_profiles:
+            maintenance = service.dream(apply=True, force=True, runner=dream_agent.run_dream)
+            if not maintenance.get("application", {}).get("ok"):
+                return {
+                    "ok": False,
+                    "error": "normalization_maintenance_failed",
+                    "stale_profiles": stale_profiles,
+                    "maintenance": maintenance,
+                }
+            service = runtime_service()
+            parser_release = service.parser_snapshot.version
+            if request.parser_release != parser_release:
+                return {
+                    "ok": False,
+                    "error": "parser_release_mismatch",
+                    "errors": [f"parser_release_mismatch:expected={parser_release}:actual={request.parser_release}"],
+                    "parser_release": parser_release,
+                }
         runner = research_runner or normalization_agent.suggest
         case = None
-        try:
-            case = service.start_case(request.parser_id, request.raw, request.context)
-            result = runner(
-                "Research this parsed observation, create or extend its normalization profile using the existing "
-                "registry contracts, submit the case, and let the controller validate and publish the exact candidate. "
-                "Do not change parser definitions.",
-                request.raw,
-                request.parser_id,
-                normalization_work(service.snapshot, request.parser_id),
-                parser_snapshot=service.parser_snapshot,
-                normalization_snapshot=service.snapshot,
-                context=request.context,
-                allow_save=True,
-                allow_publish=True,
-                case_id=case["case_id"],
-                trajectory_path=Path(settings.trace_dir) / f"{uuid4().hex}.jsonl",
-                trace_context={"source": "normalization_api", "case_id": case["case_id"]},
-                target_mode="native",
+        trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
+        trajectory = None
+
+        def persist_trace(status: str, research_id: object, normalization_release: int) -> None:
+            if trajectory is None:
+                return
+            trace_service.save_from_file(
+                trace_id=trajectory.trace_id,
+                path=trace_path,
+                runtime_run_id=_runtime_run_id(http_request),
+                case_id=None if case is None else case["case_id"],
+                research_id=None if research_id is None else str(research_id),
+                parser_id=request.parser_id,
+                status=status,
+                parser_release=parser_release,
+                normalization_release=normalization_release,
+                retention=settings.trace_retention,
             )
+
+        try:
+            with TrajectoryRecorder(trace_path, {
+                "source": "normalization_api",
+                "runtime_run_id": _runtime_run_id(http_request),
+            }) as trajectory:
+                case = service.start_case(request.parser_id, request.raw, request.context)
+                result = runner(
+                    "Research this parsed observation, create or extend its normalization profile using the existing "
+                    "registry contracts, submit the case, and let the controller validate and publish the exact "
+                    "candidate. Do not change parser definitions.",
+                    request.raw,
+                    request.parser_id,
+                    normalization_work(service.snapshot, request.parser_id),
+                    parser_snapshot=service.parser_snapshot,
+                    normalization_snapshot=service.snapshot,
+                    context=request.context,
+                    allow_save=True,
+                    allow_publish=True,
+                    case_id=case["case_id"],
+                    trajectory=trajectory,
+                    target_mode=settings.mode,
+                )
         except Exception as error:
+            persist_trace("failed", None, service.snapshot.version)
             return {
                 "ok": False,
                 "error": "normalization_authoring_failed",
@@ -172,28 +242,37 @@ def create_app(
             }
         case_id = case["case_id"]
         if not result.get("ok"):
+            persist_trace("failed", result.get("research_id"), service.snapshot.version)
             return {
                 "ok": False,
                 "error": result.get("error") or "normalization_authoring_failed",
                 "case_id": case_id,
                 "research_id": result.get("research_id"),
+                "trace_id": trajectory.trace_id,
                 "research": result,
             }
         fresh = NormalizationService() if normalization_service is None else runtime_service()
         normalized = fresh.normalize(request.parser_id, request.raw, request.context)
         normalization_release = fresh.snapshot.version
+        persist_trace(
+            "succeeded" if normalized.get("ok") else "failed",
+            result.get("research_id"),
+            normalization_release,
+        )
         if not normalized.get("ok"):
             return {
                 "ok": False,
                 "error": "normalization_authoring_replay_failed",
                 "case_id": case_id,
                 "research_id": result.get("research_id"),
+                "trace_id": trajectory.trace_id,
                 "normalization": normalized,
             }
-        return {
+        return _with_run_id({
             "ok": True,
             "case_id": case_id,
             "research_id": result.get("research_id"),
+            "trace_id": trajectory.trace_id,
             "decision": (result.get("response") or {}).get("decision"),
             "draft": result.get("draft"),
             "publish": result.get("publish"),
@@ -204,7 +283,58 @@ def create_app(
             },
             "active_release": normalization_release,
             "open_feedback": fresh.feedback("open")["total"],
-        }
+        }, http_request)
+
+    @app.post("/v1/analysis/run", dependencies=[Depends(authorize)])
+    def run_analysis(http_request: HttpRequest, force: bool = False) -> dict:
+        return analysis_service.maybe_run(force=force, runtime_run_id=_runtime_run_id(http_request))
+
+    @app.get("/v1/analysis/runs", dependencies=[Depends(authorize)])
+    def analysis_runs(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
+        items = analysis_service.list_analysis_runs(
+            status=status,
+            runtime_run_id=runtime_run_id,
+            limit=max(1, min(limit, 100)),
+        )
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/analysis/runs/{analysis_id}", dependencies=[Depends(authorize)])
+    def analysis_run(analysis_id: str) -> dict:
+        item = analysis_service.get_analysis_run(analysis_id)
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "normalization_analysis_run_not_found", "analysis_id": analysis_id},
+            )
+        return {"ok": True, "analysis": item}
+
+    @app.get("/v1/analysis/findings", dependencies=[Depends(authorize)])
+    def analysis_findings(analysis_id: str = "", limit: int = 100) -> dict:
+        items = analysis_service.list_analysis_findings(analysis_id=analysis_id, limit=max(1, min(limit, 500)))
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/traces", dependencies=[Depends(authorize)])
+    def list_traces(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
+        items = trace_service.list_traces(
+            status=status,
+            runtime_run_id=runtime_run_id,
+            limit=max(1, min(limit, 100)),
+        )
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/traces/{trace_id}", dependencies=[Depends(authorize)])
+    def get_trace(trace_id: str) -> dict:
+        item = trace_service.get(trace_id)
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "normalization_trace_not_found", "trace_id": trace_id},
+            )
+        return {"ok": True, "trace": item}
+
+    @app.get("/v1/feedback", dependencies=[Depends(authorize)])
+    def feedback(status: str = "open") -> dict:
+        return runtime_service().feedback(status)
 
     @app.get("/v1/registry/summary", dependencies=[Depends(authorize)])
     def registry_summary() -> dict:

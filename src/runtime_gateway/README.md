@@ -14,6 +14,20 @@ Gateway не импортирует код агентов и сам не изм�
 `/v1/research` с обычными validation/publication gates; `authoring="never"` отключает исследование.
 Полное руководство, примеры запросов/ответов, ошибки и эксплуатация — корневой `RUNTIME.md`.
 
+## Наблюдаемость
+
+Каждый `/v1/process` создаёт `runtime_run_id` до первого upstream call. Одинаковые RAW в разных вызовах
+получают разные IDs. Даже deterministic path и отказ до создания agent case остаются в Gateway-owned store.
+
+- `GET /v1/runs` — список запусков;
+- `GET /v1/runs/{runtime_run_id}` — результат/ошибка и stage attempts;
+- `GET /v1/runs/{runtime_run_id}/evidence` — traces, open feedback и analysis runs всех агентов по exact ID;
+- `POST {agent}/v1/analysis/run?force=true` — forced read-only analysis в owning-агенте;
+- `GET {agent}/v1/traces?runtime_run_id=...` — owning traces без host paths.
+
+`runtime_run_id` не заменяет agent-local `case_id`, `research_id` или taxonomy `run_id`; все ссылки
+возвращаются раздельно.
+
 ## Настройки
 
 | Env | Default | Назначение |
@@ -25,6 +39,7 @@ Gateway не импортирует код агентов и сам не изм�
 | `RUNTIME_PARSER_URL` | `http://127.0.0.1:8800` | Parser API base URL |
 | `RUNTIME_NORMALIZATION_URL` | `http://127.0.0.1:8801` | Normalization API base URL |
 | `RUNTIME_TAXONOMY_URL` | `http://127.0.0.1:8802` | Taxonomy API base URL |
+| `RUNTIME_STATE_DATABASE_URL` | `sqlite:///runtime_gateway.db` | Gateway-owned run store; Compose использует общий PostgreSQL |
 | `RUNTIME_UPSTREAM_TIMEOUT_SECONDS` | `30` | Таймаут обычного upstream HTTP call |
 | `RUNTIME_AUTHORING_TIMEOUT_SECONDS` | `1800` | Таймаут одного `/v1/research` вызова |
 

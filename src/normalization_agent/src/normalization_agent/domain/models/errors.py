@@ -529,8 +529,15 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Один из двух входов"),
     _spec("api_unauthorized", "Normalization API требует действительный Bearer token"),
     _spec("database_not_ready", "Normalization Registry database не готова"),
+    _spec("normalization_maintenance_failed", "Dream apply не смог обновить stale parser pins и пройти regression/publication gates"),
     _spec("normalization_authoring_failed", "Normalization research завершился без принятого candidate"),
     _spec("normalization_authoring_replay_failed", "Опубликованный normalization candidate не прошёл replay исходной RAW"),
+    _spec("normalization_trace_invalid", "Trace JSONL повреждён и не может быть сохранён"),
+    _spec("normalization_trace_missing", "Trace JSONL не содержит событий ожидаемого trace_id"),
+    _spec("normalization_trace_not_found", "Trace с таким trace_id отсутствует в owning catalog"),
+    _spec("normalization_analysis_run_not_found", "Analysis run с таким analysis_id отсутствует"),
+    _spec("normalization_analysis_threshold_positive", "Analysis threshold должен быть положительным"),
+    _spec("analysis_finding_evidence_required", "Finding требует хотя бы один существующий trace или feedback ID"),
 ]}
 
 

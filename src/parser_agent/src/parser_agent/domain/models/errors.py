@@ -405,6 +405,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("authoring_failed", "Parser research завершился исключением до доказанного replay", ""),
     _spec("authoring_incomplete", "Parser research не выбрал/не покрыл parser_id", ""),
     _spec("authoring_replay_failed", "Новый parser release не разобрал исходную RAW на replay", ""),
+    _spec("observation_trace_not_found", "Observation trace с таким trace_id отсутствует в каталоге", ""),
+    _spec("analysis_run_not_found", "Trace analysis run с таким analysis_id отсутствует", ""),
     _spec("Агент не вернул финальное состояние", "LLM-цикл завершился без final state", ""),
     _spec("PARSER_AI_TIMEOUT_SECONDS must be positive", "LLM timeout должен быть положительным", ""),
     _spec("PARSER_DATABASE_URL is required", "Не задан URL тестовой/рабочей БД", ""),

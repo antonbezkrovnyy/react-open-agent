@@ -132,5 +132,8 @@ def test_checkpoint_is_bounded_and_carries_deterministic_workspace():
     assert checkpoint["workspace"]["case_id"] == "case-1"
     assert len(checkpoint["attempts"]) == 10
     assert all(len(item["arguments"]) <= 501 for item in checkpoint["attempts"])
+    assert "Do not write a MEMORY response, a final response or a blocked decision" in checkpoint["prompt"]
+    assert "Continue the workflow now with one minimal next action" in checkpoint["prompt"]
+    assert "Pending lookups and unfinished design are not blockers" in checkpoint["prompt"]
     messages.append(HumanMessage(content=checkpoint["prompt"]))
     assert checkpoint_for_messages(messages, interval=10) is None

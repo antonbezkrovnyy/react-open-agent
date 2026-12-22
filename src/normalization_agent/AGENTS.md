@@ -97,8 +97,17 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - Отдельный `POST /v1/research` — явный authoring: fixed generic task, case, живой agent loop,
   `allow_save=True + allow_publish=True` и replay исходной RAW после публикации. Gateway вызывает его
   только при `normalization_profile_not_found`; blocked/replay failure не выдаются за normalized result.
+  Перед research при stale `profile.parser_release` обязателен существующий `agent.dream.run_dream`:
+  refresh_parser_pins + regression/equivalence + publish. При failure — `normalization_maintenance_failed`,
+  case не создаётся и старый profile молча не ослабляется.
 - API создаёт свежий `NormalizationService` на запрос: active parser/normalization releases могут быть
   изменены другим контейнером после старта. Не добавляй бессрочный process-local snapshot cache.
+- `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0008
+  добавляет durable `normalization_traces` и analysis tables; reads идут из owning DB, без host paths.
+  `NORMALIZATION_TRACE_RETENTION` (default 5) ограничивает artifacts per status.
+- `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
+  baseline только после `succeeded`; auto-apply запрещён. `NORMALIZATION_MODE=native|mp` выбирается на
+  процесс и передаётся в research вместо hardcoded target; default native не меняет старое поведение.
 
 ## Controller target modes и coordinated WP5a
 

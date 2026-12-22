@@ -3,9 +3,18 @@
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+import pytest
 
 from normalization_agent.config import ApiSettings
 from normalization_agent.entrypoints.api import create_app
+
+
+@pytest.fixture(autouse=True)
+def fake_trace_writes(monkeypatch):
+    monkeypatch.setattr(
+        "normalization_agent.entrypoints.api.trace_service.save_from_file",
+        lambda **kwargs: {"trace_id": kwargs["trace_id"]},
+    )
 
 
 class FakeNormalizationService:
@@ -91,24 +100,100 @@ def test_research_uses_gated_save_publish_and_replays_result(monkeypatch):
             "publish": {"ok": True, "version": 4},
         }
 
+    runtime_run_id = "b" * 32
     with TestClient(create_app(
         ApiSettings(),
         normalization_service=service,
         research_runner=runner,
     )) as client:
-        response = client.post("/v1/research", json={
-            "raw": "known",
-            "parser_id": "custom.event",
-            "context": {"timezone": "UTC"},
-            "parser_release": 7,
-        })
+        response = client.post(
+            "/v1/research",
+            json={
+                "raw": "known",
+                "parser_id": "custom.event",
+                "context": {"timezone": "UTC"},
+                "parser_release": 7,
+            },
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
     assert response.status_code == 200
+    assert response.json()["runtime_run_id"] == runtime_run_id
+    assert response.headers["x-runtime-run-id"] == runtime_run_id
+    assert calls[0]["trajectory"].context["runtime_run_id"] == runtime_run_id
     assert response.json()["ok"] is True
     assert response.json()["normalization"]["normalized"] == {"event_message": "known"}
     assert response.json()["decision"] == "new_profile"
     assert calls[0]["allow_save"] is True
     assert calls[0]["allow_publish"] is True
     assert calls[0]["case_id"] == "case-1"
+
+
+def test_stale_profiles_require_successful_dream_before_research(monkeypatch):
+    class StaleService(FakeNormalizationService):
+        def __init__(self, maintenance_ok):
+            super().__init__()
+            self.parser_snapshot = SimpleNamespace(version=2)
+            self.snapshot = SimpleNamespace(
+                version=1,
+                normalization_profiles=[SimpleNamespace(parser_id="custom.old", parser_release=1)],
+            )
+            self.maintenance_ok = maintenance_ok
+            self.dream_calls = []
+
+        def dream(self, apply, force, runner):
+            self.dream_calls.append((apply, force, runner))
+            if self.maintenance_ok:
+                self.snapshot.version = 2
+            return {"application": {"ok": self.maintenance_ok}}
+
+    monkeypatch.setattr("normalization_agent.entrypoints.api.normalization_work", lambda snapshot, parser_id: {})
+    service = StaleService(maintenance_ok=True)
+    with TestClient(create_app(
+        ApiSettings(),
+        normalization_service=service,
+        research_runner=lambda *args, **kwargs: {"ok": True},
+    )) as client:
+        response = client.post("/v1/research", json={
+            "raw": "known",
+            "parser_id": "custom.event",
+            "parser_release": 2,
+        })
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    assert response.json()["normalization"]["normalization_release"] == 2
+    assert len(service.dream_calls) == 1
+    assert service.dream_calls[0][0:2] == (True, True)
+
+    failed = StaleService(maintenance_ok=False)
+    with TestClient(create_app(
+        ApiSettings(),
+        normalization_service=failed,
+        research_runner=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("research must not run")),
+    )) as client:
+        response = client.post("/v1/research", json={
+            "raw": "known",
+            "parser_id": "custom.event",
+            "parser_release": 2,
+        })
+    assert response.json()["error"] == "normalization_maintenance_failed"
+
+
+def test_process_mode_is_propagated_to_research(monkeypatch):
+    service = FakeNormalizationService()
+    calls = []
+    monkeypatch.setattr("normalization_agent.entrypoints.api.normalization_work", lambda snapshot, parser_id: {})
+    with TestClient(create_app(
+        ApiSettings(mode="mp"),
+        normalization_service=service,
+        research_runner=lambda *args, **kwargs: calls.append(kwargs) or {"ok": True},
+    )) as client:
+        response = client.post("/v1/research", json={
+            "raw": "known",
+            "parser_id": "custom.event",
+            "parser_release": 7,
+        })
+    assert response.status_code == 200
+    assert calls[0]["target_mode"] == "mp"
 
 
 def test_research_failure_and_replay_failure_are_explicit(monkeypatch):
@@ -161,6 +246,24 @@ def test_research_exception_is_a_typed_failure(monkeypatch):
         })
     assert response.json()["error"] == "normalization_authoring_failed"
     assert "provider secret" not in response.text
+
+
+def test_missing_trace_is_a_typed_404(monkeypatch, tmp_path):
+    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{(tmp_path / 'traces.db').as_posix()}")
+    service = FakeNormalizationService()
+    with TestClient(create_app(ApiSettings(), normalization_service=service)) as client:
+        response = client.get("/v1/traces/missing")
+    assert response.status_code == 404
+    assert response.json()["detail"]["error"] == "normalization_trace_not_found"
+
+
+def test_missing_analysis_run_is_a_typed_404(monkeypatch):
+    service = FakeNormalizationService()
+    monkeypatch.setattr("normalization_agent.entrypoints.api.analysis_service.get_analysis_run", lambda _: None)
+    with TestClient(create_app(ApiSettings(), normalization_service=service)) as client:
+        response = client.get("/v1/analysis/runs/missing")
+    assert response.status_code == 404
+    assert response.json()["detail"]["error"] == "normalization_analysis_run_not_found"
 
 
 def test_ready_reports_database_failure():

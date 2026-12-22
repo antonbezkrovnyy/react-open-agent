@@ -98,7 +98,7 @@ def test_finding_requires_explicit_trace_or_feedback_evidence():
 
 def test_trace_segment_persistence_is_isolated_in_append_only_file(postgres_registry, tmp_path):
     path = tmp_path / "shared.jsonl"
-    first = json.dumps({"trace_id": "first", "event": "trace_start"}).encode() + b"\n"
+    first = json.dumps({"trace_id": "first", "event": "trace_start", "runtime_run_id": "external-1"}).encode() + b"\n"
     second = json.dumps({"trace_id": "second", "event": "trace_start"}).encode() + b"\n"
     path.write_bytes(first + second)
 
@@ -113,7 +113,10 @@ def test_trace_segment_persistence_is_isolated_in_append_only_file(postgres_regi
     assert runtime.get_observation_trace("first")["content"] == first.decode()
     assert runtime.get_observation_trace("second")["content"] == second.decode()
     assert runtime.get_observation_trace("first")["status"] == "succeeded"
+    assert runtime.get_observation_trace("first")["runtime_run_id"] == "external-1"
     assert runtime.get_observation_trace("second")["status"] == "failed"
+    assert runtime.get_observation_trace("second")["runtime_run_id"] is None
+    assert [item["trace_id"] for item in runtime.list_observation_traces(runtime_run_id="external-1")] == ["first"]
 
 
 def test_trace_retention_keeps_five_succeeded_and_five_failed(postgres_registry):
@@ -162,9 +165,12 @@ def test_analysis_runs_after_five_new_parsers_and_stores_findings(postgres_regis
     assert idle["due"] is False and model.calls == 0
 
     current["snapshot"] = snapshot_with_parsers(5)
-    result = trace_analysis.maybe_run(model=model)
+    result = trace_analysis.maybe_run(model=model, runtime_run_id="external-1")
     assert result["ok"] is True and result["due"] is True
     assert result["run"]["status"] == "succeeded"
+    assert result["run"]["runtime_run_id"] == "external-1"
+    assert len(runtime.list_analysis_runs(runtime_run_id="external-1")) == 1
+    assert runtime.list_analysis_runs(runtime_run_id="other") == []
     assert len(result["new_parser_ids"]) == 5
     assert model.calls == 1
     assert model.payloads[0]["trace_scope"] == "latest_5_succeeded_plus_5_failed"

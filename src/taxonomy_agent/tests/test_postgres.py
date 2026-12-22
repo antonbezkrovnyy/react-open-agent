@@ -31,6 +31,9 @@ pytestmark = pytest.mark.db
 TAXONOMY_TABLES = (
     "taxonomy_feedback",
     "taxonomy_research",
+    "taxonomy_analysis_findings",
+    "taxonomy_analysis_runs",
+    "taxonomy_traces",
     "taxonomy_cases",
     "taxonomy_semantic_embeddings",
     "taxonomy_drafts",

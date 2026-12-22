@@ -92,10 +92,12 @@ def checkpoint_for_messages(
                 if status.get("ok"):
                     workspace = {"case_status": status["status"], **status["workspace"]}
         prompt = (
-            f"{marker}\nTaxonomy checkpoint. Write at most 8 MEMORY lines covering validated facts, rejected hypotheses, "
-            "case slots and one minimal next action. Do not repeat attempts without new information. Follow "
-            "inspect → search_mappings → full reference search → one complete upsert → preview → validate → submit. "
-            "The final response remains clean TaxonomyResponse JSON.\n"
+            f"{marker}\nTaxonomy checkpoint. Use the deterministic workspace and attempt ledger as current memory. "
+            "Do not write a MEMORY response, a final response or a blocked decision for this checkpoint. Continue "
+            "the workflow now with one minimal next action and the appropriate tool call; do not repeat attempts "
+            "without new information. Follow inspect → search_mappings → full reference search → one complete "
+            "upsert → preview → validate → submit. Pending lookups and unfinished design are not blockers. Only "
+            "after a successful submit, the final response remains clean TaxonomyResponse JSON.\n"
         )
         if workspace is not None:
             prompt += "Deterministic workspace: " + json.dumps(workspace, ensure_ascii=False) + "\n"

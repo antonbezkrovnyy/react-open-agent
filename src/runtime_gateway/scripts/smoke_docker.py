@@ -150,7 +150,10 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
             f"{gateway}/v1/process",
             json={"raw": selected.raw, "context": context, "target": "normalized"},
         )
-        unknown = client.post(f"{gateway}/v1/process", json={"raw": "definitely unknown"})
+        unknown = client.post(
+            f"{gateway}/v1/process",
+            json={"raw": "definitely unknown", "authoring": "never"},
+        )
 
     assert processed.status_code == 200, processed.text
     result = processed.json()
@@ -166,7 +169,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     assert normalized_only.json()["normalized"] == expected_normalized
     assert "event" not in normalized_only.json()
     assert unknown.status_code == 422, unknown.text
-    assert unknown.json()["error"] == "no_parser_matched"
+    assert unknown.json()["error"] == "no_parser_matched", unknown.text
     return {
         "ok": True,
         "evidence": "synthetic_non_vendor_confirmed",

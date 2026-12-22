@@ -7,7 +7,7 @@ from functools import lru_cache
 import os
 import threading
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
@@ -51,6 +51,30 @@ class Base(DeclarativeBase):
 
 SCHEMA_LOCK = threading.RLock()
 SCHEMA_READY: set[str] = set()
+_ADVISORY_LOCKS: dict[str, threading.Lock] = {}
+_ADVISORY_LOCKS_GUARD = threading.Lock()
+
+
+def try_advisory_lock(session: Session, name: str) -> bool:
+    """Serialize analysis leaders on PostgreSQL or with a process lock on SQLite."""
+    if session.get_bind().dialect.name == "postgresql":
+        return bool(session.execute(
+            text("SELECT pg_try_advisory_lock(hashtext(:name))"), {"name": name},
+        ).scalar())
+    with _ADVISORY_LOCKS_GUARD:
+        lock = _ADVISORY_LOCKS.setdefault(name, threading.Lock())
+    return lock.acquire(blocking=False)
+
+
+def advisory_unlock(session: Session, name: str) -> None:
+    """Release a leader lock acquired by try_advisory_lock."""
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(text("SELECT pg_advisory_unlock(hashtext(:name))"), {"name": name})
+        return
+    with _ADVISORY_LOCKS_GUARD:
+        lock = _ADVISORY_LOCKS.get(name)
+    if lock is not None and lock.locked():
+        lock.release()
 
 
 def ensure_schema() -> None:

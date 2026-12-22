@@ -62,7 +62,10 @@
 - Runtime Gateway (`src/runtime_gateway`) — отдельный HTTP-only composition root: RAW → captures →
   normalized → event. Не импортирует агентов и сам не пишет cases/drafts/releases. В `authoring=auto`
   отсутствующие parser/profile/mapping исследуются через owning `/v1/research` и их gates, затем replay;
-  `never` строго read-only. Корневой Compose не включает Web/Rust и не заявляет production HA/TLS.
+  `never` запрещает LLM/cases/drafts/releases, но сохраняет operational audit runs. Gateway-owned
+  `runtime_run_id` связывает stage/traces/feedback/analysis всех агентов; read-only анализ имеет
+  собственные audit runs/findings и не меняет Registry. Корневой Compose не включает Web/Rust и не
+  заявляет production HA/TLS.
 - Rule Orchestration (`src/rule_orchestration`) — детерминированная библиотека Semantic
   RuleSpec, RuleBundle и target backends, вызываемая coordinated workflow. Это не четвёртый
   LLM-агент, runtime или общее ядро: reverse imports запрещены, MP/KUMA-семантика в

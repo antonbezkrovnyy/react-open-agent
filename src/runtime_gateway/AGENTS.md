@@ -2,11 +2,16 @@
 
 Synchronous runtime and on-demand authoring composition for Parser, Normalization and Taxonomy.
 
-- The gateway communicates only through HTTP APIs. Do not import agent packages, their storage,
-  domain models, LLM loops or `rule_orchestration` into this package.
+- The gateway communicates with agents only through HTTP APIs. Do not import agent packages, their
+  storage, domain models, LLM loops or `rule_orchestration` into this package. Gateway owns only its
+  independent `runtime_gateway_runs` / `runtime_gateway_stage_runs` schema and never writes agent registries.
+- `runtime_run_id` is created before the first upstream call and propagated as `X-Runtime-Run-Id` into
+  runtime/research/read/error paths. Agent-local research/run/attempt IDs remain separate references.
+  Identical RAW values in different calls receive different runtime run IDs; reads are by exact ID only.
 - `POST /v1/process` is the single user entrypoint. `target=normalized` stops after Normalization;
   `target=event` also calls Taxonomy. Known releases always execute deterministically without LLM.
-- `authoring=never` is strictly read-only. `authoring=auto` (the user-selected default) may call the
+- `authoring=never` forbids LLM, agent cases, drafts and registry releases; durable runtime audit writes
+  are separate and documented. `authoring=auto` (the user-selected default) may call the
   owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found` or
   `taxonomy_mapping_not_found`. Ambiguity, invalid data, stale releases and other errors never trigger
   a blind retry. Each successful research stage is followed by deterministic replay.
@@ -14,15 +19,20 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   validation and publication gates. Gateway never writes a registry or bypasses a gate. Blocked or
   unproven research is a failed response, not a guessed normalized/event result.
 - Return `authoring.stages` with stage, decision, case/research/release IDs and open-feedback count.
-  Full traces stay in the owning container's writable trace volume.
+  Full traces stay in owning trace catalogs/volumes. `GET /v1/runs/{id}` returns durable stage history;
+  `GET /v1/runs/{id}/evidence` aggregates owning traces, open feedback and analysis runs by exact ID.
+  Read models are allowlisted and omit host paths, DSNs, tokens and arbitrary tool payloads.
+- Normalization/Taxonomy analysis is deterministic and read-only except its own audit runs/findings.
+  Baselines advance only after succeeded audits; failed analysis cannot mutate a registry or close feedback.
 - Upstream transport failures are HTTP 503 and contain only the exception type, not credentials,
   database DSNs, internal URLs or response secrets. Configuration diagnostics redact all URLs/tokens.
 - The root `compose.yaml` is local/loopback runtime infrastructure, not a claim of production HA,
   TLS, network policy or multi-tenant authn/authz. Web and Rust are outside this stack. SearXNG is
   included for bounded documentation research; Gateway does not receive LLM credentials.
 - `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_authoring_docker.py`
-  starts with empty registries, uses real LLM authoring in all three agents and then proves replay with
-  `authoring=never`. Both use separate Compose projects/volumes and never reset existing user registries.
+  starts with empty registries, uses real LLM authoring in all three agents, correlates traces/analysis
+  by runtime_run_id and proves replay with `authoring=never` after restart. Both use separate Compose
+  projects/volumes and never reset existing user registries.
 
 Checks: `uv run ruff check .`, `uv run pyright`, `uv run pytest -q`. From the repository root,
 validate topology with `$env:PARSER_TARGET_MODE="native"; docker compose config --quiet`.

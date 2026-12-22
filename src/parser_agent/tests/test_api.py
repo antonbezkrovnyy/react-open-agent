@@ -143,9 +143,17 @@ def test_research_replays_new_parser_before_returning_success(monkeypatch):
         research_runner=runner,
         agent_factory=lambda mode: object(),
     ))
+    runtime_run_id = "a" * 32
     with client:
-        response = client.post("/v1/research", json={"raw": "new raw", "diagnosis": {"error": "no_parser_matched"}})
+        response = client.post(
+            "/v1/research",
+            json={"raw": "new raw", "diagnosis": {"error": "no_parser_matched"}},
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
     assert response.status_code == 200
+    assert response.json()["runtime_run_id"] == runtime_run_id
+    assert response.headers["x-runtime-run-id"] == runtime_run_id
+    assert calls[0][1]["trace_context"]["runtime_run_id"] == runtime_run_id
     assert response.json()["ok"] is True
     assert response.json()["parser"]["parser_release"] == 1
     assert response.json()["case_id"] == "case-1"
@@ -200,6 +208,43 @@ def test_research_exception_is_a_typed_failure(monkeypatch):
     assert response.json()["error"] == "authoring_failed"
     assert response.json()["exception_type"] == "RuntimeError"
     assert "provider secret" not in response.text
+
+
+def test_trace_and_feedback_read_models_hide_host_paths(monkeypatch):
+    client = client_for(monkeypatch, settings())
+    monkeypatch.setattr(api.runtime, "list_observation_traces", lambda **kwargs: [{
+        "trace_id": "trace-1",
+        "status": "succeeded",
+        "path": "private/path.jsonl",
+    }])
+    monkeypatch.setattr(api.runtime, "get_observation_trace", lambda _: {
+        "trace_id": "trace-1",
+        "status": "succeeded",
+        "path": "private/path.jsonl",
+        "content": "{}\n",
+    })
+    monkeypatch.setattr(api.runtime, "list_feedback", lambda **kwargs: [])
+    with client:
+        listed = client.get("/v1/traces")
+        detail = client.get("/v1/traces/trace-1")
+        feedback = client.get("/v1/feedback")
+    assert listed.json()["items"] == [{"trace_id": "trace-1", "status": "succeeded"}]
+    assert detail.json()["trace"] == {"trace_id": "trace-1", "status": "succeeded", "content": "{}\n"}
+    assert "private/path" not in listed.text + detail.text
+    assert feedback.json()["total"] == 0
+
+
+def test_missing_trace_and_analysis_are_typed_404(monkeypatch):
+    client = client_for(monkeypatch, settings())
+    monkeypatch.setattr(api.runtime, "get_observation_trace", lambda _: None)
+    monkeypatch.setattr(api.runtime, "get_analysis_run", lambda _: None)
+    with client:
+        trace = client.get("/v1/traces/missing")
+        analysis = client.get("/v1/analysis/runs/missing")
+    assert trace.status_code == 404
+    assert trace.json()["detail"]["error"] == "observation_trace_not_found"
+    assert analysis.status_code == 404
+    assert analysis.json()["detail"]["error"] == "analysis_run_not_found"
 
 
 def test_api_token_and_sanitized_config(monkeypatch):

@@ -22,8 +22,9 @@ site/
 htmlcov/
 .kimi-code/
 tmp/
-# рантайм-артефакт sqlite-дефолта хранилища нормализатора
+# рантайм-артефакты sqlite-дефолтов локальных хранилищ
 src/normalization_agent/normalization_agent.db
+src/runtime_gateway/runtime_gateway.db
 # диск-кэш золотых корпусов тестов (ключ — хэш движка/сборщика, см. tests/examples)
 .cache/
 tests/.cache/

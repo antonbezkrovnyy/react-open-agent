@@ -149,7 +149,34 @@ Taxonomy в этом режиме не вызывается даже при от
 - `RUNTIME_API_BEARER_TOKEN` требует `Authorization: Bearer <token>` от внешнего клиента;
 - `RUNTIME_UPSTREAM_BEARER_TOKEN` задаёт отдельный token внутренних API, Gateway передаёт его сам.
 
-## 4. Что делает каждый агент
+## 4. Как читать run, traces, feedback и analysis
+
+Каждый запрос получает `runtime_run_id` до первого вызова Parser. Одинаковые RAW в разных запросах получают
+разные IDs. Внешний ID не заменяет `case_id`, `research_id`, `trace_id` или taxonomy `run_id`.
+
+```powershell
+# История стадий и результат/ошибка, включая отказ до agent case
+Invoke-RestMethod "http://127.0.0.1:8880/v1/runs/$($result.runtime_run_id)"
+
+# Traces, открытый feedback и analysis runs всех агентов именно по этому run
+Invoke-RestMethod "http://127.0.0.1:8880/v1/runs/$($result.runtime_run_id)/evidence"
+
+# Принудительный read-only анализ owning-агента (примеры для Parser/Normalization/Taxonomy)
+Invoke-RestMethod -Method Post "http://127.0.0.1:8800/v1/analysis/run?force=true"
+Invoke-RestMethod -Method Post "http://127.0.0.1:8801/v1/analysis/run?force=true"
+Invoke-RestMethod -Method Post "http://127.0.0.1:8802/v1/analysis/run?force=true"
+```
+
+`runtime_run_id` и стадии хранятся в Gateway-owned таблицах `runtime_gateway_runs` и
+`runtime_gateway_stage_runs`. Agent registries они не изменяют. `authoring=never` запрещает LLM, agent
+cases, drafts и releases, но не удаляет эти operational audit records.
+
+Traces хранятся в owning catalogs (`parser_observation_traces`, `normalization_traces`,
+`taxonomy_traces`) и возвращаются без host paths. Analysis у Normalization/Taxonomy детерминированный:
+failed traces, duplicate calls и open feedback становятся typed findings. Baseline продвигается только
+после `succeeded`; auto-apply отсутствует. Для Parser сохраняется отдельный Code Evolution.
+
+## 5. Что делает каждый агент
 
 | Стадия | Runtime вход | Runtime выход | Authoring при отсутствии правила |
 |---|---|---|---|
@@ -170,7 +197,7 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
 - **Combined RuleSpec/RuleBundle:** `coordinated_workflow` и `rule_orchestration` остаются отдельным
   контуром; Gateway их не импортирует.
 
-## 5. Отдельные API
+## 6. Отдельные API
 
 ### Parser
 
@@ -193,11 +220,14 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
 Все сервисы предоставляют `GET /health/live`, `GET /health/ready`, `GET /v1/registry/summary` и sanitized
 `GET /v1/config`.
 
-## 6. Ошибки
+## 7. Ошибки
 
 - HTTP 422 с `stage=parser|normalization|taxonomy` — данные не прошли deterministic runtime;
 - `stage=parser_authoring|normalization_authoring|taxonomy_authoring` — исследование blocked, не завершено
-  или candidate не прошёл replay/publication; это не успешный результат;
+  или candidate не прошёл replay/publication; это не успешный результат. При stale parser pins сначала
+  выполняется Dream apply; `normalization_maintenance_failed` означает, что research не начался.
+  Аналогично `taxonomy_maintenance_failed` означает, что старые mappings не прошли exact-event replay
+  на новом normalization release; numeric pin молча не меняется;
 - HTTP 503 `upstream_unavailable` — недоступен конкретный контейнер;
 - HTTP 413 — превышен `PARSER_MAX_RAW_CHARS`;
 - HTTP 401 — отсутствует/неверен Bearer token.
@@ -205,7 +235,7 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
 При taxonomy runtime failure в ошибке сохраняются уже доказанные `normalized`-поля. Неизвестные/ambiguous
 значения никогда не подставляются по догадке.
 
-## 7. Проверка и эксплуатация
+## 8. Проверка и эксплуатация
 
 ```powershell
 docker compose ps
@@ -220,7 +250,7 @@ docker compose down -v       # УДАЛИТЬ локальную runtime БД и
 # Synthetic seeded fixture, deterministic pipeline, без LLM.
 uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_docker.py
 
-# Живой LLM: пустые реестры → authoring всеми агентами → повтор с authoring=never.
+# Живой LLM: пустые реестры → authoring всеми агентами → traces/analysis → restart и replay без LLM.
 uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_authoring_docker.py
 ```
 

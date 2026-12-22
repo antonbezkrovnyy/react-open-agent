@@ -17,9 +17,9 @@ def positive_limit(name: str, default: int) -> int:
 
 def agent_limits() -> dict:
     return {
-        "max_model_calls": positive_limit("TAXONOMY_AGENT_MAX_MODEL_CALLS", 40),
-        "max_tool_calls": positive_limit("TAXONOMY_AGENT_MAX_TOOL_CALLS", 100),
-        "deadline_seconds": positive_limit("TAXONOMY_AGENT_DEADLINE_SECONDS", 900),
+        "max_model_calls": positive_limit("TAXONOMY_AGENT_MAX_MODEL_CALLS", 160),
+        "max_tool_calls": positive_limit("TAXONOMY_AGENT_MAX_TOOL_CALLS", 400),
+        "deadline_seconds": positive_limit("TAXONOMY_AGENT_DEADLINE_SECONDS", 3600),
     }
 
 

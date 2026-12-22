@@ -4,11 +4,20 @@ from collections.abc import Callable
 from typing import Any
 
 from langchain.agents import create_agent
+from langgraph.checkpoint.memory import InMemorySaver
 
 from taxonomy_agent.agent.loop import run_suggest
 from taxonomy_agent.agent.modes import TargetMode
 from taxonomy_agent.agent.model import make_model
 from taxonomy_agent.services.runtime import TaxonomyService
+
+
+TAXONOMY_AGENT_RECURSION_LIMIT = 400
+
+
+def _make_agent(model, **kwargs):
+    """Keep partial graph history available for durable traces after a recursion stop."""
+    return create_agent(model, checkpointer=InMemorySaver(), **kwargs)
 
 
 def suggest(
@@ -23,8 +32,9 @@ def suggest(
     **kwargs,
 ) -> dict:
     """Run the default LangChain agent while preserving injectable test factories."""
-    agent_factory: Callable[..., Any] = kwargs.pop("agent_factory", create_agent)
+    agent_factory: Callable[..., Any] = kwargs.pop("agent_factory", _make_agent)
     model_factory: Callable[[], Any] = kwargs.pop("model_factory", make_model)
+    kwargs.setdefault("recursion_limit", TAXONOMY_AGENT_RECURSION_LIMIT)
     return run_suggest(
         service,
         parser_id,
@@ -39,4 +49,4 @@ def suggest(
     )
 
 
-__all__ = ["make_model", "run_suggest", "suggest"]
+__all__ = ["TAXONOMY_AGENT_RECURSION_LIMIT", "make_model", "run_suggest", "suggest"]

@@ -7,6 +7,7 @@ import httpx
 
 from runtime_gateway.api import create_app
 from runtime_gateway.config import Settings
+from runtime_gateway.storage import RunStore
 
 
 def parser_body(ok=True):
@@ -67,14 +68,22 @@ def test_full_pipeline_returns_normalized_fields_and_event():
 
     def handler(request: httpx.Request):
         payload = json.loads(request.content)
-        calls.append((request.url.path, payload, request.headers.get("authorization")))
+        calls.append((
+            request.url.path,
+            payload,
+            request.headers.get("authorization"),
+            request.headers.get("x-runtime-run-id"),
+        ))
         if request.url.path == "/v1/parse":
             return httpx.Response(200, json=parser_body())
         if request.url.path == "/v1/normalize":
-            return httpx.Response(200, json=normalization_body())
+            body = normalization_body()
+            body["runtime_run_id"] = "external-run"
+            return httpx.Response(200, json=body)
         if request.url.path == "/v1/map":
             assert "parser_release" not in payload["normalization"]
             assert "normalization_release" not in payload["normalization"]
+            assert "runtime_run_id" not in payload["normalization"]
             return httpx.Response(200, json=mapping_body())
         return httpx.Response(404, json={"ok": False})
 
@@ -97,6 +106,106 @@ def test_full_pipeline_returns_normalized_fields_and_event():
     assert calls[1][1]["captures"] == {"message": "raw message"}
     assert calls[1][1]["trace"] == [{"layer": "root"}]
     assert all(call[2] == "Bearer internal" for call in calls)
+    assert all(call[3] == body["runtime_run_id"] for call in calls)
+
+
+def test_identical_raw_gets_distinct_durable_run_ids_readable_after_restart(tmp_path):
+    database = tmp_path / "runtime-runs.db"
+    url = f"sqlite:///{database.as_posix()}"
+
+    def handler(request: httpx.Request):
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        return httpx.Response(200, json=mapping_body())
+
+    identifiers = []
+    for _ in range(2):
+        store = RunStore(url)
+        with TestClient(create_app(
+            configured(state_database_url=url),
+            transport=httpx.MockTransport(handler),
+            run_store=store,
+        )) as client:
+            response = client.post("/v1/process", json={"raw": "raw message"})
+        assert response.status_code == 200
+        identifiers.append(response.json()["runtime_run_id"])
+
+    assert len(set(identifiers)) == 2
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=httpx.MockTransport(handler),
+        run_store=RunStore(url),
+    )) as client:
+        first = client.get(f"/v1/runs/{identifiers[0]}")
+        second = client.get(f"/v1/runs/{identifiers[1]}")
+        listed = client.get("/v1/runs")
+    assert first.status_code == second.status_code == 200
+    assert first.json()["run"]["status"] == "succeeded"
+    assert first.json()["run"]["result"]["normalized"] == {"event_message": "raw message"}
+    assert [stage["stage"] for stage in first.json()["run"]["stages"]] == [
+        "parser",
+        "normalization",
+        "taxonomy",
+    ]
+    assert {item["runtime_run_id"] for item in listed.json()["items"]} == set(identifiers)
+
+
+def test_runtime_evidence_aggregates_all_agents_by_exact_run_id(tmp_path):
+    url = f"sqlite:///{(tmp_path / 'evidence.db').as_posix()}"
+    store = RunStore(url)
+    runtime_run_id = store.create_run("same raw", target="event", authoring="never")
+    headers = []
+
+    def handler(request: httpx.Request):
+        headers.append(request.headers.get("x-runtime-run-id"))
+        if request.url.path == "/v1/traces":
+            return httpx.Response(200, json={"ok": True, "items": [{"trace_id": f"{request.url.host}-trace"}]})
+        if request.url.path == "/v1/feedback":
+            return httpx.Response(200, json={"ok": True, "items": []})
+        if request.url.path == "/v1/analysis/runs":
+            assert request.url.params["runtime_run_id"] == runtime_run_id
+            return httpx.Response(200, json={
+                "ok": True,
+                "items": [{"analysis_id": f"{request.url.host}-analysis", "runtime_run_id": runtime_run_id}],
+            })
+        return httpx.Response(404, json={"ok": False})
+
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=httpx.MockTransport(handler),
+        run_store=store,
+    )) as client:
+        response = client.get(f"/v1/runs/{runtime_run_id}/evidence")
+    assert response.status_code == 200
+    evidence = response.json()["evidence"]
+    assert evidence["parser"]["traces"][0]["trace_id"] == "parser-trace"
+    assert evidence["normalization"]["traces"][0]["trace_id"] == "normalization-trace"
+    assert evidence["taxonomy"]["traces"][0]["trace_id"] == "taxonomy-trace"
+    assert all(item["runtime_run_id"] == runtime_run_id for item in evidence["taxonomy"]["analysis_runs"])
+    assert all(value == runtime_run_id for value in headers)
+    assert store.get_run(runtime_run_id)["stages"] == []
+
+
+def test_failure_before_agent_case_is_durable_and_has_runtime_run_id(tmp_path):
+    url = f"sqlite:///{(tmp_path / 'failed-run.db').as_posix()}"
+
+    def handler(request: httpx.Request):
+        return httpx.Response(200, json=parser_body(ok=False))
+
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=httpx.MockTransport(handler),
+        run_store=RunStore(url),
+    )) as client:
+        response = client.post("/v1/process", json={"raw": "raw message", "authoring": "never"})
+        runtime_run_id = response.json()["runtime_run_id"]
+        stored = client.get(f"/v1/runs/{runtime_run_id}")
+    assert response.status_code == 422
+    assert stored.json()["run"]["status"] == "failed"
+    assert stored.json()["run"]["error"]["error"] == "no_parser_matched"
+    assert stored.json()["run"]["stages"][0]["status"] == "failed"
 
 
 def test_normalized_target_does_not_call_taxonomy_and_can_include_trace():
@@ -246,3 +355,4 @@ def test_gateway_token_and_sanitized_config():
     assert denied.json()["error"] == "api_unauthorized"
     assert allowed.status_code == 200
     assert allowed.json()["settings"]["parser_url"] == "<redacted>"
+    assert allowed.json()["settings"]["state_database_url"] == "<redacted>"

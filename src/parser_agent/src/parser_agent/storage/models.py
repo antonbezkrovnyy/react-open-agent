@@ -171,6 +171,7 @@ class ObservationTraceRecord(Base):
     __tablename__ = "parser_observation_traces"
 
     trace_id: Mapped[str] = mapped_column(String, primary_key=True)
+    runtime_run_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     case_id: Mapped[str] = mapped_column(String, index=True)
     status: Mapped[str] = mapped_column(String, index=True)
     path: Mapped[str] = mapped_column(String)
@@ -185,6 +186,7 @@ class AnalysisRunRecord(Base):
     __tablename__ = "parser_analysis_runs"
 
     analysis_id: Mapped[str] = mapped_column(String, primary_key=True)
+    runtime_run_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     trigger: Mapped[str] = mapped_column(String)
     status: Mapped[str] = mapped_column(String)
     base_release: Mapped[int] = mapped_column(Integer)

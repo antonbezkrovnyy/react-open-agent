@@ -20,6 +20,7 @@ def save_from_file(
         stream.seek(start_offset)
         segment = stream.read()
     selected = []
+    runtime_run_id = None
     for line in segment.splitlines(keepends=True):
         try:
             event = json.loads(line)
@@ -27,6 +28,9 @@ def save_from_file(
             raise ValueError("observation_trace_invalid") from error
         if event.get("trace_id") == trace_id:
             selected.append(line)
+            candidate = event.get("runtime_run_id")
+            if runtime_run_id is None and isinstance(candidate, str):
+                runtime_run_id = candidate
     raw = b"".join(selected)
     if not raw:
         raise ValueError("observation_trace_missing")
@@ -38,6 +42,7 @@ def save_from_file(
             status=status,
             path=str(path),
             raw=raw,
+            runtime_run_id=runtime_run_id,
         )
         retention = observation_traces.prune_traces(
             session,
@@ -51,15 +56,30 @@ def get(trace_id: str) -> dict | None:
         return observation_traces.get_trace(session, trace_id)
 
 
-def list_latest(*, per_status: int | None = None, include_content: bool = True) -> list[dict]:
+def list_latest(
+    *,
+    per_status: int | None = None,
+    include_content: bool = True,
+    runtime_run_id: str | None = None,
+) -> list[dict]:
     """Read the analyzer input from PostgreSQL, never from the provenance path."""
     per_status = (
         Settings.from_env(require_database=False).analysis_retention_per_status if per_status is None else per_status
     )
     with Session(engine()) as session:
         metadata = [
-            *observation_traces.list_traces(session, status="succeeded", limit=per_status),
-            *observation_traces.list_traces(session, status="failed", limit=per_status),
+            *observation_traces.list_traces(
+                session,
+                status="succeeded",
+                runtime_run_id=runtime_run_id,
+                limit=per_status,
+            ),
+            *observation_traces.list_traces(
+                session,
+                status="failed",
+                runtime_run_id=runtime_run_id,
+                limit=per_status,
+            ),
         ]
         if not include_content:
             return sorted(metadata, key=lambda item: item["created_at"], reverse=True)

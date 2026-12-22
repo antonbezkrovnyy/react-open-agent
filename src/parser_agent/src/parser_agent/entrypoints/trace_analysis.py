@@ -169,7 +169,7 @@ def _new_parser_ids(snapshot, baseline: dict) -> list[str]:
     return sorted(item.parser_id for item in snapshot.parsers if item.parser_id not in previous)
 
 
-def _run_once(snapshot, new_parser_ids: list[str], *, trigger: str, model=None) -> dict:
+def _run_once(snapshot, new_parser_ids: list[str], *, trigger: str, model=None, runtime_run_id: str | None = None) -> dict:
     settings = Settings.from_env(require_database=False)
     analysis_id = uuid4().hex
     retention = settings.analysis_retention_per_status
@@ -180,6 +180,7 @@ def _run_once(snapshot, new_parser_ids: list[str], *, trigger: str, model=None) 
     feedback_ids = [item["id"] for item in selected_feedback]
     evidence_input = {
         "base_release": snapshot.version,
+        "runtime_run_id": runtime_run_id,
         "new_parser_ids": new_parser_ids,
         "trace_scope": f"latest_{retention}_succeeded_plus_{retention}_failed",
         "traces": [project_trace(item) for item in traces],
@@ -197,6 +198,7 @@ def _run_once(snapshot, new_parser_ids: list[str], *, trigger: str, model=None) 
             new_parser_ids=new_parser_ids,
             trace_ids=trace_ids,
             feedback_ids=feedback_ids,
+            runtime_run_id=runtime_run_id,
         )
     metrics = make_model_metrics()
     try:
@@ -256,6 +258,7 @@ def maybe_run(
     threshold: int | None = None,
     force: bool = False,
     model=None,
+    runtime_run_id: str | None = None,
 ) -> dict:
     """Run after the configured number of new parser IDs; never advance baseline after failure."""
     threshold = (
@@ -278,7 +281,7 @@ def maybe_run(
                     "new_parser_ids": new_parser_ids,
                     "threshold": threshold,
                 }
-            result = _run_once(snapshot, new_parser_ids, trigger=trigger, model=model)
+            result = _run_once(snapshot, new_parser_ids, trigger=trigger, model=model, runtime_run_id=runtime_run_id)
             if result["ok"]:
                 _save_baseline(snapshot)
             return {**result, "new_parser_ids": new_parser_ids, "threshold": threshold}

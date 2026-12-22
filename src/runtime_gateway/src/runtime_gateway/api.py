@@ -1,6 +1,7 @@
 """One HTTP input for deterministic Parser → Normalization → Taxonomy execution."""
 
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 import hmac
 from typing import Literal
 
@@ -12,6 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
 
 from .config import Settings
+from .storage import RunStore
+
+
+_RUNTIME_RUN_ID: ContextVar[str | None] = ContextVar("runtime_run_id", default=None)
+_CURRENT_STAGE: ContextVar[str | None] = ContextVar("runtime_stage", default=None)
 
 
 class ProcessRequest(BaseModel):
@@ -42,8 +48,14 @@ class UpstreamError(Exception):
         self.detail = detail
 
 
-def create_app(settings: Settings | None = None, *, transport: httpx.BaseTransport | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    transport: httpx.BaseTransport | None = None,
+    run_store: RunStore | None = None,
+) -> FastAPI:
     settings = settings or Settings()
+    runs = run_store or RunStore(settings.state_database_url)
     headers = {}
     if settings.upstream_bearer_token:
         headers["Authorization"] = f"Bearer {settings.upstream_bearer_token}"
@@ -56,6 +68,7 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        runs.list_runs(limit=1)
         try:
             yield
         finally:
@@ -70,6 +83,9 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
 
     @app.exception_handler(UpstreamError)
     async def upstream_error(_: Request, error: UpstreamError) -> JSONResponse:
+        runtime_run_id = _RUNTIME_RUN_ID.get()
+        if runtime_run_id is not None:
+            error.detail["runtime_run_id"] = runtime_run_id
         return JSONResponse(status_code=error.status_code, content=error.detail)
 
     def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
@@ -91,15 +107,29 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
         path: str,
         payload: dict | None = None,
         timeout_seconds: float | None = None,
+        correlation_id: str | None = None,
+        track_stage: bool = True,
     ) -> dict:
+        runtime_run_id = correlation_id or _RUNTIME_RUN_ID.get()
+        if track_stage and runtime_run_id is not None:
+            _CURRENT_STAGE.set(stage)
+            runs.start_stage(runtime_run_id, stage)
+        request_headers = {"X-Runtime-Run-Id": runtime_run_id} if runtime_run_id is not None else None
         try:
             response = client.request(
                 method,
                 f"{base_url.rstrip('/')}{path}",
                 json=payload,
+                headers=request_headers,
                 timeout=timeout_seconds or settings.timeout_seconds,
             )
         except httpx.HTTPError as error:
+            if track_stage and runtime_run_id is not None:
+                runs.fail_stage(
+                    runtime_run_id,
+                    stage,
+                    {"error": "upstream_unavailable", "stage": stage, "exception_type": type(error).__name__},
+                )
             raise UpstreamError(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 {
@@ -112,17 +142,27 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
         try:
             body = response.json()
         except ValueError as error:
+            if track_stage and runtime_run_id is not None:
+                runs.fail_stage(runtime_run_id, stage, {"error": "upstream_invalid_response", "stage": stage})
             raise UpstreamError(
                 status.HTTP_502_BAD_GATEWAY,
                 {"ok": False, "stage": stage, "error": "upstream_invalid_response"},
             ) from error
         if not isinstance(body, dict):
+            if track_stage and runtime_run_id is not None:
+                runs.fail_stage(runtime_run_id, stage, {"error": "upstream_invalid_response", "stage": stage})
             raise UpstreamError(
                 status.HTTP_502_BAD_GATEWAY,
                 {"ok": False, "stage": stage, "error": "upstream_invalid_response"},
             )
         if response.is_error:
             upstream_status = response.status_code
+            if track_stage and runtime_run_id is not None:
+                runs.fail_stage(
+                    runtime_run_id,
+                    stage,
+                    {"error": "upstream_request_failed", "stage": stage, "upstream_status": upstream_status},
+                )
             response_status = (
                 upstream_status
                 if upstream_status in {400, 404, 409, 413, 422, 429}
@@ -141,8 +181,13 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
         return body
 
     def require_ok(stage: str, body: dict) -> None:
+        runtime_run_id = _RUNTIME_RUN_ID.get()
         if body.get("ok") is True:
+            if runtime_run_id is not None:
+                runs.complete_stage(runtime_run_id, stage, body)
             return
+        if runtime_run_id is not None:
+            runs.fail_stage(runtime_run_id, stage, body)
         errors = body.get("errors")
         error = body.get("error")
         if not error and isinstance(errors, list) and errors and isinstance(errors[0], str):
@@ -169,6 +214,9 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
     def nested(stage: str, body: dict, key: str) -> dict:
         value = body.get(key)
         if not isinstance(value, dict):
+            runtime_run_id = _RUNTIME_RUN_ID.get()
+            if runtime_run_id is not None:
+                runs.fail_stage(runtime_run_id, stage, {"error": "upstream_invalid_response", "stage": stage})
             raise UpstreamError(
                 status.HTTP_502_BAD_GATEWAY,
                 {"ok": False, "stage": stage, "error": "upstream_invalid_response", "details": body},
@@ -210,8 +258,7 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
             reports[stage] = report
         return {"ok": True, "service": "runtime-gateway", "upstreams": reports}
 
-    @app.post("/v1/process", dependencies=[Depends(authorize)])
-    def process(input: ProcessRequest) -> dict:
+    def process_untracked(input: ProcessRequest) -> dict:
         authoring_stages = []
         parsed = request(
             "POST",
@@ -306,7 +353,7 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
             normalization_input = {
                 key: value
                 for key, value in normalized.items()
-                if key not in {"parser_release", "normalization_release"}
+                if key not in {"parser_release", "normalization_release", "runtime_run_id"}
             }
             mapped = request(
                 "POST",
@@ -363,6 +410,105 @@ def create_app(settings: Settings | None = None, *, transport: httpx.BaseTranspo
                 **({"taxonomy": mapped} if mapped is not None else {}),
             }
         return result
+
+    @app.post("/v1/process", dependencies=[Depends(authorize)])
+    def process(input: ProcessRequest) -> dict:
+        runtime_run_id = runs.create_run(input.raw, target=input.target, authoring=input.authoring)
+        run_token = _RUNTIME_RUN_ID.set(runtime_run_id)
+        stage_token = _CURRENT_STAGE.set("gateway")
+        try:
+            result = process_untracked(input)
+            result["runtime_run_id"] = runtime_run_id
+            runs.finish_run(
+                runtime_run_id,
+                status="succeeded",
+                parser_id=result.get("parser_id"),
+                result=result,
+            )
+            return result
+        except UpstreamError as error:
+            error.detail["runtime_run_id"] = runtime_run_id
+            stage = _CURRENT_STAGE.get()
+            if stage is not None and stage != "gateway":
+                runs.fail_stage(runtime_run_id, stage, error.detail)
+            runs.finish_run(runtime_run_id, status="failed", error=error.detail)
+            raise
+        except Exception as error:
+            stage = _CURRENT_STAGE.get()
+            detail = {
+                "ok": False,
+                "stage": stage or "gateway",
+                "runtime_run_id": runtime_run_id,
+                "error": "runtime_internal_failed",
+                "exception_type": type(error).__name__,
+            }
+            if stage is not None and stage != "gateway":
+                runs.fail_stage(runtime_run_id, stage, detail)
+            runs.finish_run(runtime_run_id, status="failed", error=detail)
+            raise UpstreamError(status.HTTP_502_BAD_GATEWAY, detail) from error
+        finally:
+            _RUNTIME_RUN_ID.reset(run_token)
+            _CURRENT_STAGE.reset(stage_token)
+
+    @app.get("/v1/runs", dependencies=[Depends(authorize)])
+    def list_runtime_runs(status: str | None = None, limit: int = 50) -> dict:
+        bounded_limit = max(1, min(limit, 100))
+        return {"ok": True, "items": runs.list_runs(status=status, limit=bounded_limit)}
+
+    @app.get("/v1/runs/{runtime_run_id}", dependencies=[Depends(authorize)])
+    def get_runtime_run(runtime_run_id: str) -> dict:
+        record = runs.get_run(runtime_run_id)
+        if record is None:
+            raise UpstreamError(
+                status.HTTP_404_NOT_FOUND,
+                {"ok": False, "stage": "gateway", "error": "runtime_run_not_found"},
+            )
+        return {"ok": True, "run": record}
+
+    @app.get("/v1/runs/{runtime_run_id}/evidence", dependencies=[Depends(authorize)])
+    def get_runtime_evidence(runtime_run_id: str) -> dict:
+        if runs.get_run(runtime_run_id) is None:
+            raise UpstreamError(
+                status.HTTP_404_NOT_FOUND,
+                {"ok": False, "stage": "gateway", "error": "runtime_run_not_found"},
+            )
+        evidence = {}
+        for agent, base_url in (
+            ("parser", settings.parser_url),
+            ("normalization", settings.normalization_url),
+            ("taxonomy", settings.taxonomy_url),
+        ):
+            stage = f"{agent}_evidence"
+            traces = request(
+                "GET",
+                stage,
+                base_url,
+                f"/v1/traces?runtime_run_id={runtime_run_id}&limit=100",
+                correlation_id=runtime_run_id,
+                track_stage=False,
+            )
+            feedback = request(
+                "GET",
+                stage,
+                base_url,
+                "/v1/feedback?status=open",
+                correlation_id=runtime_run_id,
+                track_stage=False,
+            )
+            analysis = request(
+                "GET",
+                stage,
+                base_url,
+                f"/v1/analysis/runs?runtime_run_id={runtime_run_id}&limit=100",
+                correlation_id=runtime_run_id,
+                track_stage=False,
+            )
+            evidence[agent] = {
+                "traces": traces.get("items", []),
+                "open_feedback": feedback.get("items", []),
+                "analysis_runs": analysis.get("items", []),
+            }
+        return {"ok": True, "runtime_run_id": runtime_run_id, "evidence": evidence}
 
     @app.get("/v1/config", dependencies=[Depends(authorize)])
     def runtime_config() -> dict:

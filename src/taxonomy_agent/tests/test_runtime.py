@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 
 from normalization_agent.domain.models.registry import (
@@ -117,6 +118,37 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     stale = TaxonomyService(stale_normalization, semantic_mode="lexical").map(PARSER_ID, replay_data["raw"])
     assert stale.ok is False
     assert stale.errors == ["stale_normalization_release:expected=1:actual=2"]
+
+
+def test_refresh_normalization_release_rebases_only_identical_evidence(
+    replay_data: dict,
+    field_metadata: list[FieldDefinition],
+    candidate: TaxonomySnapshot,
+    monkeypatch,
+    tmp_path,
+):
+    normalization = real_normalization_service(replay_data, field_metadata)
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'rebase.db'}")
+    service = TaxonomyService(normalization, semantic_mode="lexical")
+    saved = service.save_draft(candidate, normalization_release=1)
+    assert service.publish_draft(saved["draft_id"])["ok"] is True
+
+    service.normalization_service = real_normalization_service(replay_data, field_metadata, version=2)
+    refreshed = service.refresh_normalization_release()
+    assert refreshed["ok"] is True, refreshed
+    assert refreshed["status"] == "rebased"
+    assert refreshed["version"] == 2
+    result = service.map(PARSER_ID, replay_data["raw"])
+    assert result.ok is True, result.errors
+    assert result.event == expected_cisco_event()
+
+    changed = deepcopy(replay_data)
+    changed["normalized"]["source_ip"] = "203.0.113.1"
+    service.normalization_service = real_normalization_service(changed, field_metadata, version=3)
+    rejected = service.refresh_normalization_release()
+    assert rejected["ok"] is False
+    assert rejected["error"] == "taxonomy_maintenance_failed"
+    assert service.load_active().version == 2
 
 
 def test_runtime_rejects_not_ok_normalization_without_inventing_errors(

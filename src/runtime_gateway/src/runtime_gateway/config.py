@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     parser_url: str = Field(default="http://127.0.0.1:8800", validation_alias="RUNTIME_PARSER_URL")
     normalization_url: str = Field(default="http://127.0.0.1:8801", validation_alias="RUNTIME_NORMALIZATION_URL")
     taxonomy_url: str = Field(default="http://127.0.0.1:8802", validation_alias="RUNTIME_TAXONOMY_URL")
+    state_database_url: str = Field(
+        default="sqlite:///runtime_gateway.db",
+        validation_alias="RUNTIME_STATE_DATABASE_URL",
+    )
     timeout_seconds: float = Field(default=30, gt=0, validation_alias="RUNTIME_UPSTREAM_TIMEOUT_SECONDS")
     authoring_timeout_seconds: float = Field(
         default=1800,
@@ -33,6 +37,7 @@ class Settings(BaseSettings):
             "parser_url": "<redacted>",
             "normalization_url": "<redacted>",
             "taxonomy_url": "<redacted>",
+            "state_database_url": "<redacted>",
             "timeout_seconds": self.timeout_seconds,
             "authoring_timeout_seconds": self.authoring_timeout_seconds,
         }

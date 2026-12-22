@@ -1,0 +1,113 @@
+"""Deterministic trace/feedback analysis and baseline behavior."""
+
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from normalization_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
+from normalization_agent.services import analysis as analysis_service
+from normalization_agent.services import traces as trace_service
+from normalization_agent.storage.feedback import list_feedback, report_feedback
+
+
+def configure(monkeypatch, tmp_path, parser_ids):
+    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{(tmp_path / 'analysis.db').as_posix()}")
+
+    class Service:
+        def __init__(self):
+            self.snapshot = SimpleNamespace(
+                version=3,
+                normalization_profiles=[SimpleNamespace(parser_id=item) for item in parser_ids],
+            )
+
+        def feedback(self, status="open"):
+            items = list_feedback(status=status)
+            return {"ok": True, "items": items, "total": len(items)}
+
+    monkeypatch.setattr(analysis_service, "NormalizationService", Service)
+
+
+def put_trace(trace_id, *, status="failed", runtime_run_id="a" * 32):
+    path = Path(os.environ["NORMALIZATION_DATABASE_URL"].removeprefix("sqlite:///") + f"-{trace_id}.jsonl")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"trace_id": trace_id, "event": "trace_start", "runtime_run_id": runtime_run_id}) + "\n"
+        + json.dumps({"trace_id": trace_id, "event": "tool_call", "duplicate": True}) + "\n"
+        + json.dumps({"trace_id": trace_id, "event": "message", "status": "error"}) + "\n",
+        encoding="utf-8",
+    )
+    trace_service.save_from_file(
+        trace_id=trace_id,
+        path=path,
+        runtime_run_id=runtime_run_id,
+        case_id="case-1",
+        research_id="1",
+        parser_id="custom.event",
+        status=status,
+        parser_release=1,
+        normalization_release=2,
+        retention=5,
+    )
+    path.unlink()
+
+
+def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch, tmp_path):
+    parser_ids = [f"custom.event.{index}" for index in range(5)]
+    configure(monkeypatch, tmp_path, parser_ids)
+    put_trace("trace-failure")
+    feedback = report_feedback("missing_context", "Required transform context is absent", ["raw"], blocking=True)
+
+    result = analysis_service.maybe_run(force=True, runtime_run_id="runtime-1")
+    assert result["ok"] is True
+    assert result["run"]["status"] == "succeeded"
+    assert result["run"]["runtime_run_id"] == "runtime-1"
+    assert len(analysis_service.list_analysis_runs(runtime_run_id="runtime-1")) == 1
+    assert analysis_service.list_analysis_runs(runtime_run_id="other") == []
+    categories = {item["category"] for item in result["run"]["report"]["findings"]}
+    assert categories == {"trace_failure", "duplicate_tool_call", "open_feedback"}
+    stored = analysis_service.list_analysis_findings(result["run"]["analysis_id"])
+    assert len(stored) == 3
+    assert all(item["evidence"] for item in stored)
+    assert any(item["evidence"]["feedback_ids"] == [feedback["id"]] for item in stored)
+    assert all(item["finding_id"] for item in stored)
+    assert analysis_service.get_analysis_run(result["run"]["analysis_id"])["status"] == "succeeded"
+
+    repeated = analysis_service.maybe_run(force=True, runtime_run_id="runtime-2")
+    assert repeated["ok"] is True, repeated
+    assert len(analysis_service.list_analysis_findings(repeated["run"]["analysis_id"])) == 3
+
+    second = analysis_service.maybe_run()
+    assert second["due"] is False
+    assert second["new_parser_ids"] == []
+
+
+def test_failed_analysis_does_not_advance_baseline(monkeypatch, tmp_path):
+    configure(monkeypatch, tmp_path, ["custom.event.new"])
+    put_trace("trace-failure")
+    monkeypatch.setattr(
+        analysis_service.analysis_repository,
+        "put_findings",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("injected")),
+    )
+    result = analysis_service.maybe_run(force=True)
+    assert result["ok"] is False
+    assert result["run"]["status"] == "failed"
+    assert analysis_service._read_baseline()["parser_ids"] == []
+
+
+def test_analysis_finding_requires_real_evidence():
+    with pytest.raises(ValueError, match="analysis_finding_evidence_required"):
+        AnalysisFinding(
+            category="trace_failure",
+            problem="Unsupported assertion",
+            minimal_change="Review actual evidence",
+            required_tests=["Add a regression"],
+            affected_packages=["normalization_agent"],
+            confidence="suspected",
+            evidence=AnalysisEvidence(),
+        )
+    with pytest.raises(ValueError, match="normalization_analysis_threshold_positive"):
+        analysis_service.maybe_run(threshold=0)

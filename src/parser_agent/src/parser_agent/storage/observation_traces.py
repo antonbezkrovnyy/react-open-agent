@@ -14,6 +14,7 @@ from .models import ObservationTraceRecord
 def _serialize(record: ObservationTraceRecord, *, include_content: bool = False) -> dict:
     result = {
         "trace_id": record.trace_id,
+        "runtime_run_id": record.runtime_run_id,
         "case_id": record.case_id,
         "status": record.status,
         "path": record.path,
@@ -35,11 +36,13 @@ def put_trace(
     status: str,
     path: str,
     raw: bytes,
+    runtime_run_id: str | None = None,
 ) -> dict:
     digest = hashlib.sha256(raw).hexdigest()
     content = base64.b64encode(gzip.compress(raw)).decode("ascii")
     session.execute(pg_insert(ObservationTraceRecord).values(
         trace_id=trace_id,
+        runtime_run_id=runtime_run_id,
         case_id=case_id,
         status=status,
         path=path,
@@ -51,6 +54,7 @@ def put_trace(
     ).on_conflict_do_update(
         index_elements=[ObservationTraceRecord.trace_id],
         set_={
+            "runtime_run_id": runtime_run_id,
             "case_id": case_id,
             "status": status,
             "path": path,
@@ -69,10 +73,18 @@ def get_trace(session: Session, trace_id: str) -> dict | None:
     return None if record is None else _serialize(record, include_content=True)
 
 
-def list_traces(session: Session, *, status: str | None = None, limit: int = 50) -> list[dict]:
+def list_traces(
+    session: Session,
+    *,
+    status: str | None = None,
+    runtime_run_id: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
     statement = select(ObservationTraceRecord)
     if status is not None:
         statement = statement.where(ObservationTraceRecord.status == status)
+    if runtime_run_id is not None:
+        statement = statement.where(ObservationTraceRecord.runtime_run_id == runtime_run_id)
     records = session.scalars(
         statement.order_by(ObservationTraceRecord.created_at.desc(), ObservationTraceRecord.trace_id).limit(limit)
     ).all()

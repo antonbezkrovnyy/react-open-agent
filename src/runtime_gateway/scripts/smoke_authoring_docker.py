@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PROJECT = "log-runtime-authoring-smoke"
 REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / "authoring_docker_smoke.report.json"
 LOGS = ROOT / "src" / "runtime_gateway" / "tmp" / "authoring_docker_smoke.log"
+FAILURE_EVIDENCE = ROOT / "src" / "runtime_gateway" / "tmp" / "authoring_docker_smoke.failure-evidence.json"
 
 
 def compose(environment: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
@@ -42,7 +43,39 @@ def address(environment: dict[str, str], service: str, port: int) -> str:
     return f"http://{host}:{published}"
 
 
+def collect_failure_evidence(agent_urls: dict[str, str], runtime_run_id: str | None) -> dict:
+    evidence: dict = {"runtime_run_id": runtime_run_id, "feedback": {}, "traces": {}, "errors": {}}
+    headers = {"X-Runtime-Run-Id": runtime_run_id} if runtime_run_id is not None else None
+    for agent, base_url in agent_urls.items():
+        try:
+            with httpx.Client(timeout=60) as client:
+                feedback = client.get(f"{base_url}/v1/feedback?status=open", headers=headers)
+                feedback.raise_for_status()
+                evidence["feedback"][agent] = feedback.json().get("items", [])
+                if runtime_run_id is None:
+                    continue
+                listed = client.get(
+                    f"{base_url}/v1/traces?runtime_run_id={runtime_run_id}&limit=100",
+                    headers=headers,
+                )
+                listed.raise_for_status()
+                traces = []
+                for item in listed.json().get("items", []):
+                    trace_id = item.get("trace_id")
+                    if not isinstance(trace_id, str):
+                        continue
+                    detail = client.get(f"{base_url}/v1/traces/{trace_id}", headers=headers)
+                    detail.raise_for_status()
+                    traces.append(detail.json().get("trace"))
+                evidence["traces"][agent] = traces
+        except Exception as error:
+            evidence["errors"][agent] = type(error).__name__
+    return evidence
+
+
 def main() -> None:
+    for artifact in (REPORT, LOGS, FAILURE_EVIDENCE):
+        artifact.unlink(missing_ok=True)
     environment = dict(os.environ)
     environment.update({
         "PARSER_TARGET_MODE": "native",
@@ -69,6 +102,8 @@ def main() -> None:
             "reference_time": "2023-02-12T13:00:30+03:00",
         },
     }
+    agent_urls: dict[str, str] = {}
+    authored: dict = {}
     try:
         compose(environment, "up", "-d", "--wait")
         compose(
@@ -84,6 +119,7 @@ def main() -> None:
         normalization = address(environment, "normalization", 8801)
         taxonomy = address(environment, "taxonomy", 8802)
         gateway = address(environment, "gateway", 8880)
+        agent_urls = {"parser": parser, "normalization": normalization, "taxonomy": taxonomy}
         with httpx.Client(timeout=30) as client:
             parser_empty = client.get(f"{parser}/v1/registry/summary").json()
             normalization_empty = client.get(f"{normalization}/v1/registry/summary").json()
@@ -98,13 +134,36 @@ def main() -> None:
         if authored_response.status_code != 200 or not authored.get("ok"):
             REPORT.parent.mkdir(parents=True, exist_ok=True)
             REPORT.write_text(json.dumps(authored, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            raise AssertionError(json.dumps(authored, ensure_ascii=False, indent=2))
+            summary = {
+                key: authored.get(key)
+                for key in ("stage", "error", "runtime_run_id")
+            }
+            raise AssertionError(f"{summary}; full response: {REPORT}; evidence: {FAILURE_EVIDENCE}")
         stages = authored.get("authoring", {}).get("stages", [])
         assert [item["stage"] for item in stages] == ["parser", "normalization", "taxonomy"], stages
         assert all(item.get("open_feedback") == 0 for item in stages), stages
         assert authored["normalized"], authored
         assert authored["event"], authored
         assert all(authored["releases"][name] > 0 for name in ("parser", "normalization", "taxonomy"))
+        runtime_run_id = authored["runtime_run_id"]
+        with httpx.Client(timeout=60) as client:
+            initial_evidence = client.get(f"{gateway}/v1/runs/{runtime_run_id}/evidence")
+        assert initial_evidence.status_code == 200, initial_evidence.text
+        before = initial_evidence.json()["evidence"]
+        trace_counts = {agent: len(item["traces"]) for agent, item in before.items()}
+        assert all(count >= 1 for count in trace_counts.values()), trace_counts
+
+        analysis = {}
+        for agent, base_url in (("parser", parser), ("normalization", normalization), ("taxonomy", taxonomy)):
+            with httpx.Client(timeout=600) as client:
+                analyzed = client.post(
+                    f"{base_url}/v1/analysis/run?force=true",
+                    headers={"X-Runtime-Run-Id": runtime_run_id},
+                )
+            analysis[agent] = {"http": analyzed.status_code, "body": analyzed.json()}
+            assert analyzed.status_code == 200, (agent, analyzed.text)
+            assert analyzed.json()["ok"] is True, (agent, analyzed.text)
+            assert analyzed.json()["run"]["status"] == "succeeded", (agent, analyzed.text)
 
         replay_request = {**request, "authoring": "never"}
         with httpx.Client(timeout=60) as client:
@@ -115,6 +174,23 @@ def main() -> None:
         assert replayed["event"] == authored["event"]
         assert replayed["authoring"]["stages"] == []
 
+        compose(environment, "restart")
+        compose(environment, "up", "-d", "--wait")
+        # Windows publishes port 0 to a new host port after restart.
+        gateway = address(environment, "gateway", 8880)
+        with httpx.Client(timeout=60) as client:
+            stored = client.get(f"{gateway}/v1/runs/{runtime_run_id}")
+            final_evidence = client.get(f"{gateway}/v1/runs/{runtime_run_id}/evidence")
+        assert stored.status_code == 200, stored.text
+        assert stored.json()["run"]["status"] == "succeeded", stored.text
+        assert final_evidence.status_code == 200, final_evidence.text
+        final = final_evidence.json()["evidence"]
+        analysis_counts = {agent: len(item["analysis_runs"]) for agent, item in final.items()}
+        assert all(count >= 1 for count in analysis_counts.values()), analysis_counts
+        for agent, item in final.items():
+            for run in item["analysis_runs"]:
+                assert run["runtime_run_id"] == runtime_run_id, (agent, run)
+
         report = {
             "ok": True,
             "empty_before": {
@@ -123,6 +199,10 @@ def main() -> None:
                 "mappings": taxonomy_empty["mappings"],
             },
             "authoring_stages": stages,
+            "runtime_run_id": runtime_run_id,
+            "trace_counts_before_analysis": trace_counts,
+            "analysis_counts_after_restart": analysis_counts,
+            "run_status_after_restart": stored.json()["run"]["status"],
             "normalized": authored["normalized"],
             "event": authored["event"],
             "releases": authored["releases"],
@@ -133,6 +213,11 @@ def main() -> None:
         REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(report, ensure_ascii=False, indent=2))
     except Exception:
+        REPORT.parent.mkdir(parents=True, exist_ok=True)
+        if authored and not REPORT.exists():
+            REPORT.write_text(json.dumps(authored, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        failure_evidence = collect_failure_evidence(agent_urls, authored.get("runtime_run_id"))
+        FAILURE_EVIDENCE.write_text(json.dumps(failure_evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         logs = subprocess.run(
             ["docker", "compose", "-p", PROJECT, "logs", "--no-color"],
             cwd=ROOT,

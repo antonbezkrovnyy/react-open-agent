@@ -36,6 +36,7 @@ def suggest(
     allow_publish: bool = False,
     case_id: str | None = None,
     trajectory_path: str | Path | None = None,
+    trajectory: TrajectoryRecorder | None = None,
     trace_context: dict | None = None,
     checkpoint_interval: int = 10,
     target_mode: TargetMode = "native",
@@ -45,8 +46,7 @@ def suggest(
     from normalization_agent.agent.loop import run_suggest
     assembled_prompt = system_prompt(target_mode)
     # трасса — источник решений (урок фазы 4 парсера): prompt-хэш в трассу, чтобы прогон воспроизводился
-    trajectory = None
-    if trajectory_path is not None:
+    if trajectory is None and trajectory_path is not None:
         trajectory = TrajectoryRecorder(Path(trajectory_path), context={
             "agent": "normalization",
             "task": message,
@@ -61,7 +61,7 @@ def suggest(
         observation_context = dict(context or {})
         if observation_context.get("reference_time") is None:
             observation_context["reference_time"] = datetime.now(timezone.utc).isoformat()
-        return run_suggest(
+        result = run_suggest(
             message,
             raw,
             parser_id,
@@ -82,6 +82,9 @@ def suggest(
             mp_formula=mp_formula,
             mp_task=mp_task,
         )
+        if trajectory is not None:
+            result["trace"] = trajectory.summary()
+        return result
     finally:
         if trajectory is not None:
             trajectory.record("trace_summary", **trajectory.summary())

@@ -6,7 +6,7 @@ import hmac
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request as HttpRequest, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
@@ -16,6 +16,8 @@ from agent_core.trajectory import TrajectoryRecorder
 from taxonomy_agent import agent as taxonomy_agent
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services import analysis as analysis_service
+from taxonomy_agent.services import traces as trace_service
 
 
 class MapRequest(BaseModel):
@@ -32,6 +34,18 @@ class ResearchMapRequest(MapRequest):
     """A normalized observation explicitly submitted for taxonomy authoring."""
 
     context: dict = Field(default_factory=dict, description="Observation context for the taxonomy investigation")
+
+
+def _runtime_run_id(request: HttpRequest | None) -> str | None:
+    if request is None:
+        return None
+    value = request.headers.get("x-runtime-run-id", "")
+    return value if len(value) == 32 and all(char in "0123456789abcdef" for char in value) else None
+
+
+def _with_run_id(payload: dict, request: HttpRequest) -> dict:
+    runtime_run_id = _runtime_run_id(request)
+    return {**payload, **({"runtime_run_id": runtime_run_id} if runtime_run_id is not None else {})}
 
 
 def create_app(
@@ -58,6 +72,14 @@ def create_app(
         lifespan=lifespan,
         description="Deterministic mapping of an existing NormalizationResult; no LLM calls are made by this API.",
     )
+
+    @app.middleware("http")
+    async def propagate_runtime_run_id(request: HttpRequest, call_next):
+        response = await call_next(request)
+        runtime_run_id = _runtime_run_id(request)
+        if runtime_run_id is not None:
+            response.headers["X-Runtime-Run-Id"] = runtime_run_id
+        return response
 
     def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
         expected = settings.bearer_token
@@ -89,30 +111,67 @@ def create_app(
         return {**report, "service": "taxonomy-agent"}
 
     @app.post("/v1/map", dependencies=[Depends(authorize)])
-    def map_normalized(request: MapRequest) -> dict:
+    def map_normalized(request: MapRequest, http_request: HttpRequest) -> dict:
         service = runtime_service()
         result = service.map_normalized(
             request.normalization,
             parser_release=request.parser_release,
             normalization_release=request.normalization_release,
         )
-        return {
+        return _with_run_id({
             **result.model_dump(mode="json"),
             "taxonomy": service.taxonomy,
             "taxonomy_release": service.load_active().version,
-        }
+        }, http_request)
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
-    def research(request: ResearchMapRequest) -> dict:
+    def research(request: ResearchMapRequest, http_request: HttpRequest) -> dict:
         service = runtime_service()
+        stale_mappings = [
+            item.parser_id
+            for item in getattr(service.load_active(), "mappings", [])
+            if item.normalization_release != request.normalization_release
+        ]
+        if stale_mappings:
+            maintenance = service.refresh_normalization_release()
+            if not maintenance.get("ok"):
+                return {
+                    "ok": False,
+                    "error": "taxonomy_maintenance_failed",
+                    "stale_mappings": stale_mappings,
+                    "maintenance": maintenance,
+                }
+            service = runtime_service()
         runner = research_runner or taxonomy_agent.suggest
         normalized = request.normalization
         context = request.context or normalized.context.model_dump(mode="json")
+        trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
+        trajectory = None
+        case = {}
+
+        def persist_trace(status: str, research_id: object, taxonomy_release: int) -> None:
+            if trajectory is None:
+                return
+            trace_service.save_from_file(
+                trace_id=trajectory.trace_id,
+                path=trace_path,
+                runtime_run_id=_runtime_run_id(http_request),
+                case_id=case.get("case_id"),
+                research_id=None if research_id is None else str(research_id),
+                parser_id=normalized.parser_id,
+                status=status,
+                parser_release=request.parser_release,
+                normalization_release=request.normalization_release,
+                taxonomy_release=taxonomy_release,
+                retention=settings.trace_retention,
+            )
+
         try:
-            with TrajectoryRecorder(
-                Path(settings.trace_dir) / f"{uuid4().hex}.jsonl",
-                {"source": "taxonomy_api", "parser_id": normalized.parser_id},
-            ) as trajectory:
+            with TrajectoryRecorder(trace_path, {
+                "source": "taxonomy_api",
+                "parser_id": normalized.parser_id,
+                "runtime_run_id": _runtime_run_id(http_request),
+            }) as trajectory:
                 result = runner(
                     service,
                     normalized.parser_id,
@@ -130,18 +189,22 @@ def create_app(
                     target_mode="native",
                 )
         except Exception as error:
+            persist_trace("failed", None, service.load_active().version)
             return {
                 "ok": False,
                 "error": "taxonomy_authoring_failed",
                 "exception_type": type(error).__name__,
+                "trace_id": None if trajectory is None else trajectory.trace_id,
             }
         case = result.get("case") or {}
         if not result.get("ok"):
+            persist_trace("failed", result.get("research_id"), service.load_active().version)
             return {
                 "ok": False,
                 "error": result.get("error") or "taxonomy_authoring_failed",
                 "case_id": case.get("case_id"),
                 "research_id": result.get("research_id"),
+                "trace_id": trajectory.trace_id,
                 "research": result,
             }
         mapped = service.map_normalized(
@@ -149,29 +212,93 @@ def create_app(
             parser_release=request.parser_release,
             normalization_release=request.normalization_release,
         )
+        taxonomy_release = service.load_active().version
+        persist_trace(
+            "succeeded" if mapped.ok else "failed",
+            result.get("research_id"),
+            taxonomy_release,
+        )
         if not mapped.ok:
             return {
                 "ok": False,
                 "error": "taxonomy_authoring_replay_failed",
                 "case_id": case.get("case_id"),
                 "research_id": result.get("research_id"),
+                "trace_id": trajectory.trace_id,
                 "mapping": mapped.model_dump(mode="json"),
             }
-        return {
+        return _with_run_id({
             "ok": True,
             "case_id": case.get("case_id"),
             "research_id": result.get("research_id"),
+            "trace_id": trajectory.trace_id,
             "decision": (result.get("response") or {}).get("decision"),
             "draft": result.get("draft"),
             "publish": result.get("publish"),
             "mapping": {
                 **mapped.model_dump(mode="json"),
                 "taxonomy": service.taxonomy,
-                "taxonomy_release": service.load_active().version,
+                "taxonomy_release": taxonomy_release,
             },
-            "active_release": service.load_active().version,
+            "active_release": taxonomy_release,
             "open_feedback": service.feedback("open")["total"],
-        }
+        }, http_request)
+
+    @app.post("/v1/analysis/run", dependencies=[Depends(authorize)])
+    def run_analysis(http_request: HttpRequest, force: bool = False) -> dict:
+        return analysis_service.maybe_run(
+            force=force,
+            runtime_run_id=_runtime_run_id(http_request),
+            taxonomy=settings.taxonomy,
+            taxonomy_service=runtime_service(),
+        )
+
+    @app.get("/v1/analysis/runs", dependencies=[Depends(authorize)])
+    def analysis_runs(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
+        items = analysis_service.list_analysis_runs(
+            status=status,
+            runtime_run_id=runtime_run_id,
+            limit=max(1, min(limit, 100)),
+        )
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/analysis/runs/{analysis_id}", dependencies=[Depends(authorize)])
+    def analysis_run(analysis_id: str) -> dict:
+        item = analysis_service.get_analysis_run(analysis_id)
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "taxonomy_analysis_run_not_found", "analysis_id": analysis_id},
+            )
+        return {"ok": True, "analysis": item}
+
+    @app.get("/v1/analysis/findings", dependencies=[Depends(authorize)])
+    def analysis_findings(analysis_id: str = "", limit: int = 100) -> dict:
+        items = analysis_service.list_analysis_findings(analysis_id=analysis_id, limit=max(1, min(limit, 500)))
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/traces", dependencies=[Depends(authorize)])
+    def list_traces(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
+        items = trace_service.list_traces(
+            status=status,
+            runtime_run_id=runtime_run_id,
+            limit=max(1, min(limit, 100)),
+        )
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/traces/{trace_id}", dependencies=[Depends(authorize)])
+    def get_trace(trace_id: str) -> dict:
+        item = trace_service.get(trace_id)
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "taxonomy_trace_not_found", "trace_id": trace_id},
+            )
+        return {"ok": True, "trace": item}
+
+    @app.get("/v1/feedback", dependencies=[Depends(authorize)])
+    def feedback(status: str = "open") -> dict:
+        return runtime_service().feedback(status)
 
     @app.get("/v1/registry/summary", dependencies=[Depends(authorize)])
     def registry_summary() -> dict:

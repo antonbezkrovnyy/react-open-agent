@@ -278,10 +278,19 @@ def get_observation_trace(trace_id: str) -> dict | None:
     return observation_traces.get(trace_id)
 
 
-def list_observation_traces(*, include_content: bool = False) -> list[dict]:
+def list_observation_traces(
+    *,
+    include_content: bool = False,
+    runtime_run_id: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
     from parser_agent.services import observation_traces
 
-    return observation_traces.list_latest(include_content=include_content)
+    return observation_traces.list_latest(
+        per_status=limit,
+        include_content=include_content,
+        runtime_run_id=runtime_run_id,
+    )
 
 
 def get_analysis_run(analysis_id: str) -> dict | None:
@@ -289,9 +298,13 @@ def get_analysis_run(analysis_id: str) -> dict | None:
         return analysis_repository.get_run(session, analysis_id)
 
 
-def list_analysis_runs(status: str | None = None, limit: int = 50) -> list[dict]:
+def list_analysis_runs(
+    status: str | None = None,
+    runtime_run_id: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
     with Session(engine()) as session:
-        return analysis_repository.list_runs(session, status=status, limit=limit)
+        return analysis_repository.list_runs(session, status=status, runtime_run_id=runtime_run_id, limit=limit)
 
 
 def list_analysis_findings(analysis_id: str = "", limit: int = 100) -> list[dict]:

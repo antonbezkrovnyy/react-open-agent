@@ -86,6 +86,7 @@ services:
       NORMALIZATION_API_HOST: 0.0.0.0
       NORMALIZATION_API_PORT: 8801
       NORMALIZATION_API_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
+      NORMALIZATION_MODE: ${NORMALIZATION_MODE:-native}
       NORMALIZATION_TRACE_DIR: /var/lib/normalization-agent/traces
       SEARXNG_BASE_URL: http://searxng:8080
     volumes:
@@ -149,6 +150,7 @@ services:
       RUNTIME_PARSER_URL: http://parser:8800
       RUNTIME_NORMALIZATION_URL: http://normalization:8801
       RUNTIME_TAXONOMY_URL: http://taxonomy:8802
+      RUNTIME_STATE_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
       RUNTIME_UPSTREAM_TIMEOUT_SECONDS: ${RUNTIME_UPSTREAM_TIMEOUT_SECONDS:-30}
       RUNTIME_AUTHORING_TIMEOUT_SECONDS: ${RUNTIME_AUTHORING_TIMEOUT_SECONDS:-1800}
     depends_on:

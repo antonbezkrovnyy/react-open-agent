@@ -1,5 +1,6 @@
 """Public domain model exports."""
 
+from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
 from taxonomy_agent.domain.models.case import CaseForm, CaseResult, ObservationCase, TaxonomyVerdict
 from taxonomy_agent.domain.models.coordinated import COORDINATED_RUBACKUP_PARSER_ID, CoordinatedEventPayload
 from taxonomy_agent.domain.models.errors import ERROR_CATALOG, ErrorSpec, explain_error
@@ -41,6 +42,8 @@ from taxonomy_agent.domain.models.tool_results import ToolResult
 from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyField, TaxonomySnapshot, TaxonomyValue
 
 __all__ = [
+    "AnalysisEvidence",
+    "AnalysisFinding",
     "CaseForm",
     "CaseResult",
     "COORDINATED_RUBACKUP_PARSER_ID",

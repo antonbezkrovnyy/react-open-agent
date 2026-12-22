@@ -7,7 +7,7 @@ from normalization_agent.domain.models.registry import NormalizationResult
 from normalization_agent.services.runtime import NormalizationService
 from sqlalchemy.orm import Session
 
-from taxonomy_agent.domain.models.mapping import MappingResult
+from taxonomy_agent.domain.models.mapping import MappingEvidenceCase, MappingResult
 from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyField, TaxonomySnapshot, TaxonomyValue
 from taxonomy_agent.engine.mapping import apply_mapping
 from taxonomy_agent.engine.observation import build_observation
@@ -380,6 +380,99 @@ class TaxonomyService:
             ],
             "observation": built.observation.model_dump(mode="json") if built.observation is not None else None,
             "taxonomy": self.taxonomy,
+        }
+
+    def refresh_normalization_release(self) -> dict:
+        """Rebase stale mappings only when fresh evidence proves byte-identical events."""
+        active = self.load_active()
+        normalization_release = self.normalization_service.snapshot.version
+        stale = [item for item in active.mappings if item.normalization_release != normalization_release]
+        if not stale:
+            return {"ok": True, "status": "unchanged", "version": active.version, "refreshed_parsers": []}
+        refreshed = []
+        for definition in active.mappings:
+            rebased = definition.model_copy(update={"normalization_release": normalization_release})
+            evidence = []
+            for case in definition.evidence:
+                normalized = NormalizationResult.model_validate(
+                    self.normalization_service.normalize(
+                        definition.parser_id,
+                        case.input.raw_evidence,
+                        case.input.context.model_dump(mode="json"),
+                    )
+                )
+                if not normalized.ok or normalized.errors:
+                    return {
+                        "ok": False,
+                        "error": "taxonomy_maintenance_failed",
+                        "parser_id": definition.parser_id,
+                        "errors": normalized.errors or ["normalization_failed"],
+                    }
+                parser = next(
+                    (
+                        item
+                        for item in self.normalization_service.parser_snapshot.parsers
+                        if item.parser_id == definition.parser_id
+                    ),
+                    None,
+                )
+                if parser is None:
+                    return {
+                        "ok": False,
+                        "error": "taxonomy_maintenance_failed",
+                        "parser_id": definition.parser_id,
+                        "errors": ["parser_not_found"],
+                    }
+                built = build_observation(
+                    normalized,
+                    parser_description=parser.description,
+                    family=parser.family,
+                    parser_release=self.normalization_service.parser_snapshot.version,
+                    normalization_release=normalization_release,
+                    field_metadata=self.normalization_service.snapshot.normalization_fields,
+                )
+                if not built.ok or built.observation is None:
+                    return {
+                        "ok": False,
+                        "error": "taxonomy_maintenance_failed",
+                        "parser_id": definition.parser_id,
+                        "errors": built.errors,
+                    }
+                mapped = apply_mapping(rebased, active, built.observation)
+                if not mapped.ok or mapped.event != case.expected_event:
+                    return {
+                        "ok": False,
+                        "error": "taxonomy_maintenance_failed",
+                        "parser_id": definition.parser_id,
+                        "expected_event": case.expected_event,
+                        "actual_event": mapped.event,
+                        "errors": mapped.errors,
+                    }
+                evidence.append(MappingEvidenceCase(
+                    input=built.observation,
+                    expected_event=case.expected_event,
+                ))
+            refreshed.append(rebased.model_copy(update={"evidence": evidence}))
+        candidate = active.model_copy(update={
+            "version": 0,
+            "mappings": refreshed,
+            "content_hash": "",
+        }).identified()
+        saved = self.save_draft(
+            candidate,
+            normalization_release=normalization_release,
+            base_release=active.version,
+        )
+        if not saved.get("ok"):
+            return {"ok": False, "error": "taxonomy_maintenance_failed", "draft": saved}
+        published = self.publish_draft(saved["draft_id"])
+        if not published.get("ok"):
+            return {"ok": False, "error": "taxonomy_maintenance_failed", "publication": published}
+        return {
+            "ok": True,
+            "status": "rebased",
+            "version": published.get("version"),
+            "refreshed_parsers": [item.parser_id for item in stale],
         }
 
     def _map_normalized(

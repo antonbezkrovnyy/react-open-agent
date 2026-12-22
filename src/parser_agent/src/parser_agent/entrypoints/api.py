@@ -7,7 +7,7 @@ from pathlib import Path
 import threading
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request as HttpRequest, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
@@ -16,7 +16,7 @@ from parser_agent.agent.cli import make_agent
 from parser_agent.agent.modes import StandaloneTargetMode
 from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
-from parser_agent.entrypoints import ingest
+from parser_agent.entrypoints import ingest, trace_analysis
 from parser_agent.services import runtime
 
 
@@ -53,6 +53,22 @@ def _public_record(record: dict) -> dict:
         for key, value in record.items()
         if key not in {"raw", "trace_path"}
     }
+
+
+def _public_trace(trace: dict) -> dict:
+    return {key: value for key, value in trace.items() if key != "path"}
+
+
+def _runtime_run_id(request: HttpRequest | None) -> str | None:
+    if request is None:
+        return None
+    value = request.headers.get("x-runtime-run-id", "")
+    return value if len(value) == 32 and all(char in "0123456789abcdef" for char in value) else None
+
+
+def _with_run_id(payload: dict, request: HttpRequest) -> dict:
+    runtime_run_id = _runtime_run_id(request)
+    return {**payload, **({"runtime_run_id": runtime_run_id} if runtime_run_id is not None else {})}
 
 
 class IngestionWorker:
@@ -134,6 +150,14 @@ def create_app(
         description=f"Standalone Parser Agent running in explicit {target_mode} mode.",
     )
 
+    @app.middleware("http")
+    async def propagate_runtime_run_id(request: HttpRequest, call_next):
+        response = await call_next(request)
+        runtime_run_id = _runtime_run_id(request)
+        if runtime_run_id is not None:
+            response.headers["X-Runtime-Run-Id"] = runtime_run_id
+        return response
+
     def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
         expected = settings.api_bearer_token
         if expected and (
@@ -172,16 +196,16 @@ def create_app(
         }
 
     @app.post("/v1/parse", dependencies=[Depends(authorize)])
-    def parse_observation(request: ParseRequest) -> dict:
+    def parse_observation(request: ParseRequest, http_request: HttpRequest) -> dict:
         if len(request.raw) > settings.max_raw_chars:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
             )
-        return runtime.parse(request.raw, request.parser_id)
+        return _with_run_id(runtime.parse(request.raw, request.parser_id), http_request)
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
-    def research_observation(request: ResearchRequest) -> dict:
+    def research_observation(request: ResearchRequest, http_request: HttpRequest) -> dict:
         if len(request.raw) > settings.max_raw_chars:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
@@ -192,6 +216,7 @@ def create_app(
         case_ids: list[str] = []
         before = runtime.load_active()
         trace_path = Path(settings.ingestion_trace_dir) / "api-research" / f"{uuid4().hex}.jsonl"
+        trace_metrics: dict = {}
         try:
             response, research_id = runner(
                 factory(target_mode),
@@ -201,7 +226,12 @@ def create_app(
                 compact_tools=True,
                 diagnosis=request.diagnosis,
                 trace_path=trace_path,
-                trace_context={"source": "parser_api", "target_mode": target_mode},
+                trace_context={
+                    "source": "parser_api",
+                    "target_mode": target_mode,
+                    "runtime_run_id": _runtime_run_id(http_request),
+                },
+                trace_metrics=trace_metrics,
                 case_started=lambda case: case_ids.append(case["case_id"]),
                 target_mode=target_mode,
             )
@@ -230,16 +260,17 @@ def create_app(
                 "parser": parsed,
             }
         after = runtime.load_active()
-        return {
+        return _with_run_id({
             "ok": True,
             "response": response.model_dump(mode="json"),
             "research_id": research_id,
+            "trace_id": trace_metrics.get("trace_id"),
             "case_id": case_ids[0] if case_ids else None,
             "parser": parsed,
             "base_release": before.version,
             "active_release": after.version,
             "open_feedback": len(runtime.list_feedback("open", agent="parser")),
-        }
+        }, http_request)
 
     @app.post("/v1/observations", dependencies=[Depends(authorize)])
     def submit_observation(request: ObservationRequest) -> dict:
@@ -273,6 +304,61 @@ def create_app(
                 detail={"error": "ingestion_not_found", "ingestion_id": ingestion_id},
             )
         return {"ok": True, "observation": _public_record(record)}
+
+    @app.get("/v1/traces", dependencies=[Depends(authorize)])
+    def list_traces(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
+        items = runtime.list_observation_traces(
+            include_content=False,
+            runtime_run_id=runtime_run_id,
+            limit=max(1, min(limit, 100)),
+        )
+        if status is not None:
+            items = [item for item in items if item["status"] == status]
+        items = [_public_trace(item) for item in items]
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/traces/{trace_id}", dependencies=[Depends(authorize)])
+    def get_trace(trace_id: str) -> dict:
+        item = runtime.get_observation_trace(trace_id)
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "observation_trace_not_found", "trace_id": trace_id},
+            )
+        return {"ok": True, "trace": _public_trace(item)}
+
+    @app.get("/v1/feedback", dependencies=[Depends(authorize)])
+    def feedback(status: str = "open", inbox: bool = False) -> dict:
+        items = runtime.list_feedback(status=status, agent="parser", inbox=inbox)
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.post("/v1/analysis/run", dependencies=[Depends(authorize)])
+    def run_analysis(http_request: HttpRequest, force: bool = False) -> dict:
+        return trace_analysis.maybe_run(force=force, runtime_run_id=_runtime_run_id(http_request))
+
+    @app.get("/v1/analysis/runs", dependencies=[Depends(authorize)])
+    def analysis_runs(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
+        items = runtime.list_analysis_runs(
+            status=status,
+            runtime_run_id=runtime_run_id,
+            limit=max(1, min(limit, 100)),
+        )
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/analysis/runs/{analysis_id}", dependencies=[Depends(authorize)])
+    def analysis_run(analysis_id: str) -> dict:
+        item = runtime.get_analysis_run(analysis_id)
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "analysis_run_not_found", "analysis_id": analysis_id},
+            )
+        return {"ok": True, "analysis": item}
+
+    @app.get("/v1/analysis/findings", dependencies=[Depends(authorize)])
+    def analysis_findings(analysis_id: str = "", limit: int = 100) -> dict:
+        items = runtime.list_analysis_findings(analysis_id=analysis_id, limit=max(1, min(limit, 500)))
+        return {"ok": True, "items": items, "total": len(items)}
 
     @app.get("/v1/registry/summary", dependencies=[Depends(authorize)])
     def registry_summary() -> dict:
