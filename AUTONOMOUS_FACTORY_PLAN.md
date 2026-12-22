@@ -39,8 +39,13 @@
   HTTP 202/`running`. Discovery не выводит значения из RAW: нужны exact historical evidence для той же RAW.
   Live requirement `15eb2a0e4bf59fb5cbc25a84c4bf606208aa261d6f932548d684f219eb69efad` закрыт на 8/10/8,
   replay без authoring и новых feedback прошёл. Полный Gateway orchestration проверен mocked HTTP contract tests.
-- **Этапы 3–7 не выполнены.** В частности, нативный Factory Core/Origin/modules, Taxonomy Dream и
-  reverse-цепочку у Factory consumer пока нельзя считать готовыми.
+- **Этап 3 (domain + pure replay) выполнен.** Девять Core-полей, `event_type: Array(String)` с union/dedup
+  `module_refs`, обязательный model-authored `origin_v1` как обычная extension, typed modules/lineage и pure
+  additive publication реализованы в `domain/models/factory.py` и `engine/factory.py`. 19 focused tests и полный
+  fast (240 Taxonomy tests) зелёные; MP behavior не изменён. `FactoryResult.origin` и persistence нет.
+- **Этапы 3 (process config/control-plane runtime)–7 не выполнены.** Factory storage/HTTP mode, non-empty MP
+  upgrade acceptance, ClickHouse/Parquet, autonomous research, Taxonomy Dream и reverse-цепочку у Factory consumer
+  пока нельзя считать готовыми.
 
 ## 1. Цель
 
@@ -132,8 +137,9 @@ synonym Factory. Для процесса добавляется явный `TAXO
 case/draft/release side effects. Factory acceptance использует отдельные Compose projects/volumes.
 Upgrade на непустой MP БД обязан сохранить старые MP reads и обычный `mp` запуск.
 
-Factory имеет собственный typed `FactoryResult`: Core, Origin (если доказан), применённые modules,
-lineage и release identities. Он не упаковывается в MP `MappingResult` или плоский MP `event`.
+Factory имеет собственный typed `FactoryResult`: Core, применённые modules (включая `origin_v1`,
+когда он доказан), lineage и release identities. Отдельного `origin` в результате нет. Он не упаковывается
+в MP `MappingResult` или плоский MP `event`.
 
 ### 3.4. Допустимые сочетания режимов
 
@@ -149,7 +155,7 @@ Parser и Normalization выбираются независимо, но MP tools
 process configuration. Неподдержанное сочетание — typed `config_mode_mismatch`, а не молчаливый
 fallback в другой semantic registry.
 
-## 4. Factory Core и Origin
+## 4. Factory Core и extensions
 
 ### 4.1. Минимальный Core
 
@@ -161,7 +167,7 @@ fallback в другой semantic registry.
 - `received_timestamp`;
 - `raw_reference`;
 - `event_timestamp` (nullable);
-- `event_type` (nullable, versioned dictionary);
+- `event_type` (Array(String) значений versioned dictionary; при отсутствии доказанных типов — `[]`);
 - `event_severity` (nullable, closed severity dictionary);
 - `message` (nullable).
 
@@ -172,30 +178,29 @@ fallback в другой semantic registry.
 Core стабилен и не расширяется агентом под отдельный vendor/RAW. Unknown — `NULL`, не строка
 `unknown`; `received_timestamp` не подменяет доказанное `event_timestamp`.
 
-### 4.2. Origin как дополнительная типизированная проекция
+### 4.2. `origin_v1` как обязательная model-authored extension
 
-Origin не находится в Core и не смешивается с участниками события. Начальная встроенная проекция
-`origin_v1` содержит общие record/tenant/time keys и:
+`origin_v1` обязан появиться в Factory Registry как первая предметная extension для сведений об источниках
+событий. Это не code-owned схема: модель сама определяет его поля, типы, aliases, applicability, mappings и
+positive/negative evidence по реальным normalized observations. Поля вроде IP/FQDN/hostname/product — кандидаты,
+а не жёсткий список; неизвестные значения не выдумываются и DNS/reverse DNS не выполняется.
 
-- `origin_ip` (native IP, nullable);
-- `origin_fqdn` (normalized lowercase без завершающей точки, nullable);
-- `origin_name` (nullable);
-- `origin_product` (nullable).
+`origin_v1` не находится в Core и не смешивается с участниками сетевого взаимодействия. Отдельного
+`FactoryResult.origin`, Origin API или origin-specific executor нет: применённый модуль возвращается среди
+остальных modules и исполняется тем же generic engine. Source search использует его typed projection и связь
+по общим record/tenant/time keys; пустой результат не означает мониторинг доставки. Политика нескольких
+адресов источника определяется декларативным контрактом модуля до физического DDL.
 
-Это не JSON-хвост и не обязательный модуль каждого события. Origin остаётся первоклассным поисковым
-контуром через отдельную типизированную таблицу/projection и связь по `record_id + tenant_id`.
-Запросы «что пришло от источника» используют Origin projection и временной диапазон; пустой результат
-не означает мониторинг доставки. Несколько Origin-адресов одной записи и их политика — отдельная
-приёмка до физического DDL. Неявного DNS/reverse DNS нет.
-
-`origin_v1` — код-owned версионированная проекция, как и Core. Агент может заполнять её по доказанным
-normalized values, но не изменять её структуру. Предметные Network/Backup/Process и другие модули —
-отдельные необязательные проекции, не центр модели.
+Версионируемый словарь `event_type` содержит `module_refs` для связи с дополнительными доменами многие-ко-многим.
+Core хранит массив уникальных типов; executor объединяет refs всех элементов и удаляет дубликаты. `origin_v1`
+включается в refs только там, где модель доказала смысл источника. Ссылка выбирает кандидатов, но не отменяет
+applicability/evidence checks и не заставляет заполнять модуль при отсутствии значений.
 
 ### 4.3. Словари и модули
 
 - Severity — закрытый небольшой словарь `debug/info/warning/error/critical`;
-- `event_type` — открытый версионируемый словарь с reuse/aliases;
+- `event_type` — открытый версионируемый словарь: модель добавляет значения, aliases/descriptions и
+  расширяет `module_refs` через draft/validation/publication с reuse-first, без dangling refs и regression proof;
 - Module Registry — typed fields, aliases, applicability, mappings, positive/negative evidence,
   content identity и releases;
 - новое поле появляется только с фактическим просмотром/фильтром/агрегацией или другим consumer;
@@ -239,7 +244,7 @@ created_at и retention. Файл сам по себе не является д�
 Read APIs агентов предоставляют allowlisted typed DTO; Gateway компонует их по explicit IDs. Публичные
 поля не включают host paths, DSN, tokens или произвольные tool payloads. Trace/feedback evidence может
 содержать RAW, поэтому действует текущий loopback + optional Bearer trust boundary без заявления
-production auth. Для Core, Origin, archive, catalog и run/requirement lookup добавляются обязательные
+production auth. Для Core, module projections, archive, catalog и run/requirement lookup добавляются обязательные
 negative tests tenant isolation: нельзя выбрать чужой record или файл по ID.
 
 ### 5.2. Trace/feedback analysis у каждого агента
@@ -338,8 +343,8 @@ closing восстанавливается по durable checkpoint; stale revisi
 
 1. **PostgreSQL** — dictionaries/modules/mappings, releases/drafts, cases/research/feedback, Exchange,
    outbox, Dream, materialization catalog;
-2. **ClickHouse** — плоская типизированная Core таблица, отдельная Origin projection и общий поиск;
-   sorting keys/projections выбираются после benchmark реальных запросов;
+2. **ClickHouse** — плоская типизированная Core таблица, generic module projections (включая `origin_v1`)
+   и общий поиск; sorting keys/projections выбираются после benchmark реальных запросов;
 3. **RAW + normalized archive** — immutable RAW, normalized values, lineage и все release/schema IDs;
 4. **Единый pure mapping executor** — создаётся уже в Этапе 3 и исполняет только закрытые
    декларативные mappings. Storage и materializer в Этапе 4 вызывают именно его; второго executor,
@@ -351,8 +356,8 @@ closing восстанавливается по durable checkpoint; stale revisi
 7. **Hot/lazy/promoted** — только после фактических query metrics. Пороги и retention не выдумываются
    заранее; первый срез обязан доказать lazy materialization и повторное использование.
 
-LLM не участвует в поиске или повторном применении active mappings. Origin IP/FQDN не считается
-аутентифицированной идентичностью. Tenant — обязательная граница хранения и запросов.
+LLM не участвует в поиске или повторном применении active mappings. Сведения модуля об источнике
+(IP/FQDN и др.) не считаются аутентифицированной идентичностью. Tenant — обязательная граница хранения и запросов.
 
 ### 7.1. Семантика `authoring=never` и data-plane writes
 
@@ -361,7 +366,7 @@ LLM не участвует в поиске или повторном приме
 map/replay endpoints остаются полностью read-only.
 
 Для `/v1/process` добавляется явный `persist=none|runtime` с default `none` для обратной совместимости.
-Core, Origin и archive записываются только при `persist=runtime`. Lazy search создаёт Parquet/catalog
+Core, применённые module projections и archive записываются только при `persist=runtime`. Lazy search создаёт Parquet/catalog
 только при отдельном `materialize=auto`; default `never` ничего не материализует. Изменение RUNTIME.md,
 AGENTS и тестов side effects выполняется синхронно с реализацией, без молчаливой переименовки текущего
 «strictly read-only» контракта.
@@ -435,15 +440,16 @@ analysis и read-only aggregation; **1C** live persistence/security acceptance. 
 
 ### Этап 3. Factory domain без изменения MP
 
-- Core без Origin, `origin_v1`, dictionaries, Module Registry, mappings/evidence/releases.
-- Единый pure mapping executor и deterministic Core/Origin/module replay на первом реальном corpus;
+- Девять Core-полей, обязательный model-authored `origin_v1` как обычная extension, `event_type: Array(String)`
+  с `module_refs`, dictionaries, Module Registry, mappings/evidence/releases; отдельного `FactoryResult.origin` нет.
+- Единый pure mapping executor и deterministic Core/module replay на первом реальном corpus;
   именно этот executor повторно используется в Этапе 4.
 - FactoryResult contract и config/scope rejection до side effects; non-empty MP upgrade acceptance.
 - MP tests и references остаются зелёными; переключение только явное process-level `TAXONOMY_MODE`.
 
 ### Этап 4. Factory deterministic storage/runtime
 
-- ClickHouse Core + Origin, RAW/normalized archive, generic module executor.
+- ClickHouse Core + generic module projections, RAW/normalized archive, generic module executor.
 - Parquet materializer/catalog/read-back и повторное использование projection.
 - Явные `persist=none|runtime` и `materialize=never|auto` без скрытых data-plane writes.
 - Partial-file/failed-materialization/retry/read-back/tenant-isolation failure tests.
@@ -497,9 +503,10 @@ analysis и read-only aggregation; **1C** live persistence/security acceptance. 
 
 ### 9.3. Factory
 
-1. В отдельном Factory project/volume: unknown RAW → Core/Origin/modules с lineage/releases →
+1. В отдельном Factory project/volume: unknown RAW → Core + model-authored modules с lineage/releases →
    deterministic replay/search; повтор без LLM;
-2. Core не содержит Origin; `origin_v1` обеспечивает source search через typed projection;
+2. Core не содержит extensions; обязательный model-authored `origin_v1` обеспечивает source search через
+   обычную typed module projection; `event_type` как массив объединяет `module_refs`;
 3. новый предметный домен получает модуль, следующий compatible event использует его без LLM,
    negative evidence модуль не активирует;
 4. cold Parquet строится по запросу, read-back проверен, warm повтор использует готовую проекцию;
@@ -516,7 +523,7 @@ analysis и read-only aggregation; **1C** live persistence/security acceptance. 
 4. контролируемый `failed` оставляет feedback и baseline; отдельный attempts-exhausted сценарий даёт
    `dead_letter`; затем feedback разбирается и закрывается с evidence, а не удаляется;
 5. read APIs не раскрывают host paths/DSN/tokens/arbitrary tool payloads и проверяются на отсутствие
-   cross-tenant run/requirement/file/Core/Origin/archive/catalog доступа;
+   cross-tenant run/requirement/file/Core/module/archive/catalog доступа;
 6. после доказанного разбора финальный open feedback равен нулю, все findings имеют существующие IDs;
 7. routine fast+DB ≤ 10 минут; full parser acceptance и Docker/live acceptance запускаются отдельно
    и не считаются выполненными без фактического запуска.
@@ -529,7 +536,7 @@ analysis и read-only aggregation; **1C** live persistence/security acceptance. 
 - trace/model/tool usage, compaction и budget stops;
 - open/resolved feedback и retry/dead letter;
 - Dream findings, duplicates/drift и regression результат;
-- Core/Origin query latency;
+- Core/module query latency;
 - cold materialization и warm repeated query latency;
 - объём Core/archive/projections и фактический lazy reuse.
 
@@ -545,8 +552,8 @@ analysis и read-only aggregation; **1C** live persistence/security acceptance. 
 - Изменения agent loops/prompts/core требуют live smoke всех затронутых потребителей и feedback review.
 - Не параллелить прогоны, которые сбрасывают `parser_test`; Docker acceptance использует отдельные
   проекты/volumes либо явно сохраняемый локальный стек и никогда не сбрасывает пользовательскую БД.
-- `DARK_FACTORY.md` остаётся архитектурным источником; при реализации Origin-изменения синхронно
-  правятся разделы 2, 6, 6.3–6.4, 8.2, 9.1, 13 и 17: удаляются утверждения о 13 Core-полях и
-  Origin-in-Core, добавляются девять Core-полей и `origin_v1`. Политика нескольких Origin-адресов
-  выбирается до физического DDL. Taxonomy Dream в документе явно ограничивается Factory Registry и
-  не объявляется для MP mappings.
+- `DARK_FACTORY.md` остаётся user-owned архитектурным источником и не коммитится случайно. Итоговые решения
+  владельца фиксируются здесь: девять Core-полей, `event_type: Array(String)` с `module_refs`, обязательный
+  model-authored `origin_v1` как обычная extension и никакого `FactoryResult.origin` или code-owned Origin-схемы.
+  Политика нескольких адресов источника и физический DDL выбираются только по декларативному контракту модуля.
+  Taxonomy Dream ограничивается Factory Registry и не объявляется для MP mappings.
