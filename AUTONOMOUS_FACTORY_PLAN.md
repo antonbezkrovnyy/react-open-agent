@@ -22,6 +22,10 @@
   Live case `f04ce59d6bbc4239a6fcabaf7b331336` после исправления MP DateTime representation прошёл official
   replay и download: artifact `19b8ebc1627788e8a154de4b2bd1454f0a11c9307158e3dd517f04aee46c8a1f`,
   positive normalized, 3 negatives rejected, open feedback 0, `external_acceptance=not_run`.
+  Persistent `log_runtime` дополнительно подтверждён на существующих parser/normalization/taxonomy release 3:
+  repair research 6 сохранил artifact `45f0d6a253d5b6f1f2daddebecd2164233cd40976ee4abdae41bd213da17faad`
+  после обязательного replay полного parser negative set; positive normalized, все 5 negatives rejected,
+  включая invalid port/PRI. ZIP/formula независимо скачаны через Gateway и совпали по bytes/hashes.
 - **Этап 2B не выполнен.** Reverse Exchange отсутствует.
 - **Этапы 3–7 не выполнены.** В частности, нативный Factory Core/Origin/modules, Taxonomy Dream и
   сквозная reverse-цепочка пока нельзя считать готовыми.

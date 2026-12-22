@@ -76,6 +76,9 @@ def test_mp_and_coordinated_prompts_preserve_taxonomy_selection_and_target_instr
         assert "event_src.category alone does not replace them" in prompt
         assert "the TEXT keyword must remain uppercase" in prompt
         assert "If rcc reports Missing format" in prompt
+        assert "complete parser-owned negative set" in prompt
+        assert "A normalized result for any expected rejection is a hard semantic failure" in prompt
+        assert "official documented XP conditions/subrules" in prompt
         assert "mp_formula belongs only in set_case, never inside MappingDefinition" in prompt
     assert "coordinated_event" not in mp
     assert "coordinated_event" in coordinated

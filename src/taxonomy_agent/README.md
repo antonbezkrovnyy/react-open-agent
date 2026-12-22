@@ -105,7 +105,8 @@ Agent sequence: `inspect_normalization` → scoped `search_mappings` → пол�
 reference search → один `upsert_mapping` с mappings и unused reasons → `preview_mapping` →
 `validate_draft` → `set_case` / `case_status` / `submit`. Compact inspection не содержит lineage;
 `detail='full'` сохраняет полный observation для аудита, а `include_raw=True` явно добавляет RAW
-в compact response. Compact normalized items включают `allowed_values` из FieldDefinition;
+в compact response. Compact/full также возвращают полный parser-owned `negative_evidence` для обязательной
+MP replay-проверки. Compact normalized items включают `allowed_values` из FieldDefinition;
 после compaction повторяется compact inspection, а не full ради восстановления значений.
 Контроллер сам создаёт ordinary evidence из полного внутреннего observation
 и вычисляет его event через `apply_mapping`; model не собирает evidence вручную. Custom evidence

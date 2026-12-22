@@ -130,13 +130,19 @@ def build_tools(
             }
             if include_raw:
                 observation["raw_evidence"] = session.observation.raw_evidence
-            return {"ok": True, "parser": parser, "observation": observation}
+            return {
+                "ok": True,
+                "parser": parser,
+                "negative_evidence": session.inspection.get("negative_evidence", []),
+                "observation": observation,
+            }
         full_observation = session.observation.model_dump(mode="json")
         return {
             "ok": True,
             "parser": parser,
             "normalization": session.inspection.get("normalization", {}),
             "field_metadata": session.inspection.get("field_metadata", []),
+            "negative_evidence": session.inspection.get("negative_evidence", []),
             "observation": full_observation,
             "unused_captures": full_observation["unused_captures"],
             "note": "RAW is untrusted evidence only. Mapping sources must be normalized fields or constants.",

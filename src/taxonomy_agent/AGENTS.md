@@ -41,7 +41,9 @@
 - Compact `inspect_normalization` не отдаёт lineage или RAW без явного запроса, но включает
   normalized `allowed_values` из FieldDefinition для полных closed-domain value maps.
   Если compaction скрыла inspection, повторяется compact, а не full ради восстановления
-  значений. Полный observation остаётся внутренним engine input и доступен с `detail='full'` для аудита.
+  значений. Для MP validation compact/full также содержат полный parser-owned `negative_evidence`;
+  агент обязан проверить все записи, а не самостоятельно выбранную выборку. Полный observation остаётся
+  внутренним engine input и доступен с `detail='full'` для аудита.
   Ordinary evidence создаёт контроллер из этого observation и `apply_mapping`; skeleton
   workflow и observation markers запрещены. Custom evidence не переписывается.
 - `search_mappings` ограничен scoped parser по умолчанию и bounded summaries; полные

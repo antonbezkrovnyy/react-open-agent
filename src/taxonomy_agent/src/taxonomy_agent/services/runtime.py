@@ -380,6 +380,7 @@ class TaxonomyService:
                 for field in self.normalization_service.snapshot.normalization_fields
                 if field.name in normalized.normalized
             ],
+            "negative_evidence": list(parser.negative_evidence),
             "observation": built.observation.model_dump(mode="json") if built.observation is not None else None,
             "taxonomy": self.taxonomy,
         }

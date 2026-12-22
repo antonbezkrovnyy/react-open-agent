@@ -40,6 +40,7 @@ def test_selected_28_runtime_searches_publishes_and_maps_full_reference(
     inspection = service.inspect_normalization(PARSER_ID, replay_data["raw"])
     assert inspection["ok"] is True
     assert inspection["taxonomy"] == "mp_siem_28.0"
+    assert inspection["negative_evidence"] == ["not a cisco event"]
 
     saved = service.save_draft(candidate_28(candidate), normalization_release=1)
     published = service.publish_draft(saved["draft_id"])

@@ -324,8 +324,9 @@ def test_tool_surface_compact_defaults_preserve_full_access(
     assert tools["preview_mapping"].mutates is False
 
     inspected = tools["inspect_normalization"].invoke({})
-    assert set(inspected) == {"schema_version", "ok", "parser", "observation"}
+    assert set(inspected) == {"schema_version", "ok", "parser", "negative_evidence", "observation"}
     assert inspected["parser"] == _inspection(observation)["parser"]
+    assert inspected["negative_evidence"] == []
     compact_observation = inspected["observation"]
     assert set(compact_observation) == {"event_description", "normalized", "unused_captures", "context"}
     assert all(set(field) == {"name", "type", "description", "value", "allowed_values"}
@@ -339,6 +340,7 @@ def test_tool_surface_compact_defaults_preserve_full_access(
     assert all("lineage" in field for field in full_inspection["observation"]["normalized"])
     assert full_inspection["normalization"]["normalized"]["event_action"] == "deny"
     assert full_inspection["field_metadata"] == _inspection(observation)["field_metadata"]
+    assert full_inspection["negative_evidence"] == []
     compact_size = len(json.dumps(inspected, ensure_ascii=False))
     full_size = len(json.dumps(full_inspection, ensure_ascii=False))
     assert compact_size < full_size * 0.8

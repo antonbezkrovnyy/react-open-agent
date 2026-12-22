@@ -139,6 +139,13 @@ required frame, reviewed categories и interface/hit-kind/hex fallback. Это �
 graph/replay true, positive + 3 rejected negatives, open feedback 0). Package SHA-256 и полный official report —
 `tmp/cisco_agent_xp_recovery.report.json`; `external_acceptance=not_run`.
 
+`tmp/smoke_shared_mp_artifact.py` поверх persistent `log_runtime` проверил bounded repair с полным
+`inspection.negative_evidence`: research 6, artifact
+`45f0d6a253d5b6f1f2daddebecd2164233cd40976ee4abdae41bd213da17faad`, parser/normalization/taxonomy release 3,
+positive normalized и все 5 negatives rejected, включая out-of-range port/PRI. Реальный Gateway download:
+`http://127.0.0.1:8880/v1/mp-artifacts/45f0d6a253d5b6f1f2daddebecd2164233cd40976ee4abdae41bd213da17faad/package.zip`.
+Resume прежнего failed case выполняется `SHARED_MP_REPAIR_FROM_CASE=<research_id>`; новых blind retries нет.
+
 `smoke_agent_tools.py` вызывает agent-facing tools из всех трёх пакетов и подтверждает graph/replay
 и docs search. `smoke_agent_tools_live.py` дополнительно проверяет, что каждый живой LLM loop сам
 вызывает `validate_mp_formula`, сохраняет исходную формулу в submitted case и оставляет JSONL trace;
