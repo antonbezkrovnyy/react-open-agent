@@ -258,9 +258,32 @@ requirements/artifacts/analysis/traces/feedback в Factory mode отклоняю
 `persist="runtime"`: Taxonomy сохранит versioned canonical JSON+gzip archive envelope, проверит read-back,
 запишет девять Core-полей в ClickHouse и вернёт `persistence.state="core_ready"` с content hash.
 `authoring="never"` не запрещает эти явно запрошенные operational writes. Retry deduplicated, identity conflict и
-persistence failure не считаются успехом и не маскируются под `persist="none"`. Real acceptance —
-`src/runtime_gateway/scripts/smoke_factory_runtime_docker.py`; Core sorting key выбран отдельным benchmark,
-а не предположением. Parquet/materialization на этом срезе ещё не реализованы.
+persistence failure не считаются успехом и не маскируются под `persist="none"`. Core sorting key выбран отдельным
+benchmark, а не предположением.
+
+Typed module search доступен через Gateway и Taxonomy `POST /v1/factory/modules/search`:
+
+```json
+{
+  "tenant_id": "tenant-a",
+  "module_name": "origin_v1",
+  "factory_release": 1,
+  "received_start": "2026-12-22T00:00:00Z",
+  "received_before": "2026-12-23T00:00:00Z",
+  "materialize": "never",
+  "filters": {"origin_ip": "192.0.2.1"},
+  "limit": 100
+}
+```
+
+`materialize="never"` — default и не создаёт catalog/Parquet writes: без exact ready coverage возвращается
+`materialization_required` или `stale`. `materialize="auto"` повторно исполняет exact archived input тем же
+`apply_factory`, сверяет полный expected result, создаёт immutable source-set Parquet и публикует readiness только
+после physical/logical read-back. Ответ содержит typed common/module fields, `source_set_hash`, generation и physical
+hash, но не содержит S3/host paths. Late arrivals создают новый source set; corrupt archive, replay mismatch и
+valid-file identity conflict не выдаются за `empty` или успешное покрытие. ClickHouse выполняет только tenant/range
+и allowlisted equality predicates над catalog-selected файлами. Real acceptance — `smoke_factory_runtime_docker.py`:
+он подтверждает archive/Core recovery, cold `auto`, warm `never`, тот же projection после restart и cross-tenant denial.
 
 ### Reverse requirements: Taxonomy → Normalization → Parser (MP mode)
 

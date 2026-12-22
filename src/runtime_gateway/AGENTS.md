@@ -15,6 +15,8 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   MP-only proxies reject Factory mode before agent side effects. `persist=none` is the default; `persist=runtime`
   is Factory event-only and invokes archive/ClickHouse persistence with read-back. `authoring=never` does not
   prohibit these requested operational writes; failures never degrade silently to `persist=none`.
+  `/v1/factory/modules/search` is a Factory-only HTTP proxy for tenant-scoped typed module search with
+  `materialize=never|auto`; MP mode rejects it before Taxonomy calls, and physical archive paths stay upstream.
 - `authoring=never` forbids LLM, agent cases, drafts and registry releases; durable runtime audit writes
   are separate and documented. `authoring=auto` (the user-selected default) may call the
   owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found`,
@@ -45,7 +47,9 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   included for bounded documentation research; Gateway does not receive LLM credentials.
 - `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_factory_docker.py` additionally
   proves default-Factory empty registry, model-authored genesis, typed process and identical restart replay.
-  `smoke_authoring_docker.py` starts with empty registries, uses real LLM authoring in all three agents,
+  `smoke_factory_runtime_docker.py` proves archive/Core recovery plus cold-auto → warm-never → restart-never
+  Parquet reuse and cross-tenant denial on an isolated project. `smoke_authoring_docker.py` starts with empty
+  registries, uses real LLM authoring in all three agents,
   correlates traces/analysis by runtime_run_id and proves replay with `authoring=never` after restart. All use
   separate Compose projects/volumes and never reset existing user registries.
 

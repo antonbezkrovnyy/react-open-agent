@@ -169,6 +169,17 @@ def create_app(
                 },
             )
 
+    def require_factory_taxonomy() -> None:
+        if settings.taxonomy_mode != "factory":
+            raise UpstreamError(
+                status.HTTP_409_CONFLICT,
+                {
+                    "ok": False,
+                    "stage": "gateway",
+                    "error": "config_mode_mismatch:expected=factory:actual=mp",
+                },
+            )
+
     def request(
         method: str,
         stage: str,
@@ -913,6 +924,17 @@ def create_app(
     @app.get("/v1/mp-artifacts/{artifact_id}/package.zip", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def download_mp_package(artifact_id: str) -> Response:
         return download("taxonomy_artifact", settings.taxonomy_url, f"/v1/mp-artifacts/{artifact_id}/package.zip")
+
+    @app.post("/v1/factory/modules/search", dependencies=[Depends(authorize), Depends(require_factory_taxonomy)])
+    def search_factory_module(input: dict) -> dict:
+        return request(
+            "POST",
+            "factory_projection",
+            settings.taxonomy_url,
+            "/v1/factory/modules/search",
+            payload=input,
+            track_stage=False,
+        )
 
     @app.get("/v1/runs", dependencies=[Depends(authorize)])
     def list_runtime_runs(status: str | None = None, limit: int = 50) -> dict:

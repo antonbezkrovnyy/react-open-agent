@@ -13,6 +13,8 @@ def test_root_compose_contains_only_deterministic_runtime_services():
     assert 'PARSER_API_WORKER_ENABLED: "false"' in compose
     assert "PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?" in compose
     assert "RUNTIME_TAXONOMY_MODE: ${TAXONOMY_MODE:-factory}" in compose
+    assert "factory-archive:/var/lib/clickhouse/user_files/factory:ro" in compose
+    assert 'user: "101:101"' in compose
     assert "src/web" not in compose
     assert "rust_log_data_plane" not in compose
     for port in ("8123", "8800", "8801", "8802", "8880", "55434"):
@@ -34,7 +36,7 @@ def test_agent_images_expose_their_runtime_entrypoints():
 
 def test_taxonomy_image_prepares_factory_archive_volume_for_non_root_writer():
     dockerfile = (ROOT / "src" / "taxonomy_agent" / "Dockerfile").read_text(encoding="utf-8")
-    assert "mkdir -p /var/lib/taxonomy-agent/factory-archive" in dockerfile
+    assert "mkdir -p /var/lib/taxonomy-agent/factory-archive/projections" in dockerfile
     assert "chown -R taxonomy-agent:taxonomy-agent /var/lib/taxonomy-agent" in dockerfile
 
 

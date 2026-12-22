@@ -136,6 +136,12 @@ text/content_hash. Индекс
   canonical JSON+gzip envelope с read-back, затем девять Core-полей в ClickHouse и `core_ready`; `/v1/map`
   остаётся чистым. Identity-first `ORDER BY (tenant_id, record_id)` выбран измеренным benchmark; retries,
   post-insert crash и cross-tenant reads проходят exact reconciliation без дублей.
+- Migration 0009 и `POST /v1/factory/modules/search` добавляют exact-release typed module projections.
+  `materialize=never` только читает готовый source set; `auto` повторно исполняет archived input через тот же
+  `apply_factory`, сверяет полный archived expected result, атомарно пишет Parquet и публикует readiness только
+  после hash/schema/row-count/logical read-back. Corrupt archive/replay mismatch не дают `empty`; valid Parquet с
+  другими logical rows не перезаписывается. ClickHouse читает только catalog-selected file с tenant/range predicates;
+  naive driver timestamps трактуются явно как UTC. Late arrivals создают новый `source_set_hash`.
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
@@ -201,6 +207,7 @@ just test-fast     # только pytest; БД не нужна
   нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
 - Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
   Outbox, Factory research, Taxonomy Dream и scheduled workers отсутствуют намеренно; durable requirement resume
-  реализован для MP. ClickHouse/Parquet Factory data plane и Gateway record-metadata pipeline — следующие этапы.
+  реализован для MP. Local Parquet/ClickHouse module search реализован; SeaweedFS + Iceberg + Polaris,
+  полное assembled-event query API и Factory reverse requirements — следующие этапы.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

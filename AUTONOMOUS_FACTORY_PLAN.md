@@ -4,7 +4,7 @@
 целевой контур, а не уже существующие возможности. Фактическое состояние обновляется после каждого
 этапа отдельно.
 
-## Фактическое состояние на 2026-12-22
+## Фактическое состояние на 2026-12-23
 
 - **Этап 0 выполнен.** Native Parser/Normalization и MP Taxonomy compatibility сохранены; routine fast/DB
   зелёные, отдельный полный Cisco acceptance в этом срезе не запускался.
@@ -51,8 +51,15 @@
   в ClickHouse работают с independent read-back и tenant-scoped retry reconciliation. Benchmark на 50k rows
   выбрал `ORDER BY (tenant_id, record_id)`; isolated acceptance подтвердил `core_ready`, dedup/restart,
   post-insert crash recovery, identity conflict и cross-tenant denial без LLM/cases/MP artifacts.
-- **Этапы 4B–7 не выполнены.** Parquet/materialization catalog и lazy module projections, autonomous Factory
-  research, Taxonomy Dream и reverse-цепочку у Factory consumer пока нельзя считать готовыми.
+- **Этап 4B (local Parquet) выполнен.** Migration 0009 хранит deterministic source-set generations и readiness.
+  `/v1/factory/modules/search` поддерживает exact-release typed filters и `materialize=never|auto`; planner повторно
+  исполняет archived input через `apply_factory` и сверяет полный expected result. Immutable Parquet имеет atomic
+  write, schema/hash/row-count/logical read-back, overwrite identity guard и UTC decoding. Late arrivals создают новый
+  source set. Изолированный Docker acceptance подтвердил cold `auto` → warm `never` → restart `never` с теми же
+  generation/SHA256, archive/Core recovery, ready row и cross-tenant denial без cases/LLM/MP artifacts; report —
+  `src/runtime_gateway/tmp/factory_runtime_docker.report.json`.
+- **Этапы 5–7 и target lake integration не выполнены.** SeaweedFS + Iceberg + Polaris, autonomous Factory research,
+  Taxonomy Dream, Factory reverse-цепочку и полное assembled-event query API пока нельзя считать готовыми.
 
 ## 1. Цель
 
@@ -378,7 +385,25 @@ Core, применённые module projections и archive записывают�
 AGENTS и тестов side effects выполняется синхронно с реализацией, без молчаливой переименовки текущего
 «strictly read-only» контракта.
 
-### 7.2. Storage failures и recovery
+### 7.2. Target module lake: SeaweedFS + Iceberg + Polaris
+
+Целевой integration layer для предметных модулей фиксируется без MinIO и без обязательного time travel:
+Parquet bytes хранятся в **SeaweedFS** через S3 API, таблицы и commits — в **Apache Iceberg**, catalog metadata —
+в **Apache Polaris** через Iceberg REST. ClickHouse читает module projections через `DataLakeCatalog(catalog_type='rest')`.
+Core остаётся нативной девятиколоночной MergeTree-таблицей и не переносится в Iceberg.
+
+PostgreSQL не дублирует Polaris: он хранит только Factory-owned semantic readiness — `source_set_hash`, exact release/
+schema identities, `iceberg_table + snapshot_id`, `writing|ready|failed` и sanitized failure. Наш materializer публикует
+через Iceberg writer/commit, поэтому собственный per-file S3-key registry не требуется. Late arrivals создают новый
+source set и commit, а не молча подменяют готовое покрытие. Snapshots — commit metadata, а не обязательный user-facing
+сценарий. Frontend подключается только к нашему HTTP API и никогда — напрямую к Polaris/SeaweedFS/ClickHouse;
+tenant predicates и allowlisted filters остаются на backend.
+
+Этот контур подключается отдельным integration stage после local Parquet acceptance. Обязательные доказательства:
+SeaweedFS upload/Range/List/Multipart, Iceberg write/commit, Polaris REST, ClickHouse read-back всех FieldTypes,
+cold/warm module queries, late-arrival source-set replacement, failed-commit non-readiness и cross-tenant denial.
+
+### 7.3. Storage failures и recovery
 
 Обязательны failure-injection тесты ClickHouse/archive/Parquet/catalog:
 

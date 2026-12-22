@@ -35,6 +35,7 @@ from taxonomy_agent.domain.models.factory import (
     FactorySnapshot,
     FactoryTransform,
 )
+from taxonomy_agent.domain.models.factory_projection import FactoryModuleSearchResult, FactoryProjectionFile
 from taxonomy_agent.domain.models.mapping import (
     MappingCondition,
     MappingDefinition,
@@ -110,6 +111,8 @@ __all__ = [
     "FactoryNegativeModuleEvidence",
     "FactoryPositiveModuleEvidence",
     "FactoryPersistenceResult",
+    "FactoryModuleSearchResult",
+    "FactoryProjectionFile",
     "FactoryPublicationResult",
     "FactoryRegistryDraft",
     "FactoryReleaseIdentities",

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, Response
 import httpx
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from typing import Literal
 import uvicorn
 
 from normalization_agent.domain.models.registry import NormalizationResult
@@ -26,6 +27,13 @@ from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.services import requirements as requirement_service
 from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.factory_persistence import FactoryPersistenceService
+from taxonomy_agent.services.factory_archive import FactoryArchiveStore
+from taxonomy_agent.services.factory_materialization import FactoryMaterializationService
+from taxonomy_agent.services.factory_projection_search import (
+    ClickHouseProjectionReader,
+    FactoryModuleSearchService,
+)
+from taxonomy_agent.services.factory_projection_store import FactoryProjectionStore
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services import mp_artifacts as mp_artifact_service
@@ -55,6 +63,27 @@ class FactoryPersistRequest(FactoryMapRequest):
     """Exact normalized input and expected successful FactoryResult for explicit runtime persistence."""
 
     expected: FactoryResult = Field(description="Expected FactoryResult independently checked before archive creation")
+
+
+class FactoryModuleSearchRequest(BaseModel):
+    """Tenant-scoped exact-release module search with an optional synchronous materialization."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tenant_id: UUID | NonBlank = Field(description="Tenant boundary required in archive, catalog and ClickHouse")
+    module_name: str = Field(description="Declared Factory module name")
+    factory_release: int = Field(ge=1, description="Exact Factory release; cross-release unions are forbidden")
+    received_start: AwareDatetime = Field(description="Inclusive received_timestamp boundary")
+    received_before: AwareDatetime = Field(description="Exclusive received_timestamp boundary; at most 31 days after start")
+    materialize: Literal["never", "auto"] = Field(
+        default="never",
+        description="never reads only exact ready coverage; auto builds missing or stale coverage synchronously",
+    )
+    filters: dict[str, object] = Field(
+        default_factory=dict,
+        description="At most four declared module-field equality filters",
+    )
+    limit: int = Field(default=100, ge=1, le=1000, description="Maximum returned rows")
 
 
 class ResearchMapRequest(MapRequest):
@@ -118,6 +147,7 @@ def create_app(
     semantic_research_runner: Callable | None = None,
     semantic_replay_runner: Callable | None = None,
     factory_persistence_service: FactoryPersistenceService | None = None,
+    factory_module_search_service: FactoryModuleSearchService | None = None,
 ) -> FastAPI:
     settings = settings or ApiSettings()
     validate_api_mode(settings.mode, settings.target_mode)
@@ -138,6 +168,24 @@ def create_app(
         if factory_persistence_service is not None:
             return factory_persistence_service
         return FactoryPersistenceService.from_settings(factory_runtime_service(), settings)
+
+    def factory_module_search_runtime() -> FactoryModuleSearchService:
+        if factory_module_search_service is not None:
+            return factory_module_search_service
+        archive = FactoryArchiveStore(settings.factory_archive_dir)
+        return FactoryModuleSearchService(
+            FactoryMaterializationService(
+                factory_runtime_service(),
+                archive,
+                FactoryProjectionStore(settings.factory_archive_dir),
+            ),
+            ClickHouseProjectionReader(
+                host=settings.clickhouse_host,
+                port=settings.clickhouse_http_port,
+                username=settings.clickhouse_user,
+                password=settings.clickhouse_password,
+            ),
+        )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -233,6 +281,23 @@ def create_app(
                 normalization_release=request.normalization_release,
                 expected=request.expected,
             )
+            return _with_run_id(result.model_dump(mode="json"), http_request)
+
+        @app.post("/v1/factory/modules/search", dependencies=[Depends(authorize)])
+        def search_factory_module(request: FactoryModuleSearchRequest, http_request: HttpRequest) -> dict:
+            try:
+                result = factory_module_search_runtime().search(
+                    tenant_id=request.tenant_id,
+                    module_name=request.module_name,
+                    factory_release=request.factory_release,
+                    received_start=request.received_start,
+                    received_before=request.received_before,
+                    materialize=request.materialize,
+                    filters=request.filters,
+                    limit=request.limit,
+                )
+            except ValueError as error:
+                return _with_run_id({"ok": False, "error": str(error), "errors": [str(error)]}, http_request)
             return _with_run_id(result.model_dump(mode="json"), http_request)
     else:
         @app.post("/v1/map", dependencies=[Depends(authorize), Depends(require_mp_mode)])

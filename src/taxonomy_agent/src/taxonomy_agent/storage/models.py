@@ -83,6 +83,34 @@ class TaxonomyFactoryRecordStateRecord(Base):
     updated_at: Mapped[str] = mapped_column(String)
 
 
+class TaxonomyFactoryMaterializationRecord(Base):
+    """One immutable lazy-Parquet module projection generation and its current physical state."""
+
+    __tablename__ = "taxonomy_factory_materializations"
+
+    generation_id: Mapped[str] = mapped_column(String, primary_key=True)
+    file_id: Mapped[str] = mapped_column(String)
+    tenant_id: Mapped[str] = mapped_column(String)
+    module_name: Mapped[str] = mapped_column(String)
+    kind: Mapped[str] = mapped_column(String)
+    factory_release: Mapped[int] = mapped_column(Integer)
+    factory_content_hash: Mapped[str] = mapped_column(String)
+    module_content_hash: Mapped[str] = mapped_column(String)
+    schema_content_hash: Mapped[str] = mapped_column(String)
+    range_start: Mapped[str] = mapped_column(String)
+    range_end: Mapped[str] = mapped_column(String)
+    source_set_hash: Mapped[str] = mapped_column(String)
+    physical_sha256: Mapped[str | None] = mapped_column(String, nullable=True)
+    bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    row_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    min_received: Mapped[str | None] = mapped_column(String, nullable=True)
+    max_received: Mapped[str | None] = mapped_column(String, nullable=True)
+    state: Mapped[str] = mapped_column(String)
+    failure: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
 class TaxonomySemanticEmbeddingRecord(Base):
     """One complete-taxonomy document vector scoped to an embedding model."""
 

@@ -57,6 +57,8 @@
   `event_type` — массив dictionary values с `module_refs`. Обязательный `origin_v1` создаёт модель как обычную model-authored extension; отдельного
   `FactoryResult.origin`, code-owned Origin-схемы и origin-specific executor нет. `persist=none` — default;
   `persist=runtime` явно разрешает immutable archive + nine-column ClickHouse Core с read-back/retry gates.
+  `materialize=never|auto` управляет отдельной lazy Parquet materialization typed modules через тот же
+  `apply_factory`; готовность требует exact source-set identity и physical/logical read-back.
 - MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
   `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse
   dependencies. Не является реализацией XP и не заменяет официальный runtime.

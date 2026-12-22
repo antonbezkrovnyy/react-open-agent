@@ -19,6 +19,7 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "pydantic-settings>=2.12,<3",
     "clickhouse-connect>=0.8,<1",
+    "pyarrow>=18,<24",
 ]
 
 [project.optional-dependencies]

@@ -86,6 +86,12 @@ class FactoryArchiveStore:
             raise FactoryArchiveError("factory_archive_corrupt")
         return content_hash
 
+    def content_hashes(self) -> list[str]:
+        """List archived logical IDs only; raw references and tenant strings are never discovered from paths."""
+        if not self._root.exists():
+            return []
+        return sorted(path.name.removesuffix(".json.gz") for path in self._root.glob("*.json.gz"))
+
     def read(self, content_hash: str) -> tuple[FactoryArchiveEnvelope, bytes]:
         """Read and validate exact canonical content independently of catalog and Core state."""
         path = self._path(content_hash)

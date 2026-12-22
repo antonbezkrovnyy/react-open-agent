@@ -112,6 +112,8 @@ services:
 
   clickhouse:
     image: clickhouse/clickhouse-server:24.8.14
+    # Non-root startup skips the entrypoint's recursive chown of the read-only Factory archive mount.
+    user: "101:101"
     restart: unless-stopped
     environment:
       CLICKHOUSE_DB: factory
@@ -119,6 +121,7 @@ services:
       CLICKHOUSE_PASSWORD: factory-local-only
     volumes:
       - clickhouse-data:/var/lib/clickhouse
+      - factory-archive:/var/lib/clickhouse/user_files/factory:ro
     ports:
       - "127.0.0.1:${CLICKHOUSE_HTTP_PUBLISH_PORT:-8123}:8123"
     healthcheck:

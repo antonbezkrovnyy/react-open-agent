@@ -60,6 +60,7 @@ class ApiSettings(BaseSettings):
         else:
             result["factory_persistence"] = {
                 "archive_dir": "<redacted>",
+                "projection_dir": "<redacted>",
                 "clickhouse_host": "<redacted>",
                 "clickhouse_http_port": self.clickhouse_http_port,
                 "clickhouse_database": "<redacted>",

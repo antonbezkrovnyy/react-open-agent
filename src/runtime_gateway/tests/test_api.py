@@ -451,6 +451,37 @@ def test_factory_mp_requirement_and_artifact_proxies_reject_before_taxonomy_call
     assert "config_mode_mismatch" in ERROR_CATALOG
 
 
+def test_factory_module_search_proxy_and_mp_scope_guard():
+    calls = []
+    payload = {
+        "tenant_id": "tenant-a",
+        "module_name": "origin_v1",
+        "factory_release": 9,
+        "received_start": "2024-01-02T00:00:00Z",
+        "received_before": "2024-01-03T00:00:00Z",
+        "materialize": "never",
+        "filters": {"origin_ip": "192.0.2.10"},
+        "limit": 10,
+    }
+    expected = {"ok": True, "status": "ready", "records": [{"origin_ip": "192.0.2.10"}]}
+
+    def handler(request: httpx.Request):
+        calls.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json=expected)
+
+    transport = httpx.MockTransport(handler)
+    with TestClient(create_app(factory_configured(), transport=transport)) as client:
+        response = client.post("/v1/factory/modules/search", json=payload)
+    assert response.status_code == 200 and response.json() == expected
+    assert calls == [("/v1/factory/modules/search", payload)]
+
+    with TestClient(create_app(configured(), transport=transport)) as client:
+        denied = client.post("/v1/factory/modules/search", json=payload)
+    assert denied.status_code == 409, denied.text
+    assert denied.json()["error"] == "config_mode_mismatch:expected=factory:actual=mp"
+    assert len(calls) == 1
+
+
 def test_missing_semantic_input_uses_one_typed_bundle_and_deterministic_replay(tmp_path):
     capabilities = [
         {
