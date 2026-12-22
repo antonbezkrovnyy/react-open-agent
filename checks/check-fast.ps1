@@ -34,7 +34,7 @@ Invoke-Step 'parser_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db"'
+    'uv run pytest -q -m "not db and not acceptance" -n 2'
 )
 
 Invoke-Step 'normalization_agent' @(
@@ -43,7 +43,7 @@ Invoke-Step 'normalization_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db"'
+    'uv run pytest -q -m "not db" -n 2'
 )
 
 Invoke-Step 'taxonomy_agent' @(
@@ -68,6 +68,12 @@ Invoke-Step 'coordinated_workflow' @(
     'uv run ruff check src',
     'uv run pyright',
     'uv run lint-imports',
+    'uv run pytest -q'
+)
+
+Invoke-Step 'runtime_gateway' @(
+    'uv run ruff check src',
+    'uv run pyright',
     'uv run pytest -q'
 )
 

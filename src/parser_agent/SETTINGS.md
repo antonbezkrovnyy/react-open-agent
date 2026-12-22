@@ -9,6 +9,10 @@
   читается только выбранный dotenv + process env; дефолтный `.env` не подмешивается.
 - Для значений из `.env` действует исторический parser priority: **файл проекта важнее
   устаревшей shell-переменной**, далее code default. `PARSER_ENV_FILE` задаёт другой файл.
+- Settings immutable и кэшируются по полному env fingerprint + absolute env path + `st_mtime_ns`;
+  изменения env/file получают новый объект, поэтому test isolation и runtime reconfiguration сохраняются.
+- Parser schema readiness кэшируется per database URL в процессе; намеренные test schema/revision
+  changes вызывают `reset_schema_cache()`, а PostgreSQL migration lock действует между процессами.
 - CLI `--target-mode` и явный аргумент Python API важнее `PARSER_TARGET_MODE`.
 - `PARSER_DATABASE_URL` обязателен для runtime/storage. `PARSER_TARGET_MODE` обязателен для
   любого agent run/factory, API, corpus, ingestion и Dream; неявного `native` больше нет.
@@ -72,6 +76,7 @@
 | `PARSER_MAX_JSON_FIELDS` | `10000` | JSON field/item budget default |
 | `PARSER_DISPATCH_CACHE_SNAPSHOTS` | `32` | Snapshot identity cache capacity |
 | `PARSER_DISPATCH_CACHE_RESULTS` | `4096` | Dispatch result cache capacity |
+| `PARSER_VALIDATION_CACHE_RESULTS` | `32` | Успешные pure validation reports; failures не кэшируются |
 
 Все budget values, влияющие на результат, входят в dispatch execution fingerprint.
 Явные `max_depth`/`max_fields` в codec params важнее process defaults.

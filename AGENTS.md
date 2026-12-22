@@ -14,6 +14,7 @@
 | Таксономия (normalized → MP SIEM) | `src/taxonomy_agent/AGENTS.md` (+ `AUDIT.md`) |
 | Общее ядро механизмов | `src/agent_core/AGENTS.md` (расширения — обсуждать до кода) |
 | Combined authoring workflow | `src/coordinated_workflow/AGENTS.md` (точка входа RAW/corpus; вызывает агентов и rule library) |
+| Синхронный runtime для сообщений | `src/runtime_gateway/AGENTS.md` + корневые `RUNTIME.md`/`compose.yaml` (HTTP-only, без LLM/публикаций) |
 | RuleSpec/RuleBundle и backends | `src/rule_orchestration/AGENTS.md` (детерминированная библиотека coordinated workflow; без LLM/runtime) |
 | Официальный MP SDK adapter | `src/mp_siem_sdk/AGENTS.md` (rcc/normalizer-cli и reference search; без своего XP) |
 | Веб-оператор | `src/web/` (README/pyproject пакета) |
@@ -58,6 +59,10 @@
   RAW/corpus для combined authoring. Вызывает parser/normalization/taxonomy через их
   контракты и затем rule library; standalone parser его не импортирует. Текущий срез —
   RuBackup onboarding/reuse, не универсальный clean-slate generator и не production data plane.
+- Runtime Gateway (`src/runtime_gateway`) — отдельный HTTP-only composition root: RAW → captures →
+  normalized → event. Не импортирует агентов и сам не пишет cases/drafts/releases. В `authoring=auto`
+  отсутствующие parser/profile/mapping исследуются через owning `/v1/research` и их gates, затем replay;
+  `never` строго read-only. Корневой Compose не включает Web/Rust и не заявляет production HA/TLS.
 - Rule Orchestration (`src/rule_orchestration`) — детерминированная библиотека Semantic
   RuleSpec, RuleBundle и target backends, вызываемая coordinated workflow. Это не четвёртый
   LLM-агент, runtime или общее ядро: reverse imports запрещены, MP/KUMA-семантика в
@@ -76,7 +81,9 @@
 - Быстрое — `checks/check-fast.ps1` для agent/parser контура; web и Rust пока исключены
   по решению владельца 2026-12-21 и проверяются отдельно только при работе с ними.
   С БД — `checks/check-db.ps1` (по умолчанию standalone Postgres из `src/parser_agent`
-  на 55433; shared 55432 — через явный database URL).
+  на 55433; shared 55432 — через явный database URL). Routine fast/db исключают явно
+  маркированный `acceptance`; полный Cisco corpus запускается только
+  `checks/check-acceptance.ps1` и не считается выполненным без этого запуска.
   Внутри пакета — его `just`-команды (`just test` / `just db` у
   parser, normalization и taxonomy; у taxonomy `just db` требует заданный database URL).
 - **После правок цикла/промптов/ядра обязателен live-smoke** на живой LLM

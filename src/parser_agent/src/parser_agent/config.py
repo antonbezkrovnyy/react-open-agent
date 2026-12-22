@@ -89,6 +89,7 @@ class Settings(BaseSettings):
     max_json_fields: int = Field(default=10000, gt=0, validation_alias="PARSER_MAX_JSON_FIELDS")
     dispatch_cache_snapshots: int = Field(default=32, gt=0, validation_alias="PARSER_DISPATCH_CACHE_SNAPSHOTS")
     dispatch_cache_results: int = Field(default=4096, gt=0, validation_alias="PARSER_DISPATCH_CACHE_RESULTS")
+    validation_cache_results: int = Field(default=32, gt=0, validation_alias="PARSER_VALIDATION_CACHE_RESULTS")
 
     ingestion_interval_seconds: float = Field(default=5, gt=0, validation_alias="PARSER_INGESTION_INTERVAL_SECONDS")
     ingestion_batch_limit: int = Field(default=100, gt=0, validation_alias="PARSER_INGESTION_BATCH_LIMIT")
@@ -141,7 +142,7 @@ class Settings(BaseSettings):
 
     @classmethod
     def from_env(cls, *, require_database: bool = True) -> "Settings":
-        path = os.getenv("PARSER_ENV_FILE", ".env")
+        path = str(Path(os.getenv("PARSER_ENV_FILE", ".env")).resolve())
         try:
             modified_ns = Path(path).stat().st_mtime_ns
         except OSError:
@@ -155,6 +156,7 @@ class Settings(BaseSettings):
         path: str,
         modified_ns: int,
         environment: tuple[tuple[str, str], ...],
+        require_database: bool,
     ) -> "Settings":
         """Build once per exact env/file state; changes must invalidate test isolation."""
         del environment  # The fingerprint participates in the key; BaseSettings reads os.environ itself.
@@ -189,7 +191,7 @@ class Settings(BaseSettings):
         settings = Settings.from_env(require_database=False)
         field_name = Settings._aliases().get(name)
         if field_name is None:
-            path = os.getenv("PARSER_ENV_FILE", ".env")
+            path = str(Path(os.getenv("PARSER_ENV_FILE", ".env")).resolve())
             try:
                 modified_ns = Path(path).stat().st_mtime_ns
             except OSError:

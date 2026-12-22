@@ -53,6 +53,7 @@ def report_matching(parser):
     )
 
 
+@pytest.mark.acceptance
 def test_reuse_flow_derives_decision_from_dispatch(cisco):
     from parser_agent.agent.tools import case_status, set_case, submit
 
@@ -86,6 +87,7 @@ def test_reuse_flow_derives_decision_from_dispatch(cisco):
     assert again["ok"] is False and again["error"] == "case_already_submitted"
 
 
+@pytest.mark.acceptance
 def test_case_tools_reject_other_case_before_any_side_effect(cisco):
     from parser_agent.agent import tools
 
@@ -115,6 +117,7 @@ def test_case_tools_reject_other_case_before_any_side_effect(cisco):
     assert cisco.load_active().version == 1
 
 
+@pytest.mark.acceptance
 def test_unknown_flow_requires_blocking_feedback_before_submit(cisco):
     from parser_agent.agent.tools import feedback, set_case, submit
 
@@ -138,6 +141,7 @@ def test_unknown_flow_requires_blocking_feedback_before_submit(cisco):
     assert done["ok"] is True and done["decision"] == "unknown" and done["parser_id"] is None
 
 
+@pytest.mark.acceptance
 def test_extend_flow_derives_extend_and_requires_report(cisco):
     from parser_agent.agent.tools import save_draft, set_case, submit
 
@@ -170,6 +174,7 @@ def test_extend_flow_derives_extend_and_requires_report(cisco):
     assert stored["form"]["submitted_response"]["decision"] == "extend"
 
 
+@pytest.mark.acceptance
 def test_report_section_repairs_schema_mismatch_without_resent_report(cisco):
     """Секция report_record_schema чинит output contract точечно (фаза 4-lite):
     гейт называет расходящиеся поля, ретрай не переотправляет весь отчёт."""
@@ -199,6 +204,7 @@ def test_report_section_repairs_schema_mismatch_without_resent_report(cisco):
     assert done["ok"] is True and done["decision"] == "reuse"
 
 
+@pytest.mark.acceptance
 def test_report_section_without_report_is_rejected(cisco):
     from parser_agent.agent.tools import set_case
 
@@ -211,6 +217,7 @@ def test_report_section_without_report_is_rejected(cisco):
     assert orphan["ok"] is False and orphan["error"] == "report_section_without_report"
 
 
+@pytest.mark.acceptance
 def test_coordinated_formula_is_required_alongside_extraction(cisco):
     from parser_agent.agent.tools import case_status, set_case
 
@@ -238,6 +245,7 @@ def test_coordinated_formula_is_required_alongside_extraction(cisco):
     assert ordinary["mp_formula"] == "TEXT = 'example'"
 
 
+@pytest.mark.acceptance
 def test_form_tools_reject_missing_and_unknown_case(cisco):
     from parser_agent.agent.tools import case_status, set_case, submit
 

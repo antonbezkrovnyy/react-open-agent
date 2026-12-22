@@ -1,0 +1,38 @@
+"""Pin the integrated runtime container topology without requiring Docker in unit tests."""
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def test_root_compose_contains_only_deterministic_runtime_services():
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    for service in ("postgres", "searxng", "parser", "normalization", "taxonomy", "gateway"):
+        assert f"\n  {service}:\n" in compose
+    assert 'PARSER_API_WORKER_ENABLED: "false"' in compose
+    assert "PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?" in compose
+    assert "src/web" not in compose
+    assert "rust_log_data_plane" not in compose
+    for port in ("8800", "8801", "8802", "8880", "55434"):
+        assert f"{port}" in compose
+
+
+def test_agent_images_expose_their_runtime_entrypoints():
+    expectations = {
+        "normalization_agent": ("normalization-api", "8801"),
+        "taxonomy_agent": ("taxonomy-api", "8802"),
+        "runtime_gateway": ("runtime-gateway", "8880"),
+    }
+    for package, (entrypoint, port) in expectations.items():
+        dockerfile = (ROOT / "src" / package / "Dockerfile").read_text(encoding="utf-8")
+        assert f'CMD ["{entrypoint}"]' in dockerfile
+        assert f"EXPOSE {port}" in dockerfile
+        assert "USER root" not in dockerfile
+
+
+def test_gateway_dockerfile_does_not_copy_agent_packages():
+    dockerfile = (ROOT / "src" / "runtime_gateway" / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY runtime_gateway " in dockerfile
+    for forbidden in ("parser_agent", "normalization_agent", "taxonomy_agent", "agent_core"):
+        assert f"COPY {forbidden} " not in dockerfile

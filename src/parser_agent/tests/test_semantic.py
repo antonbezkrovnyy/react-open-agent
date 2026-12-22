@@ -29,6 +29,7 @@ class FakeEmbeddings:
         return type("Response", (), {"data": [type("Item", (), {"embedding": vector})()]})()
 
 
+@pytest.mark.acceptance
 def test_semantic_index_and_ranking_use_descriptions(postgres_registry, monkeypatch):
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "fake")
@@ -48,6 +49,7 @@ def test_semantic_index_and_ranking_use_descriptions(postgres_registry, monkeypa
     assert any(item["kind"] == "field" for item in fields["candidates"])
 
 
+@pytest.mark.acceptance
 def test_semantic_index_updates_existing_entity_without_duplicate(postgres_registry, monkeypatch):
     from parser_agent.engine import build_snapshot
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
@@ -65,6 +67,7 @@ def test_semantic_index_updates_existing_entity_without_duplicate(postgres_regis
     assert postgres_registry.counts()["semantic_embeddings"] == len(documents(postgres_registry.load_active()))
 
 
+@pytest.mark.acceptance
 def test_provider_failure_blocks_publication_and_reports_fallback(postgres_registry, monkeypatch):
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setenv("EMBED_API_MODEL", "fake")
@@ -81,6 +84,7 @@ def test_provider_failure_blocks_publication_and_reports_fallback(postgres_regis
     assert ranked["candidates"]
 
 
+@pytest.mark.acceptance
 def test_replay_does_not_construct_embedding_client(postgres_registry, tmp_path, monkeypatch):
     publish_cisco()
     snapshot = postgres_registry.load_active()
@@ -144,6 +148,7 @@ def test_embedding_settings_prefer_dotenv_over_stale_shell(monkeypatch, tmp_path
     assert registry_semantic.model_name() == "file-model"
 
 
+@pytest.mark.acceptance
 def test_research_report_is_indexed_and_searchable(postgres_registry, monkeypatch):
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
     monkeypatch.setattr("parser_agent.services.semantic.embedding_client", lambda *args, **kwargs: FakeEmbeddings())
@@ -219,6 +224,7 @@ def test_embedding_dimension_mismatch_uses_honest_lexical_fallback(postgres_regi
     assert ranked["candidates"]
 
 
+@pytest.mark.acceptance
 def test_search_many_encodes_query_once(postgres_registry, monkeypatch):
     import parser_agent.services.semantic as registry_semantic
 
@@ -241,6 +247,7 @@ def test_search_many_encodes_query_once(postgres_registry, monkeypatch):
     assert all(result["results"][index]["candidates"] for index in range(2))
 
 
+@pytest.mark.acceptance
 def test_interactive_search_bounds_provider_timeout(postgres_registry, monkeypatch):
     import parser_agent.services.semantic as registry_semantic
 
@@ -261,6 +268,7 @@ def test_interactive_search_bounds_provider_timeout(postgres_registry, monkeypat
     assert calls == [{"timeout": 8.0, "max_retries": 0}]
 
 
+@pytest.mark.acceptance
 def test_index_failure_after_query_uses_lexical_and_rolls_back(postgres_registry, monkeypatch):
     import parser_agent.services.semantic as registry_semantic
     from sqlalchemy import select

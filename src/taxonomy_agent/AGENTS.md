@@ -117,6 +117,21 @@ text/content_hash. Индекс
   Существующие verdict derivation и release gates не меняются.
 - MP static validation не является runtime replay или external acceptance.
 
+## Deterministic HTTP runtime и Docker
+
+- `Dockerfile` собирает `taxonomy-api` с `--extra api`; root `compose.yaml` публикует порт 8802 на
+  loopback. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE` и `TAXONOMY_TRACE_DIR`
+  (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы в `config.ApiSettings`.
+- `POST /v1/map` принимает полный NormalizationResult и обе upstream release identities. Публичный
+  `TaxonomyService.map_normalized` сверяет их с активными реестрами, заново присоединяет trusted
+  parser/field metadata и вызывает `apply_mapping`; повторной нормализации и LLM-вызова нет.
+- Отдельный `POST /v1/research` принимает typed NormalizationResult + releases, запускает durable case и
+  live agent с `allow_save=True + allow_publish=True`, затем выполняет `map_normalized` replay. Gateway
+  вызывает его только при `taxonomy_mapping_not_found`; blocked/replay failure не считаются событием.
+- HTTP API создаёт свежий runtime service на запрос, чтобы видеть releases, опубликованные после старта.
+  Существующий `TaxonomyService.map(parser_id, raw, context)` остаётся совместимым библиотечным путём.
+- Подробный сквозной контракт и команды — корневой `RUNTIME.md`.
+
 ## Проверки
 
 ```powershell

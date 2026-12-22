@@ -86,6 +86,20 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - **Мутируемость инструмента — метаданные** (`RegistryTool.mutates`), kill-guard
   убивает прогон только на повторяющейся мутации.
 
+## Deterministic HTTP runtime и Docker
+
+- `Dockerfile` собирает `normalization-api` с `--extra api`; root `compose.yaml` публикует порт 8801
+  на loopback и разделяет PostgreSQL с Parser. `NORMALIZATION_API_HOST/PORT/BEARER_TOKEN` и
+  `NORMALIZATION_TRACE_DIR` (default `tmp/normalization-api`; Docker `/var/lib/normalization-agent/traces`)
+  типизированы в `config.ApiSettings`; database URLs остаются у storage.
+- `POST /v1/normalize` принимает RAW, parser_id/context, parser release и опциональные captures/trace.
+  Engine независимо повторяет parser и сверяет переданные доказательства; LLM/case/outbox не создаются.
+- Отдельный `POST /v1/research` — явный authoring: fixed generic task, case, живой agent loop,
+  `allow_save=True + allow_publish=True` и replay исходной RAW после публикации. Gateway вызывает его
+  только при `normalization_profile_not_found`; blocked/replay failure не выдаются за normalized result.
+- API создаёт свежий `NormalizationService` на запрос: active parser/normalization releases могут быть
+  изменены другим контейнером после старта. Не добавляй бессрочный process-local snapshot cache.
+
 ## Controller target modes и coordinated WP5a
 
 - `suggest`/`run_suggest` принимают `target_mode=native|mp|coordinated` (default `native`).

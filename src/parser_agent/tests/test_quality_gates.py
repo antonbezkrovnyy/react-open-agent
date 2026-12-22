@@ -1,3 +1,5 @@
+import pytest
+
 from tests.examples.cisco_registry import build_cisco_snapshot
 from parser_agent.engine import atom_pattern_issues, build_snapshot, execute_component, execute_parser, valid_timestamp, validate_snapshot
 from parser_agent.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, SourceRef, make_layer
@@ -51,6 +53,7 @@ def test_timestamp_requires_real_calendar_value():
     assert valid_timestamp("Feb 30 2024 13:00:30") is False
 
 
+@pytest.mark.acceptance
 def test_strict_pri_boundaries():
     snapshot = build_cisco_snapshot()
     for value in ("0", "132", "191"):
@@ -109,6 +112,7 @@ def test_capture_collision_stops_execution():
     assert validate_snapshot(snapshot)["ok"] is False
 
 
+@pytest.mark.acceptance
 def test_record_schema_and_layer_roles_are_complete():
     snapshot = build_cisco_snapshot()
     assert snapshot.family_descriptions
@@ -126,6 +130,7 @@ def test_record_schema_and_layer_roles_are_complete():
             assert set(parser.required_fields).issubset(case.expected)
 
 
+@pytest.mark.acceptance
 def test_static_value_mismatch_is_rejected():
     snapshot = build_cisco_snapshot()
     parser = snapshot.parsers[0]
@@ -151,6 +156,7 @@ def test_json_object_layer():
     assert validate_snapshot(snapshot)["ok"] is True
 
 
+@pytest.mark.acceptance
 def test_existing_parser_metadata_is_normalized():
     snapshot = build_cisco_snapshot()
     stripped = snapshot.model_copy(update={
@@ -161,6 +167,7 @@ def test_existing_parser_metadata_is_normalized():
     assert all(field.description for parser in rebuilt.parsers for field in parser.record_schema)
 
 
+@pytest.mark.acceptance
 def test_current_expected_replaces_partial_history():
     from parser_agent.engine import merge_parser_evidence
     snapshot = build_cisco_snapshot()
@@ -179,6 +186,7 @@ def test_current_expected_replaces_partial_history():
     assert set(parser.required_fields).issubset(merged.evidence[0].expected)
 
 
+@pytest.mark.acceptance
 def test_current_evidence_replaces_stale_expected_and_negative_assertions():
     from parser_agent.engine import merge_parser_evidence
 
@@ -198,6 +206,7 @@ def test_current_evidence_replaces_stale_expected_and_negative_assertions():
     assert merged.negative_evidence == ["kept negative", "fresh negative"]
 
 
+@pytest.mark.acceptance
 def test_every_parser_has_sibling_near_miss():
     snapshot = build_cisco_snapshot()
     for parser in snapshot.parsers:

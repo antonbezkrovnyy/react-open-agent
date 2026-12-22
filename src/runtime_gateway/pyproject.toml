@@ -1,0 +1,50 @@
+[project]
+name = "runtime-gateway"
+version = "0.1.0"
+description = "Synchronous HTTP composition of parser, normalization and taxonomy runtimes"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.168.3",
+    "httpx>=0.28,<1",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2.12,<3",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+runtime-gateway = "runtime_gateway.api:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.15",
+    "pyright>=1.1.400",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+include = ["src/runtime_gateway"]
+exclude = ["tests", ".venv", "tmp"]
+venvPath = "."
+venv = ".venv"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/runtime_gateway"]

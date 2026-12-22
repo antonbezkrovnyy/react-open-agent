@@ -166,19 +166,28 @@ def test_ensure_schema_serializes_concurrent_alembic_calls(postgres_registry, mo
     """Parallel inspect/case_status не делят Alembic proxy `script`."""
     active = 0
     peak = 0
+    calls = 0
     counter_lock = Lock()
 
     def controlled_migrate(engine):
-        nonlocal active, peak
+        nonlocal active, peak, calls
         with counter_lock:
             active += 1
+            calls += 1
             peak = max(peak, active)
         time.sleep(0.02)
         with counter_lock:
             active -= 1
 
     monkeypatch.setattr(db, "migrate", controlled_migrate)
+    db.reset_schema_cache()
     factory = db.SessionFactory(target_engine=postgres_registry.engine(), session_class=db.Session)
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda _: factory.ensure_schema(), range(8)))
     assert peak == 1
+    assert calls == 1
+    factory.ensure_schema()
+    assert calls == 1
+    db.reset_schema_cache()
+    factory.ensure_schema()
+    assert calls == 2

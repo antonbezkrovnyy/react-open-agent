@@ -22,7 +22,16 @@ def engine_for(url: str) -> Engine:
 
 # Alembic EnvironmentContext использует process-global proxy `script`: параллельные
 # migrate в tool calls иначе завершаются KeyError('script') в _remove_proxy.
+# После успешной инициализации обычные sessions не повторяют миграции. Test fixtures,
+# намеренно меняющие схему/revision, обязаны вызвать reset_schema_cache().
 _SCHEMA_LOCK = RLock()
+_SCHEMA_READY: set[str] = set()
+
+
+def reset_schema_cache() -> None:
+    """Invalidate process-local schema readiness after intentional schema/revision changes."""
+    with _SCHEMA_LOCK:
+        _SCHEMA_READY.clear()
 
 
 class SessionFactory:
@@ -49,7 +58,12 @@ class SessionFactory:
         if self._schema_initializer is not None:
             self._schema_initializer()
             return
+        schema_key = self._engine.url.render_as_string(hide_password=True)
+        if schema_key in _SCHEMA_READY:
+            return
         with _SCHEMA_LOCK:
+            if schema_key in _SCHEMA_READY:
+                return
             migrate(self._engine)
             with self.session() as session:
                 session.execute(pg_insert(MetadataRecord).values(
@@ -61,6 +75,7 @@ class SessionFactory:
                     index_elements=[MetadataRecord.key], set_={"value": "bricks-v1"},
                 ))
                 session.commit()
+            _SCHEMA_READY.add(schema_key)
 
     @contextmanager
     def session_scope(self) -> Iterator[Session]:

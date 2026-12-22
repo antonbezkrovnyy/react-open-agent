@@ -1,8 +1,11 @@
 """Standalone HTTP API backed by the persistent parser ingestion outbox."""
 
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 import hmac
+from pathlib import Path
 import threading
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -11,6 +14,7 @@ import uvicorn
 
 from parser_agent.agent.cli import make_agent
 from parser_agent.agent.modes import StandaloneTargetMode
+from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
 from parser_agent.entrypoints import ingest
 from parser_agent.services import runtime
@@ -22,6 +26,25 @@ class ObservationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     raw: str = Field(min_length=1, description="One raw log line or event for parser research/replay")
+
+
+class ParseRequest(ObservationRequest):
+    """One synchronous deterministic execution against the active parser release."""
+
+    parser_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional exact parser; without it global dispatch selects exactly one match",
+    )
+
+
+class ResearchRequest(ObservationRequest):
+    """One unknown RAW explicitly submitted for bounded LLM research and gated publication."""
+
+    diagnosis: dict | None = Field(
+        default=None,
+        description="Optional deterministic no-match diagnosis from the preceding parse attempt",
+    )
 
 
 def _public_record(record: dict) -> dict:
@@ -80,7 +103,13 @@ class IngestionWorker:
             self._stop.wait(self.settings.ingestion_interval_seconds)
 
 
-def create_app(settings: Settings | None = None, *, worker_enabled: bool | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    worker_enabled: bool | None = None,
+    research_runner: Callable | None = None,
+    agent_factory: Callable | None = None,
+) -> FastAPI:
     settings = settings or Settings.from_env()
     target_mode = settings.require_target_mode()
     use_worker = settings.api_worker_enabled if worker_enabled is None else worker_enabled
@@ -140,6 +169,76 @@ def create_app(settings: Settings | None = None, *, worker_enabled: bool | None 
                 "running": worker.running if worker is not None else False,
                 "last_error": worker.last_error if worker is not None else None,
             },
+        }
+
+    @app.post("/v1/parse", dependencies=[Depends(authorize)])
+    def parse_observation(request: ParseRequest) -> dict:
+        if len(request.raw) > settings.max_raw_chars:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
+            )
+        return runtime.parse(request.raw, request.parser_id)
+
+    @app.post("/v1/research", dependencies=[Depends(authorize)])
+    def research_observation(request: ResearchRequest) -> dict:
+        if len(request.raw) > settings.max_raw_chars:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
+            )
+        runner = research_runner or run_observation
+        factory = agent_factory or make_agent
+        case_ids: list[str] = []
+        before = runtime.load_active()
+        trace_path = Path(settings.ingestion_trace_dir) / "api-research" / f"{uuid4().hex}.jsonl"
+        try:
+            response, research_id = runner(
+                factory(target_mode),
+                request.raw,
+                show_response=False,
+                show_tools=False,
+                compact_tools=True,
+                diagnosis=request.diagnosis,
+                trace_path=trace_path,
+                trace_context={"source": "parser_api", "target_mode": target_mode},
+                case_started=lambda case: case_ids.append(case["case_id"]),
+                target_mode=target_mode,
+            )
+        except Exception as error:
+            return {
+                "ok": False,
+                "error": "authoring_failed",
+                "exception_type": type(error).__name__,
+                "case_id": case_ids[0] if case_ids else None,
+            }
+        if response.parser_id is None or response.decision == "unknown":
+            return {
+                "ok": False,
+                "error": "authoring_incomplete",
+                "response": response.model_dump(mode="json"),
+                "research_id": research_id,
+                "case_id": case_ids[0] if case_ids else None,
+            }
+        parsed = runtime.parse(request.raw, response.parser_id)
+        if not parsed.get("ok"):
+            return {
+                "ok": False,
+                "error": "authoring_replay_failed",
+                "research_id": research_id,
+                "case_id": case_ids[0] if case_ids else None,
+                "parser": parsed,
+            }
+        after = runtime.load_active()
+        return {
+            "ok": True,
+            "response": response.model_dump(mode="json"),
+            "research_id": research_id,
+            "case_id": case_ids[0] if case_ids else None,
+            "parser": parsed,
+            "base_release": before.version,
+            "active_release": after.version,
+            "open_feedback": len(runtime.list_feedback("open", agent="parser")),
         }
 
     @app.post("/v1/observations", dependencies=[Depends(authorize)])

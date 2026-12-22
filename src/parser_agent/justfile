@@ -14,17 +14,17 @@ test:
     uv run lint-imports
     uv run python scripts/check_domain_docs.py
     uv run python scripts/check_error_codes.py
-    uv run pytest -x
+    uv run pytest -x -m "not acceptance"
 
 # Ускоренный прогон: без БД, параллельные воркеры pytest-xdist
 # (БД-тесты здесь выключены — они делят parser_test и гонятся только через just db)
 test-fast:
-    uv run pytest -m "not db" -n auto -q
+    uv run pytest -m "not db and not acceptance" -n 2 -q
 
 # Быстрый прогон без полного pytest (разработка)
 check:
     uv run ruff check .
-    uv run pytest tests/test_registry.py -x
+    uv run pytest tests/test_registry.py -x -m "not acceptance"
 
 # Контракт слоёв (import-linter): изменения импортов между слоями
 contract:
@@ -42,9 +42,13 @@ domain-docs:
 characterization:
     uv run pytest tests/test_characterization.py -v
 
+# Полный Cisco acceptance: запускается только явно, не входит в routine fast/db
+acceptance:
+    uv run pytest -m acceptance -n 2
+
 # Тесты с БД (нужен поднятый compose-стек; только одним прогоном — см. test)
 db:
-    uv run pytest -m db -v
+    uv run pytest -m "db and not acceptance" -v
 
 # Линт без тестов
 lint:
@@ -95,4 +99,4 @@ db-setup:
 
 # Полный цикл для тестов: поднять инфраструктуру + подготовить БД + прогнать тесты
 test-full: up-check db-setup
-    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"; uv run pytest -x
+    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"; uv run pytest -x -m "not acceptance"

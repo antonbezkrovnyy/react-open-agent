@@ -70,7 +70,11 @@ copy .env.example .env
 docker compose --env-file .env -f compose.yaml build api
 docker compose --env-file .env -f compose.yaml up -d
 
-# Принять RAW через persistent ingestion (ответ содержит ingestion_id)
+# Синхронно исполнить active release без LLM/case/outbox (parser_id опционален)
+$parse = @{ raw = "<RAW-строка>"; parser_id = $null } | ConvertTo-Json
+Invoke-RestMethod -Uri http://127.0.0.1:8800/v1/parse -Method Post -Body $parse -ContentType "application/json"
+
+# Или принять RAW через persistent authoring ingestion (ответ содержит ingestion_id)
 $body = @{ raw = "<RAW-строка>" } | ConvertTo-Json
 Invoke-RestMethod -Uri http://127.0.0.1:8800/v1/observations -Method Post -Body $body -ContentType "application/json"
 Invoke-RestMethod -Uri http://127.0.0.1:8800/v1/observations/<ingestion_id>
@@ -191,8 +195,11 @@ feedback — внутренний канал «агент → разработч
 - **Корпус**: пакетный прогон по лог-файлу (`parser-corpus`), например из тестовых
   фикстур (`tests/fixtures/`) или реальных логов устройств;
 - **Dream**: агенты могут предлагать RAW как evidence для review;
-- **HTTP API**: `parser-api` принимает RAW через `POST /v1/observations`, а статус/результат
-  отдаёт по `ingestion_id`; ответы не содержат исходный RAW или host trace path;
+- **Synchronous HTTP runtime**: `POST /v1/parse` принимает `raw` и опциональный `parser_id`,
+  возвращает captures/residual/trace/`parser_release`; не создаёт case/outbox и не вызывает LLM;
+- **Authoring HTTP API**: `POST /v1/research` синхронно исследует unknown RAW через живой agent loop,
+  обычные save/publish tools и replay; `POST /v1/observations` вместо этого использует persistent outbox,
+  а статус/результат отдаёт по `ingestion_id` без исходного RAW или host trace path;
 - **Persistent ingestion**: `parser-ingest` и `parser_ingestion_outbox` принимают RAW с
   target-scoped dedup, retry/dead_letter, advisory lock и per-record traces; runbook — `REFERENCE.md`.
 

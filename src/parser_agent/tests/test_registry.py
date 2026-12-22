@@ -5,6 +5,7 @@ from parser_agent.engine import build_snapshot, dispatch, ensure_near_miss_evide
 from parser_agent.domain import Composite
 
 
+@pytest.mark.acceptance
 def test_cisco_has_three_groups_five_variants_and_full_coverage():
     snapshot = build_cisco_snapshot()
     assert len(snapshot.atoms) == 13
@@ -34,6 +35,7 @@ def test_cisco_has_three_groups_five_variants_and_full_coverage():
     assert all(scope["ok"] for scope in report["scopes"].values())
 
 
+@pytest.mark.acceptance
 def test_release_is_loaded_in_a_new_process_without_revisions(postgres_registry):
     first = publish_cisco()
     assert first["ok"] is True
@@ -49,6 +51,7 @@ def test_release_is_loaded_in_a_new_process_without_revisions(postgres_registry)
     assert postgres_registry.load_active().version == 1
 
 
+@pytest.mark.acceptance
 def test_safe_atom_extension_changes_one_registry_release(postgres_registry):
     assert publish_cisco()["version"] == 1
     active = postgres_registry.load_active()
@@ -68,6 +71,7 @@ def test_safe_atom_extension_changes_one_registry_release(postgres_registry):
     assert next(item for item in current.atoms if item.name == "IP_TOKEN").id != previous.id
 
 
+@pytest.mark.acceptance
 def test_incompatible_atom_change_cannot_replace_active_release(postgres_registry):
     assert publish_cisco()["version"] == 1
     active = postgres_registry.load_active()
@@ -80,6 +84,7 @@ def test_incompatible_atom_change_cannot_replace_active_release(postgres_registr
     assert postgres_registry.load_active().version == 1
 
 
+@pytest.mark.acceptance
 def test_parser_evidence_survives_replacement_and_release_history(postgres_registry):
     from parser_agent.domain import EvidenceCase
     assert publish_cisco()["version"] == 1
@@ -160,6 +165,7 @@ def test_corrected_negative_is_not_resurrected_by_release_history(postgres_regis
     assert execute_parser(postgres_registry.load_active(), current, "denied")["ok"] is True
 
 
+@pytest.mark.acceptance
 def test_empty_expected_is_derived_and_filled_never_rewritten():
     from parser_agent.domain import EvidenceCase
     snapshot = build_cisco_snapshot()
@@ -179,6 +185,7 @@ def test_empty_expected_is_derived_and_filled_never_rewritten():
     assert next(case for case in current.evidence if case.raw == pinned.raw).expected == pinned.expected
 
 
+@pytest.mark.acceptance
 def test_near_miss_enrichment_is_idempotent():
     snapshot = build_cisco_snapshot()
     once = ensure_near_miss_evidence(snapshot)
@@ -198,6 +205,7 @@ def test_unknown_dependencies_and_cycles_are_rejected():
         ])
 
 
+@pytest.mark.acceptance
 def test_ambiguity_and_negative_evidence_block_publication(postgres_registry):
     assert publish_cisco()["version"] == 1
     active = postgres_registry.load_active()
@@ -215,6 +223,7 @@ def test_ambiguity_and_negative_evidence_block_publication(postgres_registry):
     assert postgres_registry.load_active().version == 1
 
 
+@pytest.mark.acceptance
 def test_kv_codec_and_required_fields_execute():
     snapshot = build_cisco_snapshot()
     parser = next(item for item in snapshot.parsers if item.parser_id == "ipssi.kv")
@@ -225,11 +234,13 @@ def test_kv_codec_and_required_fields_execute():
     assert execute_parser(snapshot, invalid, parser.evidence[0].raw)["error"] == "missing_required_fields:missing_field"
 
 
+@pytest.mark.acceptance
 def test_unknown_raw_is_not_silently_accepted():
     snapshot = build_cisco_snapshot()
     assert dispatch(snapshot, "totally unrelated")["status"] == "unknown"
 
 
+@pytest.mark.acceptance
 def test_parser_without_captures_is_rejected():
     from pydantic import ValidationError
     from parser_agent.domain import ParserDefinition

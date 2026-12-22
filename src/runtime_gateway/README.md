@@ -1,0 +1,50 @@
+# Runtime Gateway
+
+Единый синхронный вход для опубликованных releases:
+
+```text
+POST /v1/process
+  → Parser POST /v1/parse
+  → Normalization POST /v1/normalize
+  → Taxonomy POST /v1/map (при target=event)
+```
+
+Gateway не импортирует код агентов и сам не изменяет БД. Известные сообщения обрабатываются без LLM.
+В режиме `authoring="auto"` отсутствующие parser/profile/mapping исследуются через owning HTTP
+`/v1/research` с обычными validation/publication gates; `authoring="never"` отключает исследование.
+Полное руководство, примеры запросов/ответов, ошибки и эксплуатация — корневой `RUNTIME.md`.
+
+## Настройки
+
+| Env | Default | Назначение |
+|---|---|---|
+| `RUNTIME_API_HOST` | `127.0.0.1` | Listen host; в Docker Compose явно `0.0.0.0` |
+| `RUNTIME_API_PORT` | `8880` | Listen port |
+| `RUNTIME_API_BEARER_TOKEN` | пусто | Опциональный внешний Bearer token |
+| `RUNTIME_UPSTREAM_BEARER_TOKEN` | пусто | Общий token для трёх внутренних API |
+| `RUNTIME_PARSER_URL` | `http://127.0.0.1:8800` | Parser API base URL |
+| `RUNTIME_NORMALIZATION_URL` | `http://127.0.0.1:8801` | Normalization API base URL |
+| `RUNTIME_TAXONOMY_URL` | `http://127.0.0.1:8802` | Taxonomy API base URL |
+| `RUNTIME_UPSTREAM_TIMEOUT_SECONDS` | `30` | Таймаут обычного upstream HTTP call |
+| `RUNTIME_AUTHORING_TIMEOUT_SECONDS` | `1800` | Таймаут одного `/v1/research` вызова |
+
+Compose дополнительно использует `RUNTIME_*_PUBLISH_PORT`, `RUNTIME_POSTGRES_PUBLISH_PORT` и опциональный
+`RUNTIME_DATABASE_URL`; они описаны в корневом `.env.example`.
+
+## Проверки
+
+```powershell
+uv run ruff check .
+uv run pyright
+uv run pytest -q
+```
+
+Из корня — изолированные Docker end-to-end:
+
+```powershell
+# Synthetic fixture: deterministic pipeline без LLM.
+uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_docker.py
+
+# Живой LLM: пустые реестры → исследование тремя агентами → replay без LLM.
+uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_authoring_docker.py
+```

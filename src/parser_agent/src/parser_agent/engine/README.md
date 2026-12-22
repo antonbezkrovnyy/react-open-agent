@@ -146,18 +146,19 @@ recoverable-подсказка). Хвост probe-слоя обязан съес
 
 ## Кэши: correctness по отпечатку
 
-Три процессных кэша + пер-run memo; все потокобезопасны, все содержательно
-адресованы — инвалидировать нечего, содержимое снапшота входит в ключ:
+Четыре процессных кэша + per-run memo; все потокобезопасны и содержательно
+адресованы — изменение содержимого снапшота или execution budgets меняет ключ:
 
 | Кэш | Ключ / размер | Зачем |
 |---|---|---|
 | dispatch LRU | `(snapshot hash, raw, execution_fingerprint всех execution budgets)`; `PARSER_DISPATCH_CACHE_RESULTS=4096` | coverage-прогоны гоняют одни строки всеми парсерами; возврат — `deepcopy`, кэш не протечёт мутацией |
 | memo отпечатков | `id(snapshot)` + проверка `is`; `PARSER_DISPATCH_CACHE_SNAPSHOTS=32` | `content_hash()` дороги, снапшоты живут объектами |
 | leaf_ends LRU | `(текст regex, источник, offset)`; 4096 записей, источник ≤ 4096 символов | атом матчат тысячи раз на срезах; тик-парити с холодным путём |
+| validation success LRU | `(snapshot content_hash, execution_fingerprint)`; `PARSER_VALIDATION_CACHE_RESULTS=32` | только `ok=true`; failures/timeout повторяются, возврат — `deepcopy` |
 | `Executor.memo`, hoist компиляции | per-run | внутри одного прогона дерево и regex переиспользуются |
 
-`clear_dispatch_cache` — публичный сброс; сегодняшний потребитель — только
-`tests/test_dispatch_cache.py` (между тестами кэш разделяется как процессный).
+`clear_dispatch_cache`/`clear_validation_cache` — публичные сбросы для изолированных тестов;
+`tests/test_dispatch_cache.py` проверяет также deep-copy и no-cache для failed validation.
 
 ## Валидация и compaction
 

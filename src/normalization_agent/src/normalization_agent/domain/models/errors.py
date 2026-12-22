@@ -527,6 +527,10 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Передай parser_id и raw"),
     _spec("use_evidence_id_or_parser_id_with_raw", "research: выбери evidence_id или пару parser_id+raw",
           "Один из двух входов"),
+    _spec("api_unauthorized", "Normalization API требует действительный Bearer token"),
+    _spec("database_not_ready", "Normalization Registry database не готова"),
+    _spec("normalization_authoring_failed", "Normalization research завершился без принятого candidate"),
+    _spec("normalization_authoring_replay_failed", "Опубликованный normalization candidate не прошёл replay исходной RAW"),
 ]}
 
 

@@ -62,6 +62,7 @@ pythonpath = ["src"]
 addopts = "--strict-markers"
 markers = [
     "db: integration tests that reset the isolated parser_test database",
+    "acceptance: full-corpus Cisco acceptance; run explicitly through checks/check-acceptance.ps1",
 ]
 
 [tool.ruff]

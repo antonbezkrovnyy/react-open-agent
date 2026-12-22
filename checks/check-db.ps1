@@ -28,7 +28,7 @@ Invoke-Step 'parser_agent' @(
     'uv run alembic -c alembic.ini upgrade head',
     # xdist: каждый воркер получает parser_test_gwN (conftest), tests не толкаются за schema-drop.
     # -n 2: на 16-ГБ/8-ядерной машине этой экосистемы 4 одновременных Postgres-воркера уже душат хост.
-    'uv run pytest -q -m db -n 2'
+    'uv run pytest -q -m "db and not acceptance" -n 2'
 )
 
 $env:NORMALIZATION_DATABASE_URL = $env:PARSER_DATABASE_URL

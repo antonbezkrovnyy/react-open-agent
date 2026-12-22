@@ -1,9 +1,12 @@
 """Standalone HTTP API contracts without invoking a live LLM."""
 
+from types import SimpleNamespace
+
 from fastapi.testclient import TestClient
 import pytest
 
 from parser_agent.config import Settings
+from parser_agent.domain import ParserResponse
 from parser_agent.entrypoints import api
 
 
@@ -71,6 +74,132 @@ def test_submit_and_read_observation_without_exposing_raw_or_trace_path(monkeypa
         assert fetched.status_code == 200
         assert "raw" not in fetched.json()["observation"]
         assert client.get("/health/ready").status_code == 200
+
+
+def test_synchronous_parse_uses_active_release_without_enqueue(monkeypatch):
+    client = client_for(monkeypatch, settings())
+    monkeypatch.setattr(
+        api.runtime,
+        "parse",
+        lambda raw, parser_id: {
+            "ok": True,
+            "status": "parsed",
+            "dispatch_status": "covered",
+            "raw": raw,
+            "parser_id": parser_id,
+            "parser_release": 7,
+            "captures": {"message": raw},
+            "residual": "",
+            "trace": [],
+            "error": None,
+        },
+    )
+    monkeypatch.setattr(
+        api.ingest,
+        "enqueue_raw",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("parse must not enqueue authoring")),
+    )
+    with client:
+        response = client.post("/v1/parse", json={"raw": "known raw", "parser_id": "custom.event"})
+    assert response.status_code == 200
+    assert response.json()["parser_release"] == 7
+    assert response.json()["captures"] == {"message": "known raw"}
+
+
+def test_synchronous_parse_enforces_raw_budget(monkeypatch):
+    client = client_for(monkeypatch, settings(max_raw_chars=4))
+    monkeypatch.setattr(
+        api.runtime,
+        "parse",
+        lambda *args: (_ for _ in ()).throw(AssertionError("parse must not run")),
+    )
+    with client:
+        response = client.post("/v1/parse", json={"raw": "12345"})
+    assert response.status_code == 413
+    assert response.json()["detail"]["error"] == "resource_limit:max_raw_chars"
+
+
+def test_research_replays_new_parser_before_returning_success(monkeypatch):
+    calls = []
+
+    def runner(agent, raw, **kwargs):
+        calls.append((raw, kwargs))
+        kwargs["case_started"]({"case_id": "case-1"})
+        return ParserResponse(decision="reuse", parser_id="custom.event", reason="covered"), 11
+
+    monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
+    monkeypatch.setattr(api.runtime, "load_active", lambda: SimpleNamespace(version=1))
+    monkeypatch.setattr(api.runtime, "parse", lambda raw, parser_id: {
+        "ok": True,
+        "raw": raw,
+        "parser_id": parser_id,
+        "parser_release": 1,
+        "captures": {"message": raw},
+    })
+    monkeypatch.setattr(api.runtime, "list_feedback", lambda *args, **kwargs: [])
+    client = TestClient(api.create_app(
+        settings(),
+        worker_enabled=False,
+        research_runner=runner,
+        agent_factory=lambda mode: object(),
+    ))
+    with client:
+        response = client.post("/v1/research", json={"raw": "new raw", "diagnosis": {"error": "no_parser_matched"}})
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    assert response.json()["parser"]["parser_release"] == 1
+    assert response.json()["case_id"] == "case-1"
+    assert calls[0][1]["diagnosis"] == {"error": "no_parser_matched"}
+    assert calls[0][1]["target_mode"] == "native"
+
+
+def test_research_rejects_incomplete_or_failed_replay(monkeypatch):
+    monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
+    monkeypatch.setattr(api.runtime, "load_active", lambda: SimpleNamespace(version=0))
+    monkeypatch.setattr(api.runtime, "list_feedback", lambda *args, **kwargs: [])
+    incomplete = TestClient(api.create_app(
+        settings(),
+        worker_enabled=False,
+        research_runner=lambda *args, **kwargs: (ParserResponse(decision="unknown", reason="insufficient evidence"), 12),
+        agent_factory=lambda mode: object(),
+    ))
+    with incomplete:
+        response = incomplete.post("/v1/research", json={"raw": "new raw"})
+    assert response.json()["error"] == "authoring_incomplete"
+
+    monkeypatch.setattr(api.runtime, "parse", lambda raw, parser_id: {"ok": False, "error": "no_parser_matched"})
+    failed_replay = TestClient(api.create_app(
+        settings(),
+        worker_enabled=False,
+        research_runner=lambda *args, **kwargs: (
+            ParserResponse(decision="reuse", parser_id="custom.event", reason="candidate"),
+            13,
+        ),
+        agent_factory=lambda mode: object(),
+    ))
+    with failed_replay:
+        response = failed_replay.post("/v1/research", json={"raw": "new raw"})
+    assert response.json()["error"] == "authoring_replay_failed"
+
+
+def test_research_exception_is_a_typed_failure(monkeypatch):
+    monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
+    monkeypatch.setattr(api.runtime, "load_active", lambda: SimpleNamespace(version=0))
+
+    def failed(*args, **kwargs):
+        raise RuntimeError("provider secret must not be exposed")
+
+    client = TestClient(api.create_app(
+        settings(),
+        worker_enabled=False,
+        research_runner=failed,
+        agent_factory=lambda mode: object(),
+    ))
+    with client:
+        response = client.post("/v1/research", json={"raw": "new raw"})
+    assert response.json()["error"] == "authoring_failed"
+    assert response.json()["exception_type"] == "RuntimeError"
+    assert "provider secret" not in response.text
 
 
 def test_api_token_and_sanitized_config(monkeypatch):

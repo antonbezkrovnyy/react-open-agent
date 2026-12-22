@@ -1,0 +1,31 @@
+# AGENTS.md — runtime_gateway
+
+Synchronous runtime and on-demand authoring composition for Parser, Normalization and Taxonomy.
+
+- The gateway communicates only through HTTP APIs. Do not import agent packages, their storage,
+  domain models, LLM loops or `rule_orchestration` into this package.
+- `POST /v1/process` is the single user entrypoint. `target=normalized` stops after Normalization;
+  `target=event` also calls Taxonomy. Known releases always execute deterministically without LLM.
+- `authoring=never` is strictly read-only. `authoring=auto` (the user-selected default) may call the
+  owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found` or
+  `taxonomy_mapping_not_found`. Ambiguity, invalid data, stale releases and other errors never trigger
+  a blind retry. Each successful research stage is followed by deterministic replay.
+- Only the owning agent creates cases, drafts, research or releases through its existing submit,
+  validation and publication gates. Gateway never writes a registry or bypasses a gate. Blocked or
+  unproven research is a failed response, not a guessed normalized/event result.
+- Return `authoring.stages` with stage, decision, case/research/release IDs and open-feedback count.
+  Full traces stay in the owning container's writable trace volume.
+- Upstream transport failures are HTTP 503 and contain only the exception type, not credentials,
+  database DSNs, internal URLs or response secrets. Configuration diagnostics redact all URLs/tokens.
+- The root `compose.yaml` is local/loopback runtime infrastructure, not a claim of production HA,
+  TLS, network policy or multi-tenant authn/authz. Web and Rust are outside this stack. SearXNG is
+  included for bounded documentation research; Gateway does not receive LLM credentials.
+- `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_authoring_docker.py`
+  starts with empty registries, uses real LLM authoring in all three agents and then proves replay with
+  `authoring=never`. Both use separate Compose projects/volumes and never reset existing user registries.
+
+Checks: `uv run ruff check .`, `uv run pyright`, `uv run pytest -q`. From the repository root,
+validate topology with `$env:PARSER_TARGET_MODE="native"; docker compose config --quiet`.
+Run the deterministic Docker smoke after runtime contract/topology changes and the live authoring
+smoke after research contracts, agent loops/prompts or authoring orchestration changes. Review feedback
+from the live run; open feedback must be zero before claiming success.

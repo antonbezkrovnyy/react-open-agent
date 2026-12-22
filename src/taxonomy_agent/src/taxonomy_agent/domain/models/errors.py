@@ -70,6 +70,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Use the MappingDefinition pinned to the input parser_id", dynamic=True),
     _spec("normalization_release_mismatch", "Observation and mapping pin different normalization releases",
           "Rebuild the observation or mapping against one normalization release", dynamic=True),
+    _spec("parser_release_mismatch", "A normalized pipeline input and the active parser registry use different releases",
+          "Repeat parsing and normalization against one active parser release before taxonomy mapping", dynamic=True),
     _spec("missing_parser_description", "Observation builder received no ParserDefinition.description",
           "Pass the nonempty description from the active ParserDefinition"),
     _spec("missing_normalized_metadata", "A normalized value has no FieldDefinition metadata",
@@ -224,6 +226,14 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Enable draft saving first, independently validate it, then publish the returned draft_id"),
     _spec("taxonomy_release_not_published", "The controller publication gate rejected the saved draft",
           "Inspect publication issues and stale-release diagnostics; never bypass publish_draft"),
+    _spec("api_unauthorized", "Taxonomy API requires a valid Bearer token",
+          "Supply the configured bearer token"),
+    _spec("database_not_ready", "Taxonomy Registry database is not ready",
+          "Check PostgreSQL connectivity and migrations before retrying"),
+    _spec("taxonomy_authoring_failed", "Taxonomy research ended without an accepted mapping candidate",
+          "Inspect the persisted case, research result and capability feedback"),
+    _spec("taxonomy_authoring_replay_failed", "The published mapping failed replay of the source normalized result",
+          "Inspect mapping errors and repair the candidate through the normal validation and publication path"),
 ]}
 
 

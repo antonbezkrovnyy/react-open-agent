@@ -1,0 +1,229 @@
+# Как отправить сообщение через Parser, Normalization и Taxonomy
+
+Основной вход — **Runtime Gateway** `POST /v1/process`. Он поддерживает два режима:
+
+- `authoring="auto"` — **по умолчанию**: если parser, normalization profile или taxonomy mapping
+  отсутствует, соответствующий агент исследует наблюдение и публикует проверенный candidate;
+- `authoring="never"` — только детерминированное исполнение существующих правил, без LLM/cases/drafts/releases.
+
+В обоих случаях итоговый результат проходит deterministic replay. Модель не считается источником вердикта,
+а `blocked`, failed validation и failed publication не выдаются за нормализованное событие.
+
+## 1. Запуск
+
+Из корня репозитория:
+
+```powershell
+Copy-Item .env.example .env
+# Для исследования НОВЫХ форматов заранее заполните src/parser_agent/.env:
+# PARSER_AI_API_KEY и, при использовании semantic index, EMBED_API_KEY.
+docker compose up -d --build --wait
+```
+
+Этот `.env` подключается к Parser, Normalization и Taxonomy. Gateway LLM-ключи не получает.
+
+| Сервис | Адрес на хосте |
+|---|---|
+| **Gateway** | `http://127.0.0.1:8880` |
+| Parser API | `http://127.0.0.1:8800` |
+| Normalization API | `http://127.0.0.1:8801` |
+| Taxonomy API | `http://127.0.0.1:8802` |
+| PostgreSQL | `127.0.0.1:55434` |
+| SearXNG | `127.0.0.1:58082` |
+
+SearXNG — backend поиска документации, не Web UI. Web и Rust в стек не входят.
+
+По умолчанию создаётся отдельная БД `log_runtime`. Для существующих правил задайте `RUNTIME_DATABASE_URL`
+с Docker-доступным адресом PostgreSQL. Parser и Normalization обязаны использовать общую БД; Taxonomy
+должна видеть mappings выбранного `TAXONOMY_REFERENCE`.
+
+## 2. Вкинуть неизвестное сообщение
+
+```powershell
+$raw = Read-Host "Вставь лог"
+$body = @{
+    raw = $raw
+    target = "event"          # normalized + taxonomy event
+    authoring = "auto"       # можно не указывать: это default
+    context = @{ timezone = "UTC" }
+} | ConvertTo-Json -Depth 20
+
+$result = Invoke-RestMethod `
+    -Uri "http://127.0.0.1:8880/v1/process" `
+    -Method Post `
+    -TimeoutSec 7200 `
+    -ContentType "application/json" `
+    -Body $body
+
+$result.normalized
+$result.event
+$result.authoring
+```
+
+Путь запроса:
+
+```text
+Parser dispatch
+  ├─ parser найден → deterministic execute
+  └─ no_parser_matched → Parser /v1/research → gated release → replay
+        ↓
+Normalization
+  ├─ profile найден → deterministic normalize
+  └─ profile отсутствует → Normalization /v1/research → gated release → replay
+        ↓
+Taxonomy (при target=event)
+  ├─ mapping найден → deterministic map
+  └─ mapping отсутствует → Taxonomy /v1/research → gated release → replay
+        ↓
+normalized + event + lineage + releases + authoring.stages
+```
+
+Исследование может занимать минуты. Таймаут одного authoring-вызова — `RUNTIME_AUTHORING_TIMEOUT_SECONDS`,
+default 1800 секунд. Повтор того же формата после публикации уже не требует LLM.
+
+### Только normalized-поля
+
+```json
+{
+  "raw": "<RAW>",
+  "target": "normalized",
+  "authoring": "auto",
+  "context": {"timezone": "UTC"}
+}
+```
+
+Taxonomy в этом режиме не вызывается даже при отсутствии mapping.
+
+### Запретить исследование
+
+```json
+{
+  "raw": "<RAW>",
+  "target": "event",
+  "authoring": "never"
+}
+```
+
+Тогда при отсутствии правил будет HTTP 422 с исходным `no_parser_matched`,
+`normalization_profile_not_found` или `taxonomy_mapping_not_found`.
+
+## 3. Форма успешного ответа
+
+```json
+{
+  "ok": true,
+  "target": "event",
+  "parser_id": "vendor.event",
+  "captures": {},
+  "normalized": {"field": "value"},
+  "event": {"msgid": "123"},
+  "unused_captures": {},
+  "unmapped_normalized": [],
+  "lineage": {"normalization": [], "taxonomy": []},
+  "releases": {"parser": 1, "normalization": 1, "taxonomy": 1},
+  "authoring": {
+    "mode": "auto",
+    "stages": [
+      {
+        "stage": "parser",
+        "decision": "new_branch",
+        "case_id": "...",
+        "research_id": 1,
+        "active_release": 1,
+        "open_feedback": 0
+      }
+    ]
+  }
+}
+```
+
+`authoring.stages` пуст, если всё уже было опубликовано. Если исследование произошло, там последовательно
+будут `parser`, `normalization`, `taxonomy`. `include_trace=true` дополнительно добавляет полные runtime
+ответы стадий в `stages`; полные LLM-трассы остаются во writable volumes owning-агентов.
+
+Дополнительно:
+
+- `parser_id` ограничивает dispatch конкретным parser;
+- `context.timezone` — IANA timezone для правил, которым она нужна;
+- `context.reference_time` — фиксированный reference time для relative timestamp/rollover;
+- `RUNTIME_API_BEARER_TOKEN` требует `Authorization: Bearer <token>` от внешнего клиента;
+- `RUNTIME_UPSTREAM_BEARER_TOKEN` задаёт отдельный token внутренних API, Gateway передаёт его сам.
+
+## 4. Что делает каждый агент
+
+| Стадия | Runtime вход | Runtime выход | Authoring при отсутствии правила |
+|---|---|---|---|
+| Parser | `raw`, опциональный `parser_id` | captures, residual, trace, parser release | Исследует grammar, draft/evidence, публикует через tools и повторяет RAW |
+| Normalization | RAW + parser ID/release + context + captures/trace | normalized, lineage, unused captures, errors | Строит profile/transforms, submit + validate + save/publish + replay |
+| Taxonomy | Полный typed NormalizationResult + releases | Плоское event, lineage, unmapped normalized | Строит mapping по полному reference, submit + validate + save/publish + replay |
+
+Taxonomy не использует RAW как mapping source. RAW остаётся untrusted evidence; значения события происходят
+из normalized-полей, field metadata и lineage.
+
+### Стыки
+
+- **Gateway ↔ агенты:** только HTTP. Gateway не импортирует домены, storage или agent loops и сам не пишет БД.
+- **Parser ↔ Normalization при authoring:** общая PostgreSQL, публичный parser runtime seam и typed
+  Exchange/feedback для недостающих captures; таблицы и миграции раздельные.
+- **Normalization → Taxonomy:** фактический `NormalizationResult`, ParserDefinition и FieldDefinition
+  metadata. Отдельного Exchange с Taxonomy пока нет.
+- **Combined RuleSpec/RuleBundle:** `coordinated_workflow` и `rule_orchestration` остаются отдельным
+  контуром; Gateway их не импортирует.
+
+## 5. Отдельные API
+
+### Parser
+
+- `POST /v1/parse` — synchronous active-release execution без LLM/case/outbox;
+- `POST /v1/research` — явный bounded LLM research для unknown RAW + gated publication + replay;
+- `POST /v1/observations` — persistent asynchronous authoring outbox с `ingestion_id`;
+- `GET /v1/observations/{id}` — статус outbox без исходного RAW/host trace path.
+
+### Normalization
+
+- `POST /v1/normalize` — deterministic normalization; переданные captures/trace сверяются с независимым
+  parser execution, `parser_release` защищает стык от гонки публикации;
+- `POST /v1/research` — case + agent loop + `allow_save/allow_publish` + replay после отсутствующего profile.
+
+### Taxonomy
+
+- `POST /v1/map` — принимает typed NormalizationResult и releases, не повторяет normalization;
+- `POST /v1/research` — durable case + agent loop + gated save/publish + `map_normalized` replay.
+
+Все сервисы предоставляют `GET /health/live`, `GET /health/ready`, `GET /v1/registry/summary` и sanitized
+`GET /v1/config`.
+
+## 6. Ошибки
+
+- HTTP 422 с `stage=parser|normalization|taxonomy` — данные не прошли deterministic runtime;
+- `stage=parser_authoring|normalization_authoring|taxonomy_authoring` — исследование blocked, не завершено
+  или candidate не прошёл replay/publication; это не успешный результат;
+- HTTP 503 `upstream_unavailable` — недоступен конкретный контейнер;
+- HTTP 413 — превышен `PARSER_MAX_RAW_CHARS`;
+- HTTP 401 — отсутствует/неверен Bearer token.
+
+При taxonomy runtime failure в ошибке сохраняются уже доказанные `normalized`-поля. Неизвестные/ambiguous
+значения никогда не подставляются по догадке.
+
+## 7. Проверка и эксплуатация
+
+```powershell
+docker compose ps
+docker compose logs -f gateway parser normalization taxonomy
+docker compose down          # releases остаются в volumes
+docker compose down -v       # УДАЛИТЬ локальную runtime БД и releases
+```
+
+Изолированные проверки, не использующие существующие БД:
+
+```powershell
+# Synthetic seeded fixture, deterministic pipeline, без LLM.
+uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_docker.py
+
+# Живой LLM: пустые реестры → authoring всеми агентами → повтор с authoring=never.
+uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_authoring_docker.py
+```
+
+Оба smoke создают отдельные Compose projects и удаляют свои volumes. Первый использует synthetic
+non-vendor-confirmed RuBackup fixture; второй — существующий Cisco fixture и живую LLM. Ни один не является
+MP import или production data plane acceptance. После live-прогона `open_feedback` каждой стадии должен быть 0.

@@ -382,9 +382,12 @@ class TaxonomyService:
             "taxonomy": self.taxonomy,
         }
 
-    def map(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:
-        """Normalize, build a metadata-rich observation and apply its active mapping."""
-        normalized = NormalizationResult.model_validate(self.normalization_service.normalize(parser_id, raw, context))
+    def _map_normalized(
+        self,
+        normalized: NormalizationResult,
+        parser_release: int,
+        normalization_release: int,
+    ) -> MappingResult:
         if not normalized.ok or normalized.errors:
             return MappingResult(
                 ok=False,
@@ -394,8 +397,7 @@ class TaxonomyService:
                 unmapped_normalized=[],
             )
         taxonomy = self.load_active()
-        normalization_release = self.normalization_service.snapshot.version
-        candidates = [item for item in taxonomy.mappings if item.parser_id == parser_id]
+        candidates = [item for item in taxonomy.mappings if item.parser_id == normalized.parser_id]
         definition = next(
             (item for item in candidates if item.normalization_release == normalization_release),
             None,
@@ -405,23 +407,58 @@ class TaxonomyService:
                 pinned = max(item.normalization_release for item in candidates)
                 error = f"stale_normalization_release:expected={pinned}:actual={normalization_release}"
             else:
-                error = f"taxonomy_mapping_not_found:{parser_id}:{normalization_release}"
+                error = f"taxonomy_mapping_not_found:{normalized.parser_id}:{normalization_release}"
             return MappingResult(ok=False, event={}, lineage=[], errors=[error], unmapped_normalized=[])
         parser = next(
-            (item for item in self.normalization_service.parser_snapshot.parsers if item.parser_id == parser_id),
+            (
+                item
+                for item in self.normalization_service.parser_snapshot.parsers
+                if item.parser_id == normalized.parser_id
+            ),
             None,
         )
         if parser is None:
-            error = f"taxonomy_mapping_not_found:{parser_id}:{normalization_release}"
+            error = f"taxonomy_mapping_not_found:{normalized.parser_id}:{normalization_release}"
             return MappingResult(ok=False, event={}, lineage=[], errors=[error], unmapped_normalized=[])
         built = build_observation(
             normalized,
             parser_description=parser.description,
             family=parser.family,
-            parser_release=self.normalization_service.parser_snapshot.version,
+            parser_release=parser_release,
             normalization_release=normalization_release,
             field_metadata=self.normalization_service.snapshot.normalization_fields,
         )
         if not built.ok or built.observation is None:
             return MappingResult(ok=False, event={}, lineage=[], errors=built.errors, unmapped_normalized=[])
         return apply_mapping(definition, taxonomy, built.observation)
+
+    def map_normalized(
+        self,
+        normalization: NormalizationResult | dict,
+        *,
+        parser_release: int,
+        normalization_release: int,
+    ) -> MappingResult:
+        """Map an existing normalized result while rejecting cross-release pipeline input."""
+        normalized = NormalizationResult.model_validate(normalization)
+        if not normalized.ok or normalized.errors:
+            return self._map_normalized(normalized, parser_release, normalization_release)
+        actual_parser_release = self.normalization_service.parser_snapshot.version
+        if parser_release != actual_parser_release:
+            error = f"parser_release_mismatch:expected={actual_parser_release}:actual={parser_release}"
+            return MappingResult(ok=False, event={}, lineage=[], errors=[error], unmapped_normalized=[])
+        actual_normalization_release = self.normalization_service.snapshot.version
+        if normalization_release != actual_normalization_release:
+            error = (
+                "normalization_release_mismatch:"
+                f"expected={actual_normalization_release}:actual={normalization_release}"
+            )
+            return MappingResult(ok=False, event={}, lineage=[], errors=[error], unmapped_normalized=[])
+        return self._map_normalized(normalized, actual_parser_release, actual_normalization_release)
+
+    def map(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:
+        """Normalize, build a metadata-rich observation and apply its active mapping."""
+        normalized = NormalizationResult.model_validate(self.normalization_service.normalize(parser_id, raw, context))
+        parser_release = self.normalization_service.parser_snapshot.version
+        normalization_release = self.normalization_service.snapshot.version
+        return self._map_normalized(normalized, parser_release, normalization_release)

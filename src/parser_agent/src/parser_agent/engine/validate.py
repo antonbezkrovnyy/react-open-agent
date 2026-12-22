@@ -1,5 +1,9 @@
+from collections import OrderedDict
+from copy import deepcopy
+from threading import RLock
 from typing import cast
 
+from parser_agent.config import Settings
 from parser_agent.engine.matchers.atoms import PATTERN_REFERENCE
 
 from parser_agent.domain.models.issues import ExecutionResult, Issue, IssueKind, ValidationReport, ValidationScope
@@ -9,6 +13,18 @@ from .build import build_snapshot, ensure_near_miss_evidence
 from .dispatch import dispatch
 from .execute import execute_parser
 from .matchers.components import catch_all_composite, execute_component
+
+
+# Only successful pure validation results are cached. A transient timeout or invalid
+# candidate is always recomputed rather than becoming a persistent release blocker.
+_VALIDATION_CACHE: OrderedDict[tuple[str, tuple[object, ...]], dict] = OrderedDict()
+_VALIDATION_CACHE_LOCK = RLock()
+
+
+def clear_validation_cache() -> None:
+    """Clear successful validation results for isolated tests and explicit maintenance."""
+    with _VALIDATION_CACHE_LOCK:
+        _VALIDATION_CACHE.clear()
 
 
 def atom_pattern_issues(atom: Atom) -> list[dict]:
@@ -193,7 +209,7 @@ def component_validation_issues(snapshot: RegistrySnapshot) -> list[dict]:
         issues.extend(pattern_example_issues(snapshot, composite.name, composite.positive_examples, composite.negative_examples))
     return issues
 
-def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
+def _validate_snapshot_uncached(snapshot: RegistrySnapshot) -> dict:
     executions: dict[tuple[str, str], ExecutionResult] = {}
 
     def execute(current: RegistrySnapshot, parser: ParserDefinition, raw: str) -> ExecutionResult:
@@ -269,6 +285,26 @@ def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
         if result["status"] != "covered":
             issues.append({"kind": "global_dispatch", "raw": raw, "error": result["status"]})
     return validation_report(issues, len(positive_raw))
+
+
+def validate_snapshot(snapshot: RegistrySnapshot) -> dict:
+    """Reuse a successful pure validation result without sharing mutable reports."""
+    settings = Settings.from_env(require_database=False)
+    key = (snapshot.content_hash(), settings.execution_fingerprint())
+    with _VALIDATION_CACHE_LOCK:
+        cached = _VALIDATION_CACHE.get(key)
+        if cached is not None:
+            _VALIDATION_CACHE.move_to_end(key)
+            return deepcopy(cached)
+    result = _validate_snapshot_uncached(snapshot)
+    if result["ok"]:
+        with _VALIDATION_CACHE_LOCK:
+            _VALIDATION_CACHE[key] = deepcopy(result)
+            _VALIDATION_CACHE.move_to_end(key)
+            while len(_VALIDATION_CACHE) > settings.validation_cache_results:
+                _VALIDATION_CACHE.popitem(last=False)
+    return result
+
 
 def validate_components(snapshot: RegistrySnapshot) -> dict:
     return validation_report(component_validation_issues(snapshot), 0)

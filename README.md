@@ -32,6 +32,7 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 | `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage; MP AST для coordinated variant |
 | `src/parser_agent` | Standalone `compose.yaml` + `Dockerfile`: PostgreSQL `55433`, SearXNG `58081`, HTTP API `8800`, CLI/workers; обязательный `native|mp`, настройки — `SETTINGS.md` |
 | `src/coordinated_workflow` | Опциональная точка входа combined authoring: последовательно вызывает трёх агентов и передаёт exact submitted payloads в rule library; standalone parser от него не зависит |
+| `src/runtime_gateway` | HTTP-only управляющий runtime: `POST /v1/process` → Parser → Normalization → опционально Taxonomy; корневой `compose.yaml` поднимает весь контур |
 | `src/rule_orchestration` | Детерминированная библиотека Semantic RuleSpec/RuleBundle, Native lowering/replay и MP SIEM 28.0 `formula.xp`; используется coordinated workflow, не является LLM-агентом или runtime |
 | `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
@@ -103,6 +104,22 @@ storage — персистентность, services — оркестрацию,
 
 ## Запуск и проверки
 
+**Просто отправить сообщение и получить `normalized`/`event`:** корневой `compose.yaml` поднимает
+PostgreSQL, Parser, Normalization, Taxonomy и Runtime Gateway. Запуск, входы/выходы каждой стадии,
+примеры `POST /v1/process`, release identity и ошибки подробно описаны в `RUNTIME.md`.
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build --wait
+# Gateway: http://127.0.0.1:8880/v1/process
+# Для исследования новых форматов заранее заполните src/parser_agent/.env (LLM/embeddings).
+```
+
+Известные форматы исполняются детерминированно без LLM. По умолчанию `authoring="auto"`: при отсутствии
+parser/profile/mapping Gateway вызывает `/v1/research` owning-агента, который проводит исследование и
+публикацию через свои gates, затем повторяет deterministic replay. `authoring="never"` отключает это и
+возвращает исходный `no_parser_matched`/`..._not_found` без создания правил.
+
 Standalone Parser Agent: `just up` из `src/parser_agent` использует его собственный
 `compose.yaml`; API слушает `127.0.0.1:8800`. Shared/legacy инфраструктура остальных пакетов —
 `docker compose -f src/deploy/compose.yaml up -d`. Ключи LLM/embeddings — parser `.env`
@@ -112,7 +129,8 @@ LLM temperature по умолчанию `0` и настраивается (`SETT
 
 ```powershell
 checks\check-fast.ps1   # agent/parser: ruff + pyright + контракты + pytest без БД
-checks\check-db.ps1     # alembic + pytest -m db (нужен поднятый Postgres)
+checks\check-db.ps1     # routine DB integration; full-corpus acceptance исключён явно
+checks\check-acceptance.ps1  # полный Cisco acceptance, только явный отдельный запуск
 # Web и Rust пока не входят в fast/CI по решению владельца (2026-12-21).
 ```
 

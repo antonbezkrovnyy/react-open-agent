@@ -104,6 +104,15 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     assert action.normalized_lineage is not None
     assert action.normalized_lineage.rule == "event_action_fixture"
 
+    supplied = service.map_normalized(direct, parser_release=1, normalization_release=1)
+    assert supplied == result
+    wrong_parser = service.map_normalized(direct, parser_release=2, normalization_release=1)
+    assert wrong_parser.errors == ["parser_release_mismatch:expected=1:actual=2"]
+    assert wrong_parser.errors[0].startswith("parser_release_mismatch")
+    wrong_normalization = service.map_normalized(direct, parser_release=1, normalization_release=2)
+    assert wrong_normalization.errors == ["normalization_release_mismatch:expected=1:actual=2"]
+    assert wrong_normalization.errors[0].startswith("normalization_release_mismatch")
+
     stale_normalization = real_normalization_service(replay_data, field_metadata, version=2)
     stale = TaxonomyService(stale_normalization, semantic_mode="lexical").map(PARSER_ID, replay_data["raw"])
     assert stale.ok is False

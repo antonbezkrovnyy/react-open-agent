@@ -74,7 +74,9 @@ def _database_guard(url: str | None) -> str:
 def _registry_schema():
     """Схема пересоздаётся один раз на сессию воркера; между тестами — сброс данных."""
     from parser_agent.services import runtime as registry_storage
+    from parser_agent.storage.db import reset_schema_cache
 
+    reset_schema_cache()
     target = registry_storage.engine()
     registry_storage.Base.metadata.drop_all(target)
     with target.begin() as connection:
@@ -94,6 +96,7 @@ def _reset_data(registry_storage, target) -> None:
     как давал старый drop/create.
     """
     from sqlalchemy import inspect as sa_inspect
+    from parser_agent.storage.db import reset_schema_cache
 
     with target.begin() as connection:
         existing = set(sa_inspect(connection).get_table_names())
@@ -105,6 +108,8 @@ def _reset_data(registry_storage, target) -> None:
             return
         tables = ", ".join(f'"{name}"' for name in sorted(wanted))
         connection.exec_driver_sql(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
+    # Preserve the intentional fresh-revision check once per test, not once per DB call.
+    reset_schema_cache()
 
 
 @pytest.fixture

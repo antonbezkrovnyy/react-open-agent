@@ -5,9 +5,12 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+import pytest
+
 from tests.examples.cisco_registry import publish_cisco
 
 
+@pytest.mark.acceptance
 def test_fresh_process_full_cisco_replay(postgres_registry):
     publish_cisco()
     run_name = "pytest-bricks-replay"
@@ -41,6 +44,7 @@ def test_fresh_process_full_cisco_replay(postgres_registry):
             path.unlink(missing_ok=True)
 
 
+@pytest.mark.acceptance
 def test_tree_is_generated_from_active_release(postgres_registry, monkeypatch):
     publish_cisco()
     name = "pytest-bricks-tree"

@@ -87,7 +87,9 @@ def _registry_schema():
 
     from normalization_agent.storage import db as normalization_db
     from normalization_agent.storage.models import Base
+    from parser_agent.storage.db import reset_schema_cache
 
+    reset_schema_cache()
     url = _worker_url(os.getenv("PARSER_DATABASE_URL") or DEFAULT_TEST_DB_URL)
     _ensure_database(_database_guard(url))
     os.environ["PARSER_DATABASE_URL"] = url
@@ -122,6 +124,7 @@ def _reset_data(target) -> None:
 
     from normalization_agent.storage import db as normalization_db
     from normalization_agent.storage.models import Base
+    from parser_agent.storage.db import reset_schema_cache
 
     with target.begin() as connection:
         _drop_versions(connection)
@@ -133,6 +136,7 @@ def _reset_data(target) -> None:
             tables = ", ".join(f'"{name}"' for name in sorted(_tables()))
             connection.exec_driver_sql(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
     normalization_db.SCHEMA_READY.clear()
+    reset_schema_cache()
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from parser_agent.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
-from parser_agent.engine import compact_snapshot
+from parser_agent.engine import compact_snapshot, execute_observation, execute_parser
 from parser_agent.services import exchange as exchange_service
 from parser_agent.services.publication import publish_draft as publish_release
 from parser_agent.services.publication import with_evidence_history as merge_release_history
@@ -67,6 +67,42 @@ def load_active() -> RegistrySnapshot:
 def load_release(version: int) -> RegistrySnapshot | None:
     with Session(engine()) as session:
         return releases.load_release(session, version)
+
+
+def parse(raw: str, parser_id: str | None = None) -> dict:
+    """Execute the active registry synchronously without creating an authoring case."""
+    snapshot = load_active()
+    if parser_id is None:
+        result = execute_observation(snapshot, raw)
+    else:
+        parser = next((item for item in snapshot.parsers if item.parser_id == parser_id), None)
+        if parser is None:
+            result = {
+                "status": "rejected",
+                "dispatch_status": "unknown",
+                "ok": False,
+                "raw": raw,
+                "parser_id": parser_id,
+                "captures": {},
+                "residual": raw,
+                "trace": [],
+                "error": "parser_not_found",
+                "matches": [],
+            }
+        else:
+            executed = execute_parser(snapshot, parser, raw)
+            result = {
+                "status": "parsed" if executed["ok"] else "rejected",
+                "dispatch_status": "covered" if executed["ok"] else "unknown",
+                "ok": executed["ok"],
+                "raw": raw,
+                "parser_id": parser_id,
+                "captures": executed["captures"],
+                "residual": executed["residual"],
+                "trace": executed["trace"],
+                "error": executed["error"],
+            }
+    return {**result, "parser_release": snapshot.version}
 
 
 def with_evidence_history(snapshot: RegistrySnapshot) -> RegistrySnapshot:

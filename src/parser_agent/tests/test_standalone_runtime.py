@@ -122,6 +122,37 @@ def test_ingestion_help_needs_no_database(monkeypatch, tmp_path):
     assert exit_info.value.code == 0
 
 
+def test_settings_cache_is_invalidated_by_environment_changes(monkeypatch, tmp_path):
+    monkeypatch.setenv("PARSER_ENV_FILE", str(tmp_path / "missing.env"))
+    monkeypatch.setenv("PARSER_AGENT_MAX_MODEL_CALLS", "10")
+    first = Settings.from_env(require_database=False)
+    assert Settings.from_env(require_database=False) is first
+    assert first.agent_max_model_calls == 10
+
+    monkeypatch.setenv("PARSER_AGENT_MAX_MODEL_CALLS", "20")
+    updated = Settings.from_env(require_database=False)
+    assert updated is not first
+    assert updated.agent_max_model_calls == 20
+
+
+def test_settings_cache_resolves_relative_env_path_before_keying(monkeypatch, tmp_path):
+    first_dir = tmp_path / "first"
+    second_dir = tmp_path / "second"
+    first_dir.mkdir()
+    second_dir.mkdir()
+    (first_dir / ".env").write_text("PARSER_AGENT_MAX_MODEL_CALLS=11\n", encoding="utf-8")
+    (second_dir / ".env").write_text("PARSER_AGENT_MAX_MODEL_CALLS=22\n", encoding="utf-8")
+    monkeypatch.setenv("PARSER_ENV_FILE", ".env")
+
+    monkeypatch.chdir(first_dir)
+    first = Settings.from_env(require_database=False)
+    monkeypatch.chdir(second_dir)
+    second = Settings.from_env(require_database=False)
+    assert first.agent_max_model_calls == 11
+    assert second.agent_max_model_calls == 22
+    assert first is not second
+
+
 def test_positive_int_compatibility_seam_for_normalization(monkeypatch, tmp_path):
     monkeypatch.setenv("PARSER_ENV_FILE", str(tmp_path / "missing.env"))
     monkeypatch.setenv("NORMALIZATION_AGENT_MAX_MODEL_CALLS", "23")

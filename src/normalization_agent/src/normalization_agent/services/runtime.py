@@ -202,8 +202,24 @@ class NormalizationService:
             "items": items,
         }
 
-    def normalize(self, parser_id: str, raw: str, context: dict | None = None) -> dict:
-        result = normalize_record(self.parser_snapshot, self.snapshot, parser_id, raw, context)
+    def normalize(
+        self,
+        parser_id: str,
+        raw: str,
+        context: dict | None = None,
+        *,
+        captures: dict | None = None,
+        trace: list[dict] | None = None,
+    ) -> dict:
+        result = normalize_record(
+            self.parser_snapshot,
+            self.snapshot,
+            parser_id,
+            raw,
+            context,
+            captures=captures,
+            trace=trace,
+        )
         return result.model_dump(mode="json")
 
     def normalize_evidence(self, evidence_id: str) -> dict:

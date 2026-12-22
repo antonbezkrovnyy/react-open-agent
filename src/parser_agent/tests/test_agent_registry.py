@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.examples.cisco_registry import publish_cisco
@@ -14,6 +15,7 @@ def test_agent_has_exact_thirteen_native_operations(postgres_registry):
     ]
 
 
+@pytest.mark.acceptance
 def test_tools_execute_by_stable_names(postgres_registry):
     from parser_agent.agent import tools as registry_tools
     publish_cisco()
@@ -30,6 +32,7 @@ def test_tools_execute_by_stable_names(postgres_registry):
     assert registry_tools.execute.invoke({"raw": "999.1.1.1", "component_name": "IP_TOKEN"})["ok"] is False
 
 
+@pytest.mark.acceptance
 def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registry):
     from parser_agent.agent.validation import check_response
     publish_cisco()
@@ -46,6 +49,7 @@ def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registr
     postgres_registry.resolve_feedback(saved["id"], "documented")
 
 
+@pytest.mark.acceptance
 def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monkeypatch):
     from parser_agent.agent import tools
     from parser_agent.agent.metrics import make_model_metrics

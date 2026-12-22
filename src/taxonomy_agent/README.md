@@ -27,7 +27,21 @@ assert published["ok"], published
 
 result = service.map(parser_id, raw, context)
 assert result.ok, result.errors
+
+# Уже выполненная Normalization: повторный parser/normalization проход не нужен.
+result = service.map_normalized(
+    normalization_result,
+    parser_release=parser_release,
+    normalization_release=normalization_release,
+)
+assert result.ok, result.errors
 ```
+
+Отдельный Docker runtime запускается корневым `compose.yaml`: `taxonomy-api` слушает порт 8802 и принимает
+`POST /v1/map` с полным `NormalizationResult` и обеими release identities. Сквозной пользовательский вход —
+Gateway `POST /v1/process`; см. корневой `RUNTIME.md`. `/v1/map` не вызывает LLM и ничего не публикует.
+Отдельный `/v1/research` исследует отсутствующий mapping через живой агентский loop, gated save/publish
+и обязательный replay; Gateway вызывает его в `authoring="auto"` только при `taxonomy_mapping_not_found`.
 
 `load_active()` возвращает version 0 из полного bundled seed до первой публикации.
 Доступны `load_release`, `get_draft`, `drafts`, `releases`, taxonomy getters и
