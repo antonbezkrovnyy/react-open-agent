@@ -270,6 +270,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Inspect expected and actual events and repair the mapping through normal research; never change the release pin without proof"),
     _spec("normalization_maintenance_failed", "Stale normalization profiles failed parser-pin refresh before taxonomy research",
           "Inspect Dream application failures; do not start taxonomy research with stale parser pins"),
+    _spec("taxonomy_semantic_input_not_proven", "Exact current evidence cannot prove a complete semantic requirement bundle",
+          "Keep the mapping failure; use ordinary taxonomy research instead of guessing capabilities, contracts or values"),
     _spec("taxonomy_authoring_failed", "Taxonomy research ended without an accepted mapping candidate",
           "Inspect the persisted case, research result and capability feedback"),
     _spec("taxonomy_authoring_replay_failed", "The published mapping failed replay of the source normalized result",

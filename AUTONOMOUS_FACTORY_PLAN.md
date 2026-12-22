@@ -33,7 +33,12 @@
   закрыт на releases 8/9/7 с `backup_latency_ms=120` и `numfield2=120`. Оба повторно прошли `authoring=never`,
   новых feedback нет. Dream `b1464702-1110-49a4-94f1-33670e4bacff` прошёл equivalence и опубликовал
   Normalization 10; Taxonomy rebase 8 и оба replay на 8/10/8 зелёные, 10 старых feedback закрыты с evidence,
-  open feedback 0. Автоматическое обнаружение missing semantic input в `/v1/process` пока отдельно не включено.
+  open feedback 0.
+- **Conservative automatic semantic discovery реализован.** `/v1/process` принимает только полный bundle из
+  Taxonomy `/v1/requirements/discover`, исполняет его в текущем run и повторяет pipeline deterministic; pending —
+  HTTP 202/`running`. Discovery не выводит значения из RAW: нужны exact historical evidence для той же RAW.
+  Live requirement `15eb2a0e4bf59fb5cbc25a84c4bf606208aa261d6f932548d684f219eb69efad` закрыт на 8/10/8,
+  replay без authoring и новых feedback прошёл. Полный Gateway orchestration проверен mocked HTTP contract tests.
 - **Этапы 3–7 не выполнены.** В частности, нативный Factory Core/Origin/modules, Taxonomy Dream и
   reverse-цепочку у Factory consumer пока нельзя считать готовыми.
 
@@ -75,7 +80,7 @@ Dream и trace analysis. Это не разрешение механически
 Отсутствуют и должны быть построены, а не объявлены готовыми:
 
 - Taxonomy Dream;
-- автоматическое обнаружение missing semantic input в `/v1/process` и reverse-цепочка у будущего Factory consumer;
+- reverse-цепочка требований у будущего Factory consumer и discovery за пределами exact historical evidence;
 - собственный Taxonomy Factory, его Core/modules/storage/runtime и автономный research;
 - доказанный общий Dream/analysis acceptance на одном стеке.
 

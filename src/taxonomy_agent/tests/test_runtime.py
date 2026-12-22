@@ -120,6 +120,78 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     assert stale.errors == ["stale_normalization_release:expected=1:actual=2"]
 
 
+def test_semantic_discovery_uses_only_exact_historical_raw_evidence(
+    replay_data: dict,
+    field_metadata: list[FieldDefinition],
+    candidate: TaxonomySnapshot,
+    monkeypatch,
+    tmp_path,
+):
+    normalization = real_normalization_service(replay_data, field_metadata)
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'discovery.db'}")
+    service = TaxonomyService(normalization, semantic_mode="lexical")
+    saved = service.save_draft(candidate, normalization_release=1)
+    assert service.publish_draft(saved["draft_id"])["ok"] is True
+
+    complete = normalization.normalize(PARSER_ID, replay_data["raw"])
+    missing = deepcopy(complete)
+    for field in ("event_timestamp", "event_action"):
+        missing["normalized"].pop(field)
+    discovered = service.discover_semantic_input(missing, parser_release=1, normalization_release=1)
+    assert discovered["ok"] is True, discovered
+    capabilities = {
+        item["semantic_capability"]: item
+        for item in discovered["capabilities"]
+    }
+    assert set(capabilities) == {"event_timestamp", "event_action"}
+    for field, capability in capabilities.items():
+        assert capability["expected_contract"]["type"] == (
+            "timestamp" if field == "event_timestamp" else "string"
+        )
+        assert capability["evidence"] == [{
+            "raw": replay_data["raw"],
+            "value": replay_data["normalized"][field],
+        }]
+
+    invalid = deepcopy(complete)
+    invalid["normalized"]["event_timestamp"] = "not-a-date"
+    rejected = service.discover_semantic_input(invalid, parser_release=1, normalization_release=1)
+    assert rejected["error"] == "taxonomy_semantic_input_not_proven"
+    assert rejected["capabilities"] == []
+
+
+def test_semantic_discovery_rejects_mapping_repair_and_unproven_raw(
+    replay_data: dict,
+    field_metadata: list[FieldDefinition],
+    candidate: TaxonomySnapshot,
+    monkeypatch,
+    tmp_path,
+):
+    normalization = real_normalization_service(replay_data, field_metadata)
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'discovery-repair.db'}")
+    service = TaxonomyService(normalization, semantic_mode="lexical")
+    definition = candidate.mappings[0]
+    without_action = definition.model_copy(update={
+        "mappings": [rule for rule in definition.mappings if rule.target != "action"],
+    })
+    broken = candidate.model_copy(update={"mappings": [without_action], "content_hash": ""}).identified()
+    monkeypatch.setattr(service, "load_active", lambda: broken)
+    direct = normalization.normalize(PARSER_ID, replay_data["raw"])
+    rejected = service.discover_semantic_input(direct, parser_release=1, normalization_release=1)
+    assert rejected["error"] == "taxonomy_semantic_input_not_proven"
+
+    historical_input = definition.evidence[0].input.model_copy(update={"raw_evidence": "another raw"})
+    historical_case = definition.evidence[0].model_copy(update={"input": historical_input})
+    other_raw_definition = definition.model_copy(update={"evidence": [historical_case]})
+    other_raw = candidate.model_copy(update={"mappings": [other_raw_definition], "content_hash": ""}).identified()
+    monkeypatch.setattr(service, "load_active", lambda: other_raw)
+    missing = deepcopy(direct)
+    missing["normalized"].pop("event_timestamp")
+    unproven = service.discover_semantic_input(missing, parser_release=1, normalization_release=1)
+    assert unproven["error"] == "taxonomy_semantic_input_not_proven"
+    assert unproven["capabilities"] == []
+
+
 def test_refresh_normalization_release_rebases_only_identical_evidence(
     replay_data: dict,
     field_metadata: list[FieldDefinition],

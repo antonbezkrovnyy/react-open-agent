@@ -4,6 +4,7 @@ from threading import RLock
 from typing import cast
 
 from normalization_agent.domain.models.registry import NormalizationResult
+from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
 from normalization_agent.services.runtime import NormalizationService
 from sqlalchemy.orm import Session
 
@@ -551,6 +552,104 @@ class TaxonomyService:
             )
             return MappingResult(ok=False, event={}, lineage=[], errors=[error], unmapped_normalized=[])
         return self._map_normalized(normalized, actual_parser_release, actual_normalization_release)
+
+    def discover_semantic_input(
+        self,
+        normalization: NormalizationResult | dict,
+        *,
+        parser_release: int,
+        normalization_release: int,
+    ) -> dict:
+        """Recover a complete semantic bundle only from exact prior evidence for the same RAW."""
+        normalized = NormalizationResult.model_validate(normalization)
+        mapped = self.map_normalized(
+            normalized,
+            parser_release=parser_release,
+            normalization_release=normalization_release,
+        )
+        missing = [error for error in mapped.errors if error.startswith("missing_required_field:")]
+        if mapped.ok or not missing or len(missing) != len(mapped.errors):
+            return {
+                "ok": False,
+                "error": "taxonomy_semantic_input_not_proven",
+                "capabilities": [],
+                "mapping_errors": mapped.errors,
+            }
+        taxonomy = self.load_active()
+        definition = next(
+            (
+                item
+                for item in taxonomy.mappings
+                if item.parser_id == normalized.parser_id and item.normalization_release == normalization_release
+            ),
+            None,
+        )
+        if definition is None:
+            return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capabilities": []}
+
+        capabilities: list[SemanticCapability] = []
+        seen_sources: set[str] = set()
+        for error in missing:
+            target = error.split(":", 1)[1]
+            rule = next((item for item in definition.mappings if item.target == target), None)
+            if (
+                rule is None
+                or rule.source_kind != "normalized_field"
+                or rule.source is None
+                or rule.source in normalized.normalized
+            ):
+                return {
+                    "ok": False,
+                    "error": "taxonomy_semantic_input_not_proven",
+                    "capabilities": [],
+                    "mapping_errors": mapped.errors,
+                }
+            source = rule.source
+            if source in seen_sources:
+                continue
+            candidates = [
+                item
+                for case in definition.evidence
+                if case.input.raw_evidence == normalized.raw
+                for item in case.input.normalized
+                if item.name == source
+            ]
+            if not candidates:
+                return {
+                    "ok": False,
+                    "error": "taxonomy_semantic_input_not_proven",
+                    "capabilities": [],
+                    "mapping_errors": mapped.errors,
+                }
+            first = candidates[0]
+            if any(item.type != first.type or item.value != first.value for item in candidates[1:]):
+                return {
+                    "ok": False,
+                    "error": "taxonomy_semantic_input_not_proven",
+                    "capabilities": [],
+                    "mapping_errors": mapped.errors,
+                }
+            source_captures = {
+                pointer
+                for item in candidates
+                for pointer in item.lineage.source_values
+            }
+            capabilities.append(SemanticCapability(
+                semantic_capability=source,
+                expected_contract=TransformationContract(
+                    type=first.type,
+                    source_capture=next(iter(source_captures)) if len(source_captures) == 1 else None,
+                ),
+                evidence=[SemanticExample(raw=normalized.raw, value=first.value)],
+            ))
+            seen_sources.add(source)
+        if not capabilities:
+            return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capabilities": []}
+        return {
+            "ok": True,
+            "capabilities": [item.model_dump(mode="json") for item in capabilities],
+            "taxonomy_release": taxonomy.version,
+        }
 
     def map(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:
         """Normalize, build a metadata-rich observation and apply its active mapping."""

@@ -500,6 +500,15 @@ def create_app(
         except (httpx.HTTPError, ValueError) as error:
             return {"ok": False, "error": "requirement_research_failed", "exception_type": type(error).__name__}
 
+    @app.post("/v1/requirements/discover", dependencies=[Depends(authorize)])
+    def discover_requirement(request: MapRequest, http_request: HttpRequest) -> dict:
+        result = runtime_service().discover_semantic_input(
+            request.normalization,
+            parser_release=request.parser_release,
+            normalization_release=request.normalization_release,
+        )
+        return _with_run_id(result, http_request)
+
     @app.post("/v1/requirements", dependencies=[Depends(authorize)])
     def create_requirement(request: SemanticRequirementCreate, http_request: HttpRequest) -> dict:
         runtime_run_id = _runtime_run_id(http_request)

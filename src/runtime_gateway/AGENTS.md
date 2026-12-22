@@ -14,7 +14,10 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   are separate and documented. `authoring=auto` (the user-selected default) may call the
   owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found`,
   `taxonomy_mapping_not_found` or `taxonomy_mp_artifact_not_found`. Ambiguity, invalid data, stale releases and other errors never trigger
-  a blind retry. Each successful research stage is followed by deterministic replay.
+  a blind retry. Pure `missing_required_field` errors additionally allow read-only Taxonomy semantic discovery;
+  only a complete bundle backed by exact historical evidence for the same RAW is created and executed once in the
+  current run. Pending returns HTTP 202 with the durable run `running`; success requires a fresh deterministic replay.
+  Each successful research stage is followed by deterministic replay.
 - Only the owning agent creates cases, drafts, research or releases through its existing submit,
   validation and publication gates. Gateway never writes a registry or bypasses a gate. Blocked or
   unproven research is a failed response, not a guessed normalized/event result.

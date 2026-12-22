@@ -109,6 +109,209 @@ def test_full_pipeline_returns_normalized_fields_and_event():
     assert all(call[3] == body["runtime_run_id"] for call in calls)
 
 
+def test_missing_semantic_input_uses_one_typed_bundle_and_deterministic_replay(tmp_path):
+    capabilities = [
+        {
+            "semantic_capability": "event_timestamp",
+            "expected_contract": {"type": "timestamp"},
+            "evidence": [{"raw": "raw message", "value": "2026-12-18T12:00:00Z"}],
+        },
+        {
+            "semantic_capability": "event_action",
+            "expected_contract": {"type": "string"},
+            "evidence": [{"raw": "raw message", "value": "deny"}],
+        },
+    ]
+    calls = []
+    map_calls = 0
+
+    def handler(request: httpx.Request):
+        nonlocal map_calls
+        payload = json.loads(request.content) if request.content else {}
+        calls.append((request.url.path, payload, request.headers.get("x-runtime-run-id")))
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            map_calls += 1
+            if map_calls == 1:
+                return httpx.Response(200, json={
+                    **mapping_body(),
+                    "ok": False,
+                    "event": {},
+                    "errors": ["missing_required_field:time", "missing_required_field:action"],
+                })
+            return httpx.Response(200, json={**mapping_body(), "taxonomy_release": 5})
+        if request.url.path == "/v1/requirements/discover":
+            return httpx.Response(200, json={"ok": True, "capabilities": capabilities, "taxonomy_release": 4})
+        if request.url.path == "/v1/requirements" and request.method == "POST":
+            assert payload["capabilities"] == capabilities
+            assert payload["base_parser_release"] == 7
+            assert payload["base_normalization_release"] == 3
+            assert payload["base_taxonomy_release"] == 4
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "root-1", "status": "pending", "revision": 2},
+            })
+        if request.url.path == "/v1/requirements/root-1/execute":
+            assert payload == {"expected_revision": 2}
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {
+                    "requirement_id": "root-1",
+                    "status": "succeeded",
+                    "revision": 8,
+                    "taxonomy_release": 5,
+                },
+                "readback": {"event": {"msgid": "1"}},
+            })
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    store = RunStore(f"sqlite:///{(tmp_path / 'discovery.db').as_posix()}")
+    with TestClient(create_app(
+        configured(state_database_url=store.database_url),
+        transport=httpx.MockTransport(handler),
+        run_store=store,
+    )) as client:
+        response = client.post("/v1/process", json={"raw": "raw message", "authoring": "auto"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["event"] == {"msgid": "1"}
+    assert body["releases"] == {"parser": 7, "normalization": 3, "taxonomy": 5}
+    assert body["authoring"]["stages"] == [{
+        "stage": "taxonomy_requirement",
+        "decision": "semantic_requirement",
+        "requirement_id": "root-1",
+        "active_release": 5,
+    }]
+    assert [call[0] for call in calls] == [
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+        "/v1/requirements/discover",
+        "/v1/requirements",
+        "/v1/requirements/root-1/execute",
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+    ]
+    assert all(call[2] == body["runtime_run_id"] for call in calls)
+    assert store.get_run(body["runtime_run_id"])["status"] == "succeeded"
+
+
+def test_incomplete_semantic_discovery_preserves_original_mapping_failure():
+    paths = []
+
+    def handler(request: httpx.Request):
+        paths.append(request.url.path)
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json={
+                **mapping_body(),
+                "ok": False,
+                "event": {},
+                "errors": ["missing_required_field:time"],
+            })
+        if request.url.path == "/v1/requirements/discover":
+            return httpx.Response(200, json={
+                "ok": False,
+                "error": "taxonomy_semantic_input_not_proven",
+                "capabilities": [],
+            })
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    with TestClient(create_app(configured(), transport=httpx.MockTransport(handler))) as client:
+        response = client.post("/v1/process", json={"raw": "raw message", "authoring": "auto"})
+    assert response.status_code == 422
+    assert response.json()["error"] == "missing_required_field:time"
+    assert "event" not in response.json()
+    assert paths == ["/v1/parse", "/v1/normalize", "/v1/map", "/v1/requirements/discover"]
+
+
+def test_never_mode_and_mixed_mapping_errors_do_not_discover():
+    for authoring, errors in (
+        ("never", ["missing_required_field:time"]),
+        ("auto", ["invalid_datetime:time", "missing_required_field:time"]),
+    ):
+        paths = []
+
+        def handler(request: httpx.Request):
+            paths.append(request.url.path)
+            if request.url.path == "/v1/parse":
+                return httpx.Response(200, json=parser_body())
+            if request.url.path == "/v1/normalize":
+                return httpx.Response(200, json=normalization_body())
+            if request.url.path == "/v1/map":
+                return httpx.Response(200, json={
+                    **mapping_body(),
+                    "ok": False,
+                    "event": {},
+                    "errors": errors,
+                })
+            return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+        with TestClient(create_app(configured(), transport=httpx.MockTransport(handler))) as client:
+            response = client.post("/v1/process", json={"raw": "raw message", "authoring": authoring})
+        assert response.status_code == 422
+        assert paths == ["/v1/parse", "/v1/normalize", "/v1/map"]
+
+
+def test_failed_semantic_requirement_has_no_success_replay():
+    paths = []
+
+    def handler(request: httpx.Request):
+        paths.append(request.url.path)
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json={
+                **mapping_body(),
+                "ok": False,
+                "event": {},
+                "errors": ["missing_required_field:time"],
+            })
+        if request.url.path == "/v1/requirements/discover":
+            return httpx.Response(200, json={
+                "ok": True,
+                "capabilities": [{
+                    "semantic_capability": "event_timestamp",
+                    "expected_contract": {"type": "timestamp"},
+                    "evidence": [{"raw": "raw message", "value": "2026-12-18T12:00:00Z"}],
+                }],
+            })
+        if request.url.path == "/v1/requirements" and request.method == "POST":
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "root-1", "status": "pending", "revision": 0},
+            })
+        if request.url.path == "/v1/requirements/root-1/execute":
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "root-1", "status": "failed", "revision": 2},
+                "error": "requirement_replay_failed",
+            })
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    with TestClient(create_app(configured(), transport=httpx.MockTransport(handler))) as client:
+        response = client.post("/v1/process", json={"raw": "raw message", "authoring": "auto"})
+    assert response.status_code == 422
+    assert response.json()["error"] == "requirement_replay_failed"
+    assert paths == [
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+        "/v1/requirements/discover",
+        "/v1/requirements",
+        "/v1/requirements/root-1/execute",
+    ]
+
+
 def test_mp_artifact_is_returned_and_downloaded_through_gateway(tmp_path):
     artifact = {"artifact_id": "a" * 64, "formula_sha256": "b" * 64, "taxonomy_release": 4}
     formula = b"TEXT = 'example'\n"
@@ -247,6 +450,96 @@ def test_gateway_proxies_semantic_requirements_with_runtime_run(tmp_path):
     assert seen[1][1] == runtime_run_id
     assert store.get_run(runtime_run_id)["status"] == "succeeded"
     assert store.get_run(runtime_run_id)["stages"] == []
+
+
+def test_pending_semantic_requirement_resumes_after_restart_without_duplicate(tmp_path):
+    url = f"sqlite:///{(tmp_path / 'pending-discovery.db').as_posix()}"
+    state = {"pending": True, "creates": 0}
+    execute_revisions = []
+
+    def handler(request: httpx.Request):
+        payload = json.loads(request.content) if request.content else {}
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json={
+                **mapping_body(),
+                "ok": False,
+                "event": {},
+                "errors": ["missing_required_field:time"],
+            })
+        if request.url.path == "/v1/requirements/discover":
+            return httpx.Response(200, json={
+                "ok": True,
+                "capabilities": [{
+                    "semantic_capability": "event_timestamp",
+                    "expected_contract": {"type": "timestamp"},
+                    "evidence": [{"raw": "raw message", "value": "2026-12-18T12:00:00Z"}],
+                }],
+            })
+        if request.url.path == "/v1/requirements" and request.method == "POST":
+            state["creates"] += 1
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "root-1", "status": "pending", "revision": 0},
+            })
+        if request.url.path == "/v1/requirements/root-1/execute":
+            execute_revisions.append(payload["expected_revision"])
+            if state["pending"]:
+                return httpx.Response(200, json={
+                    "ok": False,
+                    "error": "normalization_requirement_pending",
+                    "requirement": {
+                        "requirement_id": "root-1",
+                        "status": "waiting_normalization",
+                        "revision": 3,
+                    },
+                    "upstream": {"requirement": {"status": "waiting_parser"}},
+                })
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {
+                    "requirement_id": "root-1",
+                    "status": "succeeded",
+                    "revision": 4,
+                    "taxonomy_release": 5,
+                },
+                "readback": {"event": {"msgid": "1"}},
+            })
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    transport = httpx.MockTransport(handler)
+    store = RunStore(url)
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=transport,
+        run_store=store,
+    )) as client:
+        response = client.post("/v1/process", json={"raw": "raw message", "authoring": "auto"})
+    assert response.status_code == 202, response.text
+    runtime_run_id = response.json()["runtime_run_id"]
+    assert response.json()["requirement"]["revision"] == 3
+    assert store.get_run(runtime_run_id)["status"] == "running"
+
+    state["pending"] = False
+    restarted_store = RunStore(url)
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=transport,
+        run_store=restarted_store,
+    )) as client:
+        resumed = client.post(
+            "/v1/requirements/root-1/execute",
+            json={"expected_revision": 3},
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["requirement"]["status"] == "succeeded"
+    assert restarted_store.get_run(runtime_run_id)["status"] == "succeeded"
+    assert execute_revisions == [0, 3]
+    assert state["creates"] == 1
 
 
 def test_identical_raw_gets_distinct_durable_run_ids_readable_after_restart(tmp_path):

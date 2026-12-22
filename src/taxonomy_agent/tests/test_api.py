@@ -80,6 +80,35 @@ def test_map_accepts_existing_normalization_result():
     assert service.calls[0][1:] == (2, 3)
 
 
+def test_semantic_discovery_endpoint_is_read_only_and_correlated():
+    class DiscoveryService(FakeTaxonomyService):
+        def __init__(self):
+            super().__init__()
+            self.discovery_calls = []
+
+        def discover_semantic_input(self, normalization, *, parser_release, normalization_release):
+            self.discovery_calls.append((normalization, parser_release, normalization_release))
+            return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capabilities": []}
+
+    service = DiscoveryService()
+    runtime_run_id = "a" * 32
+    with TestClient(create_app(ApiSettings(), taxonomy_service=service)) as client:
+        response = client.post(
+            "/v1/requirements/discover",
+            json={
+                "normalization": normalization(),
+                "parser_release": 2,
+                "normalization_release": 3,
+            },
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
+    assert response.status_code == 200
+    assert response.json()["error"] == "taxonomy_semantic_input_not_proven"
+    assert response.json()["runtime_run_id"] == runtime_run_id
+    assert service.calls == []
+    assert len(service.discovery_calls) == 1
+
+
 def test_research_uses_gated_save_publish_and_replays_mapping(tmp_path):
     service = FakeTaxonomyService()
     calls = []

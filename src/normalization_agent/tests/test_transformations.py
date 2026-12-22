@@ -150,6 +150,7 @@ def test_existing_profile_closes_without_parser_or_new_release():
         capability_resolver=lambda current: {
             "satisfied": True,
             "field": "source_ip",
+            "parser_release": 7,
             "normalization_release": 1,
         },
         parser_create=unexpected_parser,
@@ -162,6 +163,7 @@ def test_existing_profile_closes_without_parser_or_new_release():
     )
     assert closed["ok"] is True, closed
     assert closed["requirement"]["status"] == "succeeded"
+    assert closed["requirement"]["parser_release"] == 7
     assert closed["requirement"]["normalization_release"] == 1
     assert closed["requirement"]["normalization_field"] == "source_ip"
 

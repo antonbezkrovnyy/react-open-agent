@@ -155,6 +155,9 @@ text/content_hash. Индекс
   Normalization `POST /v1/maintenance/refresh-parser-pins`, затем подтверждает старые mappings через
   `refresh_normalization_release`. Taxonomy RequirementClient возобновляет уже succeeded upstream по read-back
   без повторного stale-revision execute и закрывается только final mapping replay.
+- `POST /v1/requirements/discover` read-only: при pure `missing_required_field` ищет configured normalized source
+  и возвращает bundle только из exact historical evidence с той же RAW, типом и значением. Missing rule, mixed errors,
+  другой RAW или конфликт evidence дают `taxonomy_semantic_input_not_proven` без создания requirement.
 - Migration 0005 добавляет `taxonomy_mp_xp_artifacts`: exact formula/graph bytes, official validation и
   case/research/runtime/release lineage. Новый mapping и XP сохраняются в одной publication transaction;
   `/v1/mp-artifacts` и `/v1/mp-artifacts/{id}/{formula.xp|formulas_graph.json|validation.json|package.zip}`

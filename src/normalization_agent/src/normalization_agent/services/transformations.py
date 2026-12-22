@@ -175,6 +175,7 @@ def execute_requirement(
         if resolved.get("satisfied"):
             resolved_fields[name] = resolved["field"]
             resolved_releases[name] = resolved["normalization_release"]
+            parser_release = max(parser_release, resolved.get("parser_release", parser_release))
             continue
 
         needs_research = True

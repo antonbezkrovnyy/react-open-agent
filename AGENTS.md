@@ -62,7 +62,9 @@
 - Runtime Gateway (`src/runtime_gateway`) — отдельный HTTP-only composition root: RAW → captures →
   normalized → event. Не импортирует агентов и сам не пишет cases/drafts/releases. В `authoring=auto`
   отсутствующие parser/profile/mapping/XP исследуются через owning `/v1/research` и их gates, затем replay;
-  `never` запрещает LLM/cases/drafts/releases, но сохраняет operational audit runs. Gateway-owned
+  pure missing semantic input сначала доказывается Taxonomy `/v1/requirements/discover` по exact evidence,
+  после чего один typed requirement исполняется в том же run; `never` запрещает LLM/cases/drafts/releases,
+  но сохраняет operational audit runs. Gateway-owned
   `runtime_run_id` связывает stage/traces/feedback/analysis всех агентов; read-only анализ имеет
   собственные audit runs/findings и не меняет Registry. В Taxonomy `target_mode=mp` итогом является
   durable downloadable XP (formula/graph/report в общей БД), а не только MP event; Gateway проксирует

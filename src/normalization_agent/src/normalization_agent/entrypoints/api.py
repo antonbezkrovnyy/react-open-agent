@@ -391,6 +391,7 @@ def create_app(
                 return {
                     "satisfied": True,
                     "field": candidate,
+                    "parser_release": service.parser_snapshot.version,
                     "normalization_release": service.snapshot.version,
                 }
         return {

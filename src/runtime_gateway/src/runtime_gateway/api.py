@@ -35,7 +35,7 @@ class ProcessRequest(BaseModel):
     include_trace: bool = Field(default=False, description="Include complete upstream stage payloads and parser trace")
     authoring: Literal["never", "auto"] = Field(
         default="auto",
-        description="Auto researches only a missing parser, profile or mapping through the owning agent's gates",
+        description="Auto researches missing parser, profile, mapping or proven semantic input through owning gates",
     )
 
 
@@ -45,6 +45,14 @@ class UpstreamError(Exception):
     def __init__(self, status_code: int, detail: dict):
         super().__init__(str(detail.get("error", "upstream_failed")))
         self.status_code = status_code
+        self.detail = detail
+
+
+class RequirementPending(Exception):
+    """A durable reverse requirement needs a later execute resume, not a blind retry."""
+
+    def __init__(self, detail: dict):
+        super().__init__(str(detail.get("error", "normalization_requirement_pending")))
         self.detail = detail
 
 
@@ -262,6 +270,13 @@ def create_app(
             for error in errors
         )
 
+    def has_only_errors(body: dict, prefix: str) -> bool:
+        errors = body.get("errors")
+        return isinstance(errors, list) and bool(errors) and all(
+            isinstance(error, str) and error.startswith(prefix)
+            for error in errors
+        )
+
     def nested(stage: str, body: dict, key: str) -> dict:
         value = body.get(key)
         if not isinstance(value, dict):
@@ -312,7 +327,7 @@ def create_app(
             reports[stage] = report
         return {"ok": True, "service": "runtime-gateway", "upstreams": reports}
 
-    def process_untracked(input: ProcessRequest) -> dict:
+    def process_untracked(input: ProcessRequest, *, replay_only: bool = False) -> dict:
         authoring_stages = []
         parsed = request(
             "POST",
@@ -321,7 +336,12 @@ def create_app(
             "/v1/parse",
             {"raw": input.raw, "parser_id": input.parser_id},
         )
-        if parsed.get("ok") is not True and input.authoring == "auto" and has_error(parsed, "no_parser_matched"):
+        if (
+            parsed.get("ok") is not True
+            and input.authoring == "auto"
+            and not replay_only
+            and has_error(parsed, "no_parser_matched")
+        ):
             researched = request(
                 "POST",
                 "parser_authoring",
@@ -358,6 +378,7 @@ def create_app(
         if (
             normalized.get("ok") is not True
             and input.authoring == "auto"
+            and not replay_only
             and has_error(normalized, "normalization_profile_not_found")
         ):
             researched = request(
@@ -424,6 +445,109 @@ def create_app(
             if (
                 mapped.get("ok") is not True
                 and input.authoring == "auto"
+                and not replay_only
+                and has_only_errors(mapped, "missing_required_field:")
+            ):
+                discovered = request(
+                    "POST",
+                    "taxonomy_requirement",
+                    settings.taxonomy_url,
+                    "/v1/requirements/discover",
+                    {
+                        "normalization": normalization_input,
+                        "parser_release": parser_release,
+                        "normalization_release": normalization_release,
+                    },
+                )
+                capabilities = discovered.get("capabilities")
+                if discovered.get("ok") is True and isinstance(capabilities, list) and capabilities:
+                    taxonomy_release = mapped.get("taxonomy_release")
+                    if not isinstance(taxonomy_release, int):
+                        raise UpstreamError(
+                            status.HTTP_502_BAD_GATEWAY,
+                            {
+                                "ok": False,
+                                "stage": "taxonomy",
+                                "error": "upstream_invalid_response",
+                                "details": mapped,
+                            },
+                        )
+                    created = request(
+                        "POST",
+                        "taxonomy_requirement",
+                        settings.taxonomy_url,
+                        "/v1/requirements",
+                        {
+                            "causation_ids": [],
+                            "parser_id": parser_id,
+                            "capabilities": capabilities,
+                            "blocking": True,
+                            "base_parser_release": parser_release,
+                            "base_normalization_release": normalization_release,
+                            "base_taxonomy_release": taxonomy_release,
+                        },
+                        timeout_seconds=settings.authoring_timeout_seconds,
+                    )
+                    require_ok("taxonomy_requirement", created)
+                    requirement = nested("taxonomy_requirement", created, "requirement")
+                    requirement_id = requirement.get("requirement_id")
+                    revision = requirement.get("revision")
+                    if not isinstance(requirement_id, str) or not isinstance(revision, int):
+                        raise UpstreamError(
+                            status.HTTP_502_BAD_GATEWAY,
+                            {
+                                "ok": False,
+                                "stage": "taxonomy_requirement",
+                                "error": "upstream_invalid_response",
+                                "details": created,
+                            },
+                        )
+                    executed = request(
+                        "POST",
+                        "taxonomy_requirement",
+                        settings.taxonomy_url,
+                        f"/v1/requirements/{requirement_id}/execute",
+                        {"expected_revision": revision},
+                        timeout_seconds=settings.authoring_timeout_seconds,
+                    )
+                    current = executed.get("requirement")
+                    current = current if isinstance(current, dict) else requirement
+                    if executed.get("error") in {"normalization_requirement_pending", "parser_requirement_pending"}:
+                        raise RequirementPending({
+                            "ok": False,
+                            "stage": "taxonomy_requirement",
+                            "error": executed["error"],
+                            "requirement": current,
+                            "upstream": executed.get("upstream"),
+                            "normalized": normalized.get("normalized", {}),
+                        })
+                    if executed.get("ok") is not True or current.get("status") != "succeeded":
+                        raise UpstreamError(
+                            status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            {
+                                "ok": False,
+                                "stage": "taxonomy_requirement",
+                                "error": executed.get("error") or "taxonomy_requirement_failed",
+                                "details": executed,
+                                "normalized": normalized.get("normalized", {}),
+                            },
+                        )
+                    replayed = process_untracked(input, replay_only=True)
+                    replayed["authoring"]["stages"] = [
+                        *authoring_stages,
+                        {
+                            "stage": "taxonomy_requirement",
+                            "decision": "semantic_requirement",
+                            "requirement_id": requirement_id,
+                            "active_release": current.get("taxonomy_release"),
+                        },
+                        *replayed["authoring"]["stages"],
+                    ]
+                    return replayed
+            if (
+                mapped.get("ok") is not True
+                and input.authoring == "auto"
+                and not replay_only
                 and (
                     has_error(mapped, "taxonomy_mapping_not_found")
                     or has_error(mapped, "taxonomy_mp_artifact_not_found")
@@ -474,8 +598,8 @@ def create_app(
             }
         return result
 
-    @app.post("/v1/process", dependencies=[Depends(authorize)])
-    def process(input: ProcessRequest) -> dict:
+    @app.post("/v1/process", dependencies=[Depends(authorize)], response_model=None)
+    def process(input: ProcessRequest) -> dict | JSONResponse:
         runtime_run_id = runs.create_run(input.raw, target=input.target, authoring=input.authoring)
         run_token = _RUNTIME_RUN_ID.set(runtime_run_id)
         stage_token = _CURRENT_STAGE.set("gateway")
@@ -489,6 +613,10 @@ def create_app(
                 result=result,
             )
             return result
+        except RequirementPending as pending:
+            detail = {**pending.detail, "runtime_run_id": runtime_run_id}
+            runs.finish_run(runtime_run_id, status="running", result=detail)
+            return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=detail)
         except UpstreamError as error:
             error.detail["runtime_run_id"] = runtime_run_id
             stage = _CURRENT_STAGE.get()

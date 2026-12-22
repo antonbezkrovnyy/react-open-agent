@@ -228,6 +228,12 @@ Normalization/Taxonomy research один; bundle закрывается толь
 `POST /v1/maintenance/refresh-parser-pins`, затем Taxonomy подтверждает старые mappings fresh exact-event replay.
 Legacy `resolve_request` и `requirement-action activate` не закрывают новые typed requirements без read-back.
 
+В `POST /v1/process` при `authoring=auto` pure `missing_required_field` запускает сначала read-only
+`POST /v1/requirements/discover` у Taxonomy. Capability, тип и значение берутся только из exact historical
+evidence для той же RAW; Gateway ничего не выводит из RAW или имени MP target. Полный bundle создаётся и
+исполняется один раз в текущем `runtime_run_id`, затем выполняется один deterministic replay. Incomplete discovery,
+mixed errors и failed requirement не дают event; pending возвращает HTTP 202 и оставляет durable run `running`.
+
 ```powershell
 # Root semantic requirement; Gateway создаёт runtime_run_id
 $body = @{
@@ -251,6 +257,8 @@ Invoke-RestMethod -Method Post "http://127.0.0.1:8880/v1/requirements/$($require
 его audit run становится `succeeded` только после final replay, pending остаётся `running`, failure — `failed`.
 Живой повторяемый пример — `src/runtime_gateway/scripts/smoke_reverse_requirements_live.py`; переменная
 `REVERSE_REQUIREMENT_ID` возобновляет существующий requirement с его durable runtime run вместо создания нового.
+Проверка discovery на persistent registry — `src/runtime_gateway/scripts/smoke_semantic_discovery_live.py`: missing
+field удаляется только из discovery input, затем найденный bundle закрывается и исходная RAW повторяется без authoring.
 
 ## 5. Что делает каждый агент
 
@@ -293,7 +301,9 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
 ### Taxonomy
 
 - `POST /v1/map` — принимает typed NormalizationResult и releases, не повторяет normalization;
-- `POST /v1/research` — durable case + agent loop + gated save/publish + `map_normalized` replay.
+- `POST /v1/research` — durable case + agent loop + gated save/publish + `map_normalized` replay;
+- `POST /v1/requirements/discover` — read-only typed semantic bundle из exact historical evidence для той же RAW,
+  либо `taxonomy_semantic_input_not_proven` без requirement creation.
 
 Все сервисы предоставляют `GET /health/live`, `GET /health/ready`, `GET /v1/registry/summary` и sanitized
 `GET /v1/config`.
