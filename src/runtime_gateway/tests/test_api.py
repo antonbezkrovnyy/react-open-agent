@@ -201,6 +201,54 @@ def test_missing_mp_artifact_triggers_explicit_taxonomy_research(tmp_path):
     assert paths == ["/v1/parse", "/v1/normalize", "/v1/map", "/v1/research"]
 
 
+def test_gateway_proxies_semantic_requirements_with_runtime_run(tmp_path):
+    url = f"sqlite:///{(tmp_path / 'requirements.db').as_posix()}"
+    store = RunStore(url)
+    seen = []
+
+    def handler(request: httpx.Request):
+        seen.append((request.url.path, request.headers.get("x-runtime-run-id")))
+        if request.url.path == "/v1/requirements" and request.method == "POST":
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "root-1", "status": "pending", "revision": 0},
+            })
+        if request.url.path == "/v1/requirements/root-1/execute":
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "root-1", "status": "succeeded", "revision": 4},
+                "readback": {"event": {"src.ip": "192.0.2.10"}},
+            })
+        return httpx.Response(404, json={"ok": False})
+
+    with TestClient(create_app(
+        configured(state_database_url=url),
+        transport=httpx.MockTransport(handler),
+        run_store=store,
+    )) as client:
+        created = client.post("/v1/requirements", json={
+            "parser_id": "custom.event",
+            "semantic_capability": "source.ip",
+            "expected_contract": {"type": "ip"},
+            "evidence": [{"raw": "raw message", "value": "192.0.2.10"}],
+            "base_parser_release": 0,
+            "base_normalization_release": 0,
+            "base_taxonomy_release": 0,
+        })
+        runtime_run_id = created.json()["runtime_run_id"]
+        executed = client.post(
+            "/v1/requirements/root-1/execute",
+            json={"expected_revision": 0},
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
+    assert created.status_code == 200, created.text
+    assert executed.status_code == 200, executed.text
+    assert seen[0][1] == runtime_run_id
+    assert seen[1][1] == runtime_run_id
+    assert store.get_run(runtime_run_id)["status"] == "succeeded"
+    assert store.get_run(runtime_run_id)["stages"] == []
+
+
 def test_identical_raw_gets_distinct_durable_run_ids_readable_after_restart(tmp_path):
     database = tmp_path / "runtime-runs.db"
     url = f"sqlite:///{database.as_posix()}"

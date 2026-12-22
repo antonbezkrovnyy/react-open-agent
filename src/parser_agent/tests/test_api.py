@@ -307,3 +307,49 @@ def test_missing_observation_is_a_typed_404(monkeypatch):
         response = client.get("/v1/observations/missing")
     assert response.status_code == 404
     assert response.json()["detail"]["error"] == "ingestion_not_found"
+
+
+def test_requirement_api_uses_owned_models_and_revision_guard(monkeypatch):
+    monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
+    captured = {}
+
+    def create(requirement):
+        captured["create"] = requirement
+        return {"ok": True, "requirement": requirement.model_dump(mode="json")}
+
+    def execute(requirement_id, **kwargs):
+        captured["execute"] = {"requirement_id": requirement_id, **kwargs}
+        return {"ok": True, "requirement": captured["create"].model_dump(mode="json")}
+
+    monkeypatch.setattr(api.requirement_service, "create_requirement", create)
+    monkeypatch.setattr(api.requirement_service, "execute_requirement", execute)
+    monkeypatch.setattr(api.requirement_service, "get_requirement", lambda requirement_id: None)
+    app = api.create_app(settings(), worker_enabled=False)
+    payload = {
+        "parent_requirement_id": "parent-1",
+        "causation_ids": ["root-1", "parent-1"],
+        "parser_id": "custom.event",
+        "field": "message",
+        "expected_contract": {"type": "string"},
+        "evidence": ["raw message"],
+        "golden_tests": [{"raw": "raw message", "expected": {"message": "raw message"}}],
+        "base_parser_release": 0,
+    }
+    runtime_run_id = "b" * 32
+    with TestClient(app) as client:
+        created = client.post("/v1/requirements", json=payload, headers={"X-Runtime-Run-Id": runtime_run_id})
+        executed = client.post("/v1/requirements/abc/execute", json={"expected_revision": 3})
+        missing = client.get("/v1/requirements/missing")
+        invalid = client.post("/v1/requirements", json={**payload, "status": "succeeded"})
+    assert created.status_code == 200, created.text
+    assert executed.status_code == 200, executed.text
+    assert captured["create"].sender == "normalization"
+    assert captured["create"].recipient == "parser"
+    assert captured["create"].runtime_run_id == runtime_run_id
+    assert captured["create"].status == "pending"
+    assert captured["create"].readback_evidence is None
+    assert captured["execute"]["requirement_id"] == "abc"
+    assert captured["execute"]["expected_revision"] == 3
+    assert missing.status_code == 404
+    assert missing.json()["detail"]["error"] == "requirement_not_found"
+    assert invalid.status_code == 422

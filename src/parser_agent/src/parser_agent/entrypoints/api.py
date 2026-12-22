@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 import hmac
+import json
 from pathlib import Path
 import threading
 from uuid import uuid4
@@ -16,7 +17,9 @@ from parser_agent.agent.cli import make_agent
 from parser_agent.agent.modes import StandaloneTargetMode
 from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
+from parser_agent.domain.models.requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement
 from parser_agent.entrypoints import ingest, trace_analysis
+from parser_agent.services import requirements as requirement_service
 from parser_agent.services import runtime
 
 
@@ -45,6 +48,31 @@ class ResearchRequest(ObservationRequest):
         default=None,
         description="Optional deterministic no-match diagnosis from the preceding parse attempt",
     )
+
+
+class ExtractionRequirementCreate(BaseModel):
+    """Trusted Normalization input for one parser-owned extraction requirement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parent_requirement_id: str | None = Field(default=None, description="Normalization transformation identity")
+    causation_ids: list[str] = Field(default_factory=list, description="Ordered root and intermediate requirement IDs")
+    runtime_run_id: str | None = Field(default=None, min_length=32, max_length=32, description="External runtime run")
+    parser_id: str = Field(description="Parser that must provide the missing capture")
+    field: str = Field(description="Required capture selected by Normalization")
+    expected_contract: ExtractionContract = Field(description="Type and constraints of the required capture")
+    evidence: list[str] = Field(min_length=1, description="RAW observations proving the requirement")
+    golden_tests: list[ExtractionGolden] = Field(min_length=1, description="Exact replay cases required for closing")
+    blocking: bool = Field(default=True, description="Whether upstream work must wait for this capture")
+    base_parser_release: int = Field(ge=0, description="Parser release on which the capture was missing")
+
+
+class RequirementExecuteRequest(BaseModel):
+    """Optimistic-concurrency guard for a synchronous requirement resume."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_revision: int | None = Field(default=None, ge=0, description="Exact requirement revision expected by the caller")
 
 
 def _public_record(record: dict) -> dict:
@@ -125,6 +153,8 @@ def create_app(
     worker_enabled: bool | None = None,
     research_runner: Callable | None = None,
     agent_factory: Callable | None = None,
+    extraction_research_runner: Callable | None = None,
+    extraction_replay_runner: Callable | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     target_mode = settings.require_target_mode()
@@ -271,6 +301,132 @@ def create_app(
             "active_release": after.version,
             "open_feedback": len(runtime.list_feedback("open", agent="parser")),
         }, http_request)
+
+    def default_extraction_research(current: ExtractionRequirement, checkpoint: Callable[[dict], None]) -> dict:
+        runner = research_runner or run_observation
+        factory = agent_factory or make_agent
+        trace_metrics: dict = {}
+
+        def started(case: dict) -> None:
+            checkpoint({"stage": "case_started", "case_id": case["case_id"]})
+
+        response, research_id = runner(
+            factory(target_mode),
+            current.evidence[0],
+            show_response=False,
+            show_tools=False,
+            compact_tools=True,
+            guidance=json.dumps({
+                "kind": "extraction_requirement",
+                "requirement": current.model_dump(mode="json"),
+            }, ensure_ascii=False),
+            trace_path=Path(settings.ingestion_trace_dir) / "requirements" / f"{uuid4().hex}.jsonl",
+            trace_context={
+                "source": "parser_requirement",
+                "target_mode": target_mode,
+                "runtime_run_id": current.runtime_run_id,
+                "requirement_id": current.requirement_id,
+            },
+            trace_metrics=trace_metrics,
+            case_started=started,
+            target_mode=target_mode,
+        )
+        after = runtime.load_active()
+        parsed = runtime.parse(current.evidence[0], current.parser_id)
+        return {
+            "ok": bool(
+                response.parser_id == current.parser_id
+                and response.decision != "unknown"
+                and parsed.get("ok")
+                and after.version > current.base_parser_release
+            ),
+            "error": None if parsed.get("ok") else "requirement_research_failed",
+            "parser_release": after.version,
+            "case_id": getattr(response, "case_id", None),
+            "research_id": research_id,
+            "draft_id": getattr(response, "draft_id", None),
+            "trace_id": trace_metrics.get("trace_id"),
+            "parse": parsed,
+        }
+
+    def default_extraction_replay(current: ExtractionRequirement, parser_release: int) -> dict:
+        cases = []
+        for golden in current.golden_tests:
+            parsed = runtime.parse(golden.raw, current.parser_id)
+            captures = parsed.get("captures", {})
+            if not parsed.get("ok"):
+                return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw, "parse": parsed}
+            for field, expected in golden.expected.items():
+                if captures.get(field) != expected:
+                    return {
+                        "ok": False,
+                        "error": "requirement_replay_failed",
+                        "case": golden.raw,
+                        "field": field,
+                        "expected": expected,
+                        "actual": captures.get(field),
+                    }
+            value = captures.get(current.field)
+            if value is None and not current.expected_contract.nullable:
+                return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw}
+            if value is not None:
+                minimum = current.expected_contract.minimum
+                maximum = current.expected_contract.maximum
+                if (minimum is not None or maximum is not None) and not isinstance(value, (int, float)):
+                    return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw}
+                if minimum is not None and value < minimum or maximum is not None and value > maximum:
+                    return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw}
+            cases.append({"raw": golden.raw, "captures": captures, "expected": golden.expected})
+        return {
+            "ok": True,
+            "parser_release": parser_release,
+            "readback": {"cases": cases, "errors": []},
+        }
+
+    @app.post("/v1/requirements", dependencies=[Depends(authorize)])
+    def create_requirement(request: ExtractionRequirementCreate, http_request: HttpRequest) -> dict:
+        runtime_run_id = _runtime_run_id(http_request)
+        if runtime_run_id is not None and request.runtime_run_id not in {None, runtime_run_id}:
+            return {"ok": False, "error": "requirement_conflict"}
+        requirement = ExtractionRequirement(
+            **request.model_dump(exclude={"runtime_run_id"}),
+            runtime_run_id=runtime_run_id or request.runtime_run_id,
+        )
+        return _with_run_id(requirement_service.create_requirement(requirement), http_request)
+
+    @app.get("/v1/requirements", dependencies=[Depends(authorize)])
+    def list_requirements(
+        status: str | None = None,
+        runtime_run_id: str | None = None,
+        parent_requirement_id: str | None = None,
+        limit: int = 100,
+    ) -> dict:
+        items = requirement_service.list_requirements(
+            status=status,
+            runtime_run_id=runtime_run_id,
+            parent_requirement_id=parent_requirement_id,
+            limit=limit,
+        )
+        return {"ok": True, "items": items, "total": len(items)}
+
+    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize)])
+    def get_requirement(requirement_id: str) -> dict:
+        item = requirement_service.get_requirement(requirement_id)
+        if item is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "requirement_not_found", "requirement_id": requirement_id},
+            )
+        return {"ok": True, "requirement": item}
+
+    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize)])
+    def execute_requirement(requirement_id: str, request: RequirementExecuteRequest) -> dict:
+        return requirement_service.execute_requirement(
+            requirement_id,
+            expected_revision=request.expected_revision,
+            research_runner=extraction_research_runner or default_extraction_research,
+            replay_runner=extraction_replay_runner or default_extraction_replay,
+        )
 
     @app.post("/v1/observations", dependencies=[Depends(authorize)])
     def submit_observation(request: ObservationRequest) -> dict:

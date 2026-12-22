@@ -37,6 +37,7 @@ from taxonomy_agent.domain.models.mp_siem import (
     MpUntilToken,
     MpVariableRef,
 )
+from taxonomy_agent.domain.models.requirements import SemanticRequirement, SemanticTransition
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.domain.models.search import TaxonomyDocument, TaxonomyDocumentKind
 from taxonomy_agent.domain.models.tool_results import ToolResult
@@ -51,6 +52,8 @@ __all__ = [
     "CoordinatedEventPayload",
     "ERROR_CATALOG",
     "ObservationCase",
+    "SemanticRequirement",
+    "SemanticTransition",
     "TaxonomyResponse",
     "TaxonomyVerdict",
     "ToolResult",

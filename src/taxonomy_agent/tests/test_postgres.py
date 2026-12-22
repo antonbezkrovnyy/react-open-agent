@@ -36,6 +36,7 @@ TAXONOMY_TABLES = (
     "taxonomy_analysis_findings",
     "taxonomy_analysis_runs",
     "taxonomy_mp_xp_artifacts",
+    "taxonomy_semantic_requirements",
     "taxonomy_traces",
     "taxonomy_cases",
     "taxonomy_semantic_embeddings",

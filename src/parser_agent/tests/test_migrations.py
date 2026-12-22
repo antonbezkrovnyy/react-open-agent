@@ -28,6 +28,7 @@ def test_parser_migrations_round_trip(postgres_registry):
     assert {
         "parser_dream_runs", "parser_dream_artifacts", "parser_ingestion_outbox",
         "parser_observation_traces", "parser_analysis_runs", "parser_analysis_findings",
+        "parser_extraction_requirements",
     }.issubset(inspect(target).get_table_names())
     research_columns = {column["name"] for column in inspect(target).get_columns("parser_research")}
     assert {"response_ru", "report_ru"}.issubset(research_columns)

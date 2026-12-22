@@ -116,4 +116,5 @@ def test_normalization_storage_uses_distinct_tables(postgres_registry):
         "normalization_analysis_findings",
         "normalization_cases",
         "extraction_requirements",
+        "normalization_transformation_requirements",
     }

@@ -14,6 +14,7 @@ class ApiSettings(BaseSettings):
     host: str = Field(default="127.0.0.1", validation_alias="NORMALIZATION_API_HOST")
     port: int = Field(default=8801, ge=1, le=65535, validation_alias="NORMALIZATION_API_PORT")
     bearer_token: str | None = Field(default=None, validation_alias="NORMALIZATION_API_BEARER_TOKEN")
+    parser_url: str = Field(default="http://127.0.0.1:8800", validation_alias="NORMALIZATION_PARSER_URL")
     mode: Literal["native", "mp"] = Field(default="native", validation_alias="NORMALIZATION_MODE")
     trace_dir: str = Field(default="tmp/normalization-api", validation_alias="NORMALIZATION_TRACE_DIR")
     trace_retention: int = Field(default=5, gt=0, validation_alias="NORMALIZATION_TRACE_RETENTION")

@@ -1,0 +1,165 @@
+import pytest
+
+from parser_agent.domain.models.requirements import (
+    ExtractionContract,
+    ExtractionGolden,
+    ExtractionRequirement,
+    ExtractionTransition,
+)
+from parser_agent.services import requirements as requirement_service
+from parser_agent.services.exchange import resolve_request
+from parser_agent.storage import requirements as requirement_repository
+from parser_agent.storage.db import session_scope, utc_datetime
+
+
+pytestmark = pytest.mark.db
+
+
+def requirement(field="required_capture") -> ExtractionRequirement:
+    return ExtractionRequirement(
+        parent_requirement_id="parent-1",
+        causation_ids=["root-1", "parent-1"],
+        runtime_run_id="a" * 32,
+        parser_id="custom.event",
+        field=field,
+        expected_contract=ExtractionContract(type="string"),
+        evidence=["raw message"],
+        golden_tests=[ExtractionGolden(raw="raw message", expected={field: "raw message"})],
+        base_parser_release=0,
+    ).identified()
+
+
+def test_requirement_resume_checkpoints_and_protected_closing():
+    created = requirement_service.create_requirement(requirement())
+    assert created["ok"] is True and created["deduplicated"] is False
+    requirement_id = created["requirement"]["requirement_id"]
+    calls = {"research": 0, "replay": 0}
+
+    def research(current, checkpoint):
+        calls["research"] += 1
+        checkpoint({"case_id": "case-1", "draft_id": "draft-1"})
+        return {"ok": True, "parser_release": 1, "case_id": "case-1", "research_id": 7, "draft_id": "draft-1"}
+
+    def replay(current, parser_release):
+        calls["replay"] += 1
+        assert current.field == "required_capture"
+        return {
+            "ok": True,
+            "parser_release": parser_release,
+            "readback": {"captures": {"required_capture": "raw message"}, "errors": []},
+        }
+
+    closed = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=0,
+        research_runner=research,
+        replay_runner=replay,
+    )
+    assert closed["ok"] is True, closed
+    stored = closed["requirement"]
+    assert stored["status"] == "succeeded"
+    assert stored["parser_release"] == 1
+    assert stored["checkpoint"]["case_id"] == "case-1"
+    assert stored["checkpoint"]["draft_id"] == "draft-1"
+    assert stored["checkpoint"]["stage"] == "replay_passed"
+    assert stored["readback_evidence"]["captures"]["required_capture"] == "raw message"
+
+    repeated = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=stored["revision"],
+        research_runner=research,
+        replay_runner=replay,
+    )
+    assert repeated["ok"] is True and repeated["deduplicated"] is True
+    assert calls == {"research": 1, "replay": 1}
+    stale = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=0,
+        research_runner=research,
+        replay_runner=replay,
+    )
+    assert stale["error"] == "requirement_revision_conflict"
+
+
+def test_legacy_exchange_resolve_cannot_close_typed_requirement():
+    created = requirement_service.create_requirement(requirement("legacy_resolve_capture"))
+    requirement_id = created["requirement"]["requirement_id"]
+    legacy = resolve_request(requirement_id, "must not close a typed extraction requirement")
+    assert legacy["error"] == "exchange_request_not_found"
+    current = requirement_service.get_requirement(requirement_id)
+    assert current["status"] == "pending"
+    assert current["revision"] == 0
+
+
+def test_failed_execution_resumes_without_duplicate_creation():
+    created = requirement_service.create_requirement(requirement("resumable_capture"))
+    requirement_id = created["requirement"]["requirement_id"]
+    failed = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=0,
+        research_runner=lambda current, checkpoint: {"ok": False, "error": "requirement_research_failed"},
+        replay_runner=lambda current, release: {"ok": True},
+    )
+    assert failed["requirement"]["status"] == "failed"
+    revision = failed["requirement"]["revision"]
+    recovered = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=revision,
+        research_runner=lambda current, checkpoint: {"ok": True, "parser_release": 2},
+        replay_runner=lambda current, release: {
+            "ok": True,
+            "parser_release": release,
+            "readback": {"captures": {"resumable_capture": "raw message"}},
+        },
+    )
+    assert recovered["ok"] is True, recovered
+    assert recovered["requirement"]["status"] == "succeeded"
+    assert requirement_service.create_requirement(requirement("resumable_capture"))["deduplicated"] is True
+
+
+def test_storage_rejects_success_without_release_or_readback():
+    created = requirement_service.create_requirement(requirement("unproven_capture"))
+    current = ExtractionRequirement.model_validate(created["requirement"]).model_copy(update={
+        "status": "running",
+        "revision": 1,
+        "history": [ExtractionTransition(
+            from_status="pending",
+            to_status="running",
+            at=utc_datetime().isoformat(),
+            parser_release=0,
+            note="start",
+        )],
+    })
+    with session_scope() as session:
+        started = requirement_repository.update_requirement(session, current)
+        assert started["ok"] is True
+    current = ExtractionRequirement.model_validate(started["requirement"])
+    closing = current.model_copy(update={
+        "status": "succeeded",
+        "parser_release": 1,
+        "revision": 2,
+        "history": [*current.history, ExtractionTransition(
+            from_status="running",
+            to_status="succeeded",
+            at=utc_datetime().isoformat(),
+            parser_release=1,
+            note="unproven close",
+        )],
+    })
+    with session_scope() as session:
+        rejected = requirement_repository.update_requirement(session, closing)
+        assert rejected["error"] == "requirement_readback_required"
+    with_readback = closing.model_copy(update={"readback_evidence": {"captures": {}}})
+    with_readback = with_readback.model_copy(update={"parser_release": 0})
+    with_readback = with_readback.model_copy(update={
+        "history": [*current.history, ExtractionTransition(
+            from_status="running",
+            to_status="succeeded",
+            at=utc_datetime().isoformat(),
+            parser_release=0,
+            note="stale close",
+        )],
+    })
+    with session_scope() as session:
+        stale = requirement_repository.update_requirement(session, with_readback)
+        assert stale["error"] == "requirement_release_mismatch"

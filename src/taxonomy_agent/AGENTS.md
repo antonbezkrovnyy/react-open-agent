@@ -149,6 +149,12 @@ text/content_hash. Индекс
   `TAXONOMY_TRACE_RETENTION` (default 5) ограничивает artifacts per status.
 - `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
   baseline только после `succeeded`; auto-apply запрещён. Analysis run сам содержит runtime_run_id.
+- Migration 0006 добавляет `taxonomy_semantic_requirements`: root requirement, upstream Normalization ID,
+  exact revisions и waiting_normalization. Для одного события допустим `capabilities[]` bundle с общим
+  upstream и closing только после replay всех полей. Перед bundled mapping research Taxonomy через HTTP вызывает
+  Normalization `POST /v1/maintenance/refresh-parser-pins`, затем подтверждает старые mappings через
+  `refresh_normalization_release`. Taxonomy RequirementClient возобновляет уже succeeded upstream по read-back
+  без повторного stale-revision execute и закрывается только final mapping replay.
 - Migration 0005 добавляет `taxonomy_mp_xp_artifacts`: exact formula/graph bytes, official validation и
   case/research/runtime/release lineage. Новый mapping и XP сохраняются в одной publication transaction;
   `/v1/mp-artifacts` и `/v1/mp-artifacts/{id}/{formula.xp|formulas_graph.json|validation.json|package.zip}`
@@ -167,11 +173,11 @@ just test-fast     # только pytest; БД не нужна
 
 ## Известные ограничения
 
-- Taxonomy не подключена к `src/web` и не имеет exchange с parser/normalization;
-  typed observation и собственный feedback — текущие границы среза.
+- Taxonomy не подключена к `src/web`; typed observation, собственный feedback и durable semantic
+  RequirementClient к Normalization — текущие границы среза. Прямого Exchange с Parser у неё нет.
 - Nonempty unused reason — структурная, а не смысловая гарантия. После правок prompt
   нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
 - Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
-  Outbox, Dream, resume и controller repairs отсутствуют намеренно.
+  Outbox, Taxonomy Dream и scheduled workers отсутствуют намеренно; durable requirement resume реализован.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

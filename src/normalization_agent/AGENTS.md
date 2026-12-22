@@ -94,6 +94,8 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   типизированы в `config.ApiSettings`; database URLs остаются у storage.
 - `POST /v1/normalize` принимает RAW, parser_id/context, parser release и опциональные captures/trace.
   Engine независимо повторяет parser и сверяет переданные доказательства; LLM/case/outbox не создаются.
+- `POST /v1/maintenance/refresh-parser-pins` — owning HTTP seam для обязательного Dream refresh перед
+  downstream research; без stale profiles возвращает `unchanged`, при failed gates не запускает downstream case.
 - Отдельный `POST /v1/research` — явный authoring: fixed generic task, case, живой agent loop,
   `allow_save=True + allow_publish=True` и replay исходной RAW после публикации. Gateway вызывает его
   только при `normalization_profile_not_found`; blocked/replay failure не выдаются за normalized result.
@@ -108,6 +110,12 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
   baseline только после `succeeded`; auto-apply запрещён. `NORMALIZATION_MODE=native|mp` выбирается на
   процесс и передаётся в research вместо hardcoded target; default native не меняет старое поведение.
+- Migration 0010 добавляет `normalization_transformation_requirements`. Taxonomy передаёт только semantic
+  capability/type/evidence; для одного события допустим `capabilities[]` bundle. Normalization сам выбирает
+  parser fields и actual normalized identities, при необходимости вызывает Parser `/v1/requirements`, один раз
+  запускает bundled research после closing всех dependencies и обязательного Dream refresh_parser_pins,
+  а закрывается только replay всех capabilities. `waiting_parser` — resumable статус, existing release допустим
+  без новой публикации.
 
 ## Controller target modes и coordinated WP5a
 

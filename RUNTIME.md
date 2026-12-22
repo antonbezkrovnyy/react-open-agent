@@ -205,6 +205,53 @@ ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `
 `external_acceptance=not_run`: пользователь выполняет последующий MP import отдельно. Native target не создаёт
 XP и сохраняет прежний mapping-only результат.
 
+### Reverse requirements: Taxonomy → Normalization → Parser
+
+Если Taxonomy не хватает semantic input, она создаёт requirement только по смыслу и evidence, без навязанного
+canonical field/capture. Normalization сам выбирает parser field и actual normalized identity, при необходимости
+эскалирует в Parser, затем повторяет свой replay. Taxonomy возобновляет mapping research после upstream closing.
+
+```text
+Taxonomy pending/waiting_normalization
+  → Normalization pending/running/waiting_parser
+  → Parser pending/running → exact golden replay
+  → Normalization replay и actual field identity
+  → Taxonomy mapping replay и succeeded
+```
+
+Все три owning stores сохраняют exact revision, parent/causation IDs, partial case/draft/release IDs и append-only
+history. Для нескольких полей одного события используется `capabilities[]`: dependencies отдельные, а bundled
+Normalization/Taxonomy research один; bundle закрывается только после replay всех полей. `pending/running/waiting_*`
+не являются успехом; повторный execute продолжает только с текущей revision. Если downstream research уже падал
+после closing upstream, resume использует durable succeeded upstream/read-back и не повторяет его со старой revision.
+Перед bundled Taxonomy research Normalization сначала выполняет Dream refresh parser pins через owning HTTP
+`POST /v1/maintenance/refresh-parser-pins`, затем Taxonomy подтверждает старые mappings fresh exact-event replay.
+Legacy `resolve_request` и `requirement-action activate` не закрывают новые typed requirements без read-back.
+
+```powershell
+# Root semantic requirement; Gateway создаёт runtime_run_id
+$body = @{
+  parser_id = "backup.job.status_kv"
+  semantic_capability = "backup.latency_ms"
+  expected_contract = @{ type = "integer"; minimum = 0 }
+  evidence = @(@{ raw = $raw; value = 120 })
+  base_parser_release = 3
+  base_normalization_release = 3
+  base_taxonomy_release = 3
+} | ConvertTo-Json -Depth 8
+$requirement = Invoke-RestMethod -Method Post "http://127.0.0.1:8880/v1/requirements" -Body $body -ContentType "application/json"
+
+# Resume строго с фактической revision и runtime_run_id
+$execute = @{ expected_revision = $requirement.requirement.revision } | ConvertTo-Json
+Invoke-RestMethod -Method Post "http://127.0.0.1:8880/v1/requirements/$($requirement.requirement.requirement_id)/execute" `
+  -Headers @{ "X-Runtime-Run-Id" = $requirement.runtime_run_id } -Body $execute -ContentType "application/json"
+```
+
+`GET /v1/requirements` и `/v1/requirements/{id}` возвращают owning history/read-back. Gateway не исполняет требования:
+его audit run становится `succeeded` только после final replay, pending остаётся `running`, failure — `failed`.
+Живой повторяемый пример — `src/runtime_gateway/scripts/smoke_reverse_requirements_live.py`; переменная
+`REVERSE_REQUIREMENT_ID` возобновляет существующий requirement с его durable runtime run вместо создания нового.
+
 ## 5. Что делает каждый агент
 
 | Стадия | Runtime вход | Runtime выход | Authoring при отсутствии правила |
@@ -222,7 +269,7 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
 - **Parser ↔ Normalization при authoring:** общая PostgreSQL, публичный parser runtime seam и typed
   Exchange/feedback для недостающих captures; таблицы и миграции раздельные.
 - **Normalization → Taxonomy:** фактический `NormalizationResult`, ParserDefinition и FieldDefinition
-  metadata. Отдельного Exchange с Taxonomy пока нет.
+  metadata для forward runtime; обратный путь — Taxonomy semantic requirements в Normalization HTTP API.
 - **Combined RuleSpec/RuleBundle:** `coordinated_workflow` и `rule_orchestration` остаются отдельным
   контуром; Gateway их не импортирует.
 
@@ -239,7 +286,9 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
 
 - `POST /v1/normalize` — deterministic normalization; переданные captures/trace сверяются с независимым
   parser execution, `parser_release` защищает стык от гонки публикации;
-- `POST /v1/research` — case + agent loop + `allow_save/allow_publish` + replay после отсутствующего profile.
+- `POST /v1/research` — case + agent loop + `allow_save/allow_publish` + replay после отсутствующего profile;
+- `POST /v1/maintenance/refresh-parser-pins` — owning Dream refresh для downstream Taxonomy, с `unchanged` без
+  stale profiles и typed failure при непройденных regression/publication gates.
 
 ### Taxonomy
 

@@ -513,6 +513,104 @@ def create_app(
             _RUNTIME_RUN_ID.reset(run_token)
             _CURRENT_STAGE.reset(stage_token)
 
+    @app.post("/v1/requirements", dependencies=[Depends(authorize)])
+    def create_semantic_requirement(input: dict, http_request: Request) -> dict:
+        raw = next(
+            (
+                item["raw"]
+                for item in input.get("evidence", [])
+                if isinstance(item, dict) and isinstance(item.get("raw"), str)
+            ),
+            "semantic requirement",
+        )
+        runtime_run_id = runs.create_run(raw, target="event", authoring="auto")
+        token = _RUNTIME_RUN_ID.set(runtime_run_id)
+        try:
+            body = request(
+                "POST",
+                "taxonomy_requirement",
+                settings.taxonomy_url,
+                "/v1/requirements",
+                payload=input,
+                timeout_seconds=settings.authoring_timeout_seconds,
+                correlation_id=runtime_run_id,
+                track_stage=False,
+            )
+            if body.get("ok") is True:
+                runs.finish_run(runtime_run_id, status="running", result=body)
+            else:
+                runs.finish_run(runtime_run_id, status="failed", error=body)
+            return {**body, "runtime_run_id": runtime_run_id}
+        except UpstreamError as error:
+            error.detail["runtime_run_id"] = runtime_run_id
+            runs.finish_run(runtime_run_id, status="failed", error=error.detail)
+            raise
+        finally:
+            _RUNTIME_RUN_ID.reset(token)
+
+    @app.get("/v1/requirements", dependencies=[Depends(authorize)])
+    def list_semantic_requirements(status: str | None = None, runtime_run_id: str | None = None) -> dict:
+        query = httpx.QueryParams({
+            key: value
+            for key, value in {"status": status, "runtime_run_id": runtime_run_id, "limit": 100}.items()
+            if value is not None
+        })
+        return request(
+            "GET",
+            "taxonomy_requirement",
+            settings.taxonomy_url,
+            f"/v1/requirements?{query}",
+            correlation_id=runtime_run_id,
+            track_stage=False,
+        )
+
+    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize)])
+    def get_semantic_requirement(requirement_id: str, http_request: Request) -> dict:
+        runtime_run_id = http_request.headers.get("x-runtime-run-id")
+        return request(
+            "GET",
+            "taxonomy_requirement",
+            settings.taxonomy_url,
+            f"/v1/requirements/{requirement_id}",
+            correlation_id=runtime_run_id,
+            track_stage=False,
+        )
+
+    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize)])
+    def execute_semantic_requirement(requirement_id: str, input: dict, http_request: Request) -> dict:
+        runtime_run_id = http_request.headers.get("x-runtime-run-id")
+        try:
+            body = request(
+                "POST",
+                "taxonomy_requirement",
+                settings.taxonomy_url,
+                f"/v1/requirements/{requirement_id}/execute",
+                payload=input,
+                timeout_seconds=settings.authoring_timeout_seconds,
+                correlation_id=runtime_run_id,
+                track_stage=False,
+            )
+        except UpstreamError as error:
+            if runtime_run_id and runs.get_run(runtime_run_id) is not None:
+                runs.finish_run(runtime_run_id, status="failed", error=error.detail)
+            raise
+        if runtime_run_id and runs.get_run(runtime_run_id) is not None:
+            requirement_body = body.get("requirement")
+            requirement = requirement_body if isinstance(requirement_body, dict) else {}
+            if body.get("ok") is True and requirement.get("status") == "succeeded":
+                run_status = "succeeded"
+            elif body.get("error") in {"normalization_requirement_pending", "parser_requirement_pending"}:
+                run_status = "running"
+            else:
+                run_status = "failed"
+            runs.finish_run(
+                runtime_run_id,
+                status=run_status,
+                result=body if run_status != "failed" else None,
+                error=None if run_status != "failed" else body,
+            )
+        return body
+
     @app.get("/v1/mp-artifacts", dependencies=[Depends(authorize)])
     def list_mp_artifacts(runtime_run_id: str | None = None, parser_id: str | None = None) -> dict:
         query = httpx.QueryParams({

@@ -35,6 +35,7 @@ from .registry import (
     make_layer,
 )
 from .case import CaseForm, ObservationCase
+from .requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement, ExtractionTransition
 from .coordinated import (
     CoordinatedApplicability,
     CoordinatedCapture,
@@ -80,6 +81,11 @@ __all__ = [
     "CaptureCondition",
     "ParserDefinition",
     "RegistrySnapshot",
+    # durable reverse requirements
+    "ExtractionContract",
+    "ExtractionGolden",
+    "ExtractionRequirement",
+    "ExtractionTransition",
     # исследование и вердикт LLM
     "StructureNode",
     "FormatFeature",

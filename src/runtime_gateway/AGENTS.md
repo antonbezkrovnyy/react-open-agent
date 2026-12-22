@@ -24,6 +24,9 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   Read models are allowlisted and omit host paths, DSNs, tokens and arbitrary tool payloads.
 - Normalization/Taxonomy analysis is deterministic and read-only except its own audit runs/findings.
   Baselines advance only after succeeded audits; failed analysis cannot mutate a registry or close feedback.
+- `/v1/requirements` is a proxy for the owning Taxonomy RequirementClient, not a Gateway controller.
+  Root creation assigns a Gateway runtime_run_id and durable audit run; execute propagates exact revisions
+  and marks run succeeded only after the final replay, pending remains running and failures remain failed.
 - Taxonomy owns validated MP XP bytes in `taxonomy_mp_xp_artifacts`. Gateway returns `mp_artifact` metadata
   and proxies exact formula/graph/validation/ZIP downloads through `/v1/mp-artifacts`; it never stores XP
   in runtime run JSON or claims MP import acceptance. Native-tooling MP mappings remain a separate mode.

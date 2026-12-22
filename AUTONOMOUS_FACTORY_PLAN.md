@@ -26,9 +26,16 @@
   repair research 6 сохранил artifact `45f0d6a253d5b6f1f2daddebecd2164233cd40976ee4abdae41bd213da17faad`
   после обязательного replay полного parser negative set; positive normalized, все 5 negatives rejected,
   включая invalid port/PRI. ZIP/formula независимо скачаны через Gateway и совпали по bytes/hashes.
-- **Этап 2B не выполнен.** Reverse Exchange отсутствует.
+- **Этап 2B выполнен для MP consumer.** Taxonomy/Normalization/Parser владеют typed durable requirements,
+  revisions/checkpoints, bundled `capabilities[]`, protected resume и replay-only closing. Live CEF bundle
+  `a6bc4706487395932c88f65d7160e6f52453c638645dbc99cfcb0f2c8c614478` закрыт на releases 7/7/5 со всеми
+  `src_ip`/`timestamp`/`user_name`; `latency_ms` bundle `b4726906d6c004fde0dab01ba558b4151890df0c00333368a025113e19d08834`
+  закрыт на releases 8/9/7 с `backup_latency_ms=120` и `numfield2=120`. Оба повторно прошли `authoring=never`,
+  новых feedback нет. Dream `b1464702-1110-49a4-94f1-33670e4bacff` прошёл equivalence и опубликовал
+  Normalization 10; Taxonomy rebase 8 и оба replay на 8/10/8 зелёные, 10 старых feedback закрыты с evidence,
+  open feedback 0. Автоматическое обнаружение missing semantic input в `/v1/process` пока отдельно не включено.
 - **Этапы 3–7 не выполнены.** В частности, нативный Factory Core/Origin/modules, Taxonomy Dream и
-  сквозная reverse-цепочка пока нельзя считать готовыми.
+  reverse-цепочку у Factory consumer пока нельзя считать готовыми.
 
 ## 1. Цель
 
@@ -68,9 +75,7 @@ Dream и trace analysis. Это не разрешение механически
 Отсутствуют и должны быть построены, а не объявлены готовыми:
 
 - Taxonomy Dream;
-- Taxonomy Exchange и сквозная reverse-цепочка требований;
-- read-only trace/feedback analysis у Normalization и Taxonomy;
-- единый run/observability contract и read API по всем стадиям;
+- автоматическое обнаружение missing semantic input в `/v1/process` и reverse-цепочка у будущего Factory consumer;
 - собственный Taxonomy Factory, его Core/modules/storage/runtime и автономный research;
 - доказанный общий Dream/analysis acceptance на одном стеке.
 

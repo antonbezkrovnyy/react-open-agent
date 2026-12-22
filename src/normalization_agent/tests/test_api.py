@@ -178,6 +178,51 @@ def test_stale_profiles_require_successful_dream_before_research(monkeypatch):
     assert response.json()["error"] == "normalization_maintenance_failed"
 
 
+def test_refresh_parser_pins_maintenance_is_explicit():
+    class StaleService(FakeNormalizationService):
+        def __init__(self, maintenance_ok):
+            super().__init__()
+            self.parser_snapshot = SimpleNamespace(version=2)
+            self.snapshot = SimpleNamespace(
+                version=1,
+                normalization_profiles=[SimpleNamespace(parser_id="custom.old", parser_release=1)],
+            )
+            self.maintenance_ok = maintenance_ok
+            self.dream_calls = []
+
+        def dream(self, apply, force, runner):
+            self.dream_calls.append((apply, force, runner))
+            if self.maintenance_ok:
+                self.snapshot.version = 2
+            return {"application": {"ok": self.maintenance_ok}}
+
+    runtime_run_id = "f" * 32
+    refreshed = StaleService(maintenance_ok=True)
+    with TestClient(create_app(ApiSettings(), normalization_service=refreshed)) as client:
+        response = client.post(
+            "/v1/maintenance/refresh-parser-pins",
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
+    assert response.json()["ok"] is True
+    assert response.json()["status"] == "refreshed"
+    assert response.json()["active_release"] == 2
+    assert response.json()["refreshed_profiles"] == ["custom.old"]
+    assert response.json()["runtime_run_id"] == runtime_run_id
+    assert len(refreshed.dream_calls) == 1
+    assert refreshed.dream_calls[0][0:2] == (True, True)
+
+    failed = StaleService(maintenance_ok=False)
+    with TestClient(create_app(ApiSettings(), normalization_service=failed)) as client:
+        rejected = client.post("/v1/maintenance/refresh-parser-pins")
+    assert rejected.json()["error"] == "normalization_maintenance_failed"
+
+    with TestClient(create_app(ApiSettings(), normalization_service=FakeNormalizationService())) as client:
+        unchanged = client.post("/v1/maintenance/refresh-parser-pins")
+    assert unchanged.json()["ok"] is True
+    assert unchanged.json()["status"] == "unchanged"
+    assert unchanged.json()["refreshed_profiles"] == []
+
+
 def test_process_mode_is_propagated_to_research(monkeypatch):
     service = FakeNormalizationService()
     calls = []
@@ -295,3 +340,47 @@ def test_api_requires_configured_bearer_token():
     assert denied.json()["detail"]["error"] == "api_unauthorized"
     assert allowed.status_code == 200
     assert allowed.json()["settings"]["bearer_token"] is True
+
+
+def test_transformation_api_uses_owned_models_and_revision_guard(monkeypatch):
+    captured = {}
+
+    def create(requirement):
+        captured["create"] = requirement
+        return {"ok": True, "requirement": requirement.model_dump(mode="json")}
+
+    def execute(requirement_id, **kwargs):
+        captured["execute"] = {"requirement_id": requirement_id, **kwargs}
+        return {"ok": True, "requirement": captured["create"].model_dump(mode="json")}
+
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.create_requirement", create)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.execute_requirement", execute)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.get_requirement", lambda requirement_id: None)
+    payload = {
+        "parent_requirement_id": "taxonomy-root",
+        "causation_ids": ["taxonomy-root"],
+        "parser_id": "custom.event",
+        "semantic_capability": "source.ip",
+        "expected_contract": {"type": "ip"},
+        "evidence": [{"raw": "raw message", "value": "192.0.2.10"}],
+        "base_parser_release": 0,
+        "base_normalization_release": 0,
+    }
+    runtime_run_id = "c" * 32
+    with TestClient(create_app(ApiSettings(), normalization_service=FakeNormalizationService())) as client:
+        created = client.post("/v1/requirements", json=payload, headers={"X-Runtime-Run-Id": runtime_run_id})
+        executed = client.post("/v1/requirements/abc/execute", json={"expected_revision": 4})
+        missing = client.get("/v1/requirements/missing")
+        invalid = client.post("/v1/requirements", json={**payload, "status": "succeeded"})
+    assert created.status_code == 200, created.text
+    assert executed.status_code == 200, executed.text
+    assert captured["create"].sender == "taxonomy"
+    assert captured["create"].recipient == "normalization"
+    assert captured["create"].runtime_run_id == runtime_run_id
+    assert captured["create"].status == "pending"
+    assert captured["create"].readback_evidence is None
+    assert captured["execute"]["requirement_id"] == "abc"
+    assert captured["execute"]["expected_revision"] == 4
+    assert missing.status_code == 404
+    assert missing.json()["detail"]["error"] == "requirement_not_found"
+    assert invalid.status_code == 422

@@ -53,6 +53,25 @@ class ExtractionRequirementRecord(Base):
     updated_at: Mapped[str] = mapped_column(String)
 
 
+class TransformationRequirementRecord(Base):
+    __tablename__ = "normalization_transformation_requirements"
+
+    requirement_id: Mapped[str] = mapped_column(String, primary_key=True)
+    dedup_key: Mapped[str] = mapped_column(String, unique=True, index=True)
+    parent_requirement_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    runtime_run_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    parser_requirement_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    parser_id: Mapped[str] = mapped_column(String, index=True)
+    semantic_capability: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String, index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    base_parser_release: Mapped[int] = mapped_column(Integer)
+    base_normalization_release: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
 class NormalizationDraftRecord(Base):
     __tablename__ = "normalization_drafts"
     draft_id: Mapped[str] = mapped_column(String, primary_key=True)

@@ -50,8 +50,8 @@
   исполняемом capture.
 - Taxonomy самостоятельно отображает normalized-поля в MP SIEM, используя полный
   taxonomy reference, обычный/semantic поиск и mapping lineage. RAW не является
-  источником mapping. В текущем срезе taxonomy принимает только typed observation;
-  exchange с предыдущими агентами у неё ещё не реализован.
+  источником mapping. Runtime принимает typed observation; при недостающем semantic input
+  Taxonomy RequirementClient запрашивает capabilities у Normalization через typed durable Exchange.
 - MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
   `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse
   dependencies. Не является реализацией XP и не заменяет официальный runtime.
@@ -66,7 +66,10 @@
   `runtime_run_id` связывает stage/traces/feedback/analysis всех агентов; read-only анализ имеет
   собственные audit runs/findings и не меняет Registry. В Taxonomy `target_mode=mp` итогом является
   durable downloadable XP (formula/graph/report в общей БД), а не только MP event; Gateway проксирует
-  downloads, MP import не заявляется. Корневой Compose не включает Web/Rust и не заявляет production HA/TLS.
+  downloads, MP import не заявляется. Reverse Exchange владеют Taxonomy RequirementClient и
+  Normalization/Parser RequirementControllers: durable revisions/checkpoints, waiting upstream и closing
+  только после replay/read-back; Gateway лишь проксирует `/v1/requirements` и отражает run status.
+  Корневой Compose не включает Web/Rust и не заявляет production HA/TLS.
 - Rule Orchestration (`src/rule_orchestration`) — детерминированная библиотека Semantic
   RuleSpec, RuleBundle и target backends, вызываемая coordinated workflow. Это не четвёртый
   LLM-агент, runtime или общее ядро: reverse imports запрещены, MP/KUMA-семантика в

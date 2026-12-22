@@ -175,6 +175,10 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   добавляет `runtime_run_id` в `parser_observation_traces` и `parser_analysis_runs`; read APIs возвращают
   traces/feedback/analysis без host paths, фильтруются по точному external ID.
   Режим фиксирован при старте процесса; native/mp не смешиваются внутри agent instance.
+- Migration 0011 добавляет Parser-owned `parser_extraction_requirements`: typed contract, parent/causation,
+  revisions и partial case/draft/release checkpoints. `POST /v1/requirements` создаёт только pending,
+  `/execute` использует обычный research и закрывается только exact golden replay на новом release;
+  `pending/running/failed/blocked` возобновляются по exact revision, legacy resolve не закрывает их.
 - Ingestion identity включает target mode; workers выбирают только свой target и используют
   target-scoped advisory lock. Миграция `0009` backfill-ит старые записи как native.
 - Полный каталог env, defaults, caller-controlled и code-owned constants — `SETTINGS.md`;

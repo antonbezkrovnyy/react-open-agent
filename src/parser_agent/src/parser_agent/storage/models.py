@@ -221,6 +221,23 @@ class AnalysisFindingRecord(Base):
     )
 
 
+class ExtractionRequirementRecord(Base):
+    __tablename__ = "parser_extraction_requirements"
+
+    requirement_id: Mapped[str] = mapped_column(String, primary_key=True)
+    dedup_key: Mapped[str] = mapped_column(String, unique=True, index=True)
+    parent_requirement_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    runtime_run_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    parser_id: Mapped[str] = mapped_column(String, index=True)
+    field: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String, index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    base_parser_release: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ResearchRecord(Base):
     __tablename__ = "parser_research"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

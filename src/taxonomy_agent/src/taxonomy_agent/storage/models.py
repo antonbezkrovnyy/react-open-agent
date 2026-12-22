@@ -124,6 +124,27 @@ class TaxonomyMpXpArtifactRecord(Base):
     created_at: Mapped[str] = mapped_column(String)
 
 
+class TaxonomySemanticRequirementRecord(Base):
+    """Durable semantic requirement and its upstream/final closing lineage."""
+
+    __tablename__ = "taxonomy_semantic_requirements"
+
+    requirement_id: Mapped[str] = mapped_column(String, primary_key=True)
+    dedup_key: Mapped[str] = mapped_column(String, unique=True, index=True)
+    upstream_requirement_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    runtime_run_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    parser_id: Mapped[str] = mapped_column(String, index=True)
+    semantic_capability: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String, index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    base_parser_release: Mapped[int] = mapped_column(Integer)
+    base_normalization_release: Mapped[int] = mapped_column(Integer)
+    base_taxonomy_release: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
 class TaxonomyTraceRecord(Base):
     """One compressed taxonomy trace linked to an external runtime run and local research."""
 
