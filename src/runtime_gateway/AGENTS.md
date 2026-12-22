@@ -41,10 +41,11 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
 - The root `compose.yaml` is local/loopback runtime infrastructure, not a claim of production HA,
   TLS, network policy or multi-tenant authn/authz. Web and Rust are outside this stack. SearXNG is
   included for bounded documentation research; Gateway does not receive LLM credentials.
-- `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_authoring_docker.py`
-  starts with empty registries, uses real LLM authoring in all three agents, correlates traces/analysis
-  by runtime_run_id and proves replay with `authoring=never` after restart. Both use separate Compose
-  projects/volumes and never reset existing user registries.
+- `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_factory_docker.py` additionally
+  proves default-Factory empty registry, model-authored genesis, typed process and identical restart replay.
+  `smoke_authoring_docker.py` starts with empty registries, uses real LLM authoring in all three agents,
+  correlates traces/analysis by runtime_run_id and proves replay with `authoring=never` after restart. All use
+  separate Compose projects/volumes and never reset existing user registries.
 
 Checks: `uv run ruff check .`, `uv run pyright`, `uv run pytest -q`. From the repository root,
 validate topology with `$env:PARSER_TARGET_MODE="native"; docker compose config --quiet`.

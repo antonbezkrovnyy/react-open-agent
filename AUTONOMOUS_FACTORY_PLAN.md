@@ -44,7 +44,9 @@
   `TAXONOMY_MODE`/`RUNTIME_TAXONOMY_MODE` default `factory`; MP — явный opt-in. Migration 0007, genesis,
   exact-base drafts, двунаправленный scope guard, deterministic Taxonomy/Gateway `/v1/map` и typed FactoryResult
   работают без `FactoryResult.origin`. Non-empty MP upgrade/read acceptance и MP Docker smoke зелёные;
-  Taxonomy 250, Gateway 26 и 6 PostgreSQL tests прошли.
+  Taxonomy 250, Gateway 26 и 6 PostgreSQL tests прошли. Isolated default-Factory Docker acceptance опубликовал
+  model-authored genesis 1 (`b13ed5ec27fd2fcc8182ce17ad50c36ae103258607ab9471b146c4adfdd79e48`),
+  подтвердил `origin_v1`, typed `/v1/process`, identical replay до/после restart и нулевые cases/MP artifacts.
 - **Этапы 4–7 не выполнены.** ClickHouse/Parquet data plane, autonomous Factory research, Taxonomy Dream и
   reverse-цепочку у Factory consumer пока нельзя считать готовыми.
 

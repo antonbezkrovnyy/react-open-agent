@@ -251,6 +251,8 @@ Factory `/v1/process` требует пользовательские immutable 
 Пустая Factory БД не получает synthetic Origin snapshot: genesis публикуется через owning `FactoryService` только
 после exact evidence. `/v1/research` пока возвращает `factory_research_not_implemented`; MP-only
 requirements/artifacts/analysis/traces/feedback в Factory mode отклоняются до side effects.
+Изолированный acceptance с genesis и restart — `src/runtime_gateway/scripts/smoke_factory_docker.py`; он создаёт
+и удаляет только отдельные project/volumes и не меняет существующие реестры.
 
 ### Reverse requirements: Taxonomy → Normalization → Parser (MP mode)
 
