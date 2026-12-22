@@ -33,6 +33,8 @@
   release, metadata, vectors and draft publication state; there is no partial publish.
   MP target additionally requires controller-owned official formula validation; exact XP bytes are inserted
   by the same transaction through `services.mp_artifacts`, with deterministic read-back and ZIP packaging.
+  `list_latest_mp_formulas` is the complete read-only latest-per-parser source for independent Logicore Export;
+  it has no list cap and performs no target-specific conversion.
 - Public `TaxonomyService.map` calls the existing NormalizationService, rebuilds its
   typed result, uses actual ParserDefinition/FieldDefinition metadata, resolves the
   active mapping for parser_id + normalization_release and returns MappingResult.

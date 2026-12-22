@@ -1,0 +1,1355 @@
+{
+  "image_id": "sha256:693ca14a3e6560fde967e14e919d9ead02b324aa911d492482e484059db0893e",
+  "date": "2026-11-11",
+  "reports_sha256": {
+    "native.json": "6c6ef46af71fcfd92f9b2aabb8614d77179beeed75f2bb392071f2a4f6ddfd4e",
+    "native-array.json": "d4bf64c5cdcada1885d5fd4491936e9189074c81be8f1ff7dab8d6e2aae6aad0",
+    "native-root-context.json": "b4c9c3e9a1c4680deb34a49d5e7e683f75f442429b089d4c991758d66e6848f9",
+    "native-numeric.json": "c44f81b0601c62939acdaef2c620864baccfd68533956661d27f96d2d19ccd7f",
+    "native-unicode-number.json": "74db066c7fb0913bf5c7453a755db438f5351df03b9e1ba85e2c9dbcebd54b16"
+  },
+  "cases": [
+    {
+      "name": "audit/JSON_ordinary_zero",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/a/0)\ndatafield2=string(($v/a/0)==null)\ndatafield3=string($v[\"a\"][0])\ndatafield4=string(($v[\"a\"][0])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield3": "first",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_zero_suffix",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/a[0])\ndatafield2=string(($v/a[0])==null)\ndatafield3=string($v[\"a\"][0])\ndatafield4=string(($v[\"a\"][0])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield3": "first",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_repeated_suffix",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows[1][0]/k)\ndatafield2=string(($v/rows[1][0]/k)==null)\ndatafield3=string($v[\"rows\"][1][0][\"k\"])\ndatafield4=string(($v[\"rows\"][1][0][\"k\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_attribute_zero",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/@a[0])\ndatafield2=string(($v/@a[0])==null)\ndatafield3=string($v[\"@a\"][0])\ndatafield4=string(($v[\"@a\"][0])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_missing",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/absent/key)\ndatafield2=string(($v/absent/key)==null)\ndatafield3=string($v[\"absent\"][\"key\"])\ndatafield4=string(($v[\"absent\"][\"key\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_int",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/n)\ndatafield2=string(($v/n)==null)\ndatafield3=string($v[\"n\"])\ndatafield4=string(($v[\"n\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "7",
+        "datafield2": "false",
+        "datafield3": "7",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_bool",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/b)\ndatafield2=string(($v/b)==null)\ndatafield3=string($v[\"b\"])\ndatafield4=string(($v[\"b\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "true",
+        "datafield2": "false",
+        "datafield3": "true",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_null",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/none)\ndatafield2=string(($v/none)==null)\ndatafield3=string($v[\"none\"])\ndatafield4=string(($v[\"none\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_object",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/o)\ndatafield2=string(($v/o)==null)\ndatafield3=string($v[\"o\"])\ndatafield4=string(($v[\"o\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_array",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/a)\ndatafield2=string(($v/a)==null)\ndatafield3=string($v[\"a\"])\ndatafield4=string(($v[\"a\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_dotted",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/dot.key)\ndatafield2=string(($v/dot.key)==null)\ndatafield3=string($v[\"dot.key\"])\ndatafield4=string(($v[\"dot.key\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "dot",
+        "datafield2": "false",
+        "datafield3": "dot",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_ordinary_keyword_prefix",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/anderson)\ndatafield2=string(($v/anderson)==null)\ndatafield3=string($v[\"anderson\"])\ndatafield4=string(($v[\"anderson\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "prefix",
+        "datafield2": "false",
+        "datafield3": "prefix",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_zero",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/a/0)\ndatafield2=string(($v/a/0)==null)\ndatafield3=string($v[\"a\"][0])\ndatafield4=string(($v[\"a\"][0])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield3": "first",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_zero_suffix",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/a[0])\ndatafield2=string(($v/a[0])==null)\ndatafield3=string($v[\"a\"][0])\ndatafield4=string(($v[\"a\"][0])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield3": "first",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_repeated_suffix",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows[1][0]/k)\ndatafield2=string(($v/rows[1][0]/k)==null)\ndatafield3=string($v[\"rows\"][1][0][\"k\"])\ndatafield4=string(($v[\"rows\"][1][0][\"k\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_attribute_zero",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/@a[0])\ndatafield2=string(($v/@a[0])==null)\ndatafield3=string($v[\"@a\"][0])\ndatafield4=string(($v[\"@a\"][0])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_missing",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/absent/key)\ndatafield2=string(($v/absent/key)==null)\ndatafield3=string($v[\"absent\"][\"key\"])\ndatafield4=string(($v[\"absent\"][\"key\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_int",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/n)\ndatafield2=string(($v/n)==null)\ndatafield3=string($v[\"n\"])\ndatafield4=string(($v[\"n\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "7",
+        "datafield2": "false",
+        "datafield3": "7",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_bool",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/b)\ndatafield2=string(($v/b)==null)\ndatafield3=string($v[\"b\"])\ndatafield4=string(($v[\"b\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "true",
+        "datafield2": "false",
+        "datafield3": "true",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_null",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/none)\ndatafield2=string(($v/none)==null)\ndatafield3=string($v[\"none\"])\ndatafield4=string(($v[\"none\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_object",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/o)\ndatafield2=string(($v/o)==null)\ndatafield3=string($v[\"o\"])\ndatafield4=string(($v[\"o\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_array",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/a)\ndatafield2=string(($v/a)==null)\ndatafield3=string($v[\"a\"])\ndatafield4=string(($v[\"a\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_dotted",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/dot.key)\ndatafield2=string(($v/dot.key)==null)\ndatafield3=string($v[\"dot.key\"])\ndatafield4=string(($v[\"dot.key\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "dot",
+        "datafield2": "false",
+        "datafield3": "dot",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_ordinary_keyword_prefix",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/anderson)\ndatafield2=string(($v/anderson)==null)\ndatafield3=string($v[\"anderson\"])\ndatafield4=string(($v[\"anderson\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "prefix",
+        "datafield2": "false",
+        "datafield3": "prefix",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TEXT_ordinary_suffix",
+      "formula": "TEXT=\"probe\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows[1]/k)\ndatafield2=string(($v/rows[1]/k)==null)\ndatafield3=string($v[\"rows\"][1][\"k\"])\ndatafield4=string(($v[\"rows\"][1][\"k\"])==null)\n",
+      "raw": "probe",
+      "mime": "TEXT",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "datafield2": "false",
+        "datafield3": "second",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TABULAR_ordinary_suffix",
+      "formula": "TABULAR=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows[1]/k)\ndatafield2=string(($v/rows[1]/k)==null)\ndatafield3=string($v[\"rows\"][1][\"k\"])\ndatafield4=string(($v[\"rows\"][1][\"k\"])==null)\n",
+      "raw": "{}",
+      "mime": "TABULAR",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "datafield2": "false",
+        "datafield3": "second",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/EVENTLOG_ordinary_suffix",
+      "formula": "EVENTLOG=\"\"\n$v=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows[1]/k)\ndatafield2=string(($v/rows[1]/k)==null)\ndatafield3=string($v[\"rows\"][1][\"k\"])\ndatafield4=string(($v[\"rows\"][1][\"k\"])==null)\n",
+      "raw": "{\"Event\":{\"System\":{}}}",
+      "mime": "EVENTLOG",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "datafield2": "false",
+        "datafield3": "second",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_repeated_zero_end",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1][0])\ndatafield2=string(($root/item[1][0])==null)\ndatafield3=string($root[\"item\"][1][0])\ndatafield4=string(($root[\"item\"][1][0])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "two",
+        "datafield2": "false",
+        "datafield3": "two",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_repeated_zero_attribute",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1][0]/@a)\ndatafield2=string(($root/item[1][0]/@a)==null)\ndatafield3=string($root[\"item\"][1][0][\"@a\"])\ndatafield4=string(($root[\"item\"][1][0][\"@a\"])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "datafield2": "false",
+        "datafield3": "second",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_root_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/0)\ndatafield2=string(($root/0)==null)\ndatafield3=string($root[0])\ndatafield4=string(($root[0])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_empty",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/empty)\ndatafield2=string(($root/empty)==null)\ndatafield3=string($root[\"empty\"])\ndatafield4=string(($root[\"empty\"])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_missing",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/absent/child)\ndatafield2=string(($root/absent/child)==null)\ndatafield3=string($root[\"absent\"][\"child\"])\ndatafield4=string(($root[\"absent\"][\"child\"])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_element_object",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/o)\ndatafield2=string(($root/o)==null)\ndatafield3=string($root[\"o\"])\ndatafield4=string(($root[\"o\"])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_terminal_one_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/1/0)\ndatafield2=string(($root/item/1/0)==null)\ndatafield3=string($root[\"item\"][1][0])\ndatafield4=string(($root[\"item\"][1][0])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "two",
+        "datafield2": "false",
+        "datafield3": "two",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_bound_attribute_nonzero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1]/@a[1])\ndatafield2=string(($root/item[1]/@a[1])==null)\ndatafield3=string($root[\"item\"][1][\"@a\"][1])\ndatafield4=string(($root[\"item\"][1][\"@a\"][1])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_saved_zero",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$v=$root[$key]\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/0/@a)\ndatafield2=string(($v/0/@a)==null)\ndatafield3=string($v[0][\"@a\"])\ndatafield4=string(($v[0][\"@a\"])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield3": "first",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_overwritten_json",
+      "formula": "XML=\"root\"\n$root=json('{\"a\":[\"first\",\"second\"],\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}],\"@a\":\"attr\",\"dot.key\":\"dot\",\"true.child\":\"truth\",\"child.\":\"tail\",\"anderson\":\"prefix\",\"n\":7,\"b\":true,\"none\":null,\"o\":{\"key\":\"val\"}}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/rows[1]/k)\ndatafield2=string(($root/rows[1]/k)==null)\ndatafield3=string($root[\"rows\"][1][\"k\"])\ndatafield4=string(($root[\"rows\"][1][\"k\"])==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_or",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/or)\ndatafield2=string(($root/or)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_not",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/not)\ndatafield2=string(($root/not)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_then",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/then)\ndatafield2=string(($root/then)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_elif",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/elif)\ndatafield2=string(($root/elif)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_else",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/else)\ndatafield2=string(($root/else)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_endif",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/endif)\ndatafield2=string(($root/endif)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_switch",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/switch)\ndatafield2=string(($root/switch)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_case",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/case)\ndatafield2=string(($root/case)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_endswitch",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/endswitch)\ndatafield2=string(($root/endswitch)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_drop",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/drop)\ndatafield2=string(($root/drop)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_subformula",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/subformula)\ndatafield2=string(($root/subformula)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_endsubformula",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/endsubformula)\ndatafield2=string(($root/endsubformula)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_TABULAR",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/TABULAR)\ndatafield2=string(($root/TABULAR)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_JSON",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/JSON)\ndatafield2=string(($root/JSON)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_EVENTLOG",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/EVENTLOG)\ndatafield2=string(($root/EVENTLOG)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_false",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/false)\ndatafield2=string(($root/false)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_Subformula",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/Subformula)\ndatafield2=string(($root/Subformula)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_NULL",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/NULL)\ndatafield2=string(($root/NULL)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_True.child",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/True.child)\ndatafield2=string(($root/True.child)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_android",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/android)\ndatafield2=string(($root/android)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_orphan",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/orphan)\ndatafield2=string(($root/orphan)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_notable",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/notable)\ndatafield2=string(($root/notable)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_JSON.child",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/JSON.child)\ndatafield2=string(($root/JSON.child)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_@and",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@and)\ndatafield2=string(($root/@and)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_@XML",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@XML)\ndatafield2=string(($root/@XML)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_submessage",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/submessage)\ndatafield2=string(($root/submessage)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_while",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/while)\ndatafield2=string(($root/while)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_return",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/return)\ndatafield2=string(($root/return)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_foreach",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/foreach)\ndatafield2=string(($root/foreach)==null)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/suffix_newline_comment",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[ # index\n 1 ]/@a)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/double_comment_gap",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/ # first\n #second\n item/1/@a)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/attribute_digit_tail",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a1)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/leading_dot",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/.child)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/underscore_number",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/_1)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/numeric_exponent",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/1e2)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/numeric_underscore",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/1_0)\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/suffix_float",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1.0])\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/suffix_max",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[9223372036854775807])\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/suffix_over",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[9223372036854775808])\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/direct_slash_assignment",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/child=\"x\")\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/adjacent_array_tail",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1,2])\n",
+      "raw": "<root a=\"A\"><child>x</child><item a=\"first\">one<leaf>first</leaf></item><item a=\"second\">two<leaf>second</leaf></item><empty/><o><key>v</key></o></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/JSON_array_key",
+      "formula": "JSON=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/k)\ndatafield2=string(($v/rows/k)==null)\ndatafield3=string($v[\"rows\"][\"k\"])\ndatafield4=string(($v[\"rows\"][\"k\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_array_attribute",
+      "formula": "JSON=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/@a)\ndatafield2=string(($v/rows/@a)==null)\ndatafield3=string($v[\"rows\"][\"@a\"])\ndatafield4=string(($v[\"rows\"][\"@a\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_nested_arrays",
+      "formula": "JSON=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/nested/rows/k)\ndatafield2=string(($v/nested/rows/k)==null)\ndatafield3=string($v[\"nested\"][\"rows\"][\"k\"])\ndatafield4=string(($v[\"nested\"][\"rows\"][\"k\"])==null)\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "nested-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_array_key",
+      "formula": "XML=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/k)\ndatafield2=string(($v/rows/k)==null)\ndatafield3=string($v[\"rows\"][\"k\"])\ndatafield4=string(($v[\"rows\"][\"k\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_array_attribute",
+      "formula": "XML=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/@a)\ndatafield2=string(($v/rows/@a)==null)\ndatafield3=string($v[\"rows\"][\"@a\"])\ndatafield4=string(($v[\"rows\"][\"@a\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_nested_arrays",
+      "formula": "XML=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/nested/rows/k)\ndatafield2=string(($v/nested/rows/k)==null)\ndatafield3=string($v[\"nested\"][\"rows\"][\"k\"])\ndatafield4=string(($v[\"nested\"][\"rows\"][\"k\"])==null)\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "nested-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TEXT_array_key",
+      "formula": "TEXT=\"probe\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/k)\ndatafield2=string(($v/rows/k)==null)\ndatafield3=string($v[\"rows\"][\"k\"])\ndatafield4=string(($v[\"rows\"][\"k\"])==null)\n",
+      "raw": "probe",
+      "mime": "TEXT",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TEXT_array_attribute",
+      "formula": "TEXT=\"probe\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/@a)\ndatafield2=string(($v/rows/@a)==null)\ndatafield3=string($v[\"rows\"][\"@a\"])\ndatafield4=string(($v[\"rows\"][\"@a\"])==null)\n",
+      "raw": "probe",
+      "mime": "TEXT",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TEXT_nested_arrays",
+      "formula": "TEXT=\"probe\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/nested/rows/k)\ndatafield2=string(($v/nested/rows/k)==null)\ndatafield3=string($v[\"nested\"][\"rows\"][\"k\"])\ndatafield4=string(($v[\"nested\"][\"rows\"][\"k\"])==null)\n",
+      "raw": "probe",
+      "mime": "TEXT",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "nested-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TABULAR_array_key",
+      "formula": "TABULAR=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/k)\ndatafield2=string(($v/rows/k)==null)\ndatafield3=string($v[\"rows\"][\"k\"])\ndatafield4=string(($v[\"rows\"][\"k\"])==null)\n",
+      "raw": "{}",
+      "mime": "TABULAR",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TABULAR_array_attribute",
+      "formula": "TABULAR=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/@a)\ndatafield2=string(($v/rows/@a)==null)\ndatafield3=string($v[\"rows\"][\"@a\"])\ndatafield4=string(($v[\"rows\"][\"@a\"])==null)\n",
+      "raw": "{}",
+      "mime": "TABULAR",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/TABULAR_nested_arrays",
+      "formula": "TABULAR=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/nested/rows/k)\ndatafield2=string(($v/nested/rows/k)==null)\ndatafield3=string($v[\"nested\"][\"rows\"][\"k\"])\ndatafield4=string(($v[\"nested\"][\"rows\"][\"k\"])==null)\n",
+      "raw": "{}",
+      "mime": "TABULAR",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "nested-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/EVENTLOG_array_key",
+      "formula": "EVENTLOG=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/k)\ndatafield2=string(($v/rows/k)==null)\ndatafield3=string($v[\"rows\"][\"k\"])\ndatafield4=string(($v[\"rows\"][\"k\"])==null)\n",
+      "raw": "{\"Event\":{\"System\":{}}}",
+      "mime": "EVENTLOG",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/EVENTLOG_array_attribute",
+      "formula": "EVENTLOG=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/rows/@a)\ndatafield2=string(($v/rows/@a)==null)\ndatafield3=string($v[\"rows\"][\"@a\"])\ndatafield4=string(($v[\"rows\"][\"@a\"])==null)\n",
+      "raw": "{\"Event\":{\"System\":{}}}",
+      "mime": "EVENTLOG",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/EVENTLOG_nested_arrays",
+      "formula": "EVENTLOG=\"\"\n$v=json('{\"rows\":[{\"k\":\"first\",\"@a\":\"attr-first\"},{\"k\":\"second\"}],\"nested\":[{\"rows\":[{\"k\":\"nested-first\"}]}]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/nested/rows/k)\ndatafield2=string(($v/nested/rows/k)==null)\ndatafield3=string($v[\"nested\"][\"rows\"][\"k\"])\ndatafield4=string(($v[\"nested\"][\"rows\"][\"k\"])==null)\n",
+      "raw": "{\"Event\":{\"System\":{}}}",
+      "mime": "EVENTLOG",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "nested-first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_saved_implicit_first",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$v=$root[$key]\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($v/@a)\ndatafield2=string(($v/@a)==null)\ndatafield3=string($v[\"@a\"])\ndatafield4=string(($v[\"@a\"])==null)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "false",
+        "datafield4": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_Null",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/Null)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_nUlL",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/nUlL)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/key_AND",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/AND)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_Or",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/Or)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_NOT",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/NOT)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_IF",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/IF)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_Else",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/Else)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_Drop",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/Drop)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_xml",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/xml)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/key_Json",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/Json)\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/incomplete_comment",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=$root/################################",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/incomplete_line_comment",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=$root/ # no key\n",
+      "raw": "<root><item a=\"first\">one</item><item a=\"second\">two</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/root_repeat_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/0/0)\ndatafield2=string(($root/0/0)==null)\ndatafield3=string($root[0][0])\ndatafield4=string(($root[0][0])==null)\n",
+      "raw": "<root a=\"A\">ROOT<child>x</child></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_root_syntax_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($[\"root\"][0])\ndatafield2=string(($[\"root\"][0])==null)\ndatafield3=string($root[0])\ndatafield4=string(($root[0])==null)\n",
+      "raw": "<root a=\"A\">ROOT<child>x</child></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_group_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[(0)])\ndatafield2=string(($root[(0)])==null)\ndatafield3=string($root[0])\ndatafield4=string(($root[0])==null)\n",
+      "raw": "<root a=\"A\">ROOT<child>x</child></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_plus_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[+0])\ndatafield2=string(($root[+0])==null)\ndatafield3=string($root[0])\ndatafield4=string(($root[0])==null)\n",
+      "raw": "<root a=\"A\">ROOT<child>x</child></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_minus_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[-0])\ndatafield2=string(($root[-0])==null)\ndatafield3=string($root[0])\ndatafield4=string(($root[0])==null)\n",
+      "raw": "<root a=\"A\">ROOT<child>x</child></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_arithmetic_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[1-1])\ndatafield2=string(($root[1-1])==null)\ndatafield3=string($root[0])\ndatafield4=string(($root[0])==null)\n",
+      "raw": "<root a=\"A\">ROOT<child>x</child></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "true",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_leading_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/00)\ndatafield2=string(($root/00)==null)\ndatafield3=string($root[00])\ndatafield4=string(($root[00])==null)\n",
+      "raw": "<root a=\"A\">ROOT<child>x</child></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/condition_array_key",
+      "formula": "JSON=\"\"\nCOND=$rows/k==\"first\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=\"matched\"\n",
+      "raw": "{\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}]}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "matched",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/XML_parent_JSON_child_array",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\nsubmessage(\"JSON\",\"s\",'{\"rows\":[{\"k\":\"first\"},{\"k\":\"second\"}]}')\nsubformula \"s\"\nJSON=\"\"\ndatafield1=$rows/k\ndatafield2=string($rows[\"k\"]==null)\nendsubformula\n",
+      "raw": "<root/>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/JSON_parent_XML_child_saved_array",
+      "formula": "JSON=\"\"\ntime=\"2017-10-18T12:00:00Z\"\nsubmessage(\"XML\",\"s\",'<root><item a=\"first\"/><item a=\"second\"/></root>')\nsubformula \"s\"\nXML=\"root\"\n$key=\"item\"\n$v=$root[$key]\ndatafield1=$v/@a\ndatafield2=string($v[\"@a\"]==null)\nendsubformula\n",
+      "raw": "{}",
+      "mime": "JSON",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "datafield2": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_syntax_plus_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($[\"root\"][+0])\ndatafield2=string(($[\"root\"][+0])==null)\ndatafield3=string($root[+0])\ndatafield4=string(($root[+0])==null)\n",
+      "raw": "<root>ROOT<item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/root_syntax_group_zero",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($[\"root\"][(0)])\ndatafield2=string(($[\"root\"][(0)])==null)\ndatafield3=string($root[(0)])\ndatafield4=string(($root[(0)])==null)\n",
+      "raw": "<root>ROOT<item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield2": "false",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/long_suffix_leading_zeros",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001])\ndatafield2=string(($root/item[000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001])==null)\ndatafield3=string($root/item[1])\ndatafield4=string(($root/item[1])==null)\n",
+      "raw": "<root>ROOT<item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "datafield2": "false",
+        "datafield3": "second",
+        "datafield4": "false",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "audit/long_suffix_overflow",
+      "formula": "XML=\"root\"\n\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999])\ndatafield2=string(($root/item[99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999])==null)\ndatafield3=string($root/item[1])\ndatafield4=string(($root/item[1])==null)\n",
+      "raw": "<root>ROOT<item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/arabic_suffix",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[١])\n",
+      "raw": "<root><item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/fullwidth_suffix",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[０])\n",
+      "raw": "<root><item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/arabic_segment",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/١)\n",
+      "raw": "<root><item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    },
+    {
+      "name": "audit/fullwidth_segment",
+      "formula": "XML=\"root\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/０)\n",
+      "raw": "<root><item>first</item><item>second</item></root>",
+      "mime": "XML",
+      "compile_rc": 1
+    }
+  ]
+}

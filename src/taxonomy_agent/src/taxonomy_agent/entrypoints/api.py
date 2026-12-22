@@ -616,6 +616,11 @@ def create_app(
         )
         return {"ok": True, "items": items, "total": len(items)}
 
+    @app.get("/v1/mp-artifacts/latest-formulas", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    def latest_formulas() -> dict:
+        items = mp_artifact_service.list_latest_mp_formulas()
+        return {"ok": True, "items": items, "total": len(items)}
+
     @app.get("/v1/mp-artifacts/{artifact_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def get_artifact(artifact_id: str) -> dict:
         artifact = required_artifact(artifact_id)

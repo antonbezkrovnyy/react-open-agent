@@ -19,6 +19,7 @@ from taxonomy_agent.services.mp_artifacts import (
     _canonical_expected_event,
     artifact_package,
     get_mp_artifact,
+    list_latest_mp_formulas,
     list_mp_artifacts,
     prepare_mp_artifact,
     store_unchanged_mp_artifact,
@@ -304,6 +305,34 @@ def test_release_parser_artifact_cannot_be_replaced(observation):
     with pytest.raises((RuntimeError, ValueError), match="taxonomy_mp_artifact_mismatch"):
         store_unchanged_mp_artifact(conflicting, taxonomy_release=0)
     assert get_mp_artifact(original["artifact_id"]).public_dict() == original
+
+
+def test_latest_formula_source_returns_complete_latest_parser_set(taxonomy_service, observation):
+    assert list_latest_mp_formulas() == []
+
+    older = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=1)
+    latest = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=4)
+    other = store_unchanged_mp_artifact(
+        make_artifact(observation).model_copy(update={"parser_id": "aaa.other"}),
+        taxonomy_release=2,
+    )
+
+    items = list_latest_mp_formulas()
+    assert [item["parser_id"] for item in items] == sorted({observation.parser.parser_id, "aaa.other"})
+    by_parser = {item["parser_id"]: item for item in items}
+    assert by_parser[observation.parser.parser_id]["artifact_id"] == latest["artifact_id"]
+    assert by_parser[observation.parser.parser_id]["taxonomy_release"] == 4
+    assert by_parser["aaa.other"]["artifact_id"] == other["artifact_id"]
+    assert older["artifact_id"] not in {item["artifact_id"] for item in items}
+    for item in items:
+        assert item["formula"] == FORMULA.decode("utf-8")
+        assert item["formula_sha256"] == hashlib.sha256(FORMULA).hexdigest()
+        assert set(item) == {"artifact_id", "parser_id", "taxonomy_release", "formula_sha256", "formula"}
+
+    with TestClient(create_app(ApiSettings(mode="mp", target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
+        response = client.get("/v1/mp-artifacts/latest-formulas")
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "items": items, "total": 2}
 
 
 def test_artifact_api_downloads_exact_bytes_and_package(taxonomy_service, observation):

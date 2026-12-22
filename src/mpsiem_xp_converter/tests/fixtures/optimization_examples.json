@@ -1,0 +1,357 @@
+[
+    {
+        "source": "a or b",
+        "result": "a or b"
+    },
+    {
+        "source": "not true",
+        "result": "False"
+    },
+    {
+        "source": "not false",
+        "result": "True"
+    },
+    {
+        "source": "not not true",
+        "result": "True"
+    },
+    {
+        "source": "not not false",
+        "result": "False"
+    },
+    {
+        "source": "not (true and true)",
+        "result": "False"
+    },
+    {
+        "source": "not (true or false)",
+        "result": "False"
+    },
+    {
+        "separator": "================= EQ ======================="
+    },
+    {
+        "source": "null == null",
+        "result": "True"
+    },
+    {
+        "source": "'val' == null",
+        "result": "False"
+    },
+    {
+        "source": "null == 'val'",
+        "result": "False"
+    },
+    {
+        "source": "'val' == 'val'",
+        "result": "True"
+    },
+    {
+        "source": "'val1' == 'val2'",
+        "result": "False"
+    },
+    {
+        "source": "true == true",
+        "result": "True"
+    },
+    {
+        "source": "false == true",
+        "result": "False"
+    },
+    {
+        "source": "null == var",
+        "result": "None == var"
+    },
+    {
+        "source": "var == null",
+        "result": "var == None"
+    },
+    {
+        "source": "'val' == var",
+        "result": "'val' == var"
+    },
+    {
+        "source": "var == 'val'",
+        "result": "var == 'val'"
+    },
+    {
+        "source": "'2' == 2",
+        "result": "False"
+    },
+    {
+        "source": "'2' == true",
+        "result": "False"
+    },
+    {
+        "source": "2 == true",
+        "result": "False"
+    },
+    {
+        "source": "1 == true",
+        "result": "False"
+    },
+    {
+        "separator": "================= NQ ======================="
+    },
+    {
+        "source": "null != null",
+        "result": "False"
+    },
+    {
+        "source": "'val' != null",
+        "result": "True"
+    },
+    {
+        "source": "null != 'val'",
+        "result": "True"
+    },
+    {
+        "source": "'val' != 'val'",
+        "result": "False"
+    },
+    {
+        "source": "'val1' != 'val2'",
+        "result": "True"
+    },
+    {
+        "source": "true != true",
+        "result": "False"
+    },
+    {
+        "source": "false != true",
+        "result": "True"
+    },
+    {
+        "source": "null != var",
+        "result": "None != var"
+    },
+    {
+        "source": "var != null",
+        "result": "var != None"
+    },
+    {
+        "source": "'val' != var",
+        "result": "'val' != var"
+    },
+    {
+        "source": "var != 'val'",
+        "result": "var != 'val'"
+    },
+    {
+        "source": "'2' != 2",
+        "result": "True"
+    },
+    {
+        "source": "'2' != true",
+        "result": "True"
+    },
+    {
+        "source": "2 != true",
+        "result": "True"
+    },
+    {
+        "separator": "================= OR ======================="
+    },
+    {
+        "source": "var or true",
+        "result": "True"
+    },
+    {
+        "source": "true or var",
+        "result": "True"
+    },
+    {
+        "source": "true or true",
+        "result": "True"
+    },
+    {
+        "source": "var or false",
+        "result": "var"
+    },
+    {
+        "source": "false or var",
+        "result": "var"
+    },
+    {
+        "source": "false or false",
+        "result": "False"
+    },
+    {
+        "separator": "================= AND ======================="
+    },
+    {
+        "source": "var and true",
+        "result": "var"
+    },
+    {
+        "source": "true and var",
+        "result": "var"
+    },
+    {
+        "source": "true and true",
+        "result": "True"
+    },
+    {
+        "source": "var and false",
+        "result": "False"
+    },
+    {
+        "source": "false and var",
+        "result": "False"
+    },
+    {
+        "source": "false and false",
+        "result": "False"
+    },
+    {
+        "separator": "================= FUNCTIONS ======================="
+    },
+    {
+        "source": "lower('CASE')",
+        "result": "\"case\""
+    },
+    {
+        "source": "upper('case')",
+        "result": "\"CASE\""
+    },
+    {
+        "source": "lower(2)",
+        "result": "2"
+    },
+    {
+        "source": "upper(2)",
+        "result": "2"
+    },
+    {
+        "source": "lower(true)",
+        "result": "True"
+    },
+    {
+        "source": "upper(false)",
+        "result": "False"
+    },
+    {
+        "source": "in_list([lower('A1'), lower('B2'), lower('C3'), lower(e)], upper('case'))",
+        "result": "in_list([\"a1\", \"b2\", \"c3\", lower(e)], \"CASE\")"
+    },
+    {
+        "source": "match(lower('CASE'), e)",
+        "result": "match(\"case\", e)"
+    },
+    {
+        "source": "match(e, lower('CASE'))",
+        "result": "match(e, \"case\")"
+    },
+    {
+        "source": "match(upper('case'), e)",
+        "result": "match(\"CASE\", e)"
+    },
+    {
+        "source": "match(e, upper('case'))",
+        "result": "match(e, \"CASE\")"
+    },
+    {
+        "source": "in_list([2,3,4], 2)",
+        "result": "True"
+    },
+    {
+        "source": "in_list([2,3,4], 7)",
+        "result": "False"
+    },
+    {
+        "source": "not in_list([2,3,4], 7)",
+        "result": "True"
+    },
+    {
+        "source": "in_list([2,null,4], null)",
+        "result": "True"
+    },
+    {
+        "source": "in_list([2,null,lower('B'),var1,lower(var2)], 'b')",
+        "result": "True"
+    },
+    {
+        "source": "in_list([2,null,lower('B'),var1,lower(var2)], 'c')",
+        "result": "in_list([2, None, \"b\", var1, lower(var2)], 'c')"
+    },
+    {
+        "source": "in_list([], null)",
+        "result": "False"
+    },
+    {
+        "source": "in_list([var], null)",
+        "result": "in_list([var], None)"
+    },
+    {
+        "separator": "================= CUSTOM 01 ======================="
+    },
+    {
+        "source": "lower('CASE') == 'case'",
+        "result": "True"
+    },
+    {
+        "source": "lower('CASE') == null",
+        "result": "False"
+    },
+    {
+        "source": "lower('CASE') != 'case'",
+        "result": "False"
+    },
+    {
+        "source": "a == b or not (null == 'cc')",
+        "result": "True"
+    },
+    {
+        "source": "a == b or (not (null == 'cc'))",
+        "result": "True"
+    },
+    {
+        "source": "a == b and not (null == upper('case'))",
+        "result": "a == b"
+    },
+    {
+        "source": "a == b and not not (null == upper('case'))",
+        "result": "False"
+    },
+    {
+        "source": "a == b and not not (null == upper('case'))",
+        "result": "False"
+    },
+    {
+        "source": "a == b or (c == d and (lower('Case') == null))",
+        "result": "a == b"
+    },
+    {
+        "source": "a == b and (c == d and (lower('Case') == null))",
+        "result": "False"
+    },
+    {
+        "source": "not (lower('Case') == null)",
+        "result": "True"
+    },
+    {
+        "source": "var1 == lower(var2) or not in_list([2,null,lower('CASE')], 'b')",
+        "result": "True"
+    },
+
+    {
+        "source":"in_list([2,var,null,lower('CASE')], 'case') and in_list([2,null,lower('CASE'),var], null)",
+        "result": "True"
+    },
+    {
+        "source": "var1 == lower(var2) and not (in_list([2,var,null,lower('CASE')], 'case') and in_list([2,null,lower('CASE'),var], null))",
+        "result": "False"
+    },
+    {
+        "source": "not (var1 == lower(var2) and not (in_list([2,var,null,lower('CASE')], 'case') and in_list([2,null,lower('CASE'),var], null)))",
+        "result": "True"
+    },
+    {
+        "source": "match([lower('CASE'),lower('BOB')], 'test')",
+        "result": "match([\"case\", \"bob\"], 'test')"
+    },
+
+    {
+        "separator": "================= FINISH ======================="
+    }
+]

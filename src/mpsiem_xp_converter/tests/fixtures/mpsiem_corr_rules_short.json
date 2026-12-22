@@ -1,0 +1,45 @@
+[
+    {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example only 1",
+        "mpsiem_condition": "event_src.title == 1 and action == 'create' and msgid == 777"
+      },
+      {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example split for 2 groups + 1 NONE group ",
+        "mpsiem_condition": "in_list([\"12\", \"13\"], msgid) and (event_src.title == 1  or event_src.title == \"second\" or event_vendor == \"vendor\") and action == 'destroy'"
+      },
+      {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example NOT \"second\"",
+        "mpsiem_condition": "event_vendor == 'windows' and not (event_src.title == \"second\") and action == 'close'"
+      },
+      {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example only \"second\"",
+        "mpsiem_condition": "event_vendor == 'linnux' and (event_src.title == \"second\" or event_src.title == \"second\") and action == \"open\" or event_src.title == \"second\""
+      },
+      {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example remove correlation_name",
+        "mpsiem_condition": "event_vendor == 'any' and action == 'any' and correlation_name == null and msgid == 0"
+      },
+      {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example always true",
+        "mpsiem_condition": "event_vendor == 'any' and action == 'any' or correlation_name == null or (msgid == 0 and event_src.title == \"does_not_matter\" or action == 777)"
+      },
+      {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example always false",
+        "mpsiem_condition": "(msgid == 777 and correlation_name == \"SomeCorrelation\") and event_vendor == 'vendor' and event_src.title == \"does_not_matter\""
+      },
+      {
+        "id": "af456f85-3087-4b52-a8cd-8332e0d9ae4c",
+        "name": "example event-src null value",
+        "mpsiem_condition": "event_vendor == 'null-value' and event_src.title == null"
+      }
+
+
+        
+]

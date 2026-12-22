@@ -142,6 +142,23 @@ def list_mp_artifacts(*, runtime_run_id: str | None = None, parser_id: str | Non
         return [item.public_dict() for item in items]
 
 
+def list_latest_mp_formulas() -> list[dict]:
+    """Return the complete latest-per-parser formula source for independent target exporters."""
+    ensure_schema()
+    with DbSession(engine()) as session:
+        items = artifact_repository.list_latest_artifacts(session)
+        return [
+            {
+                "artifact_id": item.artifact_id,
+                "parser_id": item.parser_id,
+                "taxonomy_release": item.taxonomy_release,
+                "formula_sha256": item.formula_sha256,
+                "formula": item.formula.decode("utf-8"),
+            }
+            for item in items
+        ]
+
+
 def artifact_manifest(artifact: MpXpArtifact) -> dict:
     """Describe the exact downloadable package without host paths or SDK credentials."""
     manifest = artifact.public_dict()

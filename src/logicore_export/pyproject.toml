@@ -1,0 +1,98 @@
+[project]
+name = "logicore-export"
+version = "0.1.0"
+description = "Independent MP SIEM XP normalization export to Logicore Saturn YAML"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "mpsiem-xp-converter",
+    "httpx>=0.28,<1",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2.12,<3",
+]
+
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+logicore-export-api = "logicore_export.entrypoints.api:main"
+
+[dependency-groups]
+dev = [
+    "fastapi>=0.168.3",
+    "import-linter>=2.1",
+    "pyright>=1.1.400",
+    "pytest>=9.0.2",
+    "ruff>=0.15",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv.sources]
+mpsiem-xp-converter = { path = "../mpsiem_xp_converter", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = ["tmp", ".venv"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"
+include = ["src/logicore_export"]
+exclude = ["tests", ".venv", "tmp"]
+venvPath = "."
+venv = ".venv"
+
+[tool.importlinter]
+root_packages = ["logicore_export"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["logicore_export.domain"]
+forbidden_modules = [
+    "logicore_export.services",
+    "logicore_export.sources",
+    "logicore_export.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Conversion service has no transport or API dependencies"
+type = "forbidden"
+source_modules = ["logicore_export.services"]
+forbidden_modules = [
+    "logicore_export.sources",
+    "logicore_export.entrypoints",
+]
+
+[[tool.importlinter.contracts]]
+name = "Package never imports owning agents or their storage"
+type = "forbidden"
+source_modules = ["logicore_export"]
+forbidden_modules = [
+    "taxonomy_agent",
+    "parser_agent",
+    "normalization_agent",
+    "runtime_gateway",
+    "coordinated_workflow",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/logicore_export"]

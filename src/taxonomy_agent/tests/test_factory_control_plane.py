@@ -511,6 +511,7 @@ def test_factory_rejects_every_mp_only_route_before_registry_or_store_writes(
         ("GET", "/v1/requirements/missing", None),
         ("POST", "/v1/requirements/missing/execute", {}),
         ("GET", "/v1/mp-artifacts", None),
+        ("GET", "/v1/mp-artifacts/latest-formulas", None),
         ("GET", "/v1/mp-artifacts/missing", None),
         ("GET", "/v1/mp-artifacts/missing/formula.xp", None),
         ("GET", "/v1/mp-artifacts/missing/formulas_graph.json", None),

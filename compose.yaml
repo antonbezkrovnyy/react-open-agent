@@ -149,6 +149,31 @@ services:
       retries: 24
       start_period: 15s
 
+  logicore-export:
+    image: ${LOGICORE_EXPORT_IMAGE:-logicore-export:local}
+    build:
+      context: ./src
+      dockerfile: logicore_export/Dockerfile
+    restart: unless-stopped
+    environment:
+      LOGICORE_EXPORT_API_HOST: 0.0.0.0
+      LOGICORE_EXPORT_API_PORT: 8803
+      LOGICORE_EXPORT_API_BEARER_TOKEN: ${RUNTIME_API_BEARER_TOKEN:-}
+      LOGICORE_EXPORT_UPSTREAM_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
+      LOGICORE_EXPORT_TAXONOMY_URL: http://taxonomy:8802
+      LOGICORE_EXPORT_UPSTREAM_TIMEOUT_SECONDS: ${RUNTIME_UPSTREAM_TIMEOUT_SECONDS:-30}
+    depends_on:
+      taxonomy:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LOGICORE_EXPORT_API_PUBLISH_PORT:-8803}:8803"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8803/health/ready', timeout=2)\""]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+
   gateway:
     image: ${RUNTIME_GATEWAY_IMAGE:-runtime-gateway:local}
     build:

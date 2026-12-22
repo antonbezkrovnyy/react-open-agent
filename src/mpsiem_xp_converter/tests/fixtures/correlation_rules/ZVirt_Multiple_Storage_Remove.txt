@@ -1,0 +1,117 @@
+event Storage_Remove:
+    key: 
+    event_src.host, subject.account.name
+    filter{
+        filter::NotFromCorrelator()
+        and event_src.title == "zvirt"
+        and action == "remove"
+        and (
+                (
+                    object == "resource"
+                    and in_list(["data_center", "disk", "storage_domain"], object.type)
+                )
+                or (
+                    object == "file_object"
+                    and object.type == "snapshot"
+                )
+                or (
+                    object == "volume"
+                    and object.type == "gluster"
+                )
+        )
+        and status == "success"
+        and filter::CheckWL_Specific_Only("ZVirt_Multiple_Storage_Remove", lower(join(remove([event_src.host, subject.account.name], null), "|")))
+    }
+    
+rule ZVirt_Multiple_Storage_Remove: Storage_Remove[3,] timer 10m
+    init {
+        $labels = "w_auto|CheckWL_Specific_Only"
+        $count.subevents = 0
+    }
+
+    on Storage_Remove {
+        if $count.subevents == 0 then
+            $subject = subject
+            $action = action  # remove
+            $object = object  # file_object, resource, volume
+            $status = status  # success
+
+            $subject.account.id = subject.account.id
+            $subject.account.name = subject.account.name
+            $subject.account.domain = subject.account.domain
+            $subject.account.session_id = subject.account.session_id
+            $subject.account.privileges = subject.account.privileges
+            $subject.account.dn = subject.account.dn
+
+            $object.property = object.property
+            $object.value = object.value
+            $object.new_value = object.new_value
+            $object.type = object.type
+            $object.name = object.name
+            $object.id = object.id
+        
+            $chain_id = chain_id
+        
+            $event_src.ip = event_src.ip
+            $event_src.hostname = event_src.hostname
+            $event_src.fqdn = event_src.fqdn
+            $event_src.host = event_src.host
+            $event_src.asset = event_src.asset
+            $event_src.vendor = event_src.vendor
+            $event_src.title = event_src.title
+            $event_src.subsys = event_src.subsys
+            $event_src.id = event_src.id
+        
+            $alert.key = lower(join(remove([event_src.host, subject.account.name], null), "|"))
+        endif
+
+        if object.type == "data_center" and not in_list($data_centers, object.name) then
+            $data_centers = append($data_centers, object.name)
+        endif
+        if object.type == "disk" and not in_list($disks, object.name) then
+            $disks = append($disks, object.name)
+        endif
+        if object.type == "storage_domain" and not in_list($storage_domains, object.name) then
+            $storage_domains = append($storage_domains, object.name)
+        endif
+        if object.type == "snapshot" and not in_list($snapshots, object.name) then
+            $snapshots = append($snapshots, object.name)
+        endif
+        if object.type == "gluster" and not in_list($glusters, object.name) then
+            $glusters = append($glusters, object.name)
+        endif
+
+        $count.subevents = $count.subevents + 1
+    }
+
+emit {
+    $correlation_type = "event"
+
+    $importance = "high"
+
+    if length($data_centers) > 0 then
+        $datafield11 = "Data centers: " + lower(join($data_centers, ", "))
+    endif
+    if length($disks) > 0 then
+        $datafield12 = "Disks: " + lower(join($disks, ", "))
+    endif
+    if length($storage_domains) > 0 then
+        $datafield13 = "Storage domains: " + lower(join($storage_domains, ", "))
+    endif
+    if length($snapshots) > 0 then
+        $datafield14 = "Snapshots: " + lower(join($snapshots, ", "))
+    endif
+    if length($glusters) > 0 then
+        $datafield15 = "Glusters: " + lower(join($glusters, ", "))
+    endif
+    $alert.context = "Removed resources | " + join(remove([$datafield11, $datafield12, $datafield13, $datafield14, $datafield15], null), " | ")
+
+    $category.generic = "Attack"
+    $category.high = "Impact"
+    $category.low = "Data Destruction"
+
+    $incident.category = "UnauthorizedDataDeletion"
+    $incident.aggregation.key = join(remove([$correlation_name, $event_src.host, $subject.account.name], null), "|")
+    $incident.severity = $importance
+    $incident.aggregation.timeout = 2h 
+} 

@@ -1,0 +1,125 @@
+query Check_if_Local_Network($ipl) from Internal_Networks {
+  in_subnet($ipl, subnet)
+}
+
+query Check_Org_Networks($ipj) from External_Networks {
+  in_subnet($ipj, subnet)
+}
+
+#event Attack_detected_PTAF:
+#    key:
+#        src.ip, dst.ip
+#    filter {
+#        correlation_name == null
+#        and event_src.title == "application_firewall"
+#        and importance == "high"
+#        and object == "attack"
+#        and src.ip != null
+#        and dst.ip != null
+#        and (
+#            match(lower(dst.host), ".*pvv/-web1.*") or in_list(["188.254.86.133", "188.254.86.136", "192.168.54.12"], dst.ip)
+#            )
+#        and not (
+#            exec_query("Check_if_Local_Network", [src.ip])
+#            or in_list(["79.135.87.252", "86.107.21.253"], src.ip)
+#            )
+#    }
+    
+event Attack_detected_PTAF:
+    key:
+        src.ip, dst.ip
+    filter {
+        correlation_name == null
+        and event_src.title == "application_firewall"
+        and importance == "high"
+        and object == "attack"
+        and src.ip != null
+        and subject.name != null
+        and (
+            match(lower(dst.host), ".*fedsfm.ru") 
+            or in_list(["188.254.86.133", "188.254.86.136", "192.168.54.12"], dst.ip)
+            )
+        and not (
+            exec_query("Check_if_Local_Network", [src.ip])
+            or in_list(["79.135.87.252", "86.107.21.253"], src.ip)
+            )
+}
+
+#Kaspersky
+event Attack_detected_KSC:
+    key:
+        src.ip, dst.ip
+    filter {
+        correlation_name == null
+        and object == "attack"
+        and event_src.vendor == "kaspersky"
+        and src.ip != NULL
+        and (
+            match(lower(dst.host), ".*pvv/-web1.*") or in_list(["188.254.86.133", "188.254.86.136", "192.168.54.12"], dst.ip)
+            )
+        and not (
+            exec_query("Check_if_Local_Network", [src.ip])
+            or in_list(["79.135.87.252", "86.107.21.253"], src.ip)
+            )
+    }
+    
+rule JS_Attack_Detected_From_External_Host: ((Attack_detected_PTAF[4,] or Attack_detected_KSC[4,]) with different subject.name) timer 5m
+
+init {
+	$details_list = []
+    $details = ""
+}	
+
+ on Attack_detected_KSC {
+	$src.ip = coalesce(src.ip, "-")
+    $src.host = coalesce(src.host, "-")
+    $src.geo.org = coalesce(src.geo.org, src.geo.country, "-")
+    $dst.geo.org = coalesce(dst.geo.org, dst.geo.country, "-")
+    $dst.ip = coalesce(dst.ip, "-")
+    $dst.host = coalesce(dst.host, "-")
+    $dst.port = coalesce(dst.port, "-")
+    $object.name = coalesce(object.name, "-")
+    $reason = reason
+    $details_list = ["Протокол: " + coalesce(protocol, "-"), "Сигнатура: " + object.name, "Статус: " + object.state]
+   	$details = $details + join($details_list,"; ") + ";\n"
+   	$datafield1 = $details
+	# $event_src.host = "sd-dv01.sd.local"    
+    $event_src.ip = recv_ipv4
+} 
+
+on Attack_detected_PTAF {
+$src.ip = coalesce(src.ip, "-")
+   	$src.host = coalesce(src.host, "-")
+    $src.geo.org = coalesce(src.geo.org, src.geo.city, "-")
+    $dst.geo.org = coalesce(dst.geo.org, dst.geo.country, "-")
+    $dst.ip = coalesce(dst.ip, "-")
+    $dst.port = coalesce(assigned_dst_port, "-")
+    $dst.host = coalesce(dst.host, "-")
+    $subject.type = coalesce(subject.type, "-")
+    $datafield4 = coalesce(datafield4, "-")
+    $object.name = coalesce(subject.name, "-")
+    $action = coalesce(action, "-")
+    $details_list = ["Запрос: " + object.fullpath, "Протокол: " + coalesce(protocol, "-"), "Сигнатура: " + subject.name, "Статус: " + action]
+    $details = $details + join($details_list,"; ") + ";\n"
+    $datafield1 = $details
+    $datafield3 = coalesce(datafield3, "-")
+	$event_src.host = event_src.host
+	$event_src.ip = event_src.ip
+    $subject.account.name = subject.account.name
+} 
+
+#insert_into Suspicious_IP_Addresses {
+#	ip = $src.ip
+#}
+
+emit {
+    $correlation_name = "JS_Attack_Detected_From_External_Host"
+    #$correlation_type = "event"
+    $correlation_type = "incident"
+    
+    $incident.description = "Обнаружена атака от внешнего источника посредством IPS type_id=JS-MNA-004-001"
+    $incident.aggregation.key = join([$correlation_name, $dst.ip], "|")
+    $importance = "low"
+    $id = "JS_Attack_Detected_From_External_Host"
+    $incident.category = "CriticalVulnerabilityDetection"
+}

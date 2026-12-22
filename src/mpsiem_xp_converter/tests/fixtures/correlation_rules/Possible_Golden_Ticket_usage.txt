@@ -1,0 +1,109 @@
+event Groups_4627:
+    key:
+        object.name
+    filter {
+        correlation_name == null and
+        msgid == "4627" and
+        regex(object.group, ".*-520}.*", 0) != null and
+        regex(object.group, ".*-512}.*", 0) != null and
+		regex(object.group, ".*-518}.*", 0) != null and
+        regex(object.group, ".*-519}.*", 0) != null
+    }
+    
+event Revoked_4769:
+    key:
+        src.ip
+    filter {
+        correlation_name == null and
+        msgid == "4769" and
+        datafield4 == "TGT has been revoked"
+    }
+
+
+event KDC_failed_to_issue_ticket:
+    key:
+        object.name
+    filter {
+        correlation_name == null and
+        in_list(["37","38"], msgid)
+    }
+
+rule Possible_Golden_Ticket_usage: Revoked_4769 or KDC_failed_to_issue_ticket or Groups_4627
+
+    on Groups_4627 {
+    	$src.ip = src.ip
+        $subject.name = subject.name
+		$subject.domain = subject.domain
+		$subject.account.id = subject.account.id
+		$object.name = object.name
+		$event_src.host = event_src.host
+		$msgid = msgid
+		$object = object
+		$object.id = object.id
+		$object.account.name = object.account.name
+		$object.account.domain = object.account.domain
+		$object.account.id = object.account.id
+		$datafield1 = datafield1
+		$datafield2 = datafield2
+		$datafield3 = datafield3
+		$datafield4 = datafield4
+		$datafield5 = datafield5
+		$datafield6 = datafield6
+		$datafield8 = datafield8
+
+    }
+
+	on Revoked_4769 {
+        $src.ip = src.ip
+        $subject.name = subject.name
+		$subject.domain = subject.domain
+		$subject.account.id = subject.account.id
+		$object.name = object.name
+		$event_src.host = event_src.host
+		$msgid = msgid
+		$object = object
+		$object.id = object.id
+		$object.account.name = object.account.name
+		$object.account.domain = object.account.domain
+		$object.account.id = object.account.id
+		$datafield1 = datafield1
+		$datafield2 = datafield2
+		$datafield3 = datafield3
+		$datafield4 = datafield4
+		$datafield5 = datafield5
+		$datafield6 = datafield6
+		$datafield8 = datafield8
+
+    }
+
+    on KDC_failed_to_issue_ticket {
+        $subject.name = subject.name
+		$subject.domain = subject.domain
+		$subject.account.id = subject.account.id
+		$object.name = object.name
+		$event_src.host = event_src.host
+		$msgid = msgid
+		$object = object
+		$object.id = object.id
+		$object.account.name = object.account.name
+		$object.account.domain = object.account.domain
+		$object.account.id = object.account.id
+
+    }
+
+
+emit {
+    $correlation_name = "Possible_Golden_Ticket_usage"
+    $correlation_type = "event"
+    
+    $incident.description = "Потенциальное использование Golden Ticket type_id=JC-AC-020-014"
+
+    $importance = "high"
+    $id = "Possible_Golden_Ticket_usage"
+
+    $incident.severity = "high"
+    $incident.category = "CriticalVulnerabilityDetection"
+    $incident.type = "UserCompromising"
+    $incident.aggregation.time_window = "infinite"
+    $incident.aggregation.closed_behavior = "new"
+ }

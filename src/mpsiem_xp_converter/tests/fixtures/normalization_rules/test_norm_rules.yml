@@ -1,0 +1,948 @@
+rules:
+  - id: "test-1"
+    name: "Simple rule"
+    formula: |
+      TEXT = '{"<"NUMBER">"?} {time=DATETIME} {$ip=IPV4|$ip=IPV6|$host=HOSTNAME|} : {$st="Authenticated"|$st="Unable to authenticate"} httpd client (username {$uname=STRING})'
+
+      subject = "account"
+      status = switch $st
+          case "Authenticated" "success"
+          case "Unable to authenticate" "failure"
+      endswitch
+
+      subject.account.name = strip($uname, "", ")")
+      dst.hostname = $host
+      dst.ip = $ip
+
+      id = "PT_Juniper_Junos_syslog_http_web_auth"
+    expected_rule:
+      name: "Simple rule"
+      uuid: "test-1"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: TEXT
+          pattern: '{"<"NUMBER">"?} {time=DATETIME} {$ip=IPV4|$ip=IPV6|$host=HOSTNAME|} : {$st="Authenticated"|$st="Unable to authenticate"} httpd client (username {$uname=STRING})'
+        condition: null
+        body: |
+          ."subject" = "account";
+          ."status" = mp_string(switch_hash(
+            ."$st",
+            null,
+            ["Authenticated", "Unable to authenticate"],
+            "success",
+            "failure",
+          ));
+          ."subject_account_name" = mp_strip(."$uname", "", ")");
+          ."dst_hostname" = mp_string(."$host");
+          ."dst_ip" = mp_ipaddr(."$ip");
+          ."id" = "PT_Juniper_Junos_syslog_http_web_auth"
+  - id: "test-2"
+    name: "Rules without submessages may have temp vrl variables"
+    formula: |
+      TEXT = '{"<"NUMBER">"?} {time=DATETIME} {$ip=IPV4|$ip=IPV6|$host=HOSTNAME|} : {$st="Authenticated"|$st="Unable to authenticate"} {$r = REST}'
+
+      $tmp = lower($st)
+      subject = $tmp
+      status = switch $tmp
+          case "Authenticated" "success"
+          case "Unable to authenticate" "failure"
+      endswitch
+
+      $kv_syscall = keyvalue($r['SYSCALL'][0], ' ', '=')
+      datafield1 = $kv_syscall["auid"]
+      datafield2 = $kv_syscall["arr"][2]
+      
+      id = "test-2"
+    expected_rule:
+      name: "Rules without submessages may have temp vrl variables"
+      uuid: "test-2"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: TEXT
+          pattern: '{"<"NUMBER">"?} {time=DATETIME} {$ip=IPV4|$ip=IPV6|$host=HOSTNAME|} : {$st="Authenticated"|$st="Unable to authenticate"} {$r = REST}'
+        condition: null
+        body: |
+          vrl_tmp_kv_syscall = null;
+          vrl_tmp_tmp = null;
+          vrl_tmp_tmp = mp_lower(."$st");
+          ."subject" = mp_string(vrl_tmp_tmp);
+          ."status" = mp_string(switch_hash(
+            vrl_tmp_tmp,
+            null,
+            ["Authenticated", "Unable to authenticate"],
+            "success",
+            "failure",
+          ));
+          vrl_tmp_kv_syscall = mp_keyvalue(mp_get(."$r", ["SYSCALL", 0]), " ", "=");
+          ."datafield1" = mp_string(mp_get(vrl_tmp_kv_syscall, ["auid"]));
+          ."datafield2" = mp_string(mp_get(vrl_tmp_kv_syscall, ["arr", 2]));
+          ."id" = "test-2"
+  - id: "test-3"
+    name: "Rules with submessages should not have temp vrl variables"
+    formula: |
+      TEXT = '{"<"NUMBER">"?} {time=DATETIME} {$ip=IPV4|$ip=IPV6|$host=HOSTNAME|} : {$st="Authenticated"|$st="Unable to authenticate"} {$r = REST}'
+
+      submessage('JSON', 'multiscanner', $r)
+      subformula 'multiscanner'
+        JSON = 'scan_id'
+
+        subject.account.contact = $email['from_address']['address']
+        $temp_sender = csv(subject.account.contact, "@", "`")
+      endsubformula
+    
+      $tmp = lower($st)
+      subject = $tmp
+      status = switch $tmp
+          case "Authenticated" "success"
+          case "Unable to authenticate" "failure"
+      endswitch
+
+      $kv_syscall = keyvalue($r['SYSCALL'][0], ' ', '=')
+      datafield1 = $kv_syscall["auid"]
+      datafield2 = $kv_syscall["arr"][2]
+
+      datafield3 = $temp_sender
+      
+      id = "test-3"
+    expected_rule:
+      name: "Rules with submessages should not have temp vrl variables"
+      uuid: "test-3"
+      subformulas:
+        multiscanner:
+        - grok:
+            kind: JSON
+            pattern: scan_id
+          condition: null
+          body: |
+            ."subject_account_contact" = mp_string(mp_get(."$email", ["from_address", "address"]));
+            ."$temp_sender" = mp_csv(."subject_account_contact", "@", "`")
+      rule_info:
+        grok:
+          kind: TEXT
+          pattern: '{"<"NUMBER">"?} {time=DATETIME} {$ip=IPV4|$ip=IPV6|$host=HOSTNAME|} : {$st="Authenticated"|$st="Unable to authenticate"} {$r = REST}'
+        condition: null
+        body: |
+          . = mp_submessage("JSON", "multiscanner", ."$r", .);
+          ."$tmp" = mp_lower(."$st");
+          ."subject" = mp_string(."$tmp");
+          ."status" = mp_string(switch_hash(
+            ."$tmp",
+            null,
+            ["Authenticated", "Unable to authenticate"],
+            "success",
+            "failure",
+          ));
+          ."$kv_syscall" = mp_keyvalue(mp_get(."$r", ["SYSCALL", 0]), " ", "=");
+          ."datafield1" = mp_string(mp_get(."$kv_syscall", ["auid"]));
+          ."datafield2" = mp_string(mp_get(."$kv_syscall", ["arr", 2]));
+          ."datafield3" = mp_string(."$temp_sender");
+          ."id" = "test-3"
+
+  # Форматная строка EVENTLOG (OpenSpec add-eventlog-normalization, сценарий «EVENTLOG-формула»)
+  - id: "eventlog-format-1"
+    name: "EVENTLOG format string"
+    formula: |
+      EVENTLOG = 'EventID="4688"'
+      id = "PT_Microsoft_Windows_eventlog_4688_A_new_process_has_been_created"
+    expected_rule:
+      name: "EVENTLOG format string"
+      uuid: "eventlog-format-1"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="4688"'
+        condition: null
+        body: |
+          ."id" = "PT_Microsoft_Windows_eventlog_4688_A_new_process_has_been_created"
+
+  # Сценарий «Паттерн EVENTLOG с полем text»: паттерн переносится без изменений
+  - id: "eventlog-format-2"
+    name: "EVENTLOG format string with text field"
+    formula: |
+      EVENTLOG = 'EventID.text="1644"'
+      id = "PT_Microsoft_Windows_eventlog_1644_ldap_query"
+    expected_rule:
+      name: "EVENTLOG format string with text field"
+      uuid: "eventlog-format-2"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID.text="1644"'
+        condition: null
+        body: |
+          ."id" = "PT_Microsoft_Windows_eventlog_1644_ldap_query"
+  # Пути к значениям события в EVENTLOG-формуле (OpenSpec add-eventlog-normalization, одноимённое требование)
+  # Сценарий «Переменная из одного сегмента»
+  - id: "eventlog-paths-1"
+    name: "EVENTLOG single segment"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      x = $Channel
+    expected_rule:
+      name: "EVENTLOG single segment"
+      uuid: "eventlog-paths-1"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          ."x" = mp_string(."$Channel")
+
+  # Сценарий «Точка — часть имени переменной»: в MP SIEM $Provider.Name — плоский ключ, а не путь
+  - id: "eventlog-paths-2"
+    name: "EVENTLOG dotted fields"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      a = $Provider.Name
+      b = $EventID.text
+      c = $EventID.Qualifiers
+      d = $UserData.LogFileCleared.SubjectUserName
+    expected_rule:
+      name: "EVENTLOG dotted fields"
+      uuid: "eventlog-paths-2"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          ."a" = mp_string(."$Provider.Name");
+          ."b" = mp_string(."$EventID.text");
+          ."c" = mp_string(."$EventID.Qualifiers");
+          ."d" = mp_string(."$UserData.LogFileCleared.SubjectUserName")
+
+  # Сценарий «Ключи в скобках» (в теле)
+  - id: "eventlog-paths-3"
+    name: "EVENTLOG bracket keys"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      a = $Data["SubjectUserName"]
+      b = $Provider["Name"]
+      c = $UserData["a"]["b"]
+      d = $Task["a"]["b"]["c"]
+    expected_rule:
+      name: "EVENTLOG bracket keys"
+      uuid: "eventlog-paths-3"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          ."a" = mp_string(mp_get(."$Data", ["SubjectUserName"]));
+          ."b" = mp_string(mp_get(."$Provider", ["Name"]));
+          ."c" = mp_string(mp_get(."$UserData", ["a", "b"]));
+          ."d" = mp_string(mp_get(."$Task", ["a", "b", "c"]))
+
+  # Ключи в скобках в условии: $Provider["Name"], $UserData["a"]["b"], трёхзвенная цепочка
+  - id: "eventlog-paths-4"
+    name: "EVENTLOG bracket keys in COND"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      COND = $Provider["Name"] == "x" and $UserData["a"]["b"] == "y" and $Task["a"]["b"]["c"] == "z"
+      id = "PT"
+    expected_rule:
+      name: "EVENTLOG bracket keys in COND"
+      uuid: "eventlog-paths-4"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: 'mp_and(mp_and(mp_eq(mp_get(."$Provider", ["Name"]), "x"), mp_eq(mp_get(."$UserData", ["a", "b"]), "y")), mp_eq(mp_get(."$Task", ["a", "b", "c"]), "z"))'
+        body: |
+          ."id" = "PT"
+
+  # Сценарий «Числовой индекс»
+  - id: "eventlog-paths-6"
+    name: "EVENTLOG numeric index"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      x = $Data[16]
+    expected_rule:
+      name: "EVENTLOG numeric index"
+      uuid: "eventlog-paths-6"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          ."x" = mp_string(mp_get(."$Data", [16]))
+
+  # Сценарий «Условие EVENTLOG-формулы»
+  - id: "eventlog-paths-7"
+    name: "EVENTLOG condition"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      COND = lower($Channel) == "security" and $Provider["Name"] == "Microsoft-Windows-Security-Auditing"
+      id = "PT"
+    expected_rule:
+      name: "EVENTLOG condition"
+      uuid: "eventlog-paths-7"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: 'mp_and(mp_eq(mp_lower(."$Channel"), "security"), mp_eq(mp_get(."$Provider", ["Name"]), "Microsoft-Windows-Security-Auditing"))'
+        body: |
+          ."id" = "PT"
+
+  # Сценарий «Присваивание id»
+  - id: "eventlog-paths-8"
+    name: "EVENTLOG id assignment"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      id = "PT_Microsoft_Windows_eventlog_1102_Audit_log_was_cleared"
+    expected_rule:
+      name: "EVENTLOG id assignment"
+      uuid: "eventlog-paths-8"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          ."id" = "PT_Microsoft_Windows_eventlog_1102_Audit_log_was_cleared"
+
+  # Сценарий «Временная переменная»: $kv становится локальной, а не путём события
+  - id: "eventlog-paths-9"
+    name: "EVENTLOG temporary variable"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      $kv = keyvalue($Data["X"], ",", "=")
+      subject.name = $kv["cn"]
+    expected_rule:
+      name: "EVENTLOG temporary variable"
+      uuid: "eventlog-paths-9"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          vrl_tmp_kv = null;
+          vrl_tmp_kv = mp_keyvalue(mp_get(."$Data", ["X"]), ",", "=");
+          ."subject_name" = mp_string(mp_get(vrl_tmp_kv, ["cn"]))
+
+  # Сценарий «Переменная с точкой в JSON-формуле»
+  - id: "eventlog-paths-10"
+    name: "JSON dotted variable stays flat"
+    formula: |
+      JSON = ''
+      x = $Provider.Name
+    expected_rule:
+      name: "JSON dotted variable stays flat"
+      uuid: "eventlog-paths-10"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: JSON
+          pattern: ''
+        condition: null
+        body: |
+          ."x" = mp_string(."$Provider.Name")
+
+  # Сценарий «Переменная с точкой в EVENTLOG-формуле»
+  - id: "eventlog-paths-11"
+    name: "EVENTLOG dotted variable stays flat"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      x = $Provider.Name
+    expected_rule:
+      name: "EVENTLOG dotted variable stays flat"
+      uuid: "eventlog-paths-11"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          ."x" = mp_string(."$Provider.Name")
+
+  # Сценарий «Временная переменная с точкой»: $kv.cn — ключ события, а не путь от локальной $kv
+  - id: "eventlog-paths-12"
+    name: "EVENTLOG dotted temporary variable"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      $kv = keyvalue($Data["X"], ",", "=")
+      subject.name = $kv.cn
+    expected_rule:
+      name: "EVENTLOG dotted temporary variable"
+      uuid: "eventlog-paths-12"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          vrl_tmp_kv = null;
+          vrl_tmp_kv = mp_keyvalue(mp_get(."$Data", ["X"]), ",", "=");
+          ."subject_name" = mp_string(."$kv.cn")
+
+  # Пробы MP SIEM (KBT 28.0.659, движок evt-tests) из design.md, «Сверка с MP SIEM».
+  # Событие 4688: $Provider = {"Name": "Microsoft-Windows-Security-Auditing", ...}, $Data = {"NewProcessName": ...}.
+  # MP SIEM: datafield1 = "Microsoft-Windows-Security-Auditing" (скобки — путь), datafield2..4 — null (ключей с точкой нет)
+  - id: "mp-probe-1"
+    name: "MP probe: brackets are a path, a dot is part of the name"
+    formula: |
+      EVENTLOG = 'EventID="4688"'
+      datafield1 = $Provider["Name"]
+      datafield2 = $Provider.Name
+      datafield3 = $TimeCreated.SystemTime
+      datafield4 = $Data.NewProcessName
+    expected_rule:
+      name: "MP probe: brackets are a path, a dot is part of the name"
+      uuid: "mp-probe-1"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="4688"'
+        condition: null
+        body: |
+          ."datafield1" = mp_string(mp_get(."$Provider", ["Name"]));
+          ."datafield2" = mp_string(."$Provider.Name");
+          ."datafield3" = mp_string(."$TimeCreated.SystemTime");
+          ."datafield4" = mp_string(."$Data.NewProcessName")
+
+  # MP SIEM: формула с этим COND не подходит к событию 4688 ($Provider.Name — null)
+  - id: "mp-probe-2"
+    name: "MP probe: dotted variable in COND"
+    formula: |
+      EVENTLOG = 'EventID="4688"'
+      COND = $Provider.Name == "Microsoft-Windows-Security-Auditing"
+      id = "probe"
+    expected_rule:
+      name: "MP probe: dotted variable in COND"
+      uuid: "mp-probe-2"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="4688"'
+        condition: 'mp_eq(."$Provider.Name", "Microsoft-Windows-Security-Auditing")'
+        body: |
+          ."id" = "probe"
+
+  # Событие 5805: $EventID = {"Qualifiers": "0", "text": "5805"}. MP SIEM: datafield1 — null, datafield2 = "5805"
+  - id: "mp-probe-3"
+    name: "MP probe: EventID text"
+    formula: |
+      EVENTLOG = 'EventID.text="5805"'
+      datafield1 = $EventID.text
+      datafield2 = $EventID["text"]
+    expected_rule:
+      name: "MP probe: EventID text"
+      uuid: "mp-probe-3"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID.text="5805"'
+        condition: null
+        body: |
+          ."datafield1" = mp_string(."$EventID.text");
+          ."datafield2" = mp_string(mp_get(."$EventID", ["text"]))
+
+  # MP SIEM: datafield1 — null, datafield2 = "1"
+  - id: "mp-probe-4"
+    name: "MP probe: dotted temporary variable"
+    formula: |
+      EVENTLOG = 'EventID="4688"'
+      $kv = keyvalue("a=1 b=2", " ", "=")
+      datafield1 = $kv.a
+      datafield2 = $kv["a"]
+    expected_rule:
+      name: "MP probe: dotted temporary variable"
+      uuid: "mp-probe-4"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="4688"'
+        condition: null
+        body: |
+          vrl_tmp_kv = null;
+          vrl_tmp_kv = mp_keyvalue("a=1 b=2", " ", "=");
+          ."datafield1" = mp_string(."$kv.a");
+          ."datafield2" = mp_string(mp_get(vrl_tmp_kv, ["a"]))
+
+  # MP SIEM: datafield1 = "assigned", datafield2 = "Microsoft-Windows-Security-Auditing" (значение из события)
+  - id: "mp-probe-5"
+    name: "MP probe: assignment to a dotted variable"
+    formula: |
+      EVENTLOG = 'EventID="4688"'
+      $Provider.Name = "assigned"
+      datafield1 = $Provider.Name
+      datafield2 = $Provider["Name"]
+    expected_rule:
+      name: "MP probe: assignment to a dotted variable"
+      uuid: "mp-probe-5"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="4688"'
+        condition: null
+        body: |
+          vrl_tmp_Provider_Name = null;
+          vrl_tmp_Provider_Name = "assigned";
+          ."datafield1" = mp_string(vrl_tmp_Provider_Name);
+          ."datafield2" = mp_string(mp_get(."$Provider", ["Name"]))
+
+  # Событие {"a": {"b": "nested"}, "a.b": "flat"}. MP SIEM: datafield1 = "flat", datafield2 = "nested"
+  - id: "mp-probe-6"
+    name: "MP probe: JSON dotted variable and brackets"
+    formula: |
+      JSON = ''
+      datafield1 = $a.b
+      datafield2 = $a["b"]
+    expected_rule:
+      name: "MP probe: JSON dotted variable and brackets"
+      uuid: "mp-probe-6"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: JSON
+          pattern: ''
+        condition: null
+        body: |
+          ."datafield1" = mp_string(."$a.b");
+          ."datafield2" = mp_string(mp_get(."$a", ["b"]))
+
+  # Полная формула 4688 из фикстуры tests/fixtures/eventlog
+  - id: "PT-NF-1841"
+    name: "Microsoft/Windows/eventlog/Common/Security/4688_A_new_process_has_been_created"
+    formula_file: "eventlog/Microsoft/Windows/eventlog/Common/Security/4688_A_new_process_has_been_created/formula.xp"
+    expected_rule:
+      name: "Microsoft/Windows/eventlog/Common/Security/4688_A_new_process_has_been_created"
+      uuid: "PT-NF-1841"
+      subformulas: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="4688"'
+        condition: 'mp_and(mp_eq(mp_lower(."$Channel"), "security"), mp_eq(mp_get(."$Provider", ["Name"]), "Microsoft-Windows-Security-Auditing"))'
+        body: |
+          vrl_tmp_process_parent_path = null;
+          vrl_tmp_process_path = null;
+          ."subject" = "account";
+          ."action" = "start";
+          ."object" = "process";
+          ."status" = "success";
+          ."subject_account_name" = mp_string({if mp_bool(mp_ne(mp_get(."$Data", ["SubjectUserName"]), "-")) {
+            mp_lower(mp_get(."$Data", ["SubjectUserName"]))
+          } else {
+            null
+          }});
+          ."subject_account_domain" = mp_string({if mp_bool(mp_ne(mp_get(."$Data", ["SubjectDomainName"]), "-")) {
+            mp_lower(mp_get(."$Data", ["SubjectDomainName"]))
+          } else {
+            null
+          }});
+          ."subject_account_id" = mp_string({if mp_bool(mp_ne(mp_get(."$Data", ["SubjectUserSid"]), "S-1-0-0")) {
+            mp_get(."$Data", ["SubjectUserSid"])
+          } else {
+            null
+          }});
+          {if mp_bool(mp_and(mp_eq(."subject_account_id", null), mp_ne(."subject_account_name", null))) {
+            ."subject_account_id" = mp_string(mp_add("synthetic:", ."subject_account_name"));
+            {if mp_bool(mp_ne(."subject_account_domain", null)) {
+              ."subject_account_id" = mp_string(mp_add(mp_add(."subject_account_id", "@"), ."subject_account_domain"))
+            } else {
+              null
+            }}
+          } else {
+            null
+          }};
+          ."subject_account_session_id" = mp_string(mp_maybe_number16(mp_get(."$Data", ["SubjectLogonId"])));
+          ."subject_account_privileges" = mp_string(switch_hash(
+            mp_get(."$Data", ["TokenElevationType"]),
+            null,
+            ["%%1936", "%%1937", "%%1938"],
+            "TokenElevationTypeDefault",
+            "TokenElevationTypeFull",
+            "TokenElevationTypeLimited",
+          ));
+          {if mp_bool(mp_and(mp_ne(mp_string(mp_maybe_number16(mp_get(."$Data", ["TargetLogonId"]))), "0"), mp_ne(mp_get(."$Data", ["TargetLogonId"]), null))) {
+            ."object_account_name" = mp_string({if mp_bool(mp_ne(mp_get(."$Data", ["TargetUserName"]), "-")) {
+              mp_lower(mp_get(."$Data", ["TargetUserName"]))
+            } else {
+              null
+            }});
+            ."object_account_domain" = mp_string({if mp_bool(mp_ne(mp_get(."$Data", ["TargetDomainName"]), "-")) {
+              mp_lower(mp_get(."$Data", ["TargetDomainName"]))
+            } else {
+              null
+            }});
+            ."object_account_id" = mp_string({if mp_bool(mp_ne(mp_get(."$Data", ["TargetUserSid"]), "S-1-0-0")) {
+              mp_get(."$Data", ["TargetUserSid"])
+            } else {
+              null
+            }});
+            {if mp_bool(mp_and(mp_eq(."object_account_id", null), mp_ne(."object_account_name", null))) {
+              ."object_account_id" = mp_string(mp_add("synthetic:", ."object_account_name"));
+              {if mp_bool(mp_ne(."object_account_domain", null)) {
+                ."object_account_id" = mp_string(mp_add(mp_add(."object_account_id", "@"), ."object_account_domain"))
+              } else {
+                null
+              }}
+            } else {
+              null
+            }};
+            ."object_account_session_id" = mp_string(mp_maybe_number16(mp_get(."$Data", ["TargetLogonId"])))
+          } else {
+            ."object_account_name" = mp_string(."subject_account_name");
+            ."object_account_domain" = mp_string(."subject_account_domain");
+            ."object_account_id" = mp_string(."subject_account_id");
+            ."object_account_session_id" = mp_string(."subject_account_session_id")
+          }};
+          ."object_process_id" = mp_string(mp_maybe_number16(mp_get(."$Data", ["NewProcessId"])));
+          ."object_process_fullpath" = mp_lower(mp_get(."$Data", ["NewProcessName"]));
+          vrl_tmp_process_path = mp_csv(."object_process_fullpath", "\\", "");
+          ."object_process_name" = mp_string(mp_get(vrl_tmp_process_path, [mp_sub(mp_length(vrl_tmp_process_path), 1)]));
+          ."object_process_path" = mp_strip(."object_process_fullpath", "", ."object_process_name");
+          ."object_process_cmdline" = mp_string(mp_get(."$Data", ["CommandLine"]));
+          ."object_process_parent_id" = mp_string(mp_maybe_number16(mp_get(."$Data", ["ProcessId"])));
+          ."object_process_parent_fullpath" = mp_lower(mp_get(."$Data", ["ParentProcessName"]));
+          vrl_tmp_process_parent_path = mp_csv(."object_process_parent_fullpath", "\\", "");
+          ."object_process_parent_name" = mp_string(mp_get(vrl_tmp_process_parent_path, [mp_sub(mp_length(vrl_tmp_process_parent_path), 1)]));
+          ."object_process_parent_path" = mp_strip(."object_process_parent_fullpath", "", ."object_process_parent_name");
+          ."time" = mp_datetime(mp_get(."$TimeCreated", ["SystemTime"]));
+          ."msgid" = mp_string(."$EventID");
+          ."importance" = "info";
+          ."category_generic" = "Process";
+          ."category_high" = "Availability Management";
+          ."category_low" = "Control";
+          ."event_src_vendor" = "microsoft";
+          ."event_src_title" = "windows";
+          ."event_src_subsys" = mp_string(."$Channel");
+          {if mp_bool(mp_ne(mp_find_substr(."$Computer", "."), null)) {
+            ."event_src_fqdn" = mp_lower(."$Computer");
+            ."event_src_hostname" = mp_lower(mp_substr(."$Computer", 0, mp_find_substr(."$Computer", ".")))
+          } else {
+            ."event_src_hostname" = mp_lower(."$Computer")
+          }};
+          ."event_src_category" = "Operating system";
+          ."id" = "PT_Microsoft_Windows_eventlog_4688_A_new_process_has_been_created";
+          {if mp_bool(mp_and(mp_and(mp_ne(."subject_account_name", null), mp_ne(."object_account_name", null)), mp_ne(."subject_account_name", ."object_account_name"))) {
+            ."subject_state" = "on behalf"
+          } else if mp_bool(mp_and(mp_and(mp_ne(."subject_account_name", null), mp_ne(."object_account_name", null)), mp_eq(."subject_account_name", ."object_account_name"))) {
+            ."subject_state" = "on behalf of oneself"
+          } else if mp_bool(mp_and(mp_ne(."subject_account_name", null), mp_eq(."object_account_name", null))) {
+            ."subject_state" = "on behalf of oneself"
+          } else if mp_bool(mp_eq(."subject_account_name", null)) {
+            ."subject_state" = "nameless"
+          } else {
+            null
+          }}
+
+  # Подформулы EVENTLOG-формулы (OpenSpec add-eventlog-normalization, требование «Подформулы»)
+  # Сценарий «EVENTLOG-формула с TEXT-подформулами»: две подформулы с одним именем дают список в порядке формулы
+  - id: "eventlog-subformulas-1"
+    name: "EVENTLOG with TEXT subformulas"
+    formula: |
+      EVENTLOG = 'EventID.text="1644"'
+      if find_substr($Data[4], ":") != null then
+          submessage("TEXT", "ip_port", $Data[4])
+      endif
+      subformula "ip_port"
+          TEXT = '{src.ip=IPV4}:{src.port=NUMBER}'
+      endsubformula
+      subformula "ip_port"
+          TEXT = '[{src.ip=IPV6}]:{src.port=NUMBER}'
+      endsubformula
+      msgid = $EventID["text"]
+    expected_rule:
+      name: "EVENTLOG with TEXT subformulas"
+      uuid: "eventlog-subformulas-1"
+      subformulas:
+        ip_port:
+          - grok:
+              kind: TEXT
+              pattern: '{src.ip=IPV4}:{src.port=NUMBER}'
+            condition: null
+            body: null
+          - grok:
+              kind: TEXT
+              pattern: '[{src.ip=IPV6}]:{src.port=NUMBER}'
+            condition: null
+            body: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID.text="1644"'
+        condition: null
+        body: |
+          {if mp_bool(mp_ne(mp_find_substr(mp_get(."$Data", [4]), ":"), null)) {
+            . = mp_submessage("TEXT", "ip_port", mp_get(."$Data", [4]), .)
+          } else {
+            null
+          }};
+          ."msgid" = mp_string(mp_get(."$EventID", ["text"]))
+
+  # Сценарий «TEXT-подформула EVENTLOG-формулы переводится по правилам TEXT»: $Provider.Name в подформуле — плоский ключ
+  - id: "eventlog-subformulas-2"
+    name: "TEXT subformula of EVENTLOG formula"
+    formula: |
+      EVENTLOG = 'EventID="1"'
+      submessage("TEXT", "s", $Data["X"])
+      subformula "s"
+      TEXT = '{$v=WORD}'
+      x = $Provider.Name
+      endsubformula
+    expected_rule:
+      name: "TEXT subformula of EVENTLOG formula"
+      uuid: "eventlog-subformulas-2"
+      subformulas:
+        s:
+          - grok:
+              kind: TEXT
+              pattern: '{$v=WORD}'
+            condition: null
+            body: |
+              ."x" = mp_string(."$Provider.Name")
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID="1"'
+        condition: null
+        body: |
+          . = mp_submessage("TEXT", "s", mp_get(."$Data", ["X"]), .)
+
+  # Подформулы с разными именами: сравнение golden-теста проверяет каждое имя отдельно, name правила — имя на входе, а не последней подформулы
+  - id: "subformulas-two-names"
+    name: "Subformulas with two names"
+    formula: |
+      subformula "one"
+      TEXT = '{$a=WORD}'
+      msgid = $a
+      endsubformula
+      subformula "two"
+      TEXT = '{$b=WORD}'
+      msgid = $b
+      endsubformula
+      JSON = ''
+      x = 1
+    expected_rule:
+      name: "Subformulas with two names"
+      uuid: "subformulas-two-names"
+      subformulas:
+        one:
+          - grok:
+              kind: TEXT
+              pattern: '{$a=WORD}'
+            condition: null
+            body: |
+              ."msgid" = mp_string(."$a")
+        two:
+          - grok:
+              kind: TEXT
+              pattern: '{$b=WORD}'
+            condition: null
+            body: |
+              ."msgid" = mp_string(."$b")
+      rule_info:
+        grok:
+          kind: JSON
+          pattern: ''
+        condition: null
+        body: |
+          ."x" = mp_string(1)
+
+  # Полная формула 1644 из фикстуры tests/fixtures/eventlog: EVENTLOG с двумя TEXT-подформулами ip_port
+  - id: "PT-NF-2110"
+    name: "Microsoft/Windows/eventlog/Server_Roles/AD/Directory_Service/1644_ldap_query"
+    formula_file: "eventlog/Microsoft/Windows/eventlog/Server_Roles/AD/Directory_Service/1644_ldap_query/formula.xp"
+    expected_rule:
+      name: "Microsoft/Windows/eventlog/Server_Roles/AD/Directory_Service/1644_ldap_query"
+      uuid: "PT-NF-2110"
+      subformulas:
+        ip_port:
+          - grok:
+              kind: TEXT
+              pattern: '{src.ip=IPV4}:{src.port=NUMBER}'
+            condition: null
+            body: null
+          - grok:
+              kind: TEXT
+              pattern: '[{src.ip=IPV6}]:{src.port=NUMBER}'
+            condition: null
+            body: null
+      rule_info:
+        grok:
+          kind: EVENTLOG
+          pattern: 'EventID.text="1644"'
+        condition: 'mp_and(mp_eq(."$Channel", "Directory Service"), mp_eq(mp_get(."$Provider", ["Name"]), "Microsoft-Windows-ActiveDirectory_DomainService"))'
+        body: |
+          ."subject" = "account";
+          ."action" = "execute";
+          ."object" = "request";
+          ."status" = "success";
+          ."subject_account_id" = mp_string(mp_get(."$Security", ["UserID"]));
+          {if mp_bool(mp_and(mp_ne(mp_get(."$Data", [16]), null), mp_ne(mp_lower(mp_get(."$Data", [16])), "unavailable"))) {
+            {if mp_bool(mp_ne(mp_find_substr(mp_get(."$Data", [16]), "\\"), null)) {
+              ."$domain_user" = mp_csv(mp_get(."$Data", [16]), "\\", "'");
+              ."subject_account_domain" = mp_lower(mp_get(."$domain_user", [0]));
+              ."subject_account_name" = mp_lower(mp_get(."$domain_user", [1]))
+            } else if mp_bool(mp_ne(mp_find_substr(mp_get(."$Data", [16]), "@"), null)) {
+              ."$domain_user" = mp_csv(mp_get(."$Data", [16]), "@", "'");
+              ."subject_account_domain" = mp_lower(mp_get(."$domain_user", [1]));
+              ."subject_account_name" = mp_lower(mp_get(."$domain_user", [0]))
+            } else if mp_bool(mp_ne(mp_find_substr(mp_get(."$Data", [16]), "="), null)) {
+              ."subject_account_dn" = mp_lower(mp_get(."$Data", [16]));
+              ."$kv_dn" = mp_keyvalue(."subject_account_dn", ",", "=");
+              ."subject_account_name" = mp_string(mp_get(."$kv_dn", ["cn"]))
+            } else {
+              ."subject_account_name" = mp_lower(mp_get(."$Data", [16]))
+            }}
+          } else {
+            null
+          }};
+          ."object_account_id" = mp_string(."subject_account_id");
+          ."object_account_name" = mp_string(."subject_account_name");
+          ."object_account_domain" = mp_string(."subject_account_domain");
+          ."object_process_id" = mp_string(mp_get(."$Execution", ["ProcessID"]));
+          ."object_query" = mp_string(mp_get(."$Data", [1]));
+          ."object_property" = "returned entries";
+          ."object_value" = mp_string(mp_get(."$Data", [6]));
+          {if mp_bool(mp_ne(mp_find_substr(mp_get(."$Data", [4]), ":"), null)) {
+            . = mp_submessage("TEXT", "ip_port", mp_get(."$Data", [4]), .)
+          } else {
+            ."logon_service" = mp_string(mp_get(."$Data", [4]))
+          }};
+          ."datafield4" = mp_string(mp_get(."$Data", [0]));
+          ."time" = mp_datetime(mp_get(."$TimeCreated", ["SystemTime"]));
+          ."msgid" = mp_string(mp_get(."$EventID", ["text"]));
+          ."importance" = "info";
+          ."event_src_vendor" = "microsoft";
+          ."event_src_title" = "windows";
+          ."event_src_subsys" = mp_string(."$Channel");
+          {if mp_bool(mp_ne(mp_find_substr(."$Computer", "."), null)) {
+            ."event_src_fqdn" = mp_lower(."$Computer");
+            ."event_src_hostname" = mp_lower(mp_substr(."$Computer", 0, mp_find_substr(."$Computer", ".")))
+          } else {
+            ."event_src_hostname" = mp_lower(."$Computer")
+          }};
+          ."event_src_category" = "Directory service";
+          ."id" = "PT_Microsoft_Windows_eventlog_1644_ldap_query"
+  - id: xml-static
+    name: XML static text
+    formula: |
+      !XML = 'Task'
+      COND = $Task["Settings"]["Enabled"]["!"] == "true"
+      reason = $Task["RegistrationInfo"]["Description"][0]
+    expected_rule:
+      name: XML static text
+      uuid: xml-static
+      subformulas: null
+      rule_info:
+        grok:
+          kind: XML
+          pattern: Task
+        condition: 'mp_eq(mp_xml_get(."$Task", ["Settings","Enabled","!"]), "true")'
+        body: |
+          ."reason" = mp_string(mp_xml_get(."$Task", ["RegistrationInfo","Description","!"]))
+  - id: xml-saved
+    name: XML saved node
+    formula: |
+      XML = 'root'
+      $key = "item"
+      $node = $root[$key]
+      reason = $node[0]["!"]
+    expected_rule:
+      name: XML saved node
+      uuid: xml-saved
+      subformulas: null
+      rule_info:
+        grok:
+          kind: XML
+          pattern: root
+        condition: null
+        body: |
+          ."$key" = "item";
+          ."$node" = mp_xml_get(."$root", [."$key"]);
+          ."reason" = mp_string(mp_get(."$node", [0, "!"]))
+  - id: unary-chains
+    name: Ordered unary operators
+    formula: |
+      JSON = ''
+      reason = --$v
+      datafield1 = not not $v
+      datafield2 = -not $v
+      datafield3 = not -($a + $b)
+    expected_rule:
+      name: Ordered unary operators
+      uuid: unary-chains
+      subformulas: null
+      rule_info:
+        grok:
+          kind: JSON
+          pattern: ''
+        condition: null
+        body: |
+          ."reason" = mp_string(mp_uminus(mp_uminus(."$v")));
+          ."datafield1" = mp_string(mp_not(mp_not(."$v")));
+          ."datafield2" = mp_string(mp_uminus(mp_not(."$v")));
+          ."datafield3" = mp_string(mp_not(mp_uminus((mp_add(."$a", ."$b")))))
+  - id: xml-slash-manual
+    name: XML mixed slash and bracket access
+    formula: |
+      XML = 'user.birthDate.year'
+      COND = $user["lastName"]["!"] == "Ivanov"
+          and number($user["birthDate"]["month"]["!"]) >= 5
+      datafield1 = $user["phoneNumbers"]["number"][0]["@type"]
+      datafield2 = $user["phoneNumbers"]["number"][0]
+      datafield3 = $user/phoneNumbers/number/1/@type
+      datafield4 = $user/phoneNumbers/number/1
+      time = "2017-10-18T12:00:00Z"
+    expected_rule:
+      name: XML mixed slash and bracket access
+      uuid: xml-slash-manual
+      subformulas: null
+      rule_info:
+        grok:
+          kind: XML
+          pattern: user.birthDate.year
+        condition: 'mp_and(mp_eq(mp_xml_get(."$user", ["lastName","!"]), "Ivanov"), mp_ge(mp_number(mp_xml_get(."$user", ["birthDate","month","!"])), 5))'
+        body: |
+          ."datafield1" = mp_string(mp_xml_get(."$user", ["phoneNumbers","number","@type"]));
+          ."datafield2" = mp_string(mp_xml_get(."$user", ["phoneNumbers","number","!"]));
+          ."datafield3" = mp_string(mp_xml_get(."$user", ["phoneNumbers","number",1,"@type"]));
+          ."datafield4" = mp_string(mp_xml_get(."$user", ["phoneNumbers","number",1,"!"]));
+          ."time" = mp_datetime("2017-10-18T12:00:00Z")
+  - id: ordinary-slash
+    name: Ordinary slash path and numeric suffix
+    formula: |
+      JSON = ''
+      $v = json('{"item":[{"leaf":"first"},{"leaf":"second"}]}')
+      reason = $v/item[01]/leaf
+    expected_rule:
+      name: Ordinary slash path and numeric suffix
+      uuid: ordinary-slash
+      subformulas: null
+      rule_info:
+        grok:
+          kind: JSON
+          pattern: ''
+        condition: null
+        body: |
+          vrl_tmp_v = null;
+          vrl_tmp_v = mp_json("{\"item\":[{\"leaf\":\"first\"},{\"leaf\":\"second\"}]}");
+          ."reason" = mp_string(mp_xml_get(vrl_tmp_v, ["item", 1, "leaf"]))
+...

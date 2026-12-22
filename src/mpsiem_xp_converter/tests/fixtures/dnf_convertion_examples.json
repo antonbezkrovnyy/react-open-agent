@@ -1,0 +1,200 @@
+[
+    {
+        "source": "A or B",
+        "result": "A or B"
+    },
+    {
+        "source": "A or not B",
+        "result": "A or !(B)"
+    },
+    {
+        "source": "not A or B",
+        "result": "!(A) or B"
+    },
+    {
+        "source": "not A or not B",
+        "result": "!(A) or !(B)"
+    },
+    {
+        "source": "not (A or B)",
+        "result": "!(A) and !(B)"
+    },
+    {
+        "source": "A and B",
+        "result": "A and B"
+    },
+    {
+        "source": "A and not B",
+        "result": "A and !(B)"
+    },
+    {
+        "source": "not A and B",
+        "result": "!(A) and B"
+    },
+    {
+        "source": "not A and not B",
+        "result": "!(A) and !(B)"
+    },
+    {
+        "source": "not (A and B)",
+        "result": "!(A) or !(B)"
+    },
+    {
+        "source": "A and (B or C)",
+        "result": "A and B or A and C"
+    },
+    {
+        "source": "(A or B) and C",
+        "result": "A and C or B and C"
+    },
+    {
+        "source": "A or B and C",
+        "result": "A or B and C"
+    },
+    {
+        "source": "A and B or C",
+        "result": "A and B or C"
+    },
+    {
+        "source": "A and (B or C) and D",
+        "result": "A and B and D or A and C and D"
+    },
+    {
+        "source": "A and (B or C) and (D or E)",
+        "result": "A and B and D or A and B and E or A and C and D or A and C and E"
+    },
+    {
+        "source": "A and ((B or C) and D)",
+        "result": "A and B and D or A and C and D"
+    },
+    {
+        "source": "(A or B) or (C and ((B or D) and E))",
+        "result": "A or B or C and B and E or C and D and E"
+    },
+    {
+        "source": "A and B and (C or D and E) and F",
+        "result": "A and B and C and F or A and B and D and E and F"
+    },
+    {
+        "source": "A and B and not (C or D and E) and F",
+        "result": "A and B and !(C) and !(D) and F or A and B and !(C) and !(E) and F"
+    },
+    {
+        "source": "A and B and not (C or D and not E or not F) and (G or not H)",
+        "result": "A and B and !(C) and !(D) and F and G or A and B and !(C) and !(D) and F and !(H) or A and B and !(C) and E and F and G or A and B and !(C) and E and F and !(H)"
+    },
+    {
+        "source": "(A or B or C or D) and (E or F or G or H)",
+        "result": "A and E or A and F or A and G or A and H or B and E or B and F or B and G or B and H or C and E or C and F or C and G or C and H or D and E or D and F or D and G or D and H"
+    },
+    {
+        "source": "A or not (B and not (C or not E))",
+        "result": "A or !(B) or C or !(E)"
+    },
+    {
+        "source": "A and (B and (C or (D and E) and (F or G)))",
+        "result": "A and B and C or A and B and D and E and F or A and B and D and E and G"
+    },
+    {
+        "source": "A and ((B or C) and D)",
+        "result": "A and ((B or C) and D)",
+        "dependants": ["A"]
+    },
+    {
+        "source": "A and ((B or C) and D)",
+        "result": "A and B and D or A and C and D",
+        "dependants": ["B"]
+    },
+    {
+        "source": "A and ((B or C) and D)",
+        "result": "A and B and D or A and C and D",
+        "dependants": ["C"]
+    },
+    {
+        "source": "A and ((B or C) and D)",
+        "result": "A and (B or C) and D",
+        "dependants": ["D"]
+    },
+    {
+        "source": "A and ((B or C) and D or E) and (F or G)",
+        "result": "A and ((B or C) and D or E) and (F or G)",
+        "dependants": ["X"]
+    },
+    {
+        "source": "A and ((B or C) and D or E) or (F and G)",
+        "result": "A and ((B or C) and D or E) or F and G",
+        "dependants": ["F"]
+    },
+    {
+        "source": "(A or B) and (C or D) or E",
+        "result": "A and (C or D) or B and (C or D) or E",
+        "dependants": ["B"]
+    },
+    {
+        "source": "(A or B) and (C or D) or E",
+        "result": "(A or B) and C or (A or B) and D or E",
+        "dependants": ["C"]
+    },
+    {
+        "source": "(A or B) and (C or D) or E",
+        "result": "(A or B) and (C or D) or E",
+        "dependants": ["E"]
+    },
+    {
+        "source": "A or (B and C or D and E)",
+        "result": "A or (B and C or D and E)",
+        "dependants": ["A"]
+    },
+    {
+        "source": "A or (B and C or D and E)",
+        "result": "A or B and C or D and E",
+        "dependants": ["B"]
+    },
+    {
+        "source": "A or (B and C or D and E)",
+        "result": "A or B and C or D and E",
+        "dependants": ["C"]
+    },
+    {
+        "source": "A and (B and (C or (D and E) and (F or G)))",
+        "result": "A and (B and (C or (D and E) and (F or G)))",
+        "dependants": ["A"]
+    },
+    {
+        "source": "A and (B and (C or (D and E) and (F or G)))",
+        "result": "A and B and (C or (D and E) and (F or G))",
+        "dependants": ["B"]
+    },
+    {
+        "source": "A and (B and (C or (D and E) and (F or G)))",
+        "result": "A and B and C or A and B and (D and E) and (F or G)",
+        "dependants": ["C"]
+    },
+    {
+        "source": "A and (B and (C or (D and E) and (F or G)))",
+        "result": "A and B and C or A and B and D and E and (F or G)",
+        "dependants": ["D"]
+    },
+    {
+        "source": "A and (B and (C or (D and E) and (F or G)))",
+        "result": "A and B and C or A and B and (D and E) and F or A and B and (D and E) and G",
+        "dependants": ["F"]
+    },
+    {
+        "source": "A and (B and (C or (D and E) or (F or G)))",
+        "result": "A and B and C or A and B and D and E or A and B and (F or G)",
+        "dependants": ["E"]
+    },
+    {
+        "source": "A",
+        "result": "A"
+    },
+    {
+        "source": "not A",
+        "result": "!(A)"
+    },
+    {
+        "source": "not ( A )",
+        "result": "!(A)"
+    }
+]

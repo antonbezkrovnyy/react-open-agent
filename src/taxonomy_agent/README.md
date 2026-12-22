@@ -69,12 +69,17 @@ controller сам выполняет official `rcc + normalizer-cli` на точ
 
 ```text
 GET /v1/mp-artifacts?runtime_run_id=...
+GET /v1/mp-artifacts/latest-formulas
 GET /v1/mp-artifacts/{artifact_id}
 GET /v1/mp-artifacts/{artifact_id}/formula.xp
 GET /v1/mp-artifacts/{artifact_id}/formulas_graph.json
 GET /v1/mp-artifacts/{artifact_id}/validation.json
 GET /v1/mp-artifacts/{artifact_id}/package.zip
 ```
+
+`latest-formulas` — read-only MP-only источник для независимого `logicore_export`: без list cap возвращает
+одну запись с max `taxonomy_release` на каждый `parser_id`, включая exact UTF-8 formula и её SHA-256.
+В Factory mode он отклоняется существующим `config_mode_mismatch` guard.
 
 ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `manifest.json`; повторное чтение
 даёт byte-identical содержимое. Без formula, successful official gates или durable read-back MP target

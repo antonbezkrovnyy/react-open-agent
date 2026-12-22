@@ -1,0 +1,1388 @@
+[
+  {
+    "name": "root",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root\ndatafield2 = string($root == null)\ndatafield3 = string(is_list($root))\ndatafield4 = string(length($root))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "child",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "child_parens",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[(\"child\")]\ndatafield2 = string($root[(\"child\")] == null)\ndatafield3 = string(is_list($root[(\"child\")]))\ndatafield4 = string(length($root[(\"child\")]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "child_add",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"ch\"+\"ild\"]\ndatafield2 = string($root[\"ch\"+\"ild\"] == null)\ndatafield3 = string(is_list($root[\"ch\"+\"ild\"]))\ndatafield4 = string(length($root[\"ch\"+\"ild\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "child_lower",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[lower(\"CHILD\")]\ndatafield2 = string($root[lower(\"CHILD\")] == null)\ndatafield3 = string(is_list($root[lower(\"CHILD\")]))\ndatafield4 = string(length($root[lower(\"CHILD\")]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "zero",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][0]\ndatafield2 = string($root[\"child\"][0] == null)\ndatafield3 = string(is_list($root[\"child\"][0]))\ndatafield4 = string(length($root[\"child\"][0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "zero_parens",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][(0)]\ndatafield2 = string($root[\"child\"][(0)] == null)\ndatafield3 = string(is_list($root[\"child\"][(0)]))\ndatafield4 = string(length($root[\"child\"][(0)]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "zero_plus",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][+0]\ndatafield2 = string($root[\"child\"][+0] == null)\ndatafield3 = string(is_list($root[\"child\"][+0]))\ndatafield4 = string(length($root[\"child\"][+0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "zero_minus",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][-0]\ndatafield2 = string($root[\"child\"][-0] == null)\ndatafield3 = string(is_list($root[\"child\"][-0]))\ndatafield4 = string(length($root[\"child\"][-0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "zero_calc",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][1-1]\ndatafield2 = string($root[\"child\"][1-1] == null)\ndatafield3 = string(is_list($root[\"child\"][1-1]))\ndatafield4 = string(length($root[\"child\"][1-1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "zero_bool",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][false]\ndatafield2 = string($root[\"child\"][false] == null)\ndatafield3 = string(is_list($root[\"child\"][false]))\ndatafield4 = string(length($root[\"child\"][false]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "one",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"item\"][1]\ndatafield2 = string($root[\"item\"][1] == null)\ndatafield3 = string(is_list($root[\"item\"][1]))\ndatafield4 = string(length($root[\"item\"][1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "two",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "3"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "one_parens",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"item\"][(1)]\ndatafield2 = string($root[\"item\"][(1)] == null)\ndatafield3 = string(is_list($root[\"item\"][(1)]))\ndatafield4 = string(length($root[\"item\"][(1)]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "two",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "3"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "one_calc",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"item\"][0+1]\ndatafield2 = string($root[\"item\"][0+1] == null)\ndatafield3 = string(is_list($root[\"item\"][0+1]))\ndatafield4 = string(length($root[\"item\"][0+1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "child_text",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][\"!\"]\ndatafield2 = string($root[\"child\"][\"!\"] == null)\ndatafield3 = string(is_list($root[\"child\"][\"!\"]))\ndatafield4 = string(length($root[\"child\"][\"!\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "child_attr",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][\"@a\"]\ndatafield2 = string($root[\"child\"][\"@a\"] == null)\ndatafield3 = string(is_list($root[\"child\"][\"@a\"]))\ndatafield4 = string(length($root[\"child\"][\"@a\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "C",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "root_attr",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"@a\"]\ndatafield2 = string($root[\"@a\"] == null)\ndatafield3 = string(is_list($root[\"@a\"]))\ndatafield4 = string(length($root[\"@a\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "A",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "after_text_attr",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][\"!\"][\"@a\"]\ndatafield2 = string($root[\"child\"][\"!\"][\"@a\"] == null)\ndatafield3 = string(is_list($root[\"child\"][\"!\"][\"@a\"]))\ndatafield4 = string(length($root[\"child\"][\"!\"][\"@a\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "after_attr_child",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][\"@a\"][\"leaf\"]\ndatafield2 = string($root[\"child\"][\"@a\"][\"leaf\"] == null)\ndatafield3 = string(is_list($root[\"child\"][\"@a\"][\"leaf\"]))\ndatafield4 = string(length($root[\"child\"][\"@a\"][\"leaf\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "function_path",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = json('{\"a\":\"x\"}')[\"a\"]\ndatafield2 = string(json('{\"a\":\"x\"}')[\"a\"] == null)\ndatafield3 = string(is_list(json('{\"a\":\"x\"}')[\"a\"]))\ndatafield4 = string(length(json('{\"a\":\"x\"}')[\"a\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "array_path",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = [\"x\"][0]\ndatafield2 = string([\"x\"][0] == null)\ndatafield3 = string(is_list([\"x\"][0]))\ndatafield4 = string(length([\"x\"][0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native"
+  },
+  {
+    "name": "dynamic_child",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"child\"\ndatafield1 = $root[$key]\ndatafield2 = string($root[$key] == null)\ndatafield3 = string(is_list($root[$key]))\ndatafield4 = string(length($root[$key]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "dynamic_then_text",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"child\"\ndatafield1 = $root[$key][\"!\"]\ndatafield2 = string($root[$key][\"!\"] == null)\ndatafield3 = string(is_list($root[$key][\"!\"]))\ndatafield4 = string(length($root[$key][\"!\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "dynamic_then_leaf",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"child\"\ndatafield1 = $root[$key][\"leaf\"]\ndatafield2 = string($root[$key][\"leaf\"] == null)\ndatafield3 = string(is_list($root[$key][\"leaf\"]))\ndatafield4 = string(length($root[$key][\"leaf\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "y",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "saved_static",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$n=$root[\"child\"]\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "saved_static_text",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$n=$root[\"child\"]\ndatafield1 = $n[\"!\"]\ndatafield2 = string($n[\"!\"] == null)\ndatafield3 = string(is_list($n[\"!\"]))\ndatafield4 = string(length($n[\"!\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "saved_dynamic_text",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"child\"\n$n=$root[$key]\ndatafield1 = $n[\"!\"]\ndatafield2 = string($n[\"!\"] == null)\ndatafield3 = string(is_list($n[\"!\"]))\ndatafield4 = string(length($n[\"!\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "saved_dynamic_attr",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"child\"\n$n=$root[$key]\ndatafield1 = $n[\"@a\"]\ndatafield2 = string($n[\"@a\"] == null)\ndatafield3 = string(is_list($n[\"@a\"]))\ndatafield4 = string(length($n[\"@a\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "C",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "saved_dynamic_index",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"child\"\n$n=$root[$key]\ndatafield1 = $n[0]\ndatafield2 = string($n[0] == null)\ndatafield3 = string(is_list($n[0]))\ndatafield4 = string(length($n[0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "saved_array_key",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"item\"\n$n=$root[$key]\ndatafield1 = $n[\"!\"]\ndatafield2 = string($n[\"!\"] == null)\ndatafield3 = string(is_list($n[\"!\"]))\ndatafield4 = string(length($n[\"!\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "saved_array_index_text",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"item\"\n$n=$root[$key]\ndatafield1 = $n[0][\"!\"]\ndatafield2 = string($n[0][\"!\"] == null)\ndatafield3 = string(is_list($n[0][\"!\"]))\ndatafield4 = string(length($n[0][\"!\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "one",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "3"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "overwrite_root",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$root=json('{\"child\":{\"!\":\"new\"}}')\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "new",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "3"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "self_assign_root",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$root=$root[\"child\"]\ndatafield1 = $root\ndatafield2 = string($root == null)\ndatafield3 = string(is_list($root))\ndatafield4 = string(length($root))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "scalar_assign_root",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$root=\"local\"\ndatafield1 = $root\ndatafield2 = string($root == null)\ndatafield3 = string(is_list($root))\ndatafield4 = string(length($root))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "before_assignment",
+    "source": "XML = 'n'\ntime = \"2026-11-09T00:00:00Z\"\n$seen=$n\n$n=\"local\"\ndatafield1 = $seen\ndatafield2 = string($seen == null)\ndatafield3 = string(is_list($seen))\ndatafield4 = string(length($seen))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "from-input",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "10"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "self_assignment",
+    "source": "XML = 'n'\ntime = \"2026-11-09T00:00:00Z\"\n$n=$n\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "branch_false",
+    "source": "XML = 'n'\ntime = \"2026-11-09T00:00:00Z\"\nif false then $n=\"local\" endif\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "from-input",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "10"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "branch_true",
+    "source": "XML = 'n'\ntime = \"2026-11-09T00:00:00Z\"\nif true then $n=\"local\" endif\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "branch_else_read",
+    "source": "XML = 'n'\ntime = \"2026-11-09T00:00:00Z\"\nif false then $n=\"local\" else $seen=$n endif\ndatafield1 = $seen\ndatafield2 = string($seen == null)\ndatafield3 = string(is_list($seen))\ndatafield4 = string(length($seen))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "from-input",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "10"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "branch_elif_read",
+    "source": "XML = 'n'\ntime = \"2026-11-09T00:00:00Z\"\nif false then $n=\"local\" elif true then $seen=$n endif\ndatafield1 = $seen\ndatafield2 = string($seen == null)\ndatafield3 = string(is_list($seen))\ndatafield4 = string(length($seen))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "from-input",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "10"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "switch_unselected",
+    "source": "XML = 'n'\ntime = \"2026-11-09T00:00:00Z\"\nswitch \"no\" case \"yes\" $n=\"local\" endswitch\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "from-input",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "10"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "condition_before_assignment",
+    "source": "XML = 'n'\nCOND = $n == \"from-input\"\ntime = \"2026-11-09T00:00:00Z\"\n$n=\"local\"\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "parent_assigned_before",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\n$n=\"outer\"\nsubmessage(\"XML\",\"child\",$payload)\nsubformula \"child\"\nXML = 'root'\ndatafield1=$n\ndatafield2=string($n==null)\ndatafield3=string(is_list($n))\ndatafield4=string(length($n))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<root a=\\\"A\\\"><child a=\\\"C\\\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "outer",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "5"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "parent_assigned_after",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\nsubmessage(\"XML\",\"child\",$payload)\n$n=\"later\"\nsubformula \"child\"\nXML = 'n'\ndatafield1=$n\ndatafield2=string($n==null)\ndatafield3=string(is_list($n))\ndatafield4=string(length($n))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<n a=\\\"A\\\">from-input<child>x</child></n>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "from-input",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "10"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "parent_input_read",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\ndatafield8=$payload\nsubmessage(\"XML\",\"child\",$payload)\nsubformula \"child\"\nXML = 'root'\ndatafield1=$payload\ndatafield2=string($payload==null)\ndatafield3=string(is_list($payload))\ndatafield4=string(length($payload))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<root a=\\\"A\\\"><child a=\\\"C\\\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "87"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "parent_input_data",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\ndatafield8=$other[\"x\"]\nsubmessage(\"XML\",\"child\",$payload)\nsubformula \"child\"\nXML = 'root'\ndatafield1=$other[\"x\"]\ndatafield2=string($other[\"x\"]==null)\ndatafield3=string(is_list($other[\"x\"]))\ndatafield4=string(length($other[\"x\"]))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<root a=\\\"A\\\"><child a=\\\"C\\\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "parent-x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "8"
+    },
+    "version": "N28.0.6218",
+    "batch": "native"
+  },
+  {
+    "name": "empty_unknown_root",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_assign_root",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$root=json('{\"child\":{\"!\":\"new\"}}')\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_scalar_root",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$root=\"local\"\ndatafield1 = $root\ndatafield2 = string($root == null)\ndatafield3 = string(is_list($root))\ndatafield4 = string(length($root))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "local",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "5"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_self_root",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$root=$root[\"child\"]\ndatafield1 = $root\ndatafield2 = string($root == null)\ndatafield3 = string(is_list($root))\ndatafield4 = string(length($root))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_read_then_assign",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$seen=$root[\"child\"]\n$root=\"local\"\ndatafield1 = $root\ndatafield2 = string($root == null)\ndatafield3 = string(is_list($root))\ndatafield4 = string(length($root))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "local",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "5"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "unknown_read_then_assign",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$seen=$n\n$n=\"local\"\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "local",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "5"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "ordinary_negative",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\")\ndatafield1 = $n[-1]\ndatafield2 = string($n[-1] == null)\ndatafield3 = string(is_list($n[-1]))\ndatafield4 = string(length($n[-1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "ordinary_calc_zero",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\")\ndatafield1 = $n[1-1]\ndatafield2 = string($n[1-1] == null)\ndatafield3 = string(is_list($n[1-1]))\ndatafield4 = string(length($n[1-1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "ordinary_bool",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\")\ndatafield1 = $n[false]\ndatafield2 = string($n[false] == null)\ndatafield3 = string(is_list($n[false]))\ndatafield4 = string(length($n[false]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "ordinary_null",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\")\ndatafield1 = $n[null]\ndatafield2 = string($n[null] == null)\ndatafield3 = string(is_list($n[null]))\ndatafield4 = string(length($n[null]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "root_literal",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $[\"root\"][\"child\"]\ndatafield2 = string($[\"root\"][\"child\"] == null)\ndatafield3 = string(is_list($[\"root\"][\"child\"]))\ndatafield4 = string(length($[\"root\"][\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "root_dynamic",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $[$key][\"child\"]\ndatafield2 = string($[$key][\"child\"] == null)\ndatafield3 = string(is_list($[$key][\"child\"]))\ndatafield4 = string(length($[$key][\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "root_prefixed",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $[\"p:root\"][\"child\"]\ndatafield2 = string($[\"p:root\"][\"child\"] == null)\ndatafield3 = string(is_list($[\"p:root\"][\"child\"]))\ndatafield4 = string(length($[\"p:root\"][\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "root_dotted",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root.child\ndatafield2 = string($root.child == null)\ndatafield3 = string(is_list($root.child))\ndatafield4 = string(length($root.child))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "scalar_string",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = \"x\"[0]\ndatafield2 = string(\"x\"[0] == null)\ndatafield3 = string(is_list(\"x\"[0]))\ndatafield4 = string(length(\"x\"[0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "scalar_integer",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = 12[0]\ndatafield2 = string(12[0] == null)\ndatafield3 = string(is_list(12[0]))\ndatafield4 = string(length(12[0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "scalar_bool",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = true[0]\ndatafield2 = string(true[0] == null)\ndatafield3 = string(is_list(true[0]))\ndatafield4 = string(length(true[0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "scalar_null",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = null[0]\ndatafield2 = string(null[0] == null)\ndatafield3 = string(is_list(null[0]))\ndatafield4 = string(length(null[0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "group_root",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = ($root)[\"child\"]\ndatafield2 = string(($root)[\"child\"] == null)\ndatafield3 = string(is_list(($root)[\"child\"]))\ndatafield4 = string(length(($root)[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_before_assignment",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$seen=$n\n$n=\"local\"\ndatafield1 = $seen\ndatafield2 = string($seen == null)\ndatafield3 = string(is_list($seen))\ndatafield4 = string(length($seen))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_self_assignment",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\n$n=$n\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_branch_false",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\nif false then $n=\"local\" endif\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_branch_true",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\nif true then $n=\"local\" endif\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "local",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "5"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_branch_else",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\nif false then $n=\"local\" else $seen=$n endif\ndatafield1 = $seen\ndatafield2 = string($seen == null)\ndatafield3 = string(is_list($seen))\ndatafield4 = string(length($seen))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "empty_branch_read_first",
+    "source": "XML = ''\ntime = \"2026-11-09T00:00:00Z\"\nif false then $seen=$n else $n=\"local\" endif\ndatafield1 = $n\ndatafield2 = string($n == null)\ndatafield3 = string(is_list($n))\ndatafield4 = string(length($n))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<n a=\"A\">from-input<child>x</child></n>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "local",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "5"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "parent_collision_root",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\n$root=\"outer\"\nsubmessage(\"XML\",\"child\",$payload)\nsubformula \"child\"\nXML = 'root'\ndatafield1=$root[\"child\"]\ndatafield2=string($root[\"child\"]==null)\ndatafield3=string(is_list($root[\"child\"]))\ndatafield4=string(length($root[\"child\"]))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<root a=\\\"A\\\"><child a=\\\"C\\\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "parent_no_read_other",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\nsubmessage(\"XML\",\"child\",$payload)\nsubformula \"child\"\nXML = 'root'\ndatafield1=$other[\"x\"]\ndatafield2=string($other[\"x\"]==null)\ndatafield3=string(is_list($other[\"x\"]))\ndatafield4=string(length($other[\"x\"]))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<root a=\\\"A\\\"><child a=\\\"C\\\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "parent-x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "8"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "parent_after_read_root",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\nsubmessage(\"XML\",\"child\",$payload)\ndatafield6=$root\nsubformula \"child\"\nXML = 'root'\ndatafield1=$root[\"child\"]\ndatafield2=string($root[\"child\"]==null)\ndatafield3=string(is_list($root[\"child\"]))\ndatafield4=string(length($root[\"child\"]))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<root a=\\\"A\\\"><child a=\\\"C\\\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "parent_repeat_before_after",
+    "source": "JSON = ''\ntime=\"2026-11-09T00:00:00Z\"\nid=\"scope_probe\"\nsubmessage(\"XML\",\"child\",$payload)\n $n=\"later\"\nsubmessage(\"XML\",\"child\",$payload)\nsubformula \"child\"\nXML = 'n'\ndatafield1=$n\ndatafield2=string($n==null)\ndatafield3=string(is_list($n))\ndatafield4=string(length($n))\nendsubformula\n",
+    "mime": "application/json",
+    "raw": "{\"payload\": \"<n a=\\\"A\\\">from-input<child>x</child></n>\", \"other\": {\"x\": \"parent-x\"}}",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "from-input",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "10"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-extra"
+  },
+  {
+    "name": "pattern_root_literal",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $[\"root\"][\"child\"]\ndatafield2 = string($[\"root\"][\"child\"] == null)\ndatafield3 = string(is_list($[\"root\"][\"child\"]))\ndatafield4 = string(length($[\"root\"][\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_root_dynamic",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $[$key][\"child\"]\ndatafield2 = string($[$key][\"child\"] == null)\ndatafield3 = string(is_list($[$key][\"child\"]))\ndatafield4 = string(length($[$key][\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_child",
+    "source": "XML = 'root.child'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "x",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "1"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_child_dotted",
+    "source": "XML = 'root.child'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $root.child\ndatafield2 = string($root.child == null)\ndatafield3 = string(is_list($root.child))\ndatafield4 = string(length($root.child))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_child_unknown",
+    "source": "XML = 'root.child'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $other\ndatafield2 = string($other == null)\ndatafield3 = string(is_list($other))\ndatafield4 = string(length($other))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_eq",
+    "source": "XML = 'root=\"x\"'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "normalized": false,
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_slash",
+    "source": "XML = 'root/child'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_numeric",
+    "source": "XML = 'root[0]'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $root[\"child\"]\ndatafield2 = string($root[\"child\"] == null)\ndatafield3 = string(is_list($root[\"child\"]))\ndatafield4 = string(length($root[\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-final"
+  },
+  {
+    "name": "pattern_second_root",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $other\ndatafield2 = string($other == null)\ndatafield3 = string(is_list($other))\ndatafield4 = string(length($other))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "ordinary_negative",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\", \"\")\ndatafield1 = $n[-1]\ndatafield2 = string($n[-1] == null)\ndatafield3 = string(is_list($n[-1]))\ndatafield4 = string(length($n[-1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "ordinary_calc",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\", \"\")\ndatafield1 = $n[1-1]\ndatafield2 = string($n[1-1] == null)\ndatafield3 = string(is_list($n[1-1]))\ndatafield4 = string(length($n[1-1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": "one",
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": "3"
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "ordinary_bool",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\", \"\")\ndatafield1 = $n[false]\ndatafield2 = string($n[false] == null)\ndatafield3 = string(is_list($n[false]))\ndatafield4 = string(length($n[false]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "ordinary_null",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$n=csv(\"one,two\",\",\", \"\")\ndatafield1 = $n[null]\ndatafield2 = string($n[null] == null)\ndatafield3 = string(is_list($n[null]))\ndatafield4 = string(length($n[null]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "ordinary_scalar_key",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$n=\"x\"\ndatafield1 = $n[\"!\"]\ndatafield2 = string($n[\"!\"] == null)\ndatafield3 = string(is_list($n[\"!\"]))\ndatafield4 = string(length($n[\"!\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-final"
+  },
+  {
+    "name": "ordinary_dynamic_root",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n$key=\"root\"\ndatafield1 = $[$key]\ndatafield2 = string($[$key] == null)\ndatafield3 = string(is_list($[$key]))\ndatafield4 = string(length($[$key]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-final"
+  },
+  {
+    "name": "double_minus_zero",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][--0]\ndatafield2 = string($root[\"child\"][--0] == null)\ndatafield3 = string(is_list($root[\"child\"][--0]))\ndatafield4 = string(length($root[\"child\"][--0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-unary"
+  },
+  {
+    "name": "nested_minus_zero",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][-(-0)]\ndatafield2 = string($root[\"child\"][-(-0)] == null)\ndatafield3 = string(is_list($root[\"child\"][-(-0)]))\ndatafield4 = string(length($root[\"child\"][-(-0)]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-unary"
+  },
+  {
+    "name": "double_minus_one",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"item\"][--1]\ndatafield2 = string($root[\"item\"][--1] == null)\ndatafield3 = string(is_list($root[\"item\"][--1]))\ndatafield4 = string(length($root[\"item\"][--1]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "false",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-unary"
+  },
+  {
+    "name": "double_not_zero",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $root[\"child\"][not not 0]\ndatafield2 = string($root[\"child\"][not not 0] == null)\ndatafield3 = string(is_list($root[\"child\"][not not 0]))\ndatafield4 = string(length($root[\"child\"][not not 0]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 0,
+    "run_rc": 0,
+    "observed": {
+      "datafield1": null,
+      "datafield2": "true",
+      "datafield3": "false",
+      "datafield4": null
+    },
+    "version": "N28.0.6218",
+    "batch": "native-unary"
+  },
+  {
+    "name": "root_paren_literal",
+    "source": "XML = 'root'\ntime = \"2026-11-09T00:00:00Z\"\n\ndatafield1 = $[(\"root\")][\"child\"]\ndatafield2 = string($[(\"root\")][\"child\"] == null)\ndatafield3 = string(is_list($[(\"root\")][\"child\"]))\ndatafield4 = string(length($[(\"root\")][\"child\"]))\nid = \"scope_probe\"\n",
+    "mime": "text/xml",
+    "raw": "<root a=\"A\"><child a=\"C\">x<leaf>y</leaf></child><item>one</item><item>two</item></root>",
+    "compile_rc": 1,
+    "batch": "native-unary"
+  }
+]

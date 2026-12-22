@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $failed = @()
 
-# Текущий gate — agent/parser контур. Web и Rust намеренно исключены по решению
+# Текущий gate — agent/parser + Logicore export. Web и Rust намеренно исключены по решению
 # владельца 2026-12-21; при будущих изменениях тех пакетов нужен отдельный целевой gate.
 
 # Каждая команда шага проверяется отдельно: раньше проверялся только
@@ -80,6 +80,18 @@ Invoke-Step 'runtime_gateway' @(
 Invoke-Step 'mp_siem_sdk' @(
     'uv run ruff check src',
     'uv run pyright',
+    'uv run pytest -q'
+)
+
+Invoke-Step 'mpsiem_xp_converter' @(
+    'uv run ruff check src',
+    'uv run pytest -q'
+)
+
+Invoke-Step 'logicore_export' @(
+    'uv run ruff check src',
+    'uv run pyright',
+    'uv run lint-imports',
     'uv run pytest -q'
 )
 

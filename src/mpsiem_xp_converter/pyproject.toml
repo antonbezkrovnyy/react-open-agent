@@ -1,0 +1,43 @@
+[project]
+name = "mpsiem-xp-converter"
+version = "0.2.0"
+description = "Vendored MaxPatrol SIEM normalization and correlation converters"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.12,<3",
+    "pyyaml>=6.0,<7",
+    "sly>=0.5,<0.6",
+]
+
+[project.scripts]
+mpsiem-xp-converter = "mpsiem_xp_converter.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.15",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "--strict-markers"
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = ["tmp", ".venv"]
+
+[tool.ruff.lint]
+select = ["E9"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mpsiem_xp_converter"]

@@ -17,6 +17,7 @@
 | Синхронный runtime для сообщений | `src/runtime_gateway/AGENTS.md` + корневые `RUNTIME.md`/`compose.yaml` (HTTP-only, без LLM/публикаций) |
 | RuleSpec/RuleBundle и backends | `src/rule_orchestration/AGENTS.md` (детерминированная библиотека coordinated workflow; без LLM/runtime) |
 | Официальный MP SDK adapter | `src/mp_siem_sdk/AGENTS.md` (rcc/normalizer-cli и reference search; без своего XP) |
+| Logicore normalization export | `src/logicore_export/AGENTS.md` + `src/mpsiem_xp_converter/AGENTS.md` (HTTP-only source; без БД/LLM) |
 | Веб-оператор | `src/web/` (README/pyproject пакета) |
 | Инфраструктура | `src/parser_agent/compose.yaml` (standalone parser), `src/deploy/compose.yaml` (shared/legacy) |
 
@@ -58,6 +59,11 @@
 - MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
   `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse
   dependencies. Не является реализацией XP и не заменяет официальный runtime.
+- Logicore Export (`src/logicore_export`) — независимый read-only HTTP-сервис последних
+  MP XP normalization rules в общий Saturn YAML и development report. Источником является только
+  MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`; БД/agents/Factory/Gateway он не импортирует.
+  Vendored `src/mpsiem_xp_converter` используется только через публичный normalization facade;
+  failed rules пропускаются без LLM/repair и не считаются Logicore runtime acceptance.
 - Coordinated Workflow (`src/coordinated_workflow`) — опциональная точка входа новых
   RAW/corpus для combined authoring. Вызывает parser/normalization/taxonomy через их
   контракты и затем rule library; standalone parser его не импортирует. Текущий срез —
@@ -90,7 +96,7 @@
 
 ## Ритуалы проверки
 
-- Быстрое — `checks/check-fast.ps1` для agent/parser контура; web и Rust пока исключены
+- Быстрое — `checks/check-fast.ps1` для agent/parser + Logicore export; web и Rust пока исключены
   по решению владельца 2026-12-21 и проверяются отдельно только при работе с ними.
   С БД — `checks/check-db.ps1` (по умолчанию standalone Postgres из `src/parser_agent`
   на 55433; shared 55432 — через явный database URL). Routine fast/db исключают явно

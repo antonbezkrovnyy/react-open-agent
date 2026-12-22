@@ -175,6 +175,8 @@ text/content_hash. Индекс
   case/research/runtime/release lineage. Новый mapping и XP сохраняются в одной publication transaction;
   `/v1/mp-artifacts` и `/v1/mp-artifacts/{id}/{formula.xp|formulas_graph.json|validation.json|package.zip}`
   выполняют read-back/download. Без XP в MP target нет successful event. `external_acceptance=not_run`.
+  MP-only `/v1/mp-artifacts/latest-formulas` отдаёт без list cap одну max-taxonomy-release формулу на parser_id
+  для независимого Logicore Export; endpoint read-only и не импортирует/не знает target converter.
 - Подробный сквозной контракт и команды — корневой `RUNTIME.md`.
 
 ## Проверки

@@ -35,6 +35,8 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 | `src/runtime_gateway` | HTTP-only управляющий runtime: `POST /v1/process` → Parser → Normalization → опционально Taxonomy; корневой `compose.yaml` поднимает весь контур |
 | `src/rule_orchestration` | Детерминированная библиотека Semantic RuleSpec/RuleBundle, Native lowering/replay и MP SIEM 28.0 `formula.xp`; используется coordinated workflow, не является LLM-агентом или runtime |
 | `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools |
+| `src/logicore_export` | Независимый read-only HTTP export последних MP XP normalization rules в общий Saturn YAML + development report; источник только MP-mode Taxonomy |
+| `src/mpsiem_xp_converter` | Вендоренный MP XP → VRL/YAML converter; используется Logicore Export только через normalization facade |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
 | `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры parser/normalization, case-form, dream-отчёты и фидбеки; taxonomy в web пока не подключена |
 | `src/rust_log_data_plane` | Детерминированный рантайм для одобренных Family Bundles (исполнение утверждённых парсеров вне LLM-цикла) |
@@ -105,7 +107,7 @@ storage — персистентность, services — оркестрацию,
 ## Запуск и проверки
 
 **Просто отправить сообщение и получить `normalized`/`event`:** корневой `compose.yaml` поднимает
-PostgreSQL, Parser, Normalization, Taxonomy и Runtime Gateway. Запуск, входы/выходы каждой стадии,
+PostgreSQL, Parser, Normalization, Taxonomy, Logicore Export и Runtime Gateway. Запуск, входы/выходы каждой стадии,
 примеры `POST /v1/process`, release identity и ошибки подробно описаны в `RUNTIME.md`.
 
 ```powershell
@@ -128,7 +130,7 @@ LLM temperature по умолчанию `0` и настраивается (`SETT
 гарантируется — трасса важнее повтора. Python 3.14+, зависимости только через `uv`.
 
 ```powershell
-checks\check-fast.ps1   # agent/parser: ruff + pyright + контракты + pytest без БД
+checks\check-fast.ps1   # agent/parser + Logicore export: ruff + pyright + контракты + pytest без БД
 checks\check-db.ps1     # routine DB integration; full-corpus acceptance исключён явно
 checks\check-acceptance.ps1  # полный Cisco acceptance, только явный отдельный запуск
 # Web и Rust пока не входят в fast/CI по решению владельца (2026-12-21).

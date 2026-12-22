@@ -1,6 +1,6 @@
 """Immutable persistence for validated downloadable MP SIEM XP artifacts."""
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
@@ -93,4 +93,28 @@ def list_artifacts(
         statement = statement.where(TaxonomyMpXpArtifactRecord.runtime_run_id == runtime_run_id)
     if parser_id is not None:
         statement = statement.where(TaxonomyMpXpArtifactRecord.parser_id == parser_id)
+    return [_serialize(record) for record in session.scalars(statement).all()]
+
+
+def list_latest_artifacts(session: Session) -> list[MpXpArtifact]:
+    """Return every parser's maximum-release artifact without a list cap."""
+    latest_releases = (
+        select(
+            TaxonomyMpXpArtifactRecord.parser_id,
+            func.max(TaxonomyMpXpArtifactRecord.taxonomy_release).label("taxonomy_release"),
+        )
+        .group_by(TaxonomyMpXpArtifactRecord.parser_id)
+        .subquery()
+    )
+    statement = (
+        select(TaxonomyMpXpArtifactRecord)
+        .join(
+            latest_releases,
+            and_(
+                TaxonomyMpXpArtifactRecord.parser_id == latest_releases.c.parser_id,
+                TaxonomyMpXpArtifactRecord.taxonomy_release == latest_releases.c.taxonomy_release,
+            ),
+        )
+        .order_by(TaxonomyMpXpArtifactRecord.parser_id, TaxonomyMpXpArtifactRecord.artifact_id)
+    )
     return [_serialize(record) for record in session.scalars(statement).all()]

@@ -1,0 +1,1115 @@
+[
+  {
+    "id": "2f987fc0-8ba9-4efb-b3a9-f4c3de344de3",
+    "name": "AccountCreated",
+    "formula": "filter AccountCreated() {\n    object == \"account\"\n    and action == \"create\"\n    and status == \"success\"\n    and (\n        object.name != null\n        or object.id != null\n        or object.path != null\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "e93b0da4-f4bb-49d6-a32c-ce162dfe1e4e",
+    "name": "LoginFailed",
+    "formula": "filter LoginFailed() {\n    filter::LoginFailed_Windows()\n    or filter::LoginFailed_Unix()\n    or (\n        filter::NotFromCorrelator()\n        and category.generic == \"Access\"\n        and category.high == \"Authentication\"\n        and action == \"login\"\n        and status == \"failure\"\n        and not (\n            (\n                event_src.vendor == \"microsoft\"\n                and event_src.title == \"windows\"\n            )\n            or filter::OperatingSystem_UNIXLike()\n        )\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "bc8bf396-3ae6-4daf-9013-eacf2d0df794",
+    "name": "LoginFailed_Unix",
+    "formula": "filter LoginFailed_Unix() {\n    filter::NotFromCorrelator()\n    and category.generic == \"Access\"\n    and category.high == \"Authentication\"\n    and action == \"login\"\n    and status == \"failure\"\n    and filter::OperatingSystem_UNIXLike()\n    and (\n        subject.name != null\n        or subject.id != null\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "4c2cbad7-1939-4f6b-be02-3b0712e3e704",
+    "name": "LoginFailed_Windows",
+    "formula": "filter LoginFailed_Windows() {\n    filter::NotFromCorrelator()\n    and (\n            (\n                category.generic == \"Access\"\n                and category.high == \"Authentication\"\n            )\n            or (\n                category.high == \"Access Management\"\n                and category.low == \"Communication\"\n            )\n        )\n    and src.host != null\n    and src.host != \"-\"\n    and (subject.account.name != null or subject.account.id != null)\n    and event_src.title == \"windows\"\n    and (\n        (  # \u0441\u043e\u0431\u044b\u0442\u0438\u044f \u043e\u0442 \u043a\u043e\u043d\u0435\u0447\u043d\u044b\u0445 \u0443\u0437\u043b\u043e\u0432\n            msgid == \"4625\"\n            and in_list([2, 3, 10], logon_type)  # 2 - \u0438\u043d\u0442\u0435\u0440\u0430\u043a\u0442\u0438\u0432\u043d\u044b\u0439 \u0432\u0445\u043e\u0434, 3, 10 - \u0443\u0434\u0430\u043b\u0435\u043d\u043d\u044b\u0439 \u0432\u0445\u043e\u0434\n            and (\n                find_substr(lower(reason), \"0xc0000064\") != null     # \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c \u043d\u0435 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442\n                or find_substr(lower(reason), \"0xc000006a\") != null  # \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u0435\u0442, \u043f\u0430\u0440\u043e\u043b\u044c \u043d\u0435 \u043f\u043e\u0434\u043e\u0448\u0435\u043b\n            )\n        )\n        or (  # Windows XP\n             in_list([\"529\", \"530\", \"531\", \"532\", \"533\", \"534\", \"535\", \"536\", \"537\", \"539\"], msgid)\n             and in_list([2, 3, 10], logon_type)  # 2 - \u0438\u043d\u0442\u0435\u0440\u0430\u043a\u0442\u0438\u0432\u043d\u044b\u0439 \u0432\u0445\u043e\u0434, 3, 10 - \u0443\u0434\u0430\u043b\u0435\u043d\u043d\u044b\u0439 \u0432\u0445\u043e\u0434\n        )\n        or (  # \u0441\u043e\u0431\u044b\u0442\u0438\u044f \u043e\u0442 \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u043b\u0435\u0440\u043e\u0432 \u0434\u043e\u043c\u0435\u043d\u0430\n            (  # kerberos\n                in_list([\"4768\", \"4771\"], msgid)\n                and in_list([\"0x6\", \"0x12\", \"0x18\", \"0xc\"], lower(reason))  # 0x6 \u0442\u043e\u043b\u044c\u043a\u043e \u0432 4768, 0x18 \u0442\u043e\u043b\u044c\u043a\u043e \u0432 4771\n            ) or\n            (  # NTLM\n                msgid == \"4776\"\n                and in_list([\"0xc0000064\", \"0xc000006a\"], lower(reason))\n            )\n        )\n    )\n    and not in_list([\"127.0.0.1\", \"::1\", \"-\"], src.ip)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "bd10e04b-eb71-4b0d-b689-4ca9adda969c",
+    "name": "LoginSuccessful",
+    "formula": "filter LoginSuccessful() {\n    filter::LoginSuccessful_Windows()\n    or filter::LoginSuccessful_Unix()\n    or (\n        filter::NotFromCorrelator()\n        and (\n            (\n                category.generic == \"Access\"\n                and category.high == \"Authentication\"\n            )\n            or (\n                category.high == \"Access Management\"\n                and category.low == \"Communication\"\n            )\n        )\n        and action == \"login\"\n        and status == \"success\"\n        and not (\n            (\n                event_src.vendor == \"microsoft\"\n                and event_src.title == \"windows\"\n            )\n            or filter::OperatingSystem_UNIXLike()\n        )\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "8f7f7d9d-d405-4179-80e8-b69888acaeee",
+    "name": "LoginSuccessful_Unix",
+    "formula": "filter LoginSuccessful_Unix() {\n    filter::NotFromCorrelator()\n    and (\n        (\n            category.generic == \"Access\"\n            and category.high == \"Authentication\"\n        )\n        or (\n            category.high == \"Access Management\"\n            and category.low == \"Communication\"\n        )\n    )\n    and action == \"login\"\n    and status == \"success\"\n    and filter::OperatingSystem_UNIXLike()\n    and (\n        subject.name != null\n        or subject.id != null\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "2750538f-3a08-47eb-8d42-01f176e85bae",
+    "name": "LoginSuccessful_Windows",
+    "formula": "filter LoginSuccessful_Windows() {\n    filter::NotFromCorrelator()\n    and (\n            (\n                category.generic == \"Access\"\n                and category.high == \"Authentication\"\n            )\n            or (\n                category.high == \"Access Management\"\n                and category.low == \"Communication\"\n            )\n        )\n    and src.host != null\n    and src.host != \"-\"\n    and (subject.account.name != null or subject.account.id != null)\n    and event_src.title == \"windows\"\n    and filter::UserAccount_Windows(subject.account.name, subject.account.id)\n    and not in_list([\"127.0.0.1\", \"::1\", \"-\"], src.ip)\n    and in_list([\"528\", \"540\", \"4624\"], msgid)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "b52afdec-774b-49b3-9b1b-18b579a5b89b",
+    "name": "Logout",
+    "formula": "filter Logout() {\n    filter::Logout_Windows()\n    or filter::Logout_Unix()\n    or (\n        filter::NotFromCorrelator()\n        and (\n            (\n                category.generic == \"Access\"\n                and category.high == \"Authentication\"\n            )\n            or (\n                category.high == \"Access Management\"\n                and category.low == \"Communication\"\n            )\n        )\n        and action == \"logout\"\n        and status == \"success\"\n        and not (\n            (\n                event_src.vendor == \"microsoft\"\n                and event_src.title == \"windows\"\n            )\n            or filter::OperatingSystem_UNIXLike()\n        )\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "562806ae-0d9f-4ff9-aa64-c971bbd4a532",
+    "name": "Logout_Unix",
+    "formula": "filter Logout_Unix() {\n    filter::NotFromCorrelator()\n    and (\n        (\n            category.generic == \"Access\"\n            and category.high == \"Authentication\"\n        )\n        or (\n            category.high == \"Access Management\"\n            and category.low == \"Communication\"\n        )\n    )\n    and action == \"logout\"\n    and status == \"success\"\n    and filter::OperatingSystem_UNIXLike()\n    and (\n        subject.name != null\n        or subject.id != null\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "b96594b4-7a03-4b16-b1a8-99487c0edfcf",
+    "name": "Logout_Windows",
+    "formula": "filter Logout_Windows() {\n    event_src.vendor == \"microsoft\"\n    and event_src.title == \"windows\"\n    and msgid == \"4634\"\n    and filter::UserAccount_Windows(subject.account.name, subject.account.id)\n    and src.host != null\n    and src.host != \"-\"\n    and dst.host != null\n    and not in_list([\"127.0.0.1\", \"::1\", \"-\"], src.ip)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "07b92eea-1a64-4976-9671-2bd2f861c8ca",
+    "name": "ComputerAccount_Windows",
+    "formula": "filter ComputerAccount_Windows(string $name) {\n    event_src.vendor == \"microsoft\"\n    and event_src.title == \"windows\"\n    and match($name,\"*$\")\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "27ba7927-44b9-4281-998d-9cd6200a1fc1",
+    "name": "UserAccount_Windows",
+    "formula": "filter UserAccount_Windows(string $name, string $id) {\n    event_src.vendor == \"microsoft\"\n    and in_list([\"active_directory\", \"sysmon\", \"windows\"], event_src.title)\n    and not in_list([\"\u0430\u043d\u043e\u043d\u0438\u043c\u043d\u044b\u0439 \u0432\u0445\u043e\u0434\", \"anonymous logon\", \"\u0441\u0438\u0441\u0442\u0435\u043c\u0430\", \"system\"], lower($name))\n    and (\n        $id != null\n        or $name != null\n    )\n    and $id != \"S-1-5-7\"                        # Anonymous Logon\n    and $id != \"S-1-5-17\"                       # IIS_USRS (An account that is used by the default Internet Information Services (IIS) user)\n    and $id != \"S-1-5-18\"                       # System (or LocalSystem)\n    and $id != \"S-1-5-19\"                       # NT Authority (LocalService)\n    and $id != \"S-1-5-20\"                       # Network Service\n    and substr($id, 0, 9) != \"S-1-5-90-\"        # Window manager\n    and substr($id, 0, 9) != \"S-1-5-96-\"        # Font driver host\n    and regex(lower($name), \"^dwm-\\d{1,4}$\", 0) == null\n    and regex(lower($name), \"^umfd-\\d{1,4}$\", 0) == null\n    and find_substr($name, \"healthmailbox\") == null\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "id",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "44d6323d-d797-41c7-b29c-adbe0800d1cd",
+    "name": "HasHash",
+    "formula": "filter HasHash() {\n    object.hash != null\n    or object.process.hash != null\n    or object.process.parent.hash != null\n    or subject.process.hash != null\n    or subject.process.parent.hash != null\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "2bf513b5-e15e-4359-b52f-9564fe5ac876",
+    "name": "NotFromCorrelator",
+    "formula": "filter NotFromCorrelator() {\n    correlation_name == null\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "ae3aad49-634e-45dc-b2d8-7848f58b3259",
+    "name": "OperatingSystem_UNIXLike",
+    "formula": "filter OperatingSystem_UNIXLike() {\n    in_list([\n        \"hp_ux\",\n        \"aix\",\n        \"astra_linux\",\n        \"debian\",\n        \"freebsd\",\n        \"solaris\",\n        \"rhel\",\n        \"suse\",\n        \"unix_like\"\n    ], event_src.title)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "86654b74-5979-4e70-a357-5d5273aa4d5c",
+    "name": "ProcessStart",
+    "formula": "filter ProcessStart(string $name) {\n    filter::NotFromCorrelator()\n    and (\n        filter::ProcessStart_Windows($name)\n        or (\n            object == \"process\"\n            and action == \"start\"\n            and not in_list([\n                \"windows\",\n                \"endpoint_monitor\",\n                \"sysmon\"\n                ], event_src.title)\n        )\n    )\n    and match(object.name, $name)\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "6d370169-646b-49ad-a368-779bd70a33ae",
+    "name": "ProcessStart_Windows",
+    "formula": "filter ProcessStart_Windows(string $name) {\n    (\n        (\n            in_list([\"4688\", \"592\"], msgid)\n            and event_src.title == \"windows\"\n        )\n        or (\n            msgid == \"ProcessStarted\"\n            and event_src.title == \"endpoint_monitor\"\n        )\n        or (\n            msgid == \"1\"\n            and event_src.title == \"sysmon\"\n        )\n    )\n    and\n    ( \n        match(lower(object.process.name), lower($name)) or match(lower(object.process.original_name), lower($name))\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "c3a5b58b-c875-4fa1-af57-bc240ca0bcd0",
+    "name": "ProcessStop",
+    "formula": "filter ProcessStop() {\n    filter::NotFromCorrelator()\n    and object == \"process\"\n    and action == \"stop\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "a037b4aa-bdee-41c6-aa9f-3f9dbb83a6ba",
+    "name": "ServiceStop_Windows",
+    "formula": "filter ServiceStop_Windows() {\n    event_src.title == \"windows\"\n    and object == \"service\"\n    and (\n        action == \"modify\" or action == \"stop\"\n    )\n    and status == \"success\"\n    and lower(object.state) == \"stopped\"\n    and category.generic == \"Service\"\n    and category.high == \"System Management\"\n    and in_list([\"Manipulation\", \"Control\"], category.low)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "e05a3701-c93a-4713-8902-9f736f2d3395",
+    "name": "ADReplication_Established",
+    "formula": "filter ADReplication_Established() {\n    event_src.vendor == \"microsoft\" and\n    event_src.title == \"active_directory\" and\n    msgid == \"4928\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "43ce9f93-6b7e-45ef-a804-5d249b246b0f",
+    "name": "ADReplication_Removed",
+    "formula": "filter ADReplication_Removed() {\n    event_src.vendor == \"microsoft\" and\n    event_src.title == \"active_directory\" and\n    msgid == \"4929\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "cd72160e-8e44-486c-be9d-51dde6b8cf9a",
+    "name": "IDS_Alert",
+    "formula": "filter IDS_Alert() {\n    event_src.category == \"IDS/IPS\"\n    and (\n        object == \"alert\"\n        or object == \"attack\"\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "098cadb8-ca89-4b04-a417-65f003633618",
+    "name": "Malware_Detected",
+    "formula": "filter Malware_Detected() {\n    filter::NotFromCorrelator()\n    and category.generic == \"Malware\"\n    and category.high == \"Miscellaneous\"\n    and category.low == \"Detection\"\n    and action == \"detect\"\n    and (\n        object == \"malware\"\n        or object == \"infected_object\"\n    )\n    and status == \"success\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "e30d0758-4027-4a81-b025-729d9c77f226",
+    "name": "ConnectionDetected",
+    "formula": "filter ConnectionDetected() {\n    filter::NotFromCorrelator()\n    and (\n        (\n            category.generic == \"Network Interaction\"\n            and category.high == \"Network Interaction\"\n        )\n        or\n        (\n            category.generic == \"Accounting\"\n            and category.high == \"Network Accounting\"\n            and category.low == \"Firewall Rules Usage\"\n        )\n    )\n    # 3 actions from Checkpoint, 1 from NetFlow, 2 from Cisco ASA, 1 from Squid\n    and in_list([\"allow\", \"deny\", \"reject\", \"detect\", \"open\", \"start\", \"access\"], action)\n    # 1 object from Checkpoint, 1 from Checkpoint/ASA, 1 from ASA, 1 from NetFlow, 1 from Squid\n    and in_list([\"connection\", \"translation\", \"flow\", \"resource\", \"session\"], object)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "1b992bab-1298-410a-99b2-71a0e5ff1829",
+    "name": "FileCreate_Windows",
+    "formula": "filter FileCreate_Windows() {\n    (\n        msgid == \"FileCreated\"\n        and event_src.title == \"endpoint_monitor\"\n        and event_src.vendor == \"positive_technologies\"\n    )\n    or (\n        action == \"access\"\n        and (\n            reason == \"WriteData\"\n            or datafield5 == \"0x2\"\n        )\n        and event_src.vendor == \"microsoft\"\n        and event_src.title == \"windows\"\n    )\n    or (\n        msgid == \"11\"\n        and event_src.vendor == \"microsoft\"\n        and event_src.title == \"sysmon\"\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "ea405c08-9ab3-463f-a022-de7b62d077e6",
+    "name": "FileDelete_Windows",
+    "formula": "filter FileDelete_Windows() {\n    (\n        msgid == \"4660\"\n        and event_src.vendor == \"microsoft\"\n        and event_src.title == \"windows\"\n    )\n    or (\n        msgid == \"FileDeleted\"\n        and event_src.title == \"endpoint_monitor\"\n        and event_src.vendor == \"positive_technologies\"\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "c212af56-4582-48ee-878a-e05821c53082",
+    "name": "FileRead_Windows",
+    "formula": "filter FileRead_Windows() {\n    (\n        msgid == \"FileOpened\"\n        and object.type == \"file\"\n        and event_src.title == \"endpoint_monitor\"\n        and event_src.vendor == \"positive_technologies\"\n    )\n    or\n    (\n        action == \"access\"\n        and object.type == \"file\"\n        and (\n            reason == \"ReadData\"\n            or datafield4 == \"0x1\"\n        )\n        and event_src.vendor == \"microsoft\"\n        and event_src.title == \"windows\"\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "4fa7823b-a64c-425b-98b5-c106469e143a",
+    "name": "EventLogTruncate",
+    "formula": "filter EventLogTruncate() {\n    event_src.title == \"windows\"\n    and (\n        msgid == \"104\"\n        or msgid == \"1102\"\n    )\n    and action == \"clean\"\n    and object == \"log\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "e827bdaa-600d-4a09-8db9-8b7fb4ec4ae1",
+    "name": "UnixSU_Failed",
+    "formula": "filter UnixSU_Failed() {\n    filter::NotFromCorrelator()\n    and filter::OperatingSystem_UNIXLike()\n    and subject == \"account\"\n    and in_list([\"login\", \"elevate\", \"escalate\"], action)\n    and object == \"account\"\n    and status == \"failure\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "cf65c250-c96f-4323-b4e3-800861b147c0",
+    "name": "UnixSU_Success",
+    "formula": "filter UnixSU_Success() {\n    filter::NotFromCorrelator()\n    and filter::OperatingSystem_UNIXLike()\n    and subject == \"account\"\n    and in_list([\"login\", \"elevate\", \"escalate\"], action)\n    and object == \"account\"\n    and status == \"success\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "654d8eb2-1485-478e-85eb-e79423a293e7",
+    "name": "PhysicalACS_Enter",
+    "formula": "filter PhysicalACS_Enter() {\n    in_list([\n        \"PT_Insyres_VisitorControl_odbc_pass\",\n        \"PT_Parsec_ParsecNET_3_odbc_user_login_logout\",\n        \"PT_Positive_Technologies_Access_control_odbc_Access_granted\",\n        \"PT_Positive_Technologies_Access_control_odbc_Access_granted_by_button\",\n        \"PT_RusGuard_RusGuard_Soft_odbc_Entrance_Exit\",\n        \"PT_Shs_group_Shs_office_syslog_User_login_logout\"\n    ], id)\n    and object.state == \"enter\"\n    and status == \"success\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "148e398d-4ca4-4f28-a810-e8f976a373c3",
+    "name": "PhysicalACS_EnterFailed",
+    "formula": "filter PhysicalACS_EnterFailed() {\n(\n        id == \"PT_Parsec_ParsecNET_3_odbc_user_login_logout\"\n        and in_list([\"enter failed\", \"exit failed\"], object.state)\n    )\n    or (\n        id == \"PT_RusGuard_RusGuard_Soft_odbc_Entrance_Exit\"\n        and in_list([\"enter\", \"exit\"], object.state)\n        and status == \"failure\"\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "f4c1ae2a-c677-42cd-bf0c-02ecf67a655f",
+    "name": "PhysicalACS_Exit",
+    "formula": "filter PhysicalACS_Exit() {\n    in_list([\n        \"PT_Insyres_VisitorControl_odbc_pass\",\n        \"PT_Parsec_ParsecNET_3_odbc_user_login_logout\",\n        \"PT_Positive_Technologies_Access_control_odbc_Access_denied\",\n        \"PT_Positive_Technologies_Access_control_odbc_Deny_access\",\n        \"PT_RusGuard_RusGuard_Soft_odbc_Entrance_Exit\",\n        \"PT_Shs_group_Shs_office_syslog_User_login_logout\"\n    ], id)\n    and object.state == \"exit\"\n    and status == \"success\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "fb81d597-1cbf-4f51-8cc8-272f854b2b53",
+    "name": "AnonymousAccount_Windows",
+    "formula": "filter AnonymousAccount_Windows(string $id) {\n    event_src.vendor == \"microsoft\"\n    and event_src.title == \"windows\"\n    and lower($id) == \"s-1-5-7\"\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "id",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "6208918e-c6b5-48be-aab9-a66b7fb8a135",
+    "name": "SystemAccount_Windows",
+    "formula": "filter SystemAccount_Windows(string $id) {\n    event_src.vendor == \"microsoft\"\n    and event_src.title == \"windows\"\n    and lower($id) == \"s-1-5-18\"\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "id",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "9ce36947-c485-4615-8182-48cb7e5ec646",
+    "name": "ProcessWithCommandline",
+    "formula": "filter ProcessWithCommandline() {\n    in_list([\n        \"process\",\n        \"command\"\n    ], object)\n    and object.process.cmdline != null\n    and object.process.cmdline != \"\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "ab274443-d585-4f12-b14e-2ce6af5a87eb",
+    "name": "AD_LDAP_Query",
+    "formula": "filter AD_LDAP_Query() {\n    msgid == \"1644\"\n    and event_src.vendor == \"microsoft\"\n    and event_src.title == \"windows\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "39bf98c5-4a40-4d01-b5bf-172ede482a5f",
+    "name": "ExecuteCommand",
+    "formula": "filter ExecuteCommand() {\n        filter::NotFromCorrelator()\n        and action == \"execute\"\n        and object == \"command\"\n        and status == \"success\"\n        and object.value != null\n        and object.value != \"\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "6f7c2ad5-daa3-4828-8712-48561b78714f",
+    "name": "ExecuteShowCommand",
+    "formula": "filter ExecuteShowCommand() {\n        filter::ExecuteCommand()\n        and match(object.value, \"sh*conf*\")\n        and in_list([\n                \"AAA\",\n                \"Firewall\",\n                \"Network device\",\n                \"Network security\",\n                \"Telecom\",\n                \"VPN\"\n            ], event_src.category)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "37e980a5-22ba-4bc7-ae70-9026de5479bd",
+    "name": "ProcessStart_Windows_commandline",
+    "formula": "filter ProcessStart_Windows_commandline(string $name, string $commandline_regex) {\n    (\n        (\n            msgid == \"4688\"\n            and event_src.title == \"windows\"\n        )\n        or (\n            msgid == \"ProcessStarted\"\n            and event_src.title == \"endpoint_monitor\"\n        )\n        or (\n            msgid == \"1\"\n            and event_src.title == \"sysmon\"\n        )\n    )\n    and (\n        match(lower(object.process.name), lower($name))\n        or match(lower(object.process.original_name), lower($name))\n    )\n    and regex(lower(object.process.cmdline), $commandline_regex, 0) != null\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "commandline_regex",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "857d85dd-cbe9-45c0-a4f0-9889da08f3fb",
+    "name": "CheckWL_Auto",
+    "formula": "filter CheckWL_Auto(string $rule_name, string $specific_value) {\n    table::Common_whitelist_auto {\n        column::rule == $rule_name\n        and column::specific_value == $specific_value\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "032cd0b7-2e82-41f9-849a-a98b2d9fb5d3",
+    "name": "CheckWL_BlackListRegex",
+    "formula": "filter CheckWL_BlackListRegex(string $rule_name, string $host, string $user, string $specific_value) {\n    table::Common_blacklist_regex {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and regex_match($specific_value, column::specific_regex)\n        and column::exclude != \"yes\"\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "0c5b61bf-a903-4d59-98e1-d43816c36fe6",
+    "name": "CheckWL_BlackListRegex_Exc",
+    "formula": "filter CheckWL_BlackListRegex_Exc(string $rule_name, string $host, string $user, string $specific_value) {\n    table::Common_blacklist_regex {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and regex_match($specific_value, column::specific_regex)\n        and column::exclude == \"yes\"\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "327cba90-2e1b-428c-8565-57238e979afe",
+    "name": "CheckWL_BlackListValue",
+    "formula": "filter CheckWL_BlackListValue(string $rule_name, string $host, string $user, string $specific_value) {\n    table::Common_blacklist_value {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and (column::specific_value == $specific_value or column::specific_value == \"*\")\n        and column::exclude != \"yes\"\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "d8a9a807-8c6b-448c-99fc-493e5911947b",
+    "name": "CheckWL_BlackListValue_Exc",
+    "formula": "filter CheckWL_BlackListValue_Exc(string $rule_name, string $host, string $user, string $specific_value) {\n    table::Common_blacklist_value {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and (column::specific_value == $specific_value or column::specific_value == \"*\")\n        and column::exclude == \"yes\"\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "ee60bf60-ee1a-4287-9aea-3d5f8e2f0af9",
+    "name": "CheckWL_WhiteListRegex",
+    "formula": "filter CheckWL_WhiteListRegex(string $rule_name, string $host, string $user, string $specific_value) {\n    table::Common_whitelist_regex {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and regex_match($specific_value, column::specific_regex)\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "6bdb2507-cb10-40e7-950e-9be72a50406c",
+    "name": "CheckWL_WhiteListValue",
+    "formula": "filter CheckWL_WhiteListValue(string $rule_name, string $host, string $user, string $specific_value) {\n    table::Common_whitelist_value {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and (column::specific_value == $specific_value or column::specific_value == \"*\")\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "e64588ff-1262-448c-8c52-24834a63400c",
+    "name": "CheckWL_File_Creation",
+    "formula": "# Sysmon 11\n\nfilter CheckWL_File_Creation(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or\n        (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(subject.process.name),\n                lower(subject.process.fullpath),\n                lower(object.path + \"|\" + subject.process.name),\n                lower(object.name + \"|\" + subject.process.name)\n            )\n            \n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "920fd118-5b5c-4daa-8f18-a60d87222e6a",
+    "name": "CheckWL_Networking",
+    "formula": "# Windows 5156 (eventlog+wmi) & Sysmon 3\n\nfilter CheckWL_Networking(string $rule_name, string $specific_value)\n{\n        (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or\n        (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.process.path + object.process.name),\n                lower(object.process.name),\n                src.ip,\n                dst.ip\n            )\n            \n            and not filter::CheckWL_WhiteListValue_3(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.process.fullpath + \"|\" + string(dst.port)),\n                lower(object.process.name + \"|\" + string(dst.port)),\n                string(dst.port)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.process.path + object.process.name + \"|\" + src.ip + \"|\" + dst.ip + \"|\" + string(dst.port))\n            )\n\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "e05501af-98f1-4518-b0e5-e8b43eccf31e",
+    "name": "CheckWL_Powershell",
+    "formula": "filter CheckWL_Powershell(string $rule_name, string $specific_value)\n{\n    (\n        msgid == \"4103\"\n        and\n        (\n            # check if specific value is manually elevated and whitelisted\n            not filter::CheckWL_BlackListValue_Exc(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_BlackListRegex_Exc(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        and\n        (\n            (\n                # check if specific value is manually elevated\n                filter::CheckWL_BlackListValue(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n                or filter::CheckWL_BlackListRegex(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n            )\n            or\n            (\n                # check manual whitelists for the specific value\n                not filter::CheckWL_WhiteListValue(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n                and not filter::CheckWL_WhiteListRegex(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n\n                # check manual whitelist for the exceptions inserted from UI\n                and not filter::CheckWL_WhiteListValue_4(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower(object.process.name),\n                    lower(object.fullpath),\n                    lower(object.name),\n                    lower(object.process.cmdline)\n                )\n                \n                and not filter::CheckWL_WhiteListValue_2(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower(object.process.parent.cmdline),\n                    lower(object.path)\n                )\n                and not filter::CheckWL_WhiteListRegex(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower(object.fullpath + \"|\" + object.process.parent.cmdline + \"|\" + object.process.cmdline)\n                )\n                # check auto whitelist for the specific value\n                and not filter::CheckWL_Auto(\n                    $rule_name,\n                    lower($specific_value)\n                )\n            )\n        )\n    )\n    or\n    (\n        msgid == \"4104\"\n        and\n        (\n            # check if specific value is manually elevated and whitelisted\n            not filter::CheckWL_BlackListValue_Exc(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_BlackListRegex_Exc(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        and\n        (\n            (\n                # check if specific value is manually elevated\n                filter::CheckWL_BlackListValue(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n                or filter::CheckWL_BlackListRegex(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n            )\n            or\n            (\n                # check manual whitelists for the specific value\n                not filter::CheckWL_WhiteListValue(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n                and not filter::CheckWL_WhiteListRegex(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower($specific_value)\n                )\n                # check manual whitelist for the exceptions inserted from UI\n                \n                and not filter::CheckWL_WhiteListValue_4(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower(object.fullpath),\n                    lower(object.name),\n                    lower(object.path),\n                    lower(object.process.cmdline)\n                )\n                \n                and not filter::CheckWL_WhiteListRegex(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    lower(object.fullpath + \"|\" + object.process.cmdline)\n                )\n                # check auto whitelist for the specific value\n                and not filter::CheckWL_Auto(\n                    $rule_name,\n                    lower($specific_value)\n                )\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "5af21de7-4348-4849-a0e1-71c8de6b985c",
+    "name": "CheckWL_Process_Access",
+    "formula": "filter CheckWL_Process_Access(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(subject.process.name),\n                lower(subject.process.path),\n                lower(object.process.name),\n                lower(object.process.path)\n            )\n            \n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(subject.process.fullpath + \"|\" + object.process.fullpath)\n            )\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "e977104a-6399-4fe4-a42e-307daf8826a7",
+    "name": "CheckWL_Process_Creation",
+    "formula": "filter CheckWL_Process_Creation( string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.process.parent.name),\n                lower(object.process.parent.fullpath),\n                lower(object.process.name),\n                lower(object.process.fullpath)\n            )\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.process.meta),\n                lower(object.process.hash),\n                lower(object.process.parent.cmdline),\n                lower(object.account.id)\n            )\n            and not filter::CheckWL_WhiteListValue_2(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.process.cmdline),\n                lower(object.process.cwd)\n            )\n            \n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.process.fullpath + \"|\" + object.process.parent.fullpath + \"|\" + object.process.cmdline + \"|\" + object.process.parent.cmdline + \"|\" + object.process.meta + \"|\" + object.process.hash)\n            )\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "ec1ce92c-c17d-4cf8-aab4-3b940ff125ee",
+    "name": "CheckWL_Registry_Actions",
+    "formula": "filter CheckWL_Registry_Actions(string $rule_name, string $specific_value)\n{\n        (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.fullpath + \"|\" + object.value),\n                lower(subject.process.name),\n                lower(subject.process.fullpath),\n                lower(object.name)\n            )\n            \n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(subject.process.fullpath + \"|\" + object.fullpath)\n            )\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "3ab7bf21-3f2c-43cc-b695-a085d61f0162",
+    "name": "CheckWL_Specific_Only",
+    "formula": "filter CheckWL_Specific_Only(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "c1260619-144b-42d0-bc29-134b5553be12",
+    "name": "CheckWL_Tasks",
+    "formula": "filter CheckWL_Tasks(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.name)\n            )\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "00065953-4959-439b-8878-c6553b31f755",
+    "name": "CheckWL_Windows_Shares",
+    "formula": "# Windows 5140, 5145\n# for anomaly access: $specific_value = lower(src.ip + \"|\" + subject.account.id)\n# for random share access: $specific_value = lower(object.path + \"\\\\\" + object.path + object.name)\nfilter CheckWL_Windows_Shares(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or\n        (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_3(\n                    $rule_name,\n                    lower(event_src.host),\n                    lower(subject.account.id),\n                    src.ip,\n                    lower(object.name),\n                    lower(object.path + object.name)\n            )\n            \n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "b1a852ca-3e6f-4223-adfd-20d9d5ed9b14",
+    "name": "ProcessStart_Windows_any",
+    "formula": "filter ProcessStart_Windows_any() {\n    (\n        (\n            in_list([\"4688\", \"592\"], msgid)\n            and event_src.title == \"windows\"\n        )\n        or\n        (\n            msgid == \"1\"\n            and event_src.title == \"sysmon\"\n        )\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "733f521b-472c-4341-952f-cdbf7687c678",
+    "name": "Elevate_except_Windows",
+    "formula": "filter Elevate_except_Windows() {\n    filter::NotFromCorrelator()\n    and category.high == \"Users And Rights Management\"\n    and category.low == \"Manipulation\"\n    and in_list([\"elevate\", \"escalate\"], action)\n    and event_src.title != \"windows\"\n    and event_src.title != \"sap_as_abap\"\n    and (\n        subject.account.name != null\n        or subject.account.id != null\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "bb167e2e-26a0-4647-a455-533cea0492f3",
+    "name": "Elevate_Windows_Endpoint",
+    "formula": "filter Elevate_Windows_Endpoint() {\n    filter::NotFromCorrelator()\n    and event_src.title == \"windows\"\n    and category.high == \"Users And Rights Management\"\n    and category.low == \"Manipulation\"\n    and in_list([\"elevate\", \"escalate\"], action)\n    and event_src.vendor == \"microsoft\"\n    and filter::UserAccount_Windows(subject.account.name, subject.account.id)\n    and dst.host != null\n    and not in_list([4, 8], logon_type)\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "692a3990-da62-41f7-9967-8c85a593dce5",
+    "name": "LoginFailed_Windows_DC",
+    "formula": "filter LoginFailed_Windows_DC() {\n    filter::UserAccount_Windows(subject.account.name, subject.account.id)\n    and event_src.title == \"windows\"\n    and not in_list([\"127.0.0.1\", \"::1\", \"-\"], src.ip)\n    and src.host != null\n    and src.host != \"-\"\n    and (\n        (  # Kerberos\n            in_list([\"4768\", \"4771\"], msgid)\n            and in_list([\"0x6\", \"0x12\", \"0x18\", \"0xc\"], lower(reason))  # 0x6 \u0442\u043e\u043b\u044c\u043a\u043e \u0432 4768, 0x18 \u0442\u043e\u043b\u044c\u043a\u043e \u0432 4771\n        )\n        or (  # NTLM\n            msgid == \"4776\"\n            and in_list([\"0xc0000064\", \"0xc000006a\"], lower(reason))\n        )\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "04862108-bc27-498b-b971-8354b2178d63",
+    "name": "LoginSuccessful_Windows_DC",
+    "formula": "filter LoginSuccessful_Windows_DC() {\n    filter::UserAccount_Windows(subject.account.name, subject.account.id)\n    and event_src.title == \"windows\"\n    and in_list([\"4768\", \"4776\"], msgid)\n    and not in_list([\"127.0.0.1\", \"::1\", \"-\"], src.ip)\n    and src.host != null\n    and src.host != \"-\"    \n    and status == \"success\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "1baaf6a5-7274-4169-97fa-bb407db1674c",
+    "name": "Login_except_Windows",
+    "formula": "filter Login_except_Windows() {\n    filter::NotFromCorrelator()\n    and category.high == \"Access Management\"\n    and category.low == \"Communication\"\n    and action == \"login\"\n    and event_src.title != \"windows\"\n    and event_src.title != \"sap_as_abap\"\n    and (\n            (\n            subject.account.name != null\n            or subject.account.id != null\n        )\n        or (\n           subject == \"account\"\n           and (\n               subject.name != null\n               or subject.id != null\n           )\n        )\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "425b45ea-8c30-4d9e-8850-496ca929b1a1",
+    "name": "LoginAttempt_Windows_Endpoint",
+    "formula": "filter LoginAttempt_Windows_Endpoint() {\n    filter::NotFromCorrelator()\n    and event_src.title == \"windows\"\n    and category.high == \"Access Management\"\n    and category.low == \"Communication\"\n    and action == \"login\"\n    and event_src.vendor == \"microsoft\"\n    and filter::UserAccount_Windows(subject.account.name, subject.account.id)\n    and dst.host != null\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "0e334db7-dade-4a2b-be11-468ca2ec1021",
+    "name": "Start_VPN_session",
+    "formula": "filter Start_VPN_session() {\n    filter::NotFromCorrelator()\n    and (\n            (\n            action == \"start\"\n            and object == \"session\"\n        ) or (\n             action == \"login\"\n             and object == \"application\"\n        )\n    )\n    and (\n        event_src.category == \"VPN\"\n        or category.low == \"VPN\"\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "562dbf3e-b090-4f11-962d-49e192d4ca32",
+    "name": "ProcessStart_Windows_cmd_meta",
+    "formula": "filter ProcessStart_Windows_cmd_meta(string $name, string $commandline_regex, string $object_meta) {\n    (\n        (\n            msgid == \"4688\"\n            and event_src.title == \"windows\"\n        )\n        or (\n            msgid == \"ProcessStarted\"\n            and event_src.title == \"endpoint_monitor\"\n        )\n        or (\n            msgid == \"1\"\n            and event_src.title == \"sysmon\"\n        )\n    )\n    and (\n        match(lower(object.process.name), lower($name))\n        or match(lower(object.process.meta), lower($object_meta))\n    )\n    and regex(lower(object.process.cmdline), $commandline_regex, 0) != null\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "meta",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "commandline_regex",
+        "type": "string",
+        "default_value": ".*"
+      }
+    ]
+  },
+  {
+    "id": "5015a4ef-7832-4d18-a7e5-8e1de1d26f9c",
+    "name": "MSSQL_Query",
+    "formula": "filter MSSQL_Query(string $action_id, string $entity_id) {\n    filter::NotFromCorrelator()\n    and msgid == \"33205\"\n    and event_src.title == \"sql_server\"\n    and datafield4 == $action_id\n    and datafield5 == $entity_id\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "entity_id",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "action_id",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "b5dc85fb-1aa3-413a-a3a7-4b8ce45eadc7",
+    "name": "FileModify_Linux",
+    "formula": "filter FileModify_Linux(string $fullpath) {\n    event_src.subsys == \"auditd\"\n    and event_src.title == \"unix_like\"\n    and (\n        in_list([\"modify\", \"remove\", \"create\", \"rename\"], action)\n        or (\n            action == \"access\"\n            and in_list(['w', 'rw'], object.state)\n        )\n    )\n    and in_list([\"resource\", \"file\", \"link\", \"file_object\"], object)\n    and regex(object.fullpath, $fullpath, 0) != null\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "fullpath",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "8128c5f2-38c6-459a-a432-2fc56b350ad2",
+    "name": "ProcessStart_Linux",
+    "formula": "filter ProcessStart_Linux(string $exe) {\n    event_src.subsys == \"auditd\"\n    and event_src.title == \"unix_like\"\n    and action == \"start\"\n    and object == \"process\"\n    and regex(object.process.fullpath, $exe, 0) != null\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "exe",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "89f889a6-a317-480f-929b-aa43fa900857",
+    "name": "ProcessStart_Linux_Shell",
+    "formula": "filter ProcessStart_Linux_Shell() {\n    (\n        filter::ProcessStart_Linux(\"bin/(c|tc|sc|k|z|fi|da|ba)?sh$\")\n        and regex(object.process.cmdline, \"(c|tc|sc|k|z|fi|da|ba)?sh\\s+--(help|version)$\", 0) == null\n    )\n    or (\n        filter::ProcessStart_Linux(\"bin/capsh$\")\n        and regex(object.process.cmdline, \"capsh\\s+--(help|print)$\", 0) == null\n    )\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "9b2df4a5-00fc-44a1-9e19-33b4b948d361",
+    "name": "CheckWL_Linux_File_Operations",
+    "formula": "filter CheckWL_Linux_File_Operations(string $rule_name, string $specific_value) \n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n    )\n    and\n    (\n        # check if specific value is manually elevated\n        filter::CheckWL_BlackListValue(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        or filter::CheckWL_BlackListRegex(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        or filter::CheckWL_BlackListValue(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n        or filter::CheckWL_BlackListRegex(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n    )\n    or\n    (\n        # check manual whitelists for the specific value\n        not filter::CheckWL_WhiteListValue(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_WhiteListRegex(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_WhiteListValue(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n        and not filter::CheckWL_WhiteListRegex(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n\n        # check manual whitelist for the exceptions inserted from UI\n        # atomic fields\n        and not filter::CheckWL_WhiteListValue_4(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower(subject.process.fullpath),\n            lower(subject.process.path),\n            lower(subject.process.name),\n            subject.process.meta\n        )\n        and not filter::CheckWL_WhiteListValue_4(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            lower(subject.process.fullpath),\n            lower(subject.process.path),\n            lower(subject.process.name),\n            subject.process.meta\n        )\n        and not filter::CheckWL_WhiteListValue_4(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower(object.fullpath),\n            lower(object.path),\n            lower(object.name),\n            lower(object.account.id)\n        )\n        and not filter::CheckWL_WhiteListValue_4(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            lower(object.fullpath),\n            lower(object.path),\n            lower(object.name),\n            lower(object.account.name)\n        )\n\n        # field combinations\n        and not filter::CheckWL_WhiteListValue_4(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower(subject.process.name + \"|\" + object.path),\n            lower(subject.process.name + \"|\" + object.name),\n            lower(subject.process.fullpath + \"|\" + object.name),\n            lower(subject.process.fullpath + \"|\" + object.path)\n        )\n        and not filter::CheckWL_WhiteListValue_4(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            lower(subject.process.name + \"|\" + object.path),\n            lower(subject.process.name + \"|\" + object.name),\n            lower(subject.process.fullpath + \"|\" + object.name),\n            lower(subject.process.fullpath + \"|\" + object.path)\n        )\n\n        # regex combination\n        and not filter::CheckWL_WhiteListRegex(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower(subject.process.fullpath + \"|\" + object.fullpath)\n        )\n        and not filter::CheckWL_WhiteListRegex(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            lower(subject.process.fullpath + \"|\" + object.fullpath)\n        )\n\n        # check auto whitelist for the specific value\n        and not filter::CheckWL_Auto(\n            $rule_name,\n            lower($specific_value)\n        )\n    )\n}",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "25ced324-0c47-4265-b08e-ef5c42eb4c8c",
+    "name": "CheckWL_Linux_Specific_Only",
+    "formula": "filter CheckWL_Linux_Specific_Only(string $rule_name, string $specific_value) {\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "4df40c0c-bf07-4e67-ae20-6d1d55edcf0d",
+    "name": "CheckWL_Database_Actions",
+    "formula": "filter CheckWL_Database_Actions(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            \n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(datafield1),\n                lower(object.name),\n                lower(object.account.id),\n                lower(object.path)\n            )\n            and not filter::CheckWL_WhiteListValue_3(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.value),\n                lower(object.type),\n                lower(src.host)\n            )\n            \n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "52a711f2-7712-4bc0-9221-7b89bba37f23",
+    "name": "ProcessStop_Windows_any",
+    "formula": "filter ProcessStop_Windows_any() {\n    filter::NotFromCorrelator()\n    and in_list([\"windows\", \"sysmon\"], event_src.title)\n    and object == \"process\"\n    and action == \"stop\"\n}\n",
+    "arguments": []
+  },
+  {
+    "id": "7c8bd6fe-3756-4365-826f-b590626e6013",
+    "name": "CheckWL_Web_Access",
+    "formula": "filter CheckWL_Web_Access(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_2(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(src.host),\n                lower(dst.host)\n            )\n            \n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "4d9f8c3f-8bdd-4e3a-8629-68d70996de96",
+    "name": "CheckWL_Windows_Login",
+    "formula": "filter CheckWL_Windows_Login(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            lower($specific_value)\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower($specific_value)\n            )\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_3(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(subject.account.name),\n                string(logon_type),\n                src.ip\n            )\n            \n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "9511d7e9-ebe4-496a-975a-ab262a7d88b4",
+    "name": "CheckWL_WhiteListValue_2",
+    "formula": "filter CheckWL_WhiteListValue_2(string $rule_name, string $host, string $user, string $specific_value, string $specific_value_2) {\n    table::Common_whitelist_value {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and (column::specific_value == $specific_value\n             or column::specific_value == $specific_value_2\n             or column::specific_value == \"*\")\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 4,
+        "name": "specific_value_2",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "b2c2b70f-ae78-42b5-8881-84ec16274320",
+    "name": "CheckWL_WhiteListValue_3",
+    "formula": "filter CheckWL_WhiteListValue_3(string $rule_name, string $host, string $user, string $specific_value, string $specific_value_2, string $specific_value_3) {\n    table::Common_whitelist_value {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and (column::specific_value == $specific_value\n             or column::specific_value == $specific_value_2\n             or column::specific_value == $specific_value_3\n             or column::specific_value == \"*\")\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 5,
+        "name": "specific_value_3",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 4,
+        "name": "specific_value_2",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "5561ce1f-e1c5-43c9-b0eb-825d2c3a7b44",
+    "name": "CheckWL_WhiteListValue_4",
+    "formula": "filter CheckWL_WhiteListValue_4(string $rule_name, string $host, string $user, string $specific_value, string $specific_value_2, string $specific_value_3, string $specific_value_4) {\n    table::Common_whitelist_value {\n        (column::rule == $rule_name or column::rule == \"*\")\n        and (column::host == $host or column::host == \"*\")\n        and (column::user_id == $user or column::user_id == \"*\")\n        and (column::specific_value == $specific_value\n             or column::specific_value == $specific_value_2\n             or column::specific_value == $specific_value_3\n             or column::specific_value == $specific_value_4\n             or column::specific_value == \"*\")\n    }\n}\n",
+    "arguments": [
+      {
+        "index": 5,
+        "name": "specific_value_3",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "host",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 6,
+        "name": "specific_value_4",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 3,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 4,
+        "name": "specific_value_2",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "user",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "a7328c73-b660-47d3-bb6a-2ab394543c51",
+    "name": "RegexWithoutSpecialChars",
+    "formula": "filter RegexWithoutSpecialChars(string $field_value, string $field_regex, number $regex_group_number) {\n    $field_value != null\n    and $regex_group_number != null\n    and regex(replace(lower($field_value), \"\", \"[\\'\\\"\\`]\"), $field_regex, $regex_group_number) != null\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "field_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "field_regex",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 2,
+        "name": "regex_group_number",
+        "type": "number",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "3a51560f-9bfe-4aa4-b308-b6f2545ca951",
+    "name": "CheckWL_Linux_Process_Creation",
+    "formula": "filter CheckWL_Linux_Process_Creation(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(object.account.name),\n                lower(object.process.path),\n                lower(object.process.name),\n                lower(object.process.fullpath)\n            )\n            and not filter::CheckWL_WhiteListValue_3(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                object.process.cmdline,\n                object.process.meta,\n                lower(object.process.cwd)\n            )\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                lower(object.account.name),\n                lower(object.process.path),\n                lower(object.process.name),\n                lower(object.process.fullpath)\n            )\n            and not filter::CheckWL_WhiteListValue_3(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                object.process.cmdline,\n                object.process.meta,\n                lower(object.process.cwd)\n            )\n            \n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "724f6cde-3a3d-4aba-9222-42f49e653e2f",
+    "name": "CheckWL_Linux_Login",
+    "formula": "filter CheckWL_Linux_Login(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n        )\n        or (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n\n            # check manual whitelist for the exceptions inserted from UI\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                src.ip\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                src.ip\n            )\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                src.ip\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                src.ip\n            )\n            \n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  },
+  {
+    "id": "18240499-0e09-48fe-bcfb-0886985ee349",
+    "name": "CheckWL_Linux_Networking",
+    "formula": "# socket(), accept()/accept4(), connect(), listen()\n\nfilter CheckWL_Linux_Networking(string $rule_name, string $specific_value)\n{\n    (\n        # check if specific value is manually elevated and whitelisted\n        not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.id),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListValue_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n        and not filter::CheckWL_BlackListRegex_Exc(\n            $rule_name,\n            lower(event_src.host),\n            lower(subject.account.name),\n            $specific_value\n        )\n    )\n    and\n    (\n        (\n            # check if specific value is manually elevated\n            filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            or filter::CheckWL_BlackListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n        )\n        or\n        (\n            # check manual whitelists for the specific value\n            not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                $specific_value\n            )\n\n            # check manual whitelist for the exceptions inserted from UI\n            # atomic fields\n            and not filter::CheckWL_WhiteListValue_2(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(subject.process.fullpath),\n                lower(subject.process.name)\n            )\n            and not filter::CheckWL_WhiteListValue_2(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                lower(subject.process.fullpath),\n                lower(subject.process.name)\n            )\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                subject.process.meta,\n                string(dst.port),\n                src.ip,\n                dst.ip\n            )\n            and not filter::CheckWL_WhiteListValue_4(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                subject.process.meta,\n                string(dst.port),\n                src.ip,\n                dst.ip\n            )\n\n            # field combinations\n            and not filter::CheckWL_WhiteListValue_2(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                lower(subject.process.fullpath + \"|\" + string(dst.port)),\n                lower(subject.process.name + \"|\" + string(dst.port))\n            )\n            and not filter::CheckWL_WhiteListValue_2(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                lower(subject.process.fullpath + \"|\" + string(dst.port)),\n                lower(subject.process.name + \"|\" + string(dst.port))\n            )\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                subject.process.meta + \"|\" + string(dst.port)\n            )\n            and not filter::CheckWL_WhiteListValue(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                subject.process.meta + \"|\" + string(dst.port)\n            )\n\n            # regex combination\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.id),\n                subject.process.name + \"|\" + subject.process.meta + \"|\" + src.ip + \"|\" + dst.ip + \"|\" + string(dst.port)\n            )\n            and not filter::CheckWL_WhiteListRegex(\n                $rule_name,\n                lower(event_src.host),\n                lower(subject.account.name),\n                subject.process.name + \"|\" + subject.process.meta + \"|\" + src.ip + \"|\" + dst.ip + \"|\" + string(dst.port)\n            )\n\n            # check auto whitelist for the specific value\n            and not filter::CheckWL_Auto(\n                $rule_name,\n                lower($specific_value)\n            )\n        )\n    )\n}\n",
+    "arguments": [
+      {
+        "index": 0,
+        "name": "rule_name",
+        "type": "string",
+        "default_value": null
+      },
+      {
+        "index": 1,
+        "name": "specific_value",
+        "type": "string",
+        "default_value": null
+      }
+    ]
+  }
+]

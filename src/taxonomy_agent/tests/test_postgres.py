@@ -15,7 +15,11 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services import publication
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.factory import FactoryService
-from taxonomy_agent.services.mp_artifacts import get_mp_artifact
+from taxonomy_agent.services.mp_artifacts import (
+    get_mp_artifact,
+    list_latest_mp_formulas,
+    store_unchanged_mp_artifact,
+)
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 from taxonomy_agent.storage import cases as case_repository
@@ -100,6 +104,12 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     stored_artifact = get_mp_artifact(published["mp_artifact"]["artifact_id"])
     assert stored_artifact is not None
     assert stored_artifact.formula == FORMULA and stored_artifact.graph == GRAPH
+    store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=0)
+    latest_formulas = list_latest_mp_formulas()
+    assert len(latest_formulas) == 1
+    assert latest_formulas[0]["artifact_id"] == published["mp_artifact"]["artifact_id"]
+    assert latest_formulas[0]["taxonomy_release"] == 1
+    assert latest_formulas[0]["formula"] == FORMULA.decode("utf-8")
     result = service.map(PARSER_ID, replay_data["raw"], context)
     assert result.ok is True, result.errors
     assert result.event == expected_cisco_event()

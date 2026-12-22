@@ -1,0 +1,245 @@
+{
+  "oracle": {
+    "image_id": "sha256:693ca14a3e6560fde967e14e919d9ead02b324aa911d492482e484059db0893e",
+    "image_tag_at_initial_verification": "xp-kbt:28.0.659",
+    "source_sha256": "149bb1cad1ba5963cacdc6f2350cfdb10b420b4397e97594031e27fc9d38a0f7"
+  },
+  "cases": [
+    {
+      "name": "baseline",
+      "expression": "\"ok\"",
+      "prelude": "",
+      "compile_rc": 0,
+      "expected_value": "ok",
+      "expected_is_null": "false"
+    },
+    {
+      "name": "string_double",
+      "expression": "\"abc\"[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "string_single",
+      "expression": "'abc'[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "string_key",
+      "expression": "\"abc\"[\"x\"]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "string_dynamic",
+      "expression": "\"abc\"[$i]",
+      "prelude": "$i = 0",
+      "compile_rc": 1
+    },
+    {
+      "name": "integer",
+      "expression": "123[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "integer_key",
+      "expression": "123[\"x\"]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "true",
+      "expression": "true[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "false",
+      "expression": "false[\"x\"]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "null",
+      "expression": "null[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "null_key",
+      "expression": "null[\"x\"]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "array",
+      "expression": "[\"a\", \"b\"][0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "array_dynamic",
+      "expression": "[1, 2][$i]",
+      "prelude": "$i = 0",
+      "compile_rc": 1
+    },
+    {
+      "name": "empty_array",
+      "expression": "[][0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "paren_string",
+      "expression": "(\"abc\")[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "paren_integer",
+      "expression": "(123)[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "paren_true",
+      "expression": "(true)[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "paren_null",
+      "expression": "(null)[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "paren_array",
+      "expression": "([\"a\", \"b\"])[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "expr_string",
+      "expression": "(\"a\" + \"b\")[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "expr_integer",
+      "expression": "(1 + 2)[0]",
+      "prelude": "",
+      "compile_rc": 1
+    },
+    {
+      "name": "var_string",
+      "expression": "$v[0]",
+      "prelude": "$v = \"abc\"",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "var_string_key",
+      "expression": "$v[\"x\"]",
+      "prelude": "$v = \"abc\"",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "var_integer",
+      "expression": "$v[0]",
+      "prelude": "$v = 123",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "var_bool",
+      "expression": "$v[0]",
+      "prelude": "$v = true",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "var_null",
+      "expression": "$v[0]",
+      "prelude": "$v = null",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "var_array",
+      "expression": "$v[0]",
+      "prelude": "$v = [\"a\", \"b\"]",
+      "compile_rc": 0,
+      "expected_value": "a",
+      "expected_is_null": "false"
+    },
+    {
+      "name": "var_array_negative",
+      "expression": "$v[-1]",
+      "prelude": "$v = [\"a\", \"b\"]",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "var_array_bool",
+      "expression": "$v[false]",
+      "prelude": "$v = [\"a\", \"b\"]",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "var_array_null",
+      "expression": "$v[null]",
+      "prelude": "$v = [\"a\", \"b\"]",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "paren_var",
+      "expression": "($v)[0]",
+      "prelude": "$v = [\"a\", \"b\"]",
+      "compile_rc": 1
+    },
+    {
+      "name": "function_string",
+      "expression": "lower(\"ABC\")[0]",
+      "prelude": "",
+      "compile_rc": 0,
+      "expected_value": null,
+      "expected_is_null": "true"
+    },
+    {
+      "name": "function_object",
+      "expression": "json('{\"a\":\"A\"}')[\"a\"]",
+      "prelude": "",
+      "compile_rc": 0,
+      "expected_value": "A",
+      "expected_is_null": "false"
+    },
+    {
+      "name": "function_array",
+      "expression": "csv(\"a,b\", \",\", \"\")[0]",
+      "prelude": "",
+      "compile_rc": 0,
+      "expected_value": "a",
+      "expected_is_null": "false"
+    },
+    {
+      "name": "paren_function",
+      "expression": "(csv(\"a,b\", \",\", \"\"))[0]",
+      "prelude": "",
+      "compile_rc": 1
+    }
+  ]
+}

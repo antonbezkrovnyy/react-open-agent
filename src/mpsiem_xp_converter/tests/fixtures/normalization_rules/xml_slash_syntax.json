@@ -1,0 +1,656 @@
+{
+  "image_id": "sha256:693ca14a3e6560fde967e14e919d9ead02b324aa911d492482e484059db0893e",
+  "sdk": "xplang 1.2.4354",
+  "date": "2026-11-11",
+  "reports_sha256": {
+    "native.json": "80442b20d0567766fba4b592d4c6700d438e17d9ee1a6192e0911f8062cf7e62",
+    "native-boundaries.json": "ab1a027af0a4751b5f5b2901add451960f92dbf3aa5516c4fda05ee18a3d327c",
+    "native-final.json": "f4e9bbd7bff571082c8500ea24a973a7881846f69aff87bcde59dc330998e6ab",
+    "native-complete.json": "7640dda667c253b0e0b17db380e32d2a328b7660ce9c09d7c2fcec13ca9fc545",
+    "native-zero.json": "3c17269bdbfb70c4c87c28873087c0be1e724b2f7aa39bccbad6913879b836e0"
+  },
+  "cases": [
+    {
+      "name": "slash_then_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1][\"leaf\"])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "bracket_then_slash",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[\"item\"]/1/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "dynamic_then_slash",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[$key]/1/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "slash_then_dynamic",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[$i]/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "root_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($[\"root\"]/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "bare_root",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($/root/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "function",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(json('{\"k\":\"value\"}')/k)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "parenthesized",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(($root)/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "literal",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(\"abc\"/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "array",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string([\"abc\"]/0)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "no_dollar",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(reason/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "zero",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/0/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "first",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "leading_zero",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/01/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "negative",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/-1/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "plus",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/+1/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "dynamic",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/$i/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "expression",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/(1)/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "quoted",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/\"child\")\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "explicit_text",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/child/!)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "terminal_attribute",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "nonterminal_attribute",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "underscore",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/a_b)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "underscore",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "dot",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/a.b)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "dot",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "colon",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/ns:child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "unicode",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/дочерний)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "digit_name",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/1abc)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "keyword_true",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/true)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "keyword_and",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/and)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "whitespace",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root / item / 1 / leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "trailing",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/child/)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "double",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root//child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "operator",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(number($root/child)+1)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "8",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "minus_operator",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(number($root/child)-1)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "6",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "comparison",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/child==\"7\")\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "unary",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(not $root/child==null)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "true",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "i64_max",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/9223372036854775807)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "i64_over",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/9223372036854775808)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "JSON_ordinary",
+      "formula": "JSON=\"\"\n$v=json('{\"a\":[\"first\",\"second\"]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=$v/a/1\n",
+      "raw": "{}",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "TEXT_ordinary",
+      "formula": "TEXT=\"probe\"\n$v=json('{\"a\":[\"first\",\"second\"]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=$v/a/1\n",
+      "raw": "probe",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "TABULAR_ordinary",
+      "formula": "TABULAR=\"\"\n$v=json('{\"a\":[\"first\",\"second\"]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=$v/a/1\n",
+      "raw": "{}",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "EVENTLOG_ordinary",
+      "formula": "EVENTLOG=\"\"\n$v=json('{\"a\":[\"first\",\"second\"]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=$v/a/1\n",
+      "raw": "{\"Event\":{\"System\":{}}}",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "XML_ordinary",
+      "formula": "XML=\"\"\n$v=json('{\"a\":[\"first\",\"second\"]}')\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=$v/a/1\n",
+      "raw": "<root/>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "condition",
+      "formula": "XML=\"root\"\nCOND=$root/child==\"7\"\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=\"matched\"\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "matched",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_numeric_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_zero_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[0])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_string_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[\"leaf\"])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "slash_bracket_then_slash",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1]/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_numeric_then_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/1[\"leaf\"])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "slash_numeric_brackets",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/1[0])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_dynamic_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[$i])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "slash_arithmetic_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1-1])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "attribute_dot",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a.b)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "attribute_numeric",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@1)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "attribute_underscore",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a_b)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "name_keyword_prefix",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/anderson)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "name_underscore_first",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/_child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "name_trailing_dot",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/child.)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "numeric_dot",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item/1.0)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "slash_assignment",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/child = \"assigned\")\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "repeated_numeric_brackets",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[1][0]/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "second",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "grouped_numeric_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[(1)]/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "negative_numeric_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/item[-1]/leaf)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "attribute_bracket",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a[0])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "xml_keyword",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/XML)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "text_keyword",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/TEXT)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "cond_keyword",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/COND)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "if_keyword",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/if)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "null_keyword",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/null)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "true_case",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/True)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "attr_keyword",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@true)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "dotted_keyword",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/true.child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "numeric_on_base",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[1]/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "global_base",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string(datafield2/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "comment_gap",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/ # name follows\n child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "7",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "direct_digit_name",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/1abc)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 1
+    },
+    {
+      "name": "manual_mixed",
+      "formula": "XML = \"user.birthDate.year\"\nCOND = $user[\"lastName\"][\"!\"] == \"Ivanov\"\n    and number($user[\"birthDate\"][\"month\"][\"!\"]) >= 5\ndatafield1 = $user[\"phoneNumbers\"][\"number\"][0][\"@type\"]\ndatafield2 = $user[\"phoneNumbers\"][\"number\"][0]\ndatafield3 = $user/phoneNumbers/number/1/@type\ndatafield4 = $user/phoneNumbers/number/1\ntime = \"2017-10-18T12:00:00Z\"\n",
+      "raw": "<user><firstName>Vasily</firstName><lastName>Ivanov</lastName><birthDate><year>1976</year><month>8</month><day>1</day></birthDate><phoneNumbers><number type=\"landline\">812 123-1234</number><number type=\"cell\">991 123-4567</number></phoneNumbers></user>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "landline",
+        "datafield2": "812 123-1234",
+        "datafield3": "cell",
+        "datafield4": "991 123-4567",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "bracket_attribute_zero",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[\"@a\"][0])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "bracket_explicit_text_zero",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[\"child\"][\"!\"][0])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "7",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "bracket_dynamic_zero",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root[$key][0])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_attribute_zero",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a/0)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "datafield1": "attr",
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_attribute_one",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a[1])\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    },
+    {
+      "name": "slash_attribute_zero_then_child",
+      "formula": "XML=\"root\"\n$key=\"item\"\n$i=1\ntime=\"2017-10-18T12:00:00Z\"\ndatafield1=string($root/@a[0]/child)\n",
+      "raw": "<root a=\"attr\"><child>7</child><item><leaf>first</leaf></item><item><leaf>second</leaf></item><a_b>underscore</a_b><a-b>hyphen</a-b><a.b>dot</a.b><true>yes</true><and>and-value</and></root>",
+      "compile_rc": 0,
+      "expected": {
+        "time": "2017-10-18T12:00:00.000Z"
+      }
+    }
+  ]
+}

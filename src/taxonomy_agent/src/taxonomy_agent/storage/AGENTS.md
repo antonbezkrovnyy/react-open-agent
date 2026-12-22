@@ -9,6 +9,8 @@
   Outbox/Dream tables require a later phase with an actual consumer.
 - Repositories perform persistence and dialect-compatible upserts. Release eligibility,
   validation, stale decisions and provider policy belong to services.
+  `list_latest_artifacts` selects max `taxonomy_release` per parser (not latest `created_at`) without a cap;
+  its consumer is the read-only Logicore formula source and it must stay dialect-compatible.
 - ORM objects do not escape their session. Public read helpers return domain models or
   plain dictionaries; expected data failures use catalogued `ok: false` responses.
 - Publication inserts releases only through `services.publication.publish_draft`; active

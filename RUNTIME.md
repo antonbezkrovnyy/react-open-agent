@@ -183,6 +183,7 @@ failed traces, duplicate calls и open feedback становятся typed findi
 ```powershell
 $env:PARSER_TARGET_MODE="mp"
 $env:NORMALIZATION_MODE="mp"
+$env:TAXONOMY_MODE="mp"
 $env:TAXONOMY_TARGET_MODE="mp"
 docker compose up -d --build --wait
 ```
@@ -204,6 +205,24 @@ Invoke-WebRequest "http://127.0.0.1:8880/v1/mp-artifacts/$artifact/formula.xp" -
 ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `manifest.json` с hashes/release lineage.
 `external_acceptance=not_run`: пользователь выполняет последующий MP import отдельно. Native target не создаёт
 XP и сохраняет прежний mapping-only результат.
+
+### Logicore normalization YAML
+
+Корневой Compose поднимает независимый `logicore-export` на loopback `8803`. Он обращается напрямую к
+MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`, а не через Gateway и не читает БД. Для него обязателен
+`TAXONOMY_MODE=mp`; default Factory mode возвращает MP-mode mismatch, который Export выдаёт как sanitized 503.
+
+```powershell
+Invoke-WebRequest "http://127.0.0.1:8803/v1/normalization.yml" -OutFile "normalization.yml"
+Invoke-WebRequest "http://127.0.0.1:8803/v1/results.json" -OutFile "results.json"
+```
+
+Taxonomy отдаёт одну max-`taxonomy_release` формулу на `parser_id` без list cap. YAML содержит только успешно
+сконвертированные normalization rules; failed rules пропущены и описаны в `results.json`. Оба ответа имеют
+`X-Source-Set-Sha256` для проверки совпадения source snapshot. Нет LLM repair, export persistence или заявления
+Logicore runtime acceptance. При заданном `RUNTIME_API_BEARER_TOKEN` такой же bearer требуется и на этих routes.
+Изолированная cross-service проверка с synthetic artifacts и отдельными volumes запускается командой
+`uv run --project src/taxonomy_agent python checks/smoke-logicore-export.py`.
 
 ### Native Factory (default semantic registry)
 
