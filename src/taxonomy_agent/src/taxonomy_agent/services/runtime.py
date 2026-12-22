@@ -25,6 +25,7 @@ from taxonomy_agent.services.semantic import (
 )
 from taxonomy_agent.storage import drafts, releases, semantic_index
 from taxonomy_agent.storage.db import engine, ensure_schema, session_scope
+from taxonomy_agent.storage.scope import require_registry_mode
 
 
 class TaxonomyService:
@@ -41,6 +42,9 @@ class TaxonomyService:
     ) -> None:
         if taxonomy not in SUPPORTED_TAXONOMIES:
             raise ValueError(f"taxonomy_reference_scope_mismatch:expected={SUPPORTED_TAXONOMIES}:actual={taxonomy}")
+        ensure_schema()
+        with Session(engine()) as session:
+            require_registry_mode(session, "mp")
         self.taxonomy = taxonomy
         self._taxonomy_seed = load_taxonomy(taxonomy)
         self.normalization_service = normalization_service or NormalizationService()
@@ -67,12 +71,14 @@ class TaxonomyService:
         """Load the active release only when it belongs to this service's selected reference."""
         ensure_schema()
         with Session(engine()) as session:
+            require_registry_mode(session, "mp")
             return require_taxonomy_scope(releases.load_active(session, self._reference()), self.taxonomy)
 
     def load_release(self, version: int) -> TaxonomySnapshot | None:
         """Load a same-reference historical release, including its version-zero seed."""
         ensure_schema()
         with Session(engine()) as session:
+            require_registry_mode(session, "mp")
             snapshot = releases.load_release(session, version, self._reference())
         return require_taxonomy_scope(snapshot, self.taxonomy) if snapshot is not None else None
 
@@ -100,12 +106,14 @@ class TaxonomyService:
         """Read one full draft and its version-zero candidate snapshot."""
         ensure_schema()
         with Session(engine()) as session:
+            require_registry_mode(session, "mp")
             return drafts.get_draft(session, draft_id)
 
     def drafts(self) -> dict:
         """List draft summaries without publishing or mutating them."""
         ensure_schema()
         with Session(engine()) as session:
+            require_registry_mode(session, "mp")
             items = drafts.list_drafts(session)
         return {"ok": True, "items": items, "total": len(items)}
 
@@ -149,6 +157,7 @@ class TaxonomyService:
         snapshot = snapshot.identified()
         release = self.normalization_service.snapshot.version if normalization_release is None else normalization_release
         with session_scope() as session:
+            require_registry_mode(session, "mp")
             return drafts.save_draft(
                 session,
                 snapshot,

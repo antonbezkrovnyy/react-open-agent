@@ -3,13 +3,16 @@
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 import hmac
-from typing import Literal
+from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, Request, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 import uvicorn
 
 from .config import Settings
@@ -18,6 +21,10 @@ from .storage import RunStore
 
 _RUNTIME_RUN_ID: ContextVar[str | None] = ContextVar("runtime_run_id", default=None)
 _CURRENT_STAGE: ContextVar[str | None] = ContextVar("runtime_stage", default=None)
+
+
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+_FACTORY_METADATA_FIELDS = ("record_id", "tenant_id", "received_timestamp", "raw_reference")
 
 
 class ProcessRequest(BaseModel):
@@ -36,6 +43,16 @@ class ProcessRequest(BaseModel):
     authoring: Literal["never", "auto"] = Field(
         default="auto",
         description="Auto researches missing parser, profile, mapping or proven semantic input through owning gates",
+    )
+    record_id: UUID | None = Field(default=None, description="Required Factory record identifier; unused by MP")
+    tenant_id: UUID | NonBlank | None = Field(default=None, description="Required Factory tenant boundary; unused by MP")
+    received_timestamp: AwareDatetime | None = Field(
+        default=None,
+        description="Required offset-aware Factory log-manager receipt timestamp; unused by MP",
+    )
+    raw_reference: NonBlank | None = Field(
+        default=None,
+        description="Required Factory immutable original-record reference; unused by MP",
     )
 
 
@@ -96,6 +113,35 @@ def create_app(
             error.detail["runtime_run_id"] = runtime_run_id
         return JSONResponse(status_code=error.status_code, content=error.detail)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(http_request: Request, error: RequestValidationError) -> Response:
+        metadata_fields = sorted({
+            str(part)
+            for item in error.errors()
+            for part in item.get("loc", ())
+            if part in _FACTORY_METADATA_FIELDS
+        })
+        if (
+            settings.taxonomy_mode == "factory"
+            and http_request.url.path == "/v1/process"
+            and metadata_fields
+        ):
+            runtime_run_id = runs.create_run(
+                "invalid factory record metadata",
+                target="event",
+                authoring="never",
+            )
+            detail = {
+                "ok": False,
+                "stage": "gateway",
+                "error": "factory_record_metadata_invalid",
+                "fields": metadata_fields,
+                "runtime_run_id": runtime_run_id,
+            }
+            runs.finish_run(runtime_run_id, status="failed", error=detail)
+            return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content=detail)
+        return await request_validation_exception_handler(http_request, error)
+
     def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
         expected = settings.bearer_token
         if expected and (
@@ -106,6 +152,17 @@ def create_app(
             raise UpstreamError(
                 status.HTTP_401_UNAUTHORIZED,
                 {"ok": False, "stage": "gateway", "error": "api_unauthorized"},
+            )
+
+    def require_mp_taxonomy() -> None:
+        if settings.taxonomy_mode == "factory":
+            raise UpstreamError(
+                status.HTTP_409_CONFLICT,
+                {
+                    "ok": False,
+                    "stage": "gateway",
+                    "error": "config_mode_mismatch:expected=mp:actual=factory",
+                },
             )
 
     def request(
@@ -327,7 +384,29 @@ def create_app(
             reports[stage] = report
         return {"ok": True, "service": "runtime-gateway", "upstreams": reports}
 
+    def require_factory_metadata(input: ProcessRequest) -> None:
+        if settings.taxonomy_mode != "factory":
+            return
+        values = {
+            "record_id": input.record_id,
+            "tenant_id": input.tenant_id,
+            "received_timestamp": input.received_timestamp,
+            "raw_reference": input.raw_reference,
+        }
+        missing = [name for name in _FACTORY_METADATA_FIELDS if values[name] is None]
+        if missing:
+            raise UpstreamError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                {
+                    "ok": False,
+                    "stage": "gateway",
+                    "error": "factory_record_metadata_required",
+                    "fields": missing,
+                },
+            )
+
     def process_untracked(input: ProcessRequest, *, replay_only: bool = False) -> dict:
+        require_factory_metadata(input)
         authoring_stages = []
         parsed = request(
             "POST",
@@ -431,19 +510,23 @@ def create_app(
                 for key, value in normalized.items()
                 if key not in {"parser_release", "normalization_release", "runtime_run_id"}
             }
+            map_payload = {
+                "normalization": normalization_input,
+                "parser_release": parser_release,
+                "normalization_release": normalization_release,
+            }
+            if settings.taxonomy_mode == "factory":
+                map_payload.update(input.model_dump(mode="json", include=set(_FACTORY_METADATA_FIELDS)))
             mapped = request(
                 "POST",
                 "taxonomy",
                 settings.taxonomy_url,
                 "/v1/map",
-                {
-                    "normalization": normalization_input,
-                    "parser_release": parser_release,
-                    "normalization_release": normalization_release,
-                },
+                map_payload,
             )
             if (
-                mapped.get("ok") is not True
+                settings.taxonomy_mode == "mp"
+                and mapped.get("ok") is not True
                 and input.authoring == "auto"
                 and not replay_only
                 and has_only_errors(mapped, "missing_required_field:")
@@ -545,7 +628,8 @@ def create_app(
                     ]
                     return replayed
             if (
-                mapped.get("ok") is not True
+                settings.taxonomy_mode == "mp"
+                and mapped.get("ok") is not True
                 and input.authoring == "auto"
                 and not replay_only
                 and (
@@ -575,21 +659,34 @@ def create_app(
             except UpstreamError as error:
                 error.detail["normalized"] = normalized.get("normalized", {})
                 raise
-            taxonomy_release = mapped.get("taxonomy_release")
-            if not isinstance(taxonomy_release, int):
-                raise UpstreamError(
-                    status.HTTP_502_BAD_GATEWAY,
-                    {"ok": False, "stage": "taxonomy", "error": "upstream_invalid_response", "details": mapped},
-                )
-            if mapped.get("mp_artifact") is not None:
-                mp_artifact = mapped["mp_artifact"]
-            result["event"] = mapped.get("event", {})
-            result["taxonomy"] = mapped.get("taxonomy")
-            result["unmapped_normalized"] = mapped.get("unmapped_normalized", [])
-            result["lineage"]["taxonomy"] = mapped.get("lineage", [])
-            result["releases"]["taxonomy"] = taxonomy_release
-            if mp_artifact is not None:
-                result["mp_artifact"] = mp_artifact
+            if settings.taxonomy_mode == "factory":
+                factory_result = nested("taxonomy", mapped, "result")
+                factory_identities = nested("taxonomy", factory_result, "releases")
+                factory_release = factory_identities.get("factory_release")
+                if not isinstance(factory_release, int):
+                    raise UpstreamError(
+                        status.HTTP_502_BAD_GATEWAY,
+                        {"ok": False, "stage": "taxonomy", "error": "upstream_invalid_response", "details": mapped},
+                    )
+                result["mode"] = "factory"
+                result["result"] = factory_result
+                result["releases"]["factory"] = factory_release
+            else:
+                taxonomy_release = mapped.get("taxonomy_release")
+                if not isinstance(taxonomy_release, int):
+                    raise UpstreamError(
+                        status.HTTP_502_BAD_GATEWAY,
+                        {"ok": False, "stage": "taxonomy", "error": "upstream_invalid_response", "details": mapped},
+                    )
+                if mapped.get("mp_artifact") is not None:
+                    mp_artifact = mapped["mp_artifact"]
+                result["event"] = mapped.get("event", {})
+                result["taxonomy"] = mapped.get("taxonomy")
+                result["unmapped_normalized"] = mapped.get("unmapped_normalized", [])
+                result["lineage"]["taxonomy"] = mapped.get("lineage", [])
+                result["releases"]["taxonomy"] = taxonomy_release
+                if mp_artifact is not None:
+                    result["mp_artifact"] = mp_artifact
         if input.include_trace:
             result["stages"] = {
                 "parser": parsed,
@@ -641,7 +738,7 @@ def create_app(
             _RUNTIME_RUN_ID.reset(run_token)
             _CURRENT_STAGE.reset(stage_token)
 
-    @app.post("/v1/requirements", dependencies=[Depends(authorize)])
+    @app.post("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def create_semantic_requirement(input: dict, http_request: Request) -> dict:
         raw = next(
             (
@@ -676,7 +773,7 @@ def create_app(
         finally:
             _RUNTIME_RUN_ID.reset(token)
 
-    @app.get("/v1/requirements", dependencies=[Depends(authorize)])
+    @app.get("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def list_semantic_requirements(status: str | None = None, runtime_run_id: str | None = None) -> dict:
         query = httpx.QueryParams({
             key: value
@@ -692,7 +789,7 @@ def create_app(
             track_stage=False,
         )
 
-    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize)])
+    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def get_semantic_requirement(requirement_id: str, http_request: Request) -> dict:
         runtime_run_id = http_request.headers.get("x-runtime-run-id")
         return request(
@@ -704,7 +801,7 @@ def create_app(
             track_stage=False,
         )
 
-    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize)])
+    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def execute_semantic_requirement(requirement_id: str, input: dict, http_request: Request) -> dict:
         runtime_run_id = http_request.headers.get("x-runtime-run-id")
         try:
@@ -739,7 +836,7 @@ def create_app(
             )
         return body
 
-    @app.get("/v1/mp-artifacts", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def list_mp_artifacts(runtime_run_id: str | None = None, parser_id: str | None = None) -> dict:
         query = httpx.QueryParams({
             key: value
@@ -754,7 +851,7 @@ def create_app(
             track_stage=False,
         )
 
-    @app.get("/v1/mp-artifacts/{artifact_id}", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def get_mp_artifact(artifact_id: str) -> dict:
         return request(
             "GET",
@@ -764,11 +861,11 @@ def create_app(
             track_stage=False,
         )
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/formula.xp", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/formula.xp", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def download_mp_formula(artifact_id: str) -> Response:
         return download("taxonomy_artifact", settings.taxonomy_url, f"/v1/mp-artifacts/{artifact_id}/formula.xp")
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/formulas_graph.json", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/formulas_graph.json", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def download_mp_graph(artifact_id: str) -> Response:
         return download(
             "taxonomy_artifact",
@@ -776,11 +873,11 @@ def create_app(
             f"/v1/mp-artifacts/{artifact_id}/formulas_graph.json",
         )
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/validation.json", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/validation.json", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def download_mp_validation(artifact_id: str) -> Response:
         return download("taxonomy_artifact", settings.taxonomy_url, f"/v1/mp-artifacts/{artifact_id}/validation.json")
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/package.zip", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/package.zip", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
     def download_mp_package(artifact_id: str) -> Response:
         return download("taxonomy_artifact", settings.taxonomy_url, f"/v1/mp-artifacts/{artifact_id}/package.zip")
 

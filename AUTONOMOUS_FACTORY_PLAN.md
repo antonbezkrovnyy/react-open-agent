@@ -39,13 +39,14 @@
   HTTP 202/`running`. Discovery не выводит значения из RAW: нужны exact historical evidence для той же RAW.
   Live requirement `15eb2a0e4bf59fb5cbc25a84c4bf606208aa261d6f932548d684f219eb69efad` закрыт на 8/10/8,
   replay без authoring и новых feedback прошёл. Полный Gateway orchestration проверен mocked HTTP contract tests.
-- **Этап 3 (domain + pure replay) выполнен.** Девять Core-полей, `event_type: Array(String)` с union/dedup
-  `module_refs`, обязательный model-authored `origin_v1` как обычная extension, typed modules/lineage и pure
-  additive publication реализованы в `domain/models/factory.py` и `engine/factory.py`. 19 focused tests и полный
-  fast (240 Taxonomy tests) зелёные; MP behavior не изменён. `FactoryResult.origin` и persistence нет.
-- **Этапы 3 (process config/control-plane runtime)–7 не выполнены.** Factory storage/HTTP mode, non-empty MP
-  upgrade acceptance, ClickHouse/Parquet, autonomous research, Taxonomy Dream и reverse-цепочку у Factory consumer
-  пока нельзя считать готовыми.
+- **Этап 3 выполнен.** Девять Core-полей, `event_type: Array(String)` с union/dedup `module_refs`, обязательный
+  model-authored `origin_v1` как обычная extension, typed modules/lineage и pure additive publication реализованы.
+  `TAXONOMY_MODE`/`RUNTIME_TAXONOMY_MODE` default `factory`; MP — явный opt-in. Migration 0007, genesis,
+  exact-base drafts, двунаправленный scope guard, deterministic Taxonomy/Gateway `/v1/map` и typed FactoryResult
+  работают без `FactoryResult.origin`. Non-empty MP upgrade/read acceptance и MP Docker smoke зелёные;
+  Taxonomy 250, Gateway 26 и 6 PostgreSQL tests прошли.
+- **Этапы 4–7 не выполнены.** ClickHouse/Parquet data plane, autonomous Factory research, Taxonomy Dream и
+  reverse-цепочку у Factory consumer пока нельзя считать готовыми.
 
 ## 1. Цель
 
@@ -130,7 +131,7 @@ process-level propagation и отдельные native/MP API acceptance без 
 
 `native` у существующего agent tooling означает отсутствие MP SDK tools и не должен молча становиться
 synonym Factory. Для процесса добавляется явный `TAXONOMY_MODE=mp|factory`; `TAXONOMY_REFERENCE`
-применяется только к `mp`. Default `mp` и текущие MP reference defaults не меняются.
+применяется только к `mp`. Основной default — `factory`; MP compatibility включается только явным `TAXONOMY_MODE=mp`.
 
 Первый срез выбирает **один active taxonomy registry на физическую БД**, а не scoped multi-registry:
 при несовместимом non-empty active MP/Factory scope смена mode/reference отклоняется до любых

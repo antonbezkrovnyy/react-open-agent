@@ -1,5 +1,7 @@
 """Typed Runtime Gateway settings with secret-free diagnostics."""
 
+from typing import Literal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,6 +18,7 @@ class Settings(BaseSettings):
     parser_url: str = Field(default="http://127.0.0.1:8800", validation_alias="RUNTIME_PARSER_URL")
     normalization_url: str = Field(default="http://127.0.0.1:8801", validation_alias="RUNTIME_NORMALIZATION_URL")
     taxonomy_url: str = Field(default="http://127.0.0.1:8802", validation_alias="RUNTIME_TAXONOMY_URL")
+    taxonomy_mode: Literal["mp", "factory"] = Field(default="factory", validation_alias="RUNTIME_TAXONOMY_MODE")
     state_database_url: str = Field(
         default="sqlite:///runtime_gateway.db",
         validation_alias="RUNTIME_STATE_DATABASE_URL",
@@ -37,6 +40,7 @@ class Settings(BaseSettings):
             "parser_url": "<redacted>",
             "normalization_url": "<redacted>",
             "taxonomy_url": "<redacted>",
+            "taxonomy_mode": self.taxonomy_mode,
             "state_database_url": "<redacted>",
             "timeout_seconds": self.timeout_seconds,
             "authoring_timeout_seconds": self.authoring_timeout_seconds,

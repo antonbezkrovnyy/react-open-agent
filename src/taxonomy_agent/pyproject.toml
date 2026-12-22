@@ -98,8 +98,9 @@ type = "forbidden"
 source_modules = ["taxonomy_agent"]
 forbidden_modules = ["parser_agent.services", "normalization_agent.services"]
 ignored_imports = [
-    # Existing NormalizationService is the sole normalization runtime seam.
+    # Existing NormalizationService is the sole normalization runtime seam for both typed consumers.
     "taxonomy_agent.services.runtime -> normalization_agent.services.runtime",
+    "taxonomy_agent.services.factory -> normalization_agent.services.runtime",
 ]
 
 [build-system]

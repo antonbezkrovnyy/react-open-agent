@@ -15,6 +15,7 @@ from taxonomy_agent.domain.models.factory import (
     FactoryAppliedModule,
     FactoryCondition,
     FactoryCore,
+    FactoryEventType,
     FactoryEventTypeDictionary,
     FactoryExecutionResult,
     FactoryInput,
@@ -603,6 +604,35 @@ def validate_factory_snapshot(snapshot: FactorySnapshot) -> list[str]:
     return _unique(errors)
 
 
+def _genesis_release(snapshot: FactorySnapshot) -> FactorySnapshot:
+    candidate = snapshot.model_copy(update={
+        "version": 1,
+        "event_types": snapshot.event_types.model_copy(update={"version": 1}),
+        "content_hash": "",
+    })
+    return candidate.identified()
+
+
+def validate_factory_genesis(snapshot: FactorySnapshot) -> list[str]:
+    """Validate a model-authored initial release without inventing a base registry or reuse comparison."""
+    errors: list[str] = []
+    if snapshot.version != 0 or snapshot.event_types.version != 0:
+        errors.append("factory_draft_version_invalid")
+    errors.extend(_registry_errors(snapshot))
+    candidate = _genesis_release(snapshot)
+    errors.extend(validate_factory_snapshot(candidate))
+    errors.extend(_dictionary_evidence_errors(candidate, {}))
+    return _unique(errors)
+
+
+def publish_factory_genesis(snapshot: FactorySnapshot) -> FactoryPublicationResult:
+    """Return the first identified release after complete genesis validation; never perform persistence."""
+    errors = validate_factory_genesis(snapshot)
+    if errors:
+        return FactoryPublicationResult(ok=False, release=None, errors=errors)
+    return FactoryPublicationResult(ok=True, release=_genesis_release(snapshot), errors=[])
+
+
 def _draft_release(draft: FactoryRegistryDraft, active: FactorySnapshot) -> FactorySnapshot:
     candidate = draft.candidate.model_copy(update={
         "version": active.version + 1,
@@ -610,6 +640,50 @@ def _draft_release(draft: FactoryRegistryDraft, active: FactorySnapshot) -> Fact
         "content_hash": "",
     })
     return candidate.identified()
+
+
+def _dictionary_evidence_errors(
+    candidate: FactorySnapshot,
+    active_values: dict[str, FactoryEventType],
+) -> list[str]:
+    """Require exact replay for every dictionary value, alias and relation absent from the base."""
+    errors: list[str] = []
+    candidate_values = {item.value: item for item in candidate.event_types.values}
+    replays = [
+        apply_factory_mapping(definition, candidate, case.input)
+        for definition in sorted(candidate.mappings, key=lambda item: (item.parser_id, item.normalization_release))
+        for case in definition.evidence
+    ]
+    for value in sorted(set(candidate_values).difference(active_values)):
+        if not any(execution.ok and value in execution.result.core.event_type for execution in replays):
+            errors.append(f"factory_dictionary_evidence_required:{value}")
+    for value in sorted(candidate_values):
+        current = candidate_values[value]
+        previous = active_values.get(value)
+        previous_aliases = set(previous.aliases) if previous is not None else set()
+        for alias in sorted(set(current.aliases).difference(previous_aliases)):
+            proven = any(
+                execution.ok
+                and value in execution.result.core.event_type
+                and any(
+                    item.field == "core.event_type" and alias in item.resolved_event_type_aliases
+                    for item in execution.result.lineage
+                )
+                for execution in replays
+            )
+            if not proven:
+                errors.append(f"factory_dictionary_alias_evidence_required:{value}:{alias}")
+        previous_refs = set(previous.module_refs) if previous is not None else set()
+        for ref in sorted(set(current.module_refs).difference(previous_refs)):
+            proven = any(
+                execution.ok
+                and value in execution.result.core.event_type
+                and ref in {module.name for module in execution.result.applied_modules}
+                for execution in replays
+            )
+            if not proven:
+                errors.append(f"factory_module_reference_evidence_required:{value}:{ref}")
+    return errors
 
 
 def _dictionary_evolution_errors(candidate: FactorySnapshot, active: FactorySnapshot) -> list[str]:
@@ -627,38 +701,7 @@ def _dictionary_evolution_errors(candidate: FactorySnapshot, active: FactorySnap
             errors.append(f"factory_dictionary_removal:{value}:alias:{alias}")
         for ref in sorted(set(previous.module_refs).difference(current.module_refs)):
             errors.append(f"factory_dictionary_removal:{value}:module_ref:{ref}")
-    replays = [
-        apply_factory_mapping(definition, candidate, case.input)
-        for definition in sorted(candidate.mappings, key=lambda item: (item.parser_id, item.normalization_release))
-        for case in definition.evidence
-    ]
-    for value in sorted(set(candidate_values).difference(active_values)):
-        if not any(execution.ok and value in execution.result.core.event_type for execution in replays):
-            errors.append(f"factory_dictionary_evidence_required:{value}")
-    for value, current in candidate_values.items():
-        previous_aliases = set(active_values[value].aliases) if value in active_values else set()
-        for alias in sorted(set(current.aliases).difference(previous_aliases)):
-            proven = any(
-                execution.ok
-                and value in execution.result.core.event_type
-                and any(
-                    item.field == "core.event_type" and alias in item.resolved_event_type_aliases
-                    for item in execution.result.lineage
-                )
-                for execution in replays
-            )
-            if not proven:
-                errors.append(f"factory_dictionary_alias_evidence_required:{value}:{alias}")
-        previous_refs = set(active_values[value].module_refs) if value in active_values else set()
-        for ref in sorted(set(current.module_refs).difference(previous_refs)):
-            proven = any(
-                execution.ok
-                and value in execution.result.core.event_type
-                and ref in {module.name for module in execution.result.applied_modules}
-                for execution in replays
-            )
-            if not proven:
-                errors.append(f"factory_module_reference_evidence_required:{value}:{ref}")
+    errors.extend(_dictionary_evidence_errors(candidate, active_values))
     return errors
 
 

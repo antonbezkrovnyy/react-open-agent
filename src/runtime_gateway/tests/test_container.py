@@ -12,6 +12,7 @@ def test_root_compose_contains_only_deterministic_runtime_services():
         assert f"\n  {service}:\n" in compose
     assert 'PARSER_API_WORKER_ENABLED: "false"' in compose
     assert "PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?" in compose
+    assert "RUNTIME_TAXONOMY_MODE: ${TAXONOMY_MODE:-factory}" in compose
     assert "src/web" not in compose
     assert "rust_log_data_plane" not in compose
     for port in ("8800", "8801", "8802", "8880", "55434"):

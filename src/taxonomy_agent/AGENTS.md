@@ -125,6 +125,19 @@ text/content_hash. Индекс
   Существующие verdict derivation и release gates не меняются.
 - MP static validation не является runtime replay или external acceptance.
 
+## Native Factory control plane
+
+- `domain/models/factory.py` фиксирует девять Core-полей; `event_type` — массив dictionary values с
+  `module_refs`. Обязательный model-authored `origin_v1` — обычная extension без `FactoryResult.origin`.
+- `FactoryService` отделён от MP `TaxonomyService`. Migration 0007 хранит exact Factory releases/drafts;
+  empty DB не имеет synthetic snapshot. Genesis и последующие drafts публикуются только после exact evidence/
+  regression gates; active metadata и draft rows блокируются в одной транзакции.
+- `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
+  один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
+- Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
+  `FactoryExecutionResult`. MP-only requirements/artifacts/analysis/traces/feedback routes в Factory mode
+  возвращают HTTP 409 до side effects. `/v1/research` честно `factory_research_not_implemented` до Этапа 5.
+
 ## Deterministic HTTP runtime и Docker
 
 - `Dockerfile` собирает `taxonomy-api` с `--extra api`; root `compose.yaml` публикует порт 8802 на
@@ -181,6 +194,7 @@ just test-fast     # только pytest; БД не нужна
 - Nonempty unused reason — структурная, а не смысловая гарантия. После правок prompt
   нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
 - Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
-  Outbox, Taxonomy Dream и scheduled workers отсутствуют намеренно; durable requirement resume реализован.
+  Outbox, Factory research, Taxonomy Dream и scheduled workers отсутствуют намеренно; durable requirement resume
+  реализован для MP. ClickHouse/Parquet Factory data plane и Gateway record-metadata pipeline — следующие этапы.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

@@ -5,23 +5,26 @@ from contextlib import asynccontextmanager
 import hmac
 import json
 from pathlib import Path
-from uuid import uuid4
+from typing import cast
+from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request as HttpRequest, status
 from fastapi.responses import JSONResponse, Response
 import httpx
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 import uvicorn
 
 from normalization_agent.domain.models.registry import NormalizationResult
 from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
 from agent_core.trajectory import TrajectoryRecorder
 from taxonomy_agent import agent as taxonomy_agent
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import ApiSettings, validate_api_mode
+from taxonomy_agent.domain.models.factory import NonBlank
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.services import requirements as requirement_service
+from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services import mp_artifacts as mp_artifact_service
@@ -36,6 +39,15 @@ class MapRequest(BaseModel):
     normalization: NormalizationResult = Field(description="Complete typed result returned by the normalization API")
     parser_release: int = Field(ge=0, description="Parser release that produced the captures")
     normalization_release: int = Field(ge=0, description="Normalization release that produced the normalized fields")
+
+
+class FactoryMapRequest(MapRequest):
+    """A complete normalized input plus immutable record metadata required by Factory Core."""
+
+    record_id: UUID = Field(description="Unique log-manager record identifier")
+    tenant_id: UUID | NonBlank = Field(description="Tenant ownership and access-boundary identifier")
+    received_timestamp: AwareDatetime = Field(description="Timestamp when the log manager accepted the record")
+    raw_reference: NonBlank = Field(description="Reference to the immutable original representation")
 
 
 class ResearchMapRequest(MapRequest):
@@ -91,7 +103,7 @@ def _with_run_id(payload: dict, request: HttpRequest) -> dict:
 def create_app(
     settings: ApiSettings | None = None,
     *,
-    taxonomy_service: TaxonomyService | None = None,
+    taxonomy_service: TaxonomyService | FactoryService | None = None,
     research_runner: Callable | None = None,
     normalization_requirement_create: Callable | None = None,
     normalization_requirement_execute: Callable | None = None,
@@ -100,15 +112,26 @@ def create_app(
     semantic_replay_runner: Callable | None = None,
 ) -> FastAPI:
     settings = settings or ApiSettings()
+    validate_api_mode(settings.mode, settings.target_mode)
     bearer = HTTPBearer(auto_error=False)
 
     def runtime_service() -> TaxonomyService:
         # Upstream parser/normalization releases may change while this process stays alive.
-        return taxonomy_service or TaxonomyService(taxonomy=settings.taxonomy)
+        if taxonomy_service is not None:
+            return cast(TaxonomyService, taxonomy_service)
+        return TaxonomyService(taxonomy=settings.taxonomy)
+
+    def factory_runtime_service() -> FactoryService:
+        if taxonomy_service is not None:
+            return cast(FactoryService, taxonomy_service)
+        return FactoryService()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        runtime_service().status()
+        if settings.mode == "factory":
+            factory_runtime_service().status()
+        else:
+            runtime_service().status()
         try:
             yield
         finally:
@@ -142,15 +165,28 @@ def create_app(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
+    def require_mp_mode() -> None:
+        if settings.mode == "factory":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"error": "config_mode_mismatch:expected=mp:actual=factory"},
+            )
+
     @app.get("/health/live")
     def live() -> dict:
-        selected = taxonomy_service.taxonomy if taxonomy_service is not None else settings.taxonomy
-        return {"ok": True, "service": "taxonomy-agent", "taxonomy": selected}
+        selected = "factory" if settings.mode == "factory" else (
+            cast(TaxonomyService, taxonomy_service).taxonomy if taxonomy_service is not None else settings.taxonomy
+        )
+        return {"ok": True, "service": "taxonomy-agent", "taxonomy": selected, "mode": settings.mode}
 
     @app.get("/health/ready")
     def ready() -> dict:
         try:
-            report = runtime_service().status()
+            report = (
+                factory_runtime_service().status()
+                if settings.mode == "factory"
+                else runtime_service().status()
+            )
         except Exception as error:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -158,45 +194,61 @@ def create_app(
             ) from error
         return {**report, "service": "taxonomy-agent"}
 
-    @app.post("/v1/map", dependencies=[Depends(authorize)])
-    def map_normalized(request: MapRequest, http_request: HttpRequest) -> dict:
-        service = runtime_service()
-        result = service.map_normalized(
-            request.normalization,
-            parser_release=request.parser_release,
-            normalization_release=request.normalization_release,
-        )
-        taxonomy_release = service.load_active().version
-        mp_artifact = None
-        if result.ok and settings.target_mode == "mp":
-            mp_artifact = next(
-                (
-                    item
-                    for item in mp_artifact_service.list_mp_artifacts(
-                        parser_id=request.normalization.parser_id,
-                        limit=100,
-                    )
-                    if item["taxonomy_release"] == taxonomy_release
-                ),
-                None,
+    if settings.mode == "factory":
+        @app.post("/v1/map", dependencies=[Depends(authorize)])
+        def map_factory_normalized(request: FactoryMapRequest, http_request: HttpRequest) -> dict:
+            result = factory_runtime_service().map_normalized(
+                request.normalization,
+                record_id=request.record_id,
+                tenant_id=request.tenant_id,
+                received_timestamp=request.received_timestamp,
+                raw_reference=request.raw_reference,
+                parser_release=request.parser_release,
+                normalization_release=request.normalization_release,
             )
-        payload = result.model_dump(mode="json")
-        if result.ok and settings.target_mode == "mp" and mp_artifact is None:
-            payload.update({
-                "ok": False,
-                "event": {},
-                "lineage": [],
-                "errors": ["taxonomy_mp_artifact_not_found"],
-            })
-        return _with_run_id({
-            **payload,
-            "taxonomy": service.taxonomy,
-            "taxonomy_release": taxonomy_release,
-            **({"mp_artifact": mp_artifact} if mp_artifact is not None else {}),
-        }, http_request)
+            return _with_run_id({**result.model_dump(mode="json"), "mode": "factory"}, http_request)
+    else:
+        @app.post("/v1/map", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+        def map_normalized(request: MapRequest, http_request: HttpRequest) -> dict:
+            service = runtime_service()
+            result = service.map_normalized(
+                request.normalization,
+                parser_release=request.parser_release,
+                normalization_release=request.normalization_release,
+            )
+            taxonomy_release = service.load_active().version
+            mp_artifact = None
+            if result.ok and settings.target_mode == "mp":
+                mp_artifact = next(
+                    (
+                        item
+                        for item in mp_artifact_service.list_mp_artifacts(
+                            parser_id=request.normalization.parser_id,
+                            limit=100,
+                        )
+                        if item["taxonomy_release"] == taxonomy_release
+                    ),
+                    None,
+                )
+            payload = result.model_dump(mode="json")
+            if result.ok and settings.target_mode == "mp" and mp_artifact is None:
+                payload.update({
+                    "ok": False,
+                    "event": {},
+                    "lineage": [],
+                    "errors": ["taxonomy_mp_artifact_not_found"],
+                })
+            return _with_run_id({
+                **payload,
+                "taxonomy": service.taxonomy,
+                "taxonomy_release": taxonomy_release,
+                **({"mp_artifact": mp_artifact} if mp_artifact is not None else {}),
+            }, http_request)
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
     def research(request: ResearchMapRequest, http_request: HttpRequest) -> dict:
+        if settings.mode == "factory":
+            return _with_run_id({"ok": False, "error": "factory_research_not_implemented"}, http_request)
         service = runtime_service()
         stale_mappings = [
             item.parser_id
@@ -500,7 +552,7 @@ def create_app(
         except (httpx.HTTPError, ValueError) as error:
             return {"ok": False, "error": "requirement_research_failed", "exception_type": type(error).__name__}
 
-    @app.post("/v1/requirements/discover", dependencies=[Depends(authorize)])
+    @app.post("/v1/requirements/discover", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def discover_requirement(request: MapRequest, http_request: HttpRequest) -> dict:
         result = runtime_service().discover_semantic_input(
             request.normalization,
@@ -509,7 +561,7 @@ def create_app(
         )
         return _with_run_id(result, http_request)
 
-    @app.post("/v1/requirements", dependencies=[Depends(authorize)])
+    @app.post("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def create_requirement(request: SemanticRequirementCreate, http_request: HttpRequest) -> dict:
         runtime_run_id = _runtime_run_id(http_request)
         if runtime_run_id is not None and request.runtime_run_id not in {None, runtime_run_id}:
@@ -520,12 +572,12 @@ def create_app(
         )
         return _with_run_id(requirement_service.create_requirement(requirement), http_request)
 
-    @app.get("/v1/requirements", dependencies=[Depends(authorize)])
+    @app.get("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def list_requirements(status: str | None = None, runtime_run_id: str | None = None, limit: int = 100) -> dict:
         items = requirement_service.list_requirements(status=status, runtime_run_id=runtime_run_id, limit=limit)
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize)])
+    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def get_requirement(requirement_id: str) -> dict:
         item = requirement_service.get_requirement(requirement_id)
         if item is None:
@@ -535,7 +587,7 @@ def create_app(
             )
         return {"ok": True, "requirement": item}
 
-    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize)])
+    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def execute_requirement(requirement_id: str, request: RequirementExecuteRequest) -> dict:
         return requirement_service.execute_requirement(
             requirement_id,
@@ -555,7 +607,7 @@ def create_app(
             )
         return artifact
 
-    @app.get("/v1/mp-artifacts", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def list_artifacts(runtime_run_id: str | None = None, parser_id: str | None = None, limit: int = 50) -> dict:
         items = mp_artifact_service.list_mp_artifacts(
             runtime_run_id=runtime_run_id,
@@ -564,7 +616,7 @@ def create_app(
         )
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/mp-artifacts/{artifact_id}", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def get_artifact(artifact_id: str) -> dict:
         artifact = required_artifact(artifact_id)
         return {
@@ -578,7 +630,7 @@ def create_app(
             },
         }
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/formula.xp", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/formula.xp", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def download_formula(artifact_id: str) -> Response:
         artifact = required_artifact(artifact_id)
         return Response(
@@ -590,7 +642,7 @@ def create_app(
             },
         )
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/formulas_graph.json", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/formulas_graph.json", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def download_graph(artifact_id: str) -> Response:
         artifact = required_artifact(artifact_id)
         return Response(
@@ -602,7 +654,7 @@ def create_app(
             },
         )
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/validation.json", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/validation.json", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def download_validation(artifact_id: str) -> JSONResponse:
         artifact = required_artifact(artifact_id)
         return JSONResponse(
@@ -610,7 +662,7 @@ def create_app(
             headers={"Content-Disposition": 'attachment; filename="validation.json"'},
         )
 
-    @app.get("/v1/mp-artifacts/{artifact_id}/package.zip", dependencies=[Depends(authorize)])
+    @app.get("/v1/mp-artifacts/{artifact_id}/package.zip", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def download_package(artifact_id: str) -> Response:
         artifact = required_artifact(artifact_id)
         return Response(
@@ -619,7 +671,7 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="mp-xp-{artifact_id[:12]}.zip"'},
         )
 
-    @app.post("/v1/analysis/run", dependencies=[Depends(authorize)])
+    @app.post("/v1/analysis/run", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def run_analysis(http_request: HttpRequest, force: bool = False) -> dict:
         return analysis_service.maybe_run(
             force=force,
@@ -628,7 +680,7 @@ def create_app(
             taxonomy_service=runtime_service(),
         )
 
-    @app.get("/v1/analysis/runs", dependencies=[Depends(authorize)])
+    @app.get("/v1/analysis/runs", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def analysis_runs(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
         items = analysis_service.list_analysis_runs(
             status=status,
@@ -637,7 +689,7 @@ def create_app(
         )
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/analysis/runs/{analysis_id}", dependencies=[Depends(authorize)])
+    @app.get("/v1/analysis/runs/{analysis_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def analysis_run(analysis_id: str) -> dict:
         item = analysis_service.get_analysis_run(analysis_id)
         if item is None:
@@ -647,12 +699,12 @@ def create_app(
             )
         return {"ok": True, "analysis": item}
 
-    @app.get("/v1/analysis/findings", dependencies=[Depends(authorize)])
+    @app.get("/v1/analysis/findings", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def analysis_findings(analysis_id: str = "", limit: int = 100) -> dict:
         items = analysis_service.list_analysis_findings(analysis_id=analysis_id, limit=max(1, min(limit, 500)))
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/traces", dependencies=[Depends(authorize)])
+    @app.get("/v1/traces", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def list_traces(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
         items = trace_service.list_traces(
             status=status,
@@ -661,7 +713,7 @@ def create_app(
         )
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/traces/{trace_id}", dependencies=[Depends(authorize)])
+    @app.get("/v1/traces/{trace_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def get_trace(trace_id: str) -> dict:
         item = trace_service.get(trace_id)
         if item is None:
@@ -671,13 +723,13 @@ def create_app(
             )
         return {"ok": True, "trace": item}
 
-    @app.get("/v1/feedback", dependencies=[Depends(authorize)])
+    @app.get("/v1/feedback", dependencies=[Depends(authorize), Depends(require_mp_mode)])
     def feedback(status: str = "open") -> dict:
         return runtime_service().feedback(status)
 
     @app.get("/v1/registry/summary", dependencies=[Depends(authorize)])
     def registry_summary() -> dict:
-        return runtime_service().status()
+        return factory_runtime_service().status() if settings.mode == "factory" else runtime_service().status()
 
     @app.get("/v1/config", dependencies=[Depends(authorize)])
     def runtime_config() -> dict:

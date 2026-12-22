@@ -7,11 +7,14 @@ from threading import Barrier
 
 import pytest
 from sqlalchemy import create_engine, inspect
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
+from taxonomy_agent.domain.models.factory import FactoryRegistryDraft
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services import publication
 from taxonomy_agent.services.cases import TaxonomyCaseService
+from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.mp_artifacts import get_mp_artifact
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
@@ -22,6 +25,7 @@ from taxonomy_agent.storage.migrations import migrate
 from taxonomy_agent.storage.models import TaxonomyMetadataRecord, TaxonomyReleaseRecord
 
 from conftest import PARSER_ID, expected_cisco_event
+from test_factory_control_plane import empty_genesis
 from test_mp_artifacts import FORMULA, GRAPH, make_artifact
 from test_runtime import real_normalization_service
 from test_runtime_28 import candidate_28
@@ -37,6 +41,8 @@ TAXONOMY_TABLES = (
     "taxonomy_analysis_runs",
     "taxonomy_mp_xp_artifacts",
     "taxonomy_semantic_requirements",
+    "taxonomy_factory_drafts",
+    "taxonomy_factory_releases",
     "taxonomy_traces",
     "taxonomy_cases",
     "taxonomy_semantic_embeddings",
@@ -314,3 +320,61 @@ def test_postgres_cross_reference_scope_rejects_load_save_publish_and_map(
     mapped = modern.map(PARSER_ID, replay_data["raw"])
     assert mapped.ok is True, mapped.errors
     assert mapped.event == expected_cisco_event()
+
+
+def test_postgres_factory_jsonb_genesis_draft_execution_and_downgrade(
+    postgres_database,
+    normalization_service,
+    observation,
+):
+    target = postgres_database
+    service = FactoryService(normalization_service)
+    genesis = empty_genesis(observation)
+
+    published = service.publish_genesis(genesis)
+    assert published["ok"] is True, published
+    active = service.load_active()
+    assert active is not None and active.version == 1
+    assert service.load_release(1) == active
+    for table in ("taxonomy_factory_releases", "taxonomy_factory_drafts"):
+        payload = next(column for column in inspect(target).get_columns(table) if column["name"] == "payload")
+        assert isinstance(payload["type"], JSONB)
+
+    record = active.mappings[0].evidence[0].input
+    executed = service.map(record)
+    assert executed.ok, executed.errors
+    assert executed.result.core == active.mappings[0].evidence[0].expected_core
+    assert executed.result.releases.factory_content_hash == active.content_hash
+
+    candidate = active.model_copy(update={
+        "version": 0,
+        "event_types": active.event_types.model_copy(update={"version": 0}),
+        "content_hash": "",
+    }).identified()
+    draft = FactoryRegistryDraft(
+        base_factory_release=active.version,
+        base_factory_content_hash=active.content_hash,
+        candidate=candidate,
+        reuse_reviews=[],
+    )
+    saved = service.save_draft(draft)
+    assert saved["ok"] is True, saved
+    evolved = service.publish_draft(saved["draft_id"])
+    assert evolved["ok"] is True, evolved
+    assert evolved["version"] == 2
+    assert service.get_draft(saved["draft_id"])["draft"] == draft
+    assert service.load_active().version == 2
+
+    with target.begin() as connection:
+        stored_payload = connection.exec_driver_sql(
+            "SELECT payload FROM taxonomy_factory_drafts WHERE draft_id = %(draft_id)s",
+            {"draft_id": saved["draft_id"]},
+        ).scalar_one()
+    assert stored_payload == draft.model_dump(mode="json")
+
+    migrate(target, "base")
+    remaining = set(inspect(target).get_table_names())
+    assert "taxonomy_factory_releases" not in remaining
+    assert "taxonomy_factory_drafts" not in remaining
+    assert "taxonomy_releases" not in remaining
+    SCHEMA_READY.discard(os.environ["TAXONOMY_DATABASE_URL"])

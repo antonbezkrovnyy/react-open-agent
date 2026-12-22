@@ -42,6 +42,32 @@ class TaxonomyDraftRecord(Base):
     updated_at: Mapped[str] = mapped_column(String)
 
 
+class TaxonomyFactoryReleaseRecord(Base):
+    """One immutable, monotonically numbered model-authored Factory snapshot."""
+
+    __tablename__ = "taxonomy_factory_releases"
+
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content_hash: Mapped[str] = mapped_column(String)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE)
+    created_at: Mapped[str] = mapped_column(String)
+
+
+class TaxonomyFactoryDraftRecord(Base):
+    """One exact Factory draft, its base identity and terminal publication state."""
+
+    __tablename__ = "taxonomy_factory_drafts"
+
+    draft_id: Mapped[str] = mapped_column(String, primary_key=True)
+    base_release: Mapped[int] = mapped_column(Integer)
+    base_content_hash: Mapped[str] = mapped_column(String)
+    payload: Mapped[dict] = mapped_column(JSON_VALUE)
+    status: Mapped[str] = mapped_column(String)
+    report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    created_at: Mapped[str] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String)
+
+
 class TaxonomySemanticEmbeddingRecord(Base):
     """One complete-taxonomy document vector scoped to an embedding model."""
 

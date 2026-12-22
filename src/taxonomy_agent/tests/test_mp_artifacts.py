@@ -288,7 +288,7 @@ def test_mp_map_requires_artifact_for_active_mapping(taxonomy_service, observati
         "parser_release": 1,
         "normalization_release": 1,
     }
-    with TestClient(create_app(ApiSettings(target_mode="mp"), taxonomy_service=Service())) as client:
+    with TestClient(create_app(ApiSettings(mode="mp", target_mode="mp"), taxonomy_service=Service())) as client:
         missing = client.post("/v1/map", json=request)
         metadata = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=1)
         covered = client.post("/v1/map", json=request)
@@ -309,7 +309,7 @@ def test_release_parser_artifact_cannot_be_replaced(observation):
 def test_artifact_api_downloads_exact_bytes_and_package(taxonomy_service, observation):
     metadata = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=0)
     artifact_id = metadata["artifact_id"]
-    with TestClient(create_app(ApiSettings(target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
+    with TestClient(create_app(ApiSettings(mode="mp", target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
         listed = client.get(f"/v1/mp-artifacts?runtime_run_id={RUNTIME_RUN_ID}")
         detail = client.get(f"/v1/mp-artifacts/{artifact_id}")
         formula = client.get(f"/v1/mp-artifacts/{artifact_id}/formula.xp")

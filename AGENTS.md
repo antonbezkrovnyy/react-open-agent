@@ -52,8 +52,8 @@
   taxonomy reference, обычный/semantic поиск и mapping lineage. RAW не является
   источником mapping. Runtime принимает typed observation; при недостающем semantic input
   Taxonomy RequirementClient запрашивает capabilities у Normalization через typed durable Exchange.
-  Factory Core стабилен из девяти полей; `event_type` — массив dictionary values с `module_refs`.
-  Обязательный `origin_v1` создаёт модель как обычную model-authored extension; отдельного
+  `TAXONOMY_MODE` default `factory`, MP — только явный opt-in. Factory Core стабилен из девяти полей;
+  `event_type` — массив dictionary values с `module_refs`. Обязательный `origin_v1` создаёт модель как обычную model-authored extension; отдельного
   `FactoryResult.origin`, code-owned Origin-схемы и origin-specific executor нет.
 - MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
   `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse

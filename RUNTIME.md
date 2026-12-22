@@ -205,7 +205,35 @@ ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `
 `external_acceptance=not_run`: пользователь выполняет последующий MP import отдельно. Native target не создаёт
 XP и сохраняет прежний mapping-only результат.
 
-### Reverse requirements: Taxonomy → Normalization → Parser
+### Native Factory (default semantic registry)
+
+`TAXONOMY_MODE=factory` — основной режим; Compose передаёт его также как `RUNTIME_TAXONOMY_MODE` в Gateway.
+MP compatibility требует явного `TAXONOMY_MODE=mp` и сохраняет прежний контракт. Одна физическая БД содержит только
+один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до registry mutations.
+Существующие MP deployments при обновлении должны задать `TAXONOMY_MODE=mp` явно.
+
+Factory `/v1/process` требует пользовательские immutable record metadata и не генерирует их:
+
+```json
+{
+  "raw": "<exact RAW>",
+  "target": "event",
+  "authoring": "never",
+  "record_id": "123e4567-e89b-12d3-a456-426655440000",
+  "tenant_id": "tenant-a",
+  "received_timestamp": "2026-12-22T12:00:00Z",
+  "raw_reference": "archive://records/123e4567"
+}
+```
+
+Успешный ответ содержит `mode="factory"` и typed `result={core, applied_modules, lineage, releases}` с
+`releases={parser, normalization, factory}`, а не плоское MP `event`. Core имеет девять полей, `event_type` —
+массив dictionary values; обязательный model-authored `origin_v1` возвращается среди обычных modules.
+Пустая Factory БД не получает synthetic Origin snapshot: genesis публикуется через owning `FactoryService` только
+после exact evidence. `/v1/research` пока возвращает `factory_research_not_implemented`; MP-only
+requirements/artifacts/analysis/traces/feedback в Factory mode отклоняются до side effects.
+
+### Reverse requirements: Taxonomy → Normalization → Parser (MP mode)
 
 Если Taxonomy не хватает semantic input, она создаёт requirement только по смыслу и evidence, без навязанного
 canonical field/capture. Normalization сам выбирает parser field и actual normalized identity, при необходимости

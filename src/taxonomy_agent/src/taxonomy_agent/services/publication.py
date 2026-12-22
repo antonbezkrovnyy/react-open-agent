@@ -14,6 +14,7 @@ from taxonomy_agent.services.semantic import index_snapshot, model_name
 from taxonomy_agent.storage import drafts, releases
 from taxonomy_agent.storage.db import ensure_schema, session_scope, utcnow
 from taxonomy_agent.storage.models import TaxonomyDraftRecord, TaxonomyMetadataRecord, TaxonomyReleaseRecord
+from taxonomy_agent.storage.scope import require_registry_mode
 
 
 PUBLICATION_LOCK = threading.RLock()
@@ -37,6 +38,7 @@ def _validation_issues(snapshot: TaxonomySnapshot, normalization_release: int) -
 
 
 def _active_in_session(session: Session, taxonomy: str) -> TaxonomySnapshot:
+    require_registry_mode(session, "mp")
     return releases.load_active(session, load_taxonomy(taxonomy))
 
 
@@ -69,6 +71,7 @@ def publish_draft(
     with PUBLICATION_LOCK:
         ensure_schema()
         with session_scope() as session:
+            require_registry_mode(session, "mp")
             candidate = drafts.get_draft(session, draft_id)
             if candidate is None:
                 return {"ok": False, "error": "taxonomy_draft_not_found", "draft_id": draft_id}
@@ -102,6 +105,7 @@ def publish_draft(
                 "active_release": active.version,
             }
             with session_scope() as session:
+                require_registry_mode(session, "mp")
                 return drafts.reject_draft(session, draft_id, "stale", report)
         if candidate["normalization_release"] != current_normalization_release:
             report = {
@@ -110,14 +114,17 @@ def publish_draft(
                 "actual_normalization_release": current_normalization_release,
             }
             with session_scope() as session:
+                require_registry_mode(session, "mp")
                 return drafts.reject_draft(session, draft_id, "stale", report)
         issues = _validation_issues(snapshot, candidate["normalization_release"])
         if issues:
             report = {"error": "taxonomy_validation_failed", "issues": issues}
             with session_scope() as session:
+                require_registry_mode(session, "mp")
                 return drafts.reject_draft(session, draft_id, "rejected", report)
 
         with session_scope() as session:
+            require_registry_mode(session, "mp")
             draft = session.get(TaxonomyDraftRecord, draft_id, with_for_update=True)
             metadata = session.get(TaxonomyMetadataRecord, "active_release", with_for_update=True)
             if draft is None:

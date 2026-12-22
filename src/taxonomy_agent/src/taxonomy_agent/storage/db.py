@@ -101,6 +101,9 @@ def ensure_schema() -> None:
                 index_elements=[TaxonomyMetadataRecord.key],
                 set_={"value": "taxonomy-v1"},
             ))
+            session.execute(insert_for(session, TaxonomyMetadataRecord).values(
+                key="factory_active_release", value="0",
+            ).on_conflict_do_nothing(index_elements=[TaxonomyMetadataRecord.key]))
             session.commit()
         SCHEMA_READY.add(url)
 

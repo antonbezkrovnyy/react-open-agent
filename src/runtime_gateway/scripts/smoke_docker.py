@@ -187,6 +187,8 @@ def main() -> None:
     environment = dict(os.environ)
     environment.update({
         "PARSER_TARGET_MODE": "native",
+        "TAXONOMY_MODE": "mp",
+        "RUNTIME_TAXONOMY_MODE": "mp",
         "TAXONOMY_REFERENCE": "mp_siem_28.0",
         "TAXONOMY_TARGET_MODE": "native",
         "PARSER_API_PUBLISH_PORT": "0",

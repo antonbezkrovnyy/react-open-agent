@@ -10,6 +10,9 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   Identical RAW values in different calls receive different runtime run IDs; reads are by exact ID only.
 - `POST /v1/process` is the single user entrypoint. `target=normalized` stops after Normalization;
   `target=event` also calls Taxonomy. Known releases always execute deterministically without LLM.
+  Default semantic mode is `factory`: callers supply record_id/tenant_id/received_timestamp/raw_reference and
+  receive typed Factory `result`, never a flat MP event. MP requires explicit `RUNTIME_TAXONOMY_MODE=mp`;
+  MP-only proxies reject Factory mode before agent side effects.
 - `authoring=never` forbids LLM, agent cases, drafts and registry releases; durable runtime audit writes
   are separate and documented. `authoring=auto` (the user-selected default) may call the
   owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found`,

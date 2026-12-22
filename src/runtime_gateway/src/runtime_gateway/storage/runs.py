@@ -96,7 +96,7 @@ class RunStore:
             record.agent_case_id = body.get("case_id")
             research_id = body.get("research_id")
             record.research_id = None if research_id is None else str(research_id)
-            record.release = next(
+            release = next(
                 (
                     body[key]
                     for key in ("active_release", "parser_release", "normalization_release", "taxonomy_release")
@@ -104,6 +104,12 @@ class RunStore:
                 ),
                 None,
             )
+            if release is None:
+                factory_result = body.get("result")
+                identities = factory_result.get("releases") if isinstance(factory_result, dict) else None
+                if isinstance(identities, dict) and isinstance(identities.get("factory_release"), int):
+                    release = identities["factory_release"]
+            record.release = release
             record.open_feedback = body.get("open_feedback") if isinstance(body.get("open_feedback"), int) else None
             record.error = None
             record.finished_at = utcnow()
