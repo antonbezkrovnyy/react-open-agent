@@ -155,7 +155,7 @@ reach into parser-agent internals»: долг shared-kernel закрыт в 2026
   submitted case и проверку exact active version/content hash после публикации.
 - Синхронный `normalization-agent ingest` по-прежнему только capture evidence и
   не заменяется outbox. Модель не сохраняет/публикует напрямую: research идёт через
-  существующий `RuntimeNormalization.research` controller.
+  существующий `AuthoringNormalization.research` controller.
 - Runs/artifacts/ingestion доступны read-only через `RuntimeNormalization` и
   `services.runtime`: `get_dream_run`/`list_dream_runs`,
   `get_dream_artifact`/`list_dream_artifacts`, `get_ingestion`/`list_ingestion`.

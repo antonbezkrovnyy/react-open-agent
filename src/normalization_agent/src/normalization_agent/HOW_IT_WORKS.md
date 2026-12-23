@@ -186,10 +186,14 @@ TRANSFORM_IMPLEMENTATIONS = {
 - `search` / `inspect` / `research_search` — поиск.
 - `coverage` — покрытие профилей и очередь.
 - `normalize` / `normalize_evidence` — прогон движка.
-- `research` — запуск исследования (researcher внедряется сверху, services не знает про LLM).
 - `dream_trigger` — проверка, не пора ли запускать Dream.
 
-### 5.5. Остальные сервисы
+### 5.5. `services/authoring.py`
+
+`AuthoringNormalization.research` — запуск исследования (researcher внедряется сверху,
+services не знает про LLM), durable case/research и save/publish gates.
+
+### 5.6. Остальные сервисы
 
 - `services/research.py` — сбор evidence; без успешного `execute_parser` research не стартует.
 - `services/extraction.py` — state-machine extraction-требований.

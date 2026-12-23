@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from normalization_agent.storage.db import ensure_schema
+from normalization_agent.services.authoring import AuthoringNormalization
 from normalization_agent.services.runtime import RuntimeNormalization
 
 
@@ -176,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             result = service.evidence(args.evidence_id) or {"ok": False, "error": "normalization_evidence_not_found"}
         elif args.command == "research":
             from normalization_agent import agent as normalization_agent
-            result = service.research(
+            result = AuthoringNormalization(service).research(
                 args.evidence_id,
                 args.task,
                 researcher=partial(

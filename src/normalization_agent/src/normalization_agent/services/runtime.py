@@ -15,7 +15,7 @@ from normalization_agent.storage.models import NormalizationDraftRecord, Normali
 from normalization_agent.storage.feedback import list_feedback, report_feedback, resolve_feedback
 from normalization_agent.engine.normalize import expand_profile_rules, normalize as normalize_record
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from normalization_agent.services.workbench import normalization_work, publish_work, save_work
+from normalization_agent.services.workbench import publish_work, save_work
 from parser_agent.config import Settings
 from parser_agent.domain import RegistrySnapshot
 
@@ -236,66 +236,6 @@ class RuntimeNormalization:
             trace=evidence["parser_trace"],
         )
         return {**result.model_dump(mode="json"), "evidence_id": evidence_id}
-
-    def research(
-        self,
-        evidence_id: str,
-        task: str,
-        researcher,
-        save: bool = False,
-        publish: bool = False,
-    ) -> dict:
-        # researcher внедряется сверху (entrypoints/agent): services не знает про LLM.
-        evidence = self.evidence(evidence_id)
-        if evidence is None:
-            return {"ok": False, "error": "normalization_evidence_not_found", "evidence_id": evidence_id}
-        if evidence["parser_release"] != self.parser_snapshot.version:
-            return {"ok": False, "error": "stale_normalization_evidence", "evidence_id": evidence_id}
-        if publish and not save:
-            return {"ok": False, "error": "publish_requires_save"}
-        # наблюдение заведено до исследования (ритуал парсера): case знает base-релизы прогона
-        case = case_service.start_case(evidence["parser_id"], evidence["raw"], evidence["context"])
-        started = research_storage.start_research(evidence, task, self.snapshot.version)
-        research_id = started["research_id"]
-        work = normalization_work(self.snapshot, evidence["parser_id"])
-        if evidence["expected"]:
-            # Ingestion/research callers receive the expected golden in their work
-            # object; NormalizationSession uses it when constructing a new profile.
-            work["expected_evidence"] = {
-                "raw": evidence["raw"],
-                "context": evidence["context"],
-                "expected": evidence["expected"],
-                "exact": True,
-                "lineage_required": True,
-            }
-        try:
-            result = researcher(
-                task,
-                evidence["raw"],
-                evidence["parser_id"],
-                work,
-                parser_snapshot=self.parser_snapshot,
-                normalization_snapshot=self.snapshot,
-                context=evidence["context"],
-                allow_save=save,
-                allow_publish=publish,
-                case_id=case["case_id"],
-            )
-        except Exception as error:
-            research_storage.fail_research(research_id, error)
-            return {"ok": False, "research_id": research_id, "case_id": case["case_id"],
-                    "error": f"{type(error).__name__}: {error}"}
-        if save and not result.get("draft", {}).get("ok"):
-            result = {**result, "ok": False, "error": "normalization_draft_not_created"}
-        if publish and not result.get("publish", {}).get("ok"):
-            result = {**result, "ok": False, "error": result.get("publish", {}).get("error", "normalization_release_not_published")}
-        research_storage.finish_research(research_id, result)
-        if (result.get("case") or {}).get("status") == "submitted":
-            # замкнутый ритуал:research цепляется к собранному наблюдению
-            case_service.attach_research(case["case_id"], research_id)
-        if result.get("publish", {}).get("ok"):
-            self.refresh()
-        return {"research_id": research_id, "case_id": case["case_id"], **result}
 
     def research_list(self, parser_id: str = "", status: str = "", limit: int = 100) -> dict:
         items = research_storage.list_research(parser_id, status, limit)

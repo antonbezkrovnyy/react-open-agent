@@ -10,6 +10,7 @@ from normalization_agent.engine.normalize import normalize as normalize_record, 
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
 from normalization_agent.services import parser_registry
+from normalization_agent.services.authoring import AuthoringNormalization
 from normalization_agent.services.publication import publish_draft as publish_controller
 from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion, list_ingestion
 from normalization_agent.storage import ingestion as outbox
@@ -310,7 +311,7 @@ def process_pending(
                         trajectory.record("ingestion_research_start")
                         trajectory.flush()
                         heartbeat.fence()
-                        research = service.research(
+                        research = AuthoringNormalization(service).research(
                             evidence["evidence_id"], record["task"] or DEFAULT_TASK,
                             researcher=researcher or _default_researcher(record), save=True, publish=False,
                         )

@@ -6,6 +6,7 @@ from sqlalchemy import inspect
 from normalization_agent.storage.db import engine, ensure_schema
 from normalization_agent.storage.research import get_research
 from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.services.authoring import AuthoringNormalization
 from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services.workbench import normalization_work, publish_work, save_work
 from tests.test_normalization import RAW, runtime_snapshot
@@ -39,7 +40,7 @@ def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypat
             "model_metrics": {"model_calls": 1, "input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
         }
 
-    researched = service.research(
+    researched = AuthoringNormalization(service).research(
         evidence["evidence_id"],
         "Build a typed normalization profile",
         save=True,
@@ -72,7 +73,7 @@ def test_failed_research_is_persistent_and_does_not_publish(postgres_registry):
     def researcher(*args, **kwargs):
         raise RuntimeError("research stopped")
 
-    result = service.research(evidence["evidence_id"], "Fail safely", researcher=researcher)
+    result = AuthoringNormalization(service).research(evidence["evidence_id"], "Fail safely", researcher=researcher)
     assert result["ok"] is False
     stored = get_research(result["research_id"])
     assert stored["status"] == "failed"
@@ -94,7 +95,7 @@ def test_research_wires_observation_case(postgres_registry):
         return {"ok": True, "text": "case wired", "case": done["case"],
                 "validation": {"ok": True, "issues": []}}
 
-    researched = service.research(evidence["evidence_id"], "Observe the row", researcher=researcher)
+    researched = AuthoringNormalization(service).research(evidence["evidence_id"], "Observe the row", researcher=researcher)
     assert researched["ok"] is True
     assert researched["case_id"]
     case = service.get_case(researched["case_id"])
@@ -140,7 +141,7 @@ def test_requested_save_without_draft_marks_research_failed(postgres_registry):
     def researcher(*args, **kwargs):
         return {"ok": True, "validation": {"ok": True}, "model_metrics": {}}
 
-    result = service.research(evidence["evidence_id"], "Save the result", save=True, researcher=researcher)
+    result = AuthoringNormalization(service).research(evidence["evidence_id"], "Save the result", save=True, researcher=researcher)
     assert result["ok"] is False
     assert result["error"] == "normalization_draft_not_created"
     assert get_research(result["research_id"])["status"] == "failed"

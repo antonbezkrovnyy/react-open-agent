@@ -1,6 +1,7 @@
 """Normalization outbox identity, leased claims, controller research and replay gates."""
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 from normalization_agent.entrypoints import ingest
 from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion
@@ -85,13 +86,15 @@ def test_research_requires_submission_publication_and_independent_replay(postgre
     monkeypatch.setattr(ingest, "_capture_and_replay", lambda *args: (
         evidence, {"ok": False}, {"ok": False, "errors": []},
     ))
-    monkeypatch.setattr(service, "research", lambda *args, **kwargs: {
-        "ok": True,
-        "research_id": 17,
-        "case_id": "case-1",
-        "case": {"status": "submitted"},
-        "draft": {"ok": True, "draft_id": "draft-1"},
-    })
+    monkeypatch.setattr(ingest, "AuthoringNormalization", lambda runtime: SimpleNamespace(
+        research=lambda *args, **kwargs: {
+            "ok": True,
+            "research_id": 17,
+            "case_id": "case-1",
+            "case": {"status": "submitted"},
+            "draft": {"ok": True, "draft_id": "draft-1"},
+        },
+    ))
     monkeypatch.setattr(ingest, "_validated_research_candidate", lambda *args: {
         "draft_id": "draft-1",
         "candidate": service.snapshot,
@@ -119,12 +122,14 @@ def test_incomplete_research_is_not_marked_researched(postgres_registry, monkeyp
     monkeypatch.setattr(ingest, "_capture_and_replay", lambda *args: (
         evidence, {"ok": False}, {"ok": False, "errors": []},
     ))
-    monkeypatch.setattr(service, "research", lambda *args, **kwargs: {
-        "ok": True,
-        "research_id": 18,
-        "case_id": "case-open",
-        "case": {"status": "open"},
-    })
+    monkeypatch.setattr(ingest, "AuthoringNormalization", lambda runtime: SimpleNamespace(
+        research=lambda *args, **kwargs: {
+            "ok": True,
+            "research_id": 18,
+            "case_id": "case-open",
+            "case": {"status": "open"},
+        },
+    ))
     result = ingest.process_pending(1, researcher=object(), service_factory=lambda: service)
     assert result["ok"] is False
     assert result["processed"][0]["status"] == "failed"

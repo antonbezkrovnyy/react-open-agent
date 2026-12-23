@@ -4,6 +4,19 @@
 
 ## 2026-12-23
 
+### S6 (Normalization): AuthoringNormalization
+
+- Research-оркестрация перенесена из `RuntimeNormalization.research` в новый
+  `services/authoring.py::AuthoringNormalization`; runtime сохраняет только
+  deterministic execution/read models/publication/maintenance.
+- CLI, ingestion и behavioral tests используют новый класс; низкоуровневый
+  `agent.suggest` остаётся injected runner, как `run_observation` у Parser.
+- Два DB-теста переведены со старого `service.research` patch на фактический
+  `ingest.AuthoringNormalization` seam; старого метода больше нет.
+- Services README/DREAM/HOW_IT_WORKS синхронизированы.
+- Проверки: ruff + 5 import-linter contracts + pyright + error-code contract
+  зелёные; **Normalization 195 fast + 126 db + 2 baseline passed**.
+
 ### S6 (D1a): канонический map_normalized + явный map_raw
 
 - `RuntimeMpTaxonomy.map(parser_id, raw, context)` → `map_raw`; старого

@@ -151,7 +151,7 @@ records deduplicate even at the cap.
 
 A record that normalizes successfully **and matches supplied expected output under
 exact golden semantics** becomes `covered` without an LLM. Otherwise the worker
-calls `RuntimeNormalization.research(save=True, publish=False)`. It reloads the
+calls `AuthoringNormalization.research(save=True, publish=False)`. It reloads the
 exact saved draft, validates its full golden suite and the ingested expected
 output before any publication. Only then does it fence/renew the lease, reload the
 active parser release, publish that same draft through the controller, and verify
