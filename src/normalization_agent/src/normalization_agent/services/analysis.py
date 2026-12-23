@@ -4,7 +4,7 @@ import json
 from uuid import uuid4
 
 from normalization_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services import traces as trace_service
 from normalization_agent.storage import analysis as analysis_repository
 from normalization_agent.storage.db import (
@@ -119,7 +119,7 @@ def maybe_run(
             return {"ok": True, "due": False, "leader": False}
         lock_session.commit()
         try:
-            service = NormalizationService()
+            service = RuntimeNormalization()
             parser_ids = sorted(item.parser_id for item in service.snapshot.normalization_profiles)
             baseline = _read_baseline()
             previous = set(baseline.get("parser_ids", []))

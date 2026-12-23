@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from normalization_agent.entrypoints import ingest
-from normalization_agent.services.runtime import NormalizationService, get_ingestion
+from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion
 from normalization_agent.storage import ingestion as outbox
 from normalization_agent.storage.db import session_scope, utc_datetime
 from normalization_agent.storage.models import NormalizationIngestionRecord
@@ -12,7 +12,7 @@ from tests.test_normalization import RAW, runtime_snapshot
 
 def _service():
     parser_snapshot, snapshot = runtime_snapshot()
-    return NormalizationService(parser_snapshot, snapshot)
+    return RuntimeNormalization(parser_snapshot, snapshot)
 
 
 def test_enqueue_identity_includes_release_exact_raw_and_validated_context(postgres_registry):

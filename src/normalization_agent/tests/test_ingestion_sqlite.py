@@ -9,7 +9,7 @@ from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.entrypoints import ingest
 from normalization_agent.services import parser_registry
 from normalization_agent.services.publication import publish_draft
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.storage import ingestion as outbox
 from normalization_agent.storage.db import Session, session_scope, utc_datetime
 from normalization_agent.storage.drafts import save_draft
@@ -20,7 +20,7 @@ from tests.test_normalization import RAW, runtime_snapshot
 
 
 def _service(parser, snapshot):
-    return NormalizationService(parser, snapshot)
+    return RuntimeNormalization(parser, snapshot)
 
 
 def _publish_initial(parser, snapshot):

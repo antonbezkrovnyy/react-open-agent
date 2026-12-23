@@ -10,7 +10,7 @@ from normalization_agent.domain.models.registry import (
     NormalizationSnapshot,
     Provenance,
 )
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from parser_agent.domain.models.registry import RegistrySnapshot
 from taxonomy_agent.domain.models.mapping import (
     MappingCondition,
@@ -204,8 +204,8 @@ def candidate(taxonomy: TaxonomySnapshot, definition: MappingDefinition) -> Taxo
 
 
 @pytest.fixture
-def normalization_service(field_metadata: list[FieldDefinition]) -> NormalizationService:
-    return NormalizationService(
+def normalization_service(field_metadata: list[FieldDefinition]) -> RuntimeNormalization:
+    return RuntimeNormalization(
         RegistrySnapshot(version=1),
         NormalizationSnapshot(version=1, normalization_fields=field_metadata),
     )
@@ -215,7 +215,7 @@ def normalization_service(field_metadata: list[FieldDefinition]) -> Normalizatio
 def taxonomy_service(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    normalization_service: NormalizationService,
+    normalization_service: RuntimeNormalization,
 ) -> RuntimeMpTaxonomy:
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'taxonomy.db'}")
     return RuntimeMpTaxonomy(

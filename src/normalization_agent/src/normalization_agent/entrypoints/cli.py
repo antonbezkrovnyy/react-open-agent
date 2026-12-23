@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from normalization_agent.storage.db import ensure_schema
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 
 
 def _json_object(value: str) -> dict:
@@ -120,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_batch(service: NormalizationService, family: str, save: bool, publish: bool, limit: int | None) -> dict:
+def run_batch(service: RuntimeNormalization, family: str, save: bool, publish: bool, limit: int | None) -> dict:
     """LLM batch — агентский слой; публикация собранного draft — библиотечный гейт."""
     from normalization_agent.agent.batch import run_normalization_batch
 
@@ -150,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
         ensure_schema()
         result = {"ok": True, "status": "migrated"}
     else:
-        service = NormalizationService()
+        service = RuntimeNormalization()
         if args.command == "status":
             result = service.status()
         elif args.command == "coverage":

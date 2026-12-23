@@ -11,7 +11,7 @@ from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
 from normalization_agent.services import parser_registry
 from normalization_agent.services.publication import publish_draft as publish_controller
-from normalization_agent.services.runtime import NormalizationService, get_ingestion, list_ingestion
+from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion, list_ingestion
 from normalization_agent.storage import ingestion as outbox
 from normalization_agent.storage.db import (
     Session,
@@ -49,9 +49,9 @@ def enqueue_raw(
     context: dict | None = None,
     expected: dict | None = None,
     task: str = "",
-    service: NormalizationService | None = None,
+    service: RuntimeNormalization | None = None,
 ) -> dict:
-    service = service or NormalizationService()
+    service = service or RuntimeNormalization()
     parser_release = service.parser_snapshot.version
     identifier = outbox.identity(parser_id, parser_release, raw, context)
     with session_scope() as session:
@@ -100,7 +100,7 @@ def _expected_report(replay: dict, expected: dict) -> dict:
     return {"ok": not errors, "errors": errors, "exact": True}
 
 
-def _replay(service: NormalizationService, evidence: dict, snapshot) -> dict:
+def _replay(service: RuntimeNormalization, evidence: dict, snapshot) -> dict:
     result = normalize_record(
         service.parser_snapshot,
         snapshot,
@@ -113,7 +113,7 @@ def _replay(service: NormalizationService, evidence: dict, snapshot) -> dict:
     return result.model_dump(mode="json")
 
 
-def _capture_and_replay(service: NormalizationService, record: dict) -> tuple[dict, dict, dict]:
+def _capture_and_replay(service: RuntimeNormalization, record: dict) -> tuple[dict, dict, dict]:
     if service.parser_snapshot.version != record["parser_release"]:
         raise PermanentIngestionError("stale_normalization_evidence")
     context = dict(record["context"])
@@ -130,7 +130,7 @@ def _capture_and_replay(service: NormalizationService, record: dict) -> tuple[di
     return evidence, replay, _expected_report(replay, record["expected"])
 
 
-def _validated_research_candidate(service: NormalizationService, record: dict, evidence: dict, research: dict) -> dict:
+def _validated_research_candidate(service: RuntimeNormalization, record: dict, evidence: dict, research: dict) -> dict:
     """Validate the exact saved candidate, never whichever active release is current."""
     case = research.get("case") or {}
     if not research.get("ok") or case.get("status") != "submitted":
@@ -241,7 +241,7 @@ def process_pending(
     *,
     ingestion_id: str | None = None,
     researcher=None,
-    service_factory=NormalizationService,
+    service_factory=RuntimeNormalization,
     lease_seconds: int = 3600,
     max_attempts: int = 2,
 ) -> dict:

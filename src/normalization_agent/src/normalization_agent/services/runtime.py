@@ -83,7 +83,7 @@ def list_ingestion(status: str | None = None, limit: int = 100) -> list[dict]:
         return ingestion.list_records(session, status=status, limit=limit)
 
 
-class NormalizationService:
+class RuntimeNormalization:
     def __init__(
         self,
         parser_snapshot: RegistrySnapshot | None = None,

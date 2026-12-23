@@ -22,7 +22,7 @@ from agent_core.trajectory import TrajectoryRecorder
 from dotenv import load_dotenv
 from normalization_agent.domain.models.registry import FieldDefinition, NormalizationContext, NormalizationResult
 from normalization_agent.domain.models.registry import NormalizationSnapshot, Provenance
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.domain.models.registry import RegistrySnapshot
 from taxonomy_agent.domain.models.mapping import MappingDefinition, TaxonomyObservation
@@ -110,7 +110,7 @@ class ArtifactTaxonomyService(RuntimeMpTaxonomy):
     def __init__(self, bundle: Bundle) -> None:
         self._bundle = bundle
         releases = bundle.fixture["releases"]
-        super().__init__(NormalizationService(
+        super().__init__(RuntimeNormalization(
             RegistrySnapshot(version=releases["parser"]["version"]),
             NormalizationSnapshot(version=releases["normalization"]["version"],
                                   normalization_fields=bundle.fields).identified(),

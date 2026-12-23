@@ -10,7 +10,7 @@ import pytest
 
 from normalization_agent.agent import dream as agent_dream
 from normalization_agent.entrypoints import dream_runner
-from normalization_agent.services.runtime import NormalizationService, _last_applied_dream_run_at
+from normalization_agent.services.runtime import RuntimeNormalization, _last_applied_dream_run_at
 from normalization_agent.storage import dream_artifacts, dream_runs
 from normalization_agent.storage.db import session_scope, utc_datetime
 from normalization_agent.storage.feedback import report_feedback
@@ -21,7 +21,7 @@ from tests.test_normalization import runtime_snapshot
 
 def _service():
     parser, snapshot = runtime_snapshot()
-    return NormalizationService(parser, snapshot)
+    return RuntimeNormalization(parser, snapshot)
 
 
 def _create_run(status="succeeded", *, created_at=None, finished_at=None, artifact_path=None):
@@ -93,7 +93,7 @@ def test_expired_owner_cannot_finish_and_interrupted_artifacts_are_finalized(tmp
 def test_setup_exception_is_terminal_and_artifact_persisted(tmp_path, monkeypatch):
     with sqlite_registry(tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        monkeypatch.setattr(dream_runner, "NormalizationService", lambda: _service())
+        monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
         monkeypatch.setattr(dream_runner, "_source_provenance", lambda: {
             "code_commit": "commit", "worktree_dirty": None, "source_snapshot_sha256": "source",
             "system_prompt_sha256": "system", "observation_template_sha256": "observation",
@@ -109,7 +109,7 @@ def test_setup_exception_is_terminal_and_artifact_persisted(tmp_path, monkeypatc
 
 def test_success_baseline_excludes_inputs_arriving_during_run(tmp_path, monkeypatch):
     with sqlite_registry(tmp_path, monkeypatch):
-        monkeypatch.setattr(dream_runner, "NormalizationService", lambda: _service())
+        monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
 
         def succeed_with_concurrent_feedback(*args, **kwargs):
             report_feedback("unsupported_transform", "arrived during dream")

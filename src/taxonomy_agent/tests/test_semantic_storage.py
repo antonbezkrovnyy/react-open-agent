@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
@@ -40,7 +40,7 @@ class IncompletePersistentFakeEmbeddings(PersistentFakeEmbeddings):
         return response
 
 
-def _service(normalization_service: NormalizationService, client, monkeypatch, tmp_path) -> RuntimeMpTaxonomy:
+def _service(normalization_service: RuntimeNormalization, client, monkeypatch, tmp_path) -> RuntimeMpTaxonomy:
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'semantic.db'}")
     return RuntimeMpTaxonomy(
         normalization_service,
@@ -51,7 +51,7 @@ def _service(normalization_service: NormalizationService, client, monkeypatch, t
 
 
 def test_semantic_index_persists_all_666_documents_and_is_reused(
-    normalization_service: NormalizationService,
+    normalization_service: RuntimeNormalization,
     candidate: TaxonomySnapshot,
     monkeypatch,
     tmp_path,
@@ -94,7 +94,7 @@ def test_semantic_index_persists_all_666_documents_and_is_reused(
 
 
 def test_prewarm_bulk_loads_index_and_warm_searches_reuse_service_and_vectors(
-    normalization_service: NormalizationService,
+    normalization_service: RuntimeNormalization,
     monkeypatch,
     tmp_path,
 ):
@@ -136,7 +136,7 @@ def test_prewarm_bulk_loads_index_and_warm_searches_reuse_service_and_vectors(
 
 
 def test_provider_failure_rolls_back_release_metadata_draft_and_partial_vectors(
-    normalization_service: NormalizationService,
+    normalization_service: RuntimeNormalization,
     candidate: TaxonomySnapshot,
     monkeypatch,
     tmp_path,
@@ -156,7 +156,7 @@ def test_provider_failure_rolls_back_release_metadata_draft_and_partial_vectors(
 
 
 def test_provider_batch_mismatch_preserves_public_error_and_rolls_back(
-    normalization_service: NormalizationService,
+    normalization_service: RuntimeNormalization,
     candidate: TaxonomySnapshot,
     monkeypatch,
     tmp_path,
@@ -173,7 +173,7 @@ def test_provider_batch_mismatch_preserves_public_error_and_rolls_back(
 
 
 def test_runtime_search_remains_read_only_with_honest_lexical_fallback(
-    normalization_service: NormalizationService,
+    normalization_service: RuntimeNormalization,
     monkeypatch,
     tmp_path,
 ):

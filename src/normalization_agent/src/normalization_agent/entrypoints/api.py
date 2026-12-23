@@ -25,7 +25,7 @@ from normalization_agent.domain.models.transformations import (
     TransformationRequirement,
 )
 from normalization_agent.services import transformations as requirement_service
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services import analysis as analysis_service
 from normalization_agent.services import traces as trace_service
 from normalization_agent.services.workbench import normalization_work
@@ -102,7 +102,7 @@ def _with_run_id(payload: dict, request: HttpRequest) -> dict:
 def create_app(
     settings: ApiSettings | None = None,
     *,
-    normalization_service: NormalizationService | None = None,
+    normalization_service: RuntimeNormalization | None = None,
     research_runner: Callable | None = None,
     capability_resolver: Callable | None = None,
     parser_requirement_create: Callable | None = None,
@@ -113,9 +113,9 @@ def create_app(
     settings = settings or ApiSettings()
     bearer = HTTPBearer(auto_error=False)
 
-    def runtime_service() -> NormalizationService:
+    def runtime_service() -> RuntimeNormalization:
         # Releases can be published by a separate authoring process after this API starts.
-        return normalization_service or NormalizationService()
+        return normalization_service or RuntimeNormalization()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -307,7 +307,7 @@ def create_app(
                 "trace_id": trajectory.trace_id,
                 "research": result,
             }
-        fresh = NormalizationService() if normalization_service is None else runtime_service()
+        fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
         normalized = fresh.normalize(request.parser_id, request.raw, request.context)
         normalization_release = fresh.snapshot.version
         persist_trace(
@@ -477,7 +477,7 @@ def create_app(
             return {"ok": False, "error": "requirement_research_failed"}
         if not result.get("ok"):
             return result
-        fresh = NormalizationService() if normalization_service is None else runtime_service()
+        fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
         actual_fields = {}
         for capability in current.capabilities:
             observations = [fresh.normalize(current.parser_id, item.raw, {}) for item in capability.evidence]

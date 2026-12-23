@@ -130,10 +130,10 @@ def test_dream_does_not_publish_when_replay_or_validation_fails(postgres_registr
 
 def test_dream_localizes_research_response_and_preserves_original(postgres_registry):
     from normalization_agent.storage.research import finish_research, get_research, start_research
-    from normalization_agent.services.runtime import NormalizationService
+    from normalization_agent.services.runtime import RuntimeNormalization
 
     parser_snapshot, snapshot = runtime_snapshot()
-    service = NormalizationService(parser_snapshot, snapshot)
+    service = RuntimeNormalization(parser_snapshot, snapshot)
     evidence = service.ingest("test.auth", RAW)["evidence"]
     started = start_research(evidence, "Build profile", snapshot.version)
     finish_research(started["research_id"], {

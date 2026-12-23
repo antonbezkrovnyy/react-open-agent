@@ -10,7 +10,7 @@ from normalization_agent.domain.models.registry import (
     NormalizationSnapshot,
     Rule,
 )
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.registry import Composite, FieldSpec, Literal, ParserDefinition, make_layer
 from parser_agent.engine import build_snapshot
@@ -74,7 +74,7 @@ def real_normalization_service(replay_data: dict, field_metadata: list[FieldDefi
         normalization_fields=field_metadata,
         normalization_profiles=[profile],
     )
-    return NormalizationService(parser_snapshot, snapshot)
+    return RuntimeNormalization(parser_snapshot, snapshot)
 
 
 @pytest.mark.baseline

@@ -18,7 +18,7 @@ from normalization_agent.domain.models.registry import (
     NormalizationSnapshot,
     Provenance,
 )
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from parser_agent.domain.models.registry import RegistrySnapshot
 
 
@@ -45,7 +45,7 @@ class FixtureTaxonomyService(RuntimeMpTaxonomy):
     def __init__(self, observation: TaxonomyObservation, inspection: dict):
         self._fixture_observation = observation
         self._fixture_inspection = inspection
-        normalization = NormalizationService(
+        normalization = RuntimeNormalization(
             RegistrySnapshot(version=1),
             NormalizationSnapshot(
                 version=1,

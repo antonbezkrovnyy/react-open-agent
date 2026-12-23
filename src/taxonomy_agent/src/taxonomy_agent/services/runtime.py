@@ -5,7 +5,7 @@ from typing import cast
 
 from normalization_agent.domain.models.registry import NormalizationResult
 from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.mapping import MappingEvidenceCase, MappingResult
@@ -33,7 +33,7 @@ class RuntimeMpTaxonomy:
 
     def __init__(
         self,
-        normalization_service: NormalizationService | None = None,
+        normalization_service: RuntimeNormalization | None = None,
         *,
         embedding_client: object | None = None,
         embedding_model: str | None = None,
@@ -47,7 +47,7 @@ class RuntimeMpTaxonomy:
             require_registry_mode(session, "mp")
         self.taxonomy = taxonomy
         self._taxonomy_seed = load_taxonomy(taxonomy)
-        self.normalization_service = normalization_service or NormalizationService()
+        self.normalization_service = normalization_service or RuntimeNormalization()
         self._embedding_client = embedding_client
         self._embedding_model = embedding_model or model_name()
         self._semantic_mode: SemanticMode = semantic_mode or cast(SemanticMode, configured_semantic_mode())

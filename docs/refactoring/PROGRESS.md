@@ -4,6 +4,15 @@
 
 ## 2026-12-23
 
+### S6 (Normalization): переименование runtime сервиса
+
+- `NormalizationService` → `RuntimeNormalization` (runtime `/v1/normalize`),
+  механический rename по 23 файлам (normalization_agent + taxonomy_agent consumers).
+- Проверки: ruff green обе; **normalization 195 fast + 126 db, taxonomy 315 fast + 6 db passed**.
+- Про Parser: его runtime — модуль-фасад `services/runtime.py` (функции, не класс),
+  поэтому класс-ренейм не нужен; runtime/authoring уже разделены на уровне
+  entry points (`/v1/parse` runtime vs `/v1/research` authoring).
+
 ### S6 (Taxonomy): переименование runtime/authoring сервисов
 
 - Механический rename по всему пакету (33 файла):

@@ -5,7 +5,7 @@ import threading
 from uuid import UUID
 
 from normalization_agent.domain.models.registry import NormalizationResult
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.factory import (
@@ -37,11 +37,11 @@ FACTORY_PUBLICATION_LOCK = threading.RLock()
 class RuntimeNativeTaxonomy:
     """Persist and execute only model-authored Factory registries, never MP mappings or events."""
 
-    def __init__(self, normalization_service: NormalizationService | None = None) -> None:
+    def __init__(self, normalization_service: RuntimeNormalization | None = None) -> None:
         ensure_schema()
         with Session(engine()) as session:
             require_registry_mode(session, "factory")
-        self.normalization_service = normalization_service or NormalizationService()
+        self.normalization_service = normalization_service or RuntimeNormalization()
 
     def load_active(self) -> FactorySnapshot | None:
         """Load the exact active snapshot; an empty Factory database has no synthetic version zero."""

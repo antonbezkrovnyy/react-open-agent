@@ -10,7 +10,7 @@ from normalization_agent.domain.models.transformations import (
 )
 from normalization_agent.services import transformations as requirement_service
 from normalization_agent.services.extraction import activate_requirement
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.storage import transformations as requirement_repository
 from normalization_agent.storage.db import session_scope, utcnow
 
@@ -262,7 +262,7 @@ def test_parser_pending_and_resume_do_not_duplicate_requirement():
 def test_legacy_activate_cannot_close_typed_transformation():
     created = requirement_service.create_requirement(requirement(capability="legacy.source_ip"))
     requirement_id = created["requirement"]["requirement_id"]
-    legacy = activate_requirement(requirement_id, NormalizationService().parser_snapshot)
+    legacy = activate_requirement(requirement_id, RuntimeNormalization().parser_snapshot)
     assert legacy["error"] == "requirement_not_found"
     current = requirement_service.get_requirement(requirement_id)
     assert current["status"] == "pending"

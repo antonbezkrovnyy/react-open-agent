@@ -6,7 +6,7 @@ from sqlalchemy import inspect
 from normalization_agent.storage.db import engine, ensure_schema
 from normalization_agent.storage.research import get_research
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services.workbench import normalization_work, publish_work, save_work
 from tests.test_normalization import RAW, runtime_snapshot
 
@@ -18,7 +18,7 @@ def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypat
     # хранилище нормализатора здесь намеренно своя, sqlite.
     monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'normalization-service.db'}")
     parser_snapshot, normalized = runtime_snapshot()
-    service = NormalizationService(parser_snapshot, NormalizationSnapshot())
+    service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
     ingested = service.ingest("test.auth", RAW, expected=normalized.normalization_profiles[0].evidence[0].expected)
     assert ingested["ok"] is True
     evidence = ingested["evidence"]
@@ -55,7 +55,7 @@ def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypat
     assert stored["release"] == 1
     assert stored["response"]["model_metrics"]["total_tokens"] == 15
 
-    reloaded = NormalizationService(parser_snapshot)
+    reloaded = RuntimeNormalization(parser_snapshot)
     result = reloaded.normalize_evidence(evidence["evidence_id"])
     assert result["ok"] is True
     assert result["normalized"] == evidence["expected"]
@@ -66,7 +66,7 @@ def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypat
 
 def test_failed_research_is_persistent_and_does_not_publish(postgres_registry):
     parser_snapshot, _ = runtime_snapshot()
-    service = NormalizationService(parser_snapshot, NormalizationSnapshot())
+    service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
     evidence = service.ingest("test.auth", RAW)["evidence"]
 
     def researcher(*args, **kwargs):
@@ -84,7 +84,7 @@ def test_research_wires_observation_case(postgres_registry):
     from normalization_agent.services import cases as case_service
 
     parser_snapshot, _ = runtime_snapshot()
-    service = NormalizationService(parser_snapshot, NormalizationSnapshot())
+    service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
     evidence = service.ingest("test.auth", RAW)["evidence"]
 
     def researcher(*args, case_id, **kwargs):
@@ -134,7 +134,7 @@ def test_cli_evidence_normalize_and_json_contract(postgres_registry, capsys, mon
 
 def test_requested_save_without_draft_marks_research_failed(postgres_registry):
     parser_snapshot, _ = runtime_snapshot()
-    service = NormalizationService(parser_snapshot, NormalizationSnapshot())
+    service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
     evidence = service.ingest("test.auth", RAW)["evidence"]
 
     def researcher(*args, **kwargs):
@@ -148,7 +148,7 @@ def test_requested_save_without_draft_marks_research_failed(postgres_registry):
 
 def test_coverage_reports_every_profile_fields_and_unused_captures(postgres_registry):
     parser_snapshot, snapshot = runtime_snapshot()
-    service = NormalizationService(parser_snapshot, snapshot)
+    service = RuntimeNormalization(parser_snapshot, snapshot)
     report = service.coverage()
     assert report["ok"] is True
     assert report["profiles"] == 1

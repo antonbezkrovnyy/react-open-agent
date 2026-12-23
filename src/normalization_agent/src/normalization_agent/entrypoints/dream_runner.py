@@ -14,7 +14,7 @@ from normalization_agent.agent.prompts import REGISTRY_RESEARCH_PROMPT, prompt_h
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
-from normalization_agent.services.runtime import NormalizationService
+from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.storage import dream_artifacts, dream_runs
 from normalization_agent.storage.db import (
@@ -90,7 +90,7 @@ def _source_provenance() -> dict:
     }
 
 
-def _tool_schemas(service: NormalizationService) -> dict:
+def _tool_schemas(service: RuntimeNormalization) -> dict:
     parser_snapshot = service.parser_snapshot
     snapshot = service.snapshot
     if not parser_snapshot.parsers:
@@ -134,7 +134,7 @@ def _save_baseline(mode: str, state: dict, at: datetime) -> None:
         ).on_conflict_do_update(index_elements=[NormalizationMetadataRecord.key], set_={"value": value}))
 
 
-def _behavioral_material(service: NormalizationService) -> dict[str, str]:
+def _behavioral_material(service: RuntimeNormalization) -> dict[str, str]:
     snapshot = service.snapshot
     material: dict[str, str] = {}
     for field in snapshot.normalization_fields:
@@ -170,7 +170,7 @@ def _behavioral_material(service: NormalizationService) -> dict[str, str]:
     return material
 
 
-def _current_state(service: NormalizationService) -> dict:
+def _current_state(service: RuntimeNormalization) -> dict:
     return {
         "material": _behavioral_material(service),
         "requirements": {item["requirement_id"]: int(item["revision"]) for item in list_requirements(status="")},
@@ -309,7 +309,7 @@ def _run_once(
     lease_seconds: int = 3600,
 ) -> tuple[bool, dict]:
     dream_run_id = str(uuid4())
-    service = NormalizationService()
+    service = RuntimeNormalization()
     parser_snapshot = service.parser_snapshot
     snapshot = service.snapshot
     run_dir = Path("tmp") / "normalization_dream_runs" / dream_run_id
@@ -504,7 +504,7 @@ def _maybe_run_unlocked(
 ) -> dict:
     recover_interrupted_runs(legacy_grace_seconds=lease_seconds)
     now = utc_datetime()
-    state = _current_state(NormalizationService())
+    state = _current_state(RuntimeNormalization())
     results = []
     evaluations = []
     for mode in ("review", "apply") if apply else ("review",):

@@ -4,7 +4,7 @@ import json
 from uuid import uuid4
 
 from normalization_agent.entrypoints import dream_runner
-from normalization_agent.services.runtime import NormalizationService, get_dream_artifact, get_dream_run
+from normalization_agent.services.runtime import RuntimeNormalization, get_dream_artifact, get_dream_run
 from normalization_agent.storage import dream_artifacts, dream_runs
 from normalization_agent.storage.db import session_scope, utc_datetime
 from normalization_agent.storage.models import NormalizationDreamRunRecord
@@ -13,7 +13,7 @@ from tests.test_normalization import runtime_snapshot
 
 def _service(snapshot=None):
     parser_snapshot, current = runtime_snapshot()
-    return NormalizationService(parser_snapshot, snapshot or current)
+    return RuntimeNormalization(parser_snapshot, snapshot or current)
 
 
 def _fake_terminal_run(status):
@@ -55,7 +55,7 @@ def test_review_baseline_tracks_behavior_not_localization(postgres_registry, mon
     current = {"snapshot": runtime_snapshot()[1]}
     monkeypatch.setattr(
         dream_runner,
-        "NormalizationService",
+        "RuntimeNormalization",
         lambda: _service(current["snapshot"]),
     )
     monkeypatch.setattr(dream_runner, "_run_once", _fake_terminal_run("succeeded"))
@@ -86,7 +86,7 @@ def test_review_baseline_tracks_behavior_not_localization(postgres_registry, mon
 
 
 def test_failed_run_does_not_advance_apply_baseline(postgres_registry, monkeypatch):
-    monkeypatch.setattr(dream_runner, "NormalizationService", lambda: _service())
+    monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
     monkeypatch.setattr(dream_runner, "_run_once", _fake_terminal_run("failed"))
     before = dream_runner._read_baseline("apply")
     result = dream_runner.maybe_run(trigger="pytest", apply=True, max_attempts=1, force=True)
@@ -97,7 +97,7 @@ def test_failed_run_does_not_advance_apply_baseline(postgres_registry, monkeypat
 
 def test_real_review_persists_manifest_schemas_and_gzip_trace(postgres_registry, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(dream_runner, "NormalizationService", lambda: _service())
+    monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
     monkeypatch.setattr(dream_runner, "_commit_sha", lambda: "test-commit")
     monkeypatch.setattr(dream_runner, "_source_provenance", lambda: {
         "worktree_dirty": True,

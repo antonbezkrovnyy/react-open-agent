@@ -1,7 +1,7 @@
 """Adoption of agent_core.dream_trigger in normalization dream scheduling."""
 from datetime import datetime, timezone
 
-from normalization_agent.services.runtime import NormalizationService, _dream_trigger
+from normalization_agent.services.runtime import RuntimeNormalization, _dream_trigger
 from normalization_agent.storage.db import Session, engine
 from normalization_agent.storage.models import NormalizationDreamRunRecord
 from tests.examples.solaris_normalization import build_solaris_normalization_snapshot, solaris_release
@@ -23,7 +23,7 @@ def fake_runner_that_fails(*args, **kwargs):
 def test_dream_trigger_runs_when_no_previous_run(postgres_registry):
     parser_snapshot = solaris_release()
     snapshot = build_solaris_normalization_snapshot()
-    service = NormalizationService(parser_snapshot=parser_snapshot, snapshot=snapshot)
+    service = RuntimeNormalization(parser_snapshot=parser_snapshot, snapshot=snapshot)
     result = service.dream(apply=True, runner=fake_runner)
     assert result["application"]["ok"] is True
 
@@ -47,7 +47,7 @@ def test_dream_trigger_skips_when_not_due(postgres_registry, monkeypatch):
 
     parser_snapshot = solaris_release()
     snapshot = build_solaris_normalization_snapshot()
-    service = NormalizationService(parser_snapshot=parser_snapshot, snapshot=snapshot)
+    service = RuntimeNormalization(parser_snapshot=parser_snapshot, snapshot=snapshot)
     result = service.dream(apply=True, runner=fake_runner_that_fails)
     assert result["ok"] is True
     assert result["due"] is False
@@ -74,7 +74,7 @@ def test_dream_trigger_force_bypasses_guard(postgres_registry, monkeypatch):
 
     parser_snapshot = solaris_release()
     snapshot = build_solaris_normalization_snapshot()
-    service = NormalizationService(parser_snapshot=parser_snapshot, snapshot=snapshot)
+    service = RuntimeNormalization(parser_snapshot=parser_snapshot, snapshot=snapshot)
     result = service.dream(apply=True, runner=fake_runner, force=True)
     assert result["application"]["ok"] is True
 
