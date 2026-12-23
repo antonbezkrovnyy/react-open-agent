@@ -43,8 +43,9 @@
    authoring controllers, dual-mode Taxonomy CLI и D1a/D1b/D1c реализованы и проверены.
 2. **Текущий срез — S7:** перенос повторяющейся механики requirements и LLM-контура в
    `agent_core`, единый Neuraldeep Qwen ∞ XL config, embeddings и runtime ID.
-   Qwen profile уже внедрён; **live smoke и provider reindex ждут Neuraldeep key** —
-   существующий GPT Lab ключ не используется как substitute.
+   Qwen profile и общие loop state/tool ledger/budgets уже внедрены; дальше —
+   requirements, checkpoint/middleware и runtime ID. **Live smoke и provider reindex
+   ждут Neuraldeep key** — существующий GPT Lab ключ не используется как substitute.
    После loop/prompt/core обязательны live smoke всех затронутых consumers.
 3. **P0 обязателен до S5/S13:** архивация диагностики с restore-check ещё не
    выполнялась; destructive per-mode DB и legacy-миграции без неё не начинать.

@@ -1,19 +1,20 @@
-import json
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
 from agent_core.compaction import compaction_middleware
+from agent_core.limits import limits_stop
+from agent_core.loop import RunState, recover_partial_messages, scan_tool_messages
 from normalization_agent.agent.checkpoint import checkpoint_middleware
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
 from normalization_agent.agent.modes import TargetMode, validate_mp_arguments
-from normalization_agent.agent.limits import agent_limits, check_agent_limits, compaction_settings
+from normalization_agent.agent.limits import agent_limits, compaction_settings
 from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
@@ -33,83 +34,20 @@ MAX_COMPLETION_ATTEMPTS = 3
 
 
 @dataclass
-class _RunState:
-    tool_calls: int = 0
-    pending_tool_operations: dict[str, tuple[str, str]] = field(default_factory=dict)
-    failed_tool_operations: dict[str, int] = field(default_factory=dict)
-    notified_tool_operations: set[str] = field(default_factory=set)
-    mutation_generation: int = 0
-    pending_correction: str | None = None
+class _RunState(RunState):
     submit_succeeded: bool = False
     submit_candidate_hash: str | None = None
     submitted_result: dict | None = None
 
 
-def _tool_payload(message: ToolMessage) -> dict:
-    content = message.content if isinstance(message.content, str) else json.dumps(message.content, default=str)
-    try:
-        payload = json.loads(content)
-    except (TypeError, json.JSONDecodeError):
-        return {}
-    return payload if isinstance(payload, dict) else {}
-
-
-def _guard_repeated_failure(state: _RunState, mutating: set[str], name: str, signature: str) -> None:
-    """Повтор провала с теми же аргументами — коррективный сигнал модели.
-
-    Убивать прогон вправе только повтор МУТИРУЮЩЕЙ операции (mutates — метаданные
-    инструмента): провал read-only — диагностические данные, а не отказ агента.
-    """
-    generation = state.failed_tool_operations.get(signature)
-    if generation != state.mutation_generation:
-        state.failed_tool_operations[signature] = state.mutation_generation
-        state.notified_tool_operations.discard(signature)
+def _capture_submit(outcome, state: _RunState) -> None:
+    if outcome.operation is None or outcome.failed:
         return
-    if name in mutating and signature in state.notified_tool_operations:
-        raise RuntimeError("repeated_failed_tool_operation")
-    state.notified_tool_operations.add(signature)
-    state.pending_correction = (
-        f"Повторный вызов {name} с теми же аргументами снова завершился ошибкой. "
-        "Измени аргументы, используй другой инструмент или зафиксируй ограничение через feedback."
-    )
-
-
-def _handle_tool_result(message: ToolMessage, state: _RunState, mutating: set[str]) -> None:
-    operation = state.pending_tool_operations.pop(message.tool_call_id, None)
-    payload = _tool_payload(message)
-    failed = (
-        getattr(message, "status", None) == "error"
-        or payload.get("ok") is False
-        or payload.get("error") is not None
-    )
-    if operation is None:
-        return
-    name, signature = operation
-    if name == "submit" and not failed:
+    name, _ = outcome.operation
+    if name == "submit":
         state.submit_succeeded = True
-        state.submit_candidate_hash = payload.get("candidate_hash")
-        state.submitted_result = (payload.get("case") or {}).get("form", {}).get("submitted_result")
-    if failed:
-        _guard_repeated_failure(state, mutating, name, signature)
-    else:
-        state.failed_tool_operations.pop(signature, None)
-        state.notified_tool_operations.discard(signature)
-        if name in mutating:
-            state.mutation_generation += 1
-
-
-def _scan_tool_messages(messages: list, state: _RunState, mutating: set[str]) -> None:
-    """Все ToolMessage прогона учитываются, включая параллельные вызовы."""
-    for message in messages:
-        if isinstance(message, AIMessage):
-            for call in message.tool_calls:
-                state.tool_calls += 1
-                state.pending_tool_operations[call["id"] or ""] = (call["name"], json.dumps({
-                    "name": call["name"],
-                    "args": call["args"],
-                }, sort_keys=True, default=str))
-        elif isinstance(message, ToolMessage):
-            _handle_tool_result(message, state, mutating)
+        state.submit_candidate_hash = outcome.payload.get("candidate_hash")
+        state.submitted_result = (outcome.payload.get("case") or {}).get("form", {}).get("submitted_result")
 
 
 def _report_runner(
@@ -123,36 +61,6 @@ def _report_runner(
     """Раннер-гейт зафиксировал провал: blocking-фидбек; принятый ответ замкнёт resolve_recovered."""
     reported = runner_problem(code, message, recovery, evidence=[raw], details=details)
     runner_feedback_ids.append(reported["id"])
-
-
-def _recover_partial_messages(agent, config: dict, trajectory: TrajectoryRecorder | None) -> int:
-    """После GraphRecursionError сообщения в исключение не приезжают.
-
-    Боевой кросс-агент smoke (2026-12) показал слепую трассу на kill: ни одного
-    message-события. Partial-история достаётся из checkpointer прод-агента
-    (InMemorySaver, thread на прогон); fake-агенты тестов без checkpointer
-    остаются no-op — контракт invoke не меняется.
-    """
-    if getattr(agent, "checkpointer", None) is None:
-        return 0
-    try:
-        snapshot = agent.get_state(config)
-    except Exception:
-        return 0
-    partial = (snapshot.values or {}).get("messages") or []
-    if trajectory is not None:
-        for item in partial:
-            trajectory.record_message("agent", item)
-        trajectory.record("recursion_partial_recovered", messages=len(partial))
-    return len(partial)
-
-
-def _limits_stop(metrics: dict, tool_calls: int, started: float, limits: dict) -> str | None:
-    try:
-        check_agent_limits(metrics, tool_calls, started, limits)
-    except RuntimeError as error:
-        return str(error)
-    return None
 
 
 def run_suggest(
@@ -338,7 +246,7 @@ def run_suggest(
 
     for attempt in range(1, MAX_COMPLETION_ATTEMPTS + 1):
         completion_attempts = attempt
-        exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             completion_error = exceeded
@@ -359,7 +267,7 @@ def run_suggest(
         except GraphRecursionError:
             budget_exceeded = True
             completion_error = "agent_recursion_limit"
-            recovered = _recover_partial_messages(agent, config, trajectory)
+            recovered = recover_partial_messages(agent, config, trajectory)
             if trajectory is not None:
                 trajectory.record("recursion_stop", recursion_limit=recursion_limit, recovered_messages=recovered)
             session.report(
@@ -375,7 +283,16 @@ def run_suggest(
             for item in messages[scanned:]:
                 trajectory.record_message("agent", item)
         try:
-            _scan_tool_messages(messages[scanned:], run_state, mutating_tools)
+            scan_tool_messages(
+                messages[scanned:],
+                run_state,
+                mutating_tools,
+                lambda name: (
+                    f"Повторный вызов {name} с теми же аргументами снова завершился ошибкой. "
+                    "Измени аргументы, используй другой инструмент или зафиксируй ограничение через feedback."
+                ),
+                on_result=lambda _, outcome: _capture_submit(outcome, run_state),
+            )
         except RuntimeError as error:
             completion_error = str(error)
             _report_runner(
@@ -386,7 +303,7 @@ def run_suggest(
             )
             break
         scanned = len(messages)
-        exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             completion_error = exceeded

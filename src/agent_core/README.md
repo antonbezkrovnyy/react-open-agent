@@ -16,6 +16,8 @@
 | `metrics.py` | `make_model_metrics` / `record_model_metrics` — бюджет вызовов/токенов из `usage_metadata` | `parser_agent.agent.metrics` (у парсера модуль — ре-экспорт) |
 | `websearch.py` | `searxng_search(query, limit, *, config_value, http)` — SearXNG с гардами обезличивания (RAW/IP/мультистрока не уходят в сеть) | `parser_agent.services.websearch` (сервисы parser/normalization — ENV-обвязки с точками инъекции) |
 | `embedding.py` | `normalize_vector` / `encode` / `encode_many` / `lexical_score`; `qwen3-embedding-4b` profile с обязательным 2560-dimension guard | `parser_agent.services.semantic` (OpenAI-клиент остаётся у агентов) |
+| `loop.py` | `RunState`, parallel tool ledger, repeated-mutation guard, neutral outcome hooks и partial-history recovery | Общий механизм Parser/Normalization/Taxonomy и Native Factory; terminal submit rules остаются в agents |
+| `limits.py` | model/tool/deadline codes, `limits_stop` и validated positive env integers с injected reader | Дословно общие checks трёх агентов; env names/defaults остаются локальными |
 
 Переезд второй группы (llm/metrics/фенс/websearch/embedding, 2026-12-14) закрыл
 TODO(shared-kernel) в seam-контракте нормализатора: 16 `ignore_imports` стало 4,
@@ -46,12 +48,14 @@ min_new_inputs).due(last_run_at, inputs_since_last_run, now)` — арифмет
 зелёном → закрытие почты (требований/фидбеков) последним шагом** — так
 устроены `run_dream` нормализатора и `apply_dream` парсера.
 
-Taxonomy использует trajectory/prompting/checks, llm/metrics/compaction и embedding;
-её case/research/feedback, loop и mapping validation остаются в `taxonomy_agent`.
-Web подключён транзитивно; exchange и Dream используются только parser/normalization.
+Taxonomy использует trajectory/prompting/checks, llm/metrics/compaction/embedding и общие
+loop/limits; её case/research/feedback, terminal submit и mapping validation остаются в
+`taxonomy_agent`. Native Factory использует тот же core ledger напрямую, без импорта MP loop.
+Exchange и Dream используются только parser/normalization.
 
-Чего здесь **нет** и не будет без явного решения: loop/limits/cases/validation,
-проверки гейта, промпт-шаблоны и доменные модели — это смысловое ядро агента.
+Чего здесь **нет**: доменных cases/verdicts, конкретных validation/publication gates,
+prompt-шаблонов и моделей агентов. Общие loop state/budgets/tool accounting вынесены;
+доменная оркестрация и terminal rules остаются внутри агента.
 Домен агентов (`domain/`) ядро не импортирует: форма и идентичность — внутри
 агента, ядро — только механика исполнения/наблюдения.
 

@@ -4,6 +4,24 @@
 
 ## 2026-12-24
 
+### S7 (D11): общие loop state/tool ledger/budgets
+
+- Добавлены `agent_core.loop` и `agent_core.limits`: `RunState`, `ToolOutcome`,
+  parallel call registration/scan, repeated-failed-mutation kill guard, injected
+  correction hooks, checkpointer partial recovery, общие model/tool/deadline codes,
+  `limits_stop` и positive env integer validation.
+- Parser/Normalization сохраняют domain-specific submit state в наследниках;
+  Taxonomy и Factory используют `RunState` напрямую. Factory больше не импортирует
+  приватные `_RunState`/`_scan_tool_messages` из MP loop.
+- Локальные limits оставляют только env names/defaults и typed/env readers;
+  доменные terminal/verdict/publication правила не переносились.
+- Проверки: **agent_core 67**, Parser **215 fast + 78 db + 3 baseline**,
+  Normalization **197 fast + 126 db + 2 baseline**, Taxonomy **323 fast + 6 db +
+  4 baseline**; ruff/import-linter/pyright зелёные. Error emitters теперь 257/298/332
+  после переноса в core; прежние warning 7/64 не выросли.
+- Live smoke по-прежнему ждёт Neuraldeep credential (см. D14 подсрез), старый
+  provider не использовался как substitute.
+
 ### S7 (D14): единый Qwen model/embedding profile
 
 - Официальный Neuraldeep reference подтвердил IDs `qwen4-unlim-xl` и

@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from .tools import MUTATING_TOOLS, bind_observation_case
+from agent_core.loop import RunState, handle_tool_result, register_tool_call
 from agent_core.prompting import unwrap_json_fence as unwrap_json_fence  # ре-экспорт для entrypoints/dream
 from agent_core.trajectory import TrajectoryRecorder
 
@@ -42,51 +43,16 @@ def validation_error_response(
 
 
 @dataclass
-class _RunState:
-    limits: dict
-    started: float
-    budget: dict
+class _RunState(RunState):
+    limits: dict = field(default_factory=dict)
+    started: float = 0.0
+    budget: dict = field(default_factory=dict)
     case_id: str = ""
-    tool_calls: int = 0
-    pending_tool_operations: dict[str, tuple[str, str]] = field(default_factory=dict)
-    failed_tool_operations: dict[str, int] = field(default_factory=dict)
-    notified_tool_operations: set[str] = field(default_factory=set)
-    mutation_generation: int = 0
-    pending_correction: str | None = None
     submitted_response: dict | None = None
 
 
 def _check_limits(state: _RunState) -> None:
     check_agent_limits(state.budget, state.tool_calls, state.started, state.limits)
-
-
-def _tool_payload(message: ToolMessage) -> dict:
-    content = message.content if isinstance(message.content, str) else json.dumps(message.content, default=str)
-    try:
-        payload = json.loads(content)
-    except (TypeError, json.JSONDecodeError):
-        return {}
-    return payload if isinstance(payload, dict) else {}
-
-
-def _guard_repeated_failure(state: _RunState, name: str, signature: str) -> None:
-    """Повтор провала с теми же аргументами — коррективный сигнал модели.
-
-    Убивать прогон вправе только повтор МУТИРУЮЩЕЙ операции: провал read-only
-    инструмента — диагностические данные, а не отказ агента.
-    """
-    generation = state.failed_tool_operations.get(signature)
-    if generation != state.mutation_generation:
-        state.failed_tool_operations[signature] = state.mutation_generation
-        state.notified_tool_operations.discard(signature)
-        return
-    if name in MUTATING_TOOLS and signature in state.notified_tool_operations:
-        raise RuntimeError("repeated_failed_tool_operation")
-    state.notified_tool_operations.add(signature)
-    state.pending_correction = (
-        f"Повторный вызов {name} с теми же аргументами снова завершился ошибкой. "
-        "Измени аргументы, используй другой инструмент или зафиксируй ограничение через feedback."
-    )
 
 
 def _handle_tool_result(
@@ -95,25 +61,18 @@ def _handle_tool_result(
     show_tools: bool,
     compact_tools: bool,
 ) -> None:
-    operation = state.pending_tool_operations.pop(message.tool_call_id, None)
-    payload = _tool_payload(message)
-    failed = (
-        getattr(message, "status", None) == "error"
-        or payload.get("ok") is False
-        or payload.get("error") is not None
+    outcome = handle_tool_result(
+        message,
+        state,
+        MUTATING_TOOLS,
+        lambda name: (
+            f"Повторный вызов {name} с теми же аргументами снова завершился ошибкой. "
+            "Измени аргументы, используй другой инструмент или зафиксируй ограничение через feedback."
+        ),
     )
-    if operation is not None:
-        name, signature = operation
-        if failed:
-            _guard_repeated_failure(state, name, signature)
-        else:
-            state.failed_tool_operations.pop(signature, None)
-            state.notified_tool_operations.discard(signature)
-            if name in MUTATING_TOOLS:
-                state.mutation_generation += 1
+    payload = outcome.payload
     if payload.get("submitted") is True and payload.get("response") is not None:
-        operation_name = operation[0] if operation is not None else message.name
-        if operation_name == "submit" and payload.get("case_id") == state.case_id:
+        if outcome.operation_name == "submit" and payload.get("case_id") == state.case_id:
             # Только submit текущего case может завершить наблюдение.
             state.submitted_response = payload["response"]
         else:
@@ -142,11 +101,7 @@ def _handle_message(
     _check_limits(state)
     if isinstance(message, AIMessage):
         for call in message.tool_calls:
-            state.tool_calls += 1
-            state.pending_tool_operations[call["id"] or ""] = (call["name"], json.dumps({
-                "name": call["name"],
-                "args": call["args"],
-            }, sort_keys=True, default=str))
+            register_tool_call(call, state)
             if show_tools:
                 details = "" if compact_tools else f" {call['args']}"
                 print(f"Tool: {call['name']}{details}", flush=True)

@@ -13,6 +13,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ValidationError
 
 from agent_core.compaction import compaction_middleware
+from agent_core.limits import limits_stop
+from agent_core.loop import RunState, recover_partial_messages, scan_tool_messages
 from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.prompting import unwrap_json_fence
 from agent_core.trajectory import TrajectoryRecorder
@@ -20,7 +22,6 @@ from taxonomy_agent.agent.checkpoint import checkpoint_middleware
 from taxonomy_agent.agent.factory_session import FactorySession
 from taxonomy_agent.agent.factory_tools import build_factory_tools
 from taxonomy_agent.agent.limits import agent_limits, compaction_settings
-from taxonomy_agent.agent.loop import _RunState, _limits_stop, _recover_partial_messages, _scan_tool_messages
 from taxonomy_agent.agent.middleware import TaxonomyMetricsMiddleware, handle_taxonomy_tool_errors
 from taxonomy_agent.agent.model import make_model
 from taxonomy_agent.agent.prompts import prompt_hash
@@ -192,7 +193,7 @@ def run_factory_loop(
         trajectory.record_message("agent", human)
 
     messages = [human]
-    run_state = _RunState()
+    run_state = RunState()
     limits = agent_limits()
     started = time.monotonic()
     scanned = 1
@@ -217,7 +218,7 @@ def run_factory_loop(
                 "model_metrics": metrics,
                 "recovered_terminal": recovered_terminal,
             }
-        exceeded = _limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             completion_error = exceeded
@@ -242,7 +243,7 @@ def run_factory_loop(
                     "recovered_terminal": True,
                 }
             completion_error = "agent_recursion_limit"
-            _recover_partial_messages(agent, config, trajectory)
+            recover_partial_messages(agent, config, trajectory)
             report("agent_recursion_limit", "Factory agent reached its recursion limit.", "Use fewer duplicate searches.")
             break
         messages = final_state["messages"]
@@ -250,7 +251,15 @@ def run_factory_loop(
             for item in messages[scanned:]:
                 trajectory.record_message("agent", item)
         try:
-            _scan_tool_messages(messages[scanned:], run_state, mutating)
+            scan_tool_messages(
+                messages[scanned:],
+                run_state,
+                mutating,
+                lambda name: (
+                    f"Repeated {name} with identical arguments failed again. Change the arguments, use another tool, "
+                    "or record a concrete limitation through report_capability_feedback."
+                ),
+            )
         except RuntimeError as error:
             completion_error = str(error)
             report(completion_error, "A mutating Factory operation failed repeatedly.", "Change arguments or record feedback.")
