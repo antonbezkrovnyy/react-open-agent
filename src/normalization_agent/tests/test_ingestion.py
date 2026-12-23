@@ -5,7 +5,7 @@ from pathlib import Path
 from normalization_agent.entrypoints import ingest
 from normalization_agent.services.runtime import NormalizationService, get_ingestion
 from normalization_agent.storage import ingestion as outbox
-from normalization_agent.storage.db import Session, engine, session_scope, utc_datetime
+from normalization_agent.storage.db import session_scope, utc_datetime
 from normalization_agent.storage.models import NormalizationIngestionRecord
 from tests.test_normalization import RAW, runtime_snapshot
 
@@ -45,20 +45,6 @@ def test_ingestion_controller_persists_one_aware_reference_time_across_replays(p
     assert second["evidence_id"] == first["evidence_id"]
     assert second["context"] == first["context"]
     assert replay["ok"] is True and expected["ok"] is True
-
-
-def test_claim_due_is_atomic_across_sessions(postgres_registry):
-    record = ingest.enqueue_raw("test.auth", RAW, service=_service())
-    first = Session(engine())
-    second = Session(engine())
-    try:
-        claimed = outbox.claim_due(first, 1)
-        assert [item["ingestion_id"] for item in claimed] == [record["ingestion_id"]]
-        first.commit()
-        assert outbox.claim_due(second, 1) == []
-    finally:
-        first.close()
-        second.close()
 
 
 def test_expected_replay_reports_exact_golden_mismatches():
@@ -169,8 +155,8 @@ def test_failures_use_exponential_backoff_and_dead_letter(postgres_registry, mon
 def test_stale_running_record_recovers_without_llm(postgres_registry):
     record = ingest.enqueue_raw("test.auth", RAW, service=_service())
     with session_scope() as session:
-        claimed = outbox.claim_due(session, 1)
-        assert claimed[0]["ingestion_id"] == record["ingestion_id"]
+        claimed = outbox.claim_next(session, ingestion_id=record["ingestion_id"], lease_seconds=1)
+        assert claimed["ingestion_id"] == record["ingestion_id"]
         stored = session.get(NormalizationIngestionRecord, record["ingestion_id"])
         stored.lease_expires_at = utc_datetime() - timedelta(seconds=1)
     recovered = ingest.recover_stale(stale_after_seconds=0)

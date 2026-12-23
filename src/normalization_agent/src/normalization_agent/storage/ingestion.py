@@ -204,25 +204,6 @@ def claim_next(
     return get(session, candidate.ingestion_id)
 
 
-def claim_due(
-    session: Session,
-    limit: int,
-    *,
-    lease_seconds: int = 3600,
-    ingestion_id: str | None = None,
-) -> list[dict]:
-    """Compatibility batch API; production calls claim_next just in time instead."""
-    claimed = []
-    for _ in range(limit):
-        record = claim_next(session, ingestion_id=ingestion_id, lease_seconds=lease_seconds)
-        if record is None:
-            break
-        claimed.append(record)
-        if ingestion_id is not None:
-            break
-    return claimed
-
-
 def renew_lease(
     session: Session,
     ingestion_id: str,
