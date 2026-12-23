@@ -4,6 +4,24 @@
 
 ## 2026-12-24
 
+### P0: проверенная архивация диагностики
+
+- Run `p0-20261223T225937Z`, архив вне репозитория:
+  `C:\Users\aa.bezkrovnyy\AppData\Local\Temp\opencode\p0-20261223T225937Z`.
+- Полные `pg_dumpall` трёх существующих clusters + globals/test clones:
+  deploy 1 449 238 bytes, parser_agent 7 802, runtime 74 069 847; SHA-256 в manifest.
+  Каждый восстановлен в отдельный fresh PostgreSQL container; database names и
+  точные row counts всех пользовательских таблиц совпали. Runtime: 50 tables/1451 rows.
+- Три текущих SQLite defaults сохранены через online backup, открыты свежие
+  read-only копии и сверены per-table rows: Normalization 17/234, Gateway 3/3406,
+  Taxonomy 17/140.
+- Сохранены 3 Compose configs, container states и image IDs/digests. Четыре running
+  agent containers ссылаются на уже удалённые local image IDs; это честно записано
+  как `image_available=false`, не скрыто. Manifest status:
+  `complete_with_unavailable_image_ids_recorded`.
+- P0 закрыт и разблокирует S5/S13 по D13; legacy table/SQLite deletion выполняются
+  только отдельными срезами после этого архива.
+
 ### S7 (D5 #6): удаление Normalization legacy contour + один Dream scheduler
 
 - Удалены `domain/models/requirements.py`, `services/extraction.py`,

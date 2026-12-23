@@ -51,6 +51,11 @@
 
 ## Предусловие P0 — проверенная архивация диагностики (gate)
 
+**Статус: выполнено 2026-12-24.** Run `p0-20261223T225937Z`; manifest:
+`C:\Users\aa.bezkrovnyy\AppData\Local\Temp\opencode\p0-20261223T225937Z\manifest.json`.
+PostgreSQL dumps восстановлены в отдельных fresh containers с exact per-table
+read-back; SQLite online backups открыты read-only и сверены. Подробности — PROGRESS.
+
 **Начинается только после отдельного разрешения владельца** (это write-операции
 над ресурсами, §8). Обязательно **до** любого destructive-среза (S5, S13) и
 желательно до первого удаления пакетов.

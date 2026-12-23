@@ -48,8 +48,9 @@
    **safe run-specific live smoke/reindex** через игнорируемый `.env.neuraldeep`;
    старые hardcoded drop-schema scripts не использовать.
    После loop/prompt/core обязательны live smoke всех затронутых consumers.
-3. **P0 обязателен до S5/S13:** архивация диагностики с restore-check ещё не
-   выполнялась; destructive per-mode DB и legacy-миграции без неё не начинать.
+3. **P0 выполнен:** run `p0-20261223T225937Z` содержит restore-checked PostgreSQL/
+   SQLite archives и manifest. S5/S13 разблокированы; destructive операции всё равно
+   только отдельными срезами и после проверки manifest.
 4. Независимые следующие срезы после их предусловий: S9 Logicore, S11 test
    classification, S12 pyright strict.
 
