@@ -4,6 +4,38 @@
 
 ## 2026-12-24
 
+### S7: общий checkpoint store + metrics middleware
+
+- `agent_core.checkpoint` содержит bounded incremental `CheckpointState`,
+  identity-aware thread-safe LRU `CheckpointStore` и общий lock для construction.
+  Parser сохраняет env-controlled capacity/clip; prompts/case/workspace rules не
+  менялись.
+- Дословно общий `MetricsMiddleware` вынесен из Normalization/Taxonomy в
+  `agent_core.metrics`; error middleware остаётся доменным до S10.
+- Taxonomy tests autouse удаляют ambient `TAXONOMY_MODE/TARGET_MODE`; targeted
+  default-Native config test прошёл без ручной очистки shell.
+- Проверки: **core 77**, Parser **215 fast + 78 db + 3 baseline**,
+  Normalization **193 fast + 110 db + 2 baseline**, Taxonomy **324 fast + 6 db +
+  4 baseline**; ruff/import-linter/pyright зелёные.
+- Live Qwen full-authoring acceptance пока не зелёный; failures и следующий
+  эксперимент документируются отдельно, не смешиваются с этим verified refactor.
+
+### S7: live Qwen verification (в работе)
+
+- Credentials хранятся в Git-ignored `.env.neuraldeep`; Compose получил
+  `AGENT_ENV_FILE` с прежним default. Chat provider smoke: Qwen `OK`;
+  embedding provider: 2560 dimensions/unit norm.
+- Первый isolated authoring run не дошёл до LLM из-за занятого ClickHouse 8123.
+  Smoke теперь назначает port 0 всем published services и сохраняет исходный
+  `CalledProcessError` output в run log.
+- Run `e41d1208` дошёл до живого Parser: draft/save/validate прошли, затем
+  `agent_deadline_exceeded` через 600s. Gzip trace `7d09dd048a1947b9a0e40a9fbefd5661`
+  прочитан из сохранённой DB: 53 events, 14 tool calls, 7 compaction events;
+  последний model call занял ~92s. Это измеренная latency, не schema loop.
+  Agent deadlines выставлены 3600s, provider request 900s, Gateway authoring 7200s.
+- Текущий fresh run выполняется; результат и feedback будут добавлены только после
+  фактического завершения. Failed volumes/reports/traces сохранены.
+
 ### P0: проверенная архивация диагностики
 
 - Run `p0-20261223T225937Z`, архив вне репозитория:

@@ -3,6 +3,7 @@
 Форма словаря — контракт: циклы обоих агентов и трассы читают эти ключи.
 """
 
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage, BaseMessage
 
 
@@ -27,3 +28,17 @@ def record_model_metrics(metrics: dict | None, message: BaseMessage) -> None:
         if isinstance(value, int):
             metrics[key] += value
     metrics["token_usage_status"] = "available" if usage.get("total_tokens") is not None else "partial"
+
+
+class MetricsMiddleware(AgentMiddleware):
+    """Record the latest AI message through the same usage/token contract."""
+
+    def __init__(self, metrics: dict):
+        super().__init__()
+        self.metrics = metrics
+
+    def after_model(self, state, runtime):
+        message = state["messages"][-1]
+        if isinstance(message, AIMessage):
+            record_model_metrics(self.metrics, message)
+        return None

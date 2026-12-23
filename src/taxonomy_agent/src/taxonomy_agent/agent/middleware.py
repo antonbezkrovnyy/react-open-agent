@@ -3,12 +3,13 @@
 import json
 import re
 
-from langchain.agents.middleware import AgentMiddleware, wrap_tool_call
+from langchain.agents.middleware import wrap_tool_call
 from langchain.messages import ToolMessage
-from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
-from agent_core.metrics import record_model_metrics
+from agent_core.metrics import MetricsMiddleware as TaxonomyMetricsMiddleware
+
+__all__ = ["TaxonomyMetricsMiddleware"]
 from taxonomy_agent.agent.validation import validation_error_response
 from taxonomy_agent.domain import explain_error
 from taxonomy_agent.services.research import capability_problem
@@ -64,15 +65,3 @@ def handle_taxonomy_tool_errors(request, handler):
             name=request.tool_call["name"],
             status="error",
         )
-
-
-class TaxonomyMetricsMiddleware(AgentMiddleware):
-    def __init__(self, metrics: dict):
-        super().__init__()
-        self.metrics = metrics
-
-    def after_model(self, state, runtime):
-        message = state["messages"][-1]
-        if isinstance(message, AIMessage):
-            record_model_metrics(self.metrics, message)
-        return None

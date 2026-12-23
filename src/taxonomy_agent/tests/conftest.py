@@ -39,6 +39,13 @@ SEVERITY_IMPORTANCE = {
 }
 
 
+@pytest.fixture(autouse=True)
+def isolate_taxonomy_mode(monkeypatch):
+    """Keep root/shell MP selection from changing default-Native test contracts."""
+    monkeypatch.delenv("TAXONOMY_MODE", raising=False)
+    monkeypatch.delenv("TAXONOMY_TARGET_MODE", raising=False)
+
+
 @pytest.fixture(scope="session")
 def taxonomy() -> TaxonomySnapshot:
     return load_taxonomy()

@@ -1,69 +1,31 @@
-from collections import OrderedDict
 import json
 import re
-from threading import RLock
 
 from langchain.agents.middleware import before_model
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import HumanMessage
+from agent_core.checkpoint import CheckpointState, CheckpointStore, bounded as core_bounded
 from parser_agent.config import Settings
 from parser_agent.services.runtime import runtime as case_runtime
 
 
-MARKER = re.compile(r"TRAJECTORY_CHECKPOINT:\d+")
 CASE_ID = re.compile(r"case_id=([A-Za-z0-9_-]+)")
 
 
 def bounded(value: object, limit: int | None = None) -> str:
     limit = limit or Settings.from_env(require_database=False).agent_checkpoint_clip_chars
-    serialized = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
-    return serialized if len(serialized) <= limit else serialized[:limit] + "…"
+    return core_bounded(value, limit or Settings.from_env(require_database=False).agent_checkpoint_clip_chars)
 
 
-class CheckpointState:
-    def __init__(self, messages: list):
-        self.messages = messages
-        self.processed = 0
-        self.tool_calls = 0
-        self.attempts = []
-        self.markers = set()
-
-    def advance(self) -> None:
-        if len(self.messages) < self.processed:
-            self.processed = 0
-            self.tool_calls = 0
-            self.attempts.clear()
-            self.markers.clear()
-        for message in self.messages[self.processed:]:
-            self.markers.update(MARKER.findall(str(getattr(message, "content", ""))))
-            if isinstance(message, AIMessage):
-                for call in message.tool_calls:
-                    self.tool_calls += 1
-                    self.attempts.append({
-                        "name": call["name"],
-                        "arguments": bounded(call.get("args", {})),
-                    })
-            elif isinstance(message, ToolMessage) and self.attempts:
-                self.attempts[-1]["result"] = bounded(message.content)
-        self.processed = len(self.messages)
-
-
-_STATES: OrderedDict[int, CheckpointState] = OrderedDict()
-_STATES_LOCK = RLock()
+_STORE = CheckpointStore()
 
 
 def state_for(messages: list) -> CheckpointState:
-    identifier = id(messages)
-    with _STATES_LOCK:
-        state = _STATES.get(identifier)
-        if state is None or state.messages is not messages:
-            state = CheckpointState(messages)
-        _STATES[identifier] = state
-        _STATES.move_to_end(identifier)
-        max_states = Settings.from_env(require_database=False).agent_checkpoint_state_cache
-        while len(_STATES) > max_states:
-            _STATES.popitem(last=False)
-        state.advance()
-        return state
+    settings = Settings.from_env(require_database=False)
+    return _STORE.state_for(
+        messages,
+        max_states=settings.agent_checkpoint_state_cache,
+        clip_chars=settings.agent_checkpoint_clip_chars,
+    )
 
 
 def _case_id_for_messages(messages: list) -> str | None:
@@ -99,7 +61,7 @@ def _workspace_for_messages(messages: list, status_provider) -> dict | None:
 
 def checkpoint_for_messages(messages: list, interval: int | None = None, status_provider=None) -> dict | None:
     interval = interval or Settings.from_env(require_database=False).agent_checkpoint_interval
-    with _STATES_LOCK:
+    with _STORE.lock:
         state = state_for(messages)
         tool_calls = state.tool_calls
         if tool_calls == 0 or tool_calls % interval:

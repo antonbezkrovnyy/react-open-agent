@@ -1,15 +1,16 @@
 import json
 import re
 
-from langchain.agents.middleware import AgentMiddleware, wrap_tool_call
+from langchain.agents.middleware import wrap_tool_call
 from langchain.messages import ToolMessage
-from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
 from normalization_agent.agent.validation import validation_error_response
 from normalization_agent.domain import explain_error
 from normalization_agent.storage.feedback import capability_problem
-from agent_core.metrics import record_model_metrics
+from agent_core.metrics import MetricsMiddleware as NormalizationMetricsMiddleware
+
+__all__ = ["NormalizationMetricsMiddleware"]
 
 
 # Сообщение-«код» (как в services.semantic.error_detail): нести прозу исключения
@@ -74,15 +75,3 @@ def handle_normalization_tool_errors(request, handler):
             name=request.tool_call["name"],
             status="error",
         )
-
-
-class NormalizationMetricsMiddleware(AgentMiddleware):
-    def __init__(self, metrics: dict):
-        super().__init__()
-        self.metrics = metrics
-
-    def after_model(self, state, runtime):
-        message = state["messages"][-1]
-        if isinstance(message, AIMessage):
-            record_model_metrics(self.metrics, message)
-        return None

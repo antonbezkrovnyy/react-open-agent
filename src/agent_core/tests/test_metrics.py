@@ -1,6 +1,6 @@
 from langchain_core.messages import AIMessage, HumanMessage
 
-from agent_core.metrics import make_model_metrics, record_model_metrics
+from agent_core.metrics import MetricsMiddleware, make_model_metrics, record_model_metrics
 
 
 def _ai(usage=None):
@@ -40,3 +40,13 @@ def test_record_accumulates_and_reports_honest_usage_status():
     assert metrics["token_usage_status"] == "partial"
     record_model_metrics(metrics, _ai({"input_tokens": 1, "total_tokens": 1}))
     assert metrics["token_usage_status"] == "available"
+
+
+def test_metrics_middleware_uses_shared_recorder():
+    metrics = make_model_metrics()
+    middleware = MetricsMiddleware(metrics)
+    state = {"messages": [_ai({"input_tokens": 3, "output_tokens": 2, "total_tokens": 5})]}
+
+    assert middleware.after_model(state, None) is None
+    assert metrics["model_calls"] == 1
+    assert metrics["total_tokens"] == 5
