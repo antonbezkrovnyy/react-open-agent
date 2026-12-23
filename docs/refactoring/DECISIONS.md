@@ -253,9 +253,11 @@ MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`.
 5. **MP vs Factory external runtime ID** — `закрыто 2026-12-24`: оба создают
    внутренний `run_id` отдельно от external `runtime_run_id`; MP уже имел такую
    семантику, Factory исправлен. Внешний ID продолжает идти в traces/requirements.
-6. **Normalization: два Dream-триггера и два requirement-контура** — `закрыть как
-   gap`: свести к одному общему механизму requirements (agent_core) и одному
-   Dream-планировщику; legacy extraction-контур убирается.
+6. **Normalization: два Dream-триггера и два requirement-контура** — `закрыто
+   2026-12-24`: legacy extraction domain/service/repository/gates и CLI actions
+   удалены; Parser-owned requirements используются напрямую. Runtime trigger удалён,
+   единственный scheduler — `dream_runner`. Physical legacy table удаляется в S13
+   после P0, не в этом code-only срезе.
 7. **Rust Dream/HTTP/LLM** — снят (Rust удалён, D9).
 
 Следствия для плана срезов: #1/#2 (новые capabilities) — отдельные срезы/пункты
@@ -266,8 +268,9 @@ MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`.
 
 ## D5b. Единый механизм требований в agent_core
 
-Статус: `in progress 2026-12-24 — typed Protocol + CAS/transition/payload/history
-gates в agent_core; execution flow и удаление legacy-контура ещё в работе`.
+Статус: `implemented 2026-12-24 — typed Protocol + общие CAS/transition/payload/
+history/checkpoint gates; три agents мигрированы, legacy contour удалён`.
+Доменные upstream/research/replay стратегии остаются у owning agents по D5b.
 
 Механика requirements продублирована в parser/normalization/taxonomy
 (immutable payload, CAS revision, append-only history, dedup/identity,

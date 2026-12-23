@@ -140,8 +140,8 @@ def test_stale_profiles_require_successful_dream_before_research(monkeypatch):
             self.maintenance_ok = maintenance_ok
             self.dream_calls = []
 
-        def dream(self, apply, force, runner):
-            self.dream_calls.append((apply, force, runner))
+        def dream(self, apply, runner):
+            self.dream_calls.append((apply, runner))
             if self.maintenance_ok:
                 self.snapshot.version = 2
             return {"application": {"ok": self.maintenance_ok}}
@@ -162,7 +162,7 @@ def test_stale_profiles_require_successful_dream_before_research(monkeypatch):
     assert response.json()["ok"] is True
     assert response.json()["normalization"]["normalization_release"] == 2
     assert len(service.dream_calls) == 1
-    assert service.dream_calls[0][0:2] == (True, True)
+    assert service.dream_calls[0][0] is True
 
     failed = StaleService(maintenance_ok=False)
     with TestClient(create_app(
@@ -190,8 +190,8 @@ def test_refresh_parser_pins_maintenance_is_explicit():
             self.maintenance_ok = maintenance_ok
             self.dream_calls = []
 
-        def dream(self, apply, force, runner):
-            self.dream_calls.append((apply, force, runner))
+        def dream(self, apply, runner):
+            self.dream_calls.append((apply, runner))
             if self.maintenance_ok:
                 self.snapshot.version = 2
             return {"application": {"ok": self.maintenance_ok}}
@@ -209,7 +209,7 @@ def test_refresh_parser_pins_maintenance_is_explicit():
     assert response.json()["refreshed_profiles"] == ["custom.old"]
     assert response.json()["runtime_run_id"] == runtime_run_id
     assert len(refreshed.dream_calls) == 1
-    assert refreshed.dream_calls[0][0:2] == (True, True)
+    assert refreshed.dream_calls[0][0] is True
 
     failed = StaleService(maintenance_ok=False)
     with TestClient(create_app(ApiSettings(), normalization_service=failed)) as client:

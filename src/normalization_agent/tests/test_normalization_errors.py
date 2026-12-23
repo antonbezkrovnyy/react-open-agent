@@ -22,7 +22,6 @@ BOUNDARY_CODES = [
     "unknown_field",
     "unknown_normalization_component",
     "invalid_requirement_transition",
-    "requirement_pre_gate_failed",
     "unknown_normalization_entity_kind",
     "invalid_search_mode",
     "normalization_validation_failed",
@@ -64,10 +63,6 @@ def test_explain_error_exact_match():
 
 
 def test_explain_error_dynamic_prefix():
-    spec = explain_error("golden_mismatch:src_ip")
-    assert spec is not None
-    assert spec.code == "golden_mismatch"
-    assert spec.dynamic is True
     spec = explain_error("invalid_context:timezone")
     assert spec is not None
     assert spec.code == "invalid_context"
@@ -89,8 +84,6 @@ def test_explain_error_dynamic_prefix():
     ("unknown_lookup:missing", "unknown_lookup"),
     ("unknown_transform:missing", "unknown_transform"),
     ("value_not_allowed:event:bad", "value_not_allowed"),
-    ("golden_rejected:no_parser_matched", "golden_rejected"),
-    ("golden_mismatch:src_ip", "golden_mismatch"),
     ("value_not_canonical:event", "value_not_canonical"),
     ("unsupported_transform:missing", "unsupported_transform"),
     ("invalid_normalization_translation:field.event", "invalid_normalization_translation"),

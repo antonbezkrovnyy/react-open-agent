@@ -7,12 +7,13 @@ import json
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
 from normalization_agent.agent import dream as agent_dream
 from normalization_agent.entrypoints import dream_runner
-from normalization_agent.services.runtime import RuntimeNormalization, _last_applied_dream_run_at
+from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.storage import dream_artifacts, dream_runs
-from normalization_agent.storage.db import session_scope, utc_datetime
+from normalization_agent.storage.db import as_utc_datetime, session_scope, utc_datetime
 from normalization_agent.storage.feedback import report_feedback
 from normalization_agent.storage.models import NormalizationDreamArtifactRecord, NormalizationDreamRunRecord
 from tests.durable_support import sqlite_registry
@@ -128,13 +129,18 @@ def test_success_baseline_excludes_inputs_arriving_during_run(tmp_path, monkeypa
 
 def test_naive_sqlite_created_at_is_aware_utc(tmp_path, monkeypatch):
     with sqlite_registry(tmp_path, monkeypatch):
+        run_id = str(uuid4())
         with session_scope() as session:
             session.add(NormalizationDreamRunRecord(
-                dream_run_id=str(uuid4()), task_key="naive", applied=True, trigger="pytest", mode="apply",
+                dream_run_id=run_id, task_key="naive", applied=True, trigger="pytest", mode="apply",
                 base_release=1, parser_release=0, status="succeeded", options={}, manifest={}, report={}, metrics={},
                 trace_path="", created_at=datetime(2026, 1, 1, 12, 0, 0), finished_at=datetime(2026, 1, 1, 12, 1, 0),
             ))
-        value = _last_applied_dream_run_at()
+        with session_scope() as session:
+            stored = session.scalar(select(NormalizationDreamRunRecord).where(
+                NormalizationDreamRunRecord.dream_run_id == run_id,
+            ))
+            value = as_utc_datetime(stored.created_at)
         assert value is not None and value.tzinfo is not None
         assert value.utcoffset().total_seconds() == 0
 

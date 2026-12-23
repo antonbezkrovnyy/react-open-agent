@@ -82,12 +82,9 @@ def build_parser() -> argparse.ArgumentParser:
     requirement_list = commands.add_parser("requirement-list")
     requirement_list.add_argument("--status", default="")
     requirement_list.add_argument("--parser-id", default="")
+    requirement_list.add_argument("--limit", type=int, default=100)
     requirement_get = commands.add_parser("requirement-show")
     requirement_get.add_argument("requirement_id")
-    requirement_action = commands.add_parser("requirement-action")
-    requirement_action.add_argument("requirement_id")
-    requirement_action.add_argument("action", choices=["accept", "implement", "regression_pass", "activate", "revalidate", "reject"])
-    requirement_action.add_argument("--note", default="")
 
     feedback_list = commands.add_parser("feedback-list")
     feedback_list.add_argument("--status", default="open")
@@ -206,11 +203,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "release-list":
             result = service.releases()
         elif args.command == "requirement-list":
-            result = service.requirements(args.status, args.parser_id)
+            result = service.requirements(args.status, args.parser_id, args.limit)
         elif args.command == "requirement-show":
             result = service.requirement(args.requirement_id) or {"ok": False, "error": "requirement_not_found"}
-        elif args.command == "requirement-action":
-            result = service.requirement_action(args.requirement_id, args.action, args.note)
         elif args.command == "feedback-list":
             result = service.feedback(args.status, args.category)
         elif args.command == "feedback-resolve":

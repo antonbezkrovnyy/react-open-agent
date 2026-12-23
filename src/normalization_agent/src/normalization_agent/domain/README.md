@@ -1,6 +1,6 @@
 # domain/ — Normalization Registry
 
-Домен нормализатора: кирпичи реестра, форма наблюдения, extraction-требования,
+Домен нормализатора: кирпичи реестра, форма наблюдения, transformation-требования,
 каталог кодов ошибок. Домен знает только про pydantic (плюс общие primitives из
 `parser_agent.domain.models.primitives` — осознанная зависимость от публичной
 доменной поверхности парсера). Ничего про БД, LLM, движок или соседние слои.
@@ -38,9 +38,8 @@
   `reuse / extend / new_profile / blocked`. `CaseResult` содержит `field_metadata`
   (тип и описание каждого normalized-поля для taxonomy agent) и
   `unused_capture_reasons` (объяснение каждого unused capture).
-- `models/requirements.py` — extraction-требование (контракт ожидаемого поля,
-  evidence, golden, impact, history переходов). Здесь только форма; гейты —
-  `engine.gates`, state-machine — `services.extraction`/`storage.requirements`.
+- `models/transformations.py` — typed semantic capability/transformation requirements:
+  contract, evidence, bundle, durable revision/history/checkpoint/read-back.
 - `models/response.py` — `NormalizationResponse`: финальный ответ модели;
   принятый вердикт обязан нести `state_hash` последнего `validate_draft`.
 - `models/errors.py` — `ERROR_CATALOG`: единый источник правды кодов ошибок

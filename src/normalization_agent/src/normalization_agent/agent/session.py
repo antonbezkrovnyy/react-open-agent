@@ -1,6 +1,8 @@
 import copy
 import json
 
+from pydantic import ValidationError
+
 from normalization_agent.storage.feedback import capability_problem, report_feedback as report_normalization_feedback
 from normalization_agent.domain.models.registry import (
     FieldDefinition,
@@ -296,41 +298,29 @@ class NormalizationSession:
         return result
 
     def request_extraction(self, requirement: dict, summary: str, blocking: bool = False) -> dict:
-        from normalization_agent.domain.models.requirements import ExtractionRequirement
-        from normalization_agent.services.extraction import propose_requirement
-        data = {
-            **requirement,
-            "family_id": self.target_parser.family,
-            "parser_id": self.parser_id,
-            "base_parser_release": self.parser_snapshot.version,
-            "status": "proposed",
-        }
-        try:
-            validated = ExtractionRequirement.model_validate(data)
-        except Exception as error:
-            return {"ok": False, "error": f"{type(error).__name__}: {error}"}
-        result = propose_requirement(self.parser_snapshot, validated)
-        if not result.get("ok"):
-            return result
-        artifact = result["requirement"]
         from parser_agent.services.runtime import runtime as parser_runtime
-        created = parser_runtime.create_extraction_requirement({
-            "sender": "normalization",
-            "recipient": "parser",
-            "parser_id": self.parser_id,
-            "field": artifact["field"],
-            "expected_contract": artifact["expected_contract"],
-            "evidence": [case["raw"] for case in artifact["golden_tests"]],
-            "golden_tests": artifact["golden_tests"],
-            "blocking": blocking,
-            "base_parser_release": self.parser_snapshot.version,
-        })
+
+        golden_tests = requirement.get("golden_tests", [])
+        try:
+            created = parser_runtime.create_extraction_requirement({
+                "sender": "normalization",
+                "recipient": "parser",
+                "parser_id": self.parser_id,
+                "field": requirement.get("field"),
+                "expected_contract": requirement.get("expected_contract"),
+                "golden_tests": golden_tests,
+                "blocking": blocking,
+                "base_parser_release": self.parser_snapshot.version,
+            })
+        except ValidationError as error:
+            return {"ok": False, "error": "invalid_tool_arguments", "details": json.loads(error.json())}
         if not created.get("ok") or not created.get("requirement", {}).get("requirement_id"):
-            return {**result, "error": created.get("error", "requirement_research_failed")}
+            return created
+        artifact = created["requirement"]
         feedback = report_normalization_feedback(
             "extraction_requirement",
             summary,
-            [case["raw"] for case in artifact["golden_tests"]],
+            [case["raw"] for case in golden_tests],
             blocking,
             target_agent="parser",
             proposed_contract=f"Extract {artifact['field']} as {artifact['expected_contract']['type']} and pass all golden tests.",
@@ -339,13 +329,13 @@ class NormalizationSession:
                 "requirement_id": artifact["requirement_id"],
                 "revision": artifact["revision"],
                 "parser_id": self.parser_id,
-                "parser_requirement_id": created["requirement"]["requirement_id"],
+                "parser_requirement_id": artifact["requirement_id"],
             },
         )
         return {
-            **result,
-            "requirement_id": created["requirement"]["requirement_id"],
-            "revision": created["requirement"]["revision"],
+            **created,
+            "requirement_id": artifact["requirement_id"],
+            "revision": artifact["revision"],
             "feedback_id": feedback["id"],
             "target_agent": "parser",
         }

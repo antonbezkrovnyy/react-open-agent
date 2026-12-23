@@ -221,7 +221,7 @@ def create_app(
             if profile.parser_release != parser_release
         ]
         if stale_profiles:
-            maintenance = service.dream(apply=True, force=True, runner=dream_agent.run_dream)
+            maintenance = service.dream(apply=True, runner=dream_agent.run_dream)
             if not maintenance.get("application", {}).get("ok"):
                 return {
                     "ok": False,
@@ -357,7 +357,7 @@ def create_app(
                 "parser_release": service.parser_snapshot.version,
                 "refreshed_profiles": [],
             }, http_request)
-        maintenance = service.dream(apply=True, force=True, runner=dream_agent.run_dream)
+        maintenance = service.dream(apply=True, runner=dream_agent.run_dream)
         if not maintenance.get("application", {}).get("ok"):
             return {
                 "ok": False,
@@ -415,7 +415,7 @@ def create_app(
             if profile.parser_release != service.parser_snapshot.version
         ]
         if stale_profiles:
-            maintenance = service.dream(apply=True, force=True, runner=dream_agent.run_dream)
+            maintenance = service.dream(apply=True, runner=dream_agent.run_dream)
             if not maintenance.get("application", {}).get("ok"):
                 return {
                     "ok": False,

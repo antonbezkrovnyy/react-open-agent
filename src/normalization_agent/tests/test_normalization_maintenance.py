@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from normalization_agent.domain.models.registry import (
     EvidenceCase,
     FieldDefinition,
@@ -211,6 +213,29 @@ def test_temporal_feedback_resolves_when_timestamp_lives_in_component(postgres_r
     assert after.normalization_profiles[0].components
     saved = report_feedback("unsupported_transform", "timestamp transform is missing")
     assert process_feedback(parser_snapshot, after)["resolved"] == [saved["id"]]
+
+
+def test_extraction_feedback_resolves_from_parser_succeeded_readback(postgres_registry, monkeypatch):
+    from normalization_agent.services.dream import process_feedback
+    from normalization_agent.storage.feedback import report_feedback
+    from parser_agent.services.runtime import runtime
+
+    saved = report_feedback(
+        "extraction_requirement",
+        "capture required",
+        details={"requirement_id": "requirement-1"},
+    )
+    monkeypatch.setattr(
+        runtime,
+        "get_extraction_requirement",
+        lambda requirement_id: {
+            "requirement_id": requirement_id,
+            "status": "succeeded",
+            "parser_release": 7,
+        },
+    )
+
+    assert process_feedback(SimpleNamespace(version=7))["resolved"] == [saved["id"]]
 
 
 def test_dream_timestamp_context_defaults_publish(postgres_registry):

@@ -236,8 +236,20 @@ class RuntimeParser:
         """
         from parser_agent.services import requirements as requirement_service
 
-        requirement = ExtractionRequirement(**payload)
+        data = dict(payload)
+        if "evidence" not in data:
+            data["evidence"] = [
+                item["raw"]
+                for item in data.get("golden_tests", [])
+                if isinstance(item, dict) and isinstance(item.get("raw"), str)
+            ]
+        requirement = ExtractionRequirement(**data)
         return requirement_service.create_requirement(requirement)
+
+    def get_extraction_requirement(self, requirement_id: str) -> dict | None:
+        from parser_agent.services import requirements as requirement_service
+
+        return requirement_service.get_requirement(requirement_id)
 
     def feedback_counts(self) -> dict:
         open_items = self.list_feedback("open")

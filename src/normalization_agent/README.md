@@ -139,7 +139,7 @@ reach into parser-agent internals»: долг shared-kernel закрыт в 2026
 `inspect`, `ingest`, `normalize`, `evidence`/`evidence-list`, `research`
 (+`research-search`/`research-list`/`research-show`), `batch`, `draft-save`/
 `draft-publish`/`draft-list`, `release-list`, `requirement-list`/`requirement-show`/
-`requirement-action`, `feedback-list`/`feedback-resolve`, `dream`/`dream-list`
+`requirement-list`/`requirement-show`, `feedback-list`/`feedback-resolve`, `dream`/`dream-list`
 (+`dream-show`/`dream-artifacts`/`dream-artifact`).
 
 ### Durable Dream и ingestion

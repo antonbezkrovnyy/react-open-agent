@@ -4,6 +4,30 @@
 
 ## 2026-12-24
 
+### S7 (D5 #6): удаление Normalization legacy contour + один Dream scheduler
+
+- Удалены `domain/models/requirements.py`, `services/extraction.py`,
+  `engine/gates.py`, `storage/requirements.py` и их state-machine tests.
+  `request_extraction` теперь создаёт только Parser-owned requirement; evidence
+  выводится из golden tests при отсутствии отдельного списка, malformed input —
+  typed `invalid_tool_arguments`.
+- Dream закрывает extraction feedback по Parser `succeeded` + exact current release
+  через публичный `RuntimeParser`; новый behavioral test это пинает.
+- `requirement-list/show` читают transformation repository с parser filter;
+  `requirement-action` удалён. Concurrent insert test мигрирован на Transformation.
+- Runtime trigger/last-run helpers удалены: `RuntimeNormalization.dream` только
+  review/apply, единый due/retry/baseline scheduler — `dream_runner`. SQLite naive
+  regression использует реальный `as_utc_datetime`; domain checker обновлён на
+  актуальные models (старые coordinated/requirements imports удалены).
+- Удалены 34 legacy error codes + golden/boundary/dynamic pins обновлены.
+  `ExtractionRequirementRecord`/migration физически остаются до S13 после P0;
+  runtime readers отсутствуют. `.gitignore` игнорирует отдельный `.env.neuraldeep`.
+- Проверки: focused 58; **Parser 215 fast + 78 db + 3 baseline**, **Normalization
+  193 fast + 110 db + 2 baseline**; ruff/import-linter (5 kept)/pyright/domain-docs/
+  error-code contracts зелёные. Provider live: Qwen chat `OK`, embedding 2560/unit.
+  Полные live agent smoke будут выполнены на run-specific ресурсах, не старых
+  hardcoded drop-schema scripts.
+
 ### S7 (D5b): общие durable requirement gates
 
 - `agent_core.requirements` добавляет structural `RequirementEnvelope` Protocol,
@@ -15,8 +39,8 @@
   полный **Parser 215 fast + 78 db + 3 baseline**, **Normalization 197 fast + 126 db +
   2 baseline**, **Taxonomy 324 fast + 6 db + 4 baseline**; ruff/import-linter/pyright
   и error contracts зелёные. Error emitters 251/291/325 после переноса в core.
-- D5b отмечен `in progress`, не закрыт: общий execution flow и Normalization legacy
-  extraction contour ещё требуют удаления/объединения. Live smoke ждёт credential.
+- D5b позже закрыт удалением legacy contour (см. выше); на этом шаге фиксировался
+  только перенос общих gates. Live smoke тогда ждал credential.
 
 ### S7 (D5 #5): единый runtime identity
 

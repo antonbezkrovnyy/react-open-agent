@@ -119,6 +119,7 @@ def list_requirements(
     status: str | None = None,
     runtime_run_id: str | None = None,
     parent_requirement_id: str | None = None,
+    parser_id: str | None = None,
     limit: int = 100,
 ) -> list[dict]:
     statement = select(TransformationRequirementRecord).order_by(TransformationRequirementRecord.updated_at.desc()).limit(limit)
@@ -128,4 +129,6 @@ def list_requirements(
         statement = statement.where(TransformationRequirementRecord.runtime_run_id == runtime_run_id)
     if parent_requirement_id is not None:
         statement = statement.where(TransformationRequirementRecord.parent_requirement_id == parent_requirement_id)
+    if parser_id is not None:
+        statement = statement.where(TransformationRequirementRecord.parser_id == parser_id)
     return [TransformationRequirement.model_validate(record.payload).model_dump(mode="json") for record in session.scalars(statement).all()]

@@ -206,3 +206,7 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   публикацией и в её транзакции через публичный runtime seam; отдельного row lock
   на parser metadata у нормализатора нет. Полный cross-registry TOCTOU lock —
   осознанный общий контракт владельца, не импорт чужого storage.
+- **Legacy extraction/Dream cleanup (2026-12-24)**: старые domain/service/gates/
+  repository, `requirement-action` и второй Runtime trigger удалены. Physical
+  `ExtractionRequirementRecord` и его migrations остаются только до destructive S13
+  после P0; runtime/readers их больше не используют.

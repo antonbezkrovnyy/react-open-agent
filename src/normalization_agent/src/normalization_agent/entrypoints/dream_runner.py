@@ -29,7 +29,7 @@ from normalization_agent.storage.db import (
 )
 from normalization_agent.storage.feedback import list_feedback
 from normalization_agent.storage.models import NormalizationDreamRunRecord, NormalizationMetadataRecord
-from normalization_agent.storage.requirements import list_requirements
+from normalization_agent.storage.transformations import list_requirements
 from parser_agent.domain.models.primitives import canonical_hash
 
 REGISTRY_LOCK = "normalization_dream_registry"
@@ -171,9 +171,11 @@ def _behavioral_material(service: RuntimeNormalization) -> dict[str, str]:
 
 
 def _current_state(service: RuntimeNormalization) -> dict:
+    with session_scope() as session:
+        requirements = list_requirements(session, status=None, limit=100000)
     return {
         "material": _behavioral_material(service),
-        "requirements": {item["requirement_id"]: int(item["revision"]) for item in list_requirements(status="")},
+        "requirements": {item["requirement_id"]: int(item["revision"]) for item in requirements},
         "feedback": {
             str(item["id"]): int(item["occurrences"])
             for item in list_feedback("open")

@@ -19,7 +19,6 @@ controller/ingestion; без него возвращается `timestamp_requir
 | `normalize.py` | `expand_profile_rules` (развёртка ComponentBinding → `Rule` с provenance), `normalize` (главный проход: профиль → normalized + lineage + unused_captures + errors), `renormalize` (перепрогон предыдущего результата на новом профиле), `coerce_type`, `same_value`, `run_transform` |
 | `transforms.py` | `TRANSFORM_IMPLEMENTATIONS` — реестр код-владемых реализаций (`lowercase_v1`, `to_integer_v1`, `bsd_timestamp_no_year_v1`, `bsd_timestamp_with_year_v1`, `timestamp_parts_v1`); `TransformError` — отказ значения с кодом |
 | `validate.py` | `validate_normalization` — валидация релиза против active release парсеров: каждый Evidence-кейс прогоняется тем же `normalize`, ссылки (field/lookup/transform/component) сверяются по реестру; issues-список, без БД |
-| `gates.py` | `pre_gate_errors` / `golden_errors` — гейты extraction-требований (покрытие, границы контракта, golden против текущего парсера); только списки ошибок |
 
 ## Семантика `normalize`
 

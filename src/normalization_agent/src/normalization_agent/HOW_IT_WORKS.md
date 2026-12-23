@@ -77,7 +77,7 @@ agent/entrypoints → services → {engine, storage} → domain
 
 ### 3.3. Остальные модели
 
-- `models/requirements.py` — `ExtractionRequirement`: формальное требование к парсеру добыть capture.
+- `models/transformations.py` — `TransformationRequirement`: typed semantic capability, evidence и durable replay/read-back.
 - `models/response.py` — `NormalizationResponse`: финальный ответ модели; обязан нести `state_hash` последнего `validate_draft`.
 - `models/dream.py` — `DreamDiscoveryResponse`: находки discovery-прогона.
 - `models/tool_results.py` — `ToolResult`: маркерная обёртка ответов инструментов.
@@ -128,10 +128,6 @@ TRANSFORM_IMPLEMENTATIONS = {
 - наличие lineage.
 
 Возвращает список issues; пустой список = OK.
-
-### 4.4. `engine/gates.py`
-
-Гейты extraction-требований: проверка покрытия, границ контракта, golden-тестов против текущего парсера. Возвращают списки ошибок; решение о переходе — `services.extraction`.
 
 ---
 
@@ -196,7 +192,7 @@ services не знает про LLM), durable case/research и save/publish gate
 ### 5.6. Остальные сервисы
 
 - `services/research.py` — сбор evidence; без успешного `execute_parser` research не стартует.
-- `services/extraction.py` — state-machine extraction-требований.
+- `services/transformations.py` — единый controller semantic requirements, Parser escalation и bundled replay.
 - `services/semantic.py` — индекс и hybrid-поиск; честный `mode` в каждом ответе.
 - `services/batch.py` — детерминированная очередь покрытия.
 - `services/dream.py` — read-only dream-отчёты и компакты.
@@ -276,7 +272,7 @@ services не знает про LLM), durable case/research и save/publish gate
 - `NormalizationCaseRecord` — формы наблюдения.
 - `NormalizationResearchRecord` — исследования.
 - `NormalizationEvidenceRecord` — собранные evidence.
-- `NormalizationRequirementRecord` — extraction-требования.
+- `TransformationRequirementRecord` — typed transformation requirements и durable checkpoints.
 - `NormalizationFeedbackRecord` — feedback (capability, runner, blocking).
 - `NormalizationDreamRunRecord` — прогоны Dream.
 
@@ -296,7 +292,7 @@ CLI-команды (`normalization-agent <команда>`):
 - `batch`
 - `draft-save`, `draft-publish`, `draft-list`
 - `release-list`
-- `requirement-list`, `requirement-show`, `requirement-action`
+- `requirement-list`, `requirement-show`
 - `feedback-list`, `feedback-resolve`
 - `dream`, `dream-list`
 
@@ -353,15 +349,17 @@ CLI-команды (`normalization-agent <команда>`):
 7. Код-владелец добавляет implementation в engine/transforms.py.
 ```
 
-### 9.4. Extraction-требование
+### 9.4. Parser extraction requirement
 
 ```text
 1. Модель видит, что парсер не извлекает нужный capture.
 2. Вызывает request_extraction(requirement, summary, blocking=True).
-3. Создаётся ExtractionRequirement в статусе proposed.
-4. Парсерный агент обрабатывает требование (через agent_core.exchange).
-5. После implementation парсер добавляет capture.
-6. Нормализатор строит правила на новом capture.
+3. Создаётся только Parser-owned ExtractionRequirement в статусе pending; evidence
+   при необходимости выводится из golden tests.
+4. Parser controller переводит pending → running → succeeded только после
+   исследования, нового release и exact golden replay/read-back.
+5. Dream закрывает Normalization feedback по Parser succeeded на текущем release.
+6. Нормализатор строит правила на новом capture через transformation contour.
 ```
 
 ---

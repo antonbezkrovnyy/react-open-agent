@@ -17,9 +17,9 @@ The model never publishes directly; publication remains a controller operation.
   introduced by the scheduler.
 - Review and apply are independent durable runs and have independent baselines
   in `normalization_metadata` (`dream:baseline:review` and
-  `dream:baseline:apply`). The programmatic `RuntimeNormalization.dream` facade
-  remains compatible; CLI scheduling and persistence go through
-  `entrypoints.dream_runner`, the single durable run writer.
+  `dream:baseline:apply`). `RuntimeNormalization.dream` is only a review/apply
+  executor, with no second trigger. CLI scheduling, due checks and persistence go
+  through `entrypoints.dream_runner`, the single durable scheduler/run writer.
 
 ## Due triggers
 
@@ -29,7 +29,7 @@ are fingerprints of:
 - new or changed normalization profiles, including rules, bindings, parser pins,
   required/allowed fields, conflict policy and golden evidence;
 - behavioral field type/allowed-value, transform, lookup and component changes;
-- typed extraction requirement revisions;
+- typed transformation requirement revisions;
 - occurrences of open blocking feedback and actionable
   `extraction_requirement`/`unsupported_transform` feedback.
 

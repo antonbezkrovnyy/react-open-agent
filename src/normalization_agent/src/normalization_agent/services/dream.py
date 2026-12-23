@@ -4,7 +4,6 @@ import re
 
 from sqlalchemy import select
 
-from normalization_agent.domain.models.requirements import raw_literal
 from normalization_agent.engine.normalize import expand_profile_rules
 from normalization_agent.services.maintenance import cached_normalize, semantic_candidates
 from normalization_agent.domain.models.registry import NormalizationSnapshot
@@ -18,6 +17,14 @@ def _english_only(description: str) -> bool:
 
 def _json(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _raw_literal(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
 def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot) -> dict:
@@ -252,7 +259,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                 if marker not in result.errors or rule.field not in case.expected:
                     continue
                 expected = case.expected[rule.field]
-                if expected is None or raw_literal(expected) not in case.raw:
+                if expected is None or _raw_literal(expected) not in case.raw:
                     continue
                 cases.append((case, expected))
             if not cases:
@@ -268,7 +275,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
                     "coverage": len(cases) / len(profile.evidence),
                 },
                 "golden_tests": [
-                    {"raw": case.raw, "expected": {source_field: raw_literal(expected)}}
+                    {"raw": case.raw, "expected": {source_field: _raw_literal(expected)}}
                     for case, expected in cases
                 ],
                 "impact": {
@@ -492,15 +499,18 @@ def cleanup_published_drafts() -> dict:
 
 def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot | None = None) -> dict:
     from normalization_agent.storage.feedback import list_feedback, resolve_feedback
-    from normalization_agent.storage.requirements import get_requirement
+    from parser_agent.services.runtime import runtime as parser_runtime
     resolved = []
     deferred = []
     for item in list_feedback("open"):
         requirement_id = item.get("details", {}).get("requirement_id")
-        stored = get_requirement(requirement_id) if item["category"] == "extraction_requirement" and requirement_id else None
-        requirement = stored["requirement"] if stored else None
-        if requirement is not None and requirement.status == "active" and requirement.parser_release == parser_snapshot.version:
-            result = resolve_feedback(item["id"], f"Extraction requirement is active on Parser release {parser_snapshot.version}.")
+        requirement = (
+            parser_runtime.get_extraction_requirement(requirement_id)
+            if item["category"] == "extraction_requirement" and requirement_id
+            else None
+        )
+        if requirement is not None and requirement["status"] == "succeeded" and requirement["parser_release"] == parser_snapshot.version:
+            result = resolve_feedback(item["id"], f"Extraction requirement succeeded on Parser release {parser_snapshot.version}.")
             if result.get("ok"):
                 resolved.append(item["id"])
                 continue

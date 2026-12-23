@@ -141,6 +141,8 @@ ignore_imports = [
     "normalization_agent.agent.loop -> parser_agent.services.runtime",
     # agent.session пишет cross-agent требование через публичный runtime-фасад парсера
     "normalization_agent.agent.session -> parser_agent.services.runtime",
+    # Dream закрывает extraction feedback только после Parser read-back succeeded
+    "normalization_agent.services.dream -> parser_agent.services.runtime",
     # component_items — рантайм-форма компонентов парсера для инспекции
     "normalization_agent.services.workbench -> parser_agent.services.workbench",
 ]

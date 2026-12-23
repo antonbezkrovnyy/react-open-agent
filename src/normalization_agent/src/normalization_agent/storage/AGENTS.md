@@ -12,7 +12,7 @@
 | Репозиторий — чистая персистенция: решения (какой переход допустим, что значит статус) принимают services; здесь только атомарные операции с данными | ревью |
 | Публичные функции возвращают словари/модели с `ok`-семантикой; наружу — исключение только сломанного инварианта (отсутствующий metadata active release), никогда на данных | ревью; тесты storage |
 | Идемпотентность финалов: research `finish`, feedback `resolve` — повторный вызов не портит запись | `test_normalization_storage.py` |
-| history/payload неизменяемость requirements: переходы — append c проверкой revision; правка payload существующего требования невозможна | `test_extraction_requirements.py` |
+| history/payload неизменяемость requirements: переходы — append c проверкой revision; правка payload существующего требования невозможна | `test_transformations.py` |
 | Новый статус-литерал — plain String без enum/миграции, но закрывается деривацией в services и тестом (прецедент `case_stale`) | ревью; тесты кейсов |
 | Исключение наружу записывается в строку честно (fail_research хранит тип+сообщение), прогон не «съедается» | ревью |
 
@@ -32,5 +32,5 @@
 uv run ruff check .
 uv run lint-imports
 $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
-uv run pytest tests\test_normalization_storage.py tests\test_extraction_requirements.py -q
+uv run pytest tests\test_normalization_storage.py tests\test_transformations.py -q
 ```

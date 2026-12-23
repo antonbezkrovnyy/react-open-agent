@@ -12,19 +12,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from agent_core.checks import main_domain_docs  # noqa: E402
 
 from normalization_agent.domain.models import (  # noqa: E402
+    analysis,
     case,
-    coordinated,
     dream,
     errors,
     registry,
-    requirements,
     response,
     tool_results,
+    transformations,
 )
 
 # Модели/поля без description по согласованию — пусто: весь домен описан.
 ALLOW_MISSING: set[str] = set()
 
 if __name__ == "__main__":
-    modules = (registry, response, errors, case, coordinated, requirements, dream, tool_results)
+    modules = (analysis, registry, response, errors, case, transformations, dream, tool_results)
     sys.exit(main_domain_docs(modules, ALLOW_MISSING))

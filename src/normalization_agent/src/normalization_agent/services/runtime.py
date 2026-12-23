@@ -1,50 +1,19 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import select
 
-from agent_core.dream_trigger import DreamTrigger
 from normalization_agent.services import cases as case_service
 from normalization_agent.services import parser_registry
 from normalization_agent.services import research as research_service
+from normalization_agent.services import transformations as requirement_service
 from normalization_agent.storage import dream_artifacts, dream_runs, ingestion, research as research_storage
-from normalization_agent.storage.db import as_utc_datetime, ensure_schema
+from normalization_agent.storage.db import ensure_schema
 from normalization_agent.storage.releases import load_active
-from normalization_agent.storage.requirements import get_requirement, list_requirements
 from normalization_agent.storage.db import Session, engine
-from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationDreamRunRecord, NormalizationReleaseRecord
+from normalization_agent.storage.models import NormalizationDraftRecord, NormalizationReleaseRecord
 from normalization_agent.storage.feedback import list_feedback, report_feedback, resolve_feedback
 from normalization_agent.engine.normalize import expand_profile_rules, normalize as normalize_record
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.services.workbench import publish_work, save_work
-from parser_agent.config import Settings
 from parser_agent.domain import RegistrySnapshot
-
-
-def _dream_trigger() -> DreamTrigger:
-    max_age = int(Settings.config_value("NORMALIZATION_DREAM_TRIGGER_MAX_AGE_SECONDS") or "86400")
-    min_inputs = int(Settings.config_value("NORMALIZATION_DREAM_TRIGGER_MIN_NEW_INPUTS") or "1")
-    return DreamTrigger(max_age_seconds=max_age, min_new_inputs=min_inputs)
-
-
-def _last_applied_dream_run_at() -> datetime | None:
-    ensure_schema()
-    with Session(engine()) as session:
-        record = session.scalar(
-            select(NormalizationDreamRunRecord)
-            .where(
-                NormalizationDreamRunRecord.applied.is_(True),
-                NormalizationDreamRunRecord.status == "succeeded",
-            )
-            .order_by(NormalizationDreamRunRecord.id.desc())
-            .limit(1)
-        )
-    return as_utc_datetime(record.created_at) if record is not None else None
-
-
-def _dream_input_count() -> int:
-    # Входы сна: открытые фидбеки + активные extraction-требования (proxy для
-    # объёма работы, накопленной с последнего прогона).
-    return len(list_feedback(status="open")) + len(list_requirements(status=""))
 
 
 def get_dream_run(dream_run_id: str) -> dict | None:
@@ -308,42 +277,25 @@ class RuntimeNormalization:
             "active": record.version == self.snapshot.version,
         } for record in records]}
 
-    def requirements(self, status: str = "", parser_id: str = "") -> dict:
-        items = list_requirements(status=status, parser_id=parser_id)
+    def requirements(self, status: str = "", parser_id: str = "", limit: int = 100) -> dict:
+        items = requirement_service.list_requirements(
+            status=status or None,
+            parser_id=parser_id or None,
+            limit=limit,
+        )
         current_release = self.parser_snapshot.version
         items = [{
             **item,
             "current_parser_release": current_release,
-            "stale": item["status"] not in {"active", "rejected"} and item["parser_release"] != current_release,
-            "stale_active": item["status"] == "active" and item["parser_release"] != current_release,
+            "stale": (
+                item["parser_release"] if item["status"] == "succeeded" else item["base_parser_release"]
+            ) != current_release,
         } for item in items]
         return {"ok": True, "items": items, "total": len(items), "current_parser_release": current_release}
 
     def requirement(self, requirement_id: str) -> dict | None:
-        stored = get_requirement(requirement_id)
-        if stored is None:
-            return None
-        return {
-            "ok": True,
-            **stored["requirement"].model_dump(mode="json"),
-            "created_at": stored["created_at"],
-            "updated_at": stored["updated_at"],
-        }
-
-    def requirement_action(self, requirement_id: str, action: str, note: str = "") -> dict:
-        from normalization_agent.services import extraction
-        handlers = {
-            "accept": lambda: extraction.accept_requirement(requirement_id, note),
-            "implement": lambda: extraction.implement_requirement(requirement_id, self.parser_snapshot, note),
-            "regression_pass": lambda: extraction.regression_pass_requirement(requirement_id, self.parser_snapshot, note),
-            "activate": lambda: extraction.activate_requirement(requirement_id, self.parser_snapshot, note),
-            "revalidate": lambda: extraction.revalidate_requirement(requirement_id, self.parser_snapshot, note),
-            "reject": lambda: extraction.reject_requirement(requirement_id, note),
-        }
-        handler = handlers.get(action)
-        if handler is None:
-            return {"ok": False, "error": "unknown_requirement_action"}
-        return handler()
+        stored = requirement_service.get_requirement(requirement_id)
+        return None if stored is None else {"ok": True, **stored}
 
     def feedback(self, status: str | None = "open", category: str = "") -> dict:
         items = list_feedback(status, category)
@@ -377,32 +329,13 @@ class RuntimeNormalization:
     def list_ingestion(self, status: str | None = None, limit: int = 100) -> list[dict]:
         return list_ingestion(status=status, limit=limit)
 
-    def dream(self, apply: bool = False, force_discovery: bool = False, runner=None, force: bool = False) -> dict:
+    def dream(self, apply: bool = False, force_discovery: bool = False, runner=None) -> dict:
         # runner внедряется сверху (entrypoints -> agent.dream.run_dream): services не знает про LLM-слой.
         if not apply:
             from normalization_agent.services.dream import dream_report
             return dream_report(self.parser_snapshot, self.snapshot)
         if runner is None:
             return {"ok": False, "error": "dream_runner_required"}
-        if not force:
-            trigger = _dream_trigger()
-            last_run_at = _last_applied_dream_run_at()
-            inputs_since_last_run = _dream_input_count()
-            due = trigger.due(
-                last_run_at=last_run_at,
-                inputs_since_last_run=inputs_since_last_run,
-                now=datetime.now(timezone.utc),
-            )
-            if not due["due"]:
-                return {
-                    "ok": True,
-                    "due": False,
-                    "reason": due["reason"],
-                    "age_seconds": due["age_seconds"],
-                    "inputs_since_last_run": inputs_since_last_run,
-                    "trigger": {"max_age_seconds": trigger.max_age_seconds, "min_new_inputs": trigger.min_new_inputs},
-                    "message": "Dream ещё не созрел: ни порога возраста, ни порога объёма входа не достигнут.",
-                }
         previous = self.snapshot.version
         result = runner(self.parser_snapshot, self.snapshot, apply=True, force_discovery=force_discovery)
         published_version = result.get("application", {}).get("publication", {}).get("version", previous)

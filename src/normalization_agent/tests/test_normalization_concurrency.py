@@ -4,7 +4,7 @@ import time
 
 from sqlalchemy import func, select
 
-from normalization_agent.storage.db import Session, engine
+from normalization_agent.storage.db import Session, engine, session_scope
 
 
 WORKERS = 4
@@ -85,35 +85,20 @@ def test_concurrent_feedback_report_merges_occurrences(postgres_registry):
 
 
 def test_concurrent_requirement_insert_deduplicates(postgres_registry):
-    from normalization_agent.storage.models import ExtractionRequirementRecord
-    from normalization_agent.storage.requirements import save_requirement
-    from tests.test_extraction_requirements import requirement
+    from normalization_agent.storage.models import TransformationRequirementRecord
+    from normalization_agent.storage.transformations import save_requirement
+    from tests.test_transformations import requirement
 
-    outcomes = _parallel(lambda _: save_requirement(requirement().identified(), 0))
-    assert all(item["ok"] for item in outcomes), outcomes
-    assert sum(not item["result"].get("deduplicated", False) for item in outcomes) == 1
-    assert _count(ExtractionRequirementRecord) == 1
+    candidate = requirement()
 
-
-def test_concurrent_conflicting_requirements_return_typed_conflict(postgres_registry):
-    from normalization_agent.domain.models.requirements import ExtractionRequirement
-    from normalization_agent.storage.models import ExtractionRequirementRecord
-    from normalization_agent.storage.requirements import save_requirement
-    from tests.test_extraction_requirements import requirement
-
-    def propose(index):
-        candidate = ExtractionRequirement.model_validate({
-            **requirement().model_dump(mode="json"),
-            "golden_tests": [{"raw": "denied 22", "expected": {"count": str(22 + index)}}],
-        }).identified()
-        return save_requirement(candidate, 0)
+    def propose(_):
+        with session_scope() as session:
+            return save_requirement(session, candidate)
 
     outcomes = _parallel(propose)
     assert all(item["ok"] for item in outcomes), outcomes
-    results = [item["result"] for item in outcomes]
-    assert sum(result["ok"] for result in results) == 1
-    assert {result["error"] for result in results if not result["ok"]} == {"requirement_conflict"}
-    assert _count(ExtractionRequirementRecord) == 1
+    assert sum(not item["result"].get("deduplicated", False) for item in outcomes) == 1
+    assert _count(TransformationRequirementRecord) == 1
 
 
 def test_concurrent_embedding_upsert_keeps_model_aware_identity(postgres_registry):

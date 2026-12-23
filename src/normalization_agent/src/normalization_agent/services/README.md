@@ -14,7 +14,7 @@
 | `publication.py` | `publish_draft` — единственный путь снапшота в релиз: stale-проверки, обе валидации, семантический индекс в той же транзакции (fail → rollback, черновик остаётся) |
 | `cases.py` | Форма наблюдения: `start_case`, `fill_form`, **`build_result` — деривация вердикта кодом** (прогон normalize на active release + черновик относительно base_release), `mark_submitted`, `attach_draft/research`, `case_was_submitted`, `cleanup_stale_cases` (GC open-кейсов → `stale`) |
 | `research.py` | Сбор evidence: без успешного `execute_parser` доказательства нет — research не запускается; контекст захвата канонизируется |
-| `extraction.py` | State-machine extraction-требований: propose, разрешённые переходы при текущих фактах схемы парсера (гейты — engine.gates) |
+| `transformations.py` | Единый transformation requirement controller: capabilities, Parser escalation, durable resume, bundled research/replay |
 | `semantic.py` | Индекс и hybrid-поиск: честный `mode` в каждом ответе (`semantic`/`lexical`/`lexical_fallback:<диагноз>`), `INDEX_LOCK`, атомарная пересборка при publish |
 | `batch.py` | Детерминированная очередь покрытия: профиль отсутствует/устарел — парсер в очереди (прогон агентом — agent.batch) |
 | `dream.py` | Read-only dream-отчёты и компакты (`read_only: true`, `can_apply: false`) |

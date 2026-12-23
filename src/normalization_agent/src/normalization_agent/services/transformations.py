@@ -37,6 +37,7 @@ def list_requirements(
     status: str | None = None,
     runtime_run_id: str | None = None,
     parent_requirement_id: str | None = None,
+    parser_id: str | None = None,
     limit: int = 100,
 ) -> list[dict]:
     with Session(engine()) as session:
@@ -45,6 +46,7 @@ def list_requirements(
             status=status,
             runtime_run_id=runtime_run_id,
             parent_requirement_id=parent_requirement_id,
+            parser_id=parser_id,
             limit=max(1, min(limit, 100)),
         )
 
