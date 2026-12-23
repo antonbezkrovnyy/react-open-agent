@@ -4,6 +4,20 @@
 
 ## 2026-12-23
 
+### S4: удаление Rust crate
+
+- `src/rust_log_data_plane` заархивирован в `archives/rust_log_data_plane-2026-12-23.tar.gz`
+  (исключён `target/`), read-back подтверждён, удалён из дерева.
+- `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` остаётся отдельным треком (уже помечен как
+  план, не реализация).
+- `MPSIEM_RUST_ROOT` указывает на Saturn mpsiem-библиотеку (не на crate) —
+  converter-тесты не затрагиваются; `test_container.py` имеет отрицательный
+  assert (`rust_log_data_plane not in compose`) — не сломан.
+- Обновлены `.gitignore`, `src/.dockerignore`, package-таблицы в `README.md` и
+  `src/parser_agent/README.md` (удалены/помечены web, coordinated, rust).
+- Root `AGENTS.md`/`REFACTORING.md` sync — отложено в S14.
+- Проверки: crate архивирован read-back; runtime-кода crate не импортировал.
+
 ### S3a: архивация coordinated_workflow + rule_orchestration
 
 - Заархивированы `src/coordinated_workflow` → `archives/coordinated_workflow-2026-12-23.tar.gz`

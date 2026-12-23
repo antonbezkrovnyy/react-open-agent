@@ -9,7 +9,6 @@
 **/node_modules
 **/tmp
 **/dist
-rust_log_data_plane/target
 **/tests
 **/tests_pytest
 **/*.db

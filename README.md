@@ -31,15 +31,13 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 |---|---|
 | `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage; MP AST для coordinated variant |
 | `src/parser_agent` | Standalone `compose.yaml` + `Dockerfile`: PostgreSQL `55433`, SearXNG `58081`, HTTP API `8800`, CLI/workers; обязательный `native|mp`, настройки — `SETTINGS.md` |
-| `src/coordinated_workflow` | Опциональная точка входа combined authoring: последовательно вызывает трёх агентов и передаёт exact submitted payloads в rule library; standalone parser от него не зависит |
 | `src/runtime_gateway` | HTTP-only управляющий runtime: `POST /v1/process` → Parser → Normalization → опционально Taxonomy; корневой `compose.yaml` поднимает весь контур |
-| `src/rule_orchestration` | Детерминированная библиотека Semantic RuleSpec/RuleBundle, Native lowering/replay и MP SIEM 28.0 `formula.xp`; используется coordinated workflow, не является LLM-агентом или runtime |
 | `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools |
 | `src/logicore_export` | Независимый read-only HTTP export последних MP XP normalization rules в общий Saturn YAML + development report; источник только MP-mode Taxonomy |
 | `src/mpsiem_xp_converter` | Вендоренный MP XP → VRL/YAML converter; используется Logicore Export только через normalization facade |
 | `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
-| `src/web` | Наблюдатель/оператор: FastAPI + frontend, реестры parser/normalization, case-form, dream-отчёты и фидбеки; taxonomy в web пока не подключена |
-| `src/rust_log_data_plane` | Детерминированный рантайм для одобренных Family Bundles (исполнение утверждённых парсеров вне LLM-цикла) |
+
+Архивированы в `archives/` (вне scope): `web`, `coordinated_workflow`, `rule_orchestration`, `rust_log_data_plane`.
 | `src/deploy` | `compose.yaml`: Postgres 16 (127.0.0.1:55432) + SearXNG (127.0.0.1:58080) |
 
 Standalone Parser Agent требует явный `target_mode=native|mp` без implicit default: через CLI или
@@ -133,7 +131,7 @@ LLM temperature по умолчанию `0` и настраивается (`SETT
 checks\check-fast.ps1   # agent/parser + Logicore export: ruff + pyright + контракты + pytest без БД
 checks\check-db.ps1     # routine DB integration; full-corpus acceptance исключён явно
 checks\check-acceptance.ps1  # полный Cisco acceptance, только явный отдельный запуск
-# Web и Rust пока не входят в fast/CI по решению владельца (2026-12-21).
+# Web, coordinated_workflow, rule_orchestration и rust_log_data_plane заархивированы (вне scope).
 ```
 
 Полные прогоны и детали — в `src/*/AGENTS.md` и `just`-рецептах парсера;

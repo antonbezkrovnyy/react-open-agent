@@ -233,8 +233,8 @@ feedback — внутренний канал «агент → разработч
   через публичные API и `rule_orchestration`, standalone parser от неё не зависит;
 - `rule_orchestration` — детерминированная библиотека `SemanticRuleSpec`/`RuleBundle`,
   не runtime и не агент;
-- `web` — операторский UI для реестров (parser registry, normalization registry);
-- `rust_log_data_plane` — Rust-реализация парсинга/нормализации логов (высокопроизводительный контур).
+- `web` — операторский UI для реестров (заархивирован, вне scope);
+- `coordinated_workflow`, `rule_orchestration`, `rust_log_data_plane` — заархивированы (вне scope).
 
 ## Архитектура: луковичная (onion / hexagonal)
 

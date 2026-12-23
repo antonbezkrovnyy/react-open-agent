@@ -5,7 +5,6 @@ __pycache__/
 .cargo/
 .rustup/
 .tools/
-src/rust_log_data_plane/target/
 node_modules/
 *.tsbuildinfo
 src/web/runtime/
