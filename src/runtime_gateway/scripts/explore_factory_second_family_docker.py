@@ -43,7 +43,7 @@ def seed_cisco():
     from parser_agent.domain.models.contracts import parser_output_contract
     from parser_agent.domain.models.registry import Composite, FieldSpec, Literal, ParserDefinition, make_layer
     from parser_agent.engine import build_snapshot
-    from parser_agent.services import runtime as parser_runtime
+    from parser_agent.services.runtime import runtime as parser_runtime
 
     data = json.loads((ROOT / "src" / "taxonomy_agent" / "tests" / "fixtures" / "cisco_first_hit.json").read_text(
         encoding="utf-8",
@@ -181,9 +181,9 @@ def main() -> None:
             "TAXONOMY_SEMANTIC_MODE": "lexical",
             "PARSER_ENV_FILE": str(ROOT / "src" / "runtime_gateway" / "tmp" / "missing-smoke.env"),
         })
-        from normalization_agent.services.runtime import NormalizationService
+        from normalization_agent.services.runtime import RuntimeNormalization
         from normalization_agent.storage.releases import load_active as load_active_normalization
-        from taxonomy_agent.services.factory import FactoryService
+        from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 
         spec, _, active_parser = seed_parser()
         selected = next(
@@ -209,7 +209,7 @@ def main() -> None:
             REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             assert initial_response.status_code == 200, initial_response.text
             active_normalization = load_active_normalization()
-            initial_factory = FactoryService(NormalizationService(active_parser, active_normalization)).load_active()
+            initial_factory = RuntimeNativeTaxonomy(RuntimeNormalization(active_parser, active_normalization)).load_active()
             assert initial_factory is not None
             report["initial_factory"] = initial_factory.model_dump(mode="json")
 
@@ -234,10 +234,10 @@ def main() -> None:
             }
             REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             assert second_response.status_code == 200, second_response.text
-            second_factory = FactoryService(NormalizationService(second_parser, second_normalization)).load_active()
+            second_factory = RuntimeNativeTaxonomy(RuntimeNormalization(second_parser, second_normalization)).load_active()
             assert second_factory is not None
             report["second_factory"] = second_factory.model_dump(mode="json")
-            report["second_normalized"] = NormalizationService(second_parser, second_normalization).normalize(
+            report["second_normalized"] = RuntimeNormalization(second_parser, second_normalization).normalize(
                 data["parser_id"],
                 data["raw"],
                 {},

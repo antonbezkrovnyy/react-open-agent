@@ -12,20 +12,20 @@ from parser_agent.domain import CaseForm, FieldSpec, ResearchReport
 from parser_agent.engine import dispatch
 from parser_agent.storage import cases as case_repository
 
-from .runtime import engine, get_draft, load_active, load_release, session_scope
+from .runtime import runtime
 
 REQUIRED_SLOTS = ("log_description", "reason")
 REPORT_DECISIONS = ("extend", "new_branch")
 
 
 def start_case(raw: str) -> dict:
-    snapshot = load_active()
-    with session_scope() as session:
+    snapshot = runtime.load_active()
+    with runtime.session_scope() as session:
         return case_repository.create_case(session, uuid4().hex, raw, snapshot.version)
 
 
 def get_case(case_id: str) -> dict | None:
-    with Session(engine()) as session:
+    with Session(runtime.engine()) as session:
         return case_repository.get_case(session, case_id)
 
 
@@ -44,7 +44,7 @@ def fill_form(
     check_draft_unchanged: bool = False,
 ) -> dict:
     """Атомарно меняет слоты под row lock, не теряя параллельные обновления."""
-    with session_scope() as session:
+    with runtime.session_scope() as session:
         case = case_repository.get_case(session, case_id, for_update=True)
         if case is None:
             return {"ok": False, "error": "case_not_found", "case_id": case_id}
@@ -128,7 +128,7 @@ def attach_publication(
 
 def derive_verdict(case: dict) -> dict:
     """decision/parser_id выводятся: dispatch active release + diff с base_release."""
-    snapshot = load_active()
+    snapshot = runtime.load_active()
     selected = dispatch(snapshot, case["raw"])
     if selected["status"] != "covered":
         return {"decision": "unknown", "parser_id": None, "dispatch_status": selected["status"]}
@@ -137,7 +137,7 @@ def derive_verdict(case: dict) -> dict:
         # сломанный инвариант движка (тот же guard, что в engine.execute_observation)
         raise RuntimeError("covered dispatch without parser result")
     current = next(item for item in snapshot.parsers if item.parser_id == parser_id)
-    base = load_release(case["base_release"])
+    base = runtime.load_release(case["base_release"])
     base_parser = None if base is None else next(
         (item for item in base.parsers if item.parser_id == parser_id), None,
     )
@@ -152,7 +152,7 @@ def derive_verdict(case: dict) -> dict:
 
 def workspace_summary(case: dict, form: CaseForm) -> dict:
     """Компактное актуальное состояние вместо повторной истории больших tool calls."""
-    draft = get_draft(form.draft_id) if form.draft_id else None
+    draft = runtime.get_draft(form.draft_id) if form.draft_id else None
     working = None
     if draft is not None:
         snapshot = draft["snapshot"]
@@ -206,7 +206,7 @@ def case_status(case_id: str) -> dict:
 
 
 def mark_submitted(case_id: str, response) -> dict:
-    with session_scope() as session:
+    with runtime.session_scope() as session:
         case = case_repository.get_case(session, case_id, for_update=True)
         if case is None:
             return {"ok": False, "error": "case_not_found", "case_id": case_id}
@@ -220,7 +220,7 @@ def mark_submitted(case_id: str, response) -> dict:
 
 
 def attach_research(case_id: str, research_id: int) -> dict:
-    with session_scope() as session:
+    with runtime.session_scope() as session:
         updated = case_repository.attach_research(session, case_id, research_id)
     return {"ok": updated is not None, "case": updated}
 

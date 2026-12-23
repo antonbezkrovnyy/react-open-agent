@@ -10,14 +10,18 @@
 - `docs/refactoring/PROGRESS.md` — журнал выполненных шагов.
 - `docs/refactoring/PLAN-legacy-removal.md` — план удаления legacy и статус.
 
-## Что уже сделано и запушено
+## Что уже сделано на `main` (ещё не запушено)
 
-1. Web заархивирован и удалён (вне scope).
-2. Normalization: удалён legacy `claim_due`.
-3. Parser+Normalization: удалён Exchange-мост `normalization_to_parser`; доставка
-   требований переведена на typed storage; Parser Dream читает typed и закрывает
-   через read-back.
-4. Все проверки зелёные (кроме opt-in ClickHouse — ожидаемо skip).
+1. Web, Coordinated Workflow, Rule Orchestration и Rust crate заархивированы и
+   удалены из активного дерева; coordinated-швы убраны из всех трёх агентов.
+2. S1/S2: безопасная retention-политика проверок и 9 behavioral baseline tests.
+3. S6 (Taxonomy): `RuntimeMpTaxonomy` / `RuntimeNativeTaxonomy`.
+4. S6 (Normalization): `RuntimeNormalization`.
+5. S6 (Parser): `RuntimeParser` вместо модульного function-фасада и отдельный
+   `AuthoringParser`; мигрированы Parser и Normalization consumers.
+6. Последние проверки зелёные: Parser 215 fast + 78 db + 3 baseline;
+   Normalization 195 fast + 126 db + 2 baseline; Taxonomy 315 fast + 6 db +
+   4 baseline. Полные факты и предупреждения — `PROGRESS.md`.
 
 ## Решения, которые уже приняты владельцем
 
@@ -35,17 +39,16 @@
 
 ## Что делать дальше
 
-1. **Решения D0–D14 собраны** (см. `DECISIONS.md`, статусы `принято 2026-12-23`).
-2. **План срезов написан и отревьюен** — `docs/refactoring/PLAN-slices.md` (v3).
-   Остались решение-гейты: D3a (rule_orchestration), D1a/D1b/D1c, под-вопросы
-   D2/D6 — фиксируются на соответствующих срезах.
-3. **D13 — gate:** получить у владельца отдельное разрешение с перечнем
-   разрешённых срезов (реализация без него не начинается). P0 (архивация
-   диагностики) — обязателен до destructive-срезов (S5/S13), сам начинается
-   только после разрешения владельца.
-4. Первый большой срез (S6+S7): **переименование runtime/authoring (D1) +
-   перенос общей механики в agent_core (D5b/D11) + миграция на Neuraldeep Qwen XL (D14)**.
-5. Tier B (S13, старые данные/миграции) — только после архивации диагностики (P0).
+1. **Завершить S6:** канонический `map_normalized` + явный `map_raw` (D1a),
+   authoring-имена `AuthoringNativeTaxonomy` / `AuthoringMpTaxonomy` /
+   `AuthoringNormalization`, dual-mode Taxonomy CLI и решения D1b/D1c.
+2. **Затем S7:** перенос повторяющейся механики requirements и LLM-контура в
+   `agent_core`, единый Neuraldeep Qwen ∞ XL config, embeddings и runtime ID.
+   После loop/prompt/core обязательны live smoke всех затронутых consumers.
+3. **P0 обязателен до S5/S13:** архивация диагностики с restore-check ещё не
+   выполнялась; destructive per-mode DB и legacy-миграции без неё не начинать.
+4. Независимые следующие срезы после их предусловий: S9 Logicore, S11 test
+   classification, S12 pyright strict.
 
 ## Правила работы (из корня)
 

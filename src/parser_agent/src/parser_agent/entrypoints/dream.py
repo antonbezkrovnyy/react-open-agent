@@ -19,7 +19,7 @@ from parser_agent.domain.models.requirements import ExtractionRequirement
 from parser_agent.engine import compaction_equivalence, execute_observation, execute_parser
 from parser_agent.services import exchange as exchange_service
 from parser_agent.services import requirements as requirement_service
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 from parser_agent.services.dream import (
     DreamProposal,
     DreamRequest,

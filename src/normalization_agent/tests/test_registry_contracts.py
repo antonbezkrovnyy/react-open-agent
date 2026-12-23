@@ -122,7 +122,7 @@ def test_total_observation_handles_resource_rejection_from_multiple_parsers(monk
 
 
 def test_parser_execute_tool_uses_total_observation_contract(monkeypatch):
-    from parser_agent.services import runtime as registry_storage
+    from parser_agent.services.runtime import runtime as registry_storage
     from parser_agent.agent import tools as registry_tools
 
     snapshot, normalization_snapshot = runtime_snapshot()

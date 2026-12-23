@@ -40,7 +40,7 @@ load_dotenv(ROOT.parent / "parser_agent" / ".env")
 from fastapi.testclient import TestClient
 from normalization_agent.domain.models.registry import FieldDefinition, NormalizationSnapshot
 from normalization_agent.services.runtime import NormalizationService
-from parser_agent.services import runtime as parser_runtime
+from parser_agent.services.runtime import runtime as parser_runtime
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot

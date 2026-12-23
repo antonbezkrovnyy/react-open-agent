@@ -16,7 +16,7 @@ from parser_agent.domain import (
     ResearchReport,
     explain_error,
 )
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 from parser_agent.engine import (
     authoring_issues,
     build_snapshot,

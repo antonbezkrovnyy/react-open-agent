@@ -171,6 +171,9 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   readiness и sanitized `/v1/config`. `POST /v1/research` — отдельный явный LLM-authoring вход для
   unknown RAW: обычный bounded loop, case/research/tools, gated save/publish и обязательный replay.
   Полный трёхагентский runtime + `authoring=auto|never` — корневой `RUNTIME.md`.
+  `RuntimeParser` — stateless runtime-класс с общим инстансом `runtime` для deterministic
+  execution/read models; `AuthoringParser` — отдельный research-контроллер с injected
+  agent runner/factory и обязательным replay через `RuntimeParser`.
 - `X-Runtime-Run-Id` коррелирует Gateway run с observation traces и Code Evolution runs. Migration 0010
   добавляет `runtime_run_id` в `parser_observation_traces` и `parser_analysis_runs`; read APIs возвращают
   traces/feedback/analysis без host paths, фильтруются по точному external ID.

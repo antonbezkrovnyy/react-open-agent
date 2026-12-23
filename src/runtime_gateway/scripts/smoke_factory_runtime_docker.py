@@ -154,10 +154,10 @@ def verify_s3_multipart(endpoint: str) -> dict:
 
 
 def seed_and_verify(environment: dict[str, str]) -> dict:
-    from normalization_agent.services.runtime import NormalizationService
+    from normalization_agent.services.runtime import RuntimeNormalization
     from taxonomy_agent.domain.models.factory import FACTORY_ARCHIVE_SCHEMA_VERSION, FactoryArchiveEnvelope
     from taxonomy_agent.engine.factory import apply_factory
-    from taxonomy_agent.services.factory import FactoryService
+    from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
     from taxonomy_agent.services.factory_archive import FactoryArchiveStore
     from taxonomy_agent.services.factory_core import CORE_COLUMNS
     from taxonomy_agent.services.factory_persistence import FactoryPersistenceService
@@ -180,8 +180,8 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     })
     spec, candidate, active_parser, active_normalization = seed_parser_and_normalization()
     selected, observation = selected_observation(spec, candidate, active_parser, active_normalization)
-    normalization_service = NormalizationService(active_parser, active_normalization)
-    factory_service = FactoryService(normalization_service)
+    normalization_service = RuntimeNormalization(active_parser, active_normalization)
+    factory_service = RuntimeNativeTaxonomy(normalization_service)
     published = factory_service.publish_genesis(build_genesis(observation))
     assert published["ok"] is True, published
     active_factory = factory_service.load_active()

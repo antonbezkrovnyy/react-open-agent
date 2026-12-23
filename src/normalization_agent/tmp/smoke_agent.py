@@ -23,7 +23,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(HERE.parent / "parser_agent" / ".env")
 
-from parser_agent.services import runtime as parser_runtime  # noqa: E402
+from parser_agent.services.runtime import runtime as parser_runtime  # noqa: E402
 from normalization_agent.storage import db as norm_db  # noqa: E402
 from normalization_agent.storage.models import Base as NormBase  # noqa: E402
 

@@ -5,7 +5,7 @@ import pytest
 
 from parser_agent.domain import TypedFinding
 from parser_agent.entrypoints import trace_analysis
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 from parser_agent.storage import observation_traces
 from tests.characterization_support import characterization_snapshot
 

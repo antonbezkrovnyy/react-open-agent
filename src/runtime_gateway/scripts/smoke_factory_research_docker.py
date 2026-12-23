@@ -162,9 +162,9 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         "PARSER_ENV_FILE": str(ROOT / "src" / "runtime_gateway" / "tmp" / "missing-smoke.env"),
     })
 
-    from normalization_agent.services.runtime import NormalizationService
+    from normalization_agent.services.runtime import RuntimeNormalization
     from normalization_agent.storage.releases import load_active as load_active_normalization
-    from taxonomy_agent.services.factory import FactoryService
+    from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 
     spec, _, active_parser = seed_parser()
     selected = next(
@@ -193,8 +193,8 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         initial = response.json()
         active_normalization = load_active_normalization()
         assert active_normalization.version > 0 and active_normalization.normalization_profiles
-        normalization_service = NormalizationService(active_parser, active_normalization)
-        factory_service = FactoryService(normalization_service)
+        normalization_service = RuntimeNormalization(active_parser, active_normalization)
+        factory_service = RuntimeNativeTaxonomy(normalization_service)
         active_factory = factory_service.load_active()
         assert active_factory is not None
         assert_factory_result(initial, active_factory)

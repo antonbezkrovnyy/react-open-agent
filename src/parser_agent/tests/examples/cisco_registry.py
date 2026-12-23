@@ -3,7 +3,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from parser_agent.services import runtime as registry_storage
+from parser_agent.services.runtime import runtime as registry_storage
 from parser_agent.engine import build_snapshot, enrich_record_schemas, execute_parser
 from parser_agent.domain import Atom, CaptureCondition, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, RegistrySnapshot, SourceRef, make_layer
 

@@ -1,6 +1,6 @@
 from parser_agent.domain.models import ParserResponse
 from parser_agent.engine import dispatch, execute_parser
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 
 
 def schema_drift(report_schema: list, parser_schema: list) -> dict:

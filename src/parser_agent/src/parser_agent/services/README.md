@@ -13,10 +13,14 @@ Services — оркестрирующий слой: из смысла движк
 
 Слой делает три группы работ.
 
-1. **Жизнь реестра.** `runtime` — фасад: единственный модуль пакета, который
-   знает, как собрать `SessionFactory`; `publication` — единственный путь, по
-   которому снапшот становится релизом; `research` — сохранение отчётов
-   исследования с пересчётом семантики; `pack` — вынос куска реестра в YAML.
+1. **Жизнь реестра.** `RuntimeParser` — stateless runtime-класс: единственный
+   сервис пакета, который знает, как собрать `SessionFactory`; его общий инстанс
+   `runtime` не кэширует releases и безопасен для всех entry points.
+   `AuthoringParser` — контроллер исследования с инъекцией agent runner/factory;
+   deterministic replay делегирует обратно `RuntimeParser`. `publication` —
+   единственный путь, по которому снапшот становится релизом; `research` —
+   сохранение отчётов исследования с пересчётом семантики; `pack` — вынос куска
+   реестра в YAML.
 2. **Поиск и обзор.** `semantic` — embedding-индекс реестра с лексическим
    фолбэком; `dream` — read-only обзор реестра (находки, recovery,
    подготовка локализации); `workbench*` — интерактивная доводка парсеров
@@ -34,17 +38,19 @@ Services — оркестрирующий слой: из смысла движк
 | `entrypoints/dream` | `runtime` + `dream.*` (LLM-циклы живут здесь, не в services) |
 | `entrypoints/corpus` | `runtime`, `feedback`, `semantic.preflight`, `DreamRequest` |
 | `entrypoints/visualize` | `runtime.load_active` (HTML-дерево реестра) |
-| web server (`src/web`) | `runtime`, `workbench`, `dream.DreamRequest`, `pack.export_pack` |
-| `normalization_agent` | `runtime` (алиас `registry_storage`), `semantic`, `workbench.component_items`, `exchange.normalization_to_parser` (cross-agent envelope в `parser_exchange_messages`) |
+| `entrypoints/api` | `runtime` для `/v1/parse` и read models; `authoring` для `/v1/research` и requirement research |
+| `normalization_agent` | общий `RuntimeParser`-инстанс `runtime` (алиасы `registry_storage`/`parser_runtime`), `semantic`, `workbench.component_items` |
 
-web и `normalization_agent` импортируют `runtime` под алиасом
-`registry_storage`: его имена — межпакетный контракт не слабее кодов ошибок.
+`normalization_agent` импортирует общий инстанс `runtime` под алиасами
+`registry_storage`/`parser_runtime`: методы `RuntimeParser` — межпакетный
+контракт не слабее кодов ошибок.
 
 ## Карта файлов
 
 | Файл | Что в нём |
 |---|---|
-| `runtime.py` | фасад: соединение, synchronous `parse` active release, draft/release/research/feedback/localization/case операции, `run_dream`, `apply_compaction`, `counts` |
+| `runtime.py` | `RuntimeParser` + общий stateless-инстанс `runtime`: соединение, synchronous `parse`, draft/release/research/feedback/localization/case операции, requirement replay, `run_dream`, `apply_compaction`, `counts` |
+| `authoring.py` | `AuthoringParser`: bounded research и requirement research с injected agent runner/factory, typed failure и обязательный replay через runtime |
 | `cases.py` | case и слоты, active/base derive verdict, `workspace_summary`, рабочий и опубликованный draft/release, submit-гейт |
 | `publication.py` | `publish_draft` (путь релиза), `with_evidence_history`, контракт `SemanticIndexer` |
 | `research.py` | сохранение исследования + пересчёт семантики в одной транзакции |

@@ -73,7 +73,7 @@ def _database_guard(url: str | None) -> str:
 @pytest.fixture(scope="session")
 def _registry_schema():
     """Схема пересоздаётся один раз на сессию воркера; между тестами — сброс данных."""
-    from parser_agent.services import runtime as registry_storage
+    from parser_agent.services.runtime import runtime as registry_storage
     from parser_agent.storage.db import reset_schema_cache
 
     reset_schema_cache()

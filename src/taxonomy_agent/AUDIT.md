@@ -155,7 +155,7 @@ candidate отклоняется, а не исправляется контро�
   full-corpus validation; 11 обязательных LLM-запусков и resume по-прежнему нет.
 - Публикация покрыта unit/PostgreSQL gates, включая duplicate submit/publish races,
   rollback после частичной записи vectors и cross-reference scope. Отдельный live
-  `publish_draft → TaxonomyService.map()` выполнен на реальном runtime/PostgreSQL с
+  `publish_draft → RuntimeMpTaxonomy.map()` выполнен на реальном runtime/PostgreSQL с
   aware reference_time, точным event/lineage и повторным map из нового service instance.
   MP SIEM external acceptance этим не доказывается.
 - Taxonomy отсутствует в `src/web`; операторский web UI обслуживает parser и normalization.

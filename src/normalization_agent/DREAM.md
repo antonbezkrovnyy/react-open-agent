@@ -17,7 +17,7 @@ The model never publishes directly; publication remains a controller operation.
   introduced by the scheduler.
 - Review and apply are independent durable runs and have independent baselines
   in `normalization_metadata` (`dream:baseline:review` and
-  `dream:baseline:apply`). The programmatic `NormalizationService.dream` facade
+  `dream:baseline:apply`). The programmatic `RuntimeNormalization.dream` facade
   remains compatible; CLI scheduling and persistence go through
   `entrypoints.dream_runner`, the single durable run writer.
 
@@ -102,7 +102,7 @@ After a terminal run, DB artifact payloads are pruned to the latest five
 runs are exempt. **Run metadata and the file archive are never deleted by this
 retention.**
 
-Read-only APIs are available on `NormalizationService` and at module level in
+Read-only APIs are available on `RuntimeNormalization` and at module level in
 `services.runtime`:
 
 - `get_dream_run(id)` / `list_dream_runs(status, limit)`;
@@ -151,7 +151,7 @@ records deduplicate even at the cap.
 
 A record that normalizes successfully **and matches supplied expected output under
 exact golden semantics** becomes `covered` without an LLM. Otherwise the worker
-calls `NormalizationService.research(save=True, publish=False)`. It reloads the
+calls `RuntimeNormalization.research(save=True, publish=False)`. It reloads the
 exact saved draft, validates its full golden suite and the ingested expected
 output before any publication. Only then does it fence/renew the lease, reload the
 active parser release, publish that same draft through the controller, and verify

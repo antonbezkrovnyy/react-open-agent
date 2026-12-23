@@ -3,16 +3,16 @@
 Детерминированный третий контур: результат `normalization-agent` преобразуется в
 плоское событие **MaxPatrol SIEM 8.0** с полной mapping lineage. Пакет включает полный
 ordinary/semantic/hybrid search, собственную SQLAlchemy/Alembic схему и публичный
-`TaxonomyService`. Bounded LLM mapping research использует case/research/feedback и
+`RuntimeMpTaxonomy`. Bounded LLM mapping research использует case/research/feedback и
 полные JSONL-трассы; outbox и Dream здесь отсутствуют.
 
 ## Публичный runtime
 
 ```python
-from taxonomy_agent import TaxonomyService
+from taxonomy_agent import RuntimeMpTaxonomy
 from taxonomy_agent.services.reference import load_taxonomy
 
-service = TaxonomyService()  # существующий NormalizationService используется по умолчанию
+service = RuntimeMpTaxonomy()  # существующий RuntimeNormalization используется по умолчанию
 active = service.load_active()
 status = service.status()
 
@@ -199,7 +199,7 @@ status черновика. Изменения старого опубликов�
 ## Normalization → observation → MP event
 
 Единственный mapping input — `TaxonomyObservation`. Runtime вызывает существующий
-`NormalizationService.normalize`, валидирует результат как `NormalizationResult`, затем
+`RuntimeNormalization.normalize`, валидирует результат как `NormalizationResult`, затем
 `build_observation` соединяет normalized values с настоящими `ParserDefinition.description`,
 `family`, parser release и полным набором `FieldDefinition` + lineage. После этого выбирается
 active `MappingDefinition` для `parser_id + normalization_release` и вызывается чистый

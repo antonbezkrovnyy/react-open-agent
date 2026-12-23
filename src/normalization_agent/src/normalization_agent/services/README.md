@@ -8,7 +8,7 @@
 
 | Файл | Поверхность |
 |---|---|
-| `runtime.py` | `NormalizationService` — фасад для entrypoints/web: status/ingest/evidence/normalize (с опциональной сверкой captures/trace)/research + case-фасад (`start_case`, `fill_case`, `case_status`, `mark_case_submitted`, `attach_case_research`, … — имена зеркалом к parser-runtime) |
+| `runtime.py` | `RuntimeNormalization` — фасад для entrypoints: status/ingest/evidence/normalize (с опциональной сверкой captures/trace)/research + case-фасад (`start_case`, `fill_case`, `case_status`, `mark_case_submitted`, `attach_case_research`, … — имена зеркалом к `RuntimeParser`) |
 | `workbench.py` | `normalization_work` (рабочая копия под scoped parser_id), `validate_work`, `save_work`, `publish_work`; inspect/search-фасады кирпичей |
 | `publication.py` | `publish_draft` — единственный путь снапшота в релиз: stale-проверки, обе валидации, семантический индекс в той же транзакции (fail → rollback, черновик остаётся) |
 | `cases.py` | Форма наблюдения: `start_case`, `fill_form`, **`build_result` — деривация вердикта кодом** (прогон normalize на active release + черновик относительно base_release), `mark_submitted`, `attach_draft/research`, `case_was_submitted`, `cleanup_stale_cases` (GC open-кейсов → `stale`) |
@@ -18,7 +18,7 @@
 | `batch.py` | Детерминированная очередь покрытия: профиль отсутствует/устарел — парсер в очереди (прогон агентом — agent.batch) |
 | `dream.py` | Read-only dream-отчёты и компакты (`read_only: true`, `can_apply: false`) |
 | `maintenance.py` | Обслуживание реестра: дрейфы значений, кандидатов-находки для Dream |
-| `parser_registry.py` | Единый greppable-шов чтения active release парсеров (публичный runtime-фасад; осознанный интерфейс, не долг) |
+| `parser_registry.py` | Единый greppable-шов чтения active release парсеров через общий stateless-инстанс `RuntimeParser` (осознанный интерфейс, не долг) |
 
 ## Принципы
 

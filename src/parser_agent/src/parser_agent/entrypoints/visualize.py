@@ -6,7 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from parser_agent.domain.models import RegistrySnapshot
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 
 
 def tree_data(snapshot: RegistrySnapshot, summary: dict | None, observations: list[dict] | None = None) -> dict:

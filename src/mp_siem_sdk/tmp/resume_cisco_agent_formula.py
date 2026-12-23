@@ -38,7 +38,7 @@ load_dotenv(ROOT.parent / "parser_agent" / ".env")
 from agent_core.trajectory import TrajectoryRecorder
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.services.runtime import NormalizationService
-from parser_agent.services import runtime as parser_runtime
+from parser_agent.services.runtime import runtime as parser_runtime
 from taxonomy_agent import agent as taxonomy_agent
 from taxonomy_agent.services.runtime import TaxonomyService
 

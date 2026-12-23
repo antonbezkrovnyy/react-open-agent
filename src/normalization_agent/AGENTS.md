@@ -102,7 +102,7 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   Перед research при stale `profile.parser_release` обязателен существующий `agent.dream.run_dream`:
   refresh_parser_pins + regression/equivalence + publish. При failure — `normalization_maintenance_failed`,
   case не создаётся и старый profile молча не ослабляется.
-- API создаёт свежий `NormalizationService` на запрос: active parser/normalization releases могут быть
+- API создаёт свежий `RuntimeNormalization` на запрос: active parser/normalization releases могут быть
   изменены другим контейнером после старта. Не добавляй бессрочный process-local snapshot cache.
 - `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0008
   добавляет durable `normalization_traces` и analysis tables; reads идут из owning DB, без host paths.
@@ -160,8 +160,9 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   метрик, JSON-фенса, websearch-гардов и эмбеддингов переехали в
   `src/agent_core` (`llm`/`metrics`/`prompting`/`websearch`/`embedding`);
   `TODO(shared-kernel)` в pyproject нет, в allowlist остались 4 осознанных
-  межпакетных интерфейса: фасад `parser_agent.services.runtime` (×2 — публичный
-  контракт парсера), feedback-мост (`services.feedback`) и `component_items`
+  межпакетных интерфейса: общий stateless-инстанс `RuntimeParser` из
+  `parser_agent.services.runtime` (публичный контракт парсера), feedback-мост
+  (`services.feedback`) и `component_items`
   workbench (рантайм-форма компонентов парсера; кандидат на пересмотр с третьим
   агентом). `parser_agent.config`/`domain`/`engine` — публичная библиотечная
   поверхность, швами не считаются.

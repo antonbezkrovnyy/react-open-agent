@@ -3,10 +3,7 @@
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 import hmac
-import json
-from pathlib import Path
 import threading
-from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request as HttpRequest, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -20,7 +17,8 @@ from parser_agent.config import Settings
 from parser_agent.domain.models.requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement
 from parser_agent.entrypoints import ingest, trace_analysis
 from parser_agent.services import requirements as requirement_service
-from parser_agent.services import runtime
+from parser_agent.services.authoring import authoring
+from parser_agent.services.runtime import runtime
 
 
 class ObservationRequest(BaseModel):
@@ -72,15 +70,13 @@ class RequirementExecuteRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    expected_revision: int | None = Field(default=None, ge=0, description="Exact requirement revision expected by the caller")
+    expected_revision: int | None = Field(
+        default=None, ge=0, description="Exact requirement revision expected by the caller"
+    )
 
 
 def _public_record(record: dict) -> dict:
-    return {
-        key: value
-        for key, value in record.items()
-        if key not in {"raw", "trace_path"}
-    }
+    return {key: value for key, value in record.items() if key not in {"raw", "trace_path"}}
 
 
 def _public_trace(trace: dict) -> dict:
@@ -241,147 +237,29 @@ def create_app(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
             )
-        runner = research_runner or run_observation
-        factory = agent_factory or make_agent
-        case_ids: list[str] = []
-        before = runtime.load_active()
-        trace_path = Path(settings.ingestion_trace_dir) / "api-research" / f"{uuid4().hex}.jsonl"
-        trace_metrics: dict = {}
-        try:
-            response, research_id = runner(
-                factory(target_mode),
-                request.raw,
-                show_response=False,
-                show_tools=False,
-                compact_tools=True,
-                diagnosis=request.diagnosis,
-                trace_path=trace_path,
-                trace_context={
-                    "source": "parser_api",
-                    "target_mode": target_mode,
-                    "runtime_run_id": _runtime_run_id(http_request),
-                },
-                trace_metrics=trace_metrics,
-                case_started=lambda case: case_ids.append(case["case_id"]),
-                target_mode=target_mode,
-            )
-        except Exception as error:
-            return {
-                "ok": False,
-                "error": "authoring_failed",
-                "exception_type": type(error).__name__,
-                "case_id": case_ids[0] if case_ids else None,
-            }
-        if response.parser_id is None or response.decision == "unknown":
-            return {
-                "ok": False,
-                "error": "authoring_incomplete",
-                "response": response.model_dump(mode="json"),
-                "research_id": research_id,
-                "case_id": case_ids[0] if case_ids else None,
-            }
-        parsed = runtime.parse(request.raw, response.parser_id)
-        if not parsed.get("ok"):
-            return {
-                "ok": False,
-                "error": "authoring_replay_failed",
-                "research_id": research_id,
-                "case_id": case_ids[0] if case_ids else None,
-                "parser": parsed,
-            }
-        after = runtime.load_active()
-        return _with_run_id({
-            "ok": True,
-            "response": response.model_dump(mode="json"),
-            "research_id": research_id,
-            "trace_id": trace_metrics.get("trace_id"),
-            "case_id": case_ids[0] if case_ids else None,
-            "parser": parsed,
-            "base_release": before.version,
-            "active_release": after.version,
-            "open_feedback": len(runtime.list_feedback("open", agent="parser")),
-        }, http_request)
+        result = authoring.research(
+            raw=request.raw,
+            target_mode=target_mode,
+            trace_dir=settings.ingestion_trace_dir,
+            runner=research_runner or run_observation,
+            agent_factory=agent_factory or make_agent,
+            diagnosis=request.diagnosis,
+            runtime_run_id=_runtime_run_id(http_request),
+        )
+        return _with_run_id(result, http_request) if result.get("ok") else result
 
     def default_extraction_research(current: ExtractionRequirement, checkpoint: Callable[[dict], None]) -> dict:
-        runner = research_runner or run_observation
-        factory = agent_factory or make_agent
-        trace_metrics: dict = {}
-
-        def started(case: dict) -> None:
-            checkpoint({"stage": "case_started", "case_id": case["case_id"]})
-
-        response, research_id = runner(
-            factory(target_mode),
-            current.evidence[0],
-            show_response=False,
-            show_tools=False,
-            compact_tools=True,
-            guidance=json.dumps({
-                "kind": "extraction_requirement",
-                "requirement": current.model_dump(mode="json"),
-            }, ensure_ascii=False),
-            trace_path=Path(settings.ingestion_trace_dir) / "requirements" / f"{uuid4().hex}.jsonl",
-            trace_context={
-                "source": "parser_requirement",
-                "target_mode": target_mode,
-                "runtime_run_id": current.runtime_run_id,
-                "requirement_id": current.requirement_id,
-            },
-            trace_metrics=trace_metrics,
-            case_started=started,
+        return authoring.research_requirement(
+            current,
+            checkpoint,
             target_mode=target_mode,
+            trace_dir=settings.ingestion_trace_dir,
+            runner=research_runner or run_observation,
+            agent_factory=agent_factory or make_agent,
         )
-        after = runtime.load_active()
-        parsed = runtime.parse(current.evidence[0], current.parser_id)
-        return {
-            "ok": bool(
-                response.parser_id == current.parser_id
-                and response.decision != "unknown"
-                and parsed.get("ok")
-                and after.version > current.base_parser_release
-            ),
-            "error": None if parsed.get("ok") else "requirement_research_failed",
-            "parser_release": after.version,
-            "case_id": getattr(response, "case_id", None),
-            "research_id": research_id,
-            "draft_id": getattr(response, "draft_id", None),
-            "trace_id": trace_metrics.get("trace_id"),
-            "parse": parsed,
-        }
 
     def default_extraction_replay(current: ExtractionRequirement, parser_release: int) -> dict:
-        cases = []
-        for golden in current.golden_tests:
-            parsed = runtime.parse(golden.raw, current.parser_id)
-            captures = parsed.get("captures", {})
-            if not parsed.get("ok"):
-                return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw, "parse": parsed}
-            for field, expected in golden.expected.items():
-                if captures.get(field) != expected:
-                    return {
-                        "ok": False,
-                        "error": "requirement_replay_failed",
-                        "case": golden.raw,
-                        "field": field,
-                        "expected": expected,
-                        "actual": captures.get(field),
-                    }
-            value = captures.get(current.field)
-            if value is None and not current.expected_contract.nullable:
-                return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw}
-            if value is not None:
-                minimum = current.expected_contract.minimum
-                maximum = current.expected_contract.maximum
-                if (minimum is not None or maximum is not None) and not isinstance(value, (int, float)):
-                    return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw}
-                if minimum is not None and value < minimum or maximum is not None and value > maximum:
-                    return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw}
-            cases.append({"raw": golden.raw, "captures": captures, "expected": golden.expected})
-        return {
-            "ok": True,
-            "parser_release": parser_release,
-            "readback": {"cases": cases, "errors": []},
-        }
+        return runtime.replay_extraction_requirement(current, parser_release)
 
     @app.post("/v1/requirements", dependencies=[Depends(authorize)])
     def create_requirement(request: ExtractionRequirementCreate, http_request: HttpRequest) -> dict:

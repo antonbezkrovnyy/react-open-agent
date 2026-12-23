@@ -35,7 +35,7 @@
   by the same transaction through `services.mp_artifacts`, with deterministic read-back and ZIP packaging.
   `list_latest_mp_formulas` is the complete read-only latest-per-parser source for independent Logicore Export;
   it has no list cap and performs no target-specific conversion.
-- Public `TaxonomyService.map` calls the existing NormalizationService, rebuilds its
+- Public `RuntimeMpTaxonomy.map` calls the existing RuntimeNormalization, rebuilds its
   typed result, uses actual ParserDefinition/FieldDefinition metadata, resolves the
   active mapping for parser_id + normalization_release and returns MappingResult.
   No LLM call and no RAW mapping path belongs here.

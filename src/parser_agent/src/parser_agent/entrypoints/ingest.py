@@ -10,7 +10,7 @@ from parser_agent.agent.modes import StandaloneTargetMode, add_target_mode_argum
 from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
 from parser_agent.engine import execute_observation
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 from parser_agent.storage import ingestion as outbox
 from parser_agent.storage.db import Session, advisory_unlock, try_advisory_lock, utc_datetime
 

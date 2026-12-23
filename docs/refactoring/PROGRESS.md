@@ -4,14 +4,34 @@
 
 ## 2026-12-23
 
+### S6 (Parser): RuntimeParser + AuthoringParser
+
+- Бывший модуль-фасад `services/runtime.py` преобразован в `RuntimeParser`:
+  все 50 операций стали методами; публичный function-фасад не сохранён.
+  Общий stateless-инстанс `runtime` используется Parser, Normalization и smoke
+  consumers; snapshots/releases не кэшируются.
+- Добавлен `services/authoring.py` с `AuthoringParser`: `/v1/research` и
+  extraction-requirement research используют injected runner/factory; typed
+  failures и поведение ответов сохранены. Golden requirement replay перенесён в
+  `RuntimeParser.replay_extraction_requirement`.
+- Мигрированы Parser agent/entrypoints/services/tests, Normalization aliases
+  `registry_storage`/`parser_runtime`, связанные Runtime Gateway/MP SDK smoke
+  scripts и services documentation. HTTP API стал тонким адаптером.
+- При финальном consumer-grep найдены и исправлены пропущенные прошлыми rename
+  ссылки в четырёх Factory smoke: `NormalizationService` → `RuntimeNormalization`,
+  `FactoryService` → `RuntimeNativeTaxonomy`; Taxonomy docs синхронизированы.
+- Проверки: ruff + import-linter + pyright зелёные у Parser/Normalization;
+  error-code emitters 261/303; **Parser 215 fast + 78 db + 3 baseline**,
+  **Normalization 195 fast + 126 db + 2 baseline**, **Taxonomy 315 fast + 6 db +
+  4 baseline** passed. Runtime Gateway scripts ruff green.
+- Parser не требовал live smoke: agent loop/prompt/model/agent_core не менялись.
+
 ### S6 (Normalization): переименование runtime сервиса
 
 - `NormalizationService` → `RuntimeNormalization` (runtime `/v1/normalize`),
   механический rename по 23 файлам (normalization_agent + taxonomy_agent consumers).
 - Проверки: ruff green обе; **normalization 195 fast + 126 db, taxonomy 315 fast + 6 db passed**.
-- Про Parser: его runtime — модуль-фасад `services/runtime.py` (функции, не класс),
-  поэтому класс-ренейм не нужен; runtime/authoring уже разделены на уровне
-  entry points (`/v1/parse` runtime vs `/v1/research` authoring).
+- Parser приведён к той же схеме отдельным подшагом — см. S6 (Parser) выше.
 
 ### S6 (Taxonomy): переименование runtime/authoring сервисов
 
@@ -20,7 +40,8 @@
   `FactoryService` → `RuntimeNativeTaxonomy` (runtime Native/Factory).
   Это делает runtime-контур явным по D1 (Runtime/Authoring glossary).
 - Проверки: ruff green; **315 fast + 6 db + 4 baseline passed** (taxonomy).
-- Внешних consumers у классов нет (rename содержится в taxonomy_agent).
+- Runtime Gateway Factory consumers и Taxonomy docs догружены в S6 (Parser) после
+  финального grep по всем пакетам.
 - Дальше (подшаги S6/S7): `map_normalized` canonical + `map_raw`, authoring-имена
   (AuthoringNativeTaxonomy/AuthoringMpTaxonomy), agent_core механика + Qwen XL.
 

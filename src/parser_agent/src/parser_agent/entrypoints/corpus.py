@@ -6,7 +6,8 @@ import re
 import time
 
 from parser_agent.config import Settings
-from parser_agent.services import feedback, runtime
+from parser_agent.services import feedback
+from parser_agent.services.runtime import runtime
 from parser_agent.agent.cli import make_agent
 from parser_agent.agent.modes import add_target_mode_argument, standalone_target_mode
 from parser_agent.agent.metrics import make_model_metrics

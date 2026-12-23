@@ -30,7 +30,7 @@ from parser_agent.domain import (
 )
 from parser_agent.engine import build_snapshot
 from parser_agent.engine.layers import layer_input
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 from parser_agent.services.dream import _assign_research_value
 from parser_agent.services.semantic import encode_batch, normalize_vector
 from parser_agent.storage.feedback import report_feedback

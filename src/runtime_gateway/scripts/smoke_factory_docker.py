@@ -58,7 +58,7 @@ def published_port(environment: dict[str, str], service: str, container_port: in
 
 
 def seed_parser():
-    from parser_agent.services import runtime as parser_runtime
+    from parser_agent.services.runtime import runtime as parser_runtime
     from rule_orchestration import NativeBackend, load_mp_siem_28_taxonomy, synthetic_rubackup_603_spec
 
     spec = synthetic_rubackup_603_spec()
@@ -328,9 +328,9 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         "PARSER_ENV_FILE": str(ROOT / "src" / "runtime_gateway" / "tmp" / "missing-smoke.env"),
     })
 
-    from normalization_agent.services.runtime import NormalizationService
+    from normalization_agent.services.runtime import RuntimeNormalization
     from rule_orchestration import synthetic_rubackup_603_spec
-    from taxonomy_agent.services.factory import FactoryService
+    from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 
     preview_spec = synthetic_rubackup_603_spec()
     preview_case = next(
@@ -379,7 +379,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
             "taxonomy",
         ]
 
-    factory_service = FactoryService(NormalizationService(active_parser, active_normalization))
+    factory_service = RuntimeNativeTaxonomy(RuntimeNormalization(active_parser, active_normalization))
     genesis = build_genesis(observation)
     published = factory_service.publish_genesis(genesis)
     assert published["ok"] is True, published

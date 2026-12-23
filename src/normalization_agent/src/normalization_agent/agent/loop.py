@@ -180,7 +180,7 @@ def run_suggest(
     validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
     context = NormalizationContext.model_validate(context or {}).model_dump(mode="json")
     if parser_snapshot is None:
-        from parser_agent.services import runtime as registry_storage
+        from parser_agent.services.runtime import runtime as registry_storage
         parser_snapshot = registry_storage.load_active()
     if normalization_snapshot is None:
         from normalization_agent.storage.releases import load_active

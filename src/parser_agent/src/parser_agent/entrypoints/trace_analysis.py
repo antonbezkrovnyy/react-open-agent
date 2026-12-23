@@ -13,7 +13,8 @@ from parser_agent.agent.modes import add_target_mode_argument, standalone_target
 from parser_agent.agent.prompts import TRACE_ANALYSIS_PROMPT_VERSION, trace_analysis_system_prompt
 from parser_agent.config import Settings
 from parser_agent.domain.models import TraceAnalysisReport, TypedFinding
-from parser_agent.services import observation_traces, runtime
+from parser_agent.services import observation_traces
+from parser_agent.services.runtime import runtime
 from parser_agent.storage import trace_analysis as analysis_repository
 from parser_agent.storage.db import Session, advisory_unlock, try_advisory_lock, utc_datetime
 from parser_agent.storage.models import MetadataRecord

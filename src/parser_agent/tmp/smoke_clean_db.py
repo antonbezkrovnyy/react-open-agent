@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 os.environ["PARSER_DATABASE_URL"] = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
 os.environ["PARSER_SEMANTIC_MODE"] = "lexical"
 
-from parser_agent.services import runtime  # noqa: E402
+from parser_agent.services.runtime import runtime  # noqa: E402
 
 target = runtime.engine()
 runtime.Base.metadata.drop_all(target)

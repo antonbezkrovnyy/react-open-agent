@@ -179,7 +179,7 @@ TRANSFORM_IMPLEMENTATIONS = {
 
 ### 5.4. `services/runtime.py`
 
-`NormalizationService` — фасад для entrypoints/web:
+`RuntimeNormalization` — фасад для entrypoints/web:
 
 - `status` — состояние релизов, профилей, feedback.
 - `ingest` / `evidence` / `evidence_list` — работа с evidence.

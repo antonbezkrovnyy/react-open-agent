@@ -129,7 +129,7 @@ agent/entrypoints → services → {engine, storage} → domain
 Правила форсирует import-linter (5 контрактов в pyproject, включая «Only seams
 reach into parser-agent internals»: долг shared-kernel закрыт в 2026-12
 переездом механизмов в `src/agent_core`, в allowlist остались осознанные
-межпакетные интерфейсы — runtime-фасад парсера, feedback-мост, component_items).
+межпакетные интерфейсы — общий `RuntimeParser`-инстанс парсера, feedback-мост, component_items).
 Правила правки каждого слоя — `AGENTS.md` внутри слоя
 (`domain/`, `engine/`, `storage/`, `services/`), обзор — `README.md` рядом.
 
@@ -155,8 +155,8 @@ reach into parser-agent internals»: долг shared-kernel закрыт в 2026
   submitted case и проверку exact active version/content hash после публикации.
 - Синхронный `normalization-agent ingest` по-прежнему только capture evidence и
   не заменяется outbox. Модель не сохраняет/публикует напрямую: research идёт через
-  существующий `NormalizationService.research` controller.
-- Runs/artifacts/ingestion доступны read-only через `NormalizationService` и
+  существующий `RuntimeNormalization.research` controller.
+- Runs/artifacts/ingestion доступны read-only через `RuntimeNormalization` и
   `services.runtime`: `get_dream_run`/`list_dream_runs`,
   `get_dream_artifact`/`list_dream_artifacts`, `get_ingestion`/`list_ingestion`.
 

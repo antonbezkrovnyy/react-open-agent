@@ -36,7 +36,7 @@ from dotenv import load_dotenv
 load_dotenv(ROOT.parent / "parser_agent" / ".env")
 
 from agent_core.trajectory import TrajectoryRecorder
-from parser_agent.services import runtime as parser_runtime
+from parser_agent.services.runtime import runtime as parser_runtime
 from normalization_agent.storage.models import Base as NormalizationBase
 from normalization_agent.storage.db import SCHEMA_READY
 

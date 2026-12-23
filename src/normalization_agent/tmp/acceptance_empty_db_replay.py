@@ -45,7 +45,7 @@ from normalization_agent.storage.feedback import list_feedback  # noqa: E402
 from normalization_agent.storage.models import Base as NormBase  # noqa: E402
 from normalization_agent.storage.releases import load_active  # noqa: E402
 from parser_agent.engine import execute_observation  # noqa: E402
-from parser_agent.services import runtime as parser_runtime  # noqa: E402
+from parser_agent.services.runtime import runtime as parser_runtime  # noqa: E402
 
 
 def _write_json(path: Path, value: object) -> None:

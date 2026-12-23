@@ -6,7 +6,7 @@ from threading import RLock
 from langchain.agents.middleware import before_model
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from parser_agent.config import Settings
-from parser_agent.services import runtime as case_runtime
+from parser_agent.services.runtime import runtime as case_runtime
 
 
 MARKER = re.compile(r"TRAJECTORY_CHECKPOINT:\d+")

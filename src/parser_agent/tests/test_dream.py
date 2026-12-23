@@ -338,7 +338,7 @@ def test_apply_compaction_publishes_equivalent_release(postgres_registry):
 def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgres_registry, monkeypatch):
     from parser_agent.services import exchange as exchange_service
     from parser_agent.services import requirements as requirement_service
-    from parser_agent.services import runtime as parser_runtime
+    from parser_agent.services.runtime import runtime as parser_runtime
 
     snapshot = publishable_compactable_snapshot()
     saved = postgres_registry.save_draft(snapshot)
@@ -483,7 +483,7 @@ def test_apply_dream_keeps_mail_open_when_gate_fails(postgres_registry, monkeypa
     )
 
     from parser_agent.entrypoints import dream as dream_entrypoint
-    from parser_agent.services import runtime as parser_runtime
+    from parser_agent.services.runtime import runtime as parser_runtime
 
     monkeypatch.setattr(
         parser_runtime, "apply_compaction", lambda: {"ok": False, "error": "compaction_equivalence_failed"}
@@ -656,7 +656,7 @@ def test_research_is_translated_into_russian_without_changing_original(postgres_
     model = FakeLocalizationModel()
 
     from parser_agent.entrypoints import dream as dream_entrypoint
-    from parser_agent.services import runtime as parser_runtime
+    from parser_agent.services.runtime import runtime as parser_runtime
 
     localized = dream_entrypoint.apply_localization(model)
 

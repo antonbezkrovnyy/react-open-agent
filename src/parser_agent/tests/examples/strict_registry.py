@@ -1,4 +1,4 @@
-from parser_agent.services import runtime as registry_storage
+from parser_agent.services.runtime import runtime as registry_storage
 from parser_agent.engine import build_snapshot, execute_parser
 from parser_agent.domain import FieldSpec, ParserDefinition, RegistrySnapshot
 

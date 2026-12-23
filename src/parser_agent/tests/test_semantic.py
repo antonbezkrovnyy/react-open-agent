@@ -390,7 +390,7 @@ def test_parallel_embedding_upsert_is_atomic(postgres_registry):
 
 
 def _upsert_embedding(document):
-    from parser_agent.services import runtime
+    from parser_agent.services.runtime import runtime
     from parser_agent.storage import semantic_index
 
     with runtime.session_scope() as session:

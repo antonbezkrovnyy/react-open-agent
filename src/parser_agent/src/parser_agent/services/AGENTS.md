@@ -9,10 +9,10 @@ services такое и зачем; этот файл — как здесь ме�
 |---|---|
 | Services импортируют только domain, engine, storage, config; ничего про agent/entrypoints | import-linter («Services do not depend on adapters above them») |
 | Сетевые вызовы (embedding-endpoint, SearXNG) живут только здесь; к БД — через storage, своих подключений нет. Движок не знает ни о чём из этого | ревью; контракт слоёв |
-| `publish_draft` — единственный путь снапшота в релиз. Прямых записей `ReleaseRecord` мимо него нет ни у кого (entrypoints/web/normalization идут через `runtime`) | ревью; `test_registry.py` |
+| `publish_draft` — единственный путь снапшота в релиз. Прямых записей `ReleaseRecord` мимо него нет ни у кого (entrypoints/normalization идут через `RuntimeParser`) | ревью; `test_registry.py` |
 | Публикация и исследование атомарны: семантический индекс пересчитывается в той же транзакции, fail индекса — rollback; черновик остаётся unpublished | `test_semantic.py` |
 | Деградация семантики — не отказ: поиск отвечает всегда, честный `mode` в каждом ответе (`semantic` / `lexical` / `lexical_fallback:<диагноз>`); падение провайдера выражается mode-строкой, не исключением | `test_semantic.py` |
-| `runtime` — межпакетный фасад: web и `normalization_agent` импортируют его под алиасом `registry_storage`. Удаление/переименование любого его имени — breaking change для соседей; перед правкой — grep по трём пакетам (parser_agent, web, normalization_agent). Ре-экспорты живут, пока у имени есть потребитель | grep-ревью; аудит |
+| `RuntimeParser` — stateless runtime-класс; общий инстанс `runtime` — межпакетный контракт. `normalization_agent` импортирует его под алиасами `registry_storage`/`parser_runtime`. Модульного function-фасада больше нет: вызовы идут через методы инстанса. `AuthoringParser` получает agent runner/factory инъекцией и не импортирует agent-слой. Изменение публичных методов — breaking change; перед правкой — grep по parser/normalization/runtime consumers | grep-ревью; аудит |
 | Публичные операции возвращают словарь с `ok`; исключение наружу — только сломанный инвариант хранилища (например, отсутствующий metadata `active_release`), никогда — данные | ревью; тесты |
 | Новый код ошибки — вместе с закрытием каталога (запись в `ERROR_CATALOG` + bare-литерал в тестах) | `just error-codes` |
 | Dream строго read-only: отчёты несут `read_only: true`, `can_apply: false`, `DREAM_NOTE`; применение — право LLM-цикла в `entrypoints/dream.py`, в services его быть не может | `test_dream.py`, ревью |
@@ -25,7 +25,8 @@ services такое и зачем; этот файл — как здесь ме�
 
 | Правка | Влечёт | Что проверить |
 |---|---|---|
-| Имя/сигнатура в `runtime` | web server, `normalization_agent`, фикстуры обоих пакетов (алиас `registry_storage`) | grep по трём пакетам, тесты обоих |
+| Имя/сигнатура в `RuntimeParser` | Parser entrypoints/agent, `normalization_agent`, runtime smoke scripts, фикстуры обоих пакетов | grep по consumers, тесты Parser/Normalization и baseline |
+| Метод `AuthoringParser` или форма его результата | `/v1/research`, requirement execution, injected research runners | `test_api.py`, `test_requirements.py` |
 | Форма `publish_draft`-ответа, статусы draft (`stale/rejected/published`) | web UI, `agent/tools.py`, черновики в БД | `test_registry.py`, тесты web |
 | `documents()` / формат индекса | все эмбеддинги в БД: state-хэш изменится, полная переиндексация (дорого, но корректно) | `test_semantic.py` |
 | Mode-строки semantic | диагностика web и тесты, пинящие `lexical_fallback:<diag>` | `test_semantic.py` |

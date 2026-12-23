@@ -20,7 +20,7 @@ from parser_agent.config import Settings
 from parser_agent.domain.models.primitives import canonical_hash
 from parser_agent.entrypoints import dream as dream_entrypoint
 from parser_agent.services import exchange as exchange_service
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 from parser_agent.services.dream import DreamRequest
 from parser_agent.storage import dream_artifacts, dream_runs
 from parser_agent.storage.db import advisory_unlock, try_advisory_lock, utc_datetime

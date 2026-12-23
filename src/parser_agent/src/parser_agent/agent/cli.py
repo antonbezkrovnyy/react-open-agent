@@ -7,7 +7,7 @@ from langgraph.config import get_stream_writer
 
 from parser_agent.config import Settings
 from parser_agent.engine import execute_observation
-from parser_agent.services import runtime
+from parser_agent.services.runtime import runtime
 from .checkpoint import trajectory_checkpoint
 from .limits import compaction_settings
 from .middleware import handle_tool_errors

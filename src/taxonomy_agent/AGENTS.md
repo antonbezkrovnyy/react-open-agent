@@ -24,7 +24,7 @@
 - `save_draft` принимает только version 0; `publish_draft` — единственный release path.
   Draft-id включает base_release + normalization_release + snapshot. Публикация
   валидирует все mappings/evidence, монотонна и атомарна с semantic reindex.
-- Runtime `map` использует существующий `NormalizationService`, настоящие
+- Runtime `map` использует существующий `RuntimeNormalization`, настоящие
   ParserDefinition/FieldDefinition и возвращает только `MappingResult`.
 - Вердикты `reuse/extend/new_mapping/blocked` выводит код из base/candidate и
   валидации; `CaseForm` слота verdict не имеет. Модель возвращает decision, который
@@ -116,7 +116,7 @@ text/content_hash. Индекс
   `mp_formula`; controller независимо повторяет official compile/replay перед publication.
   `coordinated` дополнительно включает neutral payload. Собранный prompt всегда получает и
   `service.taxonomy`, и target mode, поэтому 28.0 guidance не подменяется 8.0.
-- `TaxonomyService(..., taxonomy="mp_siem_28.0")` явно выбирает 28.0 runtime/search/publication;
+- `RuntimeMpTaxonomy(..., taxonomy="mp_siem_28.0")` явно выбирает 28.0 runtime/search/publication;
   default `mp_siem_8.0` не меняется. Одна БД не используется как два одновременных active
   taxonomy registry: cross-reference active release отклоняется typed scope error.
 - `CoordinatedEventPayload` содержит только neutral EventFacts-equivalent значения, не MP
@@ -130,7 +130,7 @@ text/content_hash. Индекс
 - `domain/models/factory.py` фиксирует Core v2 из десяти полей; `event_type` — массив semantic dictionary values с
   `module_refs`, `event_modules` — точные имена фактически применённых modules. Обязательный model-authored
   `origin_v1` — обычная extension без `FactoryResult.origin`. Core v1 читается через legacy-aware replay/hash gates.
-- `FactoryService` отделён от MP `TaxonomyService`. Migration 0007 хранит exact Factory releases/drafts;
+- `RuntimeNativeTaxonomy` отделён от MP `RuntimeMpTaxonomy`. Migration 0007 хранит exact Factory releases/drafts;
   empty DB не имеет synthetic snapshot. Genesis и последующие drafts публикуются только после exact evidence/
   regression gates; active metadata и draft rows блокируются в одной транзакции.
 - Migration 0008 добавляет per-record archive/Core state. `POST /v1/factory/persist` сохраняет versioned
@@ -190,18 +190,18 @@ text/content_hash. Индекс
   и `TAXONOMY_TRACE_DIR` (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы
   в `config.ApiSettings`; native сохраняет mapping-only behavior, MP требует downloadable XP.
 - `POST /v1/map` принимает полный NormalizationResult и обе upstream release identities. Публичный
-  `TaxonomyService.map_normalized` сверяет их с активными реестрами, заново присоединяет trusted
+  `RuntimeMpTaxonomy.map_normalized` сверяет их с активными реестрами, заново присоединяет trusted
   parser/field metadata и вызывает `apply_mapping`; повторной нормализации и LLM-вызова нет.
 - Отдельный `POST /v1/research` принимает typed NormalizationResult + releases, запускает durable case и
   live agent с `allow_save=True + allow_publish=True`, затем выполняет `map_normalized` replay. Gateway
   вызывает его только при `taxonomy_mapping_not_found` или `taxonomy_mp_artifact_not_found`;
   blocked/replay failure не считаются событием.
   Перед research при stale `MappingDefinition.normalization_release` вызывается
-  `TaxonomyService.refresh_normalization_release`: fresh observations + exact-event replay всех stale
+  `RuntimeMpTaxonomy.refresh_normalization_release`: fresh observations + exact-event replay всех stale
   evidence и только затем rebase через обычный publish. При изменении смысла —
   `taxonomy_maintenance_failed`, numeric pin молча не меняется и case не создаётся.
 - HTTP API создаёт свежий runtime service на запрос, чтобы видеть releases, опубликованные после старта.
-  Существующий `TaxonomyService.map(parser_id, raw, context)` остаётся совместимым библиотечным путём.
+  Существующий `RuntimeMpTaxonomy.map(parser_id, raw, context)` остаётся совместимым библиотечным путём.
 - `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0003
   добавляет durable `taxonomy_traces` и analysis tables; reads идут из owning DB, без host paths. `durable_trajectory`
   записывает `running` row после каждого event/model/tool call; финальный `save_from_file` лишь обновляет status/IDs.

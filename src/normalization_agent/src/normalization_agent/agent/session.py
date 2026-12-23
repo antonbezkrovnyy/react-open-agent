@@ -313,7 +313,7 @@ class NormalizationSession:
         if not result.get("ok"):
             return result
         artifact = result["requirement"]
-        from parser_agent.services import runtime as parser_runtime
+        from parser_agent.services.runtime import runtime as parser_runtime
         created = parser_runtime.create_extraction_requirement({
             "sender": "normalization",
             "recipient": "parser",

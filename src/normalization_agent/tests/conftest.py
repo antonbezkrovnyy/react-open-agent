@@ -73,7 +73,7 @@ def _drop_versions(connection) -> None:
 
 
 def _tables():
-    from parser_agent.services import runtime as registry_storage
+    from parser_agent.services.runtime import runtime as registry_storage
 
     from normalization_agent.storage.models import Base
 
@@ -83,7 +83,7 @@ def _tables():
 @pytest.fixture(scope="session")
 def _registry_schema():
     """Схема обоих контуров создаётся один раз на сессию воркера; между тестами — сброс данных."""
-    from parser_agent.services import runtime as registry_storage
+    from parser_agent.services.runtime import runtime as registry_storage
 
     from normalization_agent.storage import db as normalization_db
     from normalization_agent.storage.models import Base
@@ -120,7 +120,7 @@ def _reset_data(target) -> None:
     """
     from sqlalchemy import inspect as sa_inspect
 
-    from parser_agent.services import runtime as registry_storage
+    from parser_agent.services.runtime import runtime as registry_storage
 
     from normalization_agent.storage import db as normalization_db
     from normalization_agent.storage.models import Base
