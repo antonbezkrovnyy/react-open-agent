@@ -103,9 +103,10 @@
 - Проверки: **agent_core 60**, Parser **215 fast + 78 db + 3 baseline**,
   Normalization **197 fast + 126 db + 2 baseline**, Taxonomy **323 fast + 6 db +
   4 baseline**; ruff/import-linter/pyright и error-code contracts зелёные.
-- **Live Qwen smoke и provider-backed переиндексация не выполнены:** Neuraldeep
-  credential отсутствует; существующий Parser `.env` использует GPT Lab. Старый
-  provider не подставлялся. S7 остаётся активным до live smoke всех consumers.
+- Provider smoke после получения credentials: Qwen chat ответил `OK`, embedding —
+  2560 dimensions/unit norm. `/v1/limits` показал 30 RPM/3 inflight; +3/60 не
+  подтверждено. Полный live agent smoke и provider reindex фиксируются отдельно;
+  старый provider не подставлялся.
 
 ### S6: dual-mode CLI + D1b/D1c, срез завершён
 

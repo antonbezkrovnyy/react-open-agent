@@ -13,12 +13,10 @@
 | Нормализатор (capture → record) | `src/normalization_agent/AGENTS.md` |
 | Таксономия (normalized → MP SIEM) | `src/taxonomy_agent/AGENTS.md` (+ `AUDIT.md`) |
 | Общее ядро механизмов | `src/agent_core/AGENTS.md` (расширения — обсуждать до кода) |
-| Combined authoring workflow | `src/coordinated_workflow/AGENTS.md` (точка входа RAW/corpus; вызывает агентов и rule library) |
+| Archived Coordinated/Rule Orchestration | Только git history + `archives/`; активных consumers и instructions больше нет |
 | Синхронный runtime для сообщений | `src/runtime_gateway/AGENTS.md` + корневые `RUNTIME.md`/`compose.yaml` (HTTP-only, без LLM/публикаций) |
-| RuleSpec/RuleBundle и backends | `src/rule_orchestration/AGENTS.md` (детерминированная библиотека coordinated workflow; без LLM/runtime) |
 | Официальный MP SDK adapter | `src/mp_siem_sdk/AGENTS.md` (rcc/normalizer-cli и reference search; без своего XP) |
 | Logicore normalization export | `src/logicore_export/AGENTS.md` + `src/mpsiem_xp_converter/AGENTS.md` (HTTP-only source; без БД/LLM) |
-| Веб-оператор | `src/web/` (README/pyproject пакета) |
 | Инфраструктура | `src/parser_agent/compose.yaml` (standalone parser), `src/deploy/compose.yaml` (shared/legacy) |
 
 ## Непреодолимые правила (работают везде)
@@ -71,10 +69,6 @@
   MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`; БД/agents/Factory/Gateway он не импортирует.
   Vendored `src/mpsiem_xp_converter` используется только через публичный normalization facade;
   failed rules пропускаются без LLM/repair и не считаются Logicore runtime acceptance.
-- Coordinated Workflow (`src/coordinated_workflow`) — опциональная точка входа новых
-  RAW/corpus для combined authoring. Вызывает parser/normalization/taxonomy через их
-  контракты и затем rule library; standalone parser его не импортирует. Текущий срез —
-  RuBackup onboarding/reuse, не универсальный clean-slate generator и не production data plane.
 - Runtime Gateway (`src/runtime_gateway`) — отдельный HTTP-only composition root: RAW → captures →
   normalized → event. Не импортирует агентов и сам не пишет cases/drafts/releases. В `authoring=auto`
   отсутствующие parser/profile/mapping/XP исследуются через owning `/v1/research` и их gates, затем replay;
@@ -88,11 +82,6 @@
   Normalization/Parser RequirementControllers: durable revisions/checkpoints, waiting upstream и closing
   только после replay/read-back; Gateway лишь проксирует `/v1/requirements` и отражает run status.
   Корневой Compose не включает Web/Rust и не заявляет production HA/TLS.
-- Rule Orchestration (`src/rule_orchestration`) — детерминированная библиотека Semantic
-  RuleSpec, RuleBundle и target backends, вызываемая coordinated workflow. Это не четвёртый
-  LLM-агент, runtime или общее ядро: reverse imports запрещены, MP/KUMA-семантика в
-  `agent_core` не переносится. Первый срез — Native и MP SIEM 28.0; заготовки без потребителя
-  запрещены.
 - Code Evolution (`src/parser_agent/CODE_EVOLUTION.md`) — отдельный работающий
   read-only контур анализа сохранённых observation traces и open feedback после
   каждых 5 новых parser ID. Typed findings хранятся в СУБД; кода/Registry он не
@@ -100,6 +89,10 @@
 - Parser ingestion (`src/parser_agent/entrypoints/ingest.py` + `api.py` + `SETTINGS.md`) —
   persistent RAW outbox и HTTP API: target-scoped dedup/locks, attempts, retry/dead_letter,
   per-record traces. Это authoring/research input, не production data plane и не задача Dream.
+- Runtime/Authoring — общий glossary: `RuntimeParser`/`AuthoringParser`,
+  `RuntimeNormalization`/`AuthoringNormalization`, `RuntimeMpTaxonomy`/`RuntimeNativeTaxonomy`
+  и соответствующие Authoring controllers. Runtime не вызывает LLM; authoring только unknown.
+  Gateway readiness сверяет Native/MP modes до трафика (D1c).
 
 ## Ритуалы проверки
 
@@ -113,12 +106,14 @@
   parser, normalization и taxonomy; у taxonomy `just db` требует заданный database URL).
 - **После правок цикла/промптов/ядра обязателен live-smoke** на живой LLM
   (скрипты `tmp/smoke_*`); правки ядра — смоки ВСЕХ затронутых потребителей.
-  Smoke-скрипты должны усекать свою трассу перед прогоном (recorder append-only).
+  Smoke использует run-specific resources и append-only трассы; не усекать общий
+  recorder и не перезаписывать прошлые reports.
 - Фидбеки модели после живых прогонов разбираются сразу (`feedback-list` /
   `list_feedback`): ящик живёт в пересоздаваемой `parser_test`, вечная память —
   только трассы.
-- **Не параллелить БД-голодные прогоны**: смоки и одиночные тест-прогоны дропают
-  `parser_test` — «гонки» чаще всего собственные, а не настоящие. Исключение —
+- **Не параллелить БД-голодные прогоны**: legacy smoke и одиночные тест-прогоны
+  могут пересоздавать только `parser_test`; новые live smoke используют отдельные
+  Compose projects/БД и не дропают общую БД. Исключение для unit DB —
   `pytest -m db -n N` (конфесты пакетов с xdist дают воркерам клоны `parser_test_gwN`),
   но смоку на `parser_test` с параллельным прогоном всё равно не смешивай.
 - Модель детерминирована по температуре, но прогон не детерминирован: сверяй
