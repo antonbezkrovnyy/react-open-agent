@@ -40,8 +40,8 @@
 
 - **D3a** — судьба `rule_orchestration` (default: заархивировать вместе с
   coordinated; уточнить на S3).
-- **D1a/D1b/D1c** — `map`→`map_raw`/удалить; MP mapping-only mode; startup
-  handshake. На S6.
+- **D1b/D1c** — MP mapping-only mode; startup handshake. На S6. D1a закрыт:
+  выбран явный `map_raw` без compatibility-alias.
 - **D2-подвопросы** — reference-specific изоляция registries/тестов, устранение
   расхождения code-default 8.0 vs Compose-default 28.0, `latest-formulas` без
   reference в ключе. На S5.
@@ -167,8 +167,8 @@
 - **Спецификация:** переименование сервисов по схеме Runtime/Authoring
   (`FactoryService` → `RuntimeNativeTaxonomy`/`AuthoringNativeTaxonomy`,
   `TaxonomyService` → `RuntimeMpTaxonomy`/`AuthoringMpTaxonomy`, аналогично
-  Parser/Normalization). Канонический вход `map_normalized`; `map` → `map_raw`
-  или удалить (D1a). Уточнить D1b (mapping-only mode) и D1c (handshake).
+  Parser/Normalization). Канонический вход `map_normalized`; сырой MP convenience
+  переименован в `map_raw` без alias (D1a). Уточнить D1b (mapping-only mode) и D1c (handshake).
   D5 #3: CLI умеет оба режима (MP и Native/Factory), не только MP.
 - **Пакеты:** все три агента + `runtime_gateway` (HTTP paths `/v1/process` vs
   `/v1/research`), `mp_siem_sdk` consumer references, `logicore_export` (если

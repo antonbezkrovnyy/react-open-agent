@@ -104,6 +104,17 @@ runtime-вход — `map_normalized`; сырой `map(...)` убрать либ
 Канонический метод runtime-таксономии — `map_normalized`; сырой `map(...)` убрать
 либо переименовать в `map_raw`.
 
+### D1a. Сырой convenience-вход MP Taxonomy
+
+Статус: **принято в реализации 2026-12-23 — явный `map_raw`, без alias**.
+
+- `RuntimeMpTaxonomy.map(parser_id, raw, context)` переименован в `map_raw`;
+  compatibility-имя `map` удалено из кода и тестов.
+- `map_normalized(NormalizationResult, parser_release=..., normalization_release=...)`
+  остаётся каноническим runtime-входом и единственным HTTP mapping-контрактом.
+- `RuntimeNativeTaxonomy.map(FactoryInput)` не является RAW convenience-входом и
+  сохраняет имя typed execution; его NormalizationResult-вход — `map_normalized`.
+
 Инвентаризация показала, что `native` у controllers обозначает tooling без MP SDK,
 `factory` — отдельный semantic registry/event contract, а `coordinated` —
 internal controller seam. Требуется решить:

@@ -95,7 +95,7 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     service = RuntimeMpTaxonomy(normalization, embedding_model="postgres-live", semantic_mode="lexical")
     context = {"reference_time": "2023-02-12T13:00:30+03:00"}
 
-    missing = service.map(PARSER_ID, replay_data["raw"], context)
+    missing = service.map_raw(PARSER_ID, replay_data["raw"], context)
     assert missing.ok is False
     assert missing.errors == [f"taxonomy_mapping_not_found:{PARSER_ID}:1"]
 
@@ -112,13 +112,13 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     assert latest_formulas[0]["artifact_id"] == published["mp_artifact"]["artifact_id"]
     assert latest_formulas[0]["taxonomy_release"] == 1
     assert latest_formulas[0]["formula"] == FORMULA.decode("utf-8")
-    result = service.map(PARSER_ID, replay_data["raw"], context)
+    result = service.map_raw(PARSER_ID, replay_data["raw"], context)
     assert result.ok is True, result.errors
     assert result.event == expected_cisco_event()
     assert {item.field for item in result.lineage} == set(result.event)
 
     reloaded = RuntimeMpTaxonomy(normalization, embedding_model="postgres-live", semantic_mode="lexical")
-    replayed = reloaded.map(PARSER_ID, replay_data["raw"], context)
+    replayed = reloaded.map_raw(PARSER_ID, replay_data["raw"], context)
     assert replayed == result
     assert reloaded.load_active().mappings == candidate.mappings
 
@@ -325,11 +325,11 @@ def test_postgres_cross_reference_scope_rejects_load_save_publish_and_map(
     with pytest.raises(ValueError, match="taxonomy_reference_scope_mismatch"):
         legacy.load_release(1)
     with pytest.raises(ValueError, match="taxonomy_reference_scope_mismatch"):
-        legacy.map(PARSER_ID, replay_data["raw"])
+        legacy.map_raw(PARSER_ID, replay_data["raw"])
 
     assert modern.load_active().version == 1
     assert modern.get_draft(saved["draft_id"])["status"] == "published"
-    mapped = modern.map(PARSER_ID, replay_data["raw"])
+    mapped = modern.map_raw(PARSER_ID, replay_data["raw"])
     assert mapped.ok is True, mapped.errors
     assert mapped.event == expected_cisco_event()
 

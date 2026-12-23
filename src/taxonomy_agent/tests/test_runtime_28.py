@@ -45,7 +45,7 @@ def test_selected_28_runtime_searches_publishes_and_maps_full_reference(
     saved = service.save_draft(candidate_28(candidate), normalization_release=1)
     published = service.publish_draft(saved["draft_id"])
     assert published["ok"] is True, published
-    result = service.map(PARSER_ID, replay_data["raw"])
+    result = service.map_raw(PARSER_ID, replay_data["raw"])
     assert result.ok is True, result.errors
     assert result.event == expected_cisco_event()
     assert service.load_active().taxonomy == "mp_siem_28.0"

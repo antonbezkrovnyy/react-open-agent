@@ -35,10 +35,11 @@
   by the same transaction through `services.mp_artifacts`, with deterministic read-back and ZIP packaging.
   `list_latest_mp_formulas` is the complete read-only latest-per-parser source for independent Logicore Export;
   it has no list cap and performs no target-specific conversion.
-- Public `RuntimeMpTaxonomy.map` calls the existing RuntimeNormalization, rebuilds its
-  typed result, uses actual ParserDefinition/FieldDefinition metadata, resolves the
-  active mapping for parser_id + normalization_release and returns MappingResult.
-  No LLM call and no RAW mapping path belongs here.
+- Public `RuntimeMpTaxonomy.map_normalized` accepts the canonical typed NormalizationResult,
+  rebuilds its observation with actual ParserDefinition/FieldDefinition metadata, resolves the
+  active mapping for parser_id + normalization_release and returns MappingResult without LLM.
+  `map_raw` is the explicitly named convenience path through RuntimeNormalization; no
+  compatibility `map` alias remains.
 - Case services derive verdicts and enforce row-locked single submit plus optimistic
   draft guards. Research and feedback are durable per run and consumed by the loop.
   Agent sessions expose local work only; controller alone calls save/publish.

@@ -92,14 +92,14 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     direct = normalization.normalize(PARSER_ID, replay_data["raw"])
     assert direct["ok"] is True, direct["errors"]
     assert direct["normalized"] == replay_data["normalized"]
-    missing = service.map(PARSER_ID, replay_data["raw"])
+    missing = service.map_raw(PARSER_ID, replay_data["raw"])
     assert missing.ok is False
     assert missing.errors == [f"taxonomy_mapping_not_found:{PARSER_ID}:1"]
 
     saved = service.save_draft(candidate, normalization_release=1)
     published = service.publish_draft(saved["draft_id"])
     assert published["ok"] is True, published
-    result = service.map(PARSER_ID, replay_data["raw"])
+    result = service.map_raw(PARSER_ID, replay_data["raw"])
     assert result.ok is True, result.errors
     assert result.event == expected_cisco_event()
     assert {item.field for item in result.lineage} == set(result.event)
@@ -118,7 +118,7 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     assert wrong_normalization.errors[0].startswith("normalization_release_mismatch")
 
     stale_normalization = real_normalization_service(replay_data, field_metadata, version=2)
-    stale = RuntimeMpTaxonomy(stale_normalization, semantic_mode="lexical").map(PARSER_ID, replay_data["raw"])
+    stale = RuntimeMpTaxonomy(stale_normalization, semantic_mode="lexical").map_raw(PARSER_ID, replay_data["raw"])
     assert stale.ok is False
     assert stale.errors == ["stale_normalization_release:expected=1:actual=2"]
 
@@ -213,7 +213,7 @@ def test_refresh_normalization_release_rebases_only_identical_evidence(
     assert refreshed["ok"] is True, refreshed
     assert refreshed["status"] == "rebased"
     assert refreshed["version"] == 2
-    result = service.map(PARSER_ID, replay_data["raw"])
+    result = service.map_raw(PARSER_ID, replay_data["raw"])
     assert result.ok is True, result.errors
     assert result.event == expected_cisco_event()
 
@@ -237,6 +237,6 @@ def test_runtime_rejects_not_ok_normalization_without_inventing_errors(
     direct["errors"] = []
     monkeypatch.setattr(normalization, "normalize", lambda *args: direct)
     service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
-    result = service.map(PARSER_ID, replay_data["raw"])
+    result = service.map_raw(PARSER_ID, replay_data["raw"])
     assert result.ok is False
     assert result.errors == ["normalization_failed"]

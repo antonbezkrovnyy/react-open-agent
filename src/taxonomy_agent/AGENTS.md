@@ -24,8 +24,9 @@
 - `save_draft` принимает только version 0; `publish_draft` — единственный release path.
   Draft-id включает base_release + normalization_release + snapshot. Публикация
   валидирует все mappings/evidence, монотонна и атомарна с semantic reindex.
-- Runtime `map` использует существующий `RuntimeNormalization`, настоящие
-  ParserDefinition/FieldDefinition и возвращает только `MappingResult`.
+- Runtime `map_raw` использует существующий `RuntimeNormalization`, настоящие
+  ParserDefinition/FieldDefinition и возвращает только `MappingResult`;
+  канонический typed вход — `map_normalized`.
 - Вердикты `reuse/extend/new_mapping/blocked` выводит код из base/candidate и
   валидации; `CaseForm` слота verdict не имеет. Модель возвращает decision, который
   loop сверяет с кодовой деривацией и winning submit.
@@ -201,7 +202,8 @@ text/content_hash. Индекс
   evidence и только затем rebase через обычный publish. При изменении смысла —
   `taxonomy_maintenance_failed`, numeric pin молча не меняется и case не создаётся.
 - HTTP API создаёт свежий runtime service на запрос, чтобы видеть releases, опубликованные после старта.
-  Существующий `RuntimeMpTaxonomy.map(parser_id, raw, context)` остаётся совместимым библиотечным путём.
+  Явный `RuntimeMpTaxonomy.map_raw(parser_id, raw, context)` остаётся convenience-входом;
+  compatibility-alias `map` удалён.
 - `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0003
   добавляет durable `taxonomy_traces` и analysis tables; reads идут из owning DB, без host paths. `durable_trajectory`
   записывает `running` row после каждого event/model/tool call; финальный `save_from_file` лишь обновляет status/IDs.

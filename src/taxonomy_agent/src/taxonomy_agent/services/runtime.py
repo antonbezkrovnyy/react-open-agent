@@ -660,8 +660,8 @@ class RuntimeMpTaxonomy:
             "taxonomy_release": taxonomy.version,
         }
 
-    def map(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:
-        """Normalize, build a metadata-rich observation and apply its active mapping."""
+    def map_raw(self, parser_id: str, raw: str, context: dict | None = None) -> MappingResult:
+        """Explicit RAW convenience path; canonical callers provide NormalizationResult to map_normalized."""
         normalized = NormalizationResult.model_validate(self.normalization_service.normalize(parser_id, raw, context))
         parser_release = self.normalization_service.parser_snapshot.version
         normalization_release = self.normalization_service.snapshot.version

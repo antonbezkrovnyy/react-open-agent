@@ -25,7 +25,7 @@ saved = service.save_draft(candidate, normalization_release=normalization_releas
 published = service.publish_draft(saved["draft_id"])
 assert published["ok"], published
 
-result = service.map(parser_id, raw, context)
+result = service.map_raw(parser_id, raw, context)
 assert result.ok, result.errors
 
 # Уже выполненная Normalization: повторный parser/normalization проход не нужен.

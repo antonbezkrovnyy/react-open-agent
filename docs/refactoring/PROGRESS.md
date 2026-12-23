@@ -4,6 +4,17 @@
 
 ## 2026-12-23
 
+### S6 (D1a): канонический map_normalized + явный map_raw
+
+- `RuntimeMpTaxonomy.map(parser_id, raw, context)` → `map_raw`; старого
+  compatibility-имени `map` больше нет. Все library tests и README обновлены.
+- `map_normalized(NormalizationResult, parser_release, normalization_release)`
+  закреплён каноническим runtime/HTTP входом. Native `map(FactoryInput)` сохранён,
+  потому что принимает typed input, а не RAW convenience.
+- Решение записано в D1a; PLAN/NEXT синхронизированы.
+- Проверки: ruff + import-linter (4 kept) + pyright зелёные;
+  **Taxonomy 315 fast + 6 db + 4 baseline passed**.
+
 ### S6 (Parser): RuntimeParser + AuthoringParser
 
 - Бывший модуль-фасад `services/runtime.py` преобразован в `RuntimeParser`:
