@@ -97,7 +97,12 @@ def prune_traces(session: Session, *, per_status: int = 5) -> dict:
     for status in ("succeeded", "failed"):
         keep.update(item["trace_id"] for item in list_traces(session, status=status, limit=per_status))
     deleted = getattr(session.execute(
-        delete(NormalizationTraceRecord).where(NormalizationTraceRecord.trace_id.not_in(keep)),
+        # Prune only completed traces beyond retention; active work (running and
+        # other non-terminal statuses) is never deleted (D7 diagnostics retention).
+        delete(NormalizationTraceRecord).where(
+            NormalizationTraceRecord.trace_id.not_in(keep),
+            NormalizationTraceRecord.status.in_(("succeeded", "failed")),
+        ),
     ), "rowcount", 0)
     session.flush()
     return {"deleted": deleted, "kept_traces": len(keep), "per_status": per_status}

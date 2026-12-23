@@ -42,6 +42,41 @@ def test_trace_roundtrip_has_all_release_scopes_and_no_host_path(monkeypatch, tm
     assert trace_service.list_traces(runtime_run_id="0" * 32) == []
 
 
+def test_retention_preserves_running_traces(monkeypatch, tmp_path):
+    # D7: retention prunes only completed work; active running traces are never deleted.
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'catalog.db').as_posix()}")
+
+    def save(trace_id: str, status: str) -> None:
+        path = tmp_path / f"{trace_id}.jsonl"
+        path.write_text(json.dumps({"trace_id": trace_id, "event": "trace_start"}) + "\n", encoding="utf-8")
+        trace_service.save_from_file(
+            trace_id=trace_id,
+            path=path,
+            runtime_run_id=None,
+            case_id=None,
+            research_id=None,
+            parser_id="custom.event",
+            status=status,
+            parser_release=0,
+            normalization_release=0,
+            taxonomy_release=0,
+            retention=5,
+        )
+
+    for index in range(6):
+        save(f"success-{index}", "succeeded")
+        save(f"failure-{index}", "failed")
+    save("active-running", "running")
+
+    assert trace_service.get("active-running")["status"] == "running"
+    succeeded_ids = {item["trace_id"] for item in trace_service.list_traces(status="succeeded")}
+    failed_ids = {item["trace_id"] for item in trace_service.list_traces(status="failed")}
+    assert "success-0" not in succeeded_ids
+    assert "failure-0" not in failed_ids
+    assert "success-5" in succeeded_ids
+    assert "failure-5" in failed_ids
+
+
 def test_invalid_or_missing_trace_is_rejected(monkeypatch, tmp_path):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'invalid.db').as_posix()}")
     invalid = tmp_path / "invalid.jsonl"

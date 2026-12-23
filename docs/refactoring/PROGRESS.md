@@ -4,6 +4,19 @@
 
 ## 2026-12-23
 
+### S1 (часть): retention не удаляет `running`-трейсы
+
+- Во всех трёх агентах `prune_traces` (`parser/storage/observation_traces.py`,
+  `normalization/storage/traces.py`, `taxonomy/storage/traces.py`) теперь удаляет
+  только завершённые (`succeeded`/`failed`) сверх retention; `running` и прочие
+  не-терминальные статусы сохраняются (D7 — активная работа не удаляется).
+- Behavioral-тесты: `parser test_trace_analysis.py::test_trace_retention_preserves_running_traces`,
+  `normalization test_traces.py::test_retention_preserves_running_traces`,
+  `taxonomy test_traces.py::test_retention_preserves_running_traces`.
+- Проверки: ruff + import-linter green (parser 4, normalization 5, taxonomy 4 kept);
+  parser `test_trace_analysis.py -m db` **5 passed**; normalization `test_traces.py`
+  **3 passed**; taxonomy `test_traces.py` **3 passed**.
+
 ### План вертикальных срезов + независимое ревью
 
 - Написан `docs/refactoring/PLAN-slices.md` (P0 + S1–S14) под принятые решения.

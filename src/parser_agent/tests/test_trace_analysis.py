@@ -134,6 +134,26 @@ def test_trace_retention_keeps_five_succeeded_and_five_failed(postgres_registry)
     assert "failure-0" not in {item["trace_id"] for item in retained}
 
 
+def test_trace_retention_preserves_running_traces(postgres_registry):
+    # D7: retention prunes only completed work; active running traces are never
+    # deleted, even when far beyond the per-status retention limit.
+    for index in range(6):
+        put_trace(f"success-{index}", "succeeded")
+        put_trace(f"failure-{index}", "failed")
+    put_trace("active-running", "running")
+
+    with runtime.session_scope() as session:
+        running_ids = {item["trace_id"] for item in observation_traces.list_traces(session, status="running")}
+        assert "active-running" in running_ids
+        succeeded_ids = {item["trace_id"] for item in observation_traces.list_traces(session, status="succeeded")}
+        failed_ids = {item["trace_id"] for item in observation_traces.list_traces(session, status="failed")}
+        # Completed traces beyond retention are still pruned.
+        assert "success-0" not in succeeded_ids
+        assert "failure-0" not in failed_ids
+        assert "success-5" in succeeded_ids
+        assert "failure-5" in failed_ids
+
+
 def test_invalid_or_missing_trace_segments_are_honest_failures(tmp_path):
     path = tmp_path / "invalid.jsonl"
     path.write_text("not-json\n", encoding="utf-8")
