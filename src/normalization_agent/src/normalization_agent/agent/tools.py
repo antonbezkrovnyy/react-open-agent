@@ -11,7 +11,6 @@ from normalization_agent.agent.modes import TargetMode, case_argument_error, cas
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.validation import validation_error_response
 from normalization_agent.domain import explain_error
-from normalization_agent.domain.models.coordinated import CoordinatedTransformationPayload
 from normalization_agent.domain.models.tool_results import ToolResult
 from normalization_agent.services import cases as case_service
 from normalization_agent.storage.feedback import capability_problem
@@ -66,10 +65,6 @@ TOOL_ERROR_CODES = {
     "case_already_submitted",
     "case_draft_changed",
     "case_form_incomplete",
-    "coordinated_payload_required",
-    "coordinated_payload_forbidden",
-    "coordinated_parser_scope_forbidden",
-    "coordinated_capture_namespace_forbidden",
     "mp_sdk_config_invalid",
     "mp_sdk_process_failed",
     "mp_sdk_rcc_failed",
@@ -402,8 +397,6 @@ def build_tools(
         reason: str = "",
         limitations: str = "",
         unused_capture_reasons: dict[str, str] | None = None,
-        coordinated: bool | None = None,
-        coordinated_payload: CoordinatedTransformationPayload | None = None,
         mp_formula: str | None = None,
     ) -> dict:
         """Заполняет слоты формы наблюдения: обоснование, ограничения и объяснения unused captures.
@@ -413,15 +406,8 @@ def build_tools(
         НЕ передавай state_hash из preview_normalization / validate_draft как draft_id.
         Для каждого capture, который остаётся unused, передай непустое объяснение по-английски
         в unused_capture_reasons: {"capture_name": "reason"}.
-        Для coordinated onboarding/reuse передай coordinated=true и closed operations в
-        coordinated_payload. Payload обязателен перед coordinated submit и разрешён только
-        для case_id текущего parser_id. Обычные наблюдения оставляют оба аргумента пустыми.
         """
-        rejected = case_argument_error(target_mode, {
-            "coordinated": coordinated,
-            "coordinated_payload": coordinated_payload,
-            "mp_formula": mp_formula,
-        })
+        rejected = case_argument_error(target_mode, {"mp_formula": mp_formula})
         if rejected is not None:
             return _ensure_recovery(rejected)
         _, scope_error = _scoped_case(session, case_id)
@@ -433,8 +419,6 @@ def build_tools(
             reason=reason or None,
             limitations=limitations or None,
             unused_capture_reasons=unused_capture_reasons,
-            coordinated=coordinated,
-            coordinated_payload=coordinated_payload,
             mp_formula=mp_formula,
             parser_scope=session.parser_id,
         ))
@@ -619,7 +603,7 @@ def build_tools(
         explain,
         report_capability_feedback,
     ]
-    if target_mode in {"mp", "coordinated"}:
+    if target_mode == "mp":
         tools.extend([search_mp_siem_reference, get_mp_siem_reference_page, validate_mp_formula])
     if include_case_tools:
         tools.extend([set_case, case_status, submit])

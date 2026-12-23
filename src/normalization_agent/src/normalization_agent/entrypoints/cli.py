@@ -50,7 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     research = commands.add_parser("research")
     research.add_argument("evidence_id")
     research.add_argument("--task", required=True)
-    research.add_argument("--target-mode", choices=["native", "mp", "coordinated"], default="native")
+    research.add_argument("--target-mode", choices=["native", "mp"], default="native")
     research.add_argument("--mp-task")
     research.add_argument("--mp-formula")
     research.add_argument("--save", action="store_true")

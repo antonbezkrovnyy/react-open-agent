@@ -3,9 +3,8 @@
 from typing import Literal
 
 
-TargetMode = Literal["native", "mp", "coordinated"]
-TARGET_MODES = frozenset({"native", "mp", "coordinated"})
-_COORDINATED_ARGUMENTS = {"coordinated", "coordinated_payload"}
+TargetMode = Literal["native", "mp"]
+TARGET_MODES = frozenset({"native", "mp"})
 
 
 def validate_target_mode(target_mode: str) -> None:
@@ -26,14 +25,13 @@ def case_tool_schema(source, target_mode: TargetMode) -> dict:
     allowed = {
         "native": set(),
         "mp": {"mp_formula"},
-        "coordinated": _COORDINATED_ARGUMENTS | {"mp_formula"},
     }[target_mode]
     schema = {
         **source,
         "properties": {
             name: value
             for name, value in source.get("properties", {}).items()
-            if name not in (_COORDINATED_ARGUMENTS | {"mp_formula"}) or name in allowed
+            if name != "mp_formula" or name in allowed
         },
     }
     schema["required"] = [name for name in source.get("required", []) if name in schema["properties"]]
@@ -65,10 +63,9 @@ def case_tool_schema(source, target_mode: TargetMode) -> dict:
 
 def case_argument_error(target_mode: TargetMode, arguments: dict) -> dict | None:
     """Reject model-supplied case slots that belong to another controller-selected target."""
-    target_arguments = _COORDINATED_ARGUMENTS | {"mp_formula"}
-    forbidden = set(arguments) & target_arguments if target_mode == "native" else set(arguments) & _COORDINATED_ARGUMENTS
+    forbidden = set(arguments) & {"mp_formula"} if target_mode == "native" else set()
     present = sorted(name for name in forbidden if arguments.get(name) is not None)
-    if target_mode == "coordinated" or not present:
+    if not present:
         return None
     return {
         "ok": False,

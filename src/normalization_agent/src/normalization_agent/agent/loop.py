@@ -198,10 +198,6 @@ def run_suggest(
         # The persisted case is authoritative for the observation context as well as parser/RAW.
         context = initial_case["context"]
         initial_case_draft_id = initial_case["form"].get("draft_id")
-        if target_mode == "coordinated":
-            marked = case_service.fill_form(case_id, coordinated=True, parser_scope=parser_id)
-            if not marked.get("ok"):
-                raise ValueError("invalid_tool_arguments")
         if mp_formula is not None:
             attached = case_service.fill_form(case_id, mp_formula=mp_formula, parser_scope=parser_id)
             if not attached.get("ok"):

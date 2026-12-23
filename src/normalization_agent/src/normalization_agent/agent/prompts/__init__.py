@@ -28,17 +28,14 @@ REGISTRY_RESEARCH_PROMPT = load_prompt("registry_research.md")
 REGISTRY_SYSTEM_PROMPT = load_prompt("registry_system.md")
 REGISTRY_EXAMPLES_PROMPT = load_prompt("registry_examples.md")
 REGISTRY_MP_PROMPT = load_prompt("registry_mp.md")
-REGISTRY_COORDINATED_PROMPT = load_prompt("registry_coordinated.md")
 
 
 def system_prompt(target_mode: TargetMode = "native") -> str:
     """Стабильная инструкция + схема ответа для controller-selected target."""
     validate_target_mode(target_mode)
     target_instructions = ""
-    if target_mode in {"mp", "coordinated"}:
+    if target_mode == "mp":
         target_instructions += "\n" + REGISTRY_MP_PROMPT
-    if target_mode == "coordinated":
-        target_instructions += "\n" + REGISTRY_COORDINATED_PROMPT
     return (
         REGISTRY_SYSTEM_PROMPT
         + target_instructions

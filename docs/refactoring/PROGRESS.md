@@ -4,6 +4,22 @@
 
 ## 2026-12-23
 
+### S3b (Normalization): удаление coordinated-швов
+
+- Удалены `domain/models/coordinated.py`, `agent/prompts/registry_coordinated.md`,
+  `tests/test_coordinated_payload.py`, `fixtures/prompts/system_prompt_coordinated.txt`.
+- `CaseForm`: убраны `coordinated`, `coordinated_payload` + валидатор; `mp_formula`
+  оставлен. `domain/__init__`/`models/__init__` — экспорт убран (CaptureReference и
+  др. coordinated-типы). `errors.py` + `fixtures/error_codes.json` — coordinated-коды убраны.
+- `agent/modes.py`: `TargetMode=native|mp`, фильтры упрощены. `agent/tools.py` —
+  убраны coordinated-аргументы/коды/`target_mode in {mp,coordinated}`. `agent/loop.py` —
+  убрана coordinated-ветка. `prompts/__init__.py` — убран coordinated prompt.
+- `services/cases.py` — убрана coordinated-обработка в `fill_form`/outstanding/submit.
+- `entrypoints/cli.py` — `--target-mode` теперь `native|mp`.
+- `test_prompt_golden.py` — coordinated-тесты/части убраны.
+- Проверки: ruff green; **195 fast + 126 db passed** (normalization, native+mp без
+  регрессий).
+
 ### S3b (Parser): удаление coordinated-швов
 
 - Удалены `domain/models/coordinated.py`, `services/coordinated.py`,

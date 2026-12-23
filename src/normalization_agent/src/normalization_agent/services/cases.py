@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from normalization_agent.domain.models.case import CaseForm, CaseResult, FieldMetadata, ObservationCase
-from normalization_agent.domain.models.coordinated import CoordinatedTransformationPayload
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationSnapshot
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.services import parser_registry
@@ -64,8 +63,6 @@ def fill_form(
     reason: str | None = None,
     limitations: str | None = None,
     unused_capture_reasons: dict[str, str] | None = None,
-    coordinated: bool | None = None,
-    coordinated_payload: CoordinatedTransformationPayload | None = None,
     mp_formula: str | None = None,
     parser_scope: str | None = None,
     expected_draft_id: str | None = None,
@@ -81,19 +78,6 @@ def fill_form(
         if case["status"] == "stale":
             return {"ok": False, "error": "case_stale", "case_id": case_id}
         form = CaseForm.model_validate(case["form"])
-        coordinated_update = coordinated is not None or coordinated_payload is not None
-        if (coordinated_update or form.coordinated) and parser_scope is not None and case["parser_id"] != parser_scope:
-            return {
-                "ok": False,
-                "error": "coordinated_parser_scope_forbidden",
-                "expected_parser_id": parser_scope,
-                "actual_parser_id": case["parser_id"],
-            }
-        next_coordinated = form.coordinated if coordinated is None else coordinated
-        if coordinated_payload is not None and not next_coordinated:
-            return {"ok": False, "error": "coordinated_payload_forbidden"}
-        if coordinated is False and form.coordinated_payload is not None:
-            return {"ok": False, "error": "coordinated_payload_forbidden"}
         if check_draft_unchanged and form.draft_id != expected_draft_id:
             return {
                 "ok": False,
@@ -111,8 +95,6 @@ def fill_form(
                 "reason": reason,
                 "limitations": limitations,
                 "unused_capture_reasons": unused_capture_reasons,
-                "coordinated": coordinated,
-                "coordinated_payload": coordinated_payload,
                 "mp_formula": mp_formula,
             }.items()
             if value is not None
@@ -217,13 +199,6 @@ def _form_progress(case: dict, form: CaseForm, verdict: dict) -> tuple[dict, lis
     outstanding = [slot for slot in REQUIRED_SLOTS if not filled[slot]]
     if verdict["verdict"] in DRAFT_VERDICTS and not filled["draft"]:
         outstanding.append("draft")
-    if form.coordinated:
-        filled["coordinated_payload"] = form.coordinated_payload is not None
-        if not filled["coordinated_payload"]:
-            outstanding.append("coordinated_payload")
-        filled["mp_formula"] = bool((form.mp_formula or "").strip())
-        if not filled["mp_formula"]:
-            outstanding.append("mp_formula")
     return filled, outstanding
 
 
@@ -322,20 +297,6 @@ def mark_submitted(
         if case["status"] == "stale":
             return {"ok": False, "error": "case_stale", "case_id": case_id}
         form = CaseForm.model_validate(case["form"])
-        if form.coordinated and form.coordinated_payload is None:
-            return {
-                "ok": False,
-                "error": "coordinated_payload_required",
-                "case_id": case_id,
-                "outstanding": ["coordinated_payload"],
-            }
-        if form.coordinated and not (form.mp_formula or "").strip():
-            return {
-                "ok": False,
-                "error": "coordinated_payload_required",
-                "case_id": case_id,
-                "outstanding": ["mp_formula"],
-            }
         if check_draft_unchanged and form.draft_id != expected_draft_id:
             return {
                 "ok": False,

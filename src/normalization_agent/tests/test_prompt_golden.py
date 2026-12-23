@@ -64,25 +64,17 @@ def test_system_prompt_golden_mp():
     golden("system_prompt_mp.txt", system_prompt("mp"))
 
 
-def test_system_prompt_golden_coordinated():
-    golden("system_prompt_coordinated.txt", system_prompt("coordinated"))
-
-
 def test_system_prompt_target_modes_expose_only_selected_mp_instructions():
     native = system_prompt()
     mp = system_prompt("mp")
-    coordinated = system_prompt("coordinated")
     assert "search_mp_siem_reference" not in native
     assert "validate_mp_formula" not in native
     assert "coordinated_payload" not in native
-    for prompt in (mp, coordinated):
-        assert "search_mp_siem_reference" in prompt
-        assert "validate_mp_formula" in prompt
-        assert "diagnostic probes" in prompt
-        assert "supplied candidate read-only" in prompt
+    assert "search_mp_siem_reference" in mp
+    assert "validate_mp_formula" in mp
+    assert "diagnostic probes" in mp
+    assert "supplied candidate read-only" in mp
     assert "coordinated_payload" not in mp
-    assert "coordinated_payload" in coordinated
-    assert "эмулируй CEF" in coordinated
 
 
 def test_observation_prompt_golden():
@@ -129,17 +121,11 @@ def test_target_mode_filters_mp_tools_and_validates_case_arguments():
     assert {"mp_formula", "coordinated", "coordinated_payload"}.isdisjoint(native["set_case"].args)
     assert "mp_formula" not in native["set_case"].description
     assert native["submit"].return_direct is True
-    for mode in ("mp", "coordinated"):
-        selected = {tool.name: tool for tool in build_tools(session, target_mode=mode)}
-        assert {"search_mp_siem_reference", "validate_mp_formula"} <= set(selected)
-        assert "mp_formula" in selected["set_case"].args
-    assert "coordinated_payload" not in {tool.name: tool for tool in build_tools(session, target_mode="mp")}["set_case"].args
-    coordinated_case = {tool.name: tool for tool in build_tools(session, target_mode="coordinated")}["set_case"]
-    assert {"coordinated", "coordinated_payload", "mp_formula"} <= set(coordinated_case.args)
+    selected = {tool.name: tool for tool in build_tools(session, target_mode="mp")}
+    assert {"search_mp_siem_reference", "validate_mp_formula"} <= set(selected)
+    assert "mp_formula" in selected["set_case"].args
+    assert "coordinated_payload" not in selected["set_case"].args
     rejected = native["set_case"].invoke({"case_id": "unused", "mp_formula": "TEXT = 'x'"})
-    assert rejected["error"] == "invalid_tool_arguments"
-    mp_case = {tool.name: tool for tool in build_tools(session, target_mode="mp")}["set_case"]
-    rejected = mp_case.invoke({"case_id": "unused", "coordinated": True})
     assert rejected["error"] == "invalid_tool_arguments"
 
 
