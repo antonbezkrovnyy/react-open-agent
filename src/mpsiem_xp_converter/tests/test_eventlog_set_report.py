@@ -27,6 +27,7 @@ def test_report_on_fixtures(tmp_path: Path) -> None:
     assert (tmp_path / "report.md").exists()
 
 
+@pytest.mark.infra
 @pytest.mark.skipif(not os.environ.get("EVENTLOG_SET_DIR"), reason="EVENTLOG_SET_DIR is not set")
 def test_report_on_eventlog_set(tmp_path: Path) -> None:
     set_dir = Path(os.environ["EVENTLOG_SET_DIR"])

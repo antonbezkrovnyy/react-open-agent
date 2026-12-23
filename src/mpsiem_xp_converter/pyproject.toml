@@ -25,6 +25,7 @@ pythonpath = ["src", "tests"]
 addopts = "--strict-markers"
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "infra: opt-in integration tests requiring external resources (eventlog set, Saturn rust lib); excluded from routine gate, run explicitly with -m infra",
 ]
 
 [tool.ruff]

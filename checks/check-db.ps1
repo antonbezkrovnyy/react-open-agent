@@ -47,7 +47,7 @@ $env:TAXONOMY_DATABASE_URL = $env:PARSER_DATABASE_URL
 try {
     Invoke-Step 'taxonomy_agent' @(
         'uv run alembic -c alembic.ini upgrade head',
-        'uv run pytest -q -m db'
+        'uv run pytest -q -m "db and not infra"'
     )
 } finally {
     Remove-Item Env:TAXONOMY_DATABASE_URL -ErrorAction SilentlyContinue

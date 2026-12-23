@@ -2,7 +2,7 @@ set shell := ["powershell", "-NoProfile", "-Command"]
 
 test:
     uv run ruff check .
-    uv run pytest -q
+    uv run pytest -q -m "not infra"
 
 test-fast:
-    uv run pytest -q
+    uv run pytest -q -m "not infra"

@@ -11,7 +11,7 @@ from taxonomy_agent.domain.models.factory import FACTORY_CORE_SCHEMA_VERSION, Fa
 from taxonomy_agent.services.factory_core import CORE_COLUMNS, ClickHouseFactoryCore
 
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.infra]
 EXPECTED_TYPES = {
     "record_id": "UUID",
     "tenant_id": "String",

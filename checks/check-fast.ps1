@@ -52,7 +52,7 @@ Invoke-Step 'taxonomy_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db"'
+    'uv run pytest -q -m "not db and not infra"'
 )
 
 Invoke-Step 'rule_orchestration' @(
@@ -85,7 +85,7 @@ Invoke-Step 'mp_siem_sdk' @(
 
 Invoke-Step 'mpsiem_xp_converter' @(
     'uv run ruff check src',
-    'uv run pytest -q'
+    'uv run pytest -q -m "not infra"'
 )
 
 Invoke-Step 'logicore_export' @(

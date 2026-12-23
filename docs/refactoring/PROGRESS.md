@@ -4,6 +4,24 @@
 
 ## 2026-12-23
 
+### S1 (часть): явная категория `infra`/`opt-in` для env-gated тестов
+
+- Зарегистрирован маркер `infra` в `taxonomy_agent/pyproject.toml` и
+  `mpsiem_xp_converter/pyproject.toml`.
+- Помечены: `taxonomy test_factory_clickhouse.py` (`db`+`infra`, ClickHouse),
+  `converter test_eventlog_set_report.py::test_report_on_eventlog_set` (`infra`,
+  EVENTLOG_SET_DIR), `converter test_field_cast_runtime.py::test_generated_field_casts_in_saturn`
+  (`infra`, MPSIEM_RUST_ROOT).
+- Routine gate исключает `infra` (не тихий skip): `check-fast.ps1` taxonomy
+  `not db and not infra`, converter `not infra`; `check-db.ps1` taxonomy
+  `db and not infra`; justfile taxonomy/converter синхронизированы. Отдельный
+  запуск — `pytest -m infra`.
+- Проверки: collect-only подтверждает фильтры (taxonomy `not db and not infra` → 320,
+  `infra` → 1, `db and not infra` → 6; converter `not infra` → 3781, `infra` → 2);
+  converter fast **3781 passed**; taxonomy fast **316 passed + 4 failed** — падения
+  из-за ambient `TAXONOMY_MODE=mp` в shell (D12, env-изоляция — scope S11), с чистым
+  env те же 4 теста **passed**. Не связано с правками.
+
 ### S1 (часть): retention не удаляет `running`-трейсы
 
 - Во всех трёх агентах `prune_traces` (`parser/storage/observation_traces.py`,

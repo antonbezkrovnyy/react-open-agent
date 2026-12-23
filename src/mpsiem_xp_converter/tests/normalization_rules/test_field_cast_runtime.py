@@ -12,6 +12,7 @@ from mpsiem_xp_converter import (
 from tools.run_xml_matrix_acceptance import build_checker
 
 
+@pytest.mark.infra
 @pytest.mark.skipif(not os.getenv('MPSIEM_RUST_ROOT'), reason='requires a built Saturn mpsiem library')
 def test_generated_field_casts_in_saturn(tmp_path):
     cases = []

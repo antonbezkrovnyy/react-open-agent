@@ -12,15 +12,15 @@ test:
     uv run python scripts/check_domain_docs.py
     uv run python scripts/check_error_codes.py --verbose
     uv run pyright
-    uv run pytest -q -m "not db"
+    uv run pytest -q -m "not db and not infra"
 
 # Local SQLite and pure tests; PostgreSQL and live providers are not required.
 test-fast:
-    uv run pytest -q -m "not db"
+    uv run pytest -q -m "not db and not infra"
 
 # PostgreSQL integration only; run against a disposable taxonomy test database.
 db:
-    uv run pytest -q -m db
+    uv run pytest -q -m "db and not infra"
 
 lint:
     uv run ruff check .
