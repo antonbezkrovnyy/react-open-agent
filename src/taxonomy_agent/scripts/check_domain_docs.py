@@ -6,8 +6,41 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent_core.checks import main_domain_docs  # noqa: E402
-from taxonomy_agent.domain.models import coordinated, errors, mapping, mp_siem, search, taxonomy  # noqa: E402
+from taxonomy_agent.domain.models import (  # noqa: E402
+    analysis,
+    case,
+    errors,
+    factory,
+    factory_event,
+    factory_projection,
+    factory_research,
+    mapping,
+    mp_artifact,
+    mp_siem,
+    requirements,
+    response,
+    search,
+    taxonomy,
+    tool_results,
+)
 
 
 if __name__ == "__main__":
-    sys.exit(main_domain_docs((taxonomy, mapping, coordinated, mp_siem, search, errors), set()))
+    modules = (
+        taxonomy,
+        mapping,
+        mp_siem,
+        search,
+        errors,
+        analysis,
+        case,
+        factory,
+        factory_event,
+        factory_projection,
+        factory_research,
+        mp_artifact,
+        requirements,
+        response,
+        tool_results,
+    )
+    sys.exit(main_domain_docs(modules, set()))
