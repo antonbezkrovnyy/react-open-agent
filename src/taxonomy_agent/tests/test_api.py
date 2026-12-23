@@ -113,7 +113,7 @@ def test_research_uses_gated_save_publish_and_replays_mapping(tmp_path):
     service = FakeTaxonomyService()
     calls = []
 
-    def runner(runtime, parser_id, raw, **kwargs):
+    def runner(parser_id, raw, **kwargs):
         calls.append(kwargs)
         return {
             "ok": True,
@@ -420,7 +420,7 @@ def test_semantic_research_runs_after_normalization_maintenance(monkeypatch, tmp
         calls.append(("maintenance", runtime_run_id))
         return {"ok": True, "status": "refreshed"}
 
-    def research(service, parser_id, raw, **kwargs):
+    def research(parser_id, raw, **kwargs):
         calls.append(("research", kwargs["runtime_run_id"]))
         return {"ok": True, "research_id": 8, "draft": {"draft_id": "draft-1"}}
 

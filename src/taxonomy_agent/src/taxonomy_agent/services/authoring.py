@@ -1,20 +1,28 @@
-"""Durable Factory research controller with save/publish and replay gates."""
+"""Native and MP taxonomy authoring controllers with durable publication gates."""
 
+from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 from uuid import UUID, uuid4
 
+from langchain.agents import create_agent
+from langgraph.checkpoint.memory import InMemorySaver
 from normalization_agent.domain.models.registry import NormalizationResult
 
+from taxonomy_agent.agent import TAXONOMY_AGENT_RECURSION_LIMIT
 from taxonomy_agent.agent.factory_loop import run_factory_loop
 from taxonomy_agent.agent.factory_session import FactorySession
-
+from taxonomy_agent.agent.loop import run_suggest
+from taxonomy_agent.agent.model import make_model
+from taxonomy_agent.agent.modes import TargetMode
 from taxonomy_agent.engine.factory import apply_factory
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
 from taxonomy_agent.services.research import finish_research, start_research
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 
 
-class FactoryResearchService:
+class AuthoringNativeTaxonomy:
     """Build typed observations and publish only validated model-authored Factory candidates."""
 
     def __init__(self, factory: RuntimeNativeTaxonomy) -> None:
@@ -176,3 +184,43 @@ class FactoryResearchService:
             }
         result["research"] = finish_research(research_id, result)
         return result
+
+
+def _make_agent(model, **kwargs):
+    """Keep partial graph history available for durable traces after a recursion stop."""
+    return create_agent(model, checkpointer=InMemorySaver(), **kwargs)
+
+
+class AuthoringMpTaxonomy:
+    """Run bounded MP mapping research for one RuntimeMpTaxonomy instance."""
+
+    def __init__(self, service: RuntimeMpTaxonomy) -> None:
+        self.service = service
+
+    def research(
+        self,
+        parser_id: str,
+        raw: str,
+        task: str = "Create or validate the MP SIEM mapping for this normalized event.",
+        *,
+        target_mode: TargetMode = "native",
+        mp_formula: str | None = None,
+        mp_task: str | None = None,
+        **kwargs,
+    ) -> dict:
+        """Run the default LangChain agent while preserving injectable test factories."""
+        agent_factory: Callable[..., Any] = kwargs.pop("agent_factory", _make_agent)
+        model_factory: Callable[[], Any] = kwargs.pop("model_factory", make_model)
+        kwargs.setdefault("recursion_limit", TAXONOMY_AGENT_RECURSION_LIMIT)
+        return run_suggest(
+            self.service,
+            parser_id,
+            raw,
+            task,
+            agent_factory=agent_factory,
+            model_factory=model_factory,
+            target_mode=target_mode,
+            mp_formula=mp_formula,
+            mp_task=mp_task,
+            **kwargs,
+        )

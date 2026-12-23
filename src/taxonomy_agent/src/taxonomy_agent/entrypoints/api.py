@@ -18,7 +18,6 @@ import uvicorn
 
 from normalization_agent.domain.models.registry import NormalizationResult
 from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
-from taxonomy_agent import agent as taxonomy_agent
 from taxonomy_agent.services.durable_traces import durable_trajectory as TrajectoryRecorder
 from taxonomy_agent.config import ApiSettings, validate_api_mode
 from taxonomy_agent.domain.models.factory import FactoryRecordMetadata, FactoryResult, NonBlank
@@ -38,7 +37,7 @@ from taxonomy_agent.services.factory_projection_search import (
     FactoryModuleSearchService,
 )
 from taxonomy_agent.services.factory_projection_store import FactoryProjectionStore
-from taxonomy_agent.services.factory_research import FactoryResearchService
+from taxonomy_agent.services.authoring import AuthoringMpTaxonomy, AuthoringNativeTaxonomy
 from taxonomy_agent.services import factory_requirements as factory_requirement_service
 from taxonomy_agent.services.research import list_feedback
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
@@ -442,7 +441,7 @@ def create_app(
             if missing:
                 return _with_run_id({"ok": False, "error": "factory_record_metadata_required", "fields": missing}, http_request)
             factory = factory_runtime_service()
-            runner = factory_research_runner or FactoryResearchService(factory).research_normalized
+            runner = factory_research_runner or AuthoringNativeTaxonomy(factory).research_normalized
             normalized = request.normalization
             trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
             trajectory = None
@@ -624,7 +623,7 @@ def create_app(
                     "maintenance": maintenance,
                 }
             service = runtime_service()
-        runner = research_runner or taxonomy_agent.suggest
+        runner = research_runner or AuthoringMpTaxonomy(service).research
         normalized = request.normalization
         context = request.context or normalized.context.model_dump(mode="json")
         trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
@@ -664,7 +663,6 @@ def create_app(
                 "taxonomy_release": trace_active.version,
             }) as trajectory:
                 result = runner(
-                    service,
                     normalized.parser_id,
                     normalized.raw,
                     task=(
@@ -776,7 +774,7 @@ def create_app(
                     "maintenance": mapping_maintenance,
                 }
             service = runtime_service()
-        runner = research_runner or taxonomy_agent.suggest
+        runner = research_runner or AuthoringMpTaxonomy(service).research
         first = current.evidence[0]
         case = service.start_case(current.parser_id, first.raw, {})
         checkpoint({"stage": "case_started", "case_id": case["case_id"]})
@@ -799,7 +797,6 @@ def create_app(
                 "taxonomy_release": trace_active.version,
             }) as trajectory:
                 result = runner(
-                    service,
                     current.parser_id,
                     first.raw,
                     task=(
@@ -892,7 +889,7 @@ def create_app(
         if not maintenance.get("ok"):
             return {"ok": False, "error": "normalization_maintenance_failed", "maintenance": maintenance}
         factory = factory_runtime_service()
-        runner = factory_research_runner or FactoryResearchService(factory).research_normalized
+        runner = factory_research_runner or AuthoringNativeTaxonomy(factory).research_normalized
         trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
         trace_active = factory.load_active()
         with TrajectoryRecorder(trace_path, {

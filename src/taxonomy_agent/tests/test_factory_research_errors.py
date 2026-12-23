@@ -11,7 +11,7 @@ from taxonomy_agent.domain.models.mapping import UnusedCapture
 from taxonomy_agent.engine.factory import apply_factory
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
-from taxonomy_agent.services.factory_research import FactoryResearchService
+from taxonomy_agent.services.authoring import AuthoringNativeTaxonomy
 
 from test_factory import make_record, make_snapshot, normalized_rule, origin_fields
 from test_factory_control_plane import rich_genesis
@@ -212,7 +212,7 @@ def test_submitted_hash_change_and_publication_failures(tmp_path, monkeypatch, n
     )
     assert session.workbench.upsert_event_type(changed_type, reuse_review=review)["ok"] is True
     assert session.validate()["ok"] is True
-    changed = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    changed = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=True)
     assert changed["error"] == "factory_case_draft_changed"
 
 
@@ -224,7 +224,7 @@ def test_publish_and_replay_errors(tmp_path, monkeypatch, normalization_service)
     assert cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)["ok"]
 
     monkeypatch.setattr(factory, "publish_genesis", lambda candidate: {"ok": False, "error": "injected"})
-    unpublished = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    unpublished = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=True)
     assert unpublished["error"] == "factory_release_not_published"
 
     monkeypatch.setattr(factory, "publish_genesis", lambda candidate: RuntimeNativeTaxonomy.publish_genesis(factory, candidate))
@@ -232,8 +232,8 @@ def test_publish_and_replay_errors(tmp_path, monkeypatch, normalization_service)
         "ok": False,
         "errors": ["injected_replay_failure"],
     })
-    monkeypatch.setattr("taxonomy_agent.services.factory_research.apply_factory", lambda active, record: failed_execution)
-    replay = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    monkeypatch.setattr("taxonomy_agent.services.authoring.apply_factory", lambda active, record: failed_execution)
+    replay = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=True)
     assert replay["error"] == "factory_replay_failed"
 
 
@@ -244,7 +244,7 @@ def test_genesis_save_only_does_not_publish(tmp_path, monkeypatch, normalization
     session, cases, validation, preview = ready_case(factory, record)
     assert cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)["ok"]
 
-    rejected = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=False)
+    rejected = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=False)
 
     assert rejected["error"] == "publish_requires_save"
     assert factory.load_active() is None
@@ -270,7 +270,7 @@ def test_draft_save_failure_does_not_publish(tmp_path, monkeypatch, normalizatio
     assert cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)["ok"]
 
     monkeypatch.setattr(factory, "save_draft", lambda draft: {"ok": False, "error": "injected"})
-    rejected = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    rejected = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=True)
 
     assert rejected["error"] == "factory_mapping_not_created"
     assert factory.load_active().version == 1

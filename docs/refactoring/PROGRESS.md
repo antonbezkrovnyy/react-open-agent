@@ -4,6 +4,20 @@
 
 ## 2026-12-23
 
+### S6 (Taxonomy): AuthoringNativeTaxonomy + AuthoringMpTaxonomy
+
+- `FactoryResearchService` → `AuthoringNativeTaxonomy`; модуль перенесён в
+  `services/authoring.py`. Это реальный controller `/v1/research`, finalize и replay.
+- Функциональный `agent.suggest` заменён `AuthoringMpTaxonomy.research` в том же
+  модуле: bound runtime, прежний bounded loop, recursion 400 и injectable factories.
+  Старой compatibility-функции нет.
+- API/CLI и fake runners используют новую bound-сигнатуру без повторного service
+  argument; добавлен `test_authoring.py` на runtime binding/default budget.
+- Удалены устаревшие coordinated claims из затронутого AGENTS; docs обновлены.
+- Проверки: ruff + 4 import-linter contracts + pyright зелёные; error emitters 331
+  (прежнее warning о 64 непокрытых кодах сохраняется); **Taxonomy 316 fast + 6 db +
+  4 baseline passed**.
+
 ### S6 (Normalization): AuthoringNormalization
 
 - Research-оркестрация перенесена из `RuntimeNormalization.research` в новый

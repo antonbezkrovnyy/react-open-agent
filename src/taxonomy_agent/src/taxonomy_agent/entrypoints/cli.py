@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.case_id and args.case_less:
                 result = {"ok": False, "error": "invalid_tool_arguments", "message": "Use --case-id or --case-less, not both."}
             else:
-                from taxonomy_agent import agent
+                from taxonomy_agent.services.authoring import AuthoringMpTaxonomy
                 recorder = None
                 if args.trace is not None:
                     from agent_core.trajectory import TrajectoryRecorder
@@ -77,8 +77,7 @@ def main(argv: list[str] | None = None) -> int:
                         args.trace.write_text("", encoding="utf-8")
                     recorder = TrajectoryRecorder(args.trace, {"parser_id": args.parser_id, "case_id": args.case_id})
                 try:
-                    result = agent.suggest(
-                        service,
+                    result = AuthoringMpTaxonomy(service).research(
                         args.parser_id,
                         args.raw,
                         args.task,

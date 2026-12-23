@@ -15,7 +15,7 @@ from taxonomy_agent.domain.models.mapping import UnusedCapture
 from taxonomy_agent.engine.factory import apply_factory
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
-from taxonomy_agent.services.factory_research import FactoryResearchService
+from taxonomy_agent.services.authoring import AuthoringNativeTaxonomy
 
 from test_factory import make_record, make_snapshot, normalized_rule, origin_fields
 
@@ -64,7 +64,7 @@ def test_empty_workbench_requires_origin_then_publishes_genesis_and_replay(tmp_p
     submitted = cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)
     assert submitted["ok"] is True, submitted
 
-    finalized = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    finalized = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=True)
 
     assert finalized["ok"] is True, finalized
     assert finalized["publish"]["version"] == 1
@@ -78,7 +78,7 @@ def test_finalize_rejects_unsubmitted_candidate_without_publication(tmp_path, mo
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
 
-    rejected = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    rejected = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=True)
 
     assert rejected["ok"] is False
     assert factory.load_active() is None
@@ -160,7 +160,7 @@ def test_tool_loop_uses_code_derived_submit_instead_of_terminal_model_json(tmp_p
     assert loop["ok"] is True, loop
     assert loop["recovered_terminal"] is True
     assert loop["response"]["decision"] == "new_mapping"
-    finalized = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    finalized = AuthoringNativeTaxonomy(factory).finalize(session, allow_save=True, allow_publish=True)
     assert finalized["ok"] is True, finalized
     assert factory.load_active().version == 1
 

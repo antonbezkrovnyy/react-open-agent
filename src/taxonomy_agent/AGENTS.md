@@ -30,7 +30,7 @@
 - Вердикты `reuse/extend/new_mapping/blocked` выводит код из base/candidate и
   валидации; `CaseForm` слота verdict не имеет. Модель возвращает decision, который
   loop сверяет с кодовой деривацией и winning submit.
-- Production `taxonomy_agent.suggest` использует `recursion_limit=400`; дефолтные budgets —
+- Production `AuthoringMpTaxonomy.research` использует `recursion_limit=400`; дефолтные budgets —
   160 model calls, 400 tool calls и 3600 seconds (`TAXONOMY_AGENT_MAX_MODEL_CALLS`,
   `TAXONOMY_AGENT_MAX_TOOL_CALLS`, `TAXONOMY_AGENT_DEADLINE_SECONDS`). `InMemorySaver` сохраняет
   partial history для trace после recursion stop; checkpoint даёт read-only ledger и не запрашивает
@@ -109,21 +109,16 @@ text/content_hash. Индекс
 `provider_mode` честно сообщает `semantic`/`lexical`/`lexical_fallback:<диагноз>`.
 Нельзя сокращать поиск до required fields или глобально отключать настроенный provider.
 
-## Controller target modes, coordinated WP5a и выбор reference
+## Controller target modes и выбор reference
 
-- `suggest`/`run_suggest` принимают `target_mode=native|mp|coordinated` (default `native`).
-  Native не получает MP SDK tools, formula/task arguments или XP/coordinated prompt instructions и
+- `AuthoringMpTaxonomy.research`/`run_suggest` принимают `target_mode=native|mp` (default `native`).
+  Native не получает MP SDK tools, formula/task arguments или XP prompt instructions и
   не запускает SDK; обычный taxonomy search/mapping остаётся. `mp` добавляет SDK tools и обязательную
   `mp_formula`; controller независимо повторяет official compile/replay перед publication.
-  `coordinated` дополнительно включает neutral payload. Собранный prompt всегда получает и
-  `service.taxonomy`, и target mode, поэтому 28.0 guidance не подменяется 8.0.
+  Собранный prompt всегда получает и `service.taxonomy`, и target mode, поэтому 28.0 guidance не подменяется 8.0.
 - `RuntimeMpTaxonomy(..., taxonomy="mp_siem_28.0")` явно выбирает 28.0 runtime/search/publication;
   default `mp_siem_8.0` не меняется. Одна БД не используется как два одновременных active
   taxonomy registry: cross-reference active release отклоняется typed scope error.
-- `CoordinatedEventPayload` содержит только neutral EventFacts-equivalent значения, не MP
-  assignments. Для scoped RuBackup case в coordinated mode `coordinated_event` и `mp_formula`
-  обязательны перед submit; native/mp не наследуют это coordinated outstanding-требование.
-  Существующие verdict derivation и release gates не меняются.
 - MP static validation не является runtime replay или external acceptance.
 
 ## Native Factory control plane
@@ -162,7 +157,8 @@ text/content_hash. Индекс
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
   `FactoryExecutionResult`. MP-only artifacts/analysis routes в Factory mode возвращают HTTP 409
-  до side effects; `/v1/requirements` — общий Semantic Exchange для MP и Factory. `/v1/research` использует typed Factory session/tools/case-form, bounded loop, durable research/
+  до side effects; `/v1/requirements` — общий Semantic Exchange для MP и Factory. `AuthoringNativeTaxonomy`
+  обслуживает `/v1/research` через typed Factory session/tools/case-form, bounded loop, durable research/
   traces/feedback и controller-only genesis/draft publication с replay. Model-facing `FactoryModuleEdit` и
   `FactoryMappingEdit` содержат только semantics/expected values: observation inputs, evidence envelopes и content hashes
   прикрепляет контроллер. Успешный submit сразу является code-derived terminal без обязательного повторного model JSON;

@@ -40,6 +40,9 @@
   active mapping for parser_id + normalization_release and returns MappingResult without LLM.
   `map_raw` is the explicitly named convenience path through RuntimeNormalization; no
   compatibility `map` alias remains.
+- Authoring controllers live in `services.authoring`: `AuthoringMpTaxonomy` owns the
+  bounded MP research entrypoint and `AuthoringNativeTaxonomy` owns Factory research,
+  finalization and replay. The former `agent.suggest`/`FactoryResearchService` names are removed.
 - Case services derive verdicts and enforce row-locked single submit plus optimistic
   draft guards. Research and feedback are durable per run and consumed by the loop.
   Agent sessions expose local work only; controller alone calls save/publish.

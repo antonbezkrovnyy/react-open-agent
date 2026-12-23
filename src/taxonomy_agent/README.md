@@ -3,7 +3,8 @@
 Детерминированный третий контур: результат `normalization-agent` преобразуется в
 плоское событие **MaxPatrol SIEM 8.0** с полной mapping lineage. Пакет включает полный
 ordinary/semantic/hybrid search, собственную SQLAlchemy/Alembic схему и публичный
-`RuntimeMpTaxonomy`. Bounded LLM mapping research использует case/research/feedback и
+`RuntimeMpTaxonomy`. Bounded LLM mapping research выполняет `AuthoringMpTaxonomy`;
+Native/Factory research — `AuthoringNativeTaxonomy`. Оба используют case/research/feedback и
 полные JSONL-трассы; outbox и Dream здесь отсутствуют.
 
 ## Публичный runtime
