@@ -9,16 +9,17 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 
 class TrajectoryRecorder:
-    def __init__(self, path: Path, context: dict[str, Any] | None = None):
+    def __init__(self, path: Path, context: dict[str, Any] | None = None, *, on_write: Callable[[str, bytes], None] | None = None):
         self.path = path
         self.context = context or {}
+        self._on_write = on_write
         self.trace_id = uuid4().hex
         self.events = 0
         self.tools: dict[str, dict[str, int]] = {}
@@ -40,14 +41,21 @@ class TrajectoryRecorder:
         self.events += 1
         if self.events % 16 == 0:
             self._stream.flush()
+        self._publish()
+
+    def _publish(self) -> None:
+        if self._on_write is not None:
+            self._stream.flush()
+            self._on_write(self.trace_id, self.path.read_bytes())
 
     def flush(self) -> None:
         if not self._closed:
             self._stream.flush()
+            self._publish()
 
     def close(self) -> None:
         if not self._closed:
-            self._stream.flush()
+            self._publish()
             self._stream.close()
             self._closed = True
 

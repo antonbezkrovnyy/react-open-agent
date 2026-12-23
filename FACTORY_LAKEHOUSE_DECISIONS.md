@@ -1,6 +1,6 @@
 # Factory Lakehouse — согласованные решения и точка продолжения
 
-Дата фиксации: 2026-12-22.
+Дата фиксации: 2026-12-22; Core v2 и module reuse contract обновлены владельцем 2026-12-23.
 
 Документ записывает итоговые архитектурные решения владельца, а не утверждает, что вся целевая система уже
 реализована. Он нужен для компакта сессии и продолжения работы без смены архитектуры между итерациями.
@@ -23,7 +23,7 @@ MP Docker smoke и MP upgrade/read acceptance были зелёными. Под�
 
 ## 2. Semantic Registry и Core
 
-Core стабилен и содержит ровно девять плоских полей:
+Core v2 стабилен и содержит ровно десять плоских полей (новые executions; Core v1 остаётся readable):
 
 1. `record_id`;
 2. `tenant_id`;
@@ -32,13 +32,16 @@ Core стабилен и содержит ровно девять плоских
 5. `raw_reference`;
 6. `event_timestamp` (nullable);
 7. `event_type`;
-8. `event_severity` (nullable);
-9. `message` (nullable).
+8. `event_modules`;
+9. `event_severity` (nullable);
+10. `message` (nullable).
 
 Правила:
 
-- `event_type` — `Array(String)` с уникальными canonical dictionary values; при отсутствии доказанного типа — `[]`.
-- Одно событие может иметь несколько типов. Executor объединяет `module_refs` всех типов и удаляет дубликаты.
+- `event_type` — `Array(String)` с уникальными semantic dictionary values; при отсутствии доказанного типа — `[]`.
+- `event_modules` — `Array(String)` с точными именами фактически применённых modules; код выводит его из
+  `applied_modules`, а модель не редактирует. Одно событие может иметь несколько semantic types. Executor объединяет
+  `module_refs` всех типов и удаляет дубликаты.
 - Severity — только закрытый словарь `debug/info/warning/error/critical`.
 - `received_timestamp` не подменяет доказанное `event_timestamp`.
 - Неизвестные значения не выдумываются; Core и schema не меняются моделью под отдельный vendor или RAW.
@@ -88,7 +91,7 @@ SeaweedFS (S3 API)      — Parquet bytes
 Apache Iceberg          — module tables, schemas и commits
 Apache Polaris (REST)   — table/catalog metadata и metadata resolution
 ClickHouse DataLakeCatalog(catalog_type='rest') — module queries
-ClickHouse MergeTree    — девять Core-полей и общий поиск
+ClickHouse MergeTree    — десять Core-полей v2 с additive event_modules и общий поиск
 PostgreSQL              — Registry, semantic readiness, source_set_hash, releases и failures
 ```
 

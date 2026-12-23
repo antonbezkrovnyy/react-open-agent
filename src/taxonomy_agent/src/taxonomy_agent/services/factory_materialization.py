@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from parser_agent.domain.models.primitives import canonical_hash
 from taxonomy_agent.domain.models.factory import FactoryModuleDefinition
 from taxonomy_agent.domain.models.factory_projection import FactoryProjectionFile
-from taxonomy_agent.engine.factory import apply_factory
+from taxonomy_agent.engine.factory import apply_factory, factory_result_matches
 from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 from taxonomy_agent.services.factory_projection_schema import ProjectionSchema, module_schema, projection_row, rows_to_table
@@ -114,7 +114,7 @@ class FactoryMaterializationService:
             if releases.factory_release != factory_release or releases.factory_content_hash != snapshot.content_hash:
                 continue
             replay = apply_factory(snapshot, envelope.input)
-            if not replay.ok or replay.result.model_dump(mode="json") != envelope.expected.model_dump(mode="json"):
+            if not replay.ok or not factory_result_matches(replay.result, envelope.expected):
                 raise ValueError("factory_expected_result_mismatch")
             core = envelope.expected.core
             if (

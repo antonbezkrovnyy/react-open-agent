@@ -1,4 +1,4 @@
-"""Lazy ClickHouse access for the flat nine-column Factory Core table."""
+"""Lazy ClickHouse access for the flat ten-column Factory Core table."""
 
 from datetime import datetime, timezone
 import re
@@ -17,6 +17,7 @@ CORE_COLUMNS = (
     "raw_reference",
     "event_timestamp",
     "event_type",
+    "event_modules",
     "event_severity",
     "message",
 )
@@ -68,10 +69,12 @@ class ClickHouseFactoryCore:
                 raw_reference String,
                 event_timestamp Nullable(DateTime64(6, 'UTC')),
                 event_type Array(String),
+                event_modules Array(String),
                 event_severity Nullable(Enum8('debug'=1, 'info'=2, 'warning'=3, 'error'=4, 'critical'=5)),
                 message Nullable(String)
             ) ENGINE = MergeTree ORDER BY (tenant_id, record_id)
         """)
+        driver.command(f"ALTER TABLE {self._table} ADD COLUMN IF NOT EXISTS event_modules Array(String) AFTER event_type")
         self._ready = True
 
     def insert(self, core: FactoryCore) -> None:
@@ -87,6 +90,7 @@ class ClickHouseFactoryCore:
                 core.raw_reference,
                 core.event_timestamp,
                 list(core.event_type),
+                list(core.event_modules or []),
                 core.event_severity,
                 core.message,
             ]],

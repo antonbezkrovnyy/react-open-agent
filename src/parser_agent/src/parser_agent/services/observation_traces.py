@@ -1,7 +1,9 @@
 """Observation-trace persistence and DB-only reads for the analysis contour."""
 import json
 from pathlib import Path
+from typing import Any
 
+from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.config import Settings
 from parser_agent.storage import observation_traces
 from parser_agent.storage.db import Session, engine, session_scope
@@ -86,3 +88,26 @@ def list_latest(
         items = [observation_traces.get_trace(session, item["trace_id"]) for item in metadata]
     result = [item for item in items if item is not None]
     return sorted(result, key=lambda item: item["created_at"], reverse=True)
+
+
+def durable_trajectory(path: Path, context: dict[str, Any], metadata: dict[str, Any]) -> TrajectoryRecorder:
+    """Persist only this recorder's segment immediately, including shared append-only JSONL files."""
+
+    def persist(trace_id: str, raw: bytes) -> None:
+        selected = []
+        for line in raw.splitlines(keepends=True):
+            event = json.loads(line)
+            if event.get("trace_id") == trace_id:
+                selected.append(line)
+        with session_scope() as session:
+            observation_traces.put_trace(
+                session,
+                trace_id=trace_id,
+                case_id=metadata["case_id"],
+                status="running",
+                path=str(path),
+                raw=b"".join(selected),
+                runtime_run_id=metadata.get("runtime_run_id"),
+            )
+
+    return TrajectoryRecorder(path, context, on_write=persist)

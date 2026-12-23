@@ -106,6 +106,7 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   изменены другим контейнером после старта. Не добавляй бессрочный process-local snapshot cache.
 - `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0008
   добавляет durable `normalization_traces` и analysis tables; reads идут из owning DB, без host paths.
+  `durable_trajectory` записывает `running` row после каждого event/model/tool call, финал лишь обновляет status/IDs.
   `NORMALIZATION_TRACE_RETENTION` (default 5) ограничивает artifacts per status.
 - `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
   baseline только после `succeeded`; auto-apply запрещён. `NORMALIZATION_MODE=native|mp` выбирается на

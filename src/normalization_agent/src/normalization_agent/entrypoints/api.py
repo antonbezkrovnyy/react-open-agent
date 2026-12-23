@@ -13,7 +13,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
 
-from agent_core.trajectory import TrajectoryRecorder
+from normalization_agent.services.traces import durable_trajectory as TrajectoryRecorder
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent import dream as dream_agent
 from normalization_agent.config import ApiSettings
@@ -263,6 +263,13 @@ def create_app(
             with TrajectoryRecorder(trace_path, {
                 "source": "normalization_api",
                 "runtime_run_id": _runtime_run_id(http_request),
+            }, {
+                "runtime_run_id": _runtime_run_id(http_request),
+                "case_id": None,
+                "research_id": None,
+                "parser_id": request.parser_id,
+                "parser_release": parser_release,
+                "normalization_release": service.snapshot.version,
             }) as trajectory:
                 case = service.start_case(request.parser_id, request.raw, request.context)
                 result = runner(
@@ -429,6 +436,13 @@ def create_app(
                 "source": "normalization_requirement",
                 "runtime_run_id": current.runtime_run_id,
                 "requirement_id": current.requirement_id,
+            }, {
+                "runtime_run_id": current.runtime_run_id,
+                "case_id": case["case_id"],
+                "research_id": None,
+                "parser_id": current.parser_id,
+                "parser_release": service.parser_snapshot.version,
+                "normalization_release": service.snapshot.version,
             }) as trajectory:
                 result = runner(
                     "Resolve this typed semantic transformation requirement through existing registry contracts: "

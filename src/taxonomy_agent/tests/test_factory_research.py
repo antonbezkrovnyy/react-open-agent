@@ -1,0 +1,387 @@
+"""Factory workbench and controller publication gates without LLM calls."""
+
+from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
+
+from factory_projection_fixtures import normalization_for
+from taxonomy_agent.agent.factory_loop import run_factory_loop
+from taxonomy_agent.agent.factory_session import FactorySession
+from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.entrypoints.api import create_app
+from taxonomy_agent.domain.models.factory import FactoryReuseReview
+from taxonomy_agent.domain.models.mapping import UnusedCapture
+from taxonomy_agent.engine.factory import apply_factory
+from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory_cases import FactoryCaseService
+from taxonomy_agent.services.factory_research import FactoryResearchService
+
+from test_factory import make_record, make_snapshot, normalized_rule, origin_fields
+
+
+
+def test_empty_workbench_requires_origin_then_publishes_genesis_and_replay(tmp_path, monkeypatch, normalization_service):
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research.db'}")
+    factory = FactoryService(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    valid_snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    execution = apply_factory(valid_snapshot, record)
+    assert execution.ok
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+
+    initial = session.validate()
+    assert initial["ok"] is False and initial["issues"] == ["factory_required_module_missing:origin_v1"]
+
+    origin = next(item for item in valid_snapshot.modules if item.name == "origin_v1")
+    assert session.workbench.upsert_module(origin)["ok"] is True
+    event_type = valid_snapshot.event_types.values[0].model_copy(update={"module_refs": ["origin_v1"]})
+    review = FactoryReuseReview(
+        value=event_type.value,
+        considered=["scheduled_task"],
+        reason="The evidence is a completed backup job, not an operating-system scheduled task.",
+    )
+    assert session.workbench.upsert_event_type(event_type, reuse_review=review)["ok"] is True
+    mapping = valid_snapshot.mappings[0].model_copy(update={
+        "evidence": [valid_snapshot.mappings[0].evidence[0].model_copy(update={
+            "input": record,
+            "expected_core": execution.result.core,
+            "expected_modules": {
+                item.name: item.values for item in execution.result.applied_modules if item.name == "origin_v1"
+            },
+        })],
+    })
+    assert session.workbench.upsert_mapping(mapping)["ok"] is True
+    validation = session.validate()
+    preview = session.preview()
+    assert validation["ok"] is True, validation
+    assert preview["ok"] is True, preview
+
+    cases = FactoryCaseService(factory)
+    cases.start_case(record, None, case_id="case-1")
+    cases.fill_form("case-1", parser_id=record.observation.parser.parser_id, reason="Exact normalized backup evidence")
+    cases.attach_research("case-1", 1)
+    submitted = cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)
+    assert submitted["ok"] is True, submitted
+
+    finalized = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+
+    assert finalized["ok"] is True, finalized
+    assert finalized["publish"]["version"] == 1
+    assert finalized["replay"]["ok"] is True
+    assert factory.load_active().version == 1
+
+
+def test_finalize_rejects_unsubmitted_candidate_without_publication(tmp_path, monkeypatch, normalization_service):
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-rejected.db'}")
+    factory = FactoryService(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+
+    rejected = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+
+    assert rejected["ok"] is False
+    assert factory.load_active() is None
+
+
+def test_tool_loop_uses_code_derived_submit_instead_of_terminal_model_json(tmp_path, monkeypatch, normalization_service):
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-loop.db'}")
+    factory = FactoryService(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    valid_snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    execution = apply_factory(valid_snapshot, record)
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+    cases = FactoryCaseService(factory)
+    cases.start_case(record, None, case_id="case-1")
+    cases.attach_research("case-1", 1)
+
+    class ToolsAgent:
+        def invoke(self, payload, config):
+            tools = {tool.name: tool for tool in payload_tools}
+            for name, arguments in (
+                ("inspect_factory_observation", {}),
+                ("upsert_factory_module", {
+                    "definition": {
+                        **next(
+                            item for item in valid_snapshot.modules if item.name == "origin_v1"
+                        ).model_dump(
+                            mode="json",
+                            exclude={"content_hash", "positive_evidence", "negative_evidence"},
+                        ),
+                        "expected_values": next(
+                            item for item in valid_snapshot.modules if item.name == "origin_v1"
+                        ).positive_evidence[0].expected_values,
+                        "negative_reason": next(
+                            item for item in valid_snapshot.modules if item.name == "origin_v1"
+                        ).negative_evidence[0].reason,
+                    },
+                }),
+                ("upsert_factory_event_type", {
+                    "definition": valid_snapshot.event_types.values[0].model_copy(update={
+                        "module_refs": ["origin_v1"],
+                    }).model_dump(mode="json"),
+                    "reuse_review": {
+                        "value": "backup",
+                        "considered": ["scheduled_task"],
+                        "reason": "The evidence is a backup job, not an operating-system task.",
+                    },
+                }),
+                ("upsert_factory_mapping", {
+                    "definition": {
+                        **valid_snapshot.mappings[0].model_dump(mode="json", exclude={"evidence"}),
+                        "expected_core": execution.result.core.model_dump(mode="json"),
+                        "expected_modules": {
+                            item.name: item.values
+                            for item in execution.result.applied_modules
+                            if item.name == "origin_v1"
+                        },
+                    },
+                }),
+                ("preview_factory", {}),
+                ("validate_factory", {}),
+                ("set_factory_case", {"reason": "Exact normalized backup evidence"}),
+                ("submit_factory_case", {}),
+            ):
+                result = tools[name].invoke(arguments)
+                assert result.get("ok") is True, (name, result)
+            assert cases.get_case("case-1")["form"]["submitted_result"] is not None
+            return {"messages": [*payload["messages"], AIMessage(content="Submitted; no terminal JSON required.")]}
+
+    payload_tools = None
+
+    def make_agent(model, *, tools, system_prompt, middleware):
+        nonlocal payload_tools
+        payload_tools = tools
+        return ToolsAgent()
+
+    loop = run_factory_loop(factory, cases, session, research_id=1, runtime_run_id=None, agent_factory=make_agent,
+                            model_factory=lambda: object(), trajectory=None)
+
+    assert loop["ok"] is True, loop
+    assert loop["recovered_terminal"] is True
+    assert loop["response"]["decision"] == "new_mapping"
+    finalized = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
+    assert finalized["ok"] is True, finalized
+    assert factory.load_active().version == 1
+
+
+def test_agent_semantic_request_skips_terminal_and_publication(tmp_path, monkeypatch, normalization_service):
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-requirement.db'}")
+    factory = FactoryService(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    record = record.model_copy(update={
+        "observation": record.observation.model_copy(update={
+            "unused_captures": [UnusedCapture(name="cef_version", value="0")],
+        }),
+    })
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+    cases = FactoryCaseService(factory)
+    cases.start_case(record, None, case_id="case-1")
+    cases.attach_research("case-1", 1)
+
+    class RequestAgent:
+        def invoke(self, payload, config):
+            result = request_tool.invoke({
+                "semantic_capability": "cef.format.version",
+                "expected_type": "string",
+                "capture_name": "cef_version",
+            })
+            assert result["ok"] is True, result
+            return {"messages": [*payload["messages"], AIMessage(content="Requirement queued")]}
+
+    request_tool = None
+
+    def make_agent(model, *, tools, system_prompt, middleware):
+        nonlocal request_tool
+        request_tool = next(tool for tool in tools if tool.name == "request_factory_semantic_input")
+        return RequestAgent()
+
+    loop = run_factory_loop(
+        factory,
+        cases,
+        session,
+        research_id=1,
+        runtime_run_id=None,
+        agent_factory=make_agent,
+        model_factory=lambda: object(),
+        trajectory=None,
+    )
+
+    assert loop["ok"] is False and loop["error"] == "factory_semantic_input_required"
+    assert loop["capabilities"][0]["evidence"][0]["value"] == "0"
+    assert loop["case"]["status"] == "open"
+    assert factory.load_active() is None
+
+
+def test_invalid_terminal_without_submit_preserves_schema_diagnostics(tmp_path, monkeypatch, normalization_service):
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-invalid-response.db'}")
+    factory = FactoryService(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+    cases = FactoryCaseService(factory)
+    cases.start_case(record, None, case_id="case-1")
+    cases.attach_research("case-1", 1)
+
+    class InvalidAgent:
+        def invoke(self, payload, config):
+            return {"messages": [*payload["messages"], AIMessage(content='{"decision":"new_mapping"')]}
+
+    loop = run_factory_loop(
+        factory,
+        cases,
+        session,
+        research_id=1,
+        runtime_run_id=None,
+        agent_factory=lambda model, **kwargs: InvalidAgent(),
+        model_factory=lambda: object(),
+        trajectory=None,
+    )
+
+    assert loop["ok"] is False and loop["error"] == "invalid_structured_response"
+    assert len(loop["completion_diagnostics"]) == 3
+    assert loop["completion_diagnostics"][0]["content_preview"] == '{"decision":"new_mapping"'
+    assert loop["completion_diagnostics"][0]["validation_errors"]
+    assert loop["case"]["status"] == "open"
+    assert factory.load_active() is None
+
+
+def test_factory_research_http_replays_mapping_and_requires_record_metadata(tmp_path, monkeypatch):
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    calls = []
+
+    class ReplayFactory:
+        def status(self):
+            return {"ok": True, "release": snapshot.version}
+
+        def load_active(self):
+            return snapshot
+
+        def map_normalized(self, normalization, **kwargs):
+            calls.append(kwargs)
+            return apply_factory(snapshot, record)
+
+    def runner(normalization, **kwargs):
+        return {"ok": True, "case": {"case_id": "case-1"}, "research_id": 1}
+
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.trace_service.save_from_file",
+        lambda **kwargs: {"trace_id": kwargs["trace_id"]},
+    )
+    payload = {
+        "normalization": normalization_for(record).model_dump(mode="json"),
+        "record_id": str(record.record_id),
+        "tenant_id": str(record.tenant_id),
+        "received_timestamp": record.received_timestamp.isoformat(),
+        "raw_reference": record.raw_reference,
+        "parser_release": record.observation.parser.parser_release,
+        "normalization_release": record.observation.parser.normalization_release,
+    }
+    with TestClient(create_app(
+        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        taxonomy_service=ReplayFactory(),
+        factory_research_runner=runner,
+    )) as client:
+        response = client.post("/v1/research", json=payload)
+        missing = client.post("/v1/research", json={
+            **payload,
+            "record_id": None,
+        })
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True and body["mapping"]["ok"] is True
+    assert body["mapping"]["result"]["core"]["record_id"] == str(record.record_id)
+    assert body["case_id"] == "case-1"
+    assert body["research_id"] == 1
+    assert body["active_release"] == snapshot.version
+    assert body["open_feedback"] == 0
+    assert body["trace_id"]
+    assert calls[0]["record_id"] == record.record_id
+    assert calls[0]["tenant_id"] == record.tenant_id
+    assert missing.json()["error"] == "factory_record_metadata_required"
+    assert len(calls) == 1
+
+
+def test_factory_semantic_request_uses_shared_requirement_orchestration(tmp_path, monkeypatch):
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    captured = {}
+
+    class RequirementFactory:
+        def __init__(self):
+            self.normalization_service = SimpleNamespace(
+                normalize=lambda parser_id, raw, context: normalization_for(record),
+            )
+
+        def status(self):
+            return {"ok": True, "release": snapshot.version}
+
+        def load_active(self):
+            return snapshot
+
+        def map_normalized(self, normalization, **kwargs):
+            captured.setdefault("map_calls", []).append(kwargs)
+            return apply_factory(snapshot, record)
+
+    def runner(normalization, **kwargs):
+        return {
+            "ok": False,
+            "error": "factory_semantic_input_required",
+            "research_id": 1,
+            "case": {"case_id": "initial-case"},
+            "capabilities": [{
+                "semantic_capability": "cef.format.version",
+                "expected_contract": {"type": "string", "source_capture": "$.cef_version"},
+                "evidence": [{"raw": record.observation.raw_evidence, "value": "0"}],
+            }],
+        }
+
+    def create(requirement):
+        captured["requirement"] = requirement
+        identified = requirement.identified()
+        return {"ok": True, "requirement": identified.model_dump(mode="json")}
+
+    def execute(requirement_id, **kwargs):
+        captured["execute"] = {"requirement_id": requirement_id, **kwargs}
+        requirement = captured["requirement"].identified().model_copy(update={
+            "status": "succeeded",
+            "parser_release": 7,
+            "normalization_release": 11,
+            "taxonomy_release": snapshot.version,
+            "checkpoint": {"case_id": "factory-case", "research_id": 2},
+        })
+        return {"ok": True, "requirement": requirement.model_dump(mode="json")}
+
+    monkeypatch.setattr("taxonomy_agent.entrypoints.api.requirement_service.create_requirement", create)
+    monkeypatch.setattr("taxonomy_agent.entrypoints.api.requirement_service.execute_requirement", execute)
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.trace_service.save_from_file",
+        lambda **kwargs: {"trace_id": kwargs["trace_id"]},
+    )
+    payload = {
+        "normalization": normalization_for(record).model_dump(mode="json"),
+        "record_id": str(record.record_id),
+        "tenant_id": str(record.tenant_id),
+        "received_timestamp": record.received_timestamp.isoformat(),
+        "raw_reference": record.raw_reference,
+        "parser_release": 7,
+        "normalization_release": 11,
+    }
+    with TestClient(create_app(
+        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        taxonomy_service=RequirementFactory(),
+        factory_research_runner=runner,
+    )) as client:
+        response = client.post("/v1/research", json=payload, headers={"X-Runtime-Run-Id": "f" * 32})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True and body["requirement_id"]
+    assert body["decision"] == "semantic_requirement"
+    assert body["active_release"] == snapshot.version
+    assert body["case_id"] == "factory-case"
+    assert captured["requirement"].factory_record is not None
+    assert captured["requirement"].factory_record.record_id == record.record_id
+    assert captured["execute"]["expected_revision"] == 0
+    assert captured["map_calls"][0]["normalization_release"] == 11

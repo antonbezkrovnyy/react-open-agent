@@ -53,11 +53,7 @@ def published_port(environment: dict[str, str], service: str, container_port: in
     return address.rsplit(":", 1)[1]
 
 
-def seed_parser_and_normalization():
-    from normalization_agent.services.publication import publish_draft as publish_normalization
-    from normalization_agent.storage.drafts import save_draft as save_normalization_draft
-    from normalization_agent.storage.releases import load_active as load_active_normalization
-    from parser_agent.domain.models.contracts import parser_output_contract
+def seed_parser():
     from parser_agent.services import runtime as parser_runtime
     from rule_orchestration import NativeBackend, load_mp_siem_28_taxonomy, synthetic_rubackup_603_spec
 
@@ -67,6 +63,16 @@ def seed_parser_and_normalization():
     parser_published = parser_runtime.publish_draft(parser_saved["draft_id"])
     assert parser_published["ok"], parser_published
     active_parser = parser_runtime.load_active()
+    return spec, candidate, active_parser
+
+
+def seed_parser_and_normalization():
+    from normalization_agent.services.publication import publish_draft as publish_normalization
+    from normalization_agent.storage.drafts import save_draft as save_normalization_draft
+    from normalization_agent.storage.releases import load_active as load_active_normalization
+    from parser_agent.domain.models.contracts import parser_output_contract
+
+    spec, candidate, active_parser = seed_parser()
     actual_parser = next(item for item in active_parser.parsers if item.parser_id == spec.rule_id)
 
     profile = candidate.normalization.normalization_profiles[0].model_copy(update={
@@ -143,11 +149,12 @@ def build_genesis(observation):
     expected_core = FactoryCore(
         record_id=record.record_id,
         tenant_id=record.tenant_id,
-        schema_version=1,
+        schema_version=2,
         received_timestamp=received,
         raw_reference=record.raw_reference,
         event_timestamp=occurred,
         event_type=["configuration_change"],
+        event_modules=["all_types", "origin_v1"],
         event_severity=None,
         message=None,
     )
@@ -244,6 +251,7 @@ def build_genesis(observation):
     )
     return FactorySnapshot(
         version=0,
+        core_schema_version=2,
         event_types=FactoryEventTypeDictionary(
             version=0,
             values=[FactoryEventType(
@@ -268,6 +276,8 @@ def assert_factory_success(response: httpx.Response, active_factory) -> dict:
     result = body["result"]
     assert set(result) == {"core", "applied_modules", "lineage", "releases"}
     core = result["core"]
+    assert core["schema_version"] == 2
+    assert core["event_modules"] == [item["name"] for item in result["applied_modules"]]
     assert core["record_id"] == RECORD_METADATA["record_id"]
     assert core["tenant_id"] == RECORD_METADATA["tenant_id"]
     assert core["raw_reference"] == RECORD_METADATA["raw_reference"]
@@ -285,6 +295,8 @@ def assert_factory_success(response: httpx.Response, active_factory) -> dict:
     assert origin_lineage["normalized_lineage"] is not None
     event_type_lineage = next(item for item in result["lineage"] if item["field"] == "core.event_type")
     assert event_type_lineage["resolved_event_type_aliases"] == ["pool_group_deleted"]
+    module_lineage = next(item for item in result["lineage"] if item["field"] == "core.event_modules")
+    assert module_lineage["value"] == core["event_modules"]
     identities = result["releases"]
     assert identities["factory_release"] == active_factory.version
     assert identities["factory_content_hash"] == active_factory.content_hash

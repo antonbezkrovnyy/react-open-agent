@@ -16,7 +16,7 @@ RegistryName = Annotated[str, StringConstraints(pattern=NAME.pattern)]
 ParserId = Annotated[str, StringConstraints(pattern=PARSER_ID.pattern)]
 FactorySeverity = Literal["debug", "info", "warning", "error", "critical"]
 FactoryTransform = Literal["lowercase", "strip_trailing_dot"]
-FACTORY_CORE_SCHEMA_VERSION = 1
+FACTORY_CORE_SCHEMA_VERSION = 2
 FACTORY_ORIGIN_MODULE = "origin_v1"
 FACTORY_ARCHIVE_SCHEMA_VERSION = 1
 
@@ -26,7 +26,7 @@ class FactoryCore(RegistryModel):
 
     record_id: UUID = Field(description="Unique log-manager record identifier")
     tenant_id: UUID | NonBlank = Field(description="Tenant ownership and access-boundary identifier")
-    schema_version: Literal[1] = Field(description="Code-owned Factory Core contract version")
+    schema_version: Literal[1, 2] = Field(description="Factory Core contract version; 1 is accepted only for legacy archives")
     received_timestamp: AwareDatetime = Field(description="UTC timestamp when the log manager accepted the record")
     raw_reference: NonBlank = Field(description="Reference to the immutable original representation, never its parsed content")
     event_timestamp: AwareDatetime | None = Field(
@@ -35,7 +35,12 @@ class FactoryCore(RegistryModel):
     )
     event_type: list[NonBlank] = Field(
         default_factory=list,
-        description="Sorted unique canonical event-type dictionary values; empty means no type was proven",
+        description="Sorted unique semantic event-type dictionary values; empty means no type was proven",
+    )
+    event_modules: list[RegistryName] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Exact applied module names matching applied_modules; null only in legacy Core v1 archives",
     )
     event_severity: FactorySeverity | None = Field(
         default=None,
@@ -50,16 +55,23 @@ class FactoryCore(RegistryModel):
                 raise ValueError(f"invalid_datetime_utc:{name}:{value.isoformat()}")
         if self.event_type != sorted(set(self.event_type)):
             raise ValueError("factory_event_type_set_invalid")
+        if self.event_modules is not None and self.event_modules != sorted(set(self.event_modules)):
+            raise ValueError("factory_event_modules_set_invalid")
         return self
 
 
-class FactoryInput(RegistryModel):
-    """Required record metadata plus the RAW-isolated typed taxonomy observation."""
+class FactoryRecordMetadata(RegistryModel):
+    """Immutable log-manager identity required for Factory research and exact replay."""
 
     record_id: UUID = Field(description="Unique record identifier supplied by the log manager")
     tenant_id: UUID | NonBlank = Field(description="Tenant boundary supplied with the record")
     received_timestamp: AwareDatetime = Field(description="Observed ingestion timestamp converted to UTC by the executor")
     raw_reference: NonBlank = Field(description="Immutable archive reference supplied independently of RAW evidence")
+
+
+class FactoryInput(FactoryRecordMetadata):
+    """Required record metadata plus the RAW-isolated typed taxonomy observation."""
+
     observation: TaxonomyObservation = Field(description="Typed normalized values, trusted metadata, lineage and parser releases")
 
 
@@ -146,6 +158,10 @@ class FactoryMappingDefinition(RegistryModel):
     mappings: list[FactoryMappingRule] = Field(
         default_factory=list,
         description="Rules for event_timestamp, event_type, event_severity and message only",
+    )
+    unused_normalized_reasons: dict[str, NonBlank] | None = Field(
+        default=None,
+        description="Concrete reasons for every meaningful normalized field not mapped into Core or a module; null marks legacy definitions",
     )
     evidence: list[FactoryMappingEvidence] = Field(min_length=1, description="Exact complete-Core positive replay cases")
 
@@ -247,6 +263,11 @@ class FactorySnapshot(RegistryModel):
     """Content-addressed Factory Registry release containing Core mappings and ordinary modules."""
 
     version: int = Field(default=0, ge=0, description="Monotonic Factory release number excluded from content identity")
+    core_schema_version: Literal[1, 2] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Core schema used for content identity; null preserves legacy v1 release hashes",
+    )
     event_types: FactoryEventTypeDictionary = Field(description="Versioned event-type dictionary and module candidate relations")
     modules: list[FactoryModuleDefinition] = Field(
         min_length=1,
@@ -268,10 +289,16 @@ class FactorySnapshot(RegistryModel):
 
     def compute_content_hash(self) -> str:
         """Hash all consumed definitions independently of registry collection order and release versions."""
-        mappings = [item.model_dump(mode="json") for item in self.mappings]
+        mappings = [
+            item.model_dump(
+                mode="json",
+                exclude=set() if item.unused_normalized_reasons is not None else {"unused_normalized_reasons"},
+            )
+            for item in self.mappings
+        ]
         mappings.sort(key=lambda item: (item["parser_id"], item["normalization_release"], canonical_hash(item)))
         return canonical_hash({
-            "core_schema_version": FACTORY_CORE_SCHEMA_VERSION,
+            "core_schema_version": self.core_schema_version or 1,
             "event_types": self.event_types.compute_content_hash(),
             "modules": sorted((item.compute_content_hash() for item in self.modules)),
             "mappings": mappings,
@@ -295,6 +322,14 @@ class FactoryReuseReview(RegistryModel):
     reason: NonBlank = Field(description="Concrete semantic reason none of the considered existing values is suitable")
 
 
+class FactoryModuleReuseReview(RegistryModel):
+    """Reuse-first justification for a new generic or genuinely specialized module schema."""
+
+    name: RegistryName = Field(description="New module name being justified")
+    considered: list[RegistryName] = Field(min_length=1, description="Existing modules explicitly evaluated for semantic reuse")
+    reason: NonBlank = Field(description="Why existing modules cannot hold the facts and why the new boundary is as general as possible")
+
+
 class FactoryRegistryDraft(RegistryModel):
     """Version-zero declarative candidate pinned to one exact active Factory release."""
 
@@ -304,6 +339,11 @@ class FactoryRegistryDraft(RegistryModel):
     reuse_reviews: list[FactoryReuseReview] = Field(
         default_factory=list,
         description="Reuse-first evidence required for every newly introduced canonical event type",
+    )
+    module_reuse_reviews: list[FactoryModuleReuseReview] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Module reuse evidence for new schemas; null only for legacy drafts without module review metadata",
     )
 
 
@@ -316,9 +356,19 @@ class FactoryPublicationResult(RegistryModel):
 
 
 class FactoryAppliedModule(RegistryModel):
-    """One completely mapped applicable module and its exact registry content identity."""
+    """One applicable module with its purpose, field semantics, values and exact registry identity."""
 
     name: RegistryName = Field(description="Canonical module name selected through event-type module_refs")
+    description: NonBlank | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Model-authored purpose and semantic boundary of the module; absent only in legacy archived results",
+    )
+    fields: list[FactoryModuleField] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Typed field meanings, aliases and consumers copied from the exact module; absent only in legacy archives",
+    )
     content_hash: str = Field(description="Content hash of the exact declarative module definition applied")
     values: dict[str, object] = Field(description="Complete typed field values produced by generic declarative mappings")
 
@@ -362,7 +412,7 @@ class FactoryReleaseIdentities(RegistryModel):
 class FactoryResult(RegistryModel):
     """Successful Factory projection content, without diagnostics or special extension containers."""
 
-    core: FactoryCore = Field(description="Stable nine-field Core")
+    core: FactoryCore = Field(description="Stable ten-field Core with semantic types and applied module names")
     applied_modules: list[FactoryAppliedModule] = Field(
         default_factory=list,
         description="Completely mapped modules selected by refs and proven applicable",

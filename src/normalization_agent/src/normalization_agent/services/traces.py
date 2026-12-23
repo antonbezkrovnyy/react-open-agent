@@ -2,7 +2,9 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
+from agent_core.trajectory import TrajectoryRecorder
 from normalization_agent.storage import traces as trace_repository
 from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope
 
@@ -73,3 +75,24 @@ def list_traces(
             return metadata
         items = [trace_repository.get_trace(session, item["trace_id"]) for item in metadata]
         return [item for item in items if item is not None]
+
+
+def durable_trajectory(path: Path, context: dict[str, Any], metadata: dict[str, Any]) -> TrajectoryRecorder:
+    """Persist every event immediately; final save_from_file updates status and correlation IDs."""
+
+    def persist(trace_id: str, raw: bytes) -> None:
+        with session_scope() as session:
+            trace_repository.put_trace(
+                session,
+                trace_id=trace_id,
+                runtime_run_id=metadata.get("runtime_run_id"),
+                case_id=metadata.get("case_id"),
+                research_id=metadata.get("research_id"),
+                parser_id=metadata["parser_id"],
+                status="running",
+                parser_release=metadata["parser_release"],
+                normalization_release=metadata["normalization_release"],
+                raw=raw,
+            )
+
+    return TrajectoryRecorder(path, context, on_write=persist)

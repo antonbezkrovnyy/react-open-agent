@@ -127,13 +127,14 @@ text/content_hash. Индекс
 
 ## Native Factory control plane
 
-- `domain/models/factory.py` фиксирует девять Core-полей; `event_type` — массив dictionary values с
-  `module_refs`. Обязательный model-authored `origin_v1` — обычная extension без `FactoryResult.origin`.
+- `domain/models/factory.py` фиксирует Core v2 из десяти полей; `event_type` — массив semantic dictionary values с
+  `module_refs`, `event_modules` — точные имена фактически применённых modules. Обязательный model-authored
+  `origin_v1` — обычная extension без `FactoryResult.origin`. Core v1 читается через legacy-aware replay/hash gates.
 - `FactoryService` отделён от MP `TaxonomyService`. Migration 0007 хранит exact Factory releases/drafts;
   empty DB не имеет synthetic snapshot. Genesis и последующие drafts публикуются только после exact evidence/
   regression gates; active metadata и draft rows блокируются в одной транзакции.
 - Migration 0008 добавляет per-record archive/Core state. `POST /v1/factory/persist` сохраняет versioned
-  canonical JSON+gzip envelope с read-back, затем девять Core-полей в ClickHouse и `core_ready`; `/v1/map`
+  canonical JSON+gzip envelope с read-back, затем десять Core-полей в ClickHouse и `core_ready`; `/v1/map`
   остаётся чистым. Identity-first `ORDER BY (tenant_id, record_id)` выбран измеренным benchmark; retries,
   post-insert crash и cross-tenant reads проходят exact reconciliation без дублей.
 - Migration 0009 и `POST /v1/factory/modules/search` добавляют exact-release typed module projections.
@@ -149,15 +150,38 @@ text/content_hash. Индекс
   `polaris_schema` общей PostgreSQL БД; SeaweedFS 4.59 хранит bytes. Static S3 credentials без STS не покидают
   backend, bootstrap catalog/grants/bucket идемпотентен и отклоняет storage-config mismatch.
 - `POST /v1/factory/events/search` выполняет tenant-scoped Core search по record/time/type/severity/message и
-  возвращает полное `core + applied_modules + lineage + releases`. `FactoryEventService` повторно проверяет archived
-  replay и читает каждый applied module через day-range + exact `record_id` в общем projection search. Partial
+  возвращает полное `core + applied_modules + lineage + releases`. Каждый applied module включает model-authored
+  `description`, typed `fields` (meaning/aliases/consumer), `values` и `content_hash`; legacy archive без этих
+  metadata читается через `factory_result_matches` без ослабления value/hash checks и обогащается exact-release replay.
+  `FactoryEventService` повторно проверяет archived replay и читает каждый applied module через day-range + exact
+  `record_id` в общем projection search. Partial
   coverage не отдаёт частичное событие: `materialization_required|materialization_incomplete|stale|failed` явно
   различаются. `materialize=never` не пишет, `auto` достраивает только отсутствующие projections.
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
-  `FactoryExecutionResult`. MP-only requirements/artifacts/analysis/traces/feedback routes в Factory mode
-  возвращают HTTP 409 до side effects. `/v1/research` честно `factory_research_not_implemented` до Этапа 5.
+  `FactoryExecutionResult`. MP-only artifacts/analysis routes в Factory mode возвращают HTTP 409
+  до side effects; `/v1/requirements` — общий Semantic Exchange для MP и Factory. `/v1/research` использует typed Factory session/tools/case-form, bounded loop, durable research/
+  traces/feedback и controller-only genesis/draft publication с replay. Model-facing `FactoryModuleEdit` и
+  `FactoryMappingEdit` содержат только semantics/expected values: observation inputs, evidence envelopes и content hashes
+  прикрепляет контроллер. Успешный submit сразу является code-derived terminal без обязательного повторного model JSON;
+  invalid terminal без submit сохраняет bounded `completion_diagnostics` с точным schema error и content preview.
+  `request_factory_semantic_input` создаёт `SemanticCapability` только из exact unused capture и останавливает publication;
+  общий `execute_requirement` использует Factory research/replay adapters и закрывается только после фактического
+  normalized-field lineage в FactoryResult. Deterministic discovery доказывает `factory_module_incomplete` по exact
+  historical evidence той же RAW; `factory_record` — опциональная часть общего requirement, обязательная для Factory.
+- Factory research сохраняет каждое meaningful distinct normalized value в Core или предметном module с lineage.
+  Отсутствие готового target/module и сохранность во входном normalized evidence не являются причиной потери: модель
+  создаёт/развивает module и `module_refs`. `unused_normalized_reasons` допустим для конкретного exact duplicate/
+  redundant derivation, transport-only metadata или действительно unsupported value. Структурный gate требует reasons;
+  semantic live acceptance дополнительно сравнивает фактические output values/lineage со всеми distinct inputs и не
+  принимает origin-only публикацию с потерянными event facts. Constant разрешён только для parser-invariant факта:
+  varying severity/version/account/address/timestamp/path из одного observation нельзя зашивать в family mapping.
+  Второй compatible event с изменёнными severity/device version обязан пройти без LLM и stale constants.
+- Новые modules должны быть максимально общими: vendor/parser/message-ID живут в aliases/values, а не в schema names
+  без необходимости. `FactoryModuleReuseReview` обязателен для каждого нового non-origin module и содержит реальные
+  existing modules в `considered`; draft publication проверяет `factory_module_reuse_required`. Account subject
+  использует общие `subject_kind/subject_name`, а не vendor/action-specific `operator_*` схемы.
 
 ## Deterministic HTTP runtime и Docker
 
@@ -179,7 +203,8 @@ text/content_hash. Индекс
 - HTTP API создаёт свежий runtime service на запрос, чтобы видеть releases, опубликованные после старта.
   Существующий `TaxonomyService.map(parser_id, raw, context)` остаётся совместимым библиотечным путём.
 - `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0003
-  добавляет durable `taxonomy_traces` и analysis tables; reads идут из owning DB, без host paths.
+  добавляет durable `taxonomy_traces` и analysis tables; reads идут из owning DB, без host paths. `durable_trajectory`
+  записывает `running` row после каждого event/model/tool call; финальный `save_from_file` лишь обновляет status/IDs.
   `TAXONOMY_TRACE_RETENTION` (default 5) ограничивает artifacts per status.
 - `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
   baseline только после `succeeded`; auto-apply запрещён. Analysis run сам содержит runtime_run_id.
@@ -217,8 +242,8 @@ just test-fast     # только pytest; БД не нужна
 - Nonempty unused reason — структурная, а не смысловая гарантия. После правок prompt
   нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
 - Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
-  Outbox, Factory research, Taxonomy Dream и scheduled workers отсутствуют намеренно; durable requirement resume
-  реализован для MP. Local Parquet, SeaweedFS + Iceberg + Polaris и полное assembled-event query API реализованы;
-  Factory reverse requirements — следующий этап.
+  Outbox, Taxonomy Dream и scheduled workers отсутствуют намеренно; Factory research и durable requirement resume
+  используют общий Semantic Exchange в MP и Factory. Local Parquet, SeaweedFS + Iceberg + Polaris и полное
+  assembled-event query API реализованы; Taxonomy Dream — следующий этап.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

@@ -91,16 +91,25 @@ def factory_mapping_body():
             "core": {
                 "record_id": "123e4567-e89b-12d3-a456-426655440000",
                 "tenant_id": "tenant-a",
-                "schema_version": 1,
+                "schema_version": 2,
                 "received_timestamp": "2024-01-02T00:04:05Z",
                 "raw_reference": "archive://records/123e4567",
                 "event_timestamp": None,
                 "event_type": ["backup"],
+                "event_modules": ["origin_v1"],
                 "event_severity": "info",
                 "message": "raw message",
             },
             "applied_modules": [{
                 "name": "origin_v1",
+                "description": "Proven log observer attributes kept separate from event participants",
+                "fields": [{
+                    "name": "origin_fqdn",
+                    "type": "string",
+                    "description": "Normalized hostname of the log observer",
+                    "aliases": ["source_fqdn"],
+                    "consumer": "Filter events by the normalized observer hostname",
+                }],
                 "content_hash": "d" * 64,
                 "values": {"origin_fqdn": "edge.example.com"},
             }],
@@ -401,6 +410,57 @@ def test_factory_rejects_invalid_record_metadata_before_any_agent_call(tmp_path)
     assert "factory_record_metadata_invalid" in ERROR_CATALOG
 
 
+def test_factory_missing_registry_triggers_research_with_record_metadata_then_replays():
+    calls = []
+
+    def handler(request: httpx.Request):
+        payload = json.loads(request.content)
+        calls.append((request.url.path, payload))
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map" and len([path for path, _ in calls if path == "/v1/map"]) == 1:
+            return httpx.Response(200, json={
+                **factory_mapping_body(),
+                "ok": False,
+                "errors": ["factory_active_release_missing"],
+            })
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json=factory_mapping_body())
+        if request.url.path == "/v1/research":
+            assert payload["record_id"] == factory_metadata()["record_id"]
+            assert payload["tenant_id"] == factory_metadata()["tenant_id"]
+            assert payload["received_timestamp"] == factory_metadata()["received_timestamp"]
+            assert payload["raw_reference"] == factory_metadata()["raw_reference"]
+            return httpx.Response(200, json={
+                "ok": True,
+                "mapping": factory_mapping_body(),
+                "case": {"case_id": "factory-case"},
+                "research_id": 5,
+                "publish": {"version": 9},
+            })
+        return httpx.Response(404, json={"ok": False, "error": "unexpected"})
+
+    with TestClient(create_app(factory_configured(), transport=httpx.MockTransport(handler))) as client:
+        response = client.post("/v1/process", json={
+            "raw": "raw message",
+            "authoring": "auto",
+            **factory_metadata(),
+        })
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True and body["result"]["releases"]["factory_release"] == 9
+    assert [path for path, _ in calls] == [
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+        "/v1/research",
+    ]
+    assert len(body["authoring"]["stages"]) == 1
+
+
 def test_factory_empty_registry_and_mapping_fail_without_mp_fallback():
     for code in ("factory_active_release_missing", "factory_mapping_not_found:custom.event:3"):
         calls = []
@@ -417,6 +477,8 @@ def test_factory_empty_registry_and_mapping_fail_without_mp_fallback():
                     "ok": False,
                     "errors": [code],
                 })
+            if request.url.path == "/v1/research":
+                return httpx.Response(200, json={"ok": False, "error": code})
             return httpx.Response(404, json={"ok": False, "error": "mp_fallback_must_not_run"})
 
         with TestClient(create_app(factory_configured(), transport=httpx.MockTransport(handler))) as client:
@@ -427,10 +489,10 @@ def test_factory_empty_registry_and_mapping_fail_without_mp_fallback():
             })
         assert response.status_code == 422, response.text
         assert response.json()["error"] == code
-        assert calls == ["/v1/parse", "/v1/normalize", "/v1/map"]
+        assert calls == ["/v1/parse", "/v1/normalize", "/v1/map", "/v1/research"]
 
 
-def test_factory_mp_requirement_and_artifact_proxies_reject_before_taxonomy_calls():
+def test_factory_mp_artifact_proxies_reject_before_taxonomy_calls():
     calls = []
 
     def handler(request: httpx.Request):
@@ -439,8 +501,6 @@ def test_factory_mp_requirement_and_artifact_proxies_reject_before_taxonomy_call
 
     with TestClient(create_app(factory_configured(), transport=httpx.MockTransport(handler))) as client:
         responses = [
-            client.get("/v1/requirements"),
-            client.post("/v1/requirements", json={}),
             client.get("/v1/mp-artifacts"),
             client.get("/v1/mp-artifacts/missing/formula.xp"),
         ]
@@ -449,6 +509,43 @@ def test_factory_mp_requirement_and_artifact_proxies_reject_before_taxonomy_call
         assert response.json()["error"] == "config_mode_mismatch:expected=mp:actual=factory"
     assert calls == []
     assert "config_mode_mismatch" in ERROR_CATALOG
+
+
+def test_factory_semantic_requirement_proxy_is_mode_independent():
+    calls = []
+
+    def handler(request: httpx.Request):
+        payload = json.loads(request.content) if request.content else None
+        calls.append((request.url.path, payload))
+        if request.url.path == "/v1/requirements" and request.method == "GET":
+            return httpx.Response(200, json={"ok": True, "items": [], "total": 0})
+        if request.url.path == "/v1/requirements" and request.method == "POST":
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "req-1", "revision": 0, "status": "pending"},
+            })
+        return httpx.Response(404, json={"ok": False, "error": "unexpected"})
+
+    with TestClient(create_app(factory_configured(), transport=httpx.MockTransport(handler))) as client:
+        listed = client.get("/v1/requirements")
+        created = client.post("/v1/requirements", json={
+            "parser_id": "custom.event",
+            "factory_record": factory_metadata(),
+            "capabilities": [{
+                "semantic_capability": "cef.version",
+                "expected_contract": {"type": "string", "source_capture": "$.cef_version"},
+                "evidence": [{"raw": "raw message", "value": "0"}],
+            }],
+            "base_parser_release": 1,
+            "base_normalization_release": 1,
+            "base_taxonomy_release": 1,
+        })
+
+    assert listed.status_code == 200 and listed.json()["total"] == 0
+    assert created.status_code == 200, created.text
+    assert created.json()["requirement"]["requirement_id"] == "req-1"
+    assert calls[0][0] == "/v1/requirements"
+    assert calls[1][1]["factory_record"] == factory_metadata()
 
 
 def test_factory_module_search_proxy_and_mp_scope_guard():
@@ -591,6 +688,93 @@ def test_missing_semantic_input_uses_one_typed_bundle_and_deterministic_replay(t
         "/v1/requirements/discover",
         "/v1/requirements",
         "/v1/requirements/root-1/execute",
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+    ]
+    assert all(call[2] == body["runtime_run_id"] for call in calls)
+    assert store.get_run(body["runtime_run_id"])["status"] == "succeeded"
+
+
+def test_factory_missing_semantic_input_uses_shared_requirement_flow(tmp_path):
+    capabilities = [{
+        "semantic_capability": "origin_v1.origin_ip",
+        "expected_contract": {"type": "ip", "source_capture": "$.observer_ip"},
+        "evidence": [{"raw": "raw message", "value": "192.0.2.10"}],
+    }]
+    calls = []
+    map_calls = 0
+
+    def handler(request: httpx.Request):
+        nonlocal map_calls
+        payload = json.loads(request.content) if request.content else {}
+        calls.append((request.url.path, payload, request.headers.get("x-runtime-run-id")))
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            return httpx.Response(200, json=normalization_body())
+        if request.url.path == "/v1/map":
+            map_calls += 1
+            if map_calls == 1:
+                return httpx.Response(200, json={
+                    **factory_mapping_body(),
+                    "ok": False,
+                    "errors": ["factory_module_incomplete:origin_v1:origin_ip"],
+                })
+            successful = factory_mapping_body()
+            successful["result"]["releases"]["factory_release"] = 10
+            return httpx.Response(200, json=successful)
+        if request.url.path == "/v1/requirements/discover":
+            assert payload["record_id"] == factory_metadata()["record_id"]
+            return httpx.Response(200, json={"ok": True, "capabilities": capabilities, "taxonomy_release": 9})
+        if request.url.path == "/v1/requirements" and request.method == "POST":
+            assert payload["capabilities"] == capabilities
+            assert payload["base_taxonomy_release"] == 9
+            assert payload["factory_record"] == factory_metadata()
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {"requirement_id": "factory-req-1", "status": "pending", "revision": 2},
+            })
+        if request.url.path == "/v1/requirements/factory-req-1/execute":
+            assert payload == {"expected_revision": 2}
+            return httpx.Response(200, json={
+                "ok": True,
+                "requirement": {
+                    "requirement_id": "factory-req-1",
+                    "status": "succeeded",
+                    "taxonomy_release": 10,
+                },
+            })
+        return httpx.Response(404, json={"ok": False, "error": "not_found"})
+
+    store = RunStore(f"sqlite:///{(tmp_path / 'factory-discovery.db').as_posix()}")
+    with TestClient(create_app(
+        factory_configured(state_database_url=store.database_url),
+        transport=httpx.MockTransport(handler),
+        run_store=store,
+    )) as client:
+        response = client.post("/v1/process", json={
+            "raw": "raw message",
+            "authoring": "auto",
+            **factory_metadata(),
+        })
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["result"]["releases"]["factory_release"] == 10
+    assert body["authoring"]["stages"] == [{
+        "stage": "taxonomy_requirement",
+        "decision": "semantic_requirement",
+        "requirement_id": "factory-req-1",
+        "active_release": 10,
+    }]
+    assert [call[0] for call in calls] == [
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+        "/v1/requirements/discover",
+        "/v1/requirements",
+        "/v1/requirements/factory-req-1/execute",
         "/v1/parse",
         "/v1/normalize",
         "/v1/map",

@@ -177,6 +177,16 @@ def execute_requirement(
     parser_release = upstream_requirement["parser_release"]
     normalization_release = upstream_requirement["normalization_release"]
     normalization_field = upstream_requirement["normalization_field"]
+    if parser_release <= 0 or normalization_release <= 0 or not normalization_field:
+        failed = _transition(
+            requirement_id,
+            "failed",
+            note="requirement_readback_required",
+            checkpoint={"stage": "normalization_readback_invalid", "upstream": upstream},
+        )
+        if not failed.get("ok"):
+            return failed
+        return {"ok": False, "error": "requirement_readback_required", "requirement": failed["requirement"]}
     resumed = _transition(
         requirement_id,
         "running",

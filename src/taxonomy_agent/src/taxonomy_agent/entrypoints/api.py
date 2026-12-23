@@ -18,10 +18,10 @@ import uvicorn
 
 from normalization_agent.domain.models.registry import NormalizationResult
 from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
-from agent_core.trajectory import TrajectoryRecorder
 from taxonomy_agent import agent as taxonomy_agent
+from taxonomy_agent.services.durable_traces import durable_trajectory as TrajectoryRecorder
 from taxonomy_agent.config import ApiSettings, validate_api_mode
-from taxonomy_agent.domain.models.factory import FactoryResult, NonBlank
+from taxonomy_agent.domain.models.factory import FactoryRecordMetadata, FactoryResult, NonBlank
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.services import requirements as requirement_service
@@ -38,6 +38,9 @@ from taxonomy_agent.services.factory_projection_search import (
     FactoryModuleSearchService,
 )
 from taxonomy_agent.services.factory_projection_store import FactoryProjectionStore
+from taxonomy_agent.services.factory_research import FactoryResearchService
+from taxonomy_agent.services import factory_requirements as factory_requirement_service
+from taxonomy_agent.services.research import list_feedback
 from taxonomy_agent.services.runtime import TaxonomyService
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services import mp_artifacts as mp_artifact_service
@@ -124,6 +127,10 @@ class ResearchMapRequest(MapRequest):
     """A normalized observation explicitly submitted for taxonomy authoring."""
 
     context: dict = Field(default_factory=dict, description="Observation context for the taxonomy investigation")
+    record_id: UUID | None = Field(default=None, description="Factory record identity required in Factory mode")
+    tenant_id: UUID | NonBlank | None = Field(default=None, description="Factory tenant boundary required in Factory mode")
+    received_timestamp: AwareDatetime | None = Field(default=None, description="Factory ingestion timestamp in Factory mode")
+    raw_reference: NonBlank | None = Field(default=None, description="Factory immutable raw reference in Factory mode")
 
 
 class SemanticRequirementCreate(BaseModel):
@@ -133,6 +140,10 @@ class SemanticRequirementCreate(BaseModel):
 
     causation_ids: list[str] = Field(default_factory=list, description="Ordered external causation requirement IDs")
     runtime_run_id: str | None = Field(default=None, min_length=32, max_length=32, description="External runtime run")
+    factory_record: FactoryRecordMetadata | None = Field(
+        default=None,
+        description="Immutable Factory record identity required in Factory mode and forbidden in MP mode",
+    )
     parser_id: str = Field(description="Parser scope requiring the semantic capability")
     semantic_capability: str | None = Field(default=None, description="First capability for single-field compatibility")
     expected_contract: TransformationContract | None = Field(default=None, description="Contract of the first capability")
@@ -175,6 +186,7 @@ def create_app(
     *,
     taxonomy_service: TaxonomyService | FactoryService | None = None,
     research_runner: Callable | None = None,
+    factory_research_runner: Callable | None = None,
     normalization_requirement_create: Callable | None = None,
     normalization_requirement_execute: Callable | None = None,
     normalization_maintenance_runner: Callable | None = None,
@@ -420,7 +432,182 @@ def create_app(
     @app.post("/v1/research", dependencies=[Depends(authorize)])
     def research(request: ResearchMapRequest, http_request: HttpRequest) -> dict:
         if settings.mode == "factory":
-            return _with_run_id({"ok": False, "error": "factory_research_not_implemented"}, http_request)
+            metadata = {
+                "record_id": request.record_id,
+                "tenant_id": request.tenant_id,
+                "received_timestamp": request.received_timestamp,
+                "raw_reference": request.raw_reference,
+            }
+            missing = [name for name, value in metadata.items() if value is None]
+            if missing:
+                return _with_run_id({"ok": False, "error": "factory_record_metadata_required", "fields": missing}, http_request)
+            factory = factory_runtime_service()
+            runner = factory_research_runner or FactoryResearchService(factory).research_normalized
+            normalized = request.normalization
+            trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
+            trajectory = None
+            case = {}
+
+            def persist_factory_trace(status: str, research_id: object) -> None:
+                if trajectory is None:
+                    return
+                active = factory.load_active()
+                trace_service.save_from_file(
+                    trace_id=trajectory.trace_id,
+                    path=trace_path,
+                    runtime_run_id=_runtime_run_id(http_request),
+                    case_id=case.get("case_id"),
+                    research_id=None if research_id is None else str(research_id),
+                    parser_id=normalized.parser_id,
+                    status=status,
+                    parser_release=request.parser_release,
+                    normalization_release=request.normalization_release,
+                    taxonomy_release=0 if active is None else active.version,
+                    retention=settings.trace_retention,
+                )
+
+            trace_active = factory.load_active()
+            try:
+                with TrajectoryRecorder(trace_path, {
+                    "source": "taxonomy_factory_api",
+                    "parser_id": normalized.parser_id,
+                    "runtime_run_id": _runtime_run_id(http_request),
+                }, {
+                    "runtime_run_id": _runtime_run_id(http_request),
+                    "case_id": None,
+                    "research_id": None,
+                    "parser_id": normalized.parser_id,
+                    "parser_release": request.parser_release,
+                    "normalization_release": request.normalization_release,
+                    "taxonomy_release": 0 if trace_active is None else trace_active.version,
+                }) as trajectory:
+                    result = runner(
+                        normalized,
+                        **metadata,
+                        parser_release=request.parser_release,
+                        normalization_release=request.normalization_release,
+                        runtime_run_id=_runtime_run_id(http_request),
+                        trajectory=trajectory,
+                    )
+            except Exception as error:
+                persist_factory_trace("failed", None)
+                return _with_run_id({
+                    "ok": False,
+                    "error": "taxonomy_authoring_failed",
+                    "exception_type": type(error).__name__,
+                    "trace_id": None if trajectory is None else trajectory.trace_id,
+                }, http_request)
+            case = result.get("case") or {}
+            if result.get("error") == "factory_semantic_input_required":
+                persist_factory_trace("failed", result.get("research_id"))
+                capabilities = [
+                    SemanticCapability.model_validate(item)
+                    for item in result.get("capabilities", [])
+                ]
+                active_before = factory.load_active()
+                requirement = SemanticRequirement(
+                    parser_id=normalized.parser_id,
+                    capabilities=capabilities,
+                    factory_record=FactoryRecordMetadata.model_validate(metadata),
+                    base_parser_release=request.parser_release,
+                    base_normalization_release=request.normalization_release,
+                    base_taxonomy_release=0 if active_before is None else active_before.version,
+                    runtime_run_id=_runtime_run_id(http_request),
+                )
+                created = requirement_service.create_requirement(requirement)
+                created_requirement = created.get("requirement") or {}
+                requirement_id = created_requirement.get("requirement_id")
+                revision = created_requirement.get("revision")
+                if not created.get("ok") or not isinstance(requirement_id, str) or not isinstance(revision, int):
+                    return _with_run_id({
+                        "ok": False,
+                        "error": created.get("error") or "requirement_research_failed",
+                        "details": created,
+                        "research": result,
+                    }, http_request)
+                executed = requirement_service.execute_requirement(
+                    requirement_id,
+                    expected_revision=revision,
+                    normalization_create=normalization_requirement_create or default_normalization_create,
+                    normalization_execute=normalization_requirement_execute or default_normalization_execute,
+                    research_runner=default_factory_semantic_research,
+                    replay_runner=default_factory_semantic_replay,
+                )
+                current = executed.get("requirement") or {}
+                if not executed.get("ok") or current.get("status") != "succeeded":
+                    return _with_run_id({
+                        **executed,
+                        "ok": False,
+                        "error": executed.get("error") or "requirement_research_failed",
+                        "requirement_id": requirement_id,
+                        "initial_research": result,
+                        "trace_id": trajectory.trace_id,
+                    }, http_request)
+                fresh_normalized = NormalizationResult.model_validate(
+                    factory.normalization_service.normalize(
+                        normalized.parser_id,
+                        normalized.raw,
+                        request.context or normalized.context.model_dump(mode="json"),
+                    ),
+                )
+                mapped = factory_runtime_service().map_normalized(
+                    fresh_normalized,
+                    **metadata,
+                    parser_release=current["parser_release"],
+                    normalization_release=current["normalization_release"],
+                )
+                if not mapped.ok:
+                    return _with_run_id({
+                        "ok": False,
+                        "error": "factory_replay_failed",
+                        "requirement_id": requirement_id,
+                        "mapping": mapped.model_dump(mode="json"),
+                    }, http_request)
+                checkpoint = current.get("checkpoint") or {}
+                return _with_run_id({
+                    **mapped.model_dump(mode="json"),
+                    "case_id": checkpoint.get("case_id"),
+                    "research_id": checkpoint.get("research_id"),
+                    "decision": "semantic_requirement",
+                    "active_release": current["taxonomy_release"],
+                    "open_feedback": len(list_feedback("open")),
+                    "mapping": mapped.model_dump(mode="json"),
+                    "requirement_id": requirement_id,
+                    "requirement": current,
+                    "research": {"initial": result, "requirement": executed},
+                    "trace_id": trajectory.trace_id,
+                }, http_request)
+            if not result.get("ok"):
+                persist_factory_trace("failed", result.get("research_id"))
+                return _with_run_id({
+                    "ok": False,
+                    "error": result.get("error") or "taxonomy_authoring_failed",
+                    "case_id": case.get("case_id"),
+                    "research_id": result.get("research_id"),
+                    "trace_id": trajectory.trace_id,
+                    "research": result,
+                }, http_request)
+            mapped = factory_runtime_service().map_normalized(
+                normalized,
+                **metadata,
+                parser_release=request.parser_release,
+                normalization_release=request.normalization_release,
+            )
+            persist_factory_trace("succeeded" if mapped.ok else "failed", result.get("research_id"))
+            active = factory_runtime_service().load_active()
+            submitted = (case.get("form") or {}).get("submitted_result") or {}
+            publish = result.get("publish") or {}
+            return _with_run_id({
+                **mapped.model_dump(mode="json"),
+                "case_id": case.get("case_id"),
+                "research_id": result.get("research_id"),
+                "decision": submitted.get("verdict"),
+                "active_release": publish.get("version") or (None if active is None else active.version),
+                "open_feedback": len(list_feedback("open")),
+                "mapping": mapped.model_dump(mode="json"),
+                "research": result,
+                "trace_id": trajectory.trace_id,
+            }, http_request)
         service = runtime_service()
         stale_mappings = [
             item.parser_id
@@ -461,11 +648,20 @@ def create_app(
                 retention=settings.trace_retention,
             )
 
+        trace_active = service.load_active()
         try:
             with TrajectoryRecorder(trace_path, {
                 "source": "taxonomy_api",
                 "parser_id": normalized.parser_id,
                 "runtime_run_id": _runtime_run_id(http_request),
+            }, {
+                "runtime_run_id": _runtime_run_id(http_request),
+                "case_id": case.get("case_id"),
+                "research_id": None,
+                "parser_id": normalized.parser_id,
+                "parser_release": request.parser_release,
+                "normalization_release": request.normalization_release,
+                "taxonomy_release": trace_active.version,
             }) as trajectory:
                 result = runner(
                     service,
@@ -587,11 +783,20 @@ def create_app(
         trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
         result = None
         trajectory = None
+        trace_active = service.load_active()
         try:
             with TrajectoryRecorder(trace_path, {
                 "source": "taxonomy_requirement",
                 "runtime_run_id": current.runtime_run_id,
                 "requirement_id": current.requirement_id,
+            }, {
+                "runtime_run_id": current.runtime_run_id,
+                "case_id": case["case_id"],
+                "research_id": None,
+                "parser_id": current.parser_id,
+                "parser_release": service.normalization_service.parser_snapshot.version,
+                "normalization_release": service.normalization_service.snapshot.version,
+                "taxonomy_release": trace_active.version,
             }) as trajectory:
                 result = runner(
                     service,
@@ -682,6 +887,56 @@ def create_app(
                 })
         return {"ok": True, "readback": {"taxonomy_release": taxonomy_release, "cases": cases}}
 
+    def default_factory_semantic_research(current: SemanticRequirement, checkpoint: Callable[[dict], None]) -> dict:
+        maintenance = (normalization_maintenance_runner or default_normalization_maintenance)(current.runtime_run_id)
+        if not maintenance.get("ok"):
+            return {"ok": False, "error": "normalization_maintenance_failed", "maintenance": maintenance}
+        factory = factory_runtime_service()
+        runner = factory_research_runner or FactoryResearchService(factory).research_normalized
+        trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
+        trace_active = factory.load_active()
+        with TrajectoryRecorder(trace_path, {
+            "source": "taxonomy_factory_requirement",
+            "runtime_run_id": current.runtime_run_id,
+            "requirement_id": current.requirement_id,
+        }, {
+            "runtime_run_id": current.runtime_run_id,
+            "case_id": None,
+            "research_id": None,
+            "parser_id": current.parser_id,
+            "parser_release": current.parser_release,
+            "normalization_release": current.normalization_release,
+            "taxonomy_release": 0 if trace_active is None else trace_active.version,
+        }) as trajectory:
+            result = factory_requirement_service.research_requirement(
+                factory,
+                current,
+                runner=runner,
+                trajectory=trajectory,
+            )
+        active = factory.load_active()
+        trace_service.save_from_file(
+            trace_id=trajectory.trace_id,
+            path=trace_path,
+            runtime_run_id=current.runtime_run_id,
+            case_id=result.get("case_id"),
+            research_id=None if result.get("research_id") is None else str(result["research_id"]),
+            parser_id=current.parser_id,
+            status="succeeded" if result.get("ok") else "failed",
+            parser_release=factory.normalization_service.parser_snapshot.version,
+            normalization_release=factory.normalization_service.snapshot.version,
+            taxonomy_release=0 if active is None else active.version,
+            retention=settings.trace_retention,
+        )
+        return result
+
+    def default_factory_semantic_replay(current: SemanticRequirement, taxonomy_release: int) -> dict:
+        return factory_requirement_service.replay_requirement(
+            current,
+            taxonomy_release,
+            factory_runtime_service(),
+        )
+
     normalization_client = httpx.Client(
         timeout=3600,
         headers={"Authorization": f"Bearer {settings.bearer_token}"} if settings.bearer_token else {},
@@ -724,32 +979,53 @@ def create_app(
         except (httpx.HTTPError, ValueError) as error:
             return {"ok": False, "error": "requirement_research_failed", "exception_type": type(error).__name__}
 
-    @app.post("/v1/requirements/discover", dependencies=[Depends(authorize), Depends(require_mp_mode)])
-    def discover_requirement(request: MapRequest, http_request: HttpRequest) -> dict:
-        result = runtime_service().discover_semantic_input(
-            request.normalization,
-            parser_release=request.parser_release,
-            normalization_release=request.normalization_release,
-        )
+    @app.post("/v1/requirements/discover", dependencies=[Depends(authorize)])
+    def discover_requirement(request: ResearchMapRequest, http_request: HttpRequest) -> dict:
+        if settings.mode == "factory":
+            metadata = {
+                "record_id": request.record_id,
+                "tenant_id": request.tenant_id,
+                "received_timestamp": request.received_timestamp,
+                "raw_reference": request.raw_reference,
+            }
+            if any(value is None for value in metadata.values()):
+                return _with_run_id({"ok": False, "error": "factory_record_metadata_required"}, http_request)
+            result = factory_requirement_service.discover_semantic_input(
+                factory_runtime_service(),
+                request.normalization,
+                factory_record=FactoryRecordMetadata.model_validate(metadata),
+                parser_release=request.parser_release,
+                normalization_release=request.normalization_release,
+            )
+        else:
+            result = runtime_service().discover_semantic_input(
+                request.normalization,
+                parser_release=request.parser_release,
+                normalization_release=request.normalization_release,
+            )
         return _with_run_id(result, http_request)
 
-    @app.post("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.post("/v1/requirements", dependencies=[Depends(authorize)])
     def create_requirement(request: SemanticRequirementCreate, http_request: HttpRequest) -> dict:
         runtime_run_id = _runtime_run_id(http_request)
         if runtime_run_id is not None and request.runtime_run_id not in {None, runtime_run_id}:
             return {"ok": False, "error": "requirement_conflict"}
+        if settings.mode == "factory" and request.factory_record is None:
+            return _with_run_id({"ok": False, "error": "factory_record_metadata_required"}, http_request)
+        if settings.mode == "mp" and request.factory_record is not None:
+            return {"ok": False, "error": "config_mode_mismatch:expected=factory:actual=mp"}
         requirement = SemanticRequirement(
             **request.model_dump(exclude={"runtime_run_id"}),
             runtime_run_id=runtime_run_id or request.runtime_run_id,
         )
         return _with_run_id(requirement_service.create_requirement(requirement), http_request)
 
-    @app.get("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/requirements", dependencies=[Depends(authorize)])
     def list_requirements(status: str | None = None, runtime_run_id: str | None = None, limit: int = 100) -> dict:
         items = requirement_service.list_requirements(status=status, runtime_run_id=runtime_run_id, limit=limit)
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize)])
     def get_requirement(requirement_id: str) -> dict:
         item = requirement_service.get_requirement(requirement_id)
         if item is None:
@@ -759,15 +1035,17 @@ def create_app(
             )
         return {"ok": True, "requirement": item}
 
-    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize)])
     def execute_requirement(requirement_id: str, request: RequirementExecuteRequest) -> dict:
+        default_research = default_factory_semantic_research if settings.mode == "factory" else default_semantic_research
+        default_replay = default_factory_semantic_replay if settings.mode == "factory" else default_semantic_replay
         return requirement_service.execute_requirement(
             requirement_id,
             expected_revision=request.expected_revision,
             normalization_create=normalization_requirement_create or default_normalization_create,
             normalization_execute=normalization_requirement_execute or default_normalization_execute,
-            research_runner=semantic_research_runner or default_semantic_research,
-            replay_runner=semantic_replay_runner or default_semantic_replay,
+            research_runner=semantic_research_runner or default_research,
+            replay_runner=semantic_replay_runner or default_replay,
         )
 
     def required_artifact(artifact_id: str) -> MpXpArtifact:
@@ -881,7 +1159,7 @@ def create_app(
         items = analysis_service.list_analysis_findings(analysis_id=analysis_id, limit=max(1, min(limit, 500)))
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/traces", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/traces", dependencies=[Depends(authorize)])
     def list_traces(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
         items = trace_service.list_traces(
             status=status,
@@ -890,7 +1168,7 @@ def create_app(
         )
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/traces/{trace_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/traces/{trace_id}", dependencies=[Depends(authorize)])
     def get_trace(trace_id: str) -> dict:
         item = trace_service.get(trace_id)
         if item is None:
@@ -900,8 +1178,11 @@ def create_app(
             )
         return {"ok": True, "trace": item}
 
-    @app.get("/v1/feedback", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/feedback", dependencies=[Depends(authorize)])
     def feedback(status: str = "open") -> dict:
+        if settings.mode == "factory":
+            items = list_feedback(status)
+            return {"ok": True, "items": items, "total": len(items)}
         return runtime_service().feedback(status)
 
     @app.get("/v1/registry/summary", dependencies=[Depends(authorize)])

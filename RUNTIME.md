@@ -249,17 +249,20 @@ Factory `/v1/process` требует пользовательские immutable 
 ```
 
 Успешный ответ содержит `mode="factory"` и typed `result={core, applied_modules, lineage, releases}` с
-`releases={parser, normalization, factory}`, а не плоское MP `event`. Core имеет девять полей, `event_type` —
-массив dictionary values; обязательный model-authored `origin_v1` возвращается среди обычных modules.
+`releases={parser, normalization, factory}`, а не плоское MP `event`. Core v2 имеет десять полей: `event_type` —
+массив semantic dictionary values, `event_modules` — точные имена фактически применённых modules; обязательный
+model-authored `origin_v1` возвращается среди обычных modules. Каждый
+applied module содержит `description`, `fields` (тип, смысл, aliases и consumer каждого поля), `values` и точный
+`content_hash`, поэтому API отвечает не только чему равны значения, но и какова семантика контейнера.
 Пустая Factory БД не получает synthetic Origin snapshot: genesis публикуется через owning `FactoryService` только
-после exact evidence. `/v1/research` пока возвращает `factory_research_not_implemented`; MP-only
-requirements/artifacts/analysis/traces/feedback в Factory mode отклоняются до side effects.
+после exact evidence. `/v1/research` запускает typed Factory loop с controller-only publication/replay;
+artifacts/analysis остаются MP-only, а `/v1/requirements` и traces/feedback доступны обоим режимам.
 Изолированный acceptance с genesis и restart — `src/runtime_gateway/scripts/smoke_factory_docker.py`; он создаёт
 и удаляет только отдельные project/volumes и не меняет существующие реестры.
 
 По умолчанию `persist="none"` и data-plane writes отсутствуют. Для Factory `target="event"` можно явно передать
 `persist="runtime"`: Taxonomy сохранит versioned canonical JSON+gzip archive envelope, проверит read-back,
-запишет девять Core-полей в ClickHouse и вернёт `persistence.state="core_ready"` с content hash.
+запишет десять Core-полей в ClickHouse и вернёт `persistence.state="core_ready"` с content hash.
 `authoring="never"` не запрещает эти явно запрошенные operational writes. Retry deduplicated, identity conflict и
 persistence failure не считаются успехом и не маскируются под `persist="none"`. Core sorting key выбран отдельным
 benchmark, а не предположением.
@@ -290,7 +293,7 @@ ClickHouse выполняет только tenant/range и allowlisted equality 
 Root Compose использует `TAXONOMY_FACTORY_PROJECTION_BACKEND=iceberg`: SeaweedFS 4.59 хранит Parquet bytes,
 Apache Iceberg управляет tables/commits, Polaris 1.9.1 — REST catalog с metadata в отдельной `polaris_schema`
 общей PostgreSQL БД, а ClickHouse 26.8 LTS читает modules через `DataLakeCatalog(catalog_type='rest')`. Core остаётся
-девятиколоночной MergeTree. Local Parquet остаётся fallback для isolated tests. Bootstrap создаёт/проверяет bucket,
+десятиколоночной MergeTree с additive `event_modules` migration для Core v1. Local Parquet остаётся fallback для isolated tests. Bootstrap создаёт/проверяет bucket,
 catalog и grants идемпотентно; static S3 credentials и REST endpoints остаются на backend.
 
 Real acceptance — `smoke_factory_runtime_docker.py`: archive/Core recovery, cold `auto`, warm `never`, все FieldTypes,
@@ -322,17 +325,23 @@ projection после restart с cross-tenant denial.
 следующую страницу. Произвольный SQL, внутренние endpoints, S3/Polaris credentials и snapshot IDs не принимаются и
 не возвращаются.
 
-Каждый элемент `events` содержит ровно `core + applied_modules + lineage + releases`. Backend повторно проверяет
-archived replay и читает каждый applied module через общий projection search с day-range + exact `record_id`.
+Каждый элемент `events` содержит ровно `core + applied_modules + lineage + releases`. Каждый applied module
+самодостаточно описывает своё назначение (`description`) и смысловые типы содержимого (`fields`: name/type/
+description/aliases/consumer), наряду со `values` и `content_hash`. Backend повторно проверяет archived replay и
+читает каждый applied module через общий projection search с day-range + exact `record_id`; legacy archives без
+semantic metadata сохраняют hash-compatibility и получают описания из exact release при replay.
 `materialize="never"` не пишет и требует готовое покрытие; `auto` достраивает отсутствующее. Если готовы не все модули,
 ответ — `materialization_required` или `materialization_incomplete` с `missing_modules` и пустым `events`: частичное
 событие наружу не отдаётся. Stale/failed coverage также не маскируется под `empty`.
 
-### Reverse requirements: Taxonomy → Normalization → Parser (MP mode)
+### Reverse requirements: Taxonomy → Normalization → Parser (общий Semantic Exchange)
 
 Если Taxonomy не хватает semantic input, она создаёт requirement только по смыслу и evidence, без навязанного
 canonical field/capture. Normalization сам выбирает parser field и actual normalized identity, при необходимости
 эскалирует в Parser, затем повторяет свой replay. Taxonomy возобновляет mapping research после upstream closing.
+MP закрывается exact MP event replay; Factory — exact Factory event и фактическим normalized-field lineage.
+Factory request использует только exact unused capture, а deterministic discovery — `factory_module_incomplete`
+с exact historical evidence той же RAW. Общий `factory_record` сохраняет record/tenant/received/raw_reference для replay.
 
 ```text
 Taxonomy pending/waiting_normalization

@@ -14,7 +14,7 @@ from taxonomy_agent.domain.models.factory import (
     FactoryArchiveEnvelope,
     FactoryPersistenceResult,
 )
-from taxonomy_agent.engine.factory import apply_factory
+from taxonomy_agent.engine.factory import apply_factory, factory_result_matches
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
@@ -25,7 +25,7 @@ from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.factory_records import get_state
 
 from fastapi.testclient import TestClient
-from test_factory import RECORD_ID, make_record, make_snapshot, normalized_rule
+from test_factory import RECORD_ID, make_record, make_snapshot, normalized_rule, origin_fields
 from test_factory_control_plane import empty_genesis
 from test_runtime import real_normalization_service
 
@@ -56,12 +56,12 @@ class FakeCore:
         ]
 
 
-def make_envelope(*, tenant_id="tenant-a", fields=None, raw_reference="opaque://not/a/path"):
+def make_envelope(*, tenant_id="tenant-a", fields=None, raw_reference="opaque://not/a/path", snapshot=None):
     record = make_record(fields or {}, raw=raw_reference).model_copy(update={
         "tenant_id": tenant_id,
         "raw_reference": raw_reference,
     })
-    execution = apply_factory(make_snapshot(), record)
+    execution = apply_factory(snapshot or make_snapshot(), record)
     assert execution.ok, execution.errors
     normalization = NormalizationResult(
         ok=True,
@@ -123,6 +123,35 @@ def test_archive_roundtrip_covers_all_field_types_and_opaque_raw_reference(tmp_p
     (tmp_path / "archive" / f"{first_hash}.json.gz").write_bytes(b"not gzip")
     with pytest.raises(FactoryArchiveError, match="factory_archive_corrupt"):
         store.read(first_hash)
+
+
+def test_legacy_archive_without_module_semantics_roundtrips_and_replays(tmp_path):
+    snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    current = make_envelope(fields={"event_kind": ("string", "backup_job"), **origin_fields()}, snapshot=snapshot)
+    assert current.expected.applied_modules
+    legacy_modules = [
+        item.model_copy(update={"description": None, "fields": None})
+        for item in current.expected.applied_modules
+    ]
+    legacy = current.model_copy(update={
+        "expected": current.expected.model_copy(update={
+            "core": current.expected.core.model_copy(update={"schema_version": 1, "event_modules": None}),
+            "applied_modules": legacy_modules,
+        }),
+        "content_hash": "",
+    }).identified()
+    store = FactoryArchiveStore(tmp_path / "legacy-archive")
+
+    stored_hash = store.put(legacy)
+    read_back, _ = store.read(stored_hash)
+    replay = apply_factory(snapshot, read_back.input)
+
+    assert stored_hash == legacy.content_hash
+    assert read_back.model_dump(mode="json") == legacy.model_dump(mode="json")
+    assert all("description" not in item and "fields" not in item for item in read_back.model_dump(mode="json")["expected"]["applied_modules"])
+    assert replay.ok and factory_result_matches(replay.result, read_back.expected)
+    assert replay.result.core.schema_version == 2
+    assert replay.result.core.event_modules == [item.name for item in replay.result.applied_modules]
 
 
 def test_retry_restart_conflict_and_crash_reconciliation(tmp_path, monkeypatch, normalization_service):

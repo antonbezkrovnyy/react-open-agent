@@ -429,7 +429,14 @@ def _apply_module(
                 lineage.append(provenance)
     if errors:
         return True, None, [], errors
-    return True, FactoryAppliedModule(name=module.name, content_hash=module.content_hash, values=values), lineage, []
+    applied = FactoryAppliedModule(
+        name=module.name,
+        description=module.description,
+        fields=[field.model_copy(deep=True) for field in sorted(module.fields, key=lambda item: item.name)],
+        content_hash=module.content_hash,
+        values=values,
+    )
+    return True, applied, lineage, []
 
 
 def _base_core_and_lineage(record: FactoryInput) -> tuple[FactoryCore, list[FactoryLineage]]:
@@ -440,6 +447,7 @@ def _base_core_and_lineage(record: FactoryInput) -> tuple[FactoryCore, list[Fact
         schema_version=FACTORY_CORE_SCHEMA_VERSION,
         received_timestamp=received,
         raw_reference=record.raw_reference,
+        event_modules=[],
     )
     lineage = [
         FactoryLineage(field=f"core.{name}", value=value, source_kind="record_metadata", source_value=value)
@@ -548,6 +556,16 @@ def apply_factory_mapping(
         if applied is not None:
             modules.append(applied)
             lineage.extend(module_lineage)
+    module_names = [module.name for module in modules]
+    core.event_modules = module_names
+    if module_names:
+        lineage.append(FactoryLineage(
+            field="core.event_modules",
+            value=module_names,
+            source_kind="constant",
+            source_value=module_names,
+            constant=module_names,
+        ))
     return _execution_result(snapshot, record, core, modules, lineage, errors)
 
 
@@ -574,6 +592,48 @@ def apply_factory(snapshot: FactorySnapshot, record: FactoryInput) -> FactoryExe
     return apply_factory_mapping(candidates[0], snapshot, record)
 
 
+def factory_core_matches(actual: FactoryCore, expected: FactoryCore) -> bool:
+    """Compare Core values while allowing the additive event_modules field to be absent in Core v1."""
+    if actual.schema_version != expected.schema_version and expected.schema_version != 1:
+        return False
+    actual_payload = actual.model_dump(mode="json")
+    expected_payload = expected.model_dump(mode="json")
+    if expected.schema_version == 1:
+        actual_payload["schema_version"] = 1
+        actual_payload.pop("event_modules", None)
+        expected_payload.pop("event_modules", None)
+    return _same_value(actual_payload, expected_payload)
+
+
+def factory_result_matches(actual: FactoryResult, expected: FactoryResult) -> bool:
+    """Compare exact replay payloads while reading legacy archives that predate module semantic metadata."""
+    if not factory_core_matches(actual.core, expected.core):
+        return False
+    actual_payload = actual.model_dump(mode="json")
+    expected_payload = expected.model_dump(mode="json")
+    actual_modules = actual_payload["applied_modules"]
+    expected_modules = expected_payload["applied_modules"]
+    if len(actual_modules) != len(expected_modules):
+        return False
+    for actual_module, expected_module, expected_definition in zip(
+        actual_modules,
+        expected_modules,
+        expected.applied_modules,
+        strict=True,
+    ):
+        if expected_definition.description is None:
+            actual_module.pop("description", None)
+        if expected_definition.fields is None:
+            actual_module.pop("fields", None)
+        if not _same_value(actual_module, expected_module):
+            return False
+    actual_payload["applied_modules"] = []
+    expected_payload["applied_modules"] = []
+    actual_payload.pop("core")
+    expected_payload.pop("core")
+    return _same_value(actual_payload, expected_payload)
+
+
 def validate_factory_snapshot(snapshot: FactorySnapshot) -> list[str]:
     """Replay exact Core evidence and every module's positive/negative applicability evidence."""
     errors = _registry_errors(snapshot)
@@ -581,9 +641,26 @@ def validate_factory_snapshot(snapshot: FactorySnapshot) -> list[str]:
         for index, case in enumerate(definition.evidence):
             actual = apply_factory_mapping(definition, snapshot, case.input)
             actual_modules = {module.name: module.values for module in actual.result.applied_modules}
+            if definition.unused_normalized_reasons is not None:
+                used_sources = {
+                    rule.source
+                    for rule in definition.mappings
+                    if rule.source_kind == "normalized_field" and rule.source is not None
+                }
+                for applied in actual.result.applied_modules:
+                    module = next((item for item in snapshot.modules if item.name == applied.name), None)
+                    if module is not None:
+                        used_sources.update(
+                            rule.source
+                            for rule in module.mappings
+                            if rule.source_kind == "normalized_field" and rule.source is not None
+                        )
+                for observed in case.input.observation.normalized:
+                    if observed.name not in used_sources and not definition.unused_normalized_reasons.get(observed.name):
+                        errors.append(f"factory_unused_normalized_reasons_required:{observed.name}")
             if (
                 not actual.ok
-                or actual.result.core.model_dump(mode="json") != case.expected_core.model_dump(mode="json")
+                or not factory_core_matches(actual.result.core, case.expected_core)
                 or not _same_value(actual_modules, case.expected_modules)
             ):
                 errors.append(f"factory_mapping_evidence_mismatch:{definition.parser_id}:{index}")
@@ -607,6 +684,7 @@ def validate_factory_snapshot(snapshot: FactorySnapshot) -> list[str]:
 def _genesis_release(snapshot: FactorySnapshot) -> FactorySnapshot:
     candidate = snapshot.model_copy(update={
         "version": 1,
+        "core_schema_version": FACTORY_CORE_SCHEMA_VERSION,
         "event_types": snapshot.event_types.model_copy(update={"version": 1}),
         "content_hash": "",
     })
@@ -636,6 +714,7 @@ def publish_factory_genesis(snapshot: FactorySnapshot) -> FactoryPublicationResu
 def _draft_release(draft: FactoryRegistryDraft, active: FactorySnapshot) -> FactorySnapshot:
     candidate = draft.candidate.model_copy(update={
         "version": active.version + 1,
+        "core_schema_version": FACTORY_CORE_SCHEMA_VERSION,
         "event_types": draft.candidate.event_types.model_copy(update={"version": active.event_types.version + 1}),
         "content_hash": "",
     })
@@ -721,6 +800,11 @@ def validate_factory_draft(draft: FactoryRegistryDraft, active: FactorySnapshot)
     for value in sorted({item.value for item in candidate.event_types.values}.difference(active_values)):
         if value not in reviewed:
             errors.append(f"factory_dictionary_reuse_required:{value}")
+    active_modules = {item.name for item in active.modules}
+    reviewed_modules = {review.name for review in draft.module_reuse_reviews or []}
+    for name in sorted({item.name for item in candidate.modules}.difference(active_modules)):
+        if name not in reviewed_modules:
+            errors.append(f"factory_module_reuse_required:{name}")
     return _unique(errors)
 
 

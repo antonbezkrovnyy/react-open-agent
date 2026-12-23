@@ -208,6 +208,8 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   evidence, minimal_change, required_tests и confidence (`confirmed/reproduced/
   suspected/interpretation`). Неизвестные ссылки отклоняют весь run без baseline advance.
 - `parser_observation_traces` хранит gzip JSONL последних 5 succeeded + 5 failed;
+  `durable_trajectory` дополнительно обновляет `running` row после каждого event и фильтрует shared append-only JSONL
+  по `trace_id`; финал обновляет status без потери событий.
   `parser_analysis_runs` — runs/evidence snapshots; `parser_analysis_findings` — каждый
   validated finding отдельно. Анализатор читает traces только из СУБД.
 - Автозапуск после 5 новых parser ID подключён к CLI/corpus/ingestion/watch;

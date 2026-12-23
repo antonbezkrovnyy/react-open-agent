@@ -39,7 +39,7 @@
   HTTP 202/`running`. Discovery не выводит значения из RAW: нужны exact historical evidence для той же RAW.
   Live requirement `15eb2a0e4bf59fb5cbc25a84c4bf606208aa261d6f932548d684f219eb69efad` закрыт на 8/10/8,
   replay без authoring и новых feedback прошёл. Полный Gateway orchestration проверен mocked HTTP contract tests.
-- **Этап 3 выполнен.** Девять Core-полей, `event_type: Array(String)` с union/dedup `module_refs`, обязательный
+- **Этап 3 выполнен.** Девять Core-полей v1, `event_type: Array(String)` с union/dedup `module_refs`, обязательный
   model-authored `origin_v1` как обычная extension, typed modules/lineage и pure additive publication реализованы.
   `TAXONOMY_MODE`/`RUNTIME_TAXONOMY_MODE` default `factory`; MP — явный opt-in. Migration 0007, genesis,
   exact-base drafts, двунаправленный scope guard, deterministic Taxonomy/Gateway `/v1/map` и typed FactoryResult
@@ -47,7 +47,7 @@
   Taxonomy 250, Gateway 26 и 6 PostgreSQL tests прошли. Isolated default-Factory Docker acceptance опубликовал
   model-authored genesis 1 (`b13ed5ec27fd2fcc8182ce17ad50c36ae103258607ab9471b146c4adfdd79e48`),
   подтвердил `origin_v1`, typed `/v1/process`, identical replay до/после restart и нулевые cases/MP artifacts.
-- **Этап 4A выполнен.** Immutable archive envelope, migration 0008, `persist=none|runtime` и девять Core-полей
+- **Этап 4A выполнен.** Immutable archive envelope, migration 0008, `persist=none|runtime` и девять Core-полей v1
   в ClickHouse работают с independent read-back и tenant-scoped retry reconciliation. Benchmark на 50k rows
   выбрал `ORDER BY (tenant_id, record_id)`; isolated acceptance подтвердил `core_ready`, dedup/restart,
   post-insert crash recovery, identity conflict и cross-tenant denial без LLM/cases/MP artifacts.
@@ -70,6 +70,9 @@
   `core + applied_modules + lineage + releases` после archived replay и exact day-range + `record_id` projection
   reads. Partial coverage не возвращает событие: `materialization_required|materialization_incomplete` содержит
   `missing_modules`. Изолированный acceptance подтвердил incomplete → auto → ready → restart на двух полных событиях.
+- **Core v2 реализован, но ещё не принят.** Десятое поле `event_modules` содержит фактические applied module names;
+  `event_type` сохраняет semantic dictionary values. Legacy v1 hashes/archives читаются через compatibility gates,
+  ClickHouse получает additive column. Отдельные Core v2 + live + lakehouse acceptance ещё требуются.
 - **Этапы 5–7 не выполнены.** Autonomous Factory research, Taxonomy Dream и Factory reverse-цепочку пока нельзя
   считать готовыми.
 
@@ -185,7 +188,8 @@ fallback в другой semantic registry.
 
 ### 4.1. Минимальный Core
 
-Из 13 полей исходного проекта убираются четыре Origin-поля. Core содержит ровно девять плоских полей:
+Из 13 полей исходного проекта убираются четыре Origin-поля, а состав события выносится в отдельное поле.
+Core v2 содержит ровно десять плоских полей:
 
 - `record_id`;
 - `tenant_id`;
@@ -193,13 +197,14 @@ fallback в другой semantic registry.
 - `received_timestamp`;
 - `raw_reference`;
 - `event_timestamp` (nullable);
-- `event_type` (Array(String) значений versioned dictionary; при отсутствии доказанных типов — `[]`);
+- `event_type` (Array(String) semantic values versioned dictionary; при отсутствии доказанных типов — `[]`);
+- `event_modules` (Array(String) фактически применённых module names; при отсутствии applied modules — `[]`);
 - `event_severity` (nullable, closed severity dictionary);
 - `message` (nullable).
 
 Типы и обязательность сохраняются из исходного проекта: `record_id` UUID, `tenant_id` UUID/String,
 `schema_version` Integer, `received_timestamp` DateTime64 UTC, `raw_reference` String обязательны
-всегда. Остальные четыре поля заполняются только доказанными значениями или остаются `NULL`.
+всегда. Остальные пять полей заполняются только доказанными значениями либо остаются `NULL`/`[]`.
 
 Core стабилен и не расширяется агентом под отдельный vendor/RAW. Unknown — `NULL`, не строка
 `unknown`; `received_timestamp` не подменяет доказанное `event_timestamp`.
@@ -402,7 +407,7 @@ AGENTS и тестов side effects выполняется синхронно с
 Целевой integration layer для предметных модулей фиксируется без MinIO и без обязательного time travel:
 Parquet bytes хранятся в **SeaweedFS** через S3 API, таблицы и commits — в **Apache Iceberg**, catalog metadata —
 в **Apache Polaris** через Iceberg REST. ClickHouse читает module projections через `DataLakeCatalog(catalog_type='rest')`.
-Core остаётся нативной девятиколоночной MergeTree-таблицей и не переносится в Iceberg.
+Core остаётся нативной десятиколоночной MergeTree-таблицей с additive `event_modules` и не переносится в Iceberg.
 
 PostgreSQL не дублирует Polaris: он хранит только Factory-owned semantic readiness — `source_set_hash`, exact release/
 schema identities, `iceberg_table + snapshot_id`, `writing|ready|failed` и sanitized failure. Наш materializer публикует
@@ -550,8 +555,8 @@ analysis и read-only aggregation; **1C** live persistence/security acceptance. 
 
 1. В отдельном Factory project/volume: unknown RAW → Core + model-authored modules с lineage/releases →
    deterministic replay/search; повтор без LLM;
-2. Core не содержит extensions; обязательный model-authored `origin_v1` обеспечивает source search через
-   обычную typed module projection; `event_type` как массив объединяет `module_refs`;
+2. Core не содержит extension values; `event_type` хранит semantic types, `event_modules` — фактические module names;
+   обязательный model-authored `origin_v1` обеспечивает source search через обычную typed module projection;
 3. новый предметный домен получает модуль, следующий compatible event использует его без LLM,
    negative evidence модуль не активирует;
 4. cold Parquet строится по запросу, read-back проверен, warm повтор использует готовую проекцию;
@@ -598,7 +603,8 @@ analysis и read-only aggregation; **1C** live persistence/security acceptance. 
 - Не параллелить прогоны, которые сбрасывают `parser_test`; Docker acceptance использует отдельные
   проекты/volumes либо явно сохраняемый локальный стек и никогда не сбрасывает пользовательскую БД.
 - `DARK_FACTORY.md` остаётся user-owned архитектурным источником и не коммитится случайно. Итоговые решения
-  владельца фиксируются здесь: девять Core-полей, `event_type: Array(String)` с `module_refs`, обязательный
+  владельца фиксируются здесь: десять Core-полей v2, `event_type: Array(String)` semantic types с `module_refs`,
+  `event_modules: Array(String)` с фактически применёнными modules, обязательный
   model-authored `origin_v1` как обычная extension и никакого `FactoryResult.origin` или code-owned Origin-схемы.
   Политика нескольких адресов источника и физический DDL выбираются только по декларативному контракту модуля.
   Taxonomy Dream ограничивается Factory Registry и не объявляется для MP mappings.

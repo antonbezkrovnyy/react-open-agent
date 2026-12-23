@@ -11,7 +11,7 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
 - `POST /v1/process` is the single user entrypoint. `target=normalized` stops after Normalization;
   `target=event` also calls Taxonomy. Known releases always execute deterministically without LLM.
   Default semantic mode is `factory`: callers supply record_id/tenant_id/received_timestamp/raw_reference and
-  receive typed Factory `result`, never a flat MP event. MP requires explicit `RUNTIME_TAXONOMY_MODE=mp`;
+  receive typed Factory `result` with semantic `event_type` and exact `event_modules`, never a flat MP event. MP requires explicit `RUNTIME_TAXONOMY_MODE=mp`;
   MP-only proxies reject Factory mode before agent side effects. `persist=none` is the default; `persist=runtime`
   is Factory event-only and invokes archive/ClickHouse persistence with read-back. `authoring=never` does not
   prohibit these requested operational writes; failures never degrade silently to `persist=none`.
@@ -23,10 +23,13 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
 - `authoring=never` forbids LLM, agent cases, drafts and registry releases; durable runtime audit writes
   are separate and documented. `authoring=auto` (the user-selected default) may call the
   owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found`,
-  `taxonomy_mapping_not_found` or `taxonomy_mp_artifact_not_found`. Ambiguity, invalid data, stale releases and other errors never trigger
-  a blind retry. Pure `missing_required_field` errors additionally allow read-only Taxonomy semantic discovery;
-  only a complete bundle backed by exact historical evidence for the same RAW is created and executed once in the
-  current run. Pending returns HTTP 202 with the durable run `running`; success requires a fresh deterministic replay.
+  `taxonomy_mapping_not_found`, `factory_mapping_not_found`, `factory_active_release_missing` or
+  `taxonomy_mp_artifact_not_found`. Ambiguity, invalid data, stale releases and other errors never trigger
+  a blind retry. Pure MP `missing_required_field` and Factory `factory_module_incomplete` errors additionally allow
+  read-only Taxonomy semantic discovery; Factory agent requests and deterministic discoveries use the same shared
+  RequirementClient, exact evidence and `factory_record`. Only a complete bundle backed by exact historical evidence
+  for the same RAW is created and executed once in the current run. Pending returns HTTP 202 with the durable run
+  `running`; success requires a fresh deterministic replay.
   Each successful research stage is followed by deterministic replay.
 - Only the owning agent creates cases, drafts, research or releases through its existing submit,
   validation and publication gates. Gateway never writes a registry or bypasses a gate. Blocked or
@@ -53,6 +56,11 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   `smoke_factory_runtime_docker.py` proves archive/Core recovery plus cold-auto → warm-never → restart-never
   Iceberg reuse, all FieldTypes, late-arrival commits, failed-commit non-readiness, SeaweedFS multipart/Range/List,
   complete-event auto/incomplete/restart behavior and cross-tenant denial on an isolated project.
+  `smoke_factory_research_docker.py` seeds only Parser deterministically, then uses real LLM research from empty
+  Normalization and Factory registries. It requires capture/reason coverage upstream, reusable subject-matter coverage
+  for every distinct normalized value (or an emitted exact duplicate), a second compatible event without LLM or stale
+  severity/device-version constants, negative applicability, complete-event restart behavior and zero open feedback
+  in both owning agents.
   `smoke_authoring_docker.py` starts with empty
   registries, uses real LLM authoring in all three agents,
   correlates traces/analysis by runtime_run_id and proves replay with `authoring=never` after restart. All use

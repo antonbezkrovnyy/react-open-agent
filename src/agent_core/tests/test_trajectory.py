@@ -29,3 +29,24 @@ def test_trajectory_flags_duplicate_tool_calls(tmp_path):
     # дубликат — по fingerprint(name+args), не по id вызова
     assert summary["duplicate_tool_calls"] == 1
     assert summary["tools"]["search"]["calls"] == 3
+
+
+def test_trajectory_on_write_publishes_each_event_immediately(tmp_path):
+    writes = []
+    recorder = TrajectoryRecorder(
+        tmp_path / "trace.jsonl",
+        {"test": True},
+        on_write=lambda trace_id, raw: writes.append((trace_id, raw)),
+    )
+
+    recorder.record("first_event", value=1)
+    assert len(writes) == 2
+    recorder.record("second_event", value=2)
+    assert len(writes) == 3
+    trace_id = recorder.trace_id
+    assert all(item[0] == trace_id for item in writes)
+    assert b"trace_start" in writes[0][1]
+    assert b"first_event" in writes[1][1]
+    assert b"second_event" in writes[2][1]
+    recorder.close()
+    assert b"second_event" in writes[-1][1]

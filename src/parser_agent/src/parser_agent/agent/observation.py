@@ -8,7 +8,7 @@ from parser_agent.config import Settings
 from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from parser_agent.services import runtime
-from agent_core.trajectory import TrajectoryRecorder
+from parser_agent.services.observation_traces import durable_trajectory as TrajectoryRecorder
 
 from .loop import run_step
 from .modes import StandaloneTargetMode, standalone_target_mode, validate_mp_arguments
@@ -54,7 +54,10 @@ def run_observation(
         case_started(case)
     trajectory_context = {"case_id": case["case_id"], **(trace_context or {})}
     trace_start_offset = trace_path.stat().st_size if trace_path.exists() else 0
-    trajectory = TrajectoryRecorder(trace_path, trajectory_context)
+    trajectory = TrajectoryRecorder(trace_path, trajectory_context, {
+        "case_id": case["case_id"],
+        "runtime_run_id": trajectory_context.get("runtime_run_id"),
+    })
     prompt = observation_prompt(
         raw,
         case["case_id"],

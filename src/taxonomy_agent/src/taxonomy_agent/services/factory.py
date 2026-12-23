@@ -220,6 +220,7 @@ class FactoryService:
             schema_version=FACTORY_CORE_SCHEMA_VERSION,
             received_timestamp=received,
             raw_reference=raw_reference,
+            event_modules=[],
         )
         lineage = [
             FactoryLineage(field=f"core.{name}", value=value, source_kind="record_metadata", source_value=value)
@@ -295,6 +296,58 @@ class FactoryService:
             normalization_release=normalization_release,
         )
         return execution
+
+    def build_input(
+        self,
+        normalization: NormalizationResult | dict,
+        *,
+        record_id: UUID,
+        tenant_id: UUID | str,
+        received_timestamp: datetime,
+        raw_reference: str,
+        parser_release: int,
+        normalization_release: int,
+    ) -> FactoryInput:
+        """Build one typed observation for deterministic execution or gated Factory research."""
+        normalized = NormalizationResult.model_validate(normalization)
+        if not normalized.ok or normalized.errors:
+            raise ValueError((normalized.errors or ["normalization_failed"])[0])
+        actual_parser_release = self.normalization_service.parser_snapshot.version
+        if parser_release != actual_parser_release:
+            raise ValueError(f"parser_release_mismatch:expected={actual_parser_release}:actual={parser_release}")
+        actual_normalization_release = self.normalization_service.snapshot.version
+        if normalization_release != actual_normalization_release:
+            raise ValueError(
+                "normalization_release_mismatch:"
+                f"expected={actual_normalization_release}:actual={normalization_release}"
+            )
+        parser = next(
+            (
+                item
+                for item in self.normalization_service.parser_snapshot.parsers
+                if item.parser_id == normalized.parser_id
+            ),
+            None,
+        )
+        if parser is None:
+            raise ValueError(f"factory_mapping_not_found:{normalized.parser_id}:{normalization_release}")
+        built = build_observation(
+            normalized,
+            parser_description=parser.description,
+            family=parser.family,
+            parser_release=parser_release,
+            normalization_release=normalization_release,
+            field_metadata=self.normalization_service.snapshot.normalization_fields,
+        )
+        if not built.ok or built.observation is None:
+            raise ValueError(built.errors[0] if built.errors else "taxonomy_observation_failed")
+        return FactoryInput(
+            record_id=record_id,
+            tenant_id=tenant_id,
+            received_timestamp=received_timestamp,
+            raw_reference=raw_reference,
+            observation=built.observation,
+        )
 
     def map_normalized_detailed(
         self,

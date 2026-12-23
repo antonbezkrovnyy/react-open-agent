@@ -53,10 +53,11 @@
   taxonomy reference, обычный/semantic поиск и mapping lineage. RAW не является
   источником mapping. Runtime принимает typed observation; при недостающем semantic input
   Taxonomy RequirementClient запрашивает capabilities у Normalization через typed durable Exchange.
-  `TAXONOMY_MODE` default `factory`, MP — только явный opt-in. Factory Core стабилен из девяти полей;
-  `event_type` — массив dictionary values с `module_refs`. Обязательный `origin_v1` создаёт модель как обычную model-authored extension; отдельного
+  `TAXONOMY_MODE` default `factory`, MP — только явный opt-in. Factory Core v2 стабилен из десяти полей;
+  `event_type` — массив semantic dictionary values с `module_refs`, `event_modules` — точные имена фактически
+  применённых modules. Обязательный `origin_v1` создаёт модель как обычную model-authored extension; отдельного
   `FactoryResult.origin`, code-owned Origin-схемы и origin-specific executor нет. `persist=none` — default;
-  `persist=runtime` явно разрешает immutable archive + nine-column ClickHouse Core с read-back/retry gates.
+  `persist=runtime` явно разрешает immutable archive + ten-column ClickHouse Core с read-back/retry gates.
   `materialize=never|auto` управляет отдельной lazy materialization typed modules через тот же
   `apply_factory`; готовность требует exact source-set identity и physical/logical read-back. Root Compose
   использует SeaweedFS + Iceberg + Polaris и pinned snapshots; local Parquet остаётся isolated-test fallback.

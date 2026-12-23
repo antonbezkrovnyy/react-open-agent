@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.domain.models.factory import (
+    FACTORY_CORE_SCHEMA_VERSION,
     FactoryCore,
     FactoryEventType,
     FactoryEventTypeDictionary,
@@ -71,12 +72,14 @@ def empty_genesis(observation) -> FactorySnapshot:
     expected = FactoryCore(
         record_id=RECORD_ID,
         tenant_id="tenant-a",
-        schema_version=1,
+        schema_version=FACTORY_CORE_SCHEMA_VERSION,
         received_timestamp=RECEIVED_UTC,
         raw_reference=RAW_REFERENCE,
+        event_modules=[],
     )
     return FactorySnapshot(
         version=0,
+        core_schema_version=FACTORY_CORE_SCHEMA_VERSION,
         event_types=FactoryEventTypeDictionary(version=0, values=[]),
         modules=[origin_module()],
         mappings=[FactoryMappingDefinition(
@@ -102,6 +105,7 @@ def rich_genesis() -> FactorySnapshot:
     )
     return FactorySnapshot(
         version=0,
+        core_schema_version=FACTORY_CORE_SCHEMA_VERSION,
         event_types=FactoryEventTypeDictionary(
             version=0,
             values=[FactoryEventType(
@@ -461,18 +465,19 @@ def test_factory_http_map_builds_typed_input_and_research_never_starts_mp_work(
     assert mapped.json()["result"]["core"] == {
         "record_id": str(RECORD_ID),
         "tenant_id": "tenant-a",
-        "schema_version": 1,
+        "schema_version": 2,
         "received_timestamp": "2024-01-02T00:04:05Z",
         "raw_reference": RAW_REFERENCE,
         "event_timestamp": None,
         "event_type": [],
+        "event_modules": [],
         "event_severity": None,
         "message": None,
     }
     assert mapped.json()["result"]["releases"]["factory_release"] == 1
     assert mapped.json()["result"]["applied_modules"] == []
     assert "event" not in mapped.json()
-    assert research.json() == {"ok": False, "error": "factory_research_not_implemented"}
+    assert research.json()["error"] == "factory_record_metadata_required"
     assert not list((tmp_path / "traces").glob("*.jsonl"))
     assert config.json()["settings"]["mode"] == "factory"
     assert "taxonomy" not in config.json()["settings"]
@@ -481,7 +486,7 @@ def test_factory_http_map_builds_typed_input_and_research_never_starts_mp_work(
         assert session.scalars(select(TaxonomyResearchRecord)).all() == []
 
 
-def test_factory_rejects_every_mp_only_route_before_registry_or_store_writes(
+def test_factory_rejects_mp_only_artifact_and_analysis_routes_before_store_writes(
     tmp_path,
     monkeypatch,
     normalization_service,
@@ -505,11 +510,7 @@ def test_factory_rejects_every_mp_only_route_before_registry_or_store_writes(
         "base_taxonomy_release": 0,
     }
     requests = [
-        ("POST", "/v1/requirements/discover", map_payload),
-        ("POST", "/v1/requirements", requirement_payload),
-        ("GET", "/v1/requirements", None),
-        ("GET", "/v1/requirements/missing", None),
-        ("POST", "/v1/requirements/missing/execute", {}),
+        ("GET", "/v1/mp-artifacts", None),
         ("GET", "/v1/mp-artifacts", None),
         ("GET", "/v1/mp-artifacts/latest-formulas", None),
         ("GET", "/v1/mp-artifacts/missing", None),
@@ -521,9 +522,6 @@ def test_factory_rejects_every_mp_only_route_before_registry_or_store_writes(
         ("GET", "/v1/analysis/runs", None),
         ("GET", "/v1/analysis/runs/missing", None),
         ("GET", "/v1/analysis/findings", None),
-        ("GET", "/v1/traces", None),
-        ("GET", "/v1/traces/missing", None),
-        ("GET", "/v1/feedback", None),
     ]
 
     with TestClient(create_app(ApiSettings(), taxonomy_service=service)) as client:
@@ -534,14 +532,20 @@ def test_factory_rejects_every_mp_only_route_before_registry_or_store_writes(
                 "detail": {"error": "config_mode_mismatch:expected=mp:actual=factory"},
             }, (method, path)
 
-        for path in ("/health/live", "/health/ready", "/v1/registry/summary", "/v1/config"):
+        for path in ("/health/live", "/health/ready", "/v1/registry/summary", "/v1/config", "/v1/traces", "/v1/feedback"):
             response = client.get(path)
             assert response.status_code == 200, (path, response.text)
             assert response.json()["ok"] is True
+        requirements = client.get("/v1/requirements")
+        discover = client.post("/v1/requirements/discover", json=map_payload)
+        created = client.post("/v1/requirements", json=requirement_payload)
         research = client.post("/v1/research", json={**map_payload, "context": {}})
 
+    assert requirements.status_code == 200 and requirements.json()["total"] == 0
+    assert discover.json()["error"] == "factory_record_metadata_required"
+    assert created.json()["error"] == "factory_record_metadata_required"
     assert research.status_code == 200
-    assert research.json() == {"ok": False, "error": "factory_research_not_implemented"}
+    assert research.json()["error"] == "factory_record_metadata_required"
     with Session(engine()) as session:
         for model in (
             TaxonomyCaseRecord,

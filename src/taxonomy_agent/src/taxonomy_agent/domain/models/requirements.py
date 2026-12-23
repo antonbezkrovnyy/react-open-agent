@@ -5,6 +5,7 @@ from typing import Literal
 from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
 from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel, canonical_hash
 from pydantic import Field, model_validator
+from taxonomy_agent.domain.models.factory import FactoryRecordMetadata
 
 
 SemanticRequirementStatus = Literal["pending", "waiting_normalization", "running", "succeeded", "failed", "blocked"]
@@ -36,6 +37,10 @@ class SemanticRequirement(RegistryModel):
     )
     sender: Literal["taxonomy"] = Field(default="taxonomy", description="Authenticated Taxonomy requirement sender")
     recipient: Literal["normalization"] = Field(default="normalization", description="Owning Normalization service")
+    factory_record: FactoryRecordMetadata | None = Field(
+        default=None,
+        description="Immutable record identity required for Factory research/replay; null for MP requirements",
+    )
     parser_id: str = Field(pattern=PARSER_ID.pattern, description="Parser scope requiring the semantic capability")
     semantic_capability: str | None = Field(default=None, description="First capability for backward-compatible reads")
     expected_contract: TransformationContract | None = Field(default=None, description="Contract of the first capability")
@@ -90,7 +95,7 @@ class SemanticRequirement(RegistryModel):
         return self
 
     def identified(self) -> "SemanticRequirement":
-        identity = canonical_hash({
+        payload = {
             "causation_ids": self.causation_ids,
             "runtime_run_id": self.runtime_run_id,
             "sender": self.sender,
@@ -104,7 +109,10 @@ class SemanticRequirement(RegistryModel):
             "base_parser_release": self.base_parser_release,
             "base_normalization_release": self.base_normalization_release,
             "base_taxonomy_release": self.base_taxonomy_release,
-        })
+        }
+        if self.factory_record is not None:
+            payload["factory_record"] = self.factory_record.model_dump(mode="json")
+        identity = canonical_hash(payload)
         return self.model_copy(update={"requirement_id": identity})
 
     @property

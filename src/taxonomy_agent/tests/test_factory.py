@@ -5,6 +5,7 @@ import pytest
 from normalization_agent.domain.models.registry import FieldType, NormalizationContext, Provenance
 
 from taxonomy_agent.domain.models.factory import (
+    FACTORY_CORE_SCHEMA_VERSION,
     FactoryApplicability,
     FactoryCondition,
     FactoryCore,
@@ -16,6 +17,7 @@ from taxonomy_agent.domain.models.factory import (
     FactoryMappingRule,
     FactoryModuleDefinition,
     FactoryModuleField,
+    FactoryModuleReuseReview,
     FactoryNegativeModuleEvidence,
     FactoryPositiveModuleEvidence,
     FactoryRegistryDraft,
@@ -26,6 +28,7 @@ from taxonomy_agent.domain.models.factory import (
 from taxonomy_agent.domain.models.mapping import ObservedNormalizedField, ParserMetadata, TaxonomyObservation
 from taxonomy_agent.engine.factory import (
     apply_factory,
+    factory_result_matches,
     publish_factory_draft,
     validate_factory_draft,
     validate_factory_snapshot,
@@ -44,6 +47,7 @@ CORE_FIELDS = {
     "raw_reference",
     "event_timestamp",
     "event_type",
+    "event_modules",
     "event_severity",
     "message",
 }
@@ -91,7 +95,8 @@ def make_core(**changes: object) -> FactoryCore:
     values: dict[str, object] = {
         "record_id": RECORD_ID,
         "tenant_id": "tenant-a",
-        "schema_version": 1,
+        "schema_version": FACTORY_CORE_SCHEMA_VERSION,
+        "event_modules": [],
         "received_timestamp": RECEIVED_UTC,
         "raw_reference": "archive://records/123e4567",
     }
@@ -298,6 +303,7 @@ def make_snapshot(
 ) -> FactorySnapshot:
     return FactorySnapshot(
         version=3,
+        core_schema_version=FACTORY_CORE_SCHEMA_VERSION,
         event_types=event_types or make_event_types(),
         modules=[origin or origin_module(), *(modules if modules is not None else [backup_module(), process_module()])],
         mappings=[mapping or make_mapping(rules)],
@@ -313,6 +319,7 @@ def make_draft(
 ) -> FactoryRegistryDraft:
     candidate = FactorySnapshot(
         version=0,
+        core_schema_version=FACTORY_CORE_SCHEMA_VERSION,
         event_types=event_types.model_copy(update={"version": 0}),
         modules=active.modules,
         mappings=[mapping],
@@ -332,7 +339,7 @@ def mapping_case(
 ) -> FactoryMappingEvidence:
     return FactoryMappingEvidence(
         input=make_record(fields),
-        expected_core=make_core(event_type=event_types),
+        expected_core=make_core(event_type=event_types, event_modules=sorted((modules or {}).keys())),
         expected_modules=modules or {},
     )
 
@@ -342,17 +349,19 @@ def assert_emitted_error(errors: list[str], code: str, expected: str):
     assert code in expected
 
 
-def test_core_has_exact_nine_fields_empty_unknowns_and_no_origin_container():
+def test_core_has_exact_ten_fields_empty_unknowns_and_no_origin_container():
     snapshot = make_snapshot()
     execution = apply_factory(snapshot, make_record({}))
 
     assert execution.ok, execution.errors
+    core = execution.result.core
     assert set(FactoryCore.model_fields) == CORE_FIELDS
-    assert len(FactoryCore.model_fields) == 9
+    assert len(FactoryCore.model_fields) == 10
+    assert core.schema_version == FACTORY_CORE_SCHEMA_VERSION
+    assert core.event_modules == []
     assert set(FactoryResult.model_fields) == {"core", "applied_modules", "lineage", "releases"}
     assert not hasattr(execution.result, "origin")
     assert snapshot.modules[0].name == "origin_v1"
-    core = execution.result.core
     assert core.received_timestamp == RECEIVED_UTC
     assert core.event_timestamp is None
     assert core.event_type == []
@@ -360,6 +369,8 @@ def test_core_has_exact_nine_fields_empty_unknowns_and_no_origin_container():
     assert core.message is None
     assert execution.result.applied_modules == []
     assert validate_factory_snapshot(snapshot) == []
+    with pytest.raises(ValueError, match="factory_event_modules_set_invalid"):
+        make_core(event_modules=["subject_v1", "origin_v1"])
 
 
 def test_origin_v1_is_an_ordinary_declarative_module_with_generic_transforms_and_lineage():
@@ -370,10 +381,22 @@ def test_origin_v1_is_an_ordinary_declarative_module_with_generic_transforms_and
 
     assert execution.ok, execution.errors
     assert execution.result.core.event_type == ["backup"]
+    assert execution.result.core.event_modules == ["origin_v1"]
     assert [module.name for module in execution.result.applied_modules] == ["origin_v1"]
     origin = execution.result.applied_modules[0]
     assert origin.content_hash == snapshot.modules[0].content_hash
+    assert origin.description == snapshot.modules[0].description
+    assert origin.fields == snapshot.modules[0].fields
     assert origin.values == {"origin_fqdn": "edge.example.com", "origin_ip": "192.0.2.10"}
+    dumped = origin.model_dump(mode="json")
+    assert dumped["description"] == "Model-authored event-source projection; no schema or runtime branch is owned by code"
+    assert dumped["fields"][0] == {
+        "name": "origin_fqdn",
+        "type": "string",
+        "description": "Normalized source FQDN",
+        "aliases": ["source_fqdn"],
+        "consumer": "Filter records by normalized source FQDN",
+    }
     fqdn = next(item for item in execution.result.lineage if item.field == "origin_v1.origin_fqdn")
     assert fqdn.source_value == "Edge.Example.COM."
     assert fqdn.transforms == ["lowercase", "strip_trailing_dot"]
@@ -381,6 +404,27 @@ def test_origin_v1_is_an_ordinary_declarative_module_with_generic_transforms_and
     assert fqdn.normalized_lineage.rule == "observer_name_normalization_rule"
     assert "origin_fqdn" not in FactoryCore.model_fields
     assert "origin_ip" not in FactoryCore.model_fields
+
+
+def test_legacy_module_metadata_is_optional_but_values_and_new_semantics_still_must_match():
+    snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    actual = apply_factory(snapshot, record).result
+    legacy_origin = actual.applied_modules[0].model_copy(update={"description": None, "fields": None})
+    legacy = actual.model_copy(update={"applied_modules": [legacy_origin]})
+
+    dumped = legacy_origin.model_dump(mode="json")
+    assert "description" not in dumped and "fields" not in dumped
+    assert factory_result_matches(actual, legacy)
+    assert not factory_result_matches(legacy, actual)
+    forged_values = legacy.model_copy(update={
+        "applied_modules": [legacy_origin.model_copy(update={"values": {"origin_ip": "192.0.2.99"}})],
+    })
+    assert not factory_result_matches(actual, forged_values)
+    forged_semantics = actual.model_copy(update={
+        "applied_modules": [actual.applied_modules[0].model_copy(update={"description": "Wrong purpose"})],
+    })
+    assert not factory_result_matches(actual, forged_semantics)
 
 
 def test_dictionary_alias_severity_time_and_release_identities():
@@ -861,6 +905,40 @@ def test_dictionary_evolution_rejects_duplicate_variants_and_unproven_additions(
     removal = publish_factory_draft(make_draft(active, removed_types, make_mapping()), active)
     assert removal.ok is False
     assert_emitted_error(removal.errors, "factory_dictionary_removal", "factory_dictionary_removal:application_error")
+
+
+def test_module_draft_requires_reuse_evidence_for_new_schema():
+    active = make_snapshot()
+    additional = active.modules[0].model_copy(update={
+        "name": "subject_v1",
+        "aliases": [],
+        "fields": [field.model_copy(update={"aliases": []}) for field in active.modules[0].fields],
+        "content_hash": "",
+    }).identified()
+    candidate = active.model_copy(update={
+        "version": 0,
+        "event_types": active.event_types.model_copy(update={"version": 0}),
+        "modules": [*active.modules, additional],
+        "content_hash": "",
+    }).identified()
+    draft = FactoryRegistryDraft(
+        base_factory_release=active.version,
+        base_factory_content_hash=active.content_hash,
+        candidate=candidate,
+        reuse_reviews=[],
+        module_reuse_reviews=[],
+    )
+
+    rejected = validate_factory_draft(draft, active)
+    assert_emitted_error(rejected, "factory_module_reuse_required", "factory_module_reuse_required:subject_v1")
+    reviewed = draft.model_copy(update={
+        "module_reuse_reviews": [FactoryModuleReuseReview(
+            name="subject_v1",
+            considered=["origin_v1"],
+            reason="Origin identifies the log emitter and cannot represent the independent account subject.",
+        )],
+    })
+    assert validate_factory_draft(reviewed, active) == []
 
 
 def test_dictionary_publication_rejects_stale_base_and_nonzero_draft_versions():

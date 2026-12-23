@@ -14,6 +14,7 @@ from taxonomy_agent.domain.models.factory import (
     FactoryPersistenceResult,
     FactoryResult,
 )
+from taxonomy_agent.engine.factory import factory_result_matches
 from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 from taxonomy_agent.services.factory_core import ClickHouseFactoryCore
@@ -198,7 +199,7 @@ class FactoryPersistenceService:
                 content_hash="",
                 errors=["factory_mapping_not_persistable", *execution.errors],
             )
-        if execution.result.model_dump(mode="json") != expected.model_dump(mode="json"):
+        if not factory_result_matches(execution.result, expected):
             record_envelope = FactoryArchiveEnvelope(
                 schema_version=FACTORY_ARCHIVE_SCHEMA_VERSION,
                 input=record,

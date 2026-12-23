@@ -374,6 +374,8 @@ def create_app(
             "active_release": body.get("active_release"),
             "open_feedback": body.get("open_feedback"),
         }
+        if body.get("requirement_id") is not None:
+            summary["requirement_id"] = body["requirement_id"]
         if body.get("mp_artifact") is not None:
             summary["mp_artifact"] = body["mp_artifact"]
         return summary
@@ -554,27 +556,32 @@ def create_app(
                 "/v1/map",
                 map_payload,
             )
+            semantic_errors = (
+                has_only_errors(mapped, "missing_required_field:")
+                if settings.taxonomy_mode == "mp"
+                else has_only_errors(mapped, "factory_module_incomplete:")
+            )
             if (
-                settings.taxonomy_mode == "mp"
+                settings.taxonomy_mode in {"mp", "factory"}
                 and mapped.get("ok") is not True
                 and input.authoring == "auto"
                 and not replay_only
-                and has_only_errors(mapped, "missing_required_field:")
+                and semantic_errors
             ):
                 discovered = request(
                     "POST",
                     "taxonomy_requirement",
                     settings.taxonomy_url,
                     "/v1/requirements/discover",
-                    {
-                        "normalization": normalization_input,
-                        "parser_release": parser_release,
-                        "normalization_release": normalization_release,
-                    },
+                    map_payload,
                 )
                 capabilities = discovered.get("capabilities")
                 if discovered.get("ok") is True and isinstance(capabilities, list) and capabilities:
-                    taxonomy_release = mapped.get("taxonomy_release")
+                    taxonomy_release = (
+                        mapped.get("taxonomy_release")
+                        if settings.taxonomy_mode == "mp"
+                        else ((mapped.get("result") or {}).get("releases") or {}).get("factory_release")
+                    )
                     if not isinstance(taxonomy_release, int):
                         raise UpstreamError(
                             status.HTTP_502_BAD_GATEWAY,
@@ -585,20 +592,26 @@ def create_app(
                                 "details": mapped,
                             },
                         )
+                    requirement_payload = {
+                        "causation_ids": [],
+                        "parser_id": parser_id,
+                        "capabilities": capabilities,
+                        "blocking": True,
+                        "base_parser_release": parser_release,
+                        "base_normalization_release": normalization_release,
+                        "base_taxonomy_release": taxonomy_release,
+                    }
+                    if settings.taxonomy_mode == "factory":
+                        requirement_payload["factory_record"] = input.model_dump(
+                            mode="json",
+                            include=set(_FACTORY_METADATA_FIELDS),
+                        )
                     created = request(
                         "POST",
                         "taxonomy_requirement",
                         settings.taxonomy_url,
                         "/v1/requirements",
-                        {
-                            "causation_ids": [],
-                            "parser_id": parser_id,
-                            "capabilities": capabilities,
-                            "blocking": True,
-                            "base_parser_release": parser_release,
-                            "base_normalization_release": normalization_release,
-                            "base_taxonomy_release": taxonomy_release,
-                        },
+                        requirement_payload,
                         timeout_seconds=settings.authoring_timeout_seconds,
                     )
                     require_ok("taxonomy_requirement", created)
@@ -658,28 +671,43 @@ def create_app(
                     ]
                     return replayed
             if (
-                settings.taxonomy_mode == "mp"
+                settings.taxonomy_mode in {"mp", "factory"}
                 and mapped.get("ok") is not True
                 and input.authoring == "auto"
                 and not replay_only
                 and (
                     has_error(mapped, "taxonomy_mapping_not_found")
                     or has_error(mapped, "taxonomy_mp_artifact_not_found")
+                    or has_error(mapped, "factory_mapping_not_found")
+                    or has_error(mapped, "factory_active_release_missing")
                 )
             ):
+                research_payload = {
+                    "normalization": normalization_input,
+                    "parser_release": parser_release,
+                    "normalization_release": normalization_release,
+                    "context": normalized.get("context", input.context),
+                }
+                if settings.taxonomy_mode == "factory":
+                    research_payload.update(input.model_dump(mode="json", include=set(_FACTORY_METADATA_FIELDS)))
                 researched = request(
                     "POST",
                     "taxonomy_authoring",
                     settings.taxonomy_url,
                     "/v1/research",
-                    {
-                        "normalization": normalization_input,
-                        "parser_release": parser_release,
-                        "normalization_release": normalization_release,
-                        "context": normalized.get("context", input.context),
-                    },
+                    research_payload,
                     timeout_seconds=settings.authoring_timeout_seconds,
                 )
+                if researched.get("error") in {"normalization_requirement_pending", "parser_requirement_pending"}:
+                    raise RequirementPending({
+                        "ok": False,
+                        "stage": "taxonomy_authoring",
+                        "error": researched["error"],
+                        "requirement_id": researched.get("requirement_id"),
+                        "requirement": researched.get("requirement"),
+                        "upstream": researched.get("upstream"),
+                        "normalized": normalized.get("normalized", {}),
+                    })
                 require_ok("taxonomy_authoring", researched)
                 mapped = nested("taxonomy_authoring", researched, "mapping")
                 mp_artifact = researched.get("mp_artifact")
@@ -782,7 +810,7 @@ def create_app(
             _RUNTIME_RUN_ID.reset(run_token)
             _CURRENT_STAGE.reset(stage_token)
 
-    @app.post("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
+    @app.post("/v1/requirements", dependencies=[Depends(authorize)])
     def create_semantic_requirement(input: dict, http_request: Request) -> dict:
         raw = next(
             (
@@ -817,7 +845,7 @@ def create_app(
         finally:
             _RUNTIME_RUN_ID.reset(token)
 
-    @app.get("/v1/requirements", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
+    @app.get("/v1/requirements", dependencies=[Depends(authorize)])
     def list_semantic_requirements(status: str | None = None, runtime_run_id: str | None = None) -> dict:
         query = httpx.QueryParams({
             key: value
@@ -833,7 +861,7 @@ def create_app(
             track_stage=False,
         )
 
-    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
+    @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize)])
     def get_semantic_requirement(requirement_id: str, http_request: Request) -> dict:
         runtime_run_id = http_request.headers.get("x-runtime-run-id")
         return request(
@@ -845,7 +873,7 @@ def create_app(
             track_stage=False,
         )
 
-    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize), Depends(require_mp_taxonomy)])
+    @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize)])
     def execute_semantic_requirement(requirement_id: str, input: dict, http_request: Request) -> dict:
         runtime_run_id = http_request.headers.get("x-runtime-run-id")
         try:

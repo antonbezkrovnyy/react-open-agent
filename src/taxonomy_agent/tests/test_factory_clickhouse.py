@@ -20,6 +20,7 @@ EXPECTED_TYPES = {
     "raw_reference": "String",
     "event_timestamp": "Nullable(DateTime64(6, 'UTC'))",
     "event_type": "Array(String)",
+    "event_modules": "Array(String)",
     "event_severity": "Nullable(Enum8('debug' = 1, 'info' = 2, 'warning' = 3, 'error' = 4, 'critical' = 5))",
     "message": "Nullable(String)",
 }
@@ -53,6 +54,7 @@ def test_clickhouse_core_schema_types_and_tenant_reads():
         raw_reference="opaque://null-time",
         event_timestamp=None,
         event_type=[],
+        event_modules=[],
         event_severity=None,
         message=None,
     )
@@ -64,6 +66,7 @@ def test_clickhouse_core_schema_types_and_tenant_reads():
         raw_reference="opaque://multi-type",
         event_timestamp=datetime(2026, 1, 1, 23, 0, tzinfo=timezone.utc),
         event_type=["backup", "configuration_change"],
+        event_modules=["origin_v1", "subject_v1"],
         event_severity="warning",
         message="Backup completed",
     )

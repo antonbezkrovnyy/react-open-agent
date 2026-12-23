@@ -7,7 +7,7 @@ from uuid import UUID
 
 from taxonomy_agent.domain.models.factory import FactoryAppliedModule, FactoryArchiveEnvelope, FactoryCore, FactoryResult
 from taxonomy_agent.domain.models.factory_event import FactoryEventSearchResult
-from taxonomy_agent.engine.factory import apply_factory
+from taxonomy_agent.engine.factory import apply_factory, factory_core_matches, factory_result_matches
 from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 
@@ -57,7 +57,7 @@ class FactoryEventService:
         self._core = core
         self._modules = modules
 
-    def _archived(self, core: FactoryCore) -> FactoryArchiveEnvelope:
+    def _archived(self, core: FactoryCore) -> tuple[FactoryArchiveEnvelope, FactoryResult]:
         matches = []
         for content_hash in self._archive.content_hashes():
             try:
@@ -78,15 +78,14 @@ class FactoryEventService:
         if snapshot is None:
             raise ValueError(f"factory_release_not_found:{identities.factory_release}")
         replay = apply_factory(snapshot, envelope.input)
-        if not replay.ok or replay.result.model_dump(mode="json") != envelope.expected.model_dump(mode="json"):
+        if not replay.ok or not factory_result_matches(replay.result, envelope.expected):
             raise ValueError("factory_expected_result_mismatch")
-        if core.model_dump(mode="json") != envelope.expected.core.model_dump(mode="json"):
+        if not factory_core_matches(core, envelope.expected.core):
             raise ValueError("factory_expected_result_mismatch")
-        return envelope
+        return envelope, replay.result
 
     def _assemble(self, core: FactoryCore, materialize: Literal["never", "auto"]) -> _Assembly:
-        envelope = self._archived(core)
-        expected = envelope.expected
+        envelope, expected = self._archived(core)
         projected_modules: list[FactoryAppliedModule] = []
         missing: list[str] = []
         materialized = False
@@ -146,7 +145,7 @@ class FactoryEventService:
         return _Assembly(
             "ready",
             event=FactoryResult(
-                core=core,
+                core=expected.core,
                 applied_modules=projected_modules,
                 lineage=envelope.expected.lineage,
                 releases=envelope.expected.releases,

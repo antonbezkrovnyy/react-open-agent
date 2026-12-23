@@ -189,6 +189,40 @@ def test_full_reverse_chain_closes_after_exact_replay(taxonomy_service):
     assert "waiting_normalization" in [event["to_status"] for event in closed["requirement"]["history"]]
 
 
+def test_zero_upstream_readback_cannot_start_taxonomy_research(taxonomy_service):
+    created = requirement_service.create_requirement(requirement())
+    calls = {"research": 0}
+
+    def research(current, checkpoint):
+        calls["research"] += 1
+        return {"ok": True, "taxonomy_release": 1}
+
+    closed = requirement_service.execute_requirement(
+        created["requirement"]["requirement_id"],
+        expected_revision=0,
+        normalization_create=lambda payload: {
+            "ok": True,
+            "requirement": {"requirement_id": "normalization-1", "revision": 0},
+        },
+        normalization_execute=lambda *args: {
+            "ok": True,
+            "requirement": {
+                "requirement_id": "normalization-1",
+                "parser_release": 0,
+                "normalization_release": 0,
+                "normalization_field": None,
+                "status": "succeeded",
+            },
+        },
+        research_runner=research,
+        replay_runner=lambda current, release: {"ok": True, "readback": {}},
+    )
+
+    assert closed["ok"] is False and closed["error"] == "requirement_readback_required"
+    assert closed["requirement"]["status"] == "failed"
+    assert calls["research"] == 0
+
+
 def test_pending_upstream_resumes_without_duplicate_requirement(taxonomy_service):
     created = requirement_service.create_requirement(requirement())
     requirement_id = created["requirement"]["requirement_id"]
