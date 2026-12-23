@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from agent_core.requirements import expected_revision_error, merge_checkpoint
 from normalization_agent.domain.models.transformations import (
     SemanticCapability,
     TransformationRequirement,
@@ -48,19 +49,6 @@ def list_requirements(
         )
 
 
-def _merged_checkpoint(current: dict, update: dict | None) -> dict:
-    merged = dict(current)
-    for key, value in (update or {}).items():
-        if key == "capabilities" and isinstance(value, dict):
-            capabilities = dict(merged.get("capabilities", {}))
-            for capability, state in value.items():
-                capabilities[capability] = {**capabilities.get(capability, {}), **state}
-            merged["capabilities"] = capabilities
-        else:
-            merged[key] = value
-    return merged
-
-
 def _transition(
     requirement_id: str,
     target: TransformationStatus,
@@ -97,7 +85,7 @@ def _transition(
             "normalization_field": current.normalization_field if normalization_field is None else normalization_field,
             "revision": current.revision + 1,
             "history": [*current.history, event],
-            "checkpoint": _merged_checkpoint(current.checkpoint, checkpoint),
+            "checkpoint": merge_checkpoint(current.checkpoint, checkpoint, nested_keys=("capabilities",)),
             "readback_evidence": current.readback_evidence if readback is None else readback,
         })
         return requirement_repository.update_requirement(session, updated)
@@ -130,13 +118,9 @@ def execute_requirement(
         current = requirement_repository.get_requirement(session, requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
-    if expected_revision is not None and current.revision != expected_revision:
-        return {
-            "ok": False,
-            "error": "requirement_revision_conflict",
-            "expected_revision": expected_revision,
-            "actual_revision": current.revision,
-        }
+    revision_error = expected_revision_error(current, expected_revision)
+    if revision_error is not None:
+        return revision_error
     if current.status == "succeeded":
         return {"ok": True, "requirement": current.model_dump(mode="json"), "deduplicated": True}
     if current.status not in {"running", "waiting_parser"}:

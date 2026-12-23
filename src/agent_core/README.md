@@ -18,6 +18,7 @@
 | `embedding.py` | `normalize_vector` / `encode` / `encode_many` / `lexical_score`; `qwen3-embedding-4b` profile с обязательным 2560-dimension guard | `parser_agent.services.semantic` (OpenAI-клиент остаётся у агентов) |
 | `loop.py` | `RunState`, parallel tool ledger, repeated-mutation guard, neutral outcome hooks и partial-history recovery | Общий механизм Parser/Normalization/Taxonomy и Native Factory; terminal submit rules остаются в agents |
 | `limits.py` | model/tool/deadline codes, `limits_stop` и validated positive env integers с injected reader | Дословно общие checks трёх агентов; env names/defaults остаются локальными |
+| `requirements.py` | `RequirementEnvelope` Protocol, expected-revision CAS, allowed transitions, immutable payload, append-only history/release checks, protected links и checkpoint merge | Parser/Normalization/Taxonomy repositories + controllers; closing gates и payload остаются доменными |
 
 Переезд второй группы (llm/metrics/фенс/websearch/embedding, 2026-12-14) закрыл
 TODO(shared-kernel) в seam-контракте нормализатора: 16 `ignore_imports` стало 4,

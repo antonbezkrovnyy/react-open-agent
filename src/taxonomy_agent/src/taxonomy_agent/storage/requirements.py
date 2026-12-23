@@ -3,6 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agent_core.requirements import validate_requirement_update
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.storage.db import insert_for, utcnow
 from taxonomy_agent.storage.models import TaxonomySemanticRequirementRecord
@@ -83,33 +84,18 @@ def update_requirement(session: Session, requirement: SemanticRequirement) -> di
     record = session.get(TaxonomySemanticRequirementRecord, requirement.requirement_id, with_for_update=True)
     if record is None:
         return {"ok": False, "error": "requirement_not_found"}
-    if requirement.revision != record.revision + 1:
-        return {"ok": False, "error": "requirement_revision_conflict"}
     previous = SemanticRequirement.model_validate(record.payload)
-    if (previous.status, requirement.status) not in TRANSITIONS:
-        return {
-            "ok": False,
-            "error": "invalid_requirement_transition",
-            "status": previous.status,
-            "target": requirement.status,
-        }
-    previous_payload = previous.model_dump(mode="json")
+    error = validate_requirement_update(
+        previous,
+        requirement,
+        transitions=TRANSITIONS,
+        immutable_fields=IMMUTABLE_FIELDS,
+        release_fields=("parser_release", "normalization_release", "taxonomy_release"),
+        protected_links=("upstream_requirement_id",),
+    )
+    if error is not None:
+        return error
     next_payload = requirement.model_dump(mode="json")
-    if any(previous_payload[name] != next_payload[name] for name in IMMUTABLE_FIELDS):
-        return {"ok": False, "error": "requirement_payload_mutation_forbidden"}
-    if previous.upstream_requirement_id is not None and previous.upstream_requirement_id != requirement.upstream_requirement_id:
-        return {"ok": False, "error": "requirement_payload_mutation_forbidden"}
-    if len(requirement.history) != len(previous.history) + 1 or requirement.history[:-1] != previous.history:
-        return {"ok": False, "error": "requirement_history_mismatch"}
-    event = requirement.history[-1]
-    if (
-        event.from_status != previous.status
-        or event.to_status != requirement.status
-        or event.parser_release != requirement.parser_release
-        or event.normalization_release != requirement.normalization_release
-        or event.taxonomy_release != requirement.taxonomy_release
-    ):
-        return {"ok": False, "error": "requirement_history_mismatch"}
     if requirement.status == "succeeded":
         if requirement.normalization_field is None or requirement.readback_evidence is None:
             return {"ok": False, "error": "requirement_readback_required"}

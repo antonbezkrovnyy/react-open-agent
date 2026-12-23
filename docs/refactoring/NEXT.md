@@ -44,7 +44,8 @@
 2. **Текущий срез — S7:** перенос повторяющейся механики requirements и LLM-контура в
    `agent_core`, единый Neuraldeep Qwen ∞ XL config, embeddings и runtime ID.
    Qwen profile, общие loop state/tool ledger/budgets и runtime ID уже внедрены;
-   дальше — requirements и checkpoint/middleware. **Live smoke и provider reindex
+   дальше — общий requirement execution flow, удаление Normalization legacy contour
+   и checkpoint/middleware. **Live smoke и provider reindex
    ждут Neuraldeep key** — существующий GPT Lab ключ не используется как substitute.
    После loop/prompt/core обязательны live smoke всех затронутых consumers.
 3. **P0 обязателен до S5/S13:** архивация диагностики с restore-check ещё не

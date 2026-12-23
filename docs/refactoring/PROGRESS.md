@@ -4,6 +4,20 @@
 
 ## 2026-12-24
 
+### S7 (D5b): общие durable requirement gates
+
+- `agent_core.requirements` добавляет structural `RequirementEnvelope` Protocol,
+  expected-revision CAS, allowed transitions, immutable payload/protected links,
+  append-only history + release consistency и shallow/nested checkpoint merge.
+- Parser/Normalization/Taxonomy repositories и controllers мигрированы; доменные
+  модели не импортируют core. Release-specific closing gates остаются в owning storage.
+- Проверки: **core 72**; focused Parser 4, Normalization 14, Taxonomy/Factory 11;
+  полный **Parser 215 fast + 78 db + 3 baseline**, **Normalization 197 fast + 126 db +
+  2 baseline**, **Taxonomy 324 fast + 6 db + 4 baseline**; ruff/import-linter/pyright
+  и error contracts зелёные. Error emitters 251/291/325 после переноса в core.
+- D5b отмечен `in progress`, не закрыт: общий execution flow и Normalization legacy
+  extraction contour ещё требуют удаления/объединения. Live smoke ждёт credential.
+
 ### S7 (D5 #5): единый runtime identity
 
 - MP уже разделял internal `run_id` и external `runtime_run_id`; Factory теперь

@@ -266,7 +266,8 @@ MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`.
 
 ## D5b. Единый механизм требований в agent_core
 
-Статус: `pending`.
+Статус: `in progress 2026-12-24 — typed Protocol + CAS/transition/payload/history
+gates в agent_core; execution flow и удаление legacy-контура ещё в работе`.
 
 Механика requirements продублирована в parser/normalization/taxonomy
 (immutable payload, CAS revision, append-only history, dedup/identity,

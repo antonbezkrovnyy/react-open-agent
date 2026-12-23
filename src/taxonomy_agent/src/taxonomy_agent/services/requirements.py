@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from agent_core.requirements import expected_revision_error, merge_checkpoint
 from taxonomy_agent.domain.models.requirements import SemanticRequirement, SemanticRequirementStatus, SemanticTransition
 from taxonomy_agent.storage import requirements as requirement_repository
 from taxonomy_agent.storage.db import Session, engine, session_scope, utcnow
@@ -80,7 +81,7 @@ def _transition(
             "taxonomy_release": taxonomy_version,
             "revision": current.revision + 1,
             "history": [*current.history, event],
-            "checkpoint": {**current.checkpoint, **(checkpoint or {})},
+            "checkpoint": merge_checkpoint(current.checkpoint, checkpoint),
             "readback_evidence": current.readback_evidence if readback is None else readback,
         })
         return requirement_repository.update_requirement(session, updated)
@@ -104,13 +105,9 @@ def execute_requirement(
         current = requirement_repository.get_requirement(session, requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
-    if expected_revision is not None and current.revision != expected_revision:
-        return {
-            "ok": False,
-            "error": "requirement_revision_conflict",
-            "expected_revision": expected_revision,
-            "actual_revision": current.revision,
-        }
+    revision_error = expected_revision_error(current, expected_revision)
+    if revision_error is not None:
+        return revision_error
     if current.status == "succeeded":
         return {"ok": True, "requirement": current.model_dump(mode="json"), "deduplicated": True}
     resume_existing_upstream = current.status != "waiting_normalization" and current.upstream_requirement_id is not None
