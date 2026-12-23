@@ -4,6 +4,17 @@
 
 ## 2026-12-24
 
+### S7 (D5 #5): единый runtime identity
+
+- MP уже разделял internal `run_id` и external `runtime_run_id`; Factory теперь
+  тоже всегда создаёт внутренний UUID вместо использования внешнего ID как run ID.
+- External ID по-прежнему передаётся в trajectory/requirements; тест
+  `test_native_authoring_separates_internal_run_and_external_runtime_ids` проверяет
+  internal run в research/result и external ID в loop одновременно.
+- RUNTIME/Taxonomy AGENTS и D5 #5 синхронизированы. Проверки: ruff/import-linter/
+  pyright + **Taxonomy 324 fast + 6 db + 4 baseline** passed. Live smoke остаётся
+  credential-blocked и не выдаётся за выполненный.
+
 ### S7 (D11): общие loop state/tool ledger/budgets
 
 - Добавлены `agent_core.loop` и `agent_core.limits`: `RunState`, `ToolOutcome`,

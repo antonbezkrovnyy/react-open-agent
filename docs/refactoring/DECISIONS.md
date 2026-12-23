@@ -250,8 +250,9 @@ MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`.
    глобальный index не требуется для корректности. Риск: менее полный reuse при
    большом каталоге — компенсируется bounded-контекстом; пересматривается при
    потребности. Consumers: Factory workbench.
-5. **MP vs Factory external runtime ID** — `закрыть как gap`: унифицировать
-   использование внешнего `runtime_run_id` (связность трасс/корреляции).
+5. **MP vs Factory external runtime ID** — `закрыто 2026-12-24`: оба создают
+   внутренний `run_id` отдельно от external `runtime_run_id`; MP уже имел такую
+   семантику, Factory исправлен. Внешний ID продолжает идти в traces/requirements.
 6. **Normalization: два Dream-триггера и два requirement-контура** — `закрыть как
    gap`: свести к одному общему механизму requirements (agent_core) и одному
    Dream-планировщику; legacy extraction-контур убирается.

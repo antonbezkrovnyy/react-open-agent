@@ -202,7 +202,8 @@ text/content_hash. Индекс
 - HTTP API создаёт свежий runtime service на запрос, чтобы видеть releases, опубликованные после старта.
   Явный `RuntimeMpTaxonomy.map_raw(parser_id, raw, context)` остаётся convenience-входом;
   compatibility-alias `map` удалён.
-- `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. Migration 0003
+- `X-Runtime-Run-Id` коррелирует внешний Gateway run с trace/case/research/analysis IDs. MP и Factory
+  создают отдельный внутренний `run_id`; внешний ID не подменяет его. Migration 0003
   добавляет durable `taxonomy_traces` и analysis tables; reads идут из owning DB, без host paths. `durable_trajectory`
   записывает `running` row после каждого event/model/tool call; финальный `save_from_file` лишь обновляет status/IDs.
   `TAXONOMY_TRACE_RETENTION` (default 5) ограничивает artifacts per status.

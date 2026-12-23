@@ -140,7 +140,7 @@ class AuthoringNativeTaxonomy:
         base = self._factory.load_active()
         case = self._cases.start_case(record, base)
         case_id = case["case_id"]
-        run_id = runtime_run_id or uuid4().hex
+        run_id = uuid4().hex
         research = start_research(
             run_id=run_id,
             case_id=case_id,

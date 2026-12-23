@@ -155,7 +155,8 @@ Taxonomy в этом режиме не вызывается даже при от
 ## 4. Как читать run, traces, feedback и analysis
 
 Каждый запрос получает `runtime_run_id` до первого вызова Parser. Одинаковые RAW в разных запросах получают
-разные IDs. Внешний ID не заменяет `case_id`, `research_id`, `trace_id` или taxonomy `run_id`.
+разные IDs. Внешний ID не заменяет `case_id`, `research_id`, `trace_id` или taxonomy `run_id`;
+MP и Factory создают внутренний `run_id` независимо от переданного `runtime_run_id`.
 
 ```powershell
 # История стадий и результат/ошибка, включая отказ до agent case
