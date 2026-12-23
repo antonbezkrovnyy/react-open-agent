@@ -4,6 +4,20 @@
 
 ## 2026-12-23
 
+### S3a: архивация coordinated_workflow + rule_orchestration
+
+- Заархивированы `src/coordinated_workflow` → `archives/coordinated_workflow-2026-12-23.tar.gz`
+  и `src/rule_orchestration` → `archives/rule_orchestration-2026-12-23.tar.gz`
+  (исключены .venv/кэши/tmp/.env), read-back подтверждён.
+- `src/runtime_gateway/scripts/smoke_docker.py` архивирован (git rm): он сидировал
+  synthetic RuBackup через `rule_orchestration` (`synthetic_rubackup_603_spec` +
+  `NativeBackend.lower`) — после удаления библиотеки его seeding невозможен.
+  Это RuBackup combined-authoring smoke; базовый runtime-flow покрывается
+  `runtime_gateway/tests/test_api.py` и factory-smoke.
+- `checks/check-fast.ps1`: удалены шаги `rule_orchestration` и
+  `coordinated_workflow`. `compose.yaml`/CI на пакеты не ссылаются.
+- Решение D3a владельца: «архивируй coordinated + rule_orchestration».
+
 ### S2: минимальный доверенный behavioral baseline
 
 - Зарегистрирован маркер `baseline` в parser/normalization/taxonomy pyproject.

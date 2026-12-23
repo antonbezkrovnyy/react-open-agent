@@ -55,22 +55,6 @@ Invoke-Step 'taxonomy_agent' @(
     'uv run pytest -q -m "not db and not infra"'
 )
 
-Invoke-Step 'rule_orchestration' @(
-    'uv run ruff check src',
-    'uv run pyright',
-    'uv run lint-imports',
-    'uv run python scripts/check_domain_docs.py',
-    'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q'
-)
-
-Invoke-Step 'coordinated_workflow' @(
-    'uv run ruff check src',
-    'uv run pyright',
-    'uv run lint-imports',
-    'uv run pytest -q'
-)
-
 Invoke-Step 'runtime_gateway' @(
     'uv run ruff check src',
     'uv run pyright',
