@@ -57,6 +57,7 @@ addopts = "--strict-markers"
 markers = [
     "db: PostgreSQL integration tests for the taxonomy-owned schema",
     "infra: opt-in integration tests requiring external resources (ClickHouse, eventlog set, Saturn rust lib); excluded from routine gate, run explicitly with -m infra",
+    "baseline: minimal trusted behavioral baseline for the clean break (cross-cutting contracts); run with -m baseline",
 ]
 
 [tool.ruff]

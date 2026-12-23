@@ -334,6 +334,7 @@ def test_postgres_cross_reference_scope_rejects_load_save_publish_and_map(
     assert mapped.event == expected_cisco_event()
 
 
+@pytest.mark.baseline
 def test_postgres_factory_jsonb_genesis_draft_execution_and_downgrade(
     postgres_database,
     normalization_service,

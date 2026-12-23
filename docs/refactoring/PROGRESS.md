@@ -4,6 +4,21 @@
 
 ## 2026-12-23
 
+### S2: минимальный доверенный behavioral baseline
+
+- Зарегистрирован маркер `baseline` в parser/normalization/taxonomy pyproject.
+- Помечено 9 behavioral-тестов по контрактам REFACTORING §12.3: cross-agent flow
+  (taxonomy MP event), Native Factory event (genesis+execution), publish/replay/
+  read-back (parser/normalization), release lifecycle, requirement exchange
+  (reverse chain close), traces/feedback/findings, no-side-effects-on-error.
+- Документ `docs/refactoring/BASELINE.md` (запуск `pytest -m baseline`, покрытие,
+  ограничения).
+- Проверки: collect-only по всем агентам корректен; прогон — parser **3 passed**,
+  normalization **2 passed**, taxonomy **4 passed** (вкл. Native Factory genesis
+  на изолированной parser_test). Исправлены недостающие `import pytest` в
+  test_agent_authoring/test_normalization_service/test_runtime (иначе каскад
+  NameError при коллекции).
+
 ### S1 (часть): smoke-скрипты — run-specific ресурсы и сохранение volumes (D7)
 
 - 7 smoke-скриптов (`smoke_docker`, `smoke_factory_docker`,

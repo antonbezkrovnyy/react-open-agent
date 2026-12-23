@@ -169,6 +169,7 @@ def test_invalid_or_missing_trace_segments_are_honest_failures(tmp_path):
         )
 
 
+@pytest.mark.baseline
 def test_analysis_runs_after_five_new_parsers_and_stores_findings(postgres_registry, monkeypatch):
     current = {"snapshot": snapshot_with_parsers(4)}
     monkeypatch.setattr(runtime, "load_active", lambda: current["snapshot"])

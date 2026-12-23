@@ -1,4 +1,6 @@
 """Контракты упрощённого authoring-цикла без живой LLM."""
+import pytest
+
 from parser_agent.domain import CaptureCondition, Literal
 from parser_agent.agent import cli
 from tests.characterization_support import LITERAL_RAW, characterization_snapshot
@@ -72,6 +74,7 @@ def test_validation_summary_is_small_and_full_is_explicit(monkeypatch):
     assert len(full["issues"]) == 11 and full["issues"][0]["trace"]
 
 
+@pytest.mark.baseline
 def test_preview_draft_has_no_side_effects(postgres_registry):
     from parser_agent.agent import tools
 
@@ -95,6 +98,7 @@ def test_preview_draft_has_no_side_effects(postgres_registry):
     assert postgres_registry.get_case(case_id) == before
 
 
+@pytest.mark.baseline
 def test_case_owns_current_draft_and_publication(postgres_registry):
     from parser_agent.agent import tools
 

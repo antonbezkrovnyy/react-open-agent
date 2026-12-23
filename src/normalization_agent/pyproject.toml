@@ -51,6 +51,7 @@ pythonpath = ["src", "../web/src"]
 addopts = "--strict-markers"
 markers = [
     "db: integration tests that reset the isolated parser_test database",
+    "baseline: minimal trusted behavioral baseline for the clean break (cross-cutting contracts); run with -m baseline",
 ]
 
 [tool.ruff]

@@ -135,6 +135,7 @@ def test_storage_rejects_secondary_capability_mutation(taxonomy_service):
     assert rejected["error"] == "requirement_payload_mutation_forbidden"
 
 
+@pytest.mark.baseline
 def test_full_reverse_chain_closes_after_exact_replay(taxonomy_service):
     created = requirement_service.create_requirement(requirement())
     requirement_id = created["requirement"]["requirement_id"]

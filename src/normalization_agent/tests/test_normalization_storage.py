@@ -4,6 +4,7 @@ from normalization_agent.engine.normalize import normalize
 from tests.test_normalization import RAW, runtime_snapshot
 
 
+@pytest.mark.baseline
 def test_normalization_release_lifecycle_is_separate_from_parser(postgres_registry):
     from normalization_agent.storage.releases import load_active
     from normalization_agent.storage.drafts import save_draft

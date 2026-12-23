@@ -1,6 +1,8 @@
 from copy import deepcopy
 import json
 
+import pytest
+
 from normalization_agent.domain.models.registry import (
     EvidenceCase,
     FieldDefinition,
@@ -75,6 +77,7 @@ def real_normalization_service(replay_data: dict, field_metadata: list[FieldDefi
     return NormalizationService(parser_snapshot, snapshot)
 
 
+@pytest.mark.baseline
 def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     replay_data: dict,
     field_metadata: list[FieldDefinition],

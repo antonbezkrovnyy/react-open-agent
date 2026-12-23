@@ -59,6 +59,7 @@ def put_trace(trace_id, *, status="failed", runtime_run_id="a" * 32):
     path.unlink()
 
 
+@pytest.mark.baseline
 def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch, tmp_path):
     parser_ids = [f"custom.event.{index}" for index in range(5)]
     configure(monkeypatch, tmp_path, parser_ids)
