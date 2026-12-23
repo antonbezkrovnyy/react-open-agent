@@ -6,7 +6,7 @@ from importlib.resources import files
 from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 
 from parser_agent.domain.models import ParserResponse, TraceAnalysisReport
-from parser_agent.agent.modes import TargetMode, resolve_target_mode, validate_mp_arguments, validate_target_mode
+from parser_agent.agent.modes import TargetMode, validate_mp_arguments, validate_target_mode
 
 
 PROMPT_VERSION = "registry-v15"
@@ -21,7 +21,6 @@ REGISTRY_RESEARCH_PROMPT = load_prompt("registry_research.md")
 REGISTRY_SYSTEM_PROMPT = load_prompt("registry_system.md")
 REGISTRY_EXAMPLES_PROMPT = load_prompt("registry_examples.md")
 REGISTRY_MP_PROMPT = load_prompt("registry_mp.md")
-REGISTRY_COORDINATED_PROMPT = load_prompt("registry_coordinated.md")
 TRACE_ANALYSIS_SYSTEM_PROMPT = load_prompt("trace_analysis_system.md")
 
 
@@ -29,10 +28,8 @@ def system_prompt(target_mode: TargetMode = "native") -> str:
     """Собранный системный промпт с инструкциями только выбранного controller target."""
     validate_target_mode(target_mode)
     target_instructions = ""
-    if target_mode in {"mp", "coordinated"}:
+    if target_mode == "mp":
         target_instructions += "\n" + REGISTRY_MP_PROMPT
-    if target_mode == "coordinated":
-        target_instructions += "\n" + REGISTRY_COORDINATED_PROMPT
     return (
         REGISTRY_SYSTEM_PROMPT
         + target_instructions
@@ -52,18 +49,16 @@ def observation_prompt(
     raw: str,
     case_id: str,
     *,
-    coordinated: bool = False,
     target_mode: TargetMode = "native",
     mp_formula: str | None = None,
     mp_task: str | None = None,
 ) -> str:
     """Динамический контекст наблюдения: экранированная RAW + controller-selected target."""
-    selected_mode = resolve_target_mode(target_mode, legacy_coordinated=coordinated)
+    selected_mode = target_mode
     validate_mp_arguments(selected_mode, mp_formula=mp_formula, mp_task=mp_task)
     prompt = REGISTRY_RESEARCH_PROMPT.replace("{log}", escape_log_markers(raw))
-    coordinated_marker = "coordinated=true\n" if selected_mode == "coordinated" else ""
     assembled = prompt + (
-        f"\n\ncase_id={case_id}\n{coordinated_marker}"
+        f"\n\ncase_id={case_id}\n"
         "Используй его в save_draft, preview_draft, remove_components, validate_draft, "
         "publish_draft, set_case и submit."
     )

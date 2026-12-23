@@ -28,25 +28,15 @@ def run_observation(
     trace_metrics: dict | None = None,
     guidance: str | None = None,
     case_started: Callable[[dict], None] | None = None,
-    coordinated: bool = False,
     mp_formula: str | None = None,
     mp_task: str | None = None,
     target_mode: StandaloneTargetMode | None = None,
-    _workflow_mode: bool = False,
 ) -> tuple[ParserResponse, int]:
-    if _workflow_mode:
-        selected_mode = "coordinated"
-    else:
-        if coordinated:
-            raise ValueError("invalid_tool_arguments")
-        selected_mode = standalone_target_mode(target_mode)
+    selected_mode = standalone_target_mode(target_mode)
     validate_mp_arguments(selected_mode, mp_formula=mp_formula, mp_task=mp_task)
     if trace_path is None:
         trace_path = Path(Settings.from_env(require_database=False).trace_path)
     case = runtime.start_case(raw)
-    if selected_mode == "coordinated":
-        marked = runtime.fill_case(case["case_id"], coordinated=True)
-        assert marked["ok"], marked
     if mp_formula is not None:
         attached = runtime.fill_case(case["case_id"], mp_formula=mp_formula)
         assert attached["ok"], attached
@@ -138,8 +128,3 @@ def run_observation(
     return response, saved["id"]
 
 
-def run_coordinated_observation(agent, raw: str, **kwargs) -> tuple[ParserResponse, int]:
-    """Controller-only integration seam; standalone callers use run_observation(native|mp)."""
-    if {"target_mode", "coordinated", "_workflow_mode"} & set(kwargs):
-        raise ValueError("invalid_tool_arguments")
-    return run_observation(agent, raw, coordinated=True, _workflow_mode=True, **kwargs)

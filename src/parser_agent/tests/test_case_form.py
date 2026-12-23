@@ -217,32 +217,6 @@ def test_report_section_without_report_is_rejected(cisco):
     assert orphan["ok"] is False and orphan["error"] == "report_section_without_report"
 
 
-@pytest.mark.acceptance
-def test_coordinated_formula_is_required_alongside_extraction(cisco):
-    from parser_agent.agent.tools import case_status, set_case
-
-    raw = covered_raw(cisco)
-    case_id = cisco.start_case(raw)["case_id"]
-    set_case.invoke({
-        "case_id": case_id,
-        "log_description": "Covered observation",
-        "reason": "coordinated reuse",
-        "coordinated": True,
-    })
-    outstanding = case_status.invoke({"case_id": case_id})["outstanding"]
-    assert "coordinated_extraction" in outstanding
-    assert "mp_formula" in outstanding
-
-    set_case.invoke({"case_id": case_id, "mp_formula": "TEXT = 'example'"})
-    outstanding = case_status.invoke({"case_id": case_id})["outstanding"]
-    assert "coordinated_extraction" in outstanding
-    assert "mp_formula" not in outstanding
-    assert cisco.get_case(case_id)["form"]["mp_formula"] == "TEXT = 'example'"
-
-    assert set_case.invoke({"case_id": case_id, "coordinated": False})["ok"]
-    ordinary = cisco.get_case(case_id)["form"]
-    assert ordinary["coordinated_extraction"] is None
-    assert ordinary["mp_formula"] == "TEXT = 'example'"
 
 
 @pytest.mark.acceptance

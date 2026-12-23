@@ -8,7 +8,6 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from .coordinated import CoordinatedExtractionPayload
 from .primitives import RegistryModel
 from .research import ParserResponse, ResearchReport
 
@@ -22,22 +21,11 @@ class CaseForm(RegistryModel):
     log_description: str | None = Field(default=None, description="Описание наблюдаемой RAW: формат и признаки без догадок")
     reason: str | None = Field(default=None, description="Обоснование вердикта")
     report: ResearchReport | None = Field(default=None, description="Отчёт исследования (обязателен при extend/new_branch)")
-    coordinated: bool = Field(default=False, description="Наблюдение участвует в coordinated extraction onboarding/reuse")
-    coordinated_extraction: CoordinatedExtractionPayload | None = Field(
-        default=None,
-        description="Package-local probe-envelope + CEF payload; обязателен к submit при coordinated=true",
-    )
     mp_formula: str | None = Field(
         default=None,
-        description="Optional formula.xp for official SDK validation; coordinated submit requires it, ordinary cases may also store it",
+        description="Optional formula.xp for official SDK validation; ordinary cases may also store it",
     )
     submitted_response: ParserResponse | None = Field(default=None, description="Собранный submit-ом ответ; None до submission")
-
-    @model_validator(mode="after")
-    def check_coordinated_payload(self):
-        if self.coordinated_extraction is not None and not self.coordinated:
-            raise ValueError("coordinated_payload_requires_coordinated")
-        return self
 
 
 class ObservationCase(RegistryModel):

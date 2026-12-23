@@ -57,11 +57,6 @@ def make_agent(target_mode: StandaloneTargetMode | None = None):
     return _make_agent(standalone_target_mode(target_mode))
 
 
-def make_coordinated_agent():
-    """Integration-only seam used by coordinated_workflow, never by standalone entrypoints."""
-    return _make_agent("coordinated")
-
-
 def run_raw(agent, raw: str, target_mode: StandaloneTargetMode | None = None):
     """Покрытая RAW не создаёт case и не вызывает LLM; остальные идут в research."""
     selected_mode = standalone_target_mode(target_mode)

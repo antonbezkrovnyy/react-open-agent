@@ -4,6 +4,27 @@
 
 ## 2026-12-23
 
+### S3b (Parser): удаление coordinated-швов
+
+- Удалены `domain/models/coordinated.py`, `services/coordinated.py`,
+  `agent/prompts/registry_coordinated.md`.
+- `CaseForm`: убраны `coordinated`, `coordinated_extraction` + валидатор;
+  `mp_formula` оставлен (обычный MP). `domain/__init__`/`models/__init__` —
+  экспорт убран. `errors.py` — 8 coordinated-кодов удалены.
+- `agent/modes.py`: `TargetMode=native|mp`, убраны `_COORDINATED_ARGUMENTS`,
+  `resolve_target_mode`; `case_tool_schema`/`case_argument_error` упрощены до
+  mp_formula. `observation.py` — убраны `coordinated`/`_workflow_mode` и
+  `run_coordinated_observation`. `cli.py` — убран `make_coordinated_agent`.
+  `validation.py` — убран `check_coordinated_extraction`. `tools.py` — убраны
+  coordinated-аргументы/submit-гейт/коды. `prompts/__init__.py` — убран
+  coordinated prompt + `resolve_target_mode`.
+- `services/cases.py` — убрана coordinated-обработка в `fill_case`/`case_status`.
+- Тесты: удалены `test_coordinated_payload.py`, `system_prompt_coordinated.txt`;
+  coordinated-части в `test_mp_sdk_tools`, `test_agent_boundary`, `test_case_form`,
+  `test_standalone_runtime`, `test_prompt_golden` (+ недостающие pytest imports).
+- Проверки: ruff green; **215 fast + 78 db passed** (parser, native+mp без
+  регрессий). Baseline parser **3 passed**.
+
 ### S4: удаление Rust crate
 
 - `src/rust_log_data_plane` заархивирован в `archives/rust_log_data_plane-2026-12-23.tar.gz`

@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from parser_agent.agent import cli, observation
-from parser_agent.agent.modes import standalone_target_mode
+from parser_agent.agent import cli
 from parser_agent.config import EXTERNAL_ADAPTER_ENV, Settings
 
 
@@ -17,34 +16,10 @@ def test_public_agent_requires_mode_without_env_or_cli(monkeypatch, tmp_path):
         cli.make_agent()
 
 
-def test_public_observation_rejects_coordinated_before_case_side_effects(monkeypatch):
-    called = False
-
-    def unexpected_start(raw):
-        nonlocal called
-        called = True
-        raise AssertionError("case must not be created")
-
-    monkeypatch.setattr(observation.runtime, "start_case", unexpected_start)
-    with pytest.raises(ValueError, match="PARSER_TARGET_MODE must be native or mp"):
-        observation.run_observation(object(), "raw", target_mode="coordinated")
-    with pytest.raises(ValueError, match="invalid_tool_arguments"):
-        observation.run_observation(object(), "raw", target_mode="native", coordinated=True)
-    assert called is False
-
-
 def test_run_raw_validates_mode_before_covered_dispatch(monkeypatch):
     monkeypatch.setattr(cli.runtime, "load_active", lambda: (_ for _ in ()).throw(AssertionError("unexpected dispatch")))
     with pytest.raises(ValueError, match="PARSER_TARGET_MODE must be native or mp"):
         cli.run_raw(object(), "already-covered", target_mode="coordinated")
-
-
-def test_coordinated_adapter_is_separate_from_standalone_factory(monkeypatch):
-    modes = []
-    monkeypatch.setattr(cli, "_make_agent", lambda mode: modes.append(mode) or object())
-    cli.make_coordinated_agent()
-    assert modes == ["coordinated"]
-    assert standalone_target_mode("mp") == "mp"
 
 
 def test_typed_settings_env_file_precedence_and_secret_masking(monkeypatch, tmp_path):

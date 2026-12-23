@@ -36,16 +36,6 @@ from .registry import (
 )
 from .case import CaseForm, ObservationCase
 from .requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement, ExtractionTransition
-from .coordinated import (
-    CoordinatedApplicability,
-    CoordinatedCapture,
-    CoordinatedCapturePath,
-    CoordinatedCefExtraction,
-    CoordinatedEnvelopeAlternative,
-    CoordinatedExtractionPayload,
-    CoordinatedKeyValueExtension,
-    CoordinatedProbeEnvelope,
-)
 from .errors import ERROR_CATALOG, ErrorSpec, explain_error
 from .research import (
     FormatFeature,
@@ -100,13 +90,4 @@ __all__ = [
     # форма наблюдения
     "CaseForm",
     "ObservationCase",
-    # coordinated extraction payload
-    "CoordinatedApplicability",
-    "CoordinatedCapture",
-    "CoordinatedCapturePath",
-    "CoordinatedCefExtraction",
-    "CoordinatedEnvelopeAlternative",
-    "CoordinatedExtractionPayload",
-    "CoordinatedKeyValueExtension",
-    "CoordinatedProbeEnvelope",
 ]

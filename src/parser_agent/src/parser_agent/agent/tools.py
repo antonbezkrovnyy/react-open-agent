@@ -11,7 +11,6 @@ from pydantic import Field, ValidationError
 from parser_agent.domain import (
     ERROR_CATALOG,
     CaseForm,
-    CoordinatedExtractionPayload,
     ParserResponse,
     RegistrySnapshot,
     ResearchReport,
@@ -37,7 +36,7 @@ from parser_agent.services.websearch import searxng_search
 from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
 
 from .modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
-from .validation import check_coordinated_extraction, check_response
+from .validation import check_response
 
 # Код — не проза: сообщение ValueError движка попадает в `error` только если это
 # код из каталога (с суффиксом динамических кодов), иначе остаётся invalid_draft.
@@ -671,8 +670,6 @@ def set_case(
     reason: str | None = None,
     report: ResearchReport | None = None,
     report_record_schema: Annotated[list[FieldSpec] | None, Field(min_length=1)] = None,
-    coordinated: bool | None = None,
-    coordinated_extraction: CoordinatedExtractionPayload | None = None,
     mp_formula: str | None = None,
 ) -> dict:
     """Заполняет слоты формы наблюдения; черновик привязывается save_draft(case_id=...).
@@ -685,13 +682,8 @@ def set_case(
         report_record_schema: синхронизация output contract без переотправки всего
             отчёта — после research_schema_mismatch правь только схему, details ошибки
             называют расходящиеся поля.
-        coordinated: включает coordinated onboarding/reuse для этого наблюдения.
-        coordinated_extraction: закрытый probe-envelope + CEF payload с flattened captures;
-            объявляет все CEF header fields (cef_version, vendor/product/version, signature_id,
-            name, severity); required flags совпадают с active parser.record_schema, а не только
-            с текущей RAW. Не содержит Native component names, MP TEXT или произвольную grammar.
         mp_formula: полный кандидат formula.xp для official rcc/normalizer-cli;
-            обязателен для coordinated MP submit и сохраняется в case.
+            сохраняется в case.
     """
     scope_error = _case_scope_error(case_id)
     if scope_error is not None:
@@ -702,8 +694,6 @@ def set_case(
         reason=reason,
         report=report,
         report_record_schema=report_record_schema,
-        coordinated=coordinated,
-        coordinated_extraction=coordinated_extraction,
         mp_formula=mp_formula,
     )
     if not filled.get("ok"):
@@ -767,16 +757,6 @@ def submit(case_id: str) -> dict:
     issue = check_response(response, case["raw"])
     if issue:
         return {"ok": False, "error": issue["error"], "message": issue["message"], "recovery": issue["recovery"], "details": issue["details"]}
-    if form.coordinated:
-        scope_issue = check_coordinated_extraction(form, response, case["raw"])
-        if scope_issue:
-            return {
-                "ok": False,
-                "error": scope_issue["error"],
-                "message": scope_issue["message"],
-                "recovery": scope_issue["recovery"],
-                "details": scope_issue["details"],
-            }
     marked = runtime.mark_case_submitted(case_id, response)
     if not marked["ok"]:
         return marked
@@ -891,15 +871,6 @@ TOOL_ERROR_CODES = {
     "feedback_category_and_summary_required",
     "feedback_not_found",
     "report_section_without_report",
-    "duplicate_coordinated_envelope_format",
-    "duplicate_coordinated_capture",
-    "unknown_coordinated_capture",
-    "coordinated_header_capture_required",
-    "coordinated_capture_namespace_forbidden",
-    "coordinated_payload_requires_coordinated",
-    "coordinated_extraction_required",
-    "coordinated_parser_required",
-    "coordinated_parser_scope_mismatch",
     "mp_sdk_config_invalid",
     "mp_sdk_process_failed",
     "mp_sdk_rcc_failed",

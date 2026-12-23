@@ -123,15 +123,6 @@ BOUNDARY_CODES = [
     "missing_csv_label",
     "missing_kv_separator",
     "duplicate_field",
-    "duplicate_coordinated_envelope_format",
-    "duplicate_coordinated_capture",
-    "unknown_coordinated_capture",
-    "coordinated_header_capture_required",
-    "coordinated_capture_namespace_forbidden",
-    "coordinated_payload_requires_coordinated",
-    "coordinated_extraction_required",
-    "coordinated_parser_required",
-    "coordinated_parser_scope_mismatch",
 ]
 
 

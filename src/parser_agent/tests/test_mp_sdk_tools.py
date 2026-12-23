@@ -28,7 +28,7 @@ def test_mp_tools_are_opt_in_public_registry():
     assert {"search_mp_siem_reference", "get_mp_siem_reference_page", "validate_mp_formula"}.isdisjoint(
         item.name for item in tools.REGISTRY_TOOLS
     )
-    for mode in ("mp", "coordinated"):
+    for mode in ("mp",):
         names = {item.name for item in tools.registry_tools(mode)}
         assert "search_mp_siem_reference" in names
         assert "get_mp_siem_reference_page" in names

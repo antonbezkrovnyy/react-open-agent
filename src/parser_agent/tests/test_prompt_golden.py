@@ -48,32 +48,16 @@ def test_system_prompt_golden_mp():
     golden("system_prompt_mp.txt", system_prompt("mp"))
 
 
-def test_system_prompt_golden_coordinated():
-    golden("system_prompt_coordinated.txt", system_prompt("coordinated"))
-
-
 def test_system_prompt_target_modes_expose_only_selected_mp_instructions():
     native = system_prompt()
     mp = system_prompt("mp")
-    coordinated = system_prompt("coordinated")
     assert "search_mp_siem_reference" not in native
     assert "validate_mp_formula" not in native
     assert "coordinated_extraction" not in native
-    for prompt in (mp, coordinated):
-        assert "search_mp_siem_reference" in prompt
-        assert "validate_mp_formula" in prompt
-        assert "прекрати diagnostic" in prompt
+    assert "search_mp_siem_reference" in mp
+    assert "validate_mp_formula" in mp
+    assert "прекрати diagnostic" in mp
     assert "coordinated_extraction" not in mp
-    assert "coordinated_extraction" in coordinated
-    assert "эмулируй probe+CEF" in coordinated
-
-
-def test_coordinated_observation_has_explicit_mode_without_changing_legacy_prompt():
-    legacy = observation_prompt(SAMPLE_RAW, SAMPLE_CASE_ID)
-    coordinated = observation_prompt(SAMPLE_RAW, SAMPLE_CASE_ID, coordinated=True)
-    assert "coordinated=true" in coordinated
-    assert "coordinated=true" not in legacy
-    assert coordinated.replace("\ncoordinated=true", "") == legacy
 
 
 def test_target_mode_filters_mp_tools_and_validates_case_arguments():
@@ -84,17 +68,11 @@ def test_target_mode_filters_mp_tools_and_validates_case_arguments():
     assert {"mp_formula", "coordinated", "coordinated_extraction"}.isdisjoint(native["set_case"].args)
     assert "mp_formula" not in native["set_case"].description
     assert native["submit"].return_direct is True
-    for mode in ("mp", "coordinated"):
-        selected = {tool.name: tool for tool in registry_tools(mode)}
-        assert {"search_mp_siem_reference", "validate_mp_formula"} <= set(selected)
-        assert "mp_formula" in selected["set_case"].args
-    assert "coordinated_extraction" not in {tool.name: tool for tool in registry_tools("mp")}["set_case"].args
-    coordinated_case = {tool.name: tool for tool in registry_tools("coordinated")}["set_case"]
-    assert {"coordinated", "coordinated_extraction", "mp_formula"} <= set(coordinated_case.args)
+    selected = {tool.name: tool for tool in registry_tools("mp")}
+    assert {"search_mp_siem_reference", "validate_mp_formula"} <= set(selected)
+    assert "mp_formula" in selected["set_case"].args
+    assert "coordinated_extraction" not in selected["set_case"].args
     rejected = native["set_case"].invoke({"case_id": "unused", "mp_formula": "TEXT = 'x'"})
-    assert rejected["error"] == "invalid_tool_arguments"
-    mp_case = {tool.name: tool for tool in registry_tools("mp")}["set_case"]
-    rejected = mp_case.invoke({"case_id": "unused", "coordinated": True})
     assert rejected["error"] == "invalid_tool_arguments"
 
 
