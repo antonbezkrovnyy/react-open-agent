@@ -3,7 +3,8 @@
 Run from the repository root:
     uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_factory_docker.py
 
-Only the dedicated log-runtime-factory-smoke Compose project and its volumes are created/destroyed.
+Only the dedicated per-run log-runtime-factory-smoke Compose project is created;
+its volumes are preserved for post-run diagnostics (D7).
 """
 
 from datetime import datetime, timezone
@@ -11,14 +12,17 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import uuid
 
 import httpx
 from sqlalchemy import create_engine, text
 
 
 ROOT = Path(__file__).resolve().parents[3]
-PROJECT = "log-runtime-factory-smoke"
-REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / "factory_docker_smoke.report.json"
+# D7: unique per-run project/report; volumes are preserved (no down -v).
+RUN_ID = uuid.uuid4().hex[:8]
+PROJECT = f"log-runtime-factory-smoke-{RUN_ID}"
+REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"factory_docker_smoke-{RUN_ID}.report.json"
 RECORD_METADATA = {
     "record_id": "123e4567-e89b-12d3-a456-426655440000",
     "tenant_id": "factory-smoke-tenant",
@@ -501,7 +505,7 @@ def main() -> None:
         print(error.stderr)
         raise
     finally:
-        compose(environment, "down", "-v", "--remove-orphans")
+        compose(environment, "down", "--remove-orphans")
 
 
 if __name__ == "__main__":

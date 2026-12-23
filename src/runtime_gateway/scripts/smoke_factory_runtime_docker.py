@@ -21,8 +21,10 @@ from smoke_factory_docker import (
 
 
 ROOT = Path(__file__).resolve().parents[3]
-PROJECT = "log-runtime-factory-runtime-smoke"
-REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / "factory_runtime_docker.report.json"
+# D7: unique per-run project/report; volumes are preserved (no down -v).
+RUN_ID = uuid4().hex[:8]
+PROJECT = f"log-runtime-factory-runtime-smoke-{RUN_ID}"
+REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"factory_runtime_docker-{RUN_ID}.report.json"
 CASE_AND_RESEARCH_TABLES = (
     "parser_cases",
     "parser_research",
@@ -631,7 +633,7 @@ def main() -> None:
         print(logs.stderr)
         raise
     finally:
-        compose(environment, "down", "-v", "--remove-orphans")
+        compose(environment, "down", "--remove-orphans")
 
 
 if __name__ == "__main__":

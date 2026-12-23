@@ -4,6 +4,21 @@
 
 ## 2026-12-23
 
+### S1 (часть): smoke-скрипты — run-specific ресурсы и сохранение volumes (D7)
+
+- 7 smoke-скриптов (`smoke_docker`, `smoke_factory_docker`,
+  `smoke_factory_runtime_docker`, `smoke_factory_research_docker`,
+  `smoke_authoring_docker`, `explore_factory_second_family_docker`,
+  `checks/smoke-logicore-export.py`): unique per-run Compose project и
+  report/outputs (uuid suffix) — повторный запуск не переиспользует stale data и
+  не перезаписывает прошлые отчёты; `down -v --remove-orphans` →
+  `down --remove-orphans` (volumes/диагностика сохраняются, контейнеры останавливаются).
+- Docstring'и обновлены под D7. `explore_factory_second_family_docker` использует
+  `RUN_ID`/`compose` из `smoke_factory_research_docker`.
+- Проверки: ruff green по всем скриптам; `py_compile` OK; фактический `down -v`
+  больше не встречается (остался только в комментариях). Docker-smoke **не
+  запускались** (тяжёлые/destructive) — проверка синтаксиса/линта, не live-прогон.
+
 ### S1 (часть): явная категория `infra`/`opt-in` для env-gated тестов
 
 - Зарегистрирован маркер `infra` в `taxonomy_agent/pyproject.toml` и

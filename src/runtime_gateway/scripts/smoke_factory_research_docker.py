@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from normalization_agent.domain.models.registry import NormalizationResult
@@ -15,9 +15,11 @@ from smoke_factory_docker import RECORD_METADATA, seed_parser
 
 
 ROOT = Path(__file__).resolve().parents[3]
-PROJECT = "log-runtime-factory-research-smoke"
-REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / "factory_research_docker.report.json"
-PARTIAL_REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / "factory_research_docker.partial.json"
+# D7: unique per-run project/reports; volumes are preserved (no down -v).
+RUN_ID = uuid4().hex[:8]
+PROJECT = f"log-runtime-factory-research-smoke-{RUN_ID}"
+REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"factory_research_docker-{RUN_ID}.report.json"
+PARTIAL_REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"factory_research_docker-{RUN_ID}.partial.json"
 
 
 def compose(environment: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
@@ -516,7 +518,7 @@ def main() -> None:
         print(logs.stderr)
         raise
     finally:
-        compose(environment, "down", "-v", "--remove-orphans")
+        compose(environment, "down", "--remove-orphans")
 
 
 if __name__ == "__main__":

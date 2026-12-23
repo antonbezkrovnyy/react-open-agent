@@ -3,20 +3,25 @@
 Run from the repository root:
     uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_docker.py
 
-A separate Compose project and volumes are created and destroyed. No existing registry is reset.
+A separate per-run Compose project is created; its volumes are preserved for
+post-run diagnostics (D7). No existing registry is reset.
 """
 
 import json
 import os
 from pathlib import Path
 import subprocess
+import uuid
 
 import httpx
 
 
 ROOT = Path(__file__).resolve().parents[3]
-PROJECT = "log-runtime-smoke"
-REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / "docker_smoke.report.json"
+# D7: each run gets its own Compose project and report, so reruns never reuse
+# stale data and previous runs' environments/reports are preserved (no down -v).
+RUN_ID = uuid.uuid4().hex[:8]
+PROJECT = f"log-runtime-smoke-{RUN_ID}"
+REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"docker_smoke-{RUN_ID}.report.json"
 
 
 def compose(environment: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
@@ -217,7 +222,9 @@ def main() -> None:
         print(error.stderr)
         raise
     finally:
-        compose(environment, "down", "-v", "--remove-orphans")
+        # Preserve volumes (and thus the database/diagnostics) for post-run
+        # inspection; only stop and remove containers (D7 retention policy).
+        compose(environment, "down", "--remove-orphans")
 
 
 if __name__ == "__main__":

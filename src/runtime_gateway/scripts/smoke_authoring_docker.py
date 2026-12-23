@@ -11,15 +11,18 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import uuid
 
 import httpx
 
 
 ROOT = Path(__file__).resolve().parents[3]
-PROJECT = "log-runtime-authoring-smoke"
-REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / "authoring_docker_smoke.report.json"
-LOGS = ROOT / "src" / "runtime_gateway" / "tmp" / "authoring_docker_smoke.log"
-FAILURE_EVIDENCE = ROOT / "src" / "runtime_gateway" / "tmp" / "authoring_docker_smoke.failure-evidence.json"
+# D7: unique per-run project/reports/logs; volumes are preserved (no down -v).
+RUN_ID = uuid.uuid4().hex[:8]
+PROJECT = f"log-runtime-authoring-smoke-{RUN_ID}"
+REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"authoring_docker_smoke-{RUN_ID}.report.json"
+LOGS = ROOT / "src" / "runtime_gateway" / "tmp" / f"authoring_docker_smoke-{RUN_ID}.log"
+FAILURE_EVIDENCE = ROOT / "src" / "runtime_gateway" / "tmp" / f"authoring_docker_smoke-{RUN_ID}.failure-evidence.json"
 
 
 def compose(environment: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
@@ -233,7 +236,7 @@ def main() -> None:
         LOGS.write_text(logs.stdout + logs.stderr, encoding="utf-8")
         raise
     finally:
-        compose(environment, "down", "-v", "--remove-orphans")
+        compose(environment, "down", "--remove-orphans")
 
 
 if __name__ == "__main__":

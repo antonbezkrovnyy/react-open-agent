@@ -3,7 +3,8 @@
 Run from repository root:
     uv run --project src/taxonomy_agent python checks/smoke-logicore-export.py
 
-A separate Compose project and volumes are created and destroyed. No existing registry is reset.
+A separate per-run Compose project is created; its volumes are preserved for
+post-run diagnostics (D7). No existing registry is reset.
 """
 
 import hashlib
@@ -11,14 +12,17 @@ import json
 import os
 import subprocess
 from pathlib import Path
+import uuid
 
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT = "log-logicore-export-smoke"
-REPORT = ROOT / "tmp" / "logicore_export_smoke.report.json"
-YAML_OUTPUT = ROOT / "tmp" / "logicore_export_smoke.normalization.yml"
-RESULTS_OUTPUT = ROOT / "tmp" / "logicore_export_smoke.results.json"
+# D7: unique per-run project/outputs; volumes are preserved (no down -v).
+RUN_ID = uuid.uuid4().hex[:8]
+PROJECT = f"log-logicore-export-smoke-{RUN_ID}"
+REPORT = ROOT / "tmp" / f"logicore_export_smoke-{RUN_ID}.report.json"
+YAML_OUTPUT = ROOT / "tmp" / f"logicore_export_smoke-{RUN_ID}.normalization.yml"
+RESULTS_OUTPUT = ROOT / "tmp" / f"logicore_export_smoke-{RUN_ID}.results.json"
 VALID_FORMULA = "TEXT = '{$a=WORD}'\nmsgid = $a\n"
 BROKEN_FORMULA = "msgid = 1\n"
 GRAPH = b'{"formulas_graph":"synthetic-smoke"}\n'
@@ -165,7 +169,7 @@ def main() -> None:
         print(error.stderr)
         raise
     finally:
-        compose(environment, "down", "-v", "--remove-orphans")
+        compose(environment, "down", "--remove-orphans")
 
 
 if __name__ == "__main__":
