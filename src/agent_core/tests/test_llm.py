@@ -17,6 +17,7 @@ def test_make_chat_model_builds_deterministic_agent_model(monkeypatch):
     assert model.kwargs["temperature"] == 0
     assert model.kwargs["max_retries"] == 5
     assert model.kwargs["streaming"] is True
+    assert model.kwargs["max_tokens"] == llm.DEFAULT_MAX_OUTPUT_TOKENS
     assert model.kwargs["timeout"] is not None
 
 
@@ -30,10 +31,12 @@ def test_make_chat_model_accepts_explicit_runtime_controls(monkeypatch):
         temperature=0.2,
         max_retries=1,
         streaming=False,
+        max_tokens=4096,
     )
     assert model.kwargs["temperature"] == 0.2
     assert model.kwargs["max_retries"] == 1
     assert model.kwargs["streaming"] is False
+    assert model.kwargs["max_tokens"] == 4096
 
 
 def test_make_chat_model_without_key_passes_none(monkeypatch):
@@ -45,3 +48,16 @@ def test_make_chat_model_without_key_passes_none(monkeypatch):
 def test_make_chat_model_rejects_non_positive_timeout():
     with pytest.raises(ValueError, match="timeout_seconds must be positive"):
         llm.make_chat_model(model="m", base_url="http://x/v1", api_key="k", timeout_seconds=0)
+
+
+def test_make_chat_model_enforces_qwen_output_budget():
+    with pytest.raises(ValueError, match="max_tokens must be positive"):
+        llm.make_chat_model(model="m", base_url="http://x/v1", api_key="k", timeout_seconds=1, max_tokens=0)
+    with pytest.raises(ValueError, match="max_tokens exceeds model context"):
+        llm.make_chat_model(
+            model="m",
+            base_url="http://x/v1",
+            api_key="k",
+            timeout_seconds=1,
+            max_tokens=llm.MODEL_CONTEXT_TOKENS + 1,
+        )

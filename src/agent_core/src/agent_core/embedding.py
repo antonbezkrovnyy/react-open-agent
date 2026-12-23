@@ -9,6 +9,10 @@ import math
 import re
 
 
+DEFAULT_EMBEDDING_MODEL = "qwen3-embedding-4b"
+EMBEDDING_DIMENSIONS = {DEFAULT_EMBEDDING_MODEL: 2560}
+
+
 def normalize_vector(vector: list[float]) -> list[float]:
     """Return a finite unit vector or reject malformed provider data before indexing."""
     try:
@@ -27,16 +31,24 @@ def normalize_vector(vector: list[float]) -> list[float]:
     return [value / norm for value in values]
 
 
+def _normalize_for_model(vector: list[float], model: str) -> list[float]:
+    normalized = normalize_vector(vector)
+    expected = EMBEDDING_DIMENSIONS.get(model)
+    if expected is not None and len(normalized) != expected:
+        raise ValueError("embedding_provider_dimension_mismatch")
+    return normalized
+
+
 def encode(client, text: str, model: str) -> list[float]:
     response = client.embeddings.create(model=model, input=text)
-    return normalize_vector(list(response.data[0].embedding))
+    return _normalize_for_model(list(response.data[0].embedding), model)
 
 
 def encode_many(client, texts: list[str], model: str) -> list[list[float]]:
     if not texts:
         return []
     response = client.embeddings.create(model=model, input=texts)
-    return [normalize_vector(list(item.embedding)) for item in response.data]
+    return [_normalize_for_model(list(item.embedding), model) for item in response.data]
 
 
 def lexical_score(query: str, text: str, name: str) -> float:

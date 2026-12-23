@@ -65,7 +65,7 @@ def test_alternate_env_file_does_not_fall_back_to_default_dotenv(monkeypatch, tm
     configured = Settings.from_env()
     assert configured.target_mode == "mp"
     assert configured.agent_max_model_calls == 40
-    assert configured.ai_model == "gpt-jet"
+    assert configured.ai_model == "qwen4-unlim-xl"
 
 
 def test_selected_env_file_binds_mp_sdk_without_default_dotenv(monkeypatch, tmp_path):

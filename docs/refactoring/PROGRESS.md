@@ -4,6 +4,24 @@
 
 ## 2026-12-24
 
+### S7 (D14): единый Qwen model/embedding profile
+
+- Официальный Neuraldeep reference подтвердил IDs `qwen4-unlim-xl` и
+  `qwen3-embedding-4b`. `agent_core.llm` задаёт общий 138k/16384 profile;
+  `max_tokens=16384` проверен на реальном ChatDeepSeek constructor без network call.
+- Parser/Normalization/Taxonomy используют один typed `Settings.from_env` path;
+  temperature/max_retries/streaming восстановлены во всех wrappers. Defaults и
+  `.env.example` обновлены; локальные GPT Lab `.env` владельца не изменены.
+- `agent_core.embedding` проверяет 2560 dimensions для выбранной Qwen model до
+  indexing; unknown custom models сохраняют прежнее поведение. Неиспользуемые
+  `python-dotenv` dependencies Normalization/Taxonomy удалены, locks обновлены.
+- Проверки: **agent_core 60**, Parser **215 fast + 78 db + 3 baseline**,
+  Normalization **197 fast + 126 db + 2 baseline**, Taxonomy **323 fast + 6 db +
+  4 baseline**; ruff/import-linter/pyright и error-code contracts зелёные.
+- **Live Qwen smoke и provider-backed переиндексация не выполнены:** Neuraldeep
+  credential отсутствует; существующий Parser `.env` использует GPT Lab. Старый
+  provider не подставлялся. S7 остаётся активным до live smoke всех consumers.
+
 ### S6: dual-mode CLI + D1b/D1c, срез завершён
 
 - Taxonomy CLI получил `--mode native|mp` (default Native), общий `status`, `map`,

@@ -1,19 +1,19 @@
-"""Taxonomy-specific environment wrapper around the existing agent_core LLM factory."""
+"""Shared Qwen model configuration through the typed parser/agent settings."""
 
-import os
-
-from dotenv import load_dotenv
 from langchain_deepseek import ChatDeepSeek
 
 from agent_core.llm import make_chat_model
+from parser_agent.config import Settings
 
 
 def make_model() -> ChatDeepSeek:
-    load_dotenv()
-    timeout = float(os.getenv("PARSER_AI_TIMEOUT_SECONDS", "120"))
+    settings = Settings.from_env(require_database=False)
     return make_chat_model(
-        model=os.getenv("PARSER_AI_MODEL", "deepseek-chat"),
-        base_url=os.getenv("PARSER_AI_BASE_URL", "https://api.deepseek.com"),
-        api_key=os.getenv("PARSER_AI_API_KEY"),
-        timeout_seconds=timeout,
+        model=settings.ai_model,
+        base_url=settings.ai_base_url,
+        api_key=settings.ai_api_key,
+        timeout_seconds=settings.ai_timeout_seconds,
+        temperature=settings.ai_temperature,
+        max_retries=settings.ai_max_retries,
+        streaming=settings.ai_streaming,
     )

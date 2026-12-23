@@ -3,13 +3,12 @@ name = "normalization-agent"
 version = "1.0.0"
 requires-python = ">=3.14"
 # alembic — прямой импорт (storage/migrations.py, CLI через alembic.ini), не транзитивный;
-# dotenv/langchain-deepseek — прямой импорт agent/model.py (обвязка сборки модели)
+# langchain-deepseek — прямой тип/импорт agent/model.py; env читает общий typed Settings
 dependencies = [
     "agent-core",
     "mp-siem-sdk",
     "parser-agent",
     "alembic>=1.14,<2",
-    "python-dotenv>=1.2.4",
     "langchain-deepseek>=1.2.1",
     "pydantic-settings>=2.12,<3",
 ]

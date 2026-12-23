@@ -1001,7 +1001,6 @@ dependencies = [
     { name = "mp-siem-sdk" },
     { name = "parser-agent" },
     { name = "pydantic-settings" },
-    { name = "python-dotenv" },
 ]
 
 [package.metadata]
@@ -1013,7 +1012,6 @@ requires-dist = [
     { name = "mp-siem-sdk", editable = "../mp_siem_sdk" },
     { name = "parser-agent", editable = "../parser_agent" },
     { name = "pydantic-settings", specifier = ">=2.12,<3" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.58.0" },
 ]
 provides-extras = ["api"]
@@ -1817,7 +1815,6 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyiceberg", extra = ["pyarrow", "pyiceberg-core"] },
-    { name = "python-dotenv" },
     { name = "sqlalchemy" },
 ]
 
@@ -1856,7 +1853,6 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "pydantic-settings", specifier = ">=2.12,<3" },
     { name = "pyiceberg", extras = ["pyarrow", "pyiceberg-core"], specifier = ">=0.10,<1" },
-    { name = "python-dotenv", specifier = ">=1.0,<2" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.58.0" },
 ]

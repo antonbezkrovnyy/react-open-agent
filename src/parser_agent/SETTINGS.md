@@ -25,7 +25,7 @@
 | `PARSER_ENV_FILE` | `.env` | Альтернативный dotenv path; читается из process env |
 | `PARSER_TARGET_MODE` | **нет** | Обязательный `native` или `mp` |
 | `PARSER_DATABASE_URL` | **нет** | Обязательный `postgresql+psycopg://...` |
-| `PARSER_AI_MODEL` | `gpt-jet` | OpenAI-compatible chat model |
+| `PARSER_AI_MODEL` | `qwen4-unlim-xl` | Neuraldeep Qwen ∞ XL chat model, 138k context |
 | `PARSER_AI_BASE_URL` | `https://api.neuraldeep.ru/v1` | LLM endpoint |
 | `PARSER_AI_API_KEY` | `None` | LLM credential; не выводится в API config |
 | `PARSER_AI_TIMEOUT_SECONDS` | `120` | `> 0`, timeout одного provider request |
@@ -33,8 +33,8 @@
 | `PARSER_AI_MAX_RETRIES` | `5` | `>= 0`, provider retries |
 | `PARSER_AI_STREAMING` | `true` | Streaming LangChain model |
 | `PARSER_SEMANTIC_MODE` | `auto` | `auto` или намеренный `lexical` |
-| `EMBED_API_MODEL` | `None` | Embedding model; без него auto не создаёт semantic client |
-| `EMBED_API_BASE_URL` | `None` | Embedding endpoint; fallback — `PARSER_AI_BASE_URL` |
+| `EMBED_API_MODEL` | `qwen3-embedding-4b` | Neuraldeep embedding model, 2560 dimensions; provider output проверяется до indexing |
+| `EMBED_API_BASE_URL` | `https://api.neuraldeep.ru/v1` | Embedding endpoint; fallback — `PARSER_AI_BASE_URL` |
 | `EMBED_API_KEY` | `None` | Embedding credential; fallback — `PARSER_AI_API_KEY` |
 | `EMBED_TIMEOUT_SECONDS` | `30` | `> 0`, embedding request timeout |
 | `EMBED_MAX_RETRIES` | `2` | `>= 0` |

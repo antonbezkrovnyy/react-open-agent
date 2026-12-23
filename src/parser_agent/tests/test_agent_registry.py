@@ -122,3 +122,4 @@ def test_model_uses_bounded_sdk_retries(monkeypatch):
     agent.make_model()
     assert captured["max_retries"] == 5
     assert captured["temperature"] == 0
+    assert captured["max_tokens"] == 16384

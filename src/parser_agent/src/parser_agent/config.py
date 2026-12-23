@@ -14,6 +14,9 @@ from dotenv import dotenv_values
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from agent_core.embedding import DEFAULT_EMBEDDING_MODEL
+from agent_core.llm import DEFAULT_BASE_URL, DEFAULT_MODEL
+
 
 EXTERNAL_ADAPTER_ENV = (
     "MP_SIEM_DOCS_DIR",
@@ -45,8 +48,8 @@ class Settings(BaseSettings):
     database_url: str = Field(default="", validation_alias="PARSER_DATABASE_URL")
     target_mode: Literal["native", "mp"] | None = Field(default=None, validation_alias="PARSER_TARGET_MODE")
 
-    ai_model: str = Field(default="gpt-jet", validation_alias="PARSER_AI_MODEL")
-    ai_base_url: str = Field(default="https://api.neuraldeep.ru/v1", validation_alias="PARSER_AI_BASE_URL")
+    ai_model: str = Field(default=DEFAULT_MODEL, validation_alias="PARSER_AI_MODEL")
+    ai_base_url: str = Field(default=DEFAULT_BASE_URL, validation_alias="PARSER_AI_BASE_URL")
     ai_api_key: str | None = Field(default=None, validation_alias="PARSER_AI_API_KEY")
     ai_timeout_seconds: float = Field(default=120, gt=0, validation_alias="PARSER_AI_TIMEOUT_SECONDS")
     ai_temperature: float = Field(default=0, ge=0, le=2, validation_alias="PARSER_AI_TEMPERATURE")
@@ -54,8 +57,8 @@ class Settings(BaseSettings):
     ai_streaming: bool = Field(default=True, validation_alias="PARSER_AI_STREAMING")
 
     semantic_mode: Literal["auto", "lexical"] = Field(default="auto", validation_alias="PARSER_SEMANTIC_MODE")
-    embedding_model: str | None = Field(default=None, validation_alias="EMBED_API_MODEL")
-    embedding_base_url: str | None = Field(default=None, validation_alias="EMBED_API_BASE_URL")
+    embedding_model: str | None = Field(default=DEFAULT_EMBEDDING_MODEL, validation_alias="EMBED_API_MODEL")
+    embedding_base_url: str | None = Field(default=DEFAULT_BASE_URL, validation_alias="EMBED_API_BASE_URL")
     embedding_api_key: str | None = Field(default=None, validation_alias="EMBED_API_KEY")
     embedding_timeout_seconds: float = Field(default=30, gt=0, validation_alias="EMBED_TIMEOUT_SECONDS")
     embedding_max_retries: int = Field(default=2, ge=0, validation_alias="EMBED_MAX_RETRIES")

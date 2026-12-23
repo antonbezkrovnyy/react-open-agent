@@ -931,7 +931,6 @@ dependencies = [
     { name = "mp-siem-sdk" },
     { name = "parser-agent" },
     { name = "pydantic-settings" },
-    { name = "python-dotenv" },
 ]
 
 [package.optional-dependencies]
@@ -962,7 +961,6 @@ requires-dist = [
     { name = "mp-siem-sdk", editable = "../mp_siem_sdk" },
     { name = "parser-agent", editable = "../parser_agent" },
     { name = "pydantic-settings", specifier = ">=2.12,<3" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.58.0" },
 ]
 provides-extras = ["api"]
