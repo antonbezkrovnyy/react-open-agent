@@ -4,7 +4,7 @@ from normalization_agent.services.runtime import NormalizationService
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.semantic_index import count_embeddings, index_state
 
@@ -40,9 +40,9 @@ class IncompletePersistentFakeEmbeddings(PersistentFakeEmbeddings):
         return response
 
 
-def _service(normalization_service: NormalizationService, client, monkeypatch, tmp_path) -> TaxonomyService:
+def _service(normalization_service: NormalizationService, client, monkeypatch, tmp_path) -> RuntimeMpTaxonomy:
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'semantic.db'}")
-    return TaxonomyService(
+    return RuntimeMpTaxonomy(
         normalization_service,
         embedding_client=client,
         embedding_model="persistent-fake",
@@ -79,7 +79,7 @@ def test_semantic_index_persists_all_666_documents_and_is_reused(
     assert client.batch_calls == 11
     assert client.query_calls == 1
 
-    reloaded = TaxonomyService(
+    reloaded = RuntimeMpTaxonomy(
         normalization_service,
         embedding_client=client,
         embedding_model="persistent-fake",

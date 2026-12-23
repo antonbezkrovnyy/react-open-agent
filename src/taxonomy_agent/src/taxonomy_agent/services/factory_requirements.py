@@ -5,7 +5,7 @@ from normalization_agent.domain.models.transformations import SemanticCapability
 
 from taxonomy_agent.domain.models.factory import FactoryRecordMetadata
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 
 
 def _same_value(left: object, right: object) -> bool:
@@ -17,7 +17,7 @@ def _not_proven(errors: list[str]) -> dict:
 
 
 def discover_semantic_input(
-    factory: FactoryService,
+    factory: RuntimeNativeTaxonomy,
     normalization: NormalizationResult | dict,
     *,
     factory_record: FactoryRecordMetadata,
@@ -94,7 +94,7 @@ def discover_semantic_input(
 
 
 def research_requirement(
-    factory: FactoryService,
+    factory: RuntimeNativeTaxonomy,
     current: SemanticRequirement,
     *,
     runner,
@@ -154,7 +154,7 @@ def research_requirement(
     }
 
 
-def replay_requirement(current: SemanticRequirement, taxonomy_release: int, factory: FactoryService) -> dict:
+def replay_requirement(current: SemanticRequirement, taxonomy_release: int, factory: RuntimeNativeTaxonomy) -> dict:
     """Close only when every requested value is present and consumed by exact Factory lineage."""
     if current.factory_record is None:
         return {"ok": False, "error": "factory_record_metadata_required"}

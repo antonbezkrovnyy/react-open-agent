@@ -9,7 +9,7 @@ from taxonomy_agent.agent.factory_loop import run_factory_loop
 from taxonomy_agent.agent.factory_session import FactorySession
 
 from taxonomy_agent.engine.factory import apply_factory
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
 from taxonomy_agent.services.research import finish_research, start_research
 
@@ -17,7 +17,7 @@ from taxonomy_agent.services.research import finish_research, start_research
 class FactoryResearchService:
     """Build typed observations and publish only validated model-authored Factory candidates."""
 
-    def __init__(self, factory: FactoryService) -> None:
+    def __init__(self, factory: RuntimeNativeTaxonomy) -> None:
         self._factory = factory
         self._cases = FactoryCaseService(factory)
 

@@ -14,13 +14,13 @@ from taxonomy_agent.domain.models.factory import FactoryRegistryDraft
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services import publication
 from taxonomy_agent.services.cases import TaxonomyCaseService
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.mp_artifacts import (
     get_mp_artifact,
     list_latest_mp_formulas,
     store_unchanged_mp_artifact,
 )
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 from taxonomy_agent.storage import cases as case_repository
 from taxonomy_agent.storage import semantic_index
@@ -92,7 +92,7 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     target = postgres_database
     assert "taxonomy_alembic_version" in inspect(target).get_table_names()
     normalization = real_normalization_service(replay_data, field_metadata)
-    service = TaxonomyService(normalization, embedding_model="postgres-live", semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, embedding_model="postgres-live", semantic_mode="lexical")
     context = {"reference_time": "2023-02-12T13:00:30+03:00"}
 
     missing = service.map(PARSER_ID, replay_data["raw"], context)
@@ -117,7 +117,7 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     assert result.event == expected_cisco_event()
     assert {item.field for item in result.lineage} == set(result.event)
 
-    reloaded = TaxonomyService(normalization, embedding_model="postgres-live", semantic_mode="lexical")
+    reloaded = RuntimeMpTaxonomy(normalization, embedding_model="postgres-live", semantic_mode="lexical")
     replayed = reloaded.map(PARSER_ID, replay_data["raw"], context)
     assert replayed == result
     assert reloaded.load_active().mappings == candidate.mappings
@@ -144,7 +144,7 @@ def test_postgres_concurrent_duplicate_submit_has_one_winner(
     definition,
     monkeypatch,
 ):
-    service = TaxonomyService(normalization_service, embedding_model="postgres-submit", semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization_service, embedding_model="postgres-submit", semantic_mode="lexical")
     cases = TaxonomyCaseService(service)
     case = cases.start_case(observation.parser.parser_id, observation.raw_evidence)
     workbench = TaxonomyWorkbench(taxonomy, observation)
@@ -198,7 +198,7 @@ def test_postgres_concurrent_duplicate_publish_preserves_committed_report(
     candidate: TaxonomySnapshot,
     monkeypatch,
 ):
-    service = TaxonomyService(normalization_service, embedding_model="postgres-publish", semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization_service, embedding_model="postgres-publish", semantic_mode="lexical")
     saved = service.save_draft(candidate, normalization_release=1)
     rendezvous = Barrier(2)
     original_validation = publication._validation_issues
@@ -234,7 +234,7 @@ def test_postgres_provider_failure_rolls_back_release_draft_metadata_and_vectors
 ):
     model = "postgres-rollback"
     healthy_client = PersistentFakeEmbeddings()
-    service = TaxonomyService(
+    service = RuntimeMpTaxonomy(
         normalization_service,
         embedding_client=healthy_client,
         embedding_model=model,
@@ -264,7 +264,7 @@ def test_postgres_provider_failure_rolls_back_release_draft_metadata_and_vectors
 
     second = service.save_draft(changed, normalization_release=1)
     failing_client = PersistentFakeEmbeddings(fail_after_batches=1)
-    failing = TaxonomyService(
+    failing = RuntimeMpTaxonomy(
         normalization_service,
         embedding_client=failing_client,
         embedding_model=model,
@@ -304,8 +304,8 @@ def test_postgres_cross_reference_scope_rejects_load_save_publish_and_map(
     candidate: TaxonomySnapshot,
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
-    legacy = TaxonomyService(normalization, embedding_model="postgres-scope", semantic_mode="lexical")
-    modern = TaxonomyService(
+    legacy = RuntimeMpTaxonomy(normalization, embedding_model="postgres-scope", semantic_mode="lexical")
+    modern = RuntimeMpTaxonomy(
         normalization,
         taxonomy="mp_siem_28.0",
         embedding_model="postgres-scope",
@@ -341,7 +341,7 @@ def test_postgres_factory_jsonb_genesis_draft_execution_and_downgrade(
     observation,
 ):
     target = postgres_database
-    service = FactoryService(normalization_service)
+    service = RuntimeNativeTaxonomy(normalization_service)
     genesis = empty_genesis(observation)
 
     published = service.publish_genesis(genesis)

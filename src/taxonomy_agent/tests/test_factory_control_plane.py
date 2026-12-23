@@ -24,8 +24,8 @@ from taxonomy_agent.domain.models.factory import (
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.factory import publish_factory_genesis, validate_factory_genesis
 from taxonomy_agent.entrypoints.api import create_app
-from taxonomy_agent.services.factory import FactoryService
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import SCHEMA_READY, engine, engine_for
 from taxonomy_agent.storage.migrations import migrate
 from taxonomy_agent.storage.models import (
@@ -168,7 +168,7 @@ def test_empty_factory_has_no_snapshot_and_genesis_evidence_failure_publishes_no
     observation,
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory.db'}")
-    service = FactoryService(normalization_service)
+    service = RuntimeNativeTaxonomy(normalization_service)
 
     assert service.load_active() is None
     assert service.load_release(0) is None
@@ -206,7 +206,7 @@ def test_subsequent_factory_draft_roundtrip_uses_exact_base_and_pure_evolution_g
     normalization_service,
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-evolution.db'}")
-    service = FactoryService(normalization_service)
+    service = RuntimeNativeTaxonomy(normalization_service)
     genesis = rich_genesis()
     assert service.publish_genesis(genesis)["ok"] is True
     active = service.load_active()
@@ -270,7 +270,7 @@ def test_factory_publication_rechecks_active_version_and_hash_after_save(
     observation,
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-stale.db'}")
-    service = FactoryService(normalization_service)
+    service = RuntimeNativeTaxonomy(normalization_service)
     assert service.publish_genesis(empty_genesis(observation))["ok"] is True
     active = service.load_active()
     assert active is not None
@@ -322,7 +322,7 @@ def test_nonempty_mp_scope_rejects_factory_writes_and_preserves_mp_reads(
     replay_data,
     field_metadata,
 ):
-    pending_factory = FactoryService(taxonomy_service.normalization_service)
+    pending_factory = RuntimeNativeTaxonomy(taxonomy_service.normalization_service)
     saved = taxonomy_service.save_draft(candidate, normalization_release=1)
     assert taxonomy_service.publish_draft(saved["draft_id"])["ok"] is True
 
@@ -331,9 +331,9 @@ def test_nonempty_mp_scope_rejects_factory_writes_and_preserves_mp_reads(
 
     normalization = real_normalization_service(replay_data, field_metadata)
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=factory:actual=mp"):
-        FactoryService(normalization)
+        RuntimeNativeTaxonomy(normalization)
 
-    runtime = TaxonomyService(normalization, semantic_mode="lexical")
+    runtime = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
     mapped = runtime.map_normalized(
         normalization_result,
         parser_release=1,
@@ -354,8 +354,8 @@ def test_factory_active_content_prevents_existing_and_new_mp_service_writes(
     candidate: TaxonomySnapshot,
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-scope.db'}")
-    existing_mp = TaxonomyService(normalization_service, semantic_mode="lexical")
-    factory = FactoryService(normalization_service)
+    existing_mp = RuntimeMpTaxonomy(normalization_service, semantic_mode="lexical")
+    factory = RuntimeNativeTaxonomy(normalization_service)
     assert factory.publish_genesis(empty_genesis(observation))["ok"] is True
 
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=mp:actual=factory"):
@@ -363,7 +363,7 @@ def test_factory_active_content_prevents_existing_and_new_mp_service_writes(
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=mp:actual=factory"):
         existing_mp.save_draft(candidate, normalization_release=1)
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=mp:actual=factory"):
-        TaxonomyService(normalization_service, semantic_mode="lexical")
+        RuntimeMpTaxonomy(normalization_service, semantic_mode="lexical")
 
     with Session(engine()) as session:
         assert session.scalars(select(TaxonomyReleaseRecord)).all() == []
@@ -402,13 +402,13 @@ def test_nonempty_mp_0006_upgrade_preserves_release_and_mapping_reads(
     migrate(target)
     SCHEMA_READY.discard(url)
     normalization = real_normalization_service(replay_data, field_metadata)
-    service = TaxonomyService(normalization, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
 
     assert service.load_active() == release
     mapped = service.map_normalized(normalization_result, parser_release=1, normalization_release=1)
     assert mapped.ok and mapped.event == expected_cisco_event()
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=factory:actual=mp"):
-        FactoryService(normalization)
+        RuntimeNativeTaxonomy(normalization)
     with Session(target) as session:
         assert session.scalars(select(TaxonomyFactoryReleaseRecord)).all() == []
         assert session.scalars(select(TaxonomyFactoryDraftRecord)).all() == []
@@ -427,7 +427,7 @@ def test_factory_http_map_builds_typed_input_and_research_never_starts_mp_work(
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-api.db'}")
     normalization = real_normalization_service(replay_data, field_metadata)
-    service = FactoryService(normalization)
+    service = RuntimeNativeTaxonomy(normalization)
     settings = ApiSettings(trace_dir=str(tmp_path / "traces"))
     request = {
         "record_id": str(RECORD_ID),
@@ -493,7 +493,7 @@ def test_factory_rejects_mp_only_artifact_and_analysis_routes_before_store_write
     normalization_result,
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-mp-routes.db'}")
-    service = FactoryService(normalization_service)
+    service = RuntimeNativeTaxonomy(normalization_service)
     map_payload = {
         "normalization": normalization_result.model_dump(mode="json"),
         "parser_release": 1,

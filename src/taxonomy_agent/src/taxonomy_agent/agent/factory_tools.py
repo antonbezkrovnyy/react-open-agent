@@ -18,7 +18,7 @@ from taxonomy_agent.domain.models.factory import (
 )
 from taxonomy_agent.domain.models.factory_research import FactoryMappingEdit, FactoryModuleEdit
 from taxonomy_agent.domain.models.tool_results import ToolResult
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
 
 
@@ -34,7 +34,7 @@ def _validated(result: dict) -> dict:
     return ToolResult.model_validate(result).model_dump(mode="json")
 
 
-def build_factory_tools(session: FactorySession, service: FactoryService) -> list:
+def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy) -> list:
     """Build only observation, registry, validation, feedback and case-form tools."""
     cases = FactoryCaseService(service)
 

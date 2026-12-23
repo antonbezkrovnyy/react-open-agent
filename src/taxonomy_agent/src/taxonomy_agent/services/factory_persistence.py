@@ -15,7 +15,7 @@ from taxonomy_agent.domain.models.factory import (
     FactoryResult,
 )
 from taxonomy_agent.engine.factory import factory_result_matches
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 from taxonomy_agent.services.factory_core import ClickHouseFactoryCore
 from taxonomy_agent.storage import factory_records
@@ -25,13 +25,13 @@ from taxonomy_agent.storage.db import session_scope
 class FactoryPersistenceService:
     """Persist successful Factory events without pretending archive and Core are atomic."""
 
-    def __init__(self, factory: FactoryService, archive: FactoryArchiveStore, core: ClickHouseFactoryCore):
+    def __init__(self, factory: RuntimeNativeTaxonomy, archive: FactoryArchiveStore, core: ClickHouseFactoryCore):
         self._factory = factory
         self._archive = archive
         self._core = core
 
     @classmethod
-    def from_settings(cls, factory: FactoryService, settings: ApiSettings) -> "FactoryPersistenceService":
+    def from_settings(cls, factory: RuntimeNativeTaxonomy, settings: ApiSettings) -> "FactoryPersistenceService":
         return cls(
             factory,
             FactoryArchiveStore(settings.factory_archive_dir),

@@ -25,7 +25,7 @@ from taxonomy_agent.domain.models.factory import FactoryRecordMetadata, FactoryR
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.services import requirements as requirement_service
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_core import ClickHouseFactoryCore
 from taxonomy_agent.services.factory_event import FactoryEventService
 from taxonomy_agent.services.factory_persistence import FactoryPersistenceService
@@ -41,7 +41,7 @@ from taxonomy_agent.services.factory_projection_store import FactoryProjectionSt
 from taxonomy_agent.services.factory_research import FactoryResearchService
 from taxonomy_agent.services import factory_requirements as factory_requirement_service
 from taxonomy_agent.services.research import list_feedback
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services import mp_artifacts as mp_artifact_service
 from taxonomy_agent.services import traces as trace_service
@@ -184,7 +184,7 @@ def _with_run_id(payload: dict, request: HttpRequest) -> dict:
 def create_app(
     settings: ApiSettings | None = None,
     *,
-    taxonomy_service: TaxonomyService | FactoryService | None = None,
+    taxonomy_service: RuntimeMpTaxonomy | RuntimeNativeTaxonomy | None = None,
     research_runner: Callable | None = None,
     factory_research_runner: Callable | None = None,
     normalization_requirement_create: Callable | None = None,
@@ -200,16 +200,16 @@ def create_app(
     validate_api_mode(settings.mode, settings.target_mode)
     bearer = HTTPBearer(auto_error=False)
 
-    def runtime_service() -> TaxonomyService:
+    def runtime_service() -> RuntimeMpTaxonomy:
         # Upstream parser/normalization releases may change while this process stays alive.
         if taxonomy_service is not None:
-            return cast(TaxonomyService, taxonomy_service)
-        return TaxonomyService(taxonomy=settings.taxonomy)
+            return cast(RuntimeMpTaxonomy, taxonomy_service)
+        return RuntimeMpTaxonomy(taxonomy=settings.taxonomy)
 
-    def factory_runtime_service() -> FactoryService:
+    def factory_runtime_service() -> RuntimeNativeTaxonomy:
         if taxonomy_service is not None:
-            return cast(FactoryService, taxonomy_service)
-        return FactoryService()
+            return cast(RuntimeNativeTaxonomy, taxonomy_service)
+        return RuntimeNativeTaxonomy()
 
     def factory_persistence_runtime() -> FactoryPersistenceService:
         if factory_persistence_service is not None:
@@ -309,7 +309,7 @@ def create_app(
     @app.get("/health/live")
     def live() -> dict:
         selected = "factory" if settings.mode == "factory" else (
-            cast(TaxonomyService, taxonomy_service).taxonomy if taxonomy_service is not None else settings.taxonomy
+            cast(RuntimeMpTaxonomy, taxonomy_service).taxonomy if taxonomy_service is not None else settings.taxonomy
         )
         return {"ok": True, "service": "taxonomy-agent", "taxonomy": selected, "mode": settings.mode}
 

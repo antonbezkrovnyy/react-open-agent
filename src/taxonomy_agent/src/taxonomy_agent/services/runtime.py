@@ -28,7 +28,7 @@ from taxonomy_agent.storage.db import engine, ensure_schema, session_scope
 from taxonomy_agent.storage.scope import require_registry_mode
 
 
-class TaxonomyService:
+class RuntimeMpTaxonomy:
     """Orchestrate the active release, drafts, persistent search and normalized mapping."""
 
     def __init__(

@@ -12,7 +12,7 @@ from parser_agent.domain.models.primitives import canonical_hash
 from taxonomy_agent.domain.models.factory import FactoryModuleDefinition
 from taxonomy_agent.domain.models.factory_projection import FactoryProjectionFile
 from taxonomy_agent.engine.factory import apply_factory, factory_result_matches
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 from taxonomy_agent.services.factory_projection_schema import ProjectionSchema, module_schema, projection_row, rows_to_table
 from taxonomy_agent.services.factory_projection_store import PhysicalProjection, ProjectionIdentity
@@ -79,7 +79,7 @@ class ProjectionStore(Protocol):
 class FactoryMaterializationService:
     """Build exact current module coverage without touching ingestion archive or Core."""
 
-    def __init__(self, factory: FactoryService, archive: FactoryArchiveStore, projections: ProjectionStore):
+    def __init__(self, factory: RuntimeNativeTaxonomy, archive: FactoryArchiveStore, projections: ProjectionStore):
         self._factory = factory
         self._archive = archive
         self._projections = projections

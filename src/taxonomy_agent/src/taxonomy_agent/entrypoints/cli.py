@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import ensure_schema
 
 
@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         ensure_schema()
         result = {"ok": True, "status": "migrated"}
     else:
-        service = TaxonomyService(taxonomy=args.taxonomy)
+        service = RuntimeMpTaxonomy(taxonomy=args.taxonomy)
         if args.command == "status":
             result = service.status()
         elif args.command == "search":

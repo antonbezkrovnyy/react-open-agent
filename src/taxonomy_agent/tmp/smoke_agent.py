@@ -36,10 +36,10 @@ os.environ.pop("PARSER_SEMANTIC_MODE", None)
 from taxonomy_agent import agent  # noqa: E402
 from taxonomy_agent.domain.models.mapping import TaxonomyObservation  # noqa: E402
 from taxonomy_agent.engine.observation import build_observation  # noqa: E402
-from taxonomy_agent.services.runtime import TaxonomyService  # noqa: E402
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy  # noqa: E402
 
 
-class FixtureTaxonomyService(TaxonomyService):
+class FixtureTaxonomyService(RuntimeMpTaxonomy):
     """Use the current normalized fixture while retaining real taxonomy/search/persistence."""
 
     def __init__(self, observation: TaxonomyObservation, inspection: dict):

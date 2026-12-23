@@ -9,7 +9,7 @@ from taxonomy_agent.domain.models.factory import (
 )
 from taxonomy_agent.domain.models.mapping import UnusedCapture
 from taxonomy_agent.engine.factory import apply_factory
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
 from taxonomy_agent.services.factory_research import FactoryResearchService
 
@@ -145,7 +145,7 @@ def test_legacy_mapping_without_unused_reasons_keeps_content_identity():
 
 def test_meaningful_normalized_field_requires_mapping_or_reason(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-unused-field.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({
         "event_kind": ("string", "backup_job"),
         "source_ip": ("ip", "192.0.2.10"),
@@ -168,7 +168,7 @@ def test_meaningful_normalized_field_requires_mapping_or_reason(tmp_path, monkey
 
 def test_reuse_review_and_case_form_errors(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-form-errors.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
 
@@ -188,7 +188,7 @@ def test_reuse_review_and_case_form_errors(tmp_path, monkeypatch, normalization_
 
 def test_case_reason_is_required_before_submit(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-reason.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record, fill_reason=False)
 
@@ -199,7 +199,7 @@ def test_case_reason_is_required_before_submit(tmp_path, monkeypatch, normalizat
 
 def test_submitted_hash_change_and_publication_failures(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-publication-errors.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
     assert cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)["ok"]
@@ -218,7 +218,7 @@ def test_submitted_hash_change_and_publication_failures(tmp_path, monkeypatch, n
 
 def test_publish_and_replay_errors(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-replay-errors.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
     assert cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)["ok"]
@@ -227,7 +227,7 @@ def test_publish_and_replay_errors(tmp_path, monkeypatch, normalization_service)
     unpublished = FactoryResearchService(factory).finalize(session, allow_save=True, allow_publish=True)
     assert unpublished["error"] == "factory_release_not_published"
 
-    monkeypatch.setattr(factory, "publish_genesis", lambda candidate: FactoryService.publish_genesis(factory, candidate))
+    monkeypatch.setattr(factory, "publish_genesis", lambda candidate: RuntimeNativeTaxonomy.publish_genesis(factory, candidate))
     failed_execution = apply_factory(make_snapshot(), record).model_copy(update={
         "ok": False,
         "errors": ["injected_replay_failure"],
@@ -239,7 +239,7 @@ def test_publish_and_replay_errors(tmp_path, monkeypatch, normalization_service)
 
 def test_genesis_save_only_does_not_publish(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-save-only.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
     assert cases.submit("case-1", candidate=session.candidate(), validation=validation, preview=preview)["ok"]
@@ -252,7 +252,7 @@ def test_genesis_save_only_does_not_publish(tmp_path, monkeypatch, normalization
 
 def test_draft_save_failure_does_not_publish(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-save-errors.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     published = factory.publish_genesis(rich_genesis())
     assert published["ok"] is True, published

@@ -22,7 +22,7 @@ from taxonomy_agent.domain.models.mapping import (
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.reference import load_taxonomy
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 
 
 PARSER_ID = "cisco.106100.first_hit.asa_host"
@@ -216,9 +216,9 @@ def taxonomy_service(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     normalization_service: NormalizationService,
-) -> TaxonomyService:
+) -> RuntimeMpTaxonomy:
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'taxonomy.db'}")
-    return TaxonomyService(
+    return RuntimeMpTaxonomy(
         normalization_service,
         embedding_model="test-embeddings",
         semantic_mode="lexical",

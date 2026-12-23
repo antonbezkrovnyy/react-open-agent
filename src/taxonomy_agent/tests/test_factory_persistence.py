@@ -16,7 +16,7 @@ from taxonomy_agent.domain.models.factory import (
 )
 from taxonomy_agent.engine.factory import apply_factory, factory_result_matches
 from taxonomy_agent.entrypoints.api import create_app
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 from taxonomy_agent.services.factory_core import ClickHouseFactoryCore
 from taxonomy_agent.services.factory_persistence import FactoryPersistenceService
@@ -85,7 +85,7 @@ def make_envelope(*, tenant_id="tenant-a", fields=None, raw_reference="opaque://
 
 def make_service(tmp_path, monkeypatch, normalization_service, core=None):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-persistence.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     archive = FactoryArchiveStore(tmp_path / "archive")
     return FactoryPersistenceService(factory, archive, core or FakeCore()), archive
 
@@ -348,7 +348,7 @@ def test_failed_mapping_and_expected_mismatch_have_no_archive_or_core_writes(
     assert core.read_calls == 0 and core.insert_calls == 0
 
     normalization = real_normalization_service(replay_data, field_metadata)
-    real_factory = FactoryService(normalization)
+    real_factory = RuntimeNativeTaxonomy(normalization)
     genesis = empty_genesis(observation)
     assert real_factory.publish_genesis(genesis)["ok"] is True
     persistence = FactoryPersistenceService(real_factory, FactoryArchiveStore(tmp_path / "archive"), core)
@@ -423,7 +423,7 @@ def test_persistence_endpoint_uses_typed_expected_result(
     normalization_result,
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-persist-api.db'}")
-    factory = FactoryService(normalization_service)
+    factory = RuntimeNativeTaxonomy(normalization_service)
     expected = make_envelope().expected
     captured = {}
 

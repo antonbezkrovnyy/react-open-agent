@@ -8,7 +8,7 @@ from uuid import UUID
 from taxonomy_agent.domain.models.factory import FactoryAppliedModule, FactoryArchiveEnvelope, FactoryCore, FactoryResult
 from taxonomy_agent.domain.models.factory_event import FactoryEventSearchResult
 from taxonomy_agent.engine.factory import apply_factory, factory_core_matches, factory_result_matches
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 
 from taxonomy_agent.services.factory_projection_schema import COMMON_FIELD_TYPES, validate_range
@@ -47,7 +47,7 @@ class FactoryEventService:
 
     def __init__(
         self,
-        factory: FactoryService,
+        factory: RuntimeNativeTaxonomy,
         archive: FactoryArchiveStore,
         core: FactoryCoreReader,
         modules: FactoryModuleSearchService,

@@ -15,7 +15,7 @@ from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.registry import Composite, FieldSpec, Literal, ParserDefinition, make_layer
 from parser_agent.engine import build_snapshot
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 
 from conftest import PARSER_DESCRIPTION, PARSER_ID, expected_cisco_event
 
@@ -87,7 +87,7 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'runtime.db'}")
-    service = TaxonomyService(normalization, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
 
     direct = normalization.normalize(PARSER_ID, replay_data["raw"])
     assert direct["ok"] is True, direct["errors"]
@@ -118,7 +118,7 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     assert wrong_normalization.errors[0].startswith("normalization_release_mismatch")
 
     stale_normalization = real_normalization_service(replay_data, field_metadata, version=2)
-    stale = TaxonomyService(stale_normalization, semantic_mode="lexical").map(PARSER_ID, replay_data["raw"])
+    stale = RuntimeMpTaxonomy(stale_normalization, semantic_mode="lexical").map(PARSER_ID, replay_data["raw"])
     assert stale.ok is False
     assert stale.errors == ["stale_normalization_release:expected=1:actual=2"]
 
@@ -132,7 +132,7 @@ def test_semantic_discovery_uses_only_exact_historical_raw_evidence(
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'discovery.db'}")
-    service = TaxonomyService(normalization, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
     saved = service.save_draft(candidate, normalization_release=1)
     assert service.publish_draft(saved["draft_id"])["ok"] is True
 
@@ -172,7 +172,7 @@ def test_semantic_discovery_rejects_mapping_repair_and_unproven_raw(
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'discovery-repair.db'}")
-    service = TaxonomyService(normalization, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
     definition = candidate.mappings[0]
     without_action = definition.model_copy(update={
         "mappings": [rule for rule in definition.mappings if rule.target != "action"],
@@ -204,7 +204,7 @@ def test_refresh_normalization_release_rebases_only_identical_evidence(
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'rebase.db'}")
-    service = TaxonomyService(normalization, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
     saved = service.save_draft(candidate, normalization_release=1)
     assert service.publish_draft(saved["draft_id"])["ok"] is True
 
@@ -236,7 +236,7 @@ def test_runtime_rejects_not_ok_normalization_without_inventing_errors(
     direct["ok"] = False
     direct["errors"] = []
     monkeypatch.setattr(normalization, "normalize", lambda *args: direct)
-    service = TaxonomyService(normalization, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
     result = service.map(PARSER_ID, replay_data["raw"])
     assert result.ok is False
     assert result.errors == ["normalization_failed"]

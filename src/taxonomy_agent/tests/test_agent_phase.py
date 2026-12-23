@@ -15,7 +15,7 @@ from taxonomy_agent.domain.models.mapping import MappingDefinition, TaxonomyObse
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.research import get_research
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 
 
@@ -47,7 +47,7 @@ def _inspection(observation: TaxonomyObservation) -> dict:
     }
 
 
-def _patch_inspection(monkeypatch, service: TaxonomyService, observation: TaxonomyObservation) -> None:
+def _patch_inspection(monkeypatch, service: RuntimeMpTaxonomy, observation: TaxonomyObservation) -> None:
     monkeypatch.setattr(service, "inspect_normalization", lambda *args, **kwargs: _inspection(observation))
 
 
@@ -89,7 +89,7 @@ def test_domain_response_and_case_form_contracts():
 
 
 def test_workbench_derives_new_mapping_and_single_submit(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     taxonomy: TaxonomySnapshot,
     observation: TaxonomyObservation,
     definition: MappingDefinition,
@@ -142,7 +142,7 @@ def test_workbench_derives_new_mapping_and_single_submit(
 
 
 def test_mp_submit_requires_complete_formula(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     candidate: TaxonomySnapshot,
     observation: TaxonomyObservation,
 ):
@@ -169,7 +169,7 @@ def test_mp_submit_requires_complete_formula(
 
 
 def test_case_derivation_reuse_extend_blocked_and_optimistic_draft_guard(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     candidate: TaxonomySnapshot,
     observation: TaxonomyObservation,
 ):
@@ -307,7 +307,7 @@ def test_workbench_scope_error_returns_expected_and_actual_taxonomy(
 
 
 def test_tool_surface_compact_defaults_preserve_full_access(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     taxonomy: TaxonomySnapshot,
     observation: TaxonomyObservation,
 ):
@@ -387,7 +387,7 @@ def test_tool_surface_compact_defaults_preserve_full_access(
 
 
 def test_upsert_derives_default_evidence_and_preview_compact_omits_lineage(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     taxonomy: TaxonomySnapshot,
     observation: TaxonomyObservation,
     definition: MappingDefinition,
@@ -438,7 +438,7 @@ def test_upsert_derives_default_evidence_and_preview_compact_omits_lineage(
 
 
 def test_taxonomy_collection_tools_are_bounded_and_recover_with_existing_errors(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     taxonomy: TaxonomySnapshot,
     observation: TaxonomyObservation,
 ):
@@ -478,7 +478,7 @@ def test_taxonomy_collection_tools_are_bounded_and_recover_with_existing_errors(
 
 
 def test_case_less_fake_model_returns_reasons_without_guessing_case_id(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     taxonomy: TaxonomySnapshot,
     observation: TaxonomyObservation,
     definition: MappingDefinition,
@@ -514,7 +514,7 @@ def test_case_less_fake_model_returns_reasons_without_guessing_case_id(
 
 
 def test_fake_model_end_to_end_submits_saves_without_publish_and_rejects_other_research(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     observation: TaxonomyObservation,
     definition: MappingDefinition,
     monkeypatch,
@@ -582,7 +582,7 @@ def test_fake_model_end_to_end_submits_saves_without_publish_and_rejects_other_r
 
 
 def test_terminal_submit_requires_no_additional_model_turn(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     observation: TaxonomyObservation,
     definition: MappingDefinition,
     monkeypatch,
@@ -631,7 +631,7 @@ def test_terminal_submit_requires_no_additional_model_turn(
 
 
 def test_recursion_stop_recovers_only_current_validated_terminal_submission(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     observation: TaxonomyObservation,
     definition: MappingDefinition,
     monkeypatch,

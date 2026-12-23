@@ -13,7 +13,7 @@ from taxonomy_agent.agent.validation import validation_error_response
 from taxonomy_agent.domain import ERROR_CATALOG, explain_error
 from taxonomy_agent.domain.models.tool_results import ToolResult
 from taxonomy_agent.services.cases import TaxonomyCaseService
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.semantic import embedding_client, model_name
 from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
 
@@ -91,7 +91,7 @@ def _validation_for_model(report: dict, detail: str) -> dict:
 
 def build_tools(
     session: TaxonomySession,
-    service: TaxonomyService,
+    service: RuntimeMpTaxonomy,
     *,
     include_case_tools: bool = True,
     target_mode: TargetMode = "native",

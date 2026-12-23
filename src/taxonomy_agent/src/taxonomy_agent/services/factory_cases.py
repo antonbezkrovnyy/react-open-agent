@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from taxonomy_agent.domain.models.factory import FactoryInput, FactorySnapshot
 from taxonomy_agent.domain.models.factory_research import FactoryCaseForm, FactoryCaseResult
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.storage import factory_cases as case_repository
 from taxonomy_agent.storage.db import Session, engine, session_scope
 
@@ -12,7 +12,7 @@ from taxonomy_agent.storage.db import Session, engine, session_scope
 class FactoryCaseService:
     """Coordinate Factory cases without exposing persistence or verdict selection to the model."""
 
-    def __init__(self, service: FactoryService) -> None:
+    def __init__(self, service: RuntimeNativeTaxonomy) -> None:
         self.service = service
 
     def start_case(self, record: FactoryInput, base: FactorySnapshot | None, *, case_id: str | None = None) -> dict:

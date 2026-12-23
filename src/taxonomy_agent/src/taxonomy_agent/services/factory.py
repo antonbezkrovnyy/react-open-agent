@@ -34,7 +34,7 @@ from taxonomy_agent.storage.scope import require_registry_mode
 FACTORY_PUBLICATION_LOCK = threading.RLock()
 
 
-class FactoryService:
+class RuntimeNativeTaxonomy:
     """Persist and execute only model-authored Factory registries, never MP mappings or events."""
 
     def __init__(self, normalization_service: NormalizationService | None = None) -> None:

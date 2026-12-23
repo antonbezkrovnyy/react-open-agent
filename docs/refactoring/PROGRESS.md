@@ -4,6 +4,17 @@
 
 ## 2026-12-23
 
+### S6 (Taxonomy): переименование runtime/authoring сервисов
+
+- Механический rename по всему пакету (33 файла):
+  `TaxonomyService` → `RuntimeMpTaxonomy` (runtime MP mapping),
+  `FactoryService` → `RuntimeNativeTaxonomy` (runtime Native/Factory).
+  Это делает runtime-контур явным по D1 (Runtime/Authoring glossary).
+- Проверки: ruff green; **315 fast + 6 db + 4 baseline passed** (taxonomy).
+- Внешних consumers у классов нет (rename содержится в taxonomy_agent).
+- Дальше (подшаги S6/S7): `map_normalized` canonical + `map_raw`, authoring-имена
+  (AuthoringNativeTaxonomy/AuthoringMpTaxonomy), agent_core механика + Qwen XL.
+
 ### S3b (Taxonomy): удаление coordinated-швов
 
 - Удалены `domain/models/coordinated.py`, `agent/prompts/taxonomy_coordinated.md`,

@@ -32,7 +32,7 @@ def configure(monkeypatch, tmp_path, parser_ids):
                 items = list_feedback(session, status=status)
             return {"ok": True, "items": items, "total": len(items)}
 
-    monkeypatch.setattr(analysis_service, "TaxonomyService", Service)
+    monkeypatch.setattr(analysis_service, "RuntimeMpTaxonomy", Service)
 
 
 def put_trace(trace_id, *, status="failed", runtime_run_id="a" * 32):

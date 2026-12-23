@@ -30,7 +30,7 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.mapping import apply_mapping, validate_mapping
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.services.reference import load_taxonomy
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 ROOT = Path(__file__).resolve().parents[1]
 TMP = ROOT / "tmp"
 FIXTURE = ROOT / "tests" / "fixtures" / "cisco_observations.json"
@@ -105,7 +105,7 @@ class Bundle:
         )
         require(built.ok and built.observation is not None, {"line": row.line, "errors": built.errors})
         return built.observation
-class ArtifactTaxonomyService(TaxonomyService):
+class ArtifactTaxonomyService(RuntimeMpTaxonomy):
     """Serve fixture observations without normalization research."""
     def __init__(self, bundle: Bundle) -> None:
         self._bundle = bundle

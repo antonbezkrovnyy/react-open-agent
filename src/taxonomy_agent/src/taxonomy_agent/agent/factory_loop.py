@@ -26,7 +26,7 @@ from taxonomy_agent.agent.model import make_model
 from taxonomy_agent.agent.prompts import prompt_hash
 from taxonomy_agent.agent.validation import completion_recovery, final_content, validation_recovery
 from taxonomy_agent.domain.models.factory_research import FactoryResponse
-from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
 from taxonomy_agent.services.research import resolve_recovered, runner_problem
 
@@ -106,7 +106,7 @@ def _terminal_submission(
 
 
 def run_factory_loop(
-    service: FactoryService,
+    service: RuntimeNativeTaxonomy,
     cases: FactoryCaseService,
     session: FactorySession,
     *,

@@ -2,7 +2,7 @@ from sqlalchemy import create_engine, inspect
 
 from taxonomy_agent.domain.models.mapping import MappingDefinition
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.migrations import migrate
 from taxonomy_agent.storage.models import TaxonomyMetadataRecord, TaxonomyReleaseRecord
@@ -46,7 +46,7 @@ def test_migration_roundtrip_uses_only_owned_tables(tmp_path):
 
 
 def test_draft_identity_publish_reload_and_monotonic_release(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     candidate: TaxonomySnapshot,
 ):
     assert taxonomy_service.load_active().version == 0
@@ -64,7 +64,7 @@ def test_draft_identity_publish_reload_and_monotonic_release(
     assert published["ok"] is True, published
     assert published["version"] == 1
     assert published["status"] == "published"
-    reloaded = TaxonomyService(taxonomy_service.normalization_service, semantic_mode="lexical").load_active()
+    reloaded = RuntimeMpTaxonomy(taxonomy_service.normalization_service, semantic_mode="lexical").load_active()
     assert reloaded.version == 1
     assert reloaded.content_hash == candidate.content_hash
     assert reloaded.mappings == candidate.mappings
@@ -94,7 +94,7 @@ def test_draft_identity_publish_reload_and_monotonic_release(
 
 
 def test_invalid_exact_evidence_rejects_entire_candidate_without_release(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     candidate: TaxonomySnapshot,
 ):
     evidence = candidate.mappings[0].evidence[0].model_copy(update={
@@ -113,7 +113,7 @@ def test_invalid_exact_evidence_rejects_entire_candidate_without_release(
 
 
 def test_stale_normalization_release_and_stale_base_do_not_publish(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     candidate: TaxonomySnapshot,
 ):
     stale = taxonomy_service.save_draft(candidate, normalization_release=0)
@@ -132,7 +132,7 @@ def test_stale_normalization_release_and_stale_base_do_not_publish(
 
 
 def test_explicit_lexical_publication_does_not_resolve_configured_provider(
-    taxonomy_service: TaxonomyService,
+    taxonomy_service: RuntimeMpTaxonomy,
     candidate: TaxonomySnapshot,
     monkeypatch,
 ):
@@ -146,7 +146,7 @@ def test_explicit_lexical_publication_does_not_resolve_configured_provider(
     assert taxonomy_service.publish_draft(saved["draft_id"])["ok"] is True
 
 
-def test_only_version_zero_can_be_saved(taxonomy_service: TaxonomyService, candidate: TaxonomySnapshot):
+def test_only_version_zero_can_be_saved(taxonomy_service: RuntimeMpTaxonomy, candidate: TaxonomySnapshot):
     result = taxonomy_service.save_draft(candidate.model_copy(update={"version": 1}), normalization_release=1)
     assert result == {"ok": False, "error": "taxonomy_draft_version_must_be_zero"}
     assert taxonomy_service.get_draft("missing") is None

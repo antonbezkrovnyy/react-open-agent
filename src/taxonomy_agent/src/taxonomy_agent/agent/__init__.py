@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from taxonomy_agent.agent.loop import run_suggest
 from taxonomy_agent.agent.modes import TargetMode
 from taxonomy_agent.agent.model import make_model
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 
 
 TAXONOMY_AGENT_RECURSION_LIMIT = 400
@@ -21,7 +21,7 @@ def _make_agent(model, **kwargs):
 
 
 def suggest(
-    service: TaxonomyService,
+    service: RuntimeMpTaxonomy,
     parser_id: str,
     raw: str,
     task: str = "Create or validate the MP SIEM mapping for this normalized event.",

@@ -28,7 +28,7 @@ from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.mp_artifacts import prepare_mp_artifact, store_unchanged_mp_artifact
 from taxonomy_agent.services.research import finish_research, resolve_recovered, runner_problem, start_research
-from taxonomy_agent.services.runtime import TaxonomyService
+from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 
 
 MAX_COMPLETION_ATTEMPTS = 3
@@ -117,7 +117,7 @@ def _recover_partial_messages(agent, config: dict, trajectory: TrajectoryRecorde
 
 
 def _execute(
-    service: TaxonomyService,
+    service: RuntimeMpTaxonomy,
     session: TaxonomySession,
     inspection: dict,
     *,
@@ -562,7 +562,7 @@ def _execute(
 
 
 def run_suggest(
-    service: TaxonomyService,
+    service: RuntimeMpTaxonomy,
     parser_id: str,
     raw: str,
     task: str = "Create or validate the MP SIEM mapping for this normalized event.",
