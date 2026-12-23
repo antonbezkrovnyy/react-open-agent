@@ -85,27 +85,39 @@ GET /v1/mp-artifacts/{artifact_id}/package.zip
 ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `manifest.json`; повторное чтение
 даёт byte-identical содержимое. Без formula, successful official gates или durable read-back MP target
 возвращает ошибку вместо successful event. `external_acceptance=not_run`: скачивание не является
-доказательством последующего import в MP SIEM. Native target сохраняет прежний mapping-only контракт.
+доказательством последующего import в MP SIEM. `TAXONOMY_MODE=mp` требует явного
+`TAXONOMY_TARGET_MODE`: `mp` — полный XP runtime; `native` — только явно выбранный
+standalone mapping-only diagnostic, который Gateway MP readiness отклоняет.
 
 ## LLM mapping research и cases
 
 ```powershell
 uv run taxonomy-agent init
-uv run taxonomy-agent status
-uv run taxonomy-agent search "source endpoint" --mode hybrid
-uv run taxonomy-agent map --parser-id cisco.106100.first_hit.asa_host --raw $raw --save
-uv run taxonomy-agent draft-publish DRAFT_ID   # отдельное решение контроллера
-uv run taxonomy-agent research               # журнал per-run research
-uv run taxonomy-agent research 1             # полный результат одного прогона
+uv run taxonomy-agent status                    # Native — default
+uv run taxonomy-agent --mode mp status
+uv run taxonomy-agent --mode mp --taxonomy mp_siem_28.0 search "source endpoint" --mode hybrid
+uv run taxonomy-agent --mode mp map --parser-id cisco.106100.first_hit.asa_host --raw $raw --save
+uv run taxonomy-agent map --parser-id $parser --raw $raw --save --record-id $id --tenant-id $tenant --received-timestamp 2026-12-23T00:00:00Z --raw-reference $archive_ref
+uv run taxonomy-agent draft-publish DRAFT_ID    # отдельное решение контроллера, оба режима
+uv run taxonomy-agent research                  # журнал per-run research, оба режима
+uv run taxonomy-agent research 1                # полный результат одного прогона
 ```
 
-`map` по умолчанию создаёт explicit case; `--case-id` продолжает открытый case, а
+Global `--mode native|mp` выбирает runtime (default `native`); `--taxonomy` выбирает
+MP reference. `status`, `map`, `research` и `draft-publish` работают в обоих режимах;
+`search` и MP TaxonomySnapshot `draft-save` остаются MP-only и честно отклоняются в Native.
+Native `map` сначала выполняет `RuntimeNormalization`, затем вызывает
+`AuthoringNativeTaxonomy`; четыре record metadata обязательны и не генерируются CLI.
+Native authoring создаёт собственный case, поэтому внешние `--case-id`/`--case-less` и
+MP arguments отклоняются до исследования.
+
+MP `map` по умолчанию создаёт explicit case; `--case-id` продолжает открытый case, а
 `--case-less` запрещает case tools и не выдумывает идентификатор. `--save` сохраняет
 только независимо провалидированный candidate; `--publish` требует `--save` и идёт
 исключительно через `publish_draft`. В tool surface нет `save_draft`/`publish_draft`.
-`--target-mode native|mp|coordinated` принадлежит контроллеру (default `native`): SDK reference/
-validation tools и XP instructions доступны только в `mp`/`coordinated`; formula/task arguments
-в native отклоняются. Coordinated RuBackup дополнительно требует neutral event и formula.
+`--target-mode native|mp` принадлежит MP controller (default `native`): SDK reference/
+validation tools и XP instructions доступны только в `mp`; formula/task arguments
+в native отклоняются.
 
 Agent sequence: `inspect_normalization` → scoped `search_mappings` → полный ordinary/semantic
 reference search → один `upsert_mapping` с mappings и unused reasons → `preview_mapping` →

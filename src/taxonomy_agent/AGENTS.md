@@ -185,7 +185,9 @@ text/content_hash. Индекс
 - `Dockerfile` собирает `taxonomy-api` с `--extra api`; root `compose.yaml` публикует порт 8802 на
   loopback. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE`, `TAXONOMY_TARGET_MODE=native|mp`
   и `TAXONOMY_TRACE_DIR` (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы
-  в `config.ApiSettings`; native сохраняет mapping-only behavior, MP требует downloadable XP.
+  в `config.ApiSettings`. Factory при пустом target выбирает Native; MP требует явный target.
+  Явный `native` в MP — только standalone mapping-only diagnostic; полный runtime и Gateway требуют
+  `target_mode=mp` и downloadable XP.
 - `POST /v1/map` принимает полный NormalizationResult и обе upstream release identities. Публичный
   `RuntimeMpTaxonomy.map_normalized` сверяет их с активными реестрами, заново присоединяет trusted
   parser/field metadata и вызывает `apply_mapping`; повторной нормализации и LLM-вызова нет.
@@ -222,6 +224,15 @@ text/content_hash. Индекс
   MP-only `/v1/mp-artifacts/latest-formulas` отдаёт без list cap одну max-taxonomy-release формулу на parser_id
   для независимого Logicore Export; endpoint read-only и не импортирует/не знает target converter.
 - Подробный сквозной контракт и команды — корневой `RUNTIME.md`.
+
+## CLI
+
+- `taxonomy-agent --mode native|mp` выбирает `RuntimeNativeTaxonomy` или
+  `RuntimeMpTaxonomy` (default Native). `status`, `map`, `research` и `draft-publish`
+  работают в обоих режимах; MP-only `search`/`draft-save` не имитируются в Native.
+- Native `map` вызывает `AuthoringNativeTaxonomy` только после обязательной
+  record/tenant/received/raw-reference metadata; MP `map` использует
+  `AuthoringMpTaxonomy` и сохраняет controller `target_mode` отдельно от runtime mode.
 
 ## Проверки
 

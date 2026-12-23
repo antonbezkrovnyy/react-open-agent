@@ -78,6 +78,8 @@ runtime-вход — `map_normalized`; сырой `map(...)` убрать либ
 - допустимые сквозные сочетания Parser/Normalization/Taxonomy/Runtime и
   startup handshake вместо поздней ошибки `/v1/map`.
 
+Все три пункта закрыты в реализации: D1a выше, D1b/D1c ниже.
+
 Уточнение владельца: **пользовательских режимов два — Native и MP**, никакой
 отдельной «Factory» нет. «Factory» — текущее внутреннее имя Native-таксономии,
 которое только путает. Требуемый glossary и нейминг:
@@ -115,9 +117,38 @@ runtime-вход — `map_normalized`; сырой `map(...)` убрать либ
 - `RuntimeNativeTaxonomy.map(FactoryInput)` не является RAW convenience-входом и
   сохраняет имя typed execution; его NormalizationResult-вход — `map_normalized`.
 
+### D1b. MP mapping-only
+
+Статус: **принято в реализации 2026-12-24 — только явный standalone diagnostic**.
+
+- Пользовательских runtime-режимов остаётся два: Native и полный MP с XP.
+- Standalone MP Taxonomy может явно выбрать `target_mode=native` для mapping-only
+  исследования/диагностики. Это не полный Gateway MP runtime и не третий пользовательский режим.
+- Для `TAXONOMY_MODE=mp` отсутствующий/пустой `TAXONOMY_TARGET_MODE` отклоняется
+  `config_mode_mismatch:mode=mp:target_mode=required`; неявного mapping-only default нет.
+- Factory при отсутствующем target по-прежнему выбирает единственный допустимый Native;
+  Factory + MP target отклоняется до runtime side effects.
+- Gateway MP readiness требует Taxonomy `target_mode=mp`; mapping-only там не принимается.
+
+### D1c. Startup/readiness handshake и допустимая матрица
+
+Статус: **принято в реализации 2026-12-24 — readiness gate перед трафиком**.
+
+- Parser и Normalization `/health/ready` сообщают `target_mode`; Taxonomy сообщает
+  `mode` и `target_mode`.
+- Gateway `/health/ready` сверяет все три upstream с выбранным контуром. Существующий
+  Compose service-ready порядок используется как startup gate; несовместимость даёт
+  HTTP 503 `config_mode_mismatch` без registry/case/research side effects.
+- Native pipeline: Parser `native`, Normalization `native`, Taxonomy `factory` + `native`,
+  Gateway `factory`.
+- Полный MP pipeline: Parser `mp`, Normalization `mp`, Taxonomy `mp` + `mp`, Gateway `mp`.
+- MP `factory` комбинации и Gateway MP + mapping-only Taxonomy запрещены; скрытого
+  fallback Native↔MP нет.
+
 Инвентаризация показала, что `native` у controllers обозначает tooling без MP SDK,
 `factory` — отдельный semantic registry/event contract, а `coordinated` —
-internal controller seam. Требуется решить:
+internal controller seam. Эти вопросы закрыты в D1a–D1c; только устранение
+расхождения code/Compose defaults остаётся отдельной темой S5:
 
 - целевой glossary и недопустимость использования одного `target_mode` для всех
   этих понятий;

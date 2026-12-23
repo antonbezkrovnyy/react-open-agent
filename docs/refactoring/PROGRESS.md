@@ -2,6 +2,28 @@
 
 Журнал выполненных шагов. Ведётся по мере реализации, чтобы не запутаться.
 
+## 2026-12-24
+
+### S6: dual-mode CLI + D1b/D1c, срез завершён
+
+- Taxonomy CLI получил `--mode native|mp` (default Native), общий `status`, `map`,
+  `research`, `draft-publish`; MP-only search/draft-save отклоняются честно.
+  Native map требует exact record metadata до runtime/case; MP authoring options
+  сохранены. Global runtime mode и search mode разведены по `dest`.
+- D1b: MP `target_mode` обязателен явно; `native` — только standalone mapping-only
+  diagnostic, полный MP и Gateway требуют `mp`. Factory default Native сохранён.
+- D1c: readiness Parser/Normalization/Taxonomy сообщает modes; Gateway
+  `/health/ready` сверяет полную Native/MP матрицу и отклоняет mismatch/mapping-only
+  HTTP 503 до ready. Compose config проверен.
+- Добавлены `test_cli.py` (5) и Gateway `test_readiness.py` (4, включая 2 mode
+  matrix cases); Gateway autouse fixture изолирует ambient `.env` mode в тестах.
+- Проверки: ruff + pyright затронутых пакетов зелёные; Taxonomy error emitters 336
+  (прежнее 64-code warning); **Taxonomy 322 fast + 6 db + 4 baseline**,
+  **Normalization 196 fast + 126 db + 2 baseline**, **Gateway 39 passed**,
+  Parser API 14 + **3 baseline**, `docker compose config --quiet` passed.
+- S6 закрыт: runtime/authoring имена у всех агентов, `map_normalized`/`map_raw`,
+  authoring controllers, dual-mode CLI, D1a/D1b/D1c. Следующий основной срез — S7.
+
 ## 2026-12-23
 
 ### S6 (Taxonomy): AuthoringNativeTaxonomy + AuthoringMpTaxonomy

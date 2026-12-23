@@ -567,7 +567,12 @@ def test_api_mode_defaults_to_factory_and_rejects_mp_controller_before_runtime()
     settings = ApiSettings()
     assert settings.mode == "factory"
     assert settings.target_mode == "native"
-    assert ApiSettings(mode="mp").mode == "mp"
+    mapping_only = ApiSettings(mode="mp", target_mode="native")
+    assert mapping_only.mode == "mp"
+    assert mapping_only.target_mode == "native"
+    with pytest.raises(ValidationError) as missing_target:
+        ApiSettings(mode="mp")
+    assert "config_mode_mismatch:mode=mp:target_mode=required" in str(missing_target.value)
 
     with pytest.raises(ValidationError) as raised:
         ApiSettings(mode="factory", target_mode="mp")
@@ -577,6 +582,10 @@ def test_api_mode_defaults_to_factory_and_rejects_mp_controller_before_runtime()
     invalid = ApiSettings(mode="factory").model_copy(update={"target_mode": "mp"})
     with pytest.raises(ValueError, match="config_mode_mismatch:mode=factory:target_mode=mp"):
         create_app(invalid)
+
+    missing = ApiSettings(mode="mp", target_mode="native").model_copy(update={"target_mode": None})
+    with pytest.raises(ValueError, match="config_mode_mismatch:mode=mp:target_mode=required"):
+        create_app(missing)
 
 
 def test_iceberg_backend_requires_complete_service_owned_configuration():

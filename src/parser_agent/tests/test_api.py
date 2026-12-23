@@ -73,7 +73,9 @@ def test_submit_and_read_observation_without_exposing_raw_or_trace_path(monkeypa
         fetched = client.get("/v1/observations/observation-1")
         assert fetched.status_code == 200
         assert "raw" not in fetched.json()["observation"]
-        assert client.get("/health/ready").status_code == 200
+        ready = client.get("/health/ready")
+        assert ready.status_code == 200
+        assert ready.json()["target_mode"] == "native"
 
 
 def test_synchronous_parse_uses_active_release_without_enqueue(monkeypatch):

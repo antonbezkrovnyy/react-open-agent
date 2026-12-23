@@ -325,7 +325,12 @@ def create_app(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail={"error": "database_not_ready", "exception_type": type(error).__name__},
             ) from error
-        return {**report, "service": "taxonomy-agent"}
+        return {
+            **report,
+            "service": "taxonomy-agent",
+            "mode": settings.mode,
+            "target_mode": settings.selected_target_mode,
+        }
 
     if settings.mode == "factory":
         @app.post("/v1/map", dependencies=[Depends(authorize)])
@@ -401,7 +406,7 @@ def create_app(
             )
             taxonomy_release = service.load_active().version
             mp_artifact = None
-            if result.ok and settings.target_mode == "mp":
+            if result.ok and settings.selected_target_mode == "mp":
                 mp_artifact = next(
                     (
                         item
@@ -414,7 +419,7 @@ def create_app(
                     None,
                 )
             payload = result.model_dump(mode="json")
-            if result.ok and settings.target_mode == "mp" and mp_artifact is None:
+            if result.ok and settings.selected_target_mode == "mp" and mp_artifact is None:
                 payload.update({
                     "ok": False,
                     "event": {},
@@ -675,7 +680,7 @@ def create_app(
                     allow_save=True,
                     allow_publish=True,
                     trajectory=trajectory,
-                    target_mode=settings.target_mode,
+                    target_mode=settings.selected_target_mode,
                     runtime_run_id=_runtime_run_id(http_request),
                 )
         except Exception as error:
@@ -705,7 +710,7 @@ def create_app(
         taxonomy_release = service.load_active().version
         mp_artifact = result.get("mp_artifact")
         stored_artifact = None
-        if mapped.ok and settings.target_mode == "mp":
+        if mapped.ok and settings.selected_target_mode == "mp":
             artifact_id = mp_artifact.get("artifact_id") if isinstance(mp_artifact, dict) else None
             stored = mp_artifact_service.get_mp_artifact(artifact_id) if isinstance(artifact_id, str) else None
             stored_artifact = stored.public_dict() if stored is not None else None
@@ -810,7 +815,7 @@ def create_app(
                     allow_save=True,
                     allow_publish=True,
                     trajectory=trajectory,
-                    target_mode=settings.target_mode,
+                    target_mode=settings.selected_target_mode,
                     runtime_run_id=current.runtime_run_id,
                 )
         finally:

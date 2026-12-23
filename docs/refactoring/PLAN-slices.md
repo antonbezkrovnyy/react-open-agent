@@ -40,8 +40,8 @@
 
 - **D3a** — судьба `rule_orchestration` (default: заархивировать вместе с
   coordinated; уточнить на S3).
-- **D1b/D1c** — MP mapping-only mode; startup handshake. На S6. D1a закрыт:
-  выбран явный `map_raw` без compatibility-alias.
+- **D1a/D1b/D1c закрыты** — явный `map_raw`; mapping-only только явный standalone
+  diagnostic; Native/MP startup readiness handshake. Подробности — `DECISIONS.md`.
 - **D2-подвопросы** — reference-specific изоляция registries/тестов, устранение
   расхождения code-default 8.0 vs Compose-default 28.0, `latest-formulas` без
   reference в ключе. На S5.
@@ -151,7 +151,9 @@
   скрытый fallback Native↔MP запрещён. D2: явный reference (`mp_siem_8.0`/
   `mp_siem_28.0`) на каждый MP-запуск, reference-specific изоляция registries/тестов,
   устранение расхождения code-default 8.0 vs Compose-default 28.0. Исправить
-  `RUNTIME_STATE_DATABASE_URL` расхождение.
+  `RUNTIME_STATE_DATABASE_URL` расхождение. Отдельно убрать `populate_by_name`
+  fallback, из-за которого Gateway может читать ambient `TAXONOMY_MODE` вместо
+  независимого `RUNTIME_TAXONOMY_MODE` (подтверждено тестовым инцидентом S6).
 - **Пакеты:** `runtime_gateway`, `taxonomy_agent`, `normalization_agent`,
   `parser_agent`, root `compose.yaml`/`.env.example`, `src/deploy`.
 - **Consumers:** все режимы и standalone/Compose запуски.
@@ -168,7 +170,9 @@
   (`FactoryService` → `RuntimeNativeTaxonomy`/`AuthoringNativeTaxonomy`,
   `TaxonomyService` → `RuntimeMpTaxonomy`/`AuthoringMpTaxonomy`, аналогично
   Parser/Normalization). Канонический вход `map_normalized`; сырой MP convenience
-  переименован в `map_raw` без alias (D1a). Уточнить D1b (mapping-only mode) и D1c (handshake).
+  переименован в `map_raw` без alias (D1a). D1b/D1c закрыты: mapping-only только
+  явный standalone diagnostic, полный MP требует `target_mode=mp`; Gateway readiness
+  сверяет Parser/Normalization/Taxonomy modes до трафика.
   D5 #3: CLI умеет оба режима (MP и Native/Factory), не только MP.
 - **Пакеты:** все три агента + `runtime_gateway` (HTTP paths `/v1/process` vs
   `/v1/research`), `mp_siem_sdk` consumer references, `logicore_export` (если

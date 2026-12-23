@@ -45,7 +45,11 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   and marks run succeeded only after the final replay, pending remains running and failures remain failed.
 - Taxonomy owns validated MP XP bytes in `taxonomy_mp_xp_artifacts`. Gateway returns `mp_artifact` metadata
   and proxies exact formula/graph/validation/ZIP downloads through `/v1/mp-artifacts`; it never stores XP
-  in runtime run JSON or claims MP import acceptance. Native-tooling MP mappings remain a separate mode.
+  in runtime run JSON or claims MP import acceptance. Native-tooling MP mappings are an explicit standalone
+  diagnostic only; Gateway MP readiness rejects them in favor of the full XP-producing pipeline.
+- `/health/ready` is the startup/readiness handshake: Parser and Normalization must report the selected
+  `native|mp` target; Taxonomy must report matching `mode=factory|mp` and `target_mode`. A mismatch returns
+  HTTP 503 `config_mode_mismatch` before the gateway is ready, without registry/case/research side effects.
 - Upstream transport failures are HTTP 503 and contain only the exception type, not credentials,
   database DSNs, internal URLs or response secrets. Configuration diagnostics redact all URLs/tokens.
 - The root `compose.yaml` is local/loopback runtime infrastructure, not a claim of production HA,

@@ -2,12 +2,14 @@
 
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-def validate_api_mode(mode: Literal["mp", "factory"], target_mode: Literal["native", "mp"]) -> None:
-    """Reject Factory with MP controller tooling before constructing either runtime service."""
+def validate_api_mode(mode: Literal["mp", "factory"], target_mode: Literal["native", "mp"] | None) -> None:
+    """Require explicit MP tooling and reject Factory with MP controller tooling."""
+    if mode == "mp" and target_mode is None:
+        raise ValueError("config_mode_mismatch:mode=mp:target_mode=required")
     if mode == "factory" and target_mode != "native":
         raise ValueError(f"config_mode_mismatch:mode=factory:target_mode={target_mode}")
 
@@ -67,14 +69,21 @@ class ApiSettings(BaseSettings):
         validation_alias="TAXONOMY_CLICKHOUSE_LAKE_DATABASE",
     )
     mode: Literal["mp", "factory"] = Field(default="factory", validation_alias="TAXONOMY_MODE")
-    target_mode: Literal["native", "mp"] = Field(default="native", validation_alias="TAXONOMY_TARGET_MODE")
+    target_mode: Literal["native", "mp"] | None = Field(default=None, validation_alias="TAXONOMY_TARGET_MODE")
     taxonomy: Literal["mp_siem_8.0", "mp_siem_28.0"] = Field(
         default="mp_siem_8.0",
         validation_alias="TAXONOMY_REFERENCE",
     )
 
+    @field_validator("target_mode", mode="before")
+    @classmethod
+    def empty_target_mode_is_not_selected(cls, value):
+        return None if value == "" else value
+
     @model_validator(mode="after")
     def check_mode(self) -> "ApiSettings":
+        if self.mode == "factory" and self.target_mode is None:
+            object.__setattr__(self, "target_mode", "native")
         validate_api_mode(self.mode, self.target_mode)
         if self.factory_projection_backend == "iceberg" and (
             not self.factory_iceberg_rest_uri.strip()
@@ -90,6 +99,12 @@ class ApiSettings(BaseSettings):
             raise ValueError("factory_iceberg_config_invalid")
         return self
 
+    @property
+    def selected_target_mode(self) -> Literal["native", "mp"]:
+        """Return the validated controller target; Factory defaults to Native, MP never does."""
+        assert self.target_mode is not None
+        return self.target_mode
+
     def public_dict(self) -> dict[str, object]:
         """Return diagnostics without exposing the configured bearer secret or an inapplicable MP reference."""
         result: dict[str, object] = {
@@ -99,7 +114,7 @@ class ApiSettings(BaseSettings):
             "trace_dir": self.trace_dir,
             "trace_retention": self.trace_retention,
             "mode": self.mode,
-            "target_mode": self.target_mode,
+            "target_mode": self.selected_target_mode,
         }
         if self.mode == "mp":
             result["taxonomy"] = self.taxonomy

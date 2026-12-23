@@ -257,7 +257,7 @@ services:
       TAXONOMY_NORMALIZATION_URL: http://normalization:8801
       TAXONOMY_MODE: ${TAXONOMY_MODE:-factory}
       TAXONOMY_REFERENCE: ${TAXONOMY_REFERENCE:-mp_siem_28.0}
-      TAXONOMY_TARGET_MODE: ${TAXONOMY_TARGET_MODE:-native}
+      TAXONOMY_TARGET_MODE: ${TAXONOMY_TARGET_MODE:-}
       TAXONOMY_TRACE_DIR: /var/lib/taxonomy-agent/traces
       TAXONOMY_FACTORY_ARCHIVE_DIR: /var/lib/taxonomy-agent/factory-archive
       TAXONOMY_CLICKHOUSE_HOST: clickhouse

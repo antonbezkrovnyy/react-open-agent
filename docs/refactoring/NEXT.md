@@ -39,10 +39,9 @@
 
 ## Что делать дальше
 
-1. **Завершить S6:** `map_normalized` каноничен, MP `map_raw` явный (D1a);
-   `AuthoringParser` / `AuthoringNormalization` / `AuthoringNativeTaxonomy` /
-   `AuthoringMpTaxonomy` внедрены. Остались dual-mode Taxonomy CLI и решения D1b/D1c.
-2. **Затем S7:** перенос повторяющейся механики requirements и LLM-контура в
+1. **S6 закрыт:** runtime/authoring services, `map_normalized`/`map_raw`, все
+   authoring controllers, dual-mode Taxonomy CLI и D1a/D1b/D1c реализованы и проверены.
+2. **Текущий срез — S7:** перенос повторяющейся механики requirements и LLM-контура в
    `agent_core`, единый Neuraldeep Qwen ∞ XL config, embeddings и runtime ID.
    После loop/prompt/core обязательны live smoke всех затронутых consumers.
 3. **P0 обязателен до S5/S13:** архивация диагностики с restore-check ещё не

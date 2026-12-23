@@ -233,6 +233,13 @@ Logicore runtime acceptance. При заданном `RUNTIME_API_BEARER_TOKEN` 
 MP compatibility требует явного `TAXONOMY_MODE=mp` и сохраняет прежний контракт. Одна физическая БД содержит только
 один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до registry mutations.
 Существующие MP deployments при обновлении должны задать `TAXONOMY_MODE=mp` явно.
+Для полного MP pipeline дополнительно обязателен `TAXONOMY_TARGET_MODE=mp`; отсутствующий target
+отклоняется как `config_mode_mismatch:mode=mp:target_mode=required`. Явный `native` при MP —
+только standalone mapping-only diagnostic, не Gateway runtime.
+
+`/health/ready` Gateway сверяет Parser/Normalization `target_mode` и Taxonomy `mode` + `target_mode`.
+Native pipeline требует `native/native/factory+native`, полный MP — `mp/mp/mp+mp`. Несовпадение даёт
+HTTP 503 `config_mode_mismatch` и не проходит Compose service-ready gate перед трафиком.
 
 Factory `/v1/process` требует пользовательские immutable record metadata и не генерирует их:
 

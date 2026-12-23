@@ -35,6 +35,11 @@ MP import acceptance не заявляется. Подробный контра�
 
 ## Настройки
 
+`RUNTIME_TAXONOMY_MODE=factory|mp` (default `factory`) выбирает полный pipeline.
+`/health/ready` сверяет его с modes Parser/Normalization/Taxonomy; полный MP требует
+`target_mode=mp` у всех и не принимает standalone mapping-only Taxonomy. Несовпадение —
+HTTP 503 `config_mode_mismatch`, поэтому Compose readiness не пропускает mismatched stack.
+
 | Env | Default | Назначение |
 |---|---|---|
 | `RUNTIME_API_HOST` | `127.0.0.1` | Listen host; в Docker Compose явно `0.0.0.0` |

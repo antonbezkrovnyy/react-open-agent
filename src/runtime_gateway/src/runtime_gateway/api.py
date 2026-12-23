@@ -399,6 +399,30 @@ def create_app(
                     {"ok": False, "stage": stage, "error": "upstream_not_ready", "details": report},
                 )
             reports[stage] = report
+
+        expected_agent_mode = "mp" if settings.taxonomy_mode == "mp" else "native"
+
+        def require_mode(stage: str, field: str, expected: str, actual: object) -> None:
+            if actual != expected:
+                raise UpstreamError(
+                    status.HTTP_503_SERVICE_UNAVAILABLE,
+                    {
+                        "ok": False,
+                        "stage": stage,
+                        "field": field,
+                        "error": f"config_mode_mismatch:expected={expected}:actual={actual}",
+                    },
+                )
+
+        for stage in ("parser", "normalization"):
+            require_mode(stage, "target_mode", expected_agent_mode, reports[stage].get("target_mode"))
+        require_mode("taxonomy", "mode", settings.taxonomy_mode, reports["taxonomy"].get("mode"))
+        require_mode(
+            "taxonomy",
+            "target_mode",
+            expected_agent_mode,
+            reports["taxonomy"].get("target_mode"),
+        )
         return {"ok": True, "service": "runtime-gateway", "upstreams": reports}
 
     def require_persist_mode(input: ProcessRequest) -> None:

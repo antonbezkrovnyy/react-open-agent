@@ -311,6 +311,13 @@ def test_missing_analysis_run_is_a_typed_404(monkeypatch):
     assert response.json()["detail"]["error"] == "normalization_analysis_run_not_found"
 
 
+def test_ready_reports_selected_target_mode():
+    with TestClient(create_app(ApiSettings(), normalization_service=FakeNormalizationService())) as client:
+        response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json()["target_mode"] == "native"
+
+
 def test_ready_reports_database_failure():
     class FailAfterStartup(FakeNormalizationService):
         def __init__(self):
