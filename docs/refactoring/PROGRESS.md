@@ -4,6 +4,25 @@
 
 ## 2026-12-23
 
+### S3b (Taxonomy): удаление coordinated-швов
+
+- Удалены `domain/models/coordinated.py`, `agent/prompts/taxonomy_coordinated.md`,
+  `tests/test_coordinated_payload.py`.
+- `CaseForm`: убран `coordinated_event`; `mp_formula` оставлен.
+  `domain/models/__init__` — экспорт `COORDINATED_RUBACKUP_PARSER_ID`/
+  `CoordinatedEventPayload` убран. `errors.py` — `taxonomy_coordinated_scope_forbidden` убран.
+- `agent/modes.py`: `TargetMode=native|mp`, фильтры упрощены. `agent/tools.py` —
+  убран `coordinated_event` + `target_mode in {mp,coordinated}`. `agent/loop.py` —
+  `== "mp"`. `prompts/__init__.py` — убран coordinated prompt. `entrypoints/cli.py` —
+  `--target-mode native|mp`.
+- `services/cases.py` — убраны coordinated_event обработка/scope checks в
+  `fill_form`/`case_status`/`submit`.
+- Тесты: `test_agent_prompts.py` (mp-only prompt), `test_mp_sdk_tools.py`
+  (убран CoordinatedEventPayload + coordinated_registry).
+- Проверки: ruff green; **315 fast + 6 db passed** (taxonomy, native+mp без регрессий).
+- Итог S3b по всем агентам: parser 215+78, normalization 195+126, taxonomy 315+6
+  passed. Coordinated полностью удалён из всех трёх агентов.
+
 ### S3b (Normalization): удаление coordinated-швов
 
 - Удалены `domain/models/coordinated.py`, `agent/prompts/registry_coordinated.md`,

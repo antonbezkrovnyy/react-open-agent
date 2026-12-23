@@ -19,7 +19,6 @@ def load_prompt(filename: str) -> str:
 TAXONOMY_SYSTEM_PROMPT = load_prompt("taxonomy_system.md")
 TAXONOMY_OBSERVATION_PROMPT = load_prompt("taxonomy_observation.md")
 TAXONOMY_MP_PROMPT = load_prompt("taxonomy_mp.md")
-TAXONOMY_COORDINATED_PROMPT = load_prompt("taxonomy_coordinated.md")
 
 
 def system_prompt(taxonomy: str = "mp_siem_8.0", target_mode: TargetMode = "native") -> str:
@@ -41,10 +40,8 @@ def system_prompt(taxonomy: str = "mp_siem_8.0", target_mode: TargetMode = "nati
         template = template.replace("all 666 documents", "all 923 documents")
         template = template.replace("datafield1..10", "datafield1..20")
     target_instructions = ""
-    if target_mode in {"mp", "coordinated"}:
+    if target_mode == "mp":
         target_instructions += "\n" + TAXONOMY_MP_PROMPT
-    if target_mode == "coordinated":
-        target_instructions += "\n" + TAXONOMY_COORDINATED_PROMPT
     return (
         template
         + target_instructions

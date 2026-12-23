@@ -6,7 +6,6 @@ from normalization_agent.domain.models.registry import NormalizationContext
 from pydantic import Field, model_validator
 
 from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel
-from taxonomy_agent.domain.models.coordinated import CoordinatedEventPayload
 from taxonomy_agent.domain.models.mapping import MappingResult
 
 
@@ -43,15 +42,10 @@ class CaseForm(RegistryModel):
         default=None,
         description="Nonempty reasons keyed by intentionally unused normalized field",
     )
-    coordinated_event: CoordinatedEventPayload | None = Field(
-        default=None,
-        exclude_if=lambda value: value is None,
-        description="Optional neutral RuBackup event required before submitting a coordinated parser case",
-    )
     mp_formula: str | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
-        description="Complete formula.xp required for MP target submit and scoped coordinated submit; optional for native cases",
+        description="Complete formula.xp required for MP target submit; optional for native cases",
     )
     submitted_result: CaseResult | None = Field(default=None, description="Code-assembled result present only after submission")
 

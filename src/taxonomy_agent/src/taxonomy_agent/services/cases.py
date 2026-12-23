@@ -4,7 +4,6 @@ from uuid import uuid4
 
 from normalization_agent.domain.models.registry import NormalizationContext
 from taxonomy_agent.domain.models.case import CaseForm, CaseResult, ObservationCase
-from taxonomy_agent.domain.models.coordinated import COORDINATED_RUBACKUP_PARSER_ID, CoordinatedEventPayload
 from taxonomy_agent.domain.models.mapping import MappingResult, TaxonomyObservation
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services.runtime import TaxonomyService
@@ -19,7 +18,7 @@ class TaxonomyCaseService:
     """Coordinate cases without giving the model a persistence or verdict tool."""
 
     def __init__(self, service: TaxonomyService, *, target_mode: str = "native") -> None:
-        if target_mode not in {"native", "mp", "coordinated"}:
+        if target_mode not in {"native", "mp"}:
             raise ValueError("invalid_tool_arguments")
         self.service = service
         self.target_mode = target_mode
@@ -118,9 +117,6 @@ class TaxonomyCaseService:
         }
         if self.target_mode == "mp":
             filled["mp_formula"] = bool((form.mp_formula or "").strip())
-        if self.target_mode == "coordinated" and case["parser_id"] == COORDINATED_RUBACKUP_PARSER_ID:
-            filled["coordinated_event"] = form.coordinated_event is not None
-            filled["mp_formula"] = bool((form.mp_formula or "").strip())
         outstanding = [name for name, complete in filled.items() if not complete]
         return {**filled, "missing_normalized_reasons": missing_reasons}, outstanding
 
@@ -148,8 +144,6 @@ class TaxonomyCaseService:
         if case is None:
             return {"ok": False, "error": "taxonomy_case_not_found", "case_id": case_id}
         form = CaseForm.model_validate(case["form"])
-        if form.coordinated_event is not None and case["parser_id"] != COORDINATED_RUBACKUP_PARSER_ID:
-            return {"ok": False, "error": "taxonomy_coordinated_scope_forbidden", "case_id": case_id}
         active = self.service.load_active()
         attached = self.service.get_draft(form.draft_id) if form.draft_id else None
         working = attached if attached is not None and attached["status"] == "draft" else None
@@ -199,7 +193,6 @@ class TaxonomyCaseService:
         reason: str | None = None,
         limitations: str | None = None,
         unused_normalized_reasons: dict[str, str] | None = None,
-        coordinated_event: CoordinatedEventPayload | None = None,
         mp_formula: str | None = None,
         expected_draft_id: str | None = None,
         check_draft_unchanged: bool = False,
@@ -221,10 +214,6 @@ class TaxonomyCaseService:
             ):
                 return {"ok": False, "error": "taxonomy_case_stale", "case_id": case_id}
             form = CaseForm.model_validate(case["form"])
-            if isinstance(coordinated_event, dict):
-                coordinated_event = CoordinatedEventPayload.model_validate(coordinated_event)
-            if coordinated_event is not None and case["parser_id"] != COORDINATED_RUBACKUP_PARSER_ID:
-                return {"ok": False, "error": "taxonomy_coordinated_scope_forbidden", "case_id": case_id}
             if check_draft_unchanged and form.draft_id != expected_draft_id:
                 return {
                     "ok": False,
@@ -240,7 +229,6 @@ class TaxonomyCaseService:
                     "reason": reason,
                     "limitations": limitations,
                     "unused_normalized_reasons": unused_normalized_reasons,
-                    "coordinated_event": coordinated_event,
                     "mp_formula": mp_formula,
                 }.items() if value is not None
             }
@@ -279,8 +267,6 @@ class TaxonomyCaseService:
             ):
                 return {"ok": False, "error": "taxonomy_case_stale", "case_id": case_id}
             form = CaseForm.model_validate(case["form"])
-            if form.coordinated_event is not None and case["parser_id"] != COORDINATED_RUBACKUP_PARSER_ID:
-                return {"ok": False, "error": "taxonomy_coordinated_scope_forbidden", "case_id": case_id}
             if form.draft_id != expected_draft_id:
                 return {
                     "ok": False,

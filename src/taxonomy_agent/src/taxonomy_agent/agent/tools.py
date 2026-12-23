@@ -11,7 +11,6 @@ from taxonomy_agent.agent.modes import TargetMode, case_argument_error, case_too
 from taxonomy_agent.agent.session import TaxonomySession
 from taxonomy_agent.agent.validation import validation_error_response
 from taxonomy_agent.domain import ERROR_CATALOG, explain_error
-from taxonomy_agent.domain.models.coordinated import CoordinatedEventPayload
 from taxonomy_agent.domain.models.tool_results import ToolResult
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.runtime import TaxonomyService
@@ -264,16 +263,12 @@ def build_tools(
         reason: str = "",
         limitations: str = "",
         unused_normalized_reasons: dict[str, str] | None = None,
-        coordinated_event: CoordinatedEventPayload | None = None,
         mp_formula: str | None = None,
     ) -> dict:
-        """Fill case slots; coordinated_event is required only for the scoped RuBackup onboarding case."""
+        """Fill case slots for the observation's mapping research."""
         if case_id != session.case_id:
             return _with_recovery("taxonomy_case_scope_forbidden", case_id=case_id)
-        rejected = case_argument_error(target_mode, {
-            "coordinated_event": coordinated_event,
-            "mp_formula": mp_formula,
-        })
+        rejected = case_argument_error(target_mode, {"mp_formula": mp_formula})
         if rejected is not None:
             return _ensure_recovery(rejected)
         return _ensure_recovery(cases.fill_form(
@@ -283,7 +278,6 @@ def build_tools(
             reason=reason or None,
             limitations=limitations or None,
             unused_normalized_reasons=unused_normalized_reasons,
-            coordinated_event=coordinated_event,
             mp_formula=mp_formula,
         ))
 
@@ -383,7 +377,7 @@ def build_tools(
         explain,
         report_capability_feedback,
     ]
-    if target_mode in {"mp", "coordinated"}:
+    if target_mode == "mp":
         tools.extend([search_mp_siem_reference, get_mp_siem_reference_page, validate_mp_formula])
     if include_case_tools:
         tools.extend([set_case, case_status, submit])

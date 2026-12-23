@@ -27,7 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     mapping.add_argument("--raw", required=True)
     mapping.add_argument("--context", type=_json_object, default={})
     mapping.add_argument("--task", default="Create or validate the MP SIEM mapping for this normalized event.")
-    mapping.add_argument("--target-mode", choices=["native", "mp", "coordinated"], default="native")
+    mapping.add_argument("--target-mode", choices=["native", "mp"], default="native")
     mapping.add_argument("--mp-task")
     mapping.add_argument("--mp-formula")
     mapping.add_argument("--case-id")

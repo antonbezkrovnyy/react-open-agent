@@ -6,7 +6,6 @@ import pytest
 
 from taxonomy_agent.agent import tools
 from taxonomy_agent.agent.session import TaxonomySession
-from taxonomy_agent.domain.models.coordinated import CoordinatedEventPayload
 from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, MpSiemSdkConfig, MpValidationReport
 
 
@@ -50,8 +49,6 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch, ta
     rejected = native_registry["set_case"].invoke({"case_id": "case", "mp_formula": "TEXT = 'x'"})
     assert rejected["error"] == "invalid_tool_arguments"
     registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="mp")}
-    rejected = registry["set_case"].func(case_id="case", coordinated_event=CoordinatedEventPayload.model_construct())
-    assert rejected["error"] == "invalid_tool_arguments"
     report = registry["validate_mp_formula"].invoke({
         "formula": "TEXT = 'example'",
         "evidence": [MpEvidenceCase(case_id="one", raw="raw-one")],
@@ -80,9 +77,6 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch, ta
         "embedding_provider_returned_zero_vector",
     } <= set(tools.ERROR_CATALOG)
     assert tools.TOOL_ERROR_CODES == frozenset(tools.ERROR_CATALOG)
-    coordinated_registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="coordinated")}
-    assert {"search_mp_siem_reference", "get_mp_siem_reference_page", "validate_mp_formula"} <= set(coordinated_registry)
-    assert {"coordinated_event", "mp_formula"} <= set(coordinated_registry["set_case"].args)
 
     monkeypatch.setenv("MP_SIEM_DOCS_DIR", r"C:\Users\aa.bezkrovnyy\Downloads\test_agent\docs\mp_siem_28.0")
     found = registry["search_mp_siem_reference"].invoke({"query": "csv", "limit": 10})

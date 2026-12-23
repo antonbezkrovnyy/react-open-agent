@@ -2,7 +2,6 @@
 
 from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
 from taxonomy_agent.domain.models.case import CaseForm, CaseResult, ObservationCase, TaxonomyVerdict
-from taxonomy_agent.domain.models.coordinated import COORDINATED_RUBACKUP_PARSER_ID, CoordinatedEventPayload
 from taxonomy_agent.domain.models.errors import ERROR_CATALOG, ErrorSpec, explain_error
 from taxonomy_agent.domain.models.factory import (
     FACTORY_ARCHIVE_SCHEMA_VERSION,
@@ -81,8 +80,6 @@ __all__ = [
     "AnalysisFinding",
     "CaseForm",
     "CaseResult",
-    "COORDINATED_RUBACKUP_PARSER_ID",
-    "CoordinatedEventPayload",
     "ERROR_CATALOG",
     "ObservationCase",
     "SemanticRequirement",

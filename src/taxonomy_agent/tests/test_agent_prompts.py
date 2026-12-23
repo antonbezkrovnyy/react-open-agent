@@ -58,32 +58,27 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
         assert mp_only not in prompt
 
 
-def test_mp_and_coordinated_prompts_preserve_taxonomy_selection_and_target_instructions():
+def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():
     mp = system_prompt("mp_siem_28.0", "mp")
-    coordinated = system_prompt("mp_siem_28.0", "coordinated")
-    for prompt in (mp, coordinated):
-        assert "all 923 documents" in prompt
-        assert "datafield1..20" in prompt
-        assert "search_mp_siem_reference" in prompt
-        assert "get_mp_siem_reference_page" in prompt
-        assert "every candidate must be compiled with official rcc" in prompt
-        assert "replayed with normalizer-cli on evidence" in prompt
-        assert "near-miss negative" in prompt
-        assert "implicit UTC default" in prompt
-        assert "numeric IANA code" in prompt
-        assert "never event bytes" in prompt
-        assert "Required+dedicated fields are not a stop condition" in prompt
-        assert "event_src.category alone does not replace them" in prompt
-        assert "the TEXT keyword must remain uppercase" in prompt
-        assert "If rcc reports Missing format" in prompt
-        assert "complete parser-owned negative set" in prompt
-        assert "A normalized result for any expected rejection is a hard semantic failure" in prompt
-        assert "official documented XP conditions/subrules" in prompt
-        assert "mp_formula belongs only in set_case, never inside MappingDefinition" in prompt
+    assert "all 923 documents" in mp
+    assert "datafield1..20" in mp
+    assert "search_mp_siem_reference" in mp
+    assert "get_mp_siem_reference_page" in mp
+    assert "every candidate must be compiled with official rcc" in mp
+    assert "replayed with normalizer-cli on evidence" in mp
+    assert "near-miss negative" in mp
+    assert "implicit UTC default" in mp
+    assert "numeric IANA code" in mp
+    assert "never event bytes" in mp
+    assert "Required+dedicated fields are not a stop condition" in mp
+    assert "event_src.category alone does not replace them" in mp
+    assert "the TEXT keyword must remain uppercase" in mp
+    assert "If rcc reports Missing format" in mp
+    assert "complete parser-owned negative set" in mp
+    assert "A normalized result for any expected rejection is a hard semantic failure" in mp
+    assert "official documented XP conditions/subrules" in mp
+    assert "mp_formula belongs only in set_case, never inside MappingDefinition" in mp
     assert "coordinated_event" not in mp
-    assert "coordinated_event" in coordinated
-    assert "preserve the full product identity from parser description" in coordinated
-    assert "only coordinated_event is restricted to the scoped RuBackup payload" in coordinated
     native_28 = system_prompt("mp_siem_28.0")
     assert "all 923 documents" in native_28
     assert "datafield1..20" in native_28

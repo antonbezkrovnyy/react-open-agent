@@ -434,7 +434,7 @@ def _execute(
     mp_artifact = None
     mp_artifact_report = None
     candidate = session.candidate()
-    if valid and allow_publish and target_mode in {"mp", "coordinated"}:
+    if valid and allow_publish and target_mode == "mp":
         submitted_case = case_service.get_case(case_id) if case_id is not None else None
         formula = None if submitted_case is None else submitted_case["form"].get("mp_formula")
         if not formula:

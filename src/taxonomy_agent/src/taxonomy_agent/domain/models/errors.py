@@ -151,8 +151,6 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Inspect the sanitized failure and retry; no failed file or failed catalog state is searched", dynamic=True),
     _spec("taxonomy_reference_scope_mismatch", "Selected taxonomy reference and snapshot or active release differ",
           "Select the snapshot's taxonomy explicitly, or use a separate database for the other taxonomy release", dynamic=True),
-    _spec("taxonomy_coordinated_scope_forbidden", "Coordinated RuBackup event payload is used outside its parser scope",
-          "Use the payload only for rubackup.603.pool_group_deleted; legacy cases must leave it absent", dynamic=True),
     _spec("mp_sdk_config_invalid", "MP SDK configuration or evidence is invalid",
           "Check SDK paths, config and non-empty single-line evidence", dynamic=True),
     _spec("mp_sdk_filesystem_failed", "MP SDK could not read or write an isolated workspace or supporting file",
