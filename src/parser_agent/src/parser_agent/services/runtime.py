@@ -170,18 +170,18 @@ def list_exchange_messages(
     return exchange_service.list_messages(status=status, recipient=recipient, sender=sender, kind=kind)
 
 
-def normalization_to_parser(
-    category: str,
-    parser_id: str,
-    summary: str,
-    evidence: list[str],
-    proposed_contract: str,
-    blocking: bool = False,
-    details: dict | None = None,
-) -> dict:
-    return exchange_service.normalization_to_parser(
-        category, parser_id, summary, evidence, proposed_contract, blocking, details,
-    )
+def create_extraction_requirement(payload: dict) -> dict:
+    """Typed parser-owned extraction requirement seam for Normalization.
+
+    Replaces the legacy Exchange mailbox delivery: the requirement is stored in the
+    parser's own durable `parser_extraction_requirements` contract and executed via
+    `/v1/requirements/{id}/execute`, not as an `ExchangeRequest`.
+    """
+    from parser_agent.domain.models.requirements import ExtractionRequirement
+    from parser_agent.services import requirements as requirement_service
+
+    requirement = ExtractionRequirement(**payload)
+    return requirement_service.create_requirement(requirement)
 
 
 def feedback_counts() -> dict:

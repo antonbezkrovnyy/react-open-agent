@@ -313,7 +313,21 @@ class NormalizationSession:
         if not result.get("ok"):
             return result
         artifact = result["requirement"]
-        report_normalization_feedback(
+        from parser_agent.services import runtime as parser_runtime
+        created = parser_runtime.create_extraction_requirement({
+            "sender": "normalization",
+            "recipient": "parser",
+            "parser_id": self.parser_id,
+            "field": artifact["field"],
+            "expected_contract": artifact["expected_contract"],
+            "evidence": [case["raw"] for case in artifact["golden_tests"]],
+            "golden_tests": artifact["golden_tests"],
+            "blocking": blocking,
+            "base_parser_release": self.parser_snapshot.version,
+        })
+        if not created.get("ok") or not created.get("requirement", {}).get("requirement_id"):
+            return {**result, "error": created.get("error", "requirement_research_failed")}
+        feedback = report_normalization_feedback(
             "extraction_requirement",
             summary,
             [case["raw"] for case in artifact["golden_tests"]],
@@ -325,24 +339,16 @@ class NormalizationSession:
                 "requirement_id": artifact["requirement_id"],
                 "revision": artifact["revision"],
                 "parser_id": self.parser_id,
+                "parser_requirement_id": created["requirement"]["requirement_id"],
             },
         )
-        from parser_agent.services import runtime as parser_runtime
-        linked = parser_runtime.normalization_to_parser(
-            "extraction_requirement",
-            self.parser_id,
-            summary,
-            [case["raw"] for case in artifact["golden_tests"]],
-            f"Извлечь {artifact['field']} как {artifact['expected_contract']['type']} и пройти golden tests + полную регрессию.",
-            blocking=blocking,
-            details={
-                "tool": "request_extraction",
-                "requirement_id": artifact["requirement_id"],
-                "revision": artifact["revision"],
-                "requirement": artifact,
-            },
-        )
-        return {**result, "feedback_id": linked["id"], "target_agent": "parser"}
+        return {
+            **result,
+            "requirement_id": created["requirement"]["requirement_id"],
+            "revision": created["requirement"]["revision"],
+            "feedback_id": feedback["id"],
+            "target_agent": "parser",
+        }
 
     def save(self, confirm: bool) -> dict:
         if confirm is not True:

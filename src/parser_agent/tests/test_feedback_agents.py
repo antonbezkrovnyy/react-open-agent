@@ -43,23 +43,4 @@ def test_feedback_preserves_agent_free_category_contract_and_filters(postgres_re
     assert "pure implementation" in normalization_items[0]["proposed_contract"]
 
 
-def test_normalization_requirement_reaches_parser_inbox_without_parser_write(postgres_registry):
-    from parser_agent.services.exchange import normalization_to_parser
 
-    saved = normalization_to_parser(
-        "missing_capture",
-        "test.auth",
-        "Normalized source_ip невозможно доказать без capture",
-        ["normalized evidence"],
-        "Добавить capture через parser draft и replay",
-        details={"candidate_id": "NDREAM-001"},
-    )
-    assert saved["signature"]
-    assert saved["blocking"] is False
-    parser_inbox = postgres_registry.list_exchange_messages(status="open", recipient="parser")
-    incoming = next(item for item in parser_inbox if item["id"] == saved["id"])
-    assert incoming["sender"] == "normalization"
-    assert incoming["recipient"] == "parser"
-    assert incoming["payload"]["parser_id"] == "test.auth"
-    assert incoming["payload"]["candidate_id"] == "NDREAM-001"
-    assert incoming["status"] == "open"

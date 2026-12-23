@@ -175,3 +175,22 @@ def execute_requirement(
     if closed.get("ok"):
         closed["readback"] = readback
     return closed
+
+
+def complete_requirement(requirement_id: str, parser_release: int, readback: dict) -> dict:
+    """Close a Dream-researched requirement after exact golden replay and read-back.
+
+    Used by the autonomous Dream loop, which performs research itself; here we only
+    advance the durable state (pending/running → running → succeeded) and enforce
+    the release/read-back closing gates.
+    """
+    started = _transition(requirement_id, "running", note="Dream extraction research completed")
+    if not started.get("ok"):
+        return started
+    return _transition(
+        requirement_id,
+        "succeeded",
+        note="Exact parser replay and read-back passed",
+        parser_release=parser_release,
+        readback=readback,
+    )

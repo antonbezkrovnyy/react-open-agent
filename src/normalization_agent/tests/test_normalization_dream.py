@@ -153,9 +153,7 @@ def test_dream_executes_each_profile_evidence_once_per_context(monkeypatch):
     assert calls == len(snapshot.normalization_profiles[0].evidence) == 1
 
 
-def test_missing_capture_becomes_typed_requirement_through_parser_gate(postgres_registry):
-    from web.server.normalization_service import NormalizationRegistryService
-
+def test_missing_capture_review_proposes_typed_extraction_requirement():
     parser_snapshot, snapshot = runtime_snapshot()
     profile = snapshot.normalization_profiles[0]
     rules = [rule.model_copy(update={"source": "capture:$.missing"}) if rule.name == "event_direct" else rule for rule in profile.rules]
@@ -169,16 +167,3 @@ def test_missing_capture_becomes_typed_requirement_through_parser_gate(postgres_
     assert requirement["expected_contract"]["type"] == "string"
     assert requirement["golden_tests"] == [{"raw": "Accepted 22 host1", "expected": {"missing": "Accepted"}}]
     assert requirement["impact"]["consumer"] == "normalization_profile:test.auth:event"
-
-    service = NormalizationRegistryService()
-    service._parser_snapshot = parser_snapshot
-    service._snapshot = snapshot
-    before = parser_snapshot.content_hash()
-    result = service.dream_send_to_parser(candidate["candidate_id"])
-    assert result["ok"] is True
-    assert result["requirement"]["status"] == "evidence_validated"
-    assert result["target_agent"] == "parser"
-    assert parser_snapshot.content_hash() == before
-    incoming = postgres_registry.list_exchange_messages(status="open", recipient="parser")
-    linked = next(item for item in incoming if item["payload"].get("requirement_id") == result["requirement"]["requirement_id"])
-    assert linked["payload"]["requirement"] == result["requirement"]

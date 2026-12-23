@@ -5,7 +5,6 @@ import re
 import time
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.agent.cli import make_agent
@@ -16,8 +15,10 @@ from parser_agent.agent.model import make_model as make_localization_model
 from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
 from parser_agent.domain.models.contracts import parser_output_contract
+from parser_agent.domain.models.requirements import ExtractionRequirement
 from parser_agent.engine import compaction_equivalence, execute_observation, execute_parser
 from parser_agent.services import exchange as exchange_service
+from parser_agent.services import requirements as requirement_service
 from parser_agent.services import runtime
 from parser_agent.services.dream import (
     DreamProposal,
@@ -30,42 +31,6 @@ from parser_agent.services.dream import (
     research_localization_targets,
     research_needs_localization,
 )
-
-
-class _ExpectedRequirementContract(BaseModel):
-    """Consumer projection of normalization's typed contract; unrelated fields stay forward-compatible."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    type: str = Field(min_length=1)
-    nullable: bool = False
-    keep_raw: bool = False
-    source_capture: str | None = None
-
-    @model_validator(mode="after")
-    def check_capture_source(self):
-        if self.keep_raw and not self.source_capture:
-            raise ValueError("typed_requirement_invalid")
-        return self
-
-
-class _RequirementGoldenTest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    raw: str = Field(min_length=1)
-    expected: dict[str, object] = Field(min_length=1)
-
-
-class _ExtractionRequirementView(BaseModel):
-    """The exact parser-owned slice read from a full Exchange requirement payload."""
-
-    model_config = ConfigDict(extra="ignore")
-
-    requirement_id: str = Field(min_length=1)
-    parser_id: str = Field(min_length=1)
-    field: str = Field(min_length=1)
-    expected_contract: _ExpectedRequirementContract
-    golden_tests: list[_RequirementGoldenTest] = Field(min_length=1)
 
 
 RECOVERED_FEEDBACK_CATEGORIES = {
@@ -250,18 +215,6 @@ def recover_observations(
     }
 
 
-def _load_extraction_requirement(item: dict) -> tuple[_ExtractionRequirementView | None, str | None]:
-    """Read the self-contained Exchange payload; never reach into normalization storage."""
-    payload = item.get("details", {}).get("requirement")
-    if not isinstance(payload, dict):
-        # ID-only legacy mail has no executable typed payload and remains open.
-        return None, "typed_requirement_not_found"
-    try:
-        return _ExtractionRequirementView.model_validate(payload), None
-    except ValidationError:
-        return None, "typed_requirement_invalid"
-
-
 def _requirement_errors(snapshot, requirement) -> list[str]:
     parser = next((item for item in snapshot.parsers if item.parser_id == requirement.parser_id), None)
     if parser is None:
@@ -307,32 +260,25 @@ def _requirement_guidance(requirement) -> str:
     )
 
 
-def process_extraction_feedback(
-    inbox: list[dict],
+def process_extraction_requirements(
     agent=None,
     *,
     dream_run_id: str = "",
     trace_dir: Path | None = None,
     target_mode: StandaloneTargetMode | None = None,
 ) -> dict:
+    """Research and close pending parser-owned extraction requirements.
+
+    Reads the durable typed `parser_extraction_requirements` store instead of the
+    legacy Exchange mailbox; closing enforces the exact replay/read-back gates via
+    `requirement_service.complete_requirement`.
+    """
     selected_mode = standalone_target_mode(target_mode)
     metrics = make_model_metrics()
     items = []
     verification_raws = []
-    for item in inbox:
-        if item["category"] != "extraction_requirement":
-            continue
-        requirement, load_error = _load_extraction_requirement(item)
-        verification_raws.extend(item["evidence"])
-        if requirement is None:
-            items.append({
-                "feedback_id": item["id"],
-                "status": "failed",
-                "errors": [load_error or "typed_requirement_not_found"],
-                "source": item.get("source", "feedback"),
-                "signature": item.get("signature", ""),
-            })
-            continue
+    for item in requirement_service.list_requirements(status="pending"):
+        requirement = ExtractionRequirement.model_validate(item)
         verification_raws.extend(case.raw for case in requirement.golden_tests)
         errors = _requirement_errors(runtime.load_active(), requirement)
         research = []
@@ -350,7 +296,7 @@ def process_extraction_feedback(
                 before = dict(metrics)
                 trace_path = None
                 if trace_dir is not None:
-                    trace_path = trace_dir / "observations" / f"feedback-{item['id']}-{len(research) + 1:04d}.trace.jsonl"
+                    trace_path = trace_dir / "observations" / f"requirement-{requirement.requirement_id}-{len(research) + 1:04d}.trace.jsonl"
                     trace_path.parent.mkdir(parents=True, exist_ok=True)
                 response, research_id = run_observation(
                     agent,
@@ -363,7 +309,7 @@ def process_extraction_feedback(
                     trace_path=trace_path,
                     trace_context={
                         "dream": True,
-                        "feedback_id": item["id"],
+                        "requirement_id": requirement.requirement_id,
                         "dream_run_id": dream_run_id,
                         "target_mode": selected_mode,
                     },
@@ -379,26 +325,25 @@ def process_extraction_feedback(
             errors = [*errors, f"research_failed:{type(error).__name__}: {error}"]
         if errors:
             items.append({
-                "feedback_id": item["id"],
                 "requirement_id": requirement.requirement_id,
                 "status": "failed",
                 "errors": errors,
                 "research": research,
-                "source": item.get("source", "feedback"),
-                "signature": item.get("signature", ""),
             })
             continue
-        items.append({
-            "feedback_id": item["id"],
-            "requirement_id": requirement.requirement_id,
-            "status": "verified",
-            "research": research,
-            "source": item.get("source", "feedback"),
-            "signature": item.get("signature", ""),
-        })
-    # verified = требование выполнено; закрытие письма — за финальными гейтов apply_dream
+        version = runtime.load_active().version
+        readback = {
+            "cases": [{"raw": case.raw, "expected": case.expected} for case in requirement.golden_tests],
+            "errors": [],
+        }
+        closed = requirement_service.complete_requirement(requirement.requirement_id, version, readback)
+        status = "resolved" if closed.get("ok") else "resolve_failed"
+        entry = {"requirement_id": requirement.requirement_id, "status": status, "research": research}
+        if not closed.get("ok"):
+            entry["errors"] = [str(closed.get("error", "requirement_release_mismatch"))]
+        items.append(entry)
     return {
-        "ok": all(item["status"] == "verified" for item in items),
+        "ok": all(item["status"] == "resolved" for item in items),
         "items": items,
         "verification_raws": verification_raws,
         **metrics,
@@ -610,8 +555,7 @@ def apply_dream(
         trace_dir=trace_dir,
         target_mode=selected_mode,
     )
-    extraction = process_extraction_feedback(
-        exchange_as_feedback,
+    extraction = process_extraction_requirements(
         agent=agent,
         dream_run_id=dream_run_id,
         trace_dir=trace_dir,
@@ -630,15 +574,6 @@ def apply_dream(
     if verification["ok"] and compaction.get("ok", False) and localization.get("ok", False):
         resolved_recovery = _resolve_mail(mail_raws, exchange_inbox)
         resolved_parser_feedback = _resolve_parser_feedback(mail_raws, parser_feedback)
-        version = runtime.load_active().version
-        for item in extraction["items"]:
-            if item["status"] != "verified":
-                continue
-            resolution = f"Dream: extraction requirement и все golden tests выполнены на active release {version}."
-            result = exchange_service.resolve_request(item["signature"], resolution)
-            item["status"] = "resolved" if result["ok"] else "resolve_failed"
-            if not result["ok"]:
-                item["errors"] = [str(result.get("error", "feedback_resolve_failed"))]
     deferred = [{
         "exchange_signature": item["signature"],
         "category": item["payload"].get("category"),
@@ -670,7 +605,7 @@ def apply_dream(
                 "resolved_recovery": resolved_recovery,
                 "resolved_parser_feedback": resolved_parser_feedback,
                 "resolved_extraction": [
-                    item["feedback_id"] for item in extraction["items"] if item["status"] == "resolved"
+                    item["requirement_id"] for item in extraction["items"] if item["status"] == "resolved"
                 ],
             },
             "compaction": compaction,

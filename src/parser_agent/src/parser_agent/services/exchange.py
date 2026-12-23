@@ -72,29 +72,3 @@ def list_messages(
 def resolve_request(signature: str, resolution: str) -> dict:
     with session_scope() as session:
         return exchange_repository.resolve_request(session, signature, resolution)
-
-
-def normalization_to_parser(
-    category: str,
-    parser_id: str,
-    summary: str,
-    evidence: list[str],
-    proposed_contract: str,
-    blocking: bool = False,
-    details: dict | None = None,
-) -> dict:
-    """Совместимый мост: старый feedback-API теперь порождает ExchangeRequest.
-
-    Возвращает id exchange-сообщения, signature и blocking — web и тесты могут
-    читать ящик через `list_messages(recipient="parser")`.
-    """
-    payload = {"parser_id": parser_id, "category": category, **(details or {})}
-    return send_request(
-        sender="normalization",
-        recipient="parser",
-        subject=summary,
-        payload=payload,
-        blocking=blocking,
-        evidence=evidence,
-        proposed_contract=proposed_contract,
-    )

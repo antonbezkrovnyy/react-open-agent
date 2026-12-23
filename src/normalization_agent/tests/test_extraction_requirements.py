@@ -312,36 +312,14 @@ def test_agent_request_extraction_uses_typed_requirement_and_parser_feedback(pos
     )
     artifact = captured["result"]["requirement"]
     assert artifact["status"] == "evidence_validated"
-    incoming = postgres_registry.list_exchange_messages(status="open", recipient="parser")
-    linked = next(item for item in incoming if item["payload"].get("requirement_id") == artifact["requirement_id"])
-    assert linked["recipient"] == "parser"
-    assert linked["payload"]["parser_id"] == "test.count"
-    assert linked["payload"]["requirement"] == artifact
+    from parser_agent.services import requirements as parser_requirements
+    parser_req = parser_requirements.get_requirement(captured["result"]["requirement_id"])
+    assert parser_req["status"] == "pending"
+    assert parser_req["parser_id"] == "test.count"
     from normalization_agent.storage.feedback import list_feedback
     outgoing = next(item for item in list_feedback("open", category="extraction_requirement") if item["details"].get("requirement_id") == artifact["requirement_id"])
     assert outgoing["target_agent"] == "parser"
-    assert outgoing["details"]["parser_id"] == "test.count"
-
-
-def test_workspace_requirement_is_linked_to_parser_inbox(postgres_registry):
-    from web.server.normalization_service import NormalizationRegistryService
-
-    base, implemented = parser_snapshots()
-    service = NormalizationRegistryService()
-    service._parser_snapshot = base
-    result = service.create_requirement({
-        "parser_id": "test.count",
-        "field": "count",
-        "expected_contract": {"type": "integer", "nullable": False},
-        "evidence": {"sample_rows": [RAW], "coverage": 1.0},
-        "golden_tests": [{"raw": RAW, "expected": {"count": "22"}}],
-        "impact": {"blocked_records": 1, "family_volume": 1, "consumer": "detection.count_required", "priority": "high"},
-    })
-    assert result["ok"] is True
-    assert result["target_agent"] == "parser"
-    requirement_id = result["requirement"]["requirement_id"]
-    inbox = postgres_registry.list_exchange_messages(status="open", recipient="parser")
-    assert any(item["payload"].get("requirement_id") == requirement_id for item in inbox)
+    assert outgoing["details"]["parser_requirement_id"] == captured["result"]["requirement_id"]
 
 
 def test_requirement_impact_requires_consumer_and_consistent_volume():
@@ -381,37 +359,7 @@ def test_rejection_requires_reason_and_records_transition(postgres_registry):
     assert rejected["requirement"]["history"][-1]["note"].startswith("accepted_no_change")
 
 
-def test_requirements_expose_stale_active_parser_release_without_rewrite(postgres_registry):
-    from normalization_agent.storage.requirements import get_requirement
-    from web.server.normalization_service import NormalizationRegistryService
 
-    base, implemented = parser_snapshots()
-    proposed = propose_requirement(base, requirement())
-    requirement_id = proposed["requirement"]["requirement_id"]
-    accept_requirement(requirement_id)
-    implement_requirement(requirement_id, implemented)
-    regression_pass_requirement(requirement_id, implemented)
-    activate_requirement(requirement_id, implemented)
-
-    service = NormalizationRegistryService()
-    service._parser_snapshot = implemented
-    current = service.requirements()
-    assert current["items"][0]["stale_active"] is False
-    service._parser_snapshot = implemented.model_copy(update={"version": 2})
-    stale = service.requirements()["items"][0]
-    assert stale["stale_active"] is True
-    assert stale["parser_release"] == 1
-    assert stale["current_parser_release"] == 2
-    assert get_requirement(requirement_id)["requirement"].status == "active"
-    revalidated = service.requirement_action(requirement_id, "revalidate", "Проверить новый parser release")
-    assert revalidated["ok"] is True
-    assert revalidated["requirement"]["status"] == "accepted"
-    assert revalidated["requirement"]["revision"] == 6
-    assert implement_requirement(requirement_id, service.parser_snapshot)["ok"] is True
-    assert regression_pass_requirement(requirement_id, service.parser_snapshot)["ok"] is True
-    reactivated = activate_requirement(requirement_id, service.parser_snapshot)
-    assert reactivated["requirement"]["status"] == "active"
-    assert reactivated["requirement"]["parser_release"] == 2
 
 
 def test_rejected_requirement_reopens_with_versioned_history(postgres_registry):

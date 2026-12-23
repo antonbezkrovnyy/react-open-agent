@@ -1,6 +1,5 @@
 import json
 
-import pytest
 from langchain_core.messages import AIMessage
 
 from parser_agent.services.dream import DreamProposal, DreamRequest, run_dream
@@ -336,35 +335,10 @@ def test_apply_compaction_publishes_equivalent_release(postgres_registry):
     assert unchanged["version"] == 2
 
 
-def test_extraction_requirement_uses_exchange_payload_without_reverse_storage_import():
-    import inspect
-    from parser_agent.entrypoints import dream as dream_entrypoint
-
-    payload = {
-        "requirement_id": "requirement-1",
-        "parser_id": "test.auth",
-        "field": "tail",
-        "expected_contract": {"type": "string", "nullable": True},
-        "golden_tests": [{"raw": "left right extra", "expected": {"tail": "extra"}}],
-        "evidence": {"sample_rows": ["left right extra"], "coverage": 1.0},
-    }
-    requirement, error = dream_entrypoint._load_extraction_requirement({"details": {"requirement": payload}})
-    assert error is None and requirement is not None
-    assert requirement.requirement_id == "requirement-1"
-    assert requirement.golden_tests[0].expected == {"tail": "extra"}
-
-    legacy, legacy_error = dream_entrypoint._load_extraction_requirement({"details": {"requirement_id": "legacy-only"}})
-    assert legacy is None and legacy_error == "typed_requirement_not_found"
-    malformed, malformed_error = dream_entrypoint._load_extraction_requirement({"details": {"requirement": {"parser_id": "test.auth"}}})
-    assert malformed is None and malformed_error == "typed_requirement_invalid"
-    assert "normalization_agent.storage" not in inspect.getsource(dream_entrypoint)
-
-
 def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgres_registry, monkeypatch):
-    pytest.importorskip("normalization_agent")
-    from normalization_agent.domain.models.requirements import ExtractionRequirement
-    from normalization_agent.services.extraction import propose_requirement
-    from parser_agent.services.exchange import normalization_to_parser
+    from parser_agent.services import exchange as exchange_service
+    from parser_agent.services import requirements as requirement_service
+    from parser_agent.services import runtime as parser_runtime
 
     snapshot = publishable_compactable_snapshot()
     saved = postgres_registry.save_draft(snapshot)
@@ -372,40 +346,33 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
     active = postgres_registry.load_active()
     parser = active.parsers[0]
     raw = "allowed\tdenied extra"
-    proposed = propose_requirement(active, ExtractionRequirement(
-        family_id=parser.family,
-        parser_id=parser.parser_id,
-        field="tail",
-        expected_contract={"type": "string", "nullable": True},
-        evidence={"sample_rows": [raw], "coverage": 1.0},
-        golden_tests=[{"raw": raw, "expected": {"tail": "extra"}}],
-        impact={"blocked_records": 1, "family_volume": 1, "consumer": "test.consumer", "priority": "normal"},
-        base_parser_release=active.version,
-    ))
-    assert proposed["ok"] is True, proposed
-    requirement_id = proposed["requirement"]["requirement_id"]
-    normalization_to_parser(
-        "extraction_requirement",
-        parser.parser_id,
-        "Нужен новый capture tail на новой RAW",
-        [raw],
-        "Извлечь tail как string и пройти golden tests",
-        details={"requirement_id": requirement_id, "requirement": proposed["requirement"]},
-    )
-    normalization_to_parser(
-        "uncovered_raw",
-        parser.parser_id,
-        "Previous missing RAW",
-        ["denied allowed"],
-        "Добавить парсер для denied allowed",
+    created = parser_runtime.create_extraction_requirement({
+        "sender": "normalization",
+        "recipient": "parser",
+        "parser_id": parser.parser_id,
+        "field": "tail",
+        "expected_contract": {"type": "string", "nullable": True},
+        "evidence": [raw],
+        "golden_tests": [{"raw": raw, "expected": {"tail": "extra"}}],
+        "blocking": False,
+        "base_parser_release": active.version,
+    })
+    assert created["ok"] is True, created
+    parser_requirement_id = created["requirement"]["requirement_id"]
+    exchange_service.send_request(
+        sender="normalization",
+        recipient="parser",
+        subject="Previous missing RAW",
+        payload={"category": "uncovered_raw", "parser_id": parser.parser_id},
+        evidence=["denied allowed"],
         blocking=True,
     )
-    normalization_to_parser(
-        "normalization_review",
-        parser.parser_id,
-        "Unrelated normalization review",
-        ["denied allowed"],
-        "Проверить контракт",
+    exchange_service.send_request(
+        sender="normalization",
+        recipient="parser",
+        subject="Unrelated normalization review",
+        payload={"category": "normalization_review", "parser_id": parser.parser_id},
+        evidence=["denied allowed"],
     )
     calls = []
 
@@ -490,29 +457,28 @@ def test_apply_dream_recovers_first_and_researches_only_remaining_unknown(postgr
     assert report["application"]["localization"]["model_calls"] == 1
     assert report["application"]["draft_cleanup"]["deleted"]
     assert postgres_registry.get_draft(saved["draft_id"]) is None
+    closed_requirement = requirement_service.get_requirement(parser_requirement_id)
+    assert closed_requirement["status"] == "succeeded"
     messages = postgres_registry.list_exchange_messages(status=None)
     previous = next(item for item in messages if item["payload"].get("category") == "uncovered_raw")
-    extraction_feedback = next(item for item in messages if item["payload"].get("category") == "extraction_requirement")
     unrelated = next(item for item in messages if item["payload"].get("category") == "normalization_review")
     assert previous["status"] == "resolved"
-    assert extraction_feedback["status"] == "resolved"
     assert unrelated["status"] == "open"
 
 
 def test_apply_dream_keeps_mail_open_when_gate_fails(postgres_registry, monkeypatch):
-    pytest.importorskip("normalization_agent")
     snapshot = publishable_compactable_snapshot()
     saved = postgres_registry.save_draft(snapshot)
     assert postgres_registry.publish_draft(saved["draft_id"])["version"] == 1
     active = postgres_registry.load_active()
     covered_raw = active.parsers[0].evidence[0].raw
-    from parser_agent.services.exchange import normalization_to_parser
-    normalization_to_parser(
-        "uncovered_raw",
-        active.parsers[0].parser_id,
-        "Covered already RAW",
-        [covered_raw],
-        "Добавить парсер для covered_raw",
+    from parser_agent.services import exchange as exchange_service
+    exchange_service.send_request(
+        sender="normalization",
+        recipient="parser",
+        subject="Covered already RAW",
+        payload={"category": "uncovered_raw", "parser_id": active.parsers[0].parser_id},
+        evidence=[covered_raw],
         blocking=True,
     )
 

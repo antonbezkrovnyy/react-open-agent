@@ -66,22 +66,6 @@ def test_send_response_closes_request(postgres_registry):
     assert not any(m["signature"] == signature for m in open_requests)
 
 
-def test_normalization_to_parser_bridge(postgres_registry):
-    result = exchange_service.normalization_to_parser(
-        category="missing_capture",
-        parser_id="test.auth",
-        summary="Normalized source_ip cannot be proven without capture",
-        evidence=["normalized evidence"],
-        proposed_contract="Добавить capture через parser draft и replay",
-        details={"candidate_id": "NDREAM-001"},
-    )
-    assert result["signature"]
-    messages = postgres_registry.list_exchange_messages(status="open", recipient="parser")
-    item = next(m for m in messages if m["id"] == result["id"])
-    assert item["payload"]["category"] == "missing_capture"
-    assert item["payload"]["candidate_id"] == "NDREAM-001"
-
-
 def test_exchange_signature_matches_agent_core_model(postgres_registry):
     result = exchange_service.send_request(
         sender="mapper",
