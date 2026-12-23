@@ -16,9 +16,8 @@
 | Кандидат | Потребители | Что нужно до удаления |
 |---|---|---|
 | `parser_agent.services.exchange.normalization_to_parser` + `runtime.normalization_to_parser` | `normalization_agent/agent/session.py:331`; Parser Dream (Exchange payload); тесты parser exchange/dream/feedback | Переключить доставку на typed parser `/v1/requirements`; Parser Dream — на собственный typed storage; затем удалить bridge. Feedback остаётся developer-only. |
-| Legacy single-field aliases `semantic_capability/expected_contract/evidence` | Taxonomy/Normalization API Create DTO + `domain.models.transformations/requirements` + `errors.py:357` | Оставить только `capabilities[]` bundle; обновить API и ошибки. |
 | `NormalizationStorage.legacy` чтение старых ValueSet/MappingRule/NormalizationEvidence | `storage/releases.py:4`, `storage/drafts.py:6` | Это Tier B (данные), см. ниже. |
-| `TaxonomyService.map(parser_id, raw, context)` compatibility library path | library consumer + tests | Заменить на `map_normalized`/typed path; удалить `runtime.py:663`. |
+| `TaxonomyService.map(parser_id, raw, context)` | library consumer + tests | **Не legacy**: задокументированный public API (`services/AGENTS.md`), не удалять как shim. |
 | `NormalizationStorage.ingestion.claim_due` compatibility batch API | только tests (`test_ingestion.py:50,172`) | Удалить после удаления соответствующих tests (production использует claim_next). |
 | `ParserSettings.config_value` compatibility seam | `services/websearch.py:15`; `semantic.py` (tests); `services/websearch` | НЕ удалять как мёртвое: активный seam. Вынести в отдельное решение. |
 | `dream_runs.update_run` compatibility facade | `entrypoints/dream_runner.py` (P/N) | Активно используется; не facade-мёртвый. Выделить отдельно. |
@@ -27,6 +26,7 @@
 
 | Кандидат | Причина отложить |
 |---|---|
+| Legacy single-field aliases `semantic_capability/expected_contract/evidence` (Taxonomy/Normalization) | Меняет domain-модели, storage-колонки и identity-hash requirement_id; требует миграции/drop колонок и архива старых rows. |
 | `normalization_agent/storage/legacy.py:convert_snapshot_payload` | Читает старые release/draft rows; удаление без архива теряет чтение старых данных. |
 | Parser ingestion ID v1 (legacy native hash) | Чтение/миграция старых outbox rows. |
 | Factory Core v1: `schema_version Literal[1,2]`, `core_schema_version`, `factory_core_matches`, `factory_result_matches` legacy branches | Чтение legacy archives; удаление меняет identity/replay contract. |

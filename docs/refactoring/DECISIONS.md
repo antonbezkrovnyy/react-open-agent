@@ -1,9 +1,39 @@
 # Реестр решений владельца
 
-Статус: **черновик; D0 принят, остальные решения ожидают инвентаризацию и подтверждение**.
+## Простыми словами
 
-Факты собираются в `INVENTORY.md`. Этот файл содержит только вопросы, варианты
-и последствия решений. Он не должен дублировать инвентарные таблицы.
+Есть система, которая сама разбирает логи. Работает так: парсер разбирает строку,
+нормализатор приводит её к нормальным полям, таксономия собирает готовое событие.
+Режимов два — наш собственный (Native) и MP SIEM (по запросу).
+
+Сейчас мы **наводим порядок в коде**: убираем старый хлам и всё, что делали
+«на всякий случай», без оглядки на обратную совместимость (прод нет).
+
+**Что уже сделали:**
+- убрали веб-морду — она не нужна, лежит в архиве;
+- убрали пару старых механизмов совместимости;
+- доставку требований между агентами перевели на нормальный путь, а не через «почту» (Exchange).
+
+**Что решили (2026-12-23):**
+- главный режим — наш (Native), MP — только по запросу;
+- LLM включается только для неизвестного формата, известное — без LLM;
+- переезжаем с GPT Lab на Neuraldeep Qwen XL (138k/16k, +3 потока = 6/60), embeddings Qwen3-Embedding-4B;
+- у каждого агента явно разделим «просто выполнить» (runtime) и «исследовать новое» (authoring);
+- общие штуки вынесем в agent_core, но домен останется сам по себе;
+- MP reference — обе версии (8.0 и 28.0), с явным выбором на каждый MP-запуск;
+- coordinated — заархивировать/удалить (вместо него х2 по агентам и СУБД);
+- Logicore Export — сохранить (вторая по важности фича после Native);
+- СУБД/registries/volumes — отдельные на режим (Native ≠ MP);
+- retention — целевая политика сохранения (REFACTORING §11);
+- Rust — удалить из дерева; план AUTONOMOUS_RUST_DATA_PLANE_PLAN.md — отдельный трек;
+- единый общий ERROR_CATALOG/обработка ошибок + короткие доки;
+- pyright (ужесточить), не mypy;
+- целевая система тестов + явный infra/opt-in для env-gated тестов.
+
+**Что ещё не решили:** допустимые capability-исключения (D5), финальная
+детализация единого механизма требований в agent_core (D5b) и подходов к
+разработке (D11) — это содержание первого большого среза; разрешение на
+реализацию срезов (D13) — отдельный gate после ревью плана.
 
 ## D0. Основная продуктовая цель системы
 
@@ -31,7 +61,48 @@
 
 ## D1. Native/Factory glossary и целевой набор режимов
 
-Статус: `pending`.
+Статус: **принято 2026-12-23 — схема нейминга Runtime/Authoring**.
+
+Решение владельца: принять предложенную схему нейминга — явное разделение
+Runtime (без LLM) / Authoring (LLM, только unknown) для всех слоёв
+(`RuntimeNativeTaxonomy` ← `FactoryService`, `AuthoringNativeTaxonomy` ←
+`factory_loop`, `RuntimeMpTaxonomy` ← `TaxonomyService`, `AuthoringMpTaxonomy` ←
+`suggest`/`research`, и аналогично Parser/Normalization). Канонический
+runtime-вход — `map_normalized`; сырой `map(...)` убрать либо переименовать в
+`map_raw` (точный выбор — в срезе реализации).
+
+Осталось уточнить на срезе реализации (не блокирует нейминг):
+- `map_raw` переименовать vs удалить;
+- остаётся ли MP mapping-only (`TAXONOMY_TARGET_MODE=native`, event без XP)
+  отдельным поддерживаемым вариантом;
+- допустимые сквозные сочетания Parser/Normalization/Taxonomy/Runtime и
+  startup handshake вместо поздней ошибки `/v1/map`.
+
+Уточнение владельца: **пользовательских режимов два — Native и MP**, никакой
+отдельной «Factory» нет. «Factory» — текущее внутреннее имя Native-таксономии,
+которое только путает. Требуемый glossary и нейминг:
+
+- `TaxonomyService` → это MP-маппинг (`MpMappingService`/`MpTaxonomy`), не «вся
+  таксономия»;
+- `FactoryService` → это Native (`NativeTaxonomyService`), а не отдельная
+  «фабрика»;
+- `map(parser_id, raw, context)` → сырой convenience-вход, молча нормализующий;
+  канонический runtime-вход — `map_normalized`. Сырой `map` убрать либо явно
+  назвать `map_raw`;
+- runtime-путь (`map`/`map_normalized`/`/v1/process`) исполняет известные правила
+  без LLM; authoring (`/v1/research`/`suggest`/Dream) — только для неизвестных.
+
+Целевая схема нейминга (явное разделение runtime/authoring, общая для всех агентов):
+
+| Слой | Runtime (без LLM) | Authoring (LLM, только unknown) |
+|---|---|---|
+| Native | `RuntimeNativeTaxonomy` (сейчас `FactoryService`) | `AuthoringNativeTaxonomy` (сейчас `factory_loop` research) |
+| MP | `RuntimeMpTaxonomy` (сейчас `TaxonomyService`) | `AuthoringMpTaxonomy` (сейчас `suggest`/`research`) |
+| Parser | `RuntimeParser` (`/v1/parse`) | `AuthoringParser` (`/v1/research`) |
+| Normalization | `RuntimeNormalization` (`/v1/normalize`) | `AuthoringNormalization` (`/v1/research`) |
+
+Канонический метод runtime-таксономии — `map_normalized`; сырой `map(...)` убрать
+либо переименовать в `map_raw`.
 
 Инвентаризация показала, что `native` у controllers обозначает tooling без MP SDK,
 `factory` — отдельный semantic registry/event contract, а `coordinated` —
@@ -51,8 +122,17 @@ internal controller seam. Требуется решить:
 
 ## D2. Политика MP reference 8.0/28.0
 
-Статус: `pending`. Варианты: только 28.0, только 8.0, обе версии с явным
-selection и изолированными reference-specific контрактами.
+Статус: **принято 2026-12-23 — обе версии (8.0 и 28.0)**.
+
+Решение владельца: поддерживать обе версии `mp_siem_8.0` и `mp_siem_28.0`.
+
+Следствия (по REFACTORING 9.2):
+- выбор версии обязателен и явен **для каждого MP-запуска**; Native не требует
+  MP reference;
+- silent fallback между версиями запрещён;
+- reference-specific tests и registries изолированы;
+- доказанно reference-independent MP contract tests выполняются один раз;
+  всё зависящее от reference относится к MP 8.0 или MP 28.0.
 
 Факты для решения:
 
@@ -66,8 +146,14 @@ selection и изолированными reference-specific контракта�
 
 ## D3. Судьба Coordinated
 
-Статус: `pending`. Варианты: удалить; оставить отдельный optional workflow без
-третьего agent-internal runtime-режима; сохранить текущий вариант с обоснованием.
+Статус: **принято 2026-12-23 — заархивировать/удалить**.
+
+Решение владельца: смысл Coordinated как «универсальной прослойки» Native+MP
+не подтверждён — архивировать и удалить. Вместо одного combined investigation
+владелец выбирает **х2 по агентам и СУБД**: MP и Native работают одновременно
+отдельными контурами (см. D6). Соответственно удаляются `coordinated_workflow`,
+связанные `rule_orchestration` lowering/RuleSpec и третий `target_mode`/special
+контракты из агентов.
 
 Зачем он существует: один semantic investigation формирует общий RuleSpec, из
 которого строятся Native и MP 28.0 outputs без повторного исследования. Цена:
@@ -86,8 +172,12 @@ Rule Orchestration и узкий RuBackup lowering.
 
 ## D4. Сохранение Logicore Export
 
-Статус: `pending`. Требуется подтвердить его как независимый optional MP-only
-exporter либо принять решение об удалении.
+Статус: **принято 2026-12-23 — сохранить как независимый optional MP-only exporter**.
+
+Решение владельца: Logicore Export **точно нужен** — вторая по важности фича
+после Native режима. Сохраняется как независимый read-only HTTP-сервис последних
+MP XP normalization rules в Saturn YAML + development report; источник — только
+MP-mode Taxonomy `/v1/mp-artifacts/latest-formulas`.
 
 При сохранении отдельно решить:
 
@@ -102,23 +192,34 @@ exporter либо принять решение об удалении.
 
 ## D5. Допустимые capability-исключения
 
-Статус: `pending`. Каждое исключение должно содержать обоснование, consumers и
-риск. Документированное исключение без явного решения владельца не принимается.
+Статус: **принято 2026-12-23 — почти полный паритет; одно исключение**.
+
+Решение владельца (по пунктам):
+
+1. **Taxonomy Dream/Outbox** — `закрыть как gap`: добавить Dream/Outbox для
+   паритета с Parser/Normalization (обслуживание не только через persistence retry).
+2. **Factory analysis (409)** — `закрыть как gap`: добавить Factory analysis
+   (typed findings по traces/feedback).
+3. **Factory CLI** — `закрыть как gap`: CLI должен уметь оба режима (MP и
+   Native/Factory), не только MP.
+4. **MP global semantic index vs Factory bounded local reuse** — `исключение`
+   (принято по рекомендации исполнителя): Factory оставляет локальный
+   reuse-поиск. Обоснование: Factory ищет похожие модули в контексте кандидата;
+   глобальный index не требуется для корректности. Риск: менее полный reuse при
+   большом каталоге — компенсируется bounded-контекстом; пересматривается при
+   потребности. Consumers: Factory workbench.
+5. **MP vs Factory external runtime ID** — `закрыть как gap`: унифицировать
+   использование внешнего `runtime_run_id` (связность трасс/корреляции).
+6. **Normalization: два Dream-триггера и два requirement-контура** — `закрыть как
+   gap`: свести к одному общему механизму requirements (agent_core) и одному
+   Dream-планировщику; legacy extraction-контур убирается.
+7. **Rust Dream/HTTP/LLM** — снят (Rust удалён, D9).
+
+Следствия для плана срезов: #1/#2 (новые capabilities) — отдельные срезы/пункты
+паритета; #3 — в S6 (rename/CLI); #5/#6 — в S7/S12. Подробности — `PLAN-slices.md`.
 
 Отдельный архитектурный вопрос (см. ниже D5b): единый механизм требований между
 агентами должен жить в `agent_core`, а не дублироваться по агентам.
-
-Фактические кандидаты:
-
-- Taxonomy Dream и Outbox намеренно отсутствуют;
-- Taxonomy `/v1/analysis*` в Factory возвращает 409, отдельного Factory analysis
-  нет;
-- отдельного Factory CLI нет;
-- MP search имеет global semantic index, Factory — только bounded local reuse;
-- MP и Factory по-разному используют external runtime ID;
-- у Normalization два Dream trigger paths и два requirement-контура, которые
-  нельзя считать эквивалентными;
-- Rust пока не имеет Dream/HTTP/LLM path и не подключён к актуальным registries.
 
 ## D5b. Единый механизм требований в agent_core
 
@@ -138,8 +239,14 @@ storage; (2) отдельным срезом вынести единый мех�
 
 ## D6. Архитектура хранения и топология ресурсов
 
-Статус: `pending`. Отдельно определить целевую систему хранения и разделение
-runtime/test ресурсов:
+Статус: **принято 2026-12-23 — отдельная СУБД/registries/volumes на режим**.
+
+Решение владельца: Native и MP — **отдельные СУБД/registries/volumes** на каждый
+режим («х2 по агентам и СУБД»), чтобы MP и Native работали одновременно.
+Смешивание MP/Native scopes запрещено; независимые тесты на изолированных
+ресурсах. Детали отдельных хранилищ (immutable Factory archive, ClickHouse,
+SeaweedFS/Parquet/Iceberg/Polaris) уточняются на срезе реализации, но принцип
+разделения на режим — фиксированный.
 
 - PostgreSQL registries и диагностика;
 - RAW archive и Factory Core;
@@ -164,8 +271,18 @@ read-back/replay, consumers и retention.
 
 ## D7. Retention и cleanup policy
 
-Статус: `pending`. Определить архивацию, read-back/restore checks, хранение
-failed/succeeded runs, ручной cleanup и правила удаления архивов.
+Статус: **принято 2026-12-23 — целевая политика сохранения по REFACTORING §11**.
+
+Решение владельца: принять целевую state-retention policy:
+- уникальные ресурсы на запуск и режим; отдельные Compose projects/БД/volumes;
+- сохраняются **failed и успешные** logs/reports/traces/feedback, Compose config,
+  image IDs/digests, DB dump и статус контейнеров;
+- run-specific каталоги вместо перезаписи одного report; failed-окружение
+  сохраняется для разбора;
+- автоматические check-сценарии не удаляют ранее существовавшие диагностические
+  ресурсы и не сбрасывают общую БД ради fixture;
+- ручной cleanup — только по явно перечисленным project/run ID, не трогает
+  архивные/чужие ресурсы; срок хранения самих архивов — отдельное решение.
 
 Обязательно разрешить текущие конфликты:
 
@@ -196,7 +313,13 @@ failed/succeeded runs, ручной cleanup и правила удаления �
 
 ## D9. Rust-контур и план развития data plane
 
-Статус: `pending`. Отдельно от статуса остальных пакетов определить:
+Статус: **принято 2026-12-23 — удалить `rust_log_data_plane`; Rust — отдельный трек**.
+
+Решение владельца: удалить `src/rust_log_data_plane` из дерева (заархивировать,
+как Web). При этом Rust имеет **отдельный трек** — `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md`,
+который остаётся самостоятельным планом развития data plane и **не входит** в
+объём текущего рефакторинга. План и текущая реализация должны оставаться
+различимыми: удаление crate не отменяет и не выдаёт за реализованный сам план.
 
 - роль `rust_log_data_plane` в детерминированном исполнении известных форматов;
 - какие части `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` подтверждаются для развития;
@@ -220,7 +343,13 @@ failed/succeeded runs, ручной cleanup и правила удаления �
 
 ## D10. Документация, обработка ошибок и модели данных
 
-Статус: `pending`. После отдельной инвентаризации решить:
+Статус: **принято 2026-12-23 — единый общий контракт + короткие доки**.
+
+Решение владельца: единый общий ERROR_CATALOG и общая обработка ошибок
+(recovery/middleware/retry/traces/feedback) в `agent_core`; агенты оставляют
+только доменные коды/модели. Документация — короткая (AGENTS/README), совпадающая
+с кодом; устаревшие планы/claims убрать или явно пометить. Раздельные catalogs
+(259/280/208) консолидируются в один общий контракт (доменные коды — по агентам).
 
 - роль и требуемый объём AGENTS/README/ERROR_HANDLING/DESIGN/AUDIT/планов;
 - как устранить устаревшие и противоречивые claims;
@@ -263,6 +392,20 @@ failed/succeeded runs, ручной cleanup и правила удаления �
 - live smoke после изменений prompt/loop/core;
 - планирование, независимое ревью, вертикальные срезы и коммиты.
 
+Предложение по структуре `services/` (одинаково для parser/normalization/taxonomy):
+
+```text
+services/
+  runtime/       # parse/normalize/map, replay/read-back, publication (без LLM)
+  authoring/     # research/suggest: контроллер, запускающий agent/-цикл (LLM)
+  maintenance/   # Dream review/apply (автономное обслуживание)
+```
+
+Publication и requirements — контроллер/межагентская собственность → в `runtime/`
+(или отдельный `controller/`), не в authoring. semantic/embedding/websearch —
+инфраструктура, отдельно от обоих. Разделять по ответственности, а не наивно
+только «runtime vs authoring».
+
 Отдельно устранить неоднородность текущих правил:
 
 - root fast, `just test`, `just all`, pre-push и CI не эквивалентны;
@@ -281,9 +424,27 @@ failed/succeeded runs, ручной cleanup и правила удаления �
 Нельзя копировать Parser без учёта этих различий и нельзя сохранять расхождение
 только потому, что оно уже существует.
 
+### agent/-контур и agent_core
+
+`agent/` у агентов (loop, tools, middleware, checkpoint, modes, model, prompts)
+практически дублируется — навести порядок. Связь с `agent_core`:
+
+- общая механика LLM-контура (loop state/budgets/retry, checkpoint, compaction,
+  middleware, metrics, model construction, prompts/hash) → консолидируется в
+  `agent_core`; в `agent/` агента остаются только доменные tools/prompts/schemas;
+- `agent_core.exchange` и `dream_trigger` сейчас имеют по одному direct consumer —
+  либо довести до общего механизма с реальным многократным использованием, либо
+  вернуть в owning-агента (правило «обкатано несколькими агентами»);
+- **домен остаётся независимым** (только pydantic/stdlib + primitives): смена
+  парадигмы касается agent/services-слоёв (они могут/должны зависеть от
+  `agent_core`), а не domain. Домен не начинает зависеть от `agent_core`.
+
 ## D11b. Типовая проверка: pyright / mypy
 
-Статус: `pending`.
+Статус: **принято 2026-12-23 — оставить pyright и ужесточить**.
+
+Решение владельца: не переходить на mypy. Оставить pyright и ужесточить
+(`strict` + включить tests). Отдельный срез, не часть удаления legacy.
 
 Сейчас в gate подключён pyright (`basic`, tests excluded). Владелец предлагает
 подключить Mypy в ходе рефакторинга. Решить:
@@ -299,7 +460,14 @@ failed/succeeded runs, ручной cleanup и правила удаления �
 
 ## D12. Подходы к тестированию
 
-Статус: `pending`. После census решить:
+Статус: **принято 2026-12-23 — целевая система тестов + явный infra/opt-in**.
+
+Решение владельца: принять целевую систему тестов по REFACTORING §12 — классификация
+common/Native/MP/reference/cross-agent по независимым осям; env-gated интеграционные
+тесты (ClickHouse `FACTORY_TEST_CLICKHOUSE_PORT`, eventlog/rust converter, official
+SDK) — **отдельная явная категория `infra`/`opt-in`** с собственным запуском, без
+тихого `skip` внутри routine gate. `skip` должен быть видимым, а не скрывать
+непроверенный real path.
 
 - классификацию common/Native/MP/reference/cross-agent;
 - роль characterization/golden и behavioral tests;
@@ -334,9 +502,58 @@ failed/succeeded runs, ручной cleanup и правила удаления �
 
 ## D13. Разрешение на реализацию
 
-Статус: `pending`.
+Статус: **принято 2026-12-23 — разрешён весь план (P0 + S1–S14)**.
 
-Выбор D0–D12 и ADR не является разрешением менять код. После выбора решений
-план вертикальных срезов актуализируется, проходит независимое ревью и снова
-останавливается. Реализация начинается только после отдельного разрешения
-владельца с перечнем разрешённых срезов.
+Решение владельца: разрешить реализацию всего плана `PLAN-slices.md` v3, включая
+P0 (проверенная архивация диагностики) и destructive-срезы S5/S13 (пересоздание
+dev-БД, удаление legacy-колонок) — владелец подтверждает destructive-операции.
+
+Порядок исполнения — по плану; destructive-операции выполняются после P0 и не
+начинаются без фактически выполненной архивации с restore-check.
+
+## D14. Провайдер и модель LLM: GPT Lab → Neuraldeep Qwen
+
+Статус: **принято 2026-12-23 — Qwen ∞ XL + 3 потока**.
+
+Агенты переводятся с GPT Lab на Neuraldeep, модель **Qwen 4**.
+
+Ограничения Neuraldeep (зафиксированы как факт):
+
+| Тир | Контекст | Ответ | Потоки | RPS | Скорость |
+|---|---|---|---|---|---|
+| Qwen ∞ | до 46k токенов | до 8 000 | 3 | 30/мин | ~130 t/s |
+| Qwen ∞ XL | до 138k токенов | до 16 384 | 3 | 30/мин | — |
+| +3 потока | — | — | 6 | 60/мин | — |
+
+Следствия для кода (выполнить вместе с D11/D11b, не отдельно «свалить»):
+
+- единый model-конфиг на Neuraldeep Qwen во всех трёх агентах (сейчас рассинхрон:
+  parser `gpt-jet`/`neuraldeep.ru`, taxonomy `deepseek-chat`/`api.deepseek.com`);
+- вернуть env-контроль temperature/max_retries/streaming во все три агента
+  (сейчас Normalization/Taxonomy теряют эти параметры);
+- бюджеты loop (recursion/model/tool/deadline) и пороги compaction должны
+  укладываться в выбранное окно контекста и лимит ответа (46k/8k или 138k/16k);
+- live/authoring и параллельные tool calls не превышают rpm/streams (30/3 или
+  60/6).
+
+Открытый под-вопрос закрыт: выбран тир **Qwen ∞ XL (138k контекст / 16 384 ответ)
++ 3 потока** (итого 6 потоков, 60 RPS/мин). Это задаёт пороги compaction и
+допустимый параллелизм: бюджеты loop укладываются в 138k/16k, параллельные
+tool calls не превышают 60/6.
+
+### Embeddings → Neuraldeep Qwen
+
+Статус: **принято 2026-12-23 — Qwen embeddings** (конкретная модель — уточнить).
+
+| Модель | Контекст | Dimension | Цена |
+|---|---|---|---|
+| Qwen3-Embedding-4B | 16k | 2560 | 5,36 ₽/1M |
+| Qwen3-Embedding-8B | 8k | 4096 (MRL, режется `dimensions`) | 10,72 ₽/1M |
+| Giga-Embeddings | 4k | 2048 | 5,36 ₽/1M |
+
+Решение: берём **Qwen3-Embedding-4B** (2560-dim, 16k ctx). Следствия:
+
+- смена dimension меняет identity semantic-индекса (хранение model-aware) → полная
+  переиндексация всех пакетов после смены модели;
+- обновить `EMBED_*` конфиг (base_url/model/2560-dim) и dimension-guard; тесты,
+  пинящие размерность/`embedding_provider_dimension_mismatch`, пересобрать.
