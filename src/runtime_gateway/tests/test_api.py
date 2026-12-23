@@ -482,6 +482,32 @@ def test_factory_module_search_proxy_and_mp_scope_guard():
     assert len(calls) == 1
 
 
+def test_factory_event_search_proxy_and_mp_scope_guard():
+    calls = []
+    payload = {"tenant_id": "tenant-a", "record_id": "123e4567-e89b-12d3-a456-426655440000"}
+    expected = {
+        "ok": True,
+        "status": "ready",
+        "events": [{"core": {}, "applied_modules": [], "lineage": [], "releases": {}}],
+    }
+
+    def handler(request: httpx.Request):
+        calls.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json=expected)
+
+    transport = httpx.MockTransport(handler)
+    with TestClient(create_app(factory_configured(), transport=transport)) as client:
+        response = client.post("/v1/factory/events/search", json=payload)
+    assert response.status_code == 200 and response.json() == expected
+    assert calls == [("/v1/factory/events/search", payload)]
+
+    with TestClient(create_app(configured(), transport=transport)) as client:
+        denied = client.post("/v1/factory/events/search", json=payload)
+    assert denied.status_code == 409, denied.text
+    assert denied.json()["error"] == "config_mode_mismatch:expected=factory:actual=mp"
+    assert len(calls) == 1
+
+
 def test_missing_semantic_input_uses_one_typed_bundle_and_deterministic_replay(tmp_path):
     capabilities = [
         {

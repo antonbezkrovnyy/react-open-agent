@@ -113,6 +113,63 @@ class ClickHouseFactoryCore:
             cores.append(FactoryCore.model_validate(values))
         return cores
 
+    def search(
+        self,
+        *,
+        tenant_id: UUID | str,
+        record_id: UUID | None = None,
+        received_start: datetime | None = None,
+        received_before: datetime | None = None,
+        event_type: str | None = None,
+        event_severity: str | None = None,
+        message_contains: str | None = None,
+        limit: int,
+        offset: int,
+    ) -> list[FactoryCore]:
+        """Search Core through parameterized tenant-scoped filters only."""
+        self._ensure_schema()
+        predicates = ["tenant_id = {tenant_id:String}"]
+        parameters: dict[str, object] = {
+            "tenant_id": str(tenant_id),
+            "limit": limit,
+            "offset": offset,
+        }
+        if record_id is not None:
+            predicates.append("record_id = {record_id:UUID}")
+            parameters["record_id"] = record_id
+        if received_start is not None:
+            predicates.append("received_timestamp >= {received_start:DateTime64(6, 'UTC')}")
+            parameters["received_start"] = received_start
+        if received_before is not None:
+            predicates.append("received_timestamp < {received_before:DateTime64(6, 'UTC')}")
+            parameters["received_before"] = received_before
+        if event_type is not None:
+            predicates.append("has(event_type, {event_type:String})")
+            parameters["event_type"] = event_type
+        if event_severity is not None:
+            predicates.append("event_severity = {event_severity:String}")
+            parameters["event_severity"] = event_severity
+        if message_contains is not None:
+            predicates.append("message IS NOT NULL AND positionCaseInsensitive(message, {message_contains:String}) > 0")
+            parameters["message_contains"] = message_contains
+        result = self._driver().query(
+            f"SELECT {', '.join(CORE_COLUMNS)} FROM {self._table} WHERE "
+            + " AND ".join(predicates)
+            + " ORDER BY received_timestamp, record_id LIMIT {limit:UInt32} OFFSET {offset:UInt32}",
+            parameters=parameters,
+        )
+        cores = []
+        for row in result.result_rows:
+            values = dict(zip(CORE_COLUMNS, row, strict=True))
+            for name in ("received_timestamp", "event_timestamp"):
+                value = values[name]
+                if isinstance(value, datetime):
+                    values[name] = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(
+                        timezone.utc,
+                    )
+            cores.append(FactoryCore.model_validate(values))
+        return cores
+
     def close(self) -> None:
         if self._client is not None:
             self._client.close()

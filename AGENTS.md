@@ -60,6 +60,8 @@
   `materialize=never|auto` управляет отдельной lazy materialization typed modules через тот же
   `apply_factory`; готовность требует exact source-set identity и physical/logical read-back. Root Compose
   использует SeaweedFS + Iceberg + Polaris и pinned snapshots; local Parquet остаётся isolated-test fallback.
+  `/v1/factory/events/search` возвращает только полное `core + applied_modules + lineage + releases`; partial
+  coverage даёт `materialization_required|materialization_incomplete` без частичного event payload.
 - MP SIEM SDK (`src/mp_siem_sdk`) — независимый adapter официальных `rcc` и
   `normalizer-cli` плюс поиск по документации. Доступен всем трёх агентам без reverse
   dependencies. Не является реализацией XP и не заменяет официальный runtime.

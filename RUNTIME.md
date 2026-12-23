@@ -295,7 +295,38 @@ catalog и grants идемпотентно; static S3 credentials и REST endpoi
 
 Real acceptance — `smoke_factory_runtime_docker.py`: archive/Core recovery, cold `auto`, warm `never`, все FieldTypes,
 late-arrival source-set snapshot, failed-commit non-readiness, SeaweedFS multipart/Range/List, Polaris JDBC и тот же
-projection после restart с cross-tenant denial. Full assembled-event query API отдельно ещё не реализован.
+projection после restart с cross-tenant denial.
+
+### Полное событие для frontend
+
+`POST /v1/factory/events/search` принимает tenant-scoped allowlisted Core filters и возвращает полные события:
+
+```json
+{
+  "tenant_id": "tenant-a",
+  "record_id": "123e4567-e89b-12d3-a456-426655440000",
+  "received_start": "2026-12-22T00:00:00Z",
+  "received_before": "2026-12-23T00:00:00Z",
+  "event_type": "configuration_change",
+  "event_severity": "info",
+  "message_contains": "accepted",
+  "materialize": "never",
+  "limit": 50,
+  "offset": 0
+}
+```
+
+Все фильтры необязательны, но без `record_id` диапазон `received_start/received_before` обязателен и ограничен 31 днём.
+`record_id` выбирает точную запись. `event_type` применяется как `has(event_type, value)`, severity — exact match,
+`message_contains` — case-insensitive substring. `limit` ≤100 и `offset` ≤10000; `has_more` и `next_offset` задают
+следующую страницу. Произвольный SQL, внутренние endpoints, S3/Polaris credentials и snapshot IDs не принимаются и
+не возвращаются.
+
+Каждый элемент `events` содержит ровно `core + applied_modules + lineage + releases`. Backend повторно проверяет
+archived replay и читает каждый applied module через общий projection search с day-range + exact `record_id`.
+`materialize="never"` не пишет и требует готовое покрытие; `auto` достраивает отсутствующее. Если готовы не все модули,
+ответ — `materialization_required` или `materialization_incomplete` с `missing_modules` и пустым `events`: частичное
+событие наружу не отдаётся. Stale/failed coverage также не маскируется под `empty`.
 
 ### Reverse requirements: Taxonomy → Normalization → Parser (MP mode)
 

@@ -117,6 +117,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Preserve the conflicting generation and derive a new exact source-set identity"),
     _spec("materialization_required", "Exact ready module projection coverage is absent",
           "Retry with materialize=auto to build and validate the requested projection"),
+    _spec("materialization_incomplete", "Only part of the required module projections has exact ready coverage",
+          "Retry with materialize=auto; no partial assembled event is returned"),
     _spec("materialization_stale", "The exact module projection is failed, changed, deleted or otherwise not current coverage",
           "Retry with materialize=auto; failed or changed files are never searched"),
     _spec("materialization_failed", "Synchronous lazy Parquet materialization failed before a ready read-back",

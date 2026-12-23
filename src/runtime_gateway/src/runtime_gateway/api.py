@@ -936,6 +936,17 @@ def create_app(
             track_stage=False,
         )
 
+    @app.post("/v1/factory/events/search", dependencies=[Depends(authorize), Depends(require_factory_taxonomy)])
+    def search_factory_events(input: dict) -> dict:
+        return request(
+            "POST",
+            "factory_event",
+            settings.taxonomy_url,
+            "/v1/factory/events/search",
+            payload=input,
+            track_stage=False,
+        )
+
     @app.get("/v1/runs", dependencies=[Depends(authorize)])
     def list_runtime_runs(status: str | None = None, limit: int = 50) -> dict:
         bounded_limit = max(1, min(limit, 100))

@@ -65,8 +65,13 @@
   bucket/catalog/grants идемпотентен и проверяет storage config. Isolated acceptance подтвердил все FieldTypes,
   cold/warm/restart reuse, late-arrival second snapshot, failed-commit non-readiness, multipart 16 MiB + Range/List,
   Polaris JDBC после restart и cross-tenant denial без cases/LLM/MP artifacts; report обновлён в том же файле.
-- **Этапы 5–7 не выполнены.** Autonomous Factory research, Taxonomy Dream, Factory reverse-цепочку и полное
-  assembled-event query API пока нельзя считать готовыми.
+- **Этап 4D (complete event API) выполнен.** `/v1/factory/events/search` поддерживает tenant-scoped Core filters
+  по record/time/type/severity/message, bounded pagination и `materialize=never|auto`. Каждый event собирается как
+  `core + applied_modules + lineage + releases` после archived replay и exact day-range + `record_id` projection
+  reads. Partial coverage не возвращает событие: `materialization_required|materialization_incomplete` содержит
+  `missing_modules`. Изолированный acceptance подтвердил incomplete → auto → ready → restart на двух полных событиях.
+- **Этапы 5–7 не выполнены.** Autonomous Factory research, Taxonomy Dream и Factory reverse-цепочку пока нельзя
+  считать готовыми.
 
 ## 1. Цель
 

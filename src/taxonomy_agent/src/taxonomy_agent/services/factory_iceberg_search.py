@@ -1,6 +1,7 @@
 """Pinned Iceberg snapshot search through ClickHouse DataLakeCatalog and Polaris REST."""
 
 import re
+from uuid import UUID
 
 import clickhouse_connect
 
@@ -79,6 +80,7 @@ class ClickHouseIcebergProjectionReader:
         file: FactoryProjectionFile,
         filters: dict[str, object],
         limit: int,
+        record_id: UUID | None = None,
     ) -> list[dict[str, object]]:
         if file.kind != "iceberg" or file.snapshot_id is None or _TABLE.fullmatch(file.iceberg_table) is None:
             raise ValueError("factory_projection_file_invalid")
@@ -95,6 +97,9 @@ class ClickHouseIcebergProjectionReader:
             "limit": limit,
             "snapshot_id": file.snapshot_id,
         }
+        if record_id is not None:
+            predicates.append("record_id = {record_id:String}")
+            parameters["record_id"] = str(record_id)
         for index, item in enumerate(validate_filters(plan.module, filters)):
             parameter = f"filter_{index}"
             predicates.append(f"{item.name} = {{{parameter}:{item.clickhouse_type}}}")

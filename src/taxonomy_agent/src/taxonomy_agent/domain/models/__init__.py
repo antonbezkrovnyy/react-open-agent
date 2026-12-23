@@ -35,6 +35,7 @@ from taxonomy_agent.domain.models.factory import (
     FactorySnapshot,
     FactoryTransform,
 )
+from taxonomy_agent.domain.models.factory_event import FactoryEventSearchResult
 from taxonomy_agent.domain.models.factory_projection import FactoryModuleSearchResult, FactoryProjectionFile
 from taxonomy_agent.domain.models.mapping import (
     MappingCondition,
@@ -101,6 +102,7 @@ __all__ = [
     "FactoryEventType",
     "FactoryEventTypeDictionary",
     "FactoryExecutionResult",
+    "FactoryEventSearchResult",
     "FactoryInput",
     "FactoryLineage",
     "FactoryMappingDefinition",

@@ -21,6 +21,7 @@ class ProjectionReader(Protocol):
         file: FactoryProjectionFile,
         filters: dict[str, object],
         limit: int,
+        record_id: UUID | None = None,
     ) -> list[dict[str, object]]: ...
 
     def close(self) -> None: ...
@@ -50,6 +51,7 @@ class ClickHouseProjectionReader:
         file: FactoryProjectionFile,
         filters: dict[str, object],
         limit: int,
+        record_id: UUID | None = None,
     ) -> list[dict[str, object]]:
         predicates = [
             "tenant_id = {tenant_id:String}",
@@ -63,6 +65,9 @@ class ClickHouseProjectionReader:
             "projection_path": FactoryProjectionStore.clickhouse_relative_path(plan.identity),
             "limit": limit,
         }
+        if record_id is not None:
+            predicates.append("record_id = {record_id:String}")
+            parameters["record_id"] = str(record_id)
         for index, item in enumerate(validate_filters(plan.module, filters)):
             parameter = f"filter_{index}"
             predicates.append(f"{item.name} = {{{parameter}:{item.clickhouse_type}}}")
@@ -126,6 +131,7 @@ class FactoryModuleSearchService:
         materialize: Literal["never", "auto"],
         filters: dict[str, object],
         limit: int,
+        record_id: UUID | None = None,
     ) -> FactoryModuleSearchResult:
         start, before = validate_range(received_start, received_before)
         if limit < 1 or limit > 1000:
@@ -171,7 +177,7 @@ class FactoryModuleSearchService:
             current = self._materialization.current_ready(plan)
             if current is None or current.physical_sha256 != file.physical_sha256:
                 return self._result("stale", plan, errors=["materialization_stale"])
-            records = self._reader.read(plan, current, filters, limit)
+            records = self._reader.read(plan, current, filters, limit, record_id=record_id)
             return self._result("ready", plan, file=current, records=records, materialized=materialized)
         except (ValueError, OSError):
             return self._result("stale", plan, errors=["materialization_stale"])

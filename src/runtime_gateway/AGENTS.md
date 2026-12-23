@@ -18,7 +18,8 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   `/v1/factory/modules/search` is a Factory-only HTTP proxy for tenant-scoped typed module search with
   `materialize=never|auto`; MP mode rejects it before Taxonomy calls, and physical archive paths stay upstream.
   Root Compose uses SeaweedFS + Iceberg + Polaris with pinned snapshots; Polaris credentials, REST/S3 endpoints
-  and snapshot IDs are never exposed by this proxy.
+  and snapshot IDs are never exposed by this proxy. `/v1/factory/events/search` applies the same Factory-only guard
+  and returns only complete `core + applied_modules + lineage + releases`, never partial assembled events.
 - `authoring=never` forbids LLM, agent cases, drafts and registry releases; durable runtime audit writes
   are separate and documented. `authoring=auto` (the user-selected default) may call the
   owning agent's `/v1/research` only for `no_parser_matched`, `normalization_profile_not_found`,
@@ -50,8 +51,9 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
 - `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_factory_docker.py` additionally
   proves default-Factory empty registry, model-authored genesis, typed process and identical restart replay.
   `smoke_factory_runtime_docker.py` proves archive/Core recovery plus cold-auto → warm-never → restart-never
-  Iceberg reuse, all FieldTypes, late-arrival commits, failed-commit non-readiness, SeaweedFS multipart/Range/List
-  and cross-tenant denial on an isolated project. `smoke_authoring_docker.py` starts with empty
+  Iceberg reuse, all FieldTypes, late-arrival commits, failed-commit non-readiness, SeaweedFS multipart/Range/List,
+  complete-event auto/incomplete/restart behavior and cross-tenant denial on an isolated project.
+  `smoke_authoring_docker.py` starts with empty
   registries, uses real LLM authoring in all three agents,
   correlates traces/analysis by runtime_run_id and proves replay with `authoring=never` after restart. All use
   separate Compose projects/volumes and never reset existing user registries.

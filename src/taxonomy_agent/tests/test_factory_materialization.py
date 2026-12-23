@@ -43,7 +43,7 @@ class StoreReader:
         self.store = store
         self.calls = 0
 
-    def read(self, plan, file, filters, limit):
+    def read(self, plan, file, filters, limit, record_id=None):
         self.calls += 1
         rows = self.store.read_rows(
             plan.identity,
@@ -57,6 +57,8 @@ class StoreReader:
         filtered = []
         for row in rows:
             if row["tenant_id"] != plan.tenant_id:
+                continue
+            if record_id is not None and row["record_id"] != str(record_id):
                 continue
             if not (plan.received_start <= row["received_timestamp"] < plan.received_before):
                 continue

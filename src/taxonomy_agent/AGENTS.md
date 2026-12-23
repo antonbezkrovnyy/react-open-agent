@@ -148,6 +148,11 @@ text/content_hash. Индекс
   snapshot через `DataLakeCatalog` с tenant/range predicates. Polaris 1.9.1 хранит metadata в отдельной
   `polaris_schema` общей PostgreSQL БД; SeaweedFS 4.59 хранит bytes. Static S3 credentials без STS не покидают
   backend, bootstrap catalog/grants/bucket идемпотентен и отклоняет storage-config mismatch.
+- `POST /v1/factory/events/search` выполняет tenant-scoped Core search по record/time/type/severity/message и
+  возвращает полное `core + applied_modules + lineage + releases`. `FactoryEventService` повторно проверяет archived
+  replay и читает каждый applied module через day-range + exact `record_id` в общем projection search. Partial
+  coverage не отдаёт частичное событие: `materialization_required|materialization_incomplete|stale|failed` явно
+  различаются. `materialize=never` не пишет, `auto` достраивает только отсутствующие projections.
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
@@ -213,7 +218,7 @@ just test-fast     # только pytest; БД не нужна
   нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
 - Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
   Outbox, Factory research, Taxonomy Dream и scheduled workers отсутствуют намеренно; durable requirement resume
-  реализован для MP. Local Parquet и SeaweedFS + Iceberg + Polaris module search реализованы;
-  полное assembled-event query API и Factory reverse requirements — следующие этапы.
+  реализован для MP. Local Parquet, SeaweedFS + Iceberg + Polaris и полное assembled-event query API реализованы;
+  Factory reverse requirements — следующий этап.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

@@ -315,13 +315,43 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         all_types_missing_response = client.post(f"{gateway}/v1/factory/modules/search", json=all_types_query)
         assert all_types_missing_response.status_code == 200, all_types_missing_response.text
         assert all_types_missing_response.json()["status"] == "materialization_required"
+
+
+        event_query = {
+            "tenant_id": RECORD_METADATA["tenant_id"],
+            "received_start": module_query["received_start"],
+            "received_before": module_query["received_before"],
+            "event_type": "configuration_change",
+            "materialize": "never",
+            "limit": 10,
+            "offset": 0,
+        }
+        incomplete_response = client.post(f"{gateway}/v1/factory/events/search", json=event_query)
+        assert incomplete_response.status_code == 200, incomplete_response.text
+        incomplete = incomplete_response.json()
+        assert "status" in incomplete, incomplete
+        assert incomplete["ok"] is False and incomplete["status"] == "materialization_incomplete", incomplete
+        assert incomplete["missing_modules"] == ["all_types"] and incomplete["events"] == []
+
+        complete_auto_response = client.post(
+            f"{gateway}/v1/factory/events/search",
+            json={**event_query, "materialize": "auto"},
+        )
+        assert complete_auto_response.status_code == 200, complete_auto_response.text
+        complete_auto = complete_auto_response.json()
+        assert complete_auto["ok"] is True and complete_auto["status"] == "ready"
+        assert complete_auto["materialized"] is True and len(complete_auto["events"]) == 2
+        assert complete_auto["events"][0] == first["result"]
+        assert complete_auto["events"][1] == late_body["result"]
+        assert all(set(event) == {"core", "applied_modules", "lineage", "releases"} for event in complete_auto["events"])
+
         all_types_response = client.post(
             f"{gateway}/v1/factory/modules/search",
-            json={**all_types_query, "materialize": "auto"},
+            json=all_types_query,
         )
         assert all_types_response.status_code == 200, all_types_response.text
         all_types = all_types_response.json()
-        assert all_types["ok"] is True and all_types["materialized"] is True
+        assert all_types["ok"] is True and all_types["materialized"] is False
         assert all_types["source_row_count"] == 2 and len(all_types["records"]) == 2
         typed = all_types["records"][0]
         assert typed["text"] == "example"
@@ -332,6 +362,11 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         assert typed["occurred"] == "2026-12-18T09:34:56Z"
         assert typed["payload"] == {"nested": [1, False, None]}
         assert typed["event_timestamp"] == "2026-12-18T09:34:56Z"
+        complete_never_response = client.post(f"{gateway}/v1/factory/events/search", json=event_query)
+        assert complete_never_response.status_code == 200, complete_never_response.text
+        complete_never = complete_never_response.json()
+        assert complete_never["ok"] is True and complete_never["materialized"] is False
+        assert complete_never["events"] == complete_auto["events"]
         assert iceberg_table_count(environment) == 2
         snapshot_counts = iceberg_snapshot_counts(environment)
         assert sorted(snapshot_counts.values()) == [1, 2], snapshot_counts
@@ -401,6 +436,11 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         assert restarted_all_types["ok"] is True and restarted_all_types["materialized"] is False
         assert restarted_all_types["physical_sha256"] == all_types["physical_sha256"]
         assert restarted_all_types["records"] == all_types["records"]
+        restarted_complete_response = client.post(f"{gateway}/v1/factory/events/search", json=event_query)
+        assert restarted_complete_response.status_code == 200, restarted_complete_response.text
+        restarted_complete = restarted_complete_response.json()
+        assert restarted_complete["ok"] is True and restarted_complete["materialized"] is False
+        assert restarted_complete["events"] == complete_auto["events"]
         assert iceberg_table_count(environment) == 2
         snapshot_counts = iceberg_snapshot_counts(environment)
         assert sorted(snapshot_counts.values()) == [1, 2], snapshot_counts
@@ -541,6 +581,8 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         "module_records": restarted_projection["records"],
         "module_all_field_types": restarted_all_types["records"][0],
         "module_all_field_types_warm_after_restart": True,
+        "complete_event_incomplete_without_partial_payload": incomplete["status"] == "materialization_incomplete",
+        "complete_event_auto_and_restart": restarted_complete["events"],
         "module_late_arrival_new_snapshot": True,
         "failed_commit_not_ready": failed_materialization.state == "failed",
         "module_snapshots_after_restart": 2,
@@ -584,7 +626,7 @@ def main() -> None:
     except subprocess.CalledProcessError as error:
         print(error.stdout)
         print(error.stderr)
-        logs = compose(environment, "logs", "--no-color", "polaris-setup", "polaris-bootstrap", "polaris")
+        logs = compose(environment, "logs", "--no-color", "searxng", "polaris-setup", "polaris-bootstrap", "polaris")
         print(logs.stdout)
         print(logs.stderr)
         raise

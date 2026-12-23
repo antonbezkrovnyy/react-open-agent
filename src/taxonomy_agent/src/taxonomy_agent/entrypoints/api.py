@@ -26,6 +26,8 @@ from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.services import requirements as requirement_service
 from taxonomy_agent.services.factory import FactoryService
+from taxonomy_agent.services.factory_core import ClickHouseFactoryCore
+from taxonomy_agent.services.factory_event import FactoryEventService
 from taxonomy_agent.services.factory_persistence import FactoryPersistenceService
 from taxonomy_agent.services.factory_archive import FactoryArchiveStore
 from taxonomy_agent.services.factory_iceberg_search import ClickHouseIcebergProjectionReader
@@ -86,6 +88,36 @@ class FactoryModuleSearchRequest(BaseModel):
         description="At most four declared module-field equality filters",
     )
     limit: int = Field(default=100, ge=1, le=1000, description="Maximum returned rows")
+
+
+class FactoryEventSearchRequest(BaseModel):
+    """Tenant-scoped Core filters with complete-event assembly and optional synchronous materialization."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tenant_id: UUID | NonBlank = Field(description="Tenant boundary required by Core, archive and every projection")
+    record_id: UUID | None = Field(default=None, description="Optional exact record identity; otherwise a time range is required")
+    received_start: AwareDatetime | None = Field(default=None, description="Inclusive received_timestamp boundary")
+    received_before: AwareDatetime | None = Field(
+        default=None,
+        description="Exclusive received_timestamp boundary; at most 31 days after start",
+    )
+    event_type: NonBlank | None = Field(default=None, description="Optional canonical value matched with has(event_type, value)")
+    event_severity: Literal["debug", "info", "warning", "error", "critical"] | None = Field(
+        default=None,
+        description="Optional exact Core severity filter",
+    )
+    message_contains: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Optional case-insensitive substring filter over Core message",
+    )
+    materialize: Literal["never", "auto"] = Field(
+        default="never",
+        description="never requires complete ready coverage; auto builds missing projections synchronously",
+    )
+    limit: int = Field(default=50, ge=1, le=100, description="Maximum complete events returned")
+    offset: int = Field(default=0, ge=0, le=10000, description="Core rows skipped before complete-event assembly")
 
 
 class ResearchMapRequest(MapRequest):
@@ -150,6 +182,7 @@ def create_app(
     semantic_replay_runner: Callable | None = None,
     factory_persistence_service: FactoryPersistenceService | None = None,
     factory_module_search_service: FactoryModuleSearchService | None = None,
+    factory_event_service: FactoryEventService | None = None,
 ) -> FastAPI:
     settings = settings or ApiSettings()
     validate_api_mode(settings.mode, settings.target_mode)
@@ -197,6 +230,22 @@ def create_app(
         return FactoryModuleSearchService(
             FactoryMaterializationService(factory_runtime_service(), archive, projections),
             reader,
+        )
+
+    def factory_event_runtime() -> FactoryEventService:
+        if factory_event_service is not None:
+            return factory_event_service
+        return FactoryEventService(
+            factory_runtime_service(),
+            FactoryArchiveStore(settings.factory_archive_dir),
+            ClickHouseFactoryCore(
+                host=settings.clickhouse_host,
+                port=settings.clickhouse_http_port,
+                username=settings.clickhouse_user,
+                password=settings.clickhouse_password,
+                database=settings.clickhouse_database,
+            ),
+            factory_module_search_runtime(),
         )
 
     @asynccontextmanager
@@ -307,6 +356,25 @@ def create_app(
                     materialize=request.materialize,
                     filters=request.filters,
                     limit=request.limit,
+                )
+            except ValueError as error:
+                return _with_run_id({"ok": False, "error": str(error), "errors": [str(error)]}, http_request)
+            return _with_run_id(result.model_dump(mode="json"), http_request)
+
+        @app.post("/v1/factory/events/search", dependencies=[Depends(authorize)])
+        def search_factory_events(request: FactoryEventSearchRequest, http_request: HttpRequest) -> dict:
+            try:
+                result = factory_event_runtime().search(
+                    tenant_id=request.tenant_id,
+                    record_id=request.record_id,
+                    received_start=request.received_start,
+                    received_before=request.received_before,
+                    event_type=request.event_type,
+                    event_severity=request.event_severity,
+                    message_contains=request.message_contains,
+                    materialize=request.materialize,
+                    limit=request.limit,
+                    offset=request.offset,
                 )
             except ValueError as error:
                 return _with_run_id({"ok": False, "error": str(error), "errors": [str(error)]}, http_request)

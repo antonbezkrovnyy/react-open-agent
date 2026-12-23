@@ -199,7 +199,7 @@ Backend обязан отдать собранное событие целико
 - Frontend использует только наш HTTP API; прямого доступа к Polaris/SeaweedFS/ClickHouse у него нет.
 - Tenant predicates и allowlisted filters остаются на backend. S3/Polaris credentials и внутренние paths не отдаются.
 
-## 9. Текущее состояние после Stage 4B/4C
+## 9. Текущее состояние после Stage 4B/4C/4D
 
 Local Parquet Stage 4B и target lakehouse Stage 4C реализованы и приняты. Migration 0009 хранит deterministic source
 sets, migration 0010 связывает их с `iceberg_table + snapshot_id`. Root Compose использует SeaweedFS 4.59,
@@ -216,17 +216,21 @@ snapshot IDs не отдаются через module-search DTO.
 failed-commit non-readiness, multipart 16 MiB + Range/List, Polaris JDBC, archive/Core recovery и cross-tenant denial
 без LLM/cases/MP artifacts. Report — `src/runtime_gateway/tmp/factory_runtime_docker.report.json`.
 
-Autonomous Factory research, Taxonomy Dream, Factory reverse requirements, полное assembled-event query API и
-финальная интеграционная приёмка ещё не реализованы. Перед последующими изменениями по-прежнему проверять
-`git status -sb` и diff: working tree общий с другой работой владельца, reset/overwrite чужих файлов запрещены.
+Stage 4D добавляет `/v1/factory/events/search`: tenant-scoped Core filters и полное
+`core + applied_modules + lineage + releases`. Backend повторно проверяет archived replay и читает каждый applied
+module через общий projection search с day-range + exact `record_id`. Partial coverage возвращает
+`materialization_required|materialization_incomplete` с `missing_modules` и никогда — частичное событие. Live
+acceptance подтвердил incomplete → auto → ready → restart на двух полных событиях.
+
+Autonomous Factory research, Taxonomy Dream, Factory reverse requirements и финальная интеграционная приёмка ещё не
+реализованы. Перед последующими изменениями по-прежнему проверять `git status -sb` и diff: working tree общий с
+другой работой владельца, reset/overwrite чужих файлов запрещены.
 
 ## 10. Порядок продолжения
 
-1. Добавить frontend-shaped query API, которое возвращает полное `core + applied_modules + lineage + releases`,
-   не требуя от frontend самостоятельно сшивать Core и projections.
-2. Затем autonomous Factory research и Factory reverse requirements с собственными live gates.
-3. Реализовать Taxonomy Dream и общий maintenance contour с regression equivalence и read-only evidence APIs.
-4. Завершить финальную интеграционную приёмку всех обязательных сценариев без переноса неподтверждённых статусов.
+1. Реализовать autonomous Factory research и Factory reverse requirements с собственными live gates.
+2. Реализовать Taxonomy Dream и общий maintenance contour с regression equivalence и read-only evidence APIs.
+3. Завершить финальную интеграционную приёмку всех обязательных сценариев без переноса неподтверждённых статусов.
 
 ## 11. Что не трогать без явного намерения владельца
 
