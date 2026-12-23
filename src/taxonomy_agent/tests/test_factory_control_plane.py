@@ -573,3 +573,9 @@ def test_api_mode_defaults_to_factory_and_rejects_mp_controller_before_runtime()
     invalid = ApiSettings(mode="factory").model_copy(update={"target_mode": "mp"})
     with pytest.raises(ValueError, match="config_mode_mismatch:mode=factory:target_mode=mp"):
         create_app(invalid)
+
+
+def test_iceberg_backend_requires_complete_service_owned_configuration():
+    with pytest.raises(ValidationError) as raised:
+        ApiSettings(factory_projection_backend="iceberg", factory_iceberg_credential="")
+    assert "factory_iceberg_config_invalid" in str(raised.value)

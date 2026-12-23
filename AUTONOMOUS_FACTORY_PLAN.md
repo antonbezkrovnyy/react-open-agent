@@ -58,8 +58,15 @@
   source set. Изолированный Docker acceptance подтвердил cold `auto` → warm `never` → restart `never` с теми же
   generation/SHA256, archive/Core recovery, ready row и cross-tenant denial без cases/LLM/MP artifacts; report —
   `src/runtime_gateway/tmp/factory_runtime_docker.report.json`.
-- **Этапы 5–7 и target lake integration не выполнены.** SeaweedFS + Iceberg + Polaris, autonomous Factory research,
-  Taxonomy Dream, Factory reverse-цепочку и полное assembled-event query API пока нельзя считать готовыми.
+- **Этап 4C (target lakehouse) выполнен.** Migration 0010 связывает source set с `iceberg_table + snapshot_id`.
+  Root Compose использует SeaweedFS 4.59, Iceberg/PyIceberg, Polaris 1.9.1 с JDBC metadata в `polaris_schema` общей
+  PostgreSQL БД и ClickHouse 26.8.71.3 LTS `DataLakeCatalog`. Каждый exact source set публикуется одним atomic
+  delete+append snapshot; search читает только pinned snapshot с tenant/range/allowlisted predicates. Bootstrap
+  bucket/catalog/grants идемпотентен и проверяет storage config. Isolated acceptance подтвердил все FieldTypes,
+  cold/warm/restart reuse, late-arrival second snapshot, failed-commit non-readiness, multipart 16 MiB + Range/List,
+  Polaris JDBC после restart и cross-tenant denial без cases/LLM/MP artifacts; report обновлён в том же файле.
+- **Этапы 5–7 не выполнены.** Autonomous Factory research, Taxonomy Dream, Factory reverse-цепочку и полное
+  assembled-event query API пока нельзя считать готовыми.
 
 ## 1. Цель
 
@@ -399,9 +406,10 @@ source set и commit, а не молча подменяют готовое по�
 сценарий. Frontend подключается только к нашему HTTP API и никогда — напрямую к Polaris/SeaweedFS/ClickHouse;
 tenant predicates и allowlisted filters остаются на backend.
 
-Этот контур подключается отдельным integration stage после local Parquet acceptance. Обязательные доказательства:
-SeaweedFS upload/Range/List/Multipart, Iceberg write/commit, Polaris REST, ClickHouse read-back всех FieldTypes,
+Контур подключён после local Parquet acceptance и принят на реальном isolated stack: SeaweedFS
+upload/Range/List/Multipart, Iceberg write/commit, Polaris REST, ClickHouse read-back всех FieldTypes,
 cold/warm module queries, late-arrival source-set replacement, failed-commit non-readiness и cross-tenant denial.
+Snapshots остаются внутренними commit identities и не отдаются frontend через module-search DTO.
 
 ### 7.3. Storage failures и recovery
 

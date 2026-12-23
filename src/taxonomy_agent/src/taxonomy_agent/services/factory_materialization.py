@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import threading
+from typing import Protocol
 
 import pyarrow as pa
 from sqlalchemy.orm import Session
@@ -14,7 +15,7 @@ from taxonomy_agent.engine.factory import apply_factory
 from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.factory_archive import FactoryArchiveError, FactoryArchiveStore
 from taxonomy_agent.services.factory_projection_schema import ProjectionSchema, module_schema, projection_row, rows_to_table
-from taxonomy_agent.services.factory_projection_store import FactoryProjectionStore, ProjectionIdentity
+from taxonomy_agent.services.factory_projection_store import PhysicalProjection, ProjectionIdentity
 from taxonomy_agent.storage import factory_materializations
 from taxonomy_agent.storage.db import engine, session_scope
 
@@ -49,10 +50,36 @@ class ProjectionPlan:
         )
 
 
+class ProjectionStore(Protocol):
+    """Physical generation backend consumed by the shared materialization state machine."""
+
+    kind: str
+
+    def write(
+        self,
+        identity: ProjectionIdentity,
+        schema: ProjectionSchema,
+        table: pa.Table,
+        *,
+        replace_invalid: bool = False,
+    ) -> PhysicalProjection: ...
+
+    def read_validated(
+        self,
+        identity: ProjectionIdentity,
+        schema: ProjectionSchema,
+        *,
+        physical_sha256: str,
+        row_count: int,
+        iceberg_table: str | None = None,
+        snapshot_id: int | None = None,
+    ) -> PhysicalProjection: ...
+
+
 class FactoryMaterializationService:
     """Build exact current module coverage without touching ingestion archive or Core."""
 
-    def __init__(self, factory: FactoryService, archive: FactoryArchiveStore, projections: FactoryProjectionStore):
+    def __init__(self, factory: FactoryService, archive: FactoryArchiveStore, projections: ProjectionStore):
         self._factory = factory
         self._archive = archive
         self._projections = projections
@@ -134,7 +161,7 @@ class FactoryMaterializationService:
             "file_id": plan.source_set_hash,
             "tenant_id": plan.tenant_id,
             "module_name": plan.module.name,
-            "kind": "parquet",
+            "kind": self._projections.kind,
             "factory_release": plan.factory_release,
             "factory_content_hash": plan.factory_content_hash,
             "module_content_hash": plan.module.content_hash,
@@ -143,6 +170,8 @@ class FactoryMaterializationService:
             "range_end": plan.received_before.isoformat(),
             "source_set_hash": plan.source_set_hash,
             "physical_sha256": None,
+            "iceberg_table": None,
+            "snapshot_id": None,
             "bytes": None,
             "row_count": None,
             "min_received": None,
@@ -160,6 +189,8 @@ class FactoryMaterializationService:
             plan.schema,
             physical_sha256=record.physical_sha256 or "",
             row_count=record.row_count or 0,
+            iceberg_table=record.iceberg_table,
+            snapshot_id=record.snapshot_id,
         )
         return factory_materializations.public_file(record)
 
@@ -206,6 +237,8 @@ class FactoryMaterializationService:
                         row_count=physical.row_count,
                         min_received=physical.min_received,
                         max_received=physical.max_received,
+                        iceberg_table=physical.iceberg_table,
+                        snapshot_id=physical.snapshot_id,
                     )
                     return factory_materializations.public_file(record)
             except Exception as error:

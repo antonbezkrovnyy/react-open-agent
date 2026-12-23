@@ -8,16 +8,37 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_root_compose_contains_only_deterministic_runtime_services():
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    for service in ("postgres", "searxng", "parser", "normalization", "clickhouse", "taxonomy", "gateway"):
+    for service in (
+        "postgres",
+        "searxng",
+        "parser",
+        "normalization",
+        "clickhouse",
+        "seaweedfs",
+        "polaris-schema",
+        "polaris-bootstrap",
+        "polaris",
+        "polaris-setup",
+        "taxonomy",
+        "gateway",
+    ):
         assert f"\n  {service}:\n" in compose
     assert 'PARSER_API_WORKER_ENABLED: "false"' in compose
     assert "PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?" in compose
     assert "RUNTIME_TAXONOMY_MODE: ${TAXONOMY_MODE:-factory}" in compose
     assert "factory-archive:/var/lib/clickhouse/user_files/factory:ro" in compose
     assert 'user: "101:101"' in compose
+    assert "clickhouse/clickhouse-server:26.8.71.3" in compose
+    assert "chrislusf/seaweedfs:4.59" in compose
+    assert "apache/polaris:1.9.1" in compose
+    assert "apache/polaris-admin-tool:1.9.1" in compose
+    assert "TAXONOMY_FACTORY_PROJECTION_BACKEND: ${TAXONOMY_FACTORY_PROJECTION_BACKEND:-iceberg}" in compose
+    assert "POLARIS_PERSISTENCE_TYPE: relational-jdbc" in compose
+    assert "CREATE SCHEMA IF NOT EXISTS polaris_schema" in compose
+    assert "minio" not in compose.lower()
     assert "src/web" not in compose
     assert "rust_log_data_plane" not in compose
-    for port in ("8123", "8800", "8801", "8802", "8880", "55434"):
+    for port in ("8123", "8333", "8181", "8182", "8800", "8801", "8802", "8880", "55434"):
         assert f"{port}" in compose
 
 

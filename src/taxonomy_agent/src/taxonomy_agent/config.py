@@ -32,6 +32,40 @@ class ApiSettings(BaseSettings):
     clickhouse_user: str = Field(default="default", validation_alias="TAXONOMY_CLICKHOUSE_USER")
     clickhouse_password: str | None = Field(default=None, validation_alias="TAXONOMY_CLICKHOUSE_PASSWORD")
     clickhouse_database: str = Field(default="factory", validation_alias="TAXONOMY_CLICKHOUSE_DATABASE")
+    factory_projection_backend: Literal["parquet", "iceberg"] = Field(
+        default="parquet",
+        validation_alias="TAXONOMY_FACTORY_PROJECTION_BACKEND",
+    )
+    factory_iceberg_rest_uri: str = Field(
+        default="http://127.0.0.1:8181/api/catalog",
+        validation_alias="TAXONOMY_FACTORY_ICEBERG_REST_URI",
+    )
+    factory_iceberg_credential: str = Field(
+        default="root:s3cr3t",
+        validation_alias="TAXONOMY_FACTORY_ICEBERG_CREDENTIAL",
+    )
+    factory_iceberg_oauth2_server_uri: str = Field(
+        default="http://127.0.0.1:8181/api/catalog/v1/oauth/tokens",
+        validation_alias="TAXONOMY_FACTORY_ICEBERG_OAUTH2_SERVER_URI",
+    )
+    factory_modules_warehouse_uri: str = Field(
+        default="s3://factory-modules",
+        validation_alias="TAXONOMY_FACTORY_MODULES_WAREHOUSE_URI",
+    )
+    factory_s3_endpoint: str = Field(
+        default="http://127.0.0.1:8333",
+        validation_alias="TAXONOMY_FACTORY_S3_ENDPOINT",
+    )
+    factory_s3_access_key_id: str = Field(default="factory_access", validation_alias="TAXONOMY_FACTORY_S3_ACCESS_KEY_ID")
+    factory_s3_secret_access_key: str = Field(
+        default="factory_secret",
+        validation_alias="TAXONOMY_FACTORY_S3_SECRET_ACCESS_KEY",
+    )
+    factory_s3_region: str = Field(default="us-east-1", validation_alias="TAXONOMY_FACTORY_S3_REGION")
+    clickhouse_lake_database: str = Field(
+        default="factory_lake",
+        validation_alias="TAXONOMY_CLICKHOUSE_LAKE_DATABASE",
+    )
     mode: Literal["mp", "factory"] = Field(default="factory", validation_alias="TAXONOMY_MODE")
     target_mode: Literal["native", "mp"] = Field(default="native", validation_alias="TAXONOMY_TARGET_MODE")
     taxonomy: Literal["mp_siem_8.0", "mp_siem_28.0"] = Field(
@@ -42,6 +76,18 @@ class ApiSettings(BaseSettings):
     @model_validator(mode="after")
     def check_mode(self) -> "ApiSettings":
         validate_api_mode(self.mode, self.target_mode)
+        if self.factory_projection_backend == "iceberg" and (
+            not self.factory_iceberg_rest_uri.strip()
+            or not self.factory_iceberg_credential.strip()
+            or not self.factory_iceberg_oauth2_server_uri.strip()
+            or not self.factory_modules_warehouse_uri.startswith("s3://")
+            or not self.factory_s3_endpoint.strip()
+            or not self.factory_s3_access_key_id.strip()
+            or not self.factory_s3_secret_access_key.strip()
+            or not self.factory_s3_region.strip()
+            or not self.clickhouse_lake_database.strip()
+        ):
+            raise ValueError("factory_iceberg_config_invalid")
         return self
 
     def public_dict(self) -> dict[str, object]:
@@ -66,5 +112,11 @@ class ApiSettings(BaseSettings):
                 "clickhouse_database": "<redacted>",
                 "clickhouse_user": "<redacted>",
                 "clickhouse_password": bool(self.clickhouse_password),
+                "projection_backend": self.factory_projection_backend,
+                "iceberg_rest_uri": "<redacted>",
+                "iceberg_credential": bool(self.factory_iceberg_credential),
+                "s3_endpoint": "<redacted>",
+                "s3_access_key_id": "<redacted>",
+                "s3_secret_access_key": bool(self.factory_s3_secret_access_key),
             }
         return result

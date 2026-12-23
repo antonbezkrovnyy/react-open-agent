@@ -127,7 +127,7 @@ network_v1:
 Table location:
 
 ```text
-s3://factory-modules/<namespace>/<module_name>/
+s3://factory-modules/<namespace>/<module_name>__<schema_hash_prefix>/
 ```
 
 Внутри таблицы Iceberg writer управляет `metadata/` и `data/` сам. Не формируем вручную каждый S3 key.
@@ -136,14 +136,15 @@ s3://factory-modules/<namespace>/<module_name>/
 projection материализуется под своим собственным domain/module name:
 
 ```text
-s3://factory-modules/factory/origin_v1/
-s3://factory-modules/factory/network_v1/
+s3://factory-modules/factory/origin_v1__<16-hex-schema-prefix>/
+s3://factory-modules/factory/network_v1__<16-hex-schema-prefix>/
 ```
 
-Партиционирование — кандидат, а не окончательный hardcode:
+Schema prefix изолирует несовместимые physical tables; полный schema hash обязателен в table properties и при его
+mismatch запись отклоняется. Партиционирование первого среза:
 
 ```text
-bucket(tenant_id, N) + day(received_timestamp)
+bucket(tenant_id, 16) + day(received_timestamp)
 ```
 
 `hour(received_timestamp)` добавлять только после benchmarks, чтобы не создать массу мелких файлов.
@@ -151,11 +152,10 @@ bucket(tenant_id, N) + day(received_timestamp)
 Пример логического data layout, который writer может создать:
 
 ```text
-origin_v1/data/
+origin_v1__<schema-prefix>/data/
   tenant_id_bucket=17/
     received_timestamp_day=2026-12-22/
-      received_timestamp_hour=14/
-        <source_set_hash>-<uuid>.parquet
+      <writer-generated-uuid>.parquet
 ```
 
 Правила:
@@ -199,34 +199,34 @@ Backend обязан отдать собранное событие целико
 - Frontend использует только наш HTTP API; прямого доступа к Polaris/SeaweedFS/ClickHouse у него нет.
 - Tenant predicates и allowlisted filters остаются на backend. S3/Polaris credentials и внутренние paths не отдаются.
 
-## 9. Текущее состояние после local Stage 4B
+## 9. Текущее состояние после Stage 4B/4C
 
-Local Parquet Stage 4B реализован и принят. Migration 0009, deterministic source-set catalog, typed module search,
-`materialize=never|auto`, archived-result replay и physical/logical read-back работают через существующий generic
-`apply_factory`. Corrupt archive и replay mismatch не пропускаются; valid Parquet с другими logical rows не
-перезаписывается; naive ClickHouse timestamps декодируются как UTC.
+Local Parquet Stage 4B и target lakehouse Stage 4C реализованы и приняты. Migration 0009 хранит deterministic source
+sets, migration 0010 связывает их с `iceberg_table + snapshot_id`. Root Compose использует SeaweedFS 4.59,
+Iceberg/PyIceberg, Polaris 1.9.1 с JDBC metadata в `polaris_schema` общей PostgreSQL БД и ClickHouse 26.8.71.3 LTS
+`DataLakeCatalog`. Local Parquet остаётся isolated-test fallback.
+
+Каждый exact source set публикуется одним atomic delete+append snapshot через тот же `apply_factory`; retry находит
+существующий commit по snapshot property, search читает только pinned snapshot с tenant/range/allowlisted predicates.
+Bootstrap bucket/catalog/grants идемпотентен и отклоняет storage-config mismatch. Credentials, internal paths и
+snapshot IDs не отдаются через module-search DTO.
 
 Проверки включают focused unit/API tests, полный fast и PostgreSQL DB/migration gate. Изолированный Docker acceptance
-дополнительно подтвердил cold `auto` → warm `never` → restart `never`, неизменные source-set/generation/SHA256,
-typed `origin_v1` read-back, archive/Core recovery и cross-tenant denial без LLM/cases/MP artifacts. Report —
-`src/runtime_gateway/tmp/factory_runtime_docker.report.json`.
+подтвердил все FieldTypes, cold `auto` → warm `never` → restart `never`, late-arrival source-set snapshot,
+failed-commit non-readiness, multipart 16 MiB + Range/List, Polaris JDBC, archive/Core recovery и cross-tenant denial
+без LLM/cases/MP artifacts. Report — `src/runtime_gateway/tmp/factory_runtime_docker.report.json`.
 
-Это acceptance только local Parquet среза. SeaweedFS + Iceberg + Polaris, autonomous Factory research, Taxonomy Dream,
-Factory reverse requirements, полное assembled-event query API и финальная интеграционная приёмка ещё не реализованы.
-Перед последующими изменениями по-прежнему проверять `git status -sb` и diff: working tree общий с другой работой
-владельца, reset/overwrite чужих файлов запрещены.
+Autonomous Factory research, Taxonomy Dream, Factory reverse requirements, полное assembled-event query API и
+финальная интеграционная приёмка ещё не реализованы. Перед последующими изменениями по-прежнему проверять
+`git status -sb` и diff: working tree общий с другой работой владельца, reset/overwrite чужих файлов запрещены.
 
 ## 10. Порядок продолжения
 
-1. Реализовать SeaweedFS + Iceberg + Polaris integration отдельным этапом, сначала доказав совместимость ClickHouse.
-   Текущий pinned `24.8.14` нельзя автоматически считать совместимым с актуальной `DataLakeCatalog` документацией.
-2. Принять на реальном isolated stack: SeaweedFS upload/Range/List/Multipart, Iceberg write/commit, Polaris REST,
-   все FieldTypes, cold auto → warm never, late-arrival source-set replacement, failed commit non-readiness,
-   retry/restart и cross-tenant denial.
-3. Добавить frontend-shaped query API, которое возвращает полное `core + applied_modules + lineage + releases`,
+1. Добавить frontend-shaped query API, которое возвращает полное `core + applied_modules + lineage + releases`,
    не требуя от frontend самостоятельно сшивать Core и projections.
-4. Затем autonomous Factory research, Taxonomy Dream и Factory reverse requirements с собственными live gates.
-5. Завершить финальную интеграционную приёмку всех обязательных сценариев без переноса неподтверждённых статусов.
+2. Затем autonomous Factory research и Factory reverse requirements с собственными live gates.
+3. Реализовать Taxonomy Dream и общий maintenance contour с regression equivalence и read-only evidence APIs.
+4. Завершить финальную интеграционную приёмку всех обязательных сценариев без переноса неподтверждённых статусов.
 
 ## 11. Что не трогать без явного намерения владельца
 

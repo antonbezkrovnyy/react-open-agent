@@ -32,6 +32,8 @@ class PhysicalProjection:
     row_count: int
     min_received: str | None
     max_received: str | None
+    iceberg_table: str | None = None
+    snapshot_id: int | None = None
 
 
 def tenant_path_hash(tenant_id: str) -> str:
@@ -41,6 +43,8 @@ def tenant_path_hash(tenant_id: str) -> str:
 
 class FactoryProjectionStore:
     """Write one Parquet generation per source set below the existing Factory archive volume."""
+
+    kind = "parquet"
 
     def __init__(self, archive_root: str | Path):
         root = Path(archive_root) / "projections"
@@ -176,8 +180,12 @@ class FactoryProjectionStore:
         *,
         physical_sha256: str,
         row_count: int,
+        iceberg_table: str | None = None,
+        snapshot_id: int | None = None,
     ) -> PhysicalProjection:
         """Accept only exact ready files whose physical and logical read-back matches the catalog."""
+        if iceberg_table is not None or snapshot_id is not None:
+            raise ValueError("factory_projection_identity_conflict")
         return self._read_validated_path(
             self._path(identity),
             schema,
@@ -192,8 +200,17 @@ class FactoryProjectionStore:
         *,
         physical_sha256: str,
         row_count: int,
+        iceberg_table: str | None = None,
+        snapshot_id: int | None = None,
     ) -> list[dict[str, object]]:
         """Read logical rows only after full ready-file validation."""
         path = self._path(identity)
-        self.read_validated(identity, schema, physical_sha256=physical_sha256, row_count=row_count)
+        self.read_validated(
+            identity,
+            schema,
+            physical_sha256=physical_sha256,
+            row_count=row_count,
+            iceberg_table=iceberg_table,
+            snapshot_id=snapshot_id,
+        )
         return pq.read_table(path).to_pylist()

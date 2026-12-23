@@ -1,7 +1,7 @@
 """Typed lazy-Parquet module search over exact ready coverage and ClickHouse file()."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 import clickhouse_connect
@@ -10,6 +10,20 @@ from taxonomy_agent.domain.models.factory_projection import FactoryModuleSearchR
 from taxonomy_agent.services.factory_materialization import FactoryMaterializationService, ProjectionPlan
 from taxonomy_agent.services.factory_projection_schema import decode_row, validate_filters, validate_range
 from taxonomy_agent.services.factory_projection_store import FactoryProjectionStore
+
+
+class ProjectionReader(Protocol):
+    """Storage-specific exact-generation reader used by the shared module-search state machine."""
+
+    def read(
+        self,
+        plan: ProjectionPlan,
+        file: FactoryProjectionFile,
+        filters: dict[str, object],
+        limit: int,
+    ) -> list[dict[str, object]]: ...
+
+    def close(self) -> None: ...
 
 
 class ClickHouseProjectionReader:
@@ -69,7 +83,7 @@ class ClickHouseProjectionReader:
 class FactoryModuleSearchService:
     """Resolve exact current coverage, optionally materialize it, then return typed rows."""
 
-    def __init__(self, materialization: FactoryMaterializationService, reader: ClickHouseProjectionReader):
+    def __init__(self, materialization: FactoryMaterializationService, reader: ProjectionReader):
         self._materialization = materialization
         self._reader = reader
 

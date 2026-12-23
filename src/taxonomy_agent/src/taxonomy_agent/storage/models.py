@@ -1,6 +1,6 @@
 """ORM persistence records; domain meaning remains in taxonomy_agent.domain."""
 
-from sqlalchemy import Boolean, Index, Integer, LargeBinary, String, Text
+from sqlalchemy import BigInteger, Boolean, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from taxonomy_agent.storage.db import Base, JSON_VALUE
@@ -84,7 +84,7 @@ class TaxonomyFactoryRecordStateRecord(Base):
 
 
 class TaxonomyFactoryMaterializationRecord(Base):
-    """One immutable lazy-Parquet module projection generation and its current physical state."""
+    """One immutable lazy module projection generation and its current physical state."""
 
     __tablename__ = "taxonomy_factory_materializations"
 
@@ -101,6 +101,8 @@ class TaxonomyFactoryMaterializationRecord(Base):
     range_end: Mapped[str] = mapped_column(String)
     source_set_hash: Mapped[str] = mapped_column(String)
     physical_sha256: Mapped[str | None] = mapped_column(String, nullable=True)
+    iceberg_table: Mapped[str | None] = mapped_column(String, nullable=True)
+    snapshot_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     row_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     min_received: Mapped[str | None] = mapped_column(String, nullable=True)

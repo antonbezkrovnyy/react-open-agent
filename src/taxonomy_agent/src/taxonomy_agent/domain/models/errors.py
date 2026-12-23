@@ -101,6 +101,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Use an existing exact Factory release; cross-release module search is not supported", dynamic=True),
     _spec("factory_module_not_found", "The requested module is absent from the exact Factory release",
           "Search a declared module in the exact Factory release", dynamic=True),
+    _spec("factory_iceberg_config_invalid", "The Iceberg projection backend is missing required REST or S3 configuration",
+          "Configure the Polaris REST credential, warehouse URI, SeaweedFS endpoint and static S3 credentials"),
     _spec("factory_projection_range_invalid", "Factory module search received an invalid received-time range",
           "Use an aware nonempty range no longer than 31 days"),
     _spec("factory_projection_filter_invalid", "A module equality filter is undeclared, too large or has the wrong type",

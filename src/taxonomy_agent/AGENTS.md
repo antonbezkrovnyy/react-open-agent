@@ -142,6 +142,12 @@ text/content_hash. Индекс
   после hash/schema/row-count/logical read-back. Corrupt archive/replay mismatch не дают `empty`; valid Parquet с
   другими logical rows не перезаписывается. ClickHouse читает только catalog-selected file с tenant/range predicates;
   naive driver timestamps трактуются явно как UTC. Late arrivals создают новый `source_set_hash`.
+- Migration 0010 добавляет `iceberg_table + snapshot_id` к semantic readiness. Root Compose использует
+  `TAXONOMY_FACTORY_PROJECTION_BACKEND=iceberg`: PyIceberg публикует каждый exact source set одним atomic
+  delete+append snapshot, retry ищет commit по snapshot property, а ClickHouse 26.8 LTS читает только pinned
+  snapshot через `DataLakeCatalog` с tenant/range predicates. Polaris 1.9.1 хранит metadata в отдельной
+  `polaris_schema` общей PostgreSQL БД; SeaweedFS 4.59 хранит bytes. Static S3 credentials без STS не покидают
+  backend, bootstrap catalog/grants/bucket идемпотентен и отклоняет storage-config mismatch.
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
@@ -207,7 +213,7 @@ just test-fast     # только pytest; БД не нужна
   нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
 - Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
   Outbox, Factory research, Taxonomy Dream и scheduled workers отсутствуют намеренно; durable requirement resume
-  реализован для MP. Local Parquet/ClickHouse module search реализован; SeaweedFS + Iceberg + Polaris,
+  реализован для MP. Local Parquet и SeaweedFS + Iceberg + Polaris module search реализованы;
   полное assembled-event query API и Factory reverse requirements — следующие этапы.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

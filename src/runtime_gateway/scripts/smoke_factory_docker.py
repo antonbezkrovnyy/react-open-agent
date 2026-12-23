@@ -131,6 +131,15 @@ def build_genesis(observation):
     received = datetime.fromisoformat(RECORD_METADATA["received_timestamp"]).astimezone(timezone.utc)
     occurred = datetime.fromisoformat(event_time).astimezone(timezone.utc)
     expected_origin = {"origin_ip": origin_ip}
+    expected_all_types = {
+        "text": "example",
+        "signed": -42,
+        "ratio": 1.25,
+        "flag": True,
+        "address": "2001:db8::1",
+        "occurred": occurred.isoformat().replace("+00:00", "Z"),
+        "payload": {"nested": [1, False, None]},
+    }
     expected_core = FactoryCore(
         record_id=record.record_id,
         tenant_id=record.tenant_id,
@@ -171,6 +180,47 @@ def build_genesis(observation):
             reason="Without event_source evidence there is no proven observer address",
         )],
     )
+    all_types_values = {
+        **expected_all_types,
+        "address": "2001:0db8::1",
+        "occurred": event_time,
+    }
+    all_types = FactoryModuleDefinition(
+        name="all_types",
+        description="Ordinary generic projection covering every supported Factory field type",
+        fields=[
+            FactoryModuleField(
+                name=name,
+                type=field_type,
+                description=f"Declared {field_type} value used by the typed module-search consumer",
+                consumer=f"Read and filter {name} through the generic Factory projection API",
+            )
+            for name, field_type in {
+                "text": "string",
+                "signed": "integer",
+                "ratio": "number",
+                "flag": "boolean",
+                "address": "ip",
+                "occurred": "timestamp",
+                "payload": "json",
+            }.items()
+        ],
+        applicability=FactoryApplicability(
+            all_of=[FactoryCondition(field="event_source", present=True)],
+        ),
+        mappings=[
+            FactoryMappingRule(target=name, source_kind="constant", constant=all_types_values[name])
+            for name in all_types_values
+        ],
+        positive_evidence=[FactoryPositiveModuleEvidence(
+            input=observation,
+            expected_values=expected_all_types,
+        )],
+        negative_evidence=[FactoryNegativeModuleEvidence(
+            input=negative_observation,
+            reason="Without event_source evidence the all-types projection is not applicable",
+        )],
+    )
     mapping = FactoryMappingDefinition(
         parser_id=observation.parser.parser_id,
         normalization_release=observation.parser.normalization_release,
@@ -189,7 +239,7 @@ def build_genesis(observation):
         evidence=[FactoryMappingEvidence(
             input=record,
             expected_core=expected_core,
-            expected_modules={"origin_v1": expected_origin},
+            expected_modules={"origin_v1": expected_origin, "all_types": expected_all_types},
         )],
     )
     return FactorySnapshot(
@@ -200,10 +250,10 @@ def build_genesis(observation):
                 value="configuration_change",
                 description="A proven mutation of an application configuration pool",
                 aliases=["pool_group_deleted"],
-                module_refs=["origin_v1"],
+                module_refs=["origin_v1", "all_types"],
             )],
         ),
-        modules=[origin],
+        modules=[origin, all_types],
         mappings=[mapping],
     ).identified()
 
@@ -226,7 +276,8 @@ def assert_factory_success(response: httpx.Response, active_factory) -> dict:
     assert core["event_severity"] is None and core["message"] is None
     origin = next(item for item in result["applied_modules"] if item["name"] == "origin_v1")
     assert origin["values"] == {"origin_ip": "192.0.2.1"}
-    assert origin["content_hash"] == active_factory.modules[0].content_hash
+    registered_origin = next(item for item in active_factory.modules if item.name == "origin_v1")
+    assert origin["content_hash"] == registered_origin.content_hash
     origin_lineage = next(item for item in result["lineage"] if item["field"] == "origin_v1.origin_ip")
     assert origin_lineage["value"] == "192.0.2.1"
     assert origin_lineage["source_value"] == "192.0.2.1"
@@ -390,7 +441,11 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         "factory_release": active_factory.version,
         "factory_content_hash": active_factory.content_hash,
         "event_type": restarted["result"]["core"]["event_type"],
-        "origin_v1": restarted["result"]["applied_modules"][0]["values"],
+        "origin_v1": next(
+            item["values"]
+            for item in restarted["result"]["applied_modules"]
+            if item["name"] == "origin_v1"
+        ),
         "releases": restarted["releases"],
         "identical_before_restart": True,
         "identical_after_restart": True,
@@ -415,6 +470,10 @@ def main() -> None:
         "RUNTIME_API_PUBLISH_PORT": "0",
         "RUNTIME_POSTGRES_PUBLISH_PORT": "0",
         "RUNTIME_SEARXNG_PUBLISH_PORT": "0",
+        "CLICKHOUSE_HTTP_PUBLISH_PORT": "0",
+        "SEAWEEDFS_S3_PUBLISH_PORT": "0",
+        "POLARIS_API_PUBLISH_PORT": "0",
+        "POLARIS_MANAGEMENT_PUBLISH_PORT": "0",
         "RUNTIME_DATABASE_URL": "",
         "RUNTIME_API_BEARER_TOKEN": "",
         "RUNTIME_UPSTREAM_BEARER_TOKEN": "",

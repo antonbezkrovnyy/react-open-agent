@@ -1,0 +1,20 @@
+{
+  "identities": [
+    {
+      "name": "factory",
+      "credentials": [
+        {
+          "accessKey": "factory_access",
+          "secretKey": "factory_secret"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "List",
+        "Tagging",
+        "Write"
+      ]
+    }
+  ]
+}

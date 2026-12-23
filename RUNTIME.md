@@ -29,6 +29,9 @@ docker compose up -d --build --wait
 | Normalization API | `http://127.0.0.1:8801` |
 | Taxonomy API | `http://127.0.0.1:8802` |
 | PostgreSQL | `127.0.0.1:55434` |
+| ClickHouse | `127.0.0.1:8123` |
+| SeaweedFS S3 | `127.0.0.1:8333` |
+| Polaris REST / health | `127.0.0.1:8181` / `127.0.0.1:8182` |
 | SearXNG | `127.0.0.1:58082` |
 
 SearXNG — backend поиска документации, не Web UI. Web и Rust в стек не входят.
@@ -276,14 +279,23 @@ Typed module search доступен через Gateway и Taxonomy `POST /v1/fa
 }
 ```
 
-`materialize="never"` — default и не создаёт catalog/Parquet writes: без exact ready coverage возвращается
+`materialize="never"` — default и не создаёт catalog/Iceberg writes: без exact ready coverage возвращается
 `materialization_required` или `stale`. `materialize="auto"` повторно исполняет exact archived input тем же
-`apply_factory`, сверяет полный expected result, создаёт immutable source-set Parquet и публикует readiness только
+`apply_factory`, сверяет полный expected result, создаёт один atomic source-set snapshot и публикует readiness только
 после physical/logical read-back. Ответ содержит typed common/module fields, `source_set_hash`, generation и physical
-hash, но не содержит S3/host paths. Late arrivals создают новый source set; corrupt archive, replay mismatch и
-valid-file identity conflict не выдаются за `empty` или успешное покрытие. ClickHouse выполняет только tenant/range
-и allowlisted equality predicates над catalog-selected файлами. Real acceptance — `smoke_factory_runtime_docker.py`:
-он подтверждает archive/Core recovery, cold `auto`, warm `never`, тот же projection после restart и cross-tenant denial.
+fingerprint, но не содержит S3/host paths, credentials или snapshot ID. Late arrivals создают новый source set и
+commit; corrupt archive, replay mismatch и identity conflict не выдаются за `empty` или успешное покрытие.
+ClickHouse выполняет только tenant/range и allowlisted equality predicates над pinned snapshot.
+
+Root Compose использует `TAXONOMY_FACTORY_PROJECTION_BACKEND=iceberg`: SeaweedFS 4.59 хранит Parquet bytes,
+Apache Iceberg управляет tables/commits, Polaris 1.9.1 — REST catalog с metadata в отдельной `polaris_schema`
+общей PostgreSQL БД, а ClickHouse 26.8 LTS читает modules через `DataLakeCatalog(catalog_type='rest')`. Core остаётся
+девятиколоночной MergeTree. Local Parquet остаётся fallback для isolated tests. Bootstrap создаёт/проверяет bucket,
+catalog и grants идемпотентно; static S3 credentials и REST endpoints остаются на backend.
+
+Real acceptance — `smoke_factory_runtime_docker.py`: archive/Core recovery, cold `auto`, warm `never`, все FieldTypes,
+late-arrival source-set snapshot, failed-commit non-readiness, SeaweedFS multipart/Range/List, Polaris JDBC и тот же
+projection после restart с cross-tenant denial. Full assembled-event query API отдельно ещё не реализован.
 
 ### Reverse requirements: Taxonomy → Normalization → Parser (MP mode)
 

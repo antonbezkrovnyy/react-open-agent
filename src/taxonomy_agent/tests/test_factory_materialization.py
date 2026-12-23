@@ -50,6 +50,8 @@ class StoreReader:
             plan.schema,
             physical_sha256=file.physical_sha256,
             row_count=file.row_count,
+            iceberg_table=file.iceberg_table or None,
+            snapshot_id=file.snapshot_id,
         )
         predicates = validate_filters(plan.module, filters)
         filtered = []
@@ -67,13 +69,13 @@ class StoreReader:
         return None
 
 
-def make_search(tmp_path, monkeypatch, snapshot, envelopes):
+def make_search(tmp_path, monkeypatch, snapshot, envelopes, projection_store=None):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'materialization.db'}")
     ensure_schema()
     archive = FactoryArchiveStore(tmp_path / "archive")
     for envelope in envelopes:
         archive.put(envelope)
-    projections = FactoryProjectionStore(tmp_path / "archive")
+    projections = projection_store or FactoryProjectionStore(tmp_path / "archive")
     materialization = FactoryMaterializationService(StubFactory(snapshot), archive, projections)
     reader = StoreReader(projections)
     return FactoryModuleSearchService(materialization, reader), archive, projections, reader

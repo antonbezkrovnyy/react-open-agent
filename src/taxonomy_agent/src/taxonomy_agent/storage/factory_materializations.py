@@ -1,6 +1,7 @@
 """Lazy Parquet materialization catalog persistence and identity checks."""
 
 from datetime import datetime
+from typing import Literal, cast
 
 from sqlalchemy.orm import Session
 
@@ -78,9 +79,13 @@ def mark_ready(
     row_count: int,
     min_received: str | None,
     max_received: str | None,
+    iceberg_table: str | None = None,
+    snapshot_id: int | None = None,
 ) -> None:
-    """Publish physical readiness only after independent Parquet validation."""
+    """Publish physical readiness only after independent projection validation."""
     generation.physical_sha256 = physical_sha256
+    generation.iceberg_table = iceberg_table
+    generation.snapshot_id = snapshot_id
     generation.bytes = bytes
     generation.row_count = row_count
     generation.min_received = min_received
@@ -102,8 +107,11 @@ def public_file(record: TaxonomyFactoryMaterializationRecord) -> FactoryProjecti
         or record.range_end is None
     ):
         raise ValueError("materialization_stale")
+    if record.kind == "iceberg" and (not record.iceberg_table or record.snapshot_id is None):
+        raise ValueError("materialization_stale")
     return FactoryProjectionFile(
         generation_id=record.generation_id,
+        kind=cast(Literal["parquet", "iceberg"], record.kind),
         file_id=record.file_id,
         tenant_id=record.tenant_id,
         module_name=record.module_name,
@@ -113,6 +121,8 @@ def public_file(record: TaxonomyFactoryMaterializationRecord) -> FactoryProjecti
         schema_content_hash=record.schema_content_hash,
         source_set_hash=record.source_set_hash,
         physical_sha256=record.physical_sha256,
+        iceberg_table=record.iceberg_table or "",
+        snapshot_id=record.snapshot_id,
         bytes=record.bytes,
         row_count=record.row_count,
         received_start=datetime.fromisoformat(record.range_start),

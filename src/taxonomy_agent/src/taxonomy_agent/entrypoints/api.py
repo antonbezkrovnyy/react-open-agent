@@ -28,6 +28,8 @@ from taxonomy_agent.services import requirements as requirement_service
 from taxonomy_agent.services.factory import FactoryService
 from taxonomy_agent.services.factory_persistence import FactoryPersistenceService
 from taxonomy_agent.services.factory_archive import FactoryArchiveStore
+from taxonomy_agent.services.factory_iceberg_search import ClickHouseIcebergProjectionReader
+from taxonomy_agent.services.factory_iceberg_store import FactoryIcebergConfig, FactoryIcebergProjectionStore
 from taxonomy_agent.services.factory_materialization import FactoryMaterializationService
 from taxonomy_agent.services.factory_projection_search import (
     ClickHouseProjectionReader,
@@ -173,18 +175,28 @@ def create_app(
         if factory_module_search_service is not None:
             return factory_module_search_service
         archive = FactoryArchiveStore(settings.factory_archive_dir)
-        return FactoryModuleSearchService(
-            FactoryMaterializationService(
-                factory_runtime_service(),
-                archive,
-                FactoryProjectionStore(settings.factory_archive_dir),
-            ),
-            ClickHouseProjectionReader(
+        if settings.factory_projection_backend == "iceberg":
+            iceberg = FactoryIcebergConfig.from_api_settings(settings)
+            projections = FactoryIcebergProjectionStore(iceberg)
+            reader = ClickHouseIcebergProjectionReader(
                 host=settings.clickhouse_host,
                 port=settings.clickhouse_http_port,
                 username=settings.clickhouse_user,
                 password=settings.clickhouse_password,
-            ),
+                database=settings.clickhouse_lake_database,
+                iceberg=iceberg,
+            )
+        else:
+            projections = FactoryProjectionStore(settings.factory_archive_dir)
+            reader = ClickHouseProjectionReader(
+                host=settings.clickhouse_host,
+                port=settings.clickhouse_http_port,
+                username=settings.clickhouse_user,
+                password=settings.clickhouse_password,
+            )
+        return FactoryModuleSearchService(
+            FactoryMaterializationService(factory_runtime_service(), archive, projections),
+            reader,
         )
 
     @asynccontextmanager
