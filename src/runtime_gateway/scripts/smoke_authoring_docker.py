@@ -133,6 +133,21 @@ def main() -> None:
             "-c",
             "import os; assert os.getenv('PARSER_AI_API_KEY'), 'PARSER_AI_API_KEY is required for live authoring'",
         )
+        compose(
+            environment,
+            "exec",
+            "-T",
+            "taxonomy",
+            "python",
+            "-c",
+            (
+                "from mp_siem_sdk import config_from_env; "
+                "c = config_from_env(); "
+                "required = [c.normalizer_cli, c.rcc, c.taxonomy, c.knowledge_base]; "
+                "missing = [str(path) for path in required if not path.is_file()]; "
+                "assert not missing, f'official MP SDK files are unavailable: {missing}'"
+            ),
+        )
         parser = address(environment, "parser", 8800)
         normalization = address(environment, "normalization", 8801)
         taxonomy = address(environment, "taxonomy", 8802)
