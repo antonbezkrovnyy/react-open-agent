@@ -62,9 +62,9 @@ and timestamps do not represent a protocol/envelope version. Preserve format/pro
 envelope or protocol module for decoding compatibility. Every value_map requires a declared normalized
 allowed_values domain and exact coverage of every source value after declared transforms; do not invent a partial
 map or its direction. For numeric Core event_severity sources, emitted severity must be nondecreasing as the number
-increases; reverse-priority inputs must be canonicalized by Normalization first. If the source domain is missing or
-its mapping semantics are not proven, request a canonical normalized representation through semantic input with
-expected_value instead of writing a partial map or dropping the source. Never use a generic claim to leave account, participant, object
+increases; reverse-priority inputs must be canonicalized by Normalization first. If a different canonical normalized value
+is required, request that projection through semantic input with expected_value instead of writing a partial map or
+dropping the source. Never use a generic claim to leave account, participant, object
 or other event facts only in origin_v1 or normalized evidence. A constant is allowed only for a semantic fact invariant under the scoped parser
 identity/applicability, never merely because a value appears in the current RAW or unused captures. Do not copy varying
 severity, device/format versions, timestamps, paths, addresses, accounts or other per-record values into constants.
@@ -72,7 +72,10 @@ If a required varying fact exists only in unused_captures, or an existing normal
 representation, call request_factory_semantic_input with a short dotted machine identifier such as cef.format.version
 (never a prose sentence), expected type and exact capture name. When the requested semantic projection differs from the
 raw capture, provide expected_value exactly as required by the downstream closed contract, not a near-synonym from
-another taxonomy; the capture may be proven either through unused_captures or normalized lineage. Queue each real
+another taxonomy. When a value_map is the actual requirement, pass the complete source domain as allowed_values=[...]
+and leave expected_value empty: this declares FieldDefinition.allowed_values on the existing normalized field, preserves
+its value and lets Factory own the complete ordered map. Never put the domain list into expected_value.
+The capture may be proven either through unused_captures or normalized lineage. Queue each real
 capability once and never create alternate names for the same source/type/output. If a queued request is wrong, cancel
 it explicitly with cancel_factory_semantic_input before creating a corrected one; do not bundle contradictory guesses.
 Different outputs from one compound source remain valid when they are genuinely different semantic components.

@@ -1,8 +1,9 @@
 """Factory research tools; no save or publish capability is exposed to the model."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from normalization_agent.domain.models.registry import FieldType
+from pydantic import Field
 from taxonomy_agent.agent.factory_session import FactorySession
 from taxonomy_agent.agent.tools import registry_tool
 from taxonomy_agent.domain import explain_error
@@ -257,9 +258,19 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
         expected_type: FieldType,
         capture_name: str,
         expected_value: object | None = None,
+        allowed_values: Annotated[
+            list[object] | None,
+            Field(description="Complete closed domain to declare on the normalized field; null means no domain declaration"),
+        ] = None,
     ) -> dict:
-        """Request typed semantics from exact unused/lineage capture; expected_value may be a canonical projection."""
-        return session.request_semantic_input(semantic_capability, expected_type, capture_name, expected_value)
+        """Request exact capture semantics, an optional canonical projection or a complete closed domain."""
+        return session.request_semantic_input(
+            semantic_capability,
+            expected_type,
+            capture_name,
+            expected_value,
+            allowed_values,
+        )
 
     @registry_tool()
     def cancel_factory_semantic_input(semantic_capability: str) -> dict:

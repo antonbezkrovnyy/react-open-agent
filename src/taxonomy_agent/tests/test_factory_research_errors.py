@@ -176,6 +176,46 @@ def test_semantic_input_request_uses_exact_lineage_capture_and_canonical_expecte
     assert len(session.semantic_capabilities) == 1
 
 
+def test_semantic_input_domain_declaration_preserves_normalized_value_and_source_type():
+    record = make_record({"event_severity": ("integer", 6), **origin_fields()})
+    normalized = record.observation.normalized[0].model_copy(update={
+        "lineage": record.observation.normalized[0].lineage.model_copy(update={
+            "source_values": {"$.severity": "6"},
+        }),
+    })
+    record = record.model_copy(update={
+        "observation": record.observation.model_copy(update={
+            "normalized": [normalized, *record.observation.normalized[1:]],
+            "unused_captures": [],
+        }),
+    })
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+
+    accepted = session.request_semantic_input(
+        "cef.severity.domain",
+        "integer",
+        "severity",
+        allowed_values=list(range(11)),
+    )
+    duplicate = session.request_semantic_input(
+        "cef.severity.domain",
+        "integer",
+        "severity",
+        allowed_values=list(range(11)),
+    )
+
+    assert accepted["ok"] is True, accepted
+    assert accepted["capability"]["expected_contract"]["allowed_values"] == list(range(11))
+    assert accepted["capability"]["evidence"] == [{
+        "raw": record.observation.raw_evidence,
+        "value": 6,
+        "source_value": "6",
+        "context": record.observation.context.model_dump(mode="json"),
+    }]
+    assert duplicate["unchanged"] is True
+    assert len(session.semantic_capabilities) == 1
+
+
 def test_semantic_input_request_supports_cancellation_and_rejects_synonym_duplicates():
     record = make_record({"event_severity": ("integer", 6), **origin_fields()})
     normalized = record.observation.normalized[0].model_copy(update={

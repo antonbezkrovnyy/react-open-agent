@@ -54,6 +54,7 @@ class FactorySession:
         expected_type: FieldType,
         capture_name: str,
         expected_value: object | None = None,
+        allowed_values: list[object] | None = None,
     ) -> dict:
         """Queue a typed request backed by exact unused-capture or normalized-lineage evidence."""
         capability_name = semantic_capability.strip()
@@ -64,23 +65,45 @@ class FactorySession:
         capture = next((item for item in self.record.observation.unused_captures if item.name == capture_key), None)
         if capture is not None:
             capture_value = capture.value
+            normalized_value = capture.value
         else:
-            source_values = [
-                item.lineage.source_values[pointer]
+            normalized_matches = [
+                item
                 for item in self.record.observation.normalized
                 if pointer in item.lineage.source_values
             ]
+            source_values = [item.lineage.source_values[pointer] for item in normalized_matches]
             if not source_values:
                 return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capture": capture_name}
             capture_value = source_values[0]
             if any(type(value) is not type(capture_value) or value != capture_value for value in source_values[1:]):
                 return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capture": capture_name}
+            normalized_value = normalized_matches[0].value
+            if expected_value is None:
+                typed_matches = [item for item in normalized_matches if item.type == expected_type]
+                if not typed_matches:
+                    return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capture": capture_name}
+                normalized_value = typed_matches[0].value
+                if any(
+                    type(item.value) is not type(normalized_value) or item.value != normalized_value
+                    for item in typed_matches[1:]
+                ):
+                    return {
+                        "ok": False,
+                        "error": "taxonomy_semantic_input_not_proven",
+                        "capture": capture_name,
+                        "recovery": "Provide expected_value explicitly to select the intended canonical projection.",
+                    }
         capability = SemanticCapability(
             semantic_capability=capability_name,
-            expected_contract=TransformationContract(type=expected_type, source_capture=pointer),
+            expected_contract=TransformationContract(
+                type=expected_type,
+                source_capture=pointer,
+                allowed_values=allowed_values,
+            ),
             evidence=[SemanticExample(
                 raw=self.raw,
-                value=capture_value if expected_value is None else expected_value,
+                value=normalized_value if expected_value is None else expected_value,
                 source_value=capture_value,
                 context=self.record.observation.context,
             )],

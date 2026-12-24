@@ -50,6 +50,11 @@ def test_factory_mutation_tools_expose_nested_provider_json_schemas():
     assert mapping["properties"]["expected_core"]["properties"]["schema_version"]["enum"] == [1, 2]
     assert mapping["properties"]["expected_core"]["properties"]["event_severity"]
 
+    semantic = parameters("request_factory_semantic_input")["properties"]
+    domain = semantic["allowed_values"]
+    assert domain["anyOf"][0]["type"] == "array"
+    assert "closed domain" in domain["description"]
+
 
 def test_factory_validation_error_contains_valid_example_and_preview_has_recovery():
     session = FactorySession("task", None, None, run_id="run-recovery", case_id="case-recovery")
