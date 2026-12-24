@@ -4,6 +4,18 @@
 
 ## 2026-12-24
 
+### Native live `e6e1cff3`: typed bundle прошёл, Normalization выполнила только одну capability
+
+- Runtime `f83daf02761a40609503d8b29e07452d` завершился `requirement_readback_required`; acceptance не пройден и
+  Factory release/итоговое событие отсутствуют. Это не follow-up P1.8: первый bundled Normalization research не выполнен.
+- Taxonomy передала typed `cef.severity.canonical_label` (`value="info"`, `source_value="6"`) и `cef.severity.domain`
+  (`allowed_values=[0..10]`, `value=6`, `source_value="6"`). D20 действительно дошёл до live payload без подмены типов.
+- Normalization создала только `severity_label="info"`; существующее `severity.allowed_values` осталось `null`. Candidate
+  validation в самой модели прошёл, но requirement-aware finalizer вернул `cef.severity.domain=null` и запретил publish.
+  Это подтверждает назначение D20 proof, но одновременно оставляет model-side incomplete bundle как текущий blocker.
+- Сохранены `src/runtime_gateway/tmp/factory_research_docker-e6e1cff3.docker.log` и `.partial.json`. Никаких новых
+  prompt/code правок или blind live retries после этого результата не выполнялось.
+
 ### D20: сквозные data contracts вынесены на явное review
 
 - По требованию владельца создана `docs/refactoring/DATA_CONTRACTS.md`: единая карта основного Native data flow,

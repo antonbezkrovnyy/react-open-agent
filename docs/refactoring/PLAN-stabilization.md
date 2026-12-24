@@ -1,6 +1,6 @@
 # Стабилизация перед продолжением рефакторинга
 
-Статус: **P1.8 и D20 реализованы; deterministic gates и root fast зелёные, один fresh Native live впереди**.
+Статус: **P1.8/D20 и deterministic gates зелёные; Native acceptance blocked: Normalization не закрывает полный bundled contract**.
 
 Причина: серия live runs нашла не отдельные ошибки модели, а повторяющиеся системные классы:
 разные доказательства на разных control-flow paths, publication без winning result, потерю identity/context,

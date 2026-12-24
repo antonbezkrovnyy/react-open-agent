@@ -69,10 +69,12 @@
    evidence context, typed DTO behavior, trace/log lifecycle и Gateway failure gates. Полные **Normalization 323**,
    **Taxonomy 198 fast + 165 DB**, **Gateway 44** и root fast зелёные. Изменения разбиваются на малые коммиты;
    затем один fresh Native live с полным semantic review. Native acceptance и MP acceptance не заявлены.
-5. **P1.8 и D20 реализованы.** Semantic Exchange имеет durable follow-up rounds с causal links и parent replay;
-   `docs/refactoring/DATA_CONTRACTS.md` зафиксировал фактический typed contract. `TransformationContract.allowed_values`
-   отличает closed-domain declaration от canonical projection и проверяется на candidate/active replay. Следующий шаг —
-   один fresh Native live с полным semantic review; затем S10.
+5. **P1.8 и D20 реализованы и проверены deterministic suites, но Native acceptance не пройден.** Fresh live
+   `e6e1cff3` показал корректный typed domain payload и правильный rejection неполного candidate: Normalization создала
+   `severity_label="info"`, но оставила `severity.allowed_values=null`. Первый bundle завершился
+   `requirement_readback_required` до follow-up P1.8 и Factory publication. Следующий разбор обязан адресовать класс
+   incomplete bundled authoring, а не менять data contracts снова; blind live retries запрещены. S10 начинается после
+   доказанного Native acceptance.
 
 ## Правила работы (из корня)
 
