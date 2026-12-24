@@ -190,6 +190,144 @@ def test_full_reverse_chain_closes_after_exact_replay(taxonomy_service):
     assert "waiting_normalization" in [event["to_status"] for event in closed["requirement"]["history"]]
 
 
+def test_followup_semantic_request_resumes_as_second_durable_round(taxonomy_service):
+    created = requirement_service.create_requirement(requirement())
+    root_id = created["requirement"]["requirement_id"]
+    calls = {"create": [], "execute": [], "research": [], "replay": []}
+
+    def normalization_create(payload):
+        calls["create"].append(payload)
+        upstream_id = f"normalization-{len(calls['create'])}"
+        return {"ok": True, "requirement": {"requirement_id": upstream_id, "revision": 0}}
+
+    def normalization_execute(upstream_id, expected_revision, runtime_run_id):
+        calls["execute"].append((upstream_id, expected_revision, runtime_run_id))
+        if upstream_id == "normalization-2" and len([item for item in calls["execute"] if item[0] == upstream_id]) == 1:
+            return {"ok": False, "requirement": {"requirement_id": upstream_id, "status": "waiting_parser"}}
+        second = upstream_id == "normalization-2"
+        return {
+            "ok": True,
+            "requirement": {
+                "requirement_id": upstream_id,
+                "revision": 4 if second else 3,
+                "parser_release": 1,
+                "normalization_release": 3 if second else 2,
+                "normalization_field": "source_port" if second else "source_ip",
+                "status": "succeeded",
+            },
+        }
+
+    def research(current, checkpoint):
+        calls["research"].append(current.requirement_id)
+        if current.requirement_id == root_id:
+            return {
+                "ok": False,
+                "error": "factory_semantic_input_required",
+                "capabilities": [{
+                    "semantic_capability": "source.port",
+                    "expected_contract": {"type": "integer", "source_capture": "$.port"},
+                    "evidence": [{"raw": "raw message", "value": 14015, "source_value": "14015"}],
+                }],
+            }
+        return {"ok": True, "taxonomy_release": 4, "case_id": "factory-case", "research_id": 2}
+
+    def replay(current, release):
+        calls["replay"].append((current.requirement_id, release))
+        return {"ok": True, "readback": {"requirement_id": current.requirement_id, "taxonomy_release": release}}
+
+    pending = requirement_service.execute_requirement(
+        root_id,
+        expected_revision=0,
+        normalization_create=normalization_create,
+        normalization_execute=normalization_execute,
+        research_runner=research,
+        replay_runner=replay,
+    )
+
+    assert pending["ok"] is False
+    assert pending["error"] == "normalization_requirement_pending"
+    assert pending["requirement"]["status"] == "running"
+    followup_id = pending["requirement"]["checkpoint"]["followup_requirement_id"]
+    assert followup_id != root_id
+    assert pending["followup"]["requirement"]["status"] == "waiting_normalization"
+    assert len(requirement_service.list_requirements()) == 2
+    assert calls["research"] == [root_id]
+
+    closed = requirement_service.execute_requirement(
+        root_id,
+        expected_revision=pending["requirement"]["revision"],
+        normalization_create=normalization_create,
+        normalization_execute=normalization_execute,
+        research_runner=research,
+        replay_runner=replay,
+    )
+
+    assert closed["ok"] is True, closed
+    assert closed["requirement"]["status"] == "succeeded"
+    assert closed["requirement"]["normalization_release"] == 3
+    assert closed["requirement"]["taxonomy_release"] == 4
+    assert closed["requirement"]["checkpoint"]["followup_requirement_id"] == followup_id
+    followup = requirement_service.get_requirement(followup_id)
+    assert followup["status"] == "succeeded"
+    assert followup["causation_ids"] == [root_id]
+    assert followup["runtime_run_id"] == "d" * 32
+    assert followup["base_normalization_release"] == 2
+    assert len(calls["create"]) == 2
+    assert calls["research"] == [root_id, followup_id]
+    assert calls["replay"] == [(followup_id, 4), (root_id, 4)]
+    assert len(requirement_service.list_requirements()) == 2
+
+
+def test_followup_real_research_failure_fails_both_requirements(taxonomy_service):
+    created = requirement_service.create_requirement(requirement())
+    root_id = created["requirement"]["requirement_id"]
+
+    def research(current, checkpoint):
+        if current.requirement_id == root_id:
+            return {
+                "ok": False,
+                "error": "factory_semantic_input_required",
+                "capabilities": [{
+                    "semantic_capability": "source.port",
+                    "expected_contract": {"type": "integer"},
+                    "evidence": [{"raw": "raw message", "value": 14015}],
+                }],
+            }
+        return {"ok": False, "error": "taxonomy_release_not_published"}
+
+    def execute(upstream_id, expected_revision, runtime_run_id):
+        second = upstream_id == "normalization-2"
+        return {
+            "ok": True,
+            "requirement": {
+                "requirement_id": upstream_id,
+                "parser_release": 1,
+                "normalization_release": 2 if second else 1,
+                "normalization_field": "source_port" if second else "source_ip",
+                "status": "succeeded",
+            },
+        }
+
+    failed = requirement_service.execute_requirement(
+        root_id,
+        expected_revision=0,
+        normalization_create=lambda payload: {
+            "ok": True,
+            "requirement": {"requirement_id": f"normalization-{payload['semantic_capability']}", "revision": 0},
+        },
+        normalization_execute=execute,
+        research_runner=research,
+        replay_runner=lambda current, release: {"ok": True, "readback": {}},
+    )
+
+    assert failed["ok"] is False
+    assert failed["error"] == "taxonomy_release_not_published"
+    assert failed["requirement"]["status"] == "failed"
+    followup_id = failed["requirement"]["checkpoint"]["followup_requirement_id"]
+    assert requirement_service.get_requirement(followup_id)["status"] == "failed"
+    assert failed["followup"]["error"] == "taxonomy_release_not_published"
+
+
 def test_zero_upstream_readback_cannot_start_taxonomy_research(taxonomy_service):
     created = requirement_service.create_requirement(requirement())
     calls = {"research": 0}
