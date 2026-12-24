@@ -49,8 +49,8 @@
 3. **P0 выполнен:** run `p0-20261223T225937Z` содержит restore-checked PostgreSQL/
    SQLite archives и manifest. S5/S13 разблокированы; destructive операции всё равно
    только отдельными срезами и после проверки manifest.
-4. **Следующий основной срез — S5:** per-mode DB/resources, fail-fast config/reference policy,
-   удаление Gateway `populate_by_name` ambiguity и SQLite fallback. Независимые следующие срезы после
+4. **Текущий срез — S5:** Gateway `populate_by_name` ambiguity уже удалена. Дальше — per-mode
+   DB/resources, fail-fast config/reference policy и SQLite fallback. Независимые следующие срезы после
    предусловий: S9 Logicore, S11 test classification, S12 pyright strict.
 
 ## Правила работы (из корня)

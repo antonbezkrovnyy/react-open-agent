@@ -56,13 +56,23 @@ def mapping_body():
 
 
 def configured(**overrides):
+    aliases = {
+        "taxonomy_mode": "RUNTIME_TAXONOMY_MODE",
+        "parser_url": "RUNTIME_PARSER_URL",
+        "normalization_url": "RUNTIME_NORMALIZATION_URL",
+        "taxonomy_url": "RUNTIME_TAXONOMY_URL",
+        "state_database_url": "RUNTIME_STATE_DATABASE_URL",
+        "upstream_bearer_token": "RUNTIME_UPSTREAM_BEARER_TOKEN",
+        "bearer_token": "RUNTIME_API_BEARER_TOKEN",
+    }
     values = {
         "taxonomy_mode": "mp",
         "parser_url": "http://parser",
         "normalization_url": "http://normalization",
         "taxonomy_url": "http://taxonomy",
     }
-    return Settings(**(values | overrides))
+    selected = values | overrides
+    return Settings(**{aliases.get(key, key): value for key, value in selected.items()})
 
 
 def factory_configured(**overrides):
@@ -71,7 +81,7 @@ def factory_configured(**overrides):
         "normalization_url": "http://normalization",
         "taxonomy_url": "http://taxonomy",
     }
-    return Settings(**(values | overrides))
+    return configured(**(values | overrides), taxonomy_mode="factory")
 
 
 def factory_metadata():
@@ -178,6 +188,15 @@ def test_full_pipeline_returns_normalized_fields_and_event():
     assert calls[1][1]["trace"] == [{"layer": "root"}]
     assert all(call[2] == "Bearer internal" for call in calls)
     assert all(call[3] == body["runtime_run_id"] for call in calls)
+
+
+def test_gateway_mode_ignores_ambient_taxonomy_alias_and_python_field_name(monkeypatch):
+    monkeypatch.delenv("RUNTIME_TAXONOMY_MODE", raising=False)
+    monkeypatch.setenv("TAXONOMY_MODE", "mp")
+    assert Settings().taxonomy_mode == "factory"
+    assert Settings(taxonomy_mode="mp").taxonomy_mode == "factory"
+    monkeypatch.setenv("RUNTIME_TAXONOMY_MODE", "mp")
+    assert Settings().taxonomy_mode == "mp"
 
 
 def test_default_factory_pipeline_returns_typed_result_and_factory_release(tmp_path):

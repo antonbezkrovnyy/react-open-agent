@@ -150,6 +150,9 @@ read-back; SQLite online backups открыты read-only и сверены. П�
 
 ### S5. Отдельная СУБД на режим + единая конфигурация с fail-fast + MP reference (D6 + D2)
 
+**Частично:** Gateway `populate_by_name` ambiguity удалена с regression test (Gateway 40 passed).
+Остальные подсрезы продолжаются; S5 не закрыт.
+
 - **Спецификация:** Native и MP — отдельные СУБД/registries/volumes на режим.
   Один согласованный набор env/defaults без противоречий code-vs-Compose.
   Несовместимые сочетания отклоняются до side effects (startup handshake, D1c);

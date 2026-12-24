@@ -9,10 +9,10 @@ from runtime_gateway.storage import RunStore
 
 def _settings(mode: str) -> Settings:
     return Settings(
-        taxonomy_mode=mode,
-        parser_url="http://parser",
-        normalization_url="http://normalization",
-        taxonomy_url="http://taxonomy",
+        RUNTIME_TAXONOMY_MODE=mode,
+        RUNTIME_PARSER_URL="http://parser",
+        RUNTIME_NORMALIZATION_URL="http://normalization",
+        RUNTIME_TAXONOMY_URL="http://taxonomy",
     )
 
 

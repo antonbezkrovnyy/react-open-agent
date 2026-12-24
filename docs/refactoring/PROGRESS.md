@@ -4,6 +4,15 @@
 
 ## 2026-12-24
 
+### S5 (config): Gateway mode alias isolation
+
+- Gateway `Settings` больше не использует `populate_by_name`: ambient `TAXONOMY_MODE` и Python field
+  `taxonomy_mode` не могут подменить независимый `RUNTIME_TAXONOMY_MODE`. Test helpers перешли на
+  явные `RUNTIME_*` aliases; поведение выбора `factory|mp` сохранено.
+- Проверки: **Gateway 40 passed**, ruff/pyright зелёные; regression test доказывает ambient ignore,
+  field-name ignore и явный MP selection. Остальные части S5 (per-mode resources, reference и SQLite)
+  этим коммитом не закрыты.
+
 ### S8: Taxonomy Dream + typed Outbox, срез реализован
 
 - `taxonomy-dream` выполняет deterministic Native/MP review с отдельными baselines, общим
