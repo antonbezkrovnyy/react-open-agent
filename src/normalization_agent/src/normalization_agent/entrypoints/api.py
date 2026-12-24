@@ -619,6 +619,13 @@ def create_app(
 
     def default_transformation_replay(current: TransformationRequirement, normalization_release: int) -> dict:
         service = runtime_service()
+        if service.parser_snapshot.version != current.parser_release:
+            return {
+                "ok": False,
+                "error": "requirement_release_mismatch",
+                "expected": current.parser_release,
+                "actual": service.parser_snapshot.version,
+            }
         if service.snapshot.version != normalization_release:
             return {
                 "ok": False,

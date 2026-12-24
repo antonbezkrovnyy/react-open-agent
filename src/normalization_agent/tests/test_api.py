@@ -517,6 +517,45 @@ def test_canonical_requirement_resolver_uses_source_value_for_capture_proof(monk
     assert captured["create"].evidence[0].value == "info"
 
 
+def test_transformation_replay_rejects_parser_release_mismatch(monkeypatch):
+    service = FakeNormalizationService()
+    captured = {}
+
+    def create(requirement):
+        captured["create"] = requirement
+        return {"ok": True, "requirement": requirement.model_dump(mode="json")}
+
+    def execute(requirement_id, **kwargs):
+        captured["replay"] = kwargs["replay_runner"]
+        return {"ok": True, "requirement": captured["create"].model_dump(mode="json")}
+
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.create_requirement", create)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.execute_requirement", execute)
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "severity.label",
+        "expected_contract": {"type": "string", "source_capture": "$.severity"},
+        "evidence": [{"raw": "raw message", "value": "info", "source_value": "6"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+    }
+    with TestClient(create_app(ApiSettings(), normalization_service=service)) as client:
+        client.post("/v1/requirements", json=payload)
+        client.post("/v1/requirements/abc/execute", json={"expected_revision": 0})
+
+    current = captured["create"].model_copy(update={
+        "parser_release": service.parser_snapshot.version + 1,
+        "normalization_release": service.snapshot.version,
+        "normalization_field": "severity_label",
+    })
+    replayed = captured["replay"](current, service.snapshot.version)
+
+    assert replayed["ok"] is False
+    assert replayed["error"] == "requirement_release_mismatch"
+    assert replayed["expected"] == current.parser_release
+    assert replayed["actual"] == service.parser_snapshot.version
+
+
 def test_existing_profile_resolver_requires_strict_value_and_exact_lineage(monkeypatch):
     class WrongProofService(FakeNormalizationService):
         def __init__(self, normalized_value, source_capture):

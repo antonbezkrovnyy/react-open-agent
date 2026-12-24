@@ -170,6 +170,60 @@ def test_closed_domain_contract_changes_identity_and_requires_exact_field_domain
     )["field"] is None
 
 
+def test_capability_proof_enforces_nullability_and_numeric_bounds():
+    capability = SemanticCapability(
+        semantic_capability="source.score",
+        expected_contract=TransformationContract(
+            type="integer",
+            minimum=0,
+            maximum=10,
+            source_capture="$.score",
+        ),
+        evidence=[SemanticExample(raw="raw message", value=11, source_value="11")],
+    )
+
+    class ConstraintService:
+        snapshot = SimpleNamespace(normalization_fields=[
+            FieldDefinition(name="score", type="integer", description="Score"),
+        ])
+
+        def __init__(self, normalized):
+            self.normalized = normalized
+
+        def normalize(self, parser_id, raw, context, **kwargs):
+            return {
+                "ok": True,
+                "captures": {"score": "11"},
+                "normalized": self.normalized,
+                "lineage": [{"field": "score", "source_values": {"$.score": "11"}}],
+                "errors": [],
+            }
+
+    assert requirement_service.prove_capability(
+        ConstraintService({"score": 11}), capability, parser_id="custom.event", candidates=["score"],
+    )["field"] is None
+
+    nonnullable_none = capability.model_copy(update={
+        "evidence": [SemanticExample(raw="raw message", value=None, source_value="11")],
+    })
+    assert requirement_service.prove_capability(
+        ConstraintService({"score": None}), nonnullable_none, parser_id="custom.event", candidates=["score"],
+    )["field"] is None
+    assert requirement_service.prove_capability(
+        ConstraintService({}), nonnullable_none, parser_id="custom.event", candidates=["score"],
+    )["field"] is None
+
+    nullable_none = nonnullable_none.model_copy(update={
+        "expected_contract": nonnullable_none.expected_contract.model_copy(update={"nullable": True}),
+    })
+    assert requirement_service.prove_capability(
+        ConstraintService({"score": None}), nullable_none, parser_id="custom.event", candidates=["score"],
+    )["field"] == "score"
+    assert requirement_service.prove_capability(
+        ConstraintService({}), nullable_none, parser_id="custom.event", candidates=["score"],
+    )["field"] == "score"
+
+
 def test_structured_requirement_logs_drop_secret_raw_and_upstream_text(caplog):
     secret = "provider-secret-and-raw-message"
     caplog.set_level("INFO", logger="normalization_agent.requirements")
@@ -243,6 +297,60 @@ def test_capability_bundle_closes_all_fields_in_one_research():
     assert calls["research"] == 1
     assert closed["requirement"]["checkpoint"]["capabilities"]["source.ip"]["field"] == "source_ip"
     assert closed["requirement"]["checkpoint"]["capabilities"]["source.port"]["field"] == "source_port"
+
+
+def test_already_satisfied_bundle_resolves_each_capability_independently():
+    bundle_data = requirement().model_dump(mode="json")
+    bundle_data["capabilities"] = [
+        {
+            "semantic_capability": "source.ip",
+            "expected_contract": {"type": "ip", "source_capture": "$.ip"},
+            "evidence": [{"raw": "raw message", "value": "192.0.2.10", "source_value": "192.0.2.10"}],
+        },
+        {
+            "semantic_capability": "source.port",
+            "expected_contract": {"type": "integer", "source_capture": "$.port"},
+            "evidence": [{"raw": "raw message", "value": 14015, "source_value": "14015"}],
+        },
+    ]
+    bundle_data.update({
+        "semantic_capability": bundle_data["capabilities"][0]["semantic_capability"],
+        "expected_contract": bundle_data["capabilities"][0]["expected_contract"],
+        "evidence": bundle_data["capabilities"][0]["evidence"],
+    })
+    bundle = TransformationRequirement.model_validate(bundle_data)
+    created = requirement_service.create_requirement(bundle)
+    seen = []
+
+    def resolver(current):
+        capability = current.capabilities[0]
+        seen.append(capability.semantic_capability)
+        assert current.primary_capability == capability.semantic_capability
+        assert current.primary_contract == capability.expected_contract
+        assert current.evidence == capability.evidence
+        assert len(current.capabilities) == 1
+        return {
+            "satisfied": True,
+            "field": "source_ip" if capability.semantic_capability == "source.ip" else "source_port",
+            "parser_release": 1,
+            "normalization_release": 1,
+        }
+
+    def unexpected(*args):
+        raise AssertionError("Satisfied capabilities must not trigger Parser or bundled research")
+
+    closed = requirement_service.execute_requirement(
+        created["requirement"]["requirement_id"],
+        expected_revision=0,
+        capability_resolver=resolver,
+        parser_create=unexpected,
+        parser_execute=unexpected,
+        research_runner=unexpected,
+        replay_runner=lambda current, release: {"ok": True, "readback": {"normalization_release": release}},
+    )
+
+    assert closed["ok"] is True, closed
+    assert seen == ["source.ip", "source.port"]
 
 
 def test_storage_rejects_secondary_capability_mutation():
@@ -449,7 +557,13 @@ def test_parser_golden_tests_use_source_value_instead_of_canonical_output():
     payload = requirement().model_dump(mode="json")
     capability = {
         "semantic_capability": "severity.canonical_label",
-        "expected_contract": {"type": "string", "source_capture": "$.severity"},
+        "expected_contract": {
+            "type": "string",
+            "source_capture": "$.severity",
+            "grammar": "%{INT:severity}",
+            "keep_raw": True,
+            "allowed_values": ["info", "warning"],
+        },
         "evidence": [{"raw": "raw message", "value": "info", "source_value": "6"}],
     }
     payload.update({
@@ -469,7 +583,7 @@ def test_parser_golden_tests_use_source_value_instead_of_canonical_output():
     closed = requirement_service.execute_requirement(
         requirement_id,
         expected_revision=0,
-        capability_resolver=lambda current: {"satisfied": False, "field": "severity"},
+        capability_resolver=lambda current: {"satisfied": False, "field": "severity_label"},
         parser_create=parser_create,
         parser_execute=lambda parser_id, expected_revision, runtime_run_id: {
             "ok": True,
@@ -484,7 +598,52 @@ def test_parser_golden_tests_use_source_value_instead_of_canonical_output():
     )
 
     assert closed["ok"] is True, closed
+    assert calls["create"]["field"] == "severity"
     assert calls["create"]["golden_tests"] == [{"raw": "raw message", "expected": {"severity": "6"}}]
+    assert calls["create"]["expected_contract"]["type"] == "string"
+    assert calls["create"]["expected_contract"]["source_capture"] == "$.severity"
+    assert calls["create"]["expected_contract"]["grammar"] == "%{INT:severity}"
+    assert calls["create"]["expected_contract"]["keep_raw"] is True
+    assert "allowed_values" not in calls["create"]["expected_contract"]
+
+
+def test_invalid_decomposition_stops_before_parser_create():
+    payload = requirement().model_dump(mode="json")
+    capability = {
+        "semantic_capability": "severity.canonical_label",
+        "expected_contract": {
+            "type": "string",
+            "source_capture": "$.severity",
+            "allowed_values": ["info", "warning"],
+        },
+        "evidence": [{"raw": "raw message", "value": "info", "source_value": "6"}],
+    }
+    payload.update({
+        "semantic_capability": capability["semantic_capability"],
+        "expected_contract": capability["expected_contract"],
+        "evidence": capability["evidence"],
+        "capabilities": [capability],
+    })
+    created = requirement_service.create_requirement(TransformationRequirement.model_validate(payload).identified())
+    calls = []
+
+    def unexpected(*args):
+        calls.append(args)
+        raise AssertionError("Invalid decomposition must not reach Parser")
+
+    failed = requirement_service.execute_requirement(
+        created["requirement"]["requirement_id"],
+        expected_revision=0,
+        capability_resolver=lambda current: {"satisfied": False, "field": "severity_label"},
+        parser_create=unexpected,
+        parser_execute=unexpected,
+        research_runner=unexpected,
+        replay_runner=unexpected,
+    )
+
+    assert failed["requirement"]["status"] == "failed"
+    assert "grammar_required_for_capture_decomposition" in failed["requirement"]["history"][-1]["note"]
+    assert calls == []
 
 
 def test_parser_pending_and_resume_do_not_duplicate_requirement():

@@ -16,6 +16,7 @@ from normalization_agent.engine.normalize import same_value
 from normalization_agent.storage import transformations as requirement_repository
 from normalization_agent.storage.db import Session, engine, session_scope, utcnow
 from parser_agent.engine import pointer_value
+from parser_agent.domain.models.requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement
 
 
 CapabilityResolver = Callable[[TransformationRequirement], dict]
@@ -25,6 +26,7 @@ ParserCreate = Callable[[dict], dict]
 ParserExecute = Callable[[str, int | None, str | None], dict]
 
 LOGGER = logging.getLogger("normalization_agent.requirements")
+_MISSING = object()
 _LOG_FIELDS = frozenset({
     "requirement_id",
     "parent_requirement_id",
@@ -85,8 +87,25 @@ def prove_capability(service, capability: SemanticCapability, *, parser_id: str,
         )
 
     def matches(result: dict, example, candidate: str) -> bool:
-        if not result.get("ok") or not same_value(result.get("normalized", {}).get(candidate), example.value):
+        if not result.get("ok"):
             return False
+        normalized = result.get("normalized", {})
+        actual = normalized.get(candidate, _MISSING)
+        if actual is _MISSING:
+            if not capability.expected_contract.nullable:
+                return False
+            actual = None
+        if actual is None and not capability.expected_contract.nullable:
+            return False
+        if not same_value(actual, example.value):
+            return False
+        minimum = capability.expected_contract.minimum
+        maximum = capability.expected_contract.maximum
+        if actual is not None and (minimum is not None or maximum is not None):
+            if isinstance(actual, bool) or not isinstance(actual, (int, float)):
+                return False
+            if minimum is not None and actual < minimum or maximum is not None and actual > maximum:
+                return False
         definition = field_types.get(candidate)
         if definition is None or definition.type != capability.expected_contract.type or not domain_matches(candidate):
             return False
@@ -239,7 +258,83 @@ def _capability_view(current: TransformationRequirement, capability: SemanticCap
         "semantic_capability": capability.semantic_capability,
         "expected_contract": capability.expected_contract,
         "evidence": capability.evidence,
+        "capabilities": [capability],
     })
+
+
+def _parser_extraction_payload(
+    current: TransformationRequirement,
+    capability: SemanticCapability,
+    fallback_field: str,
+) -> dict:
+    """Project semantic output requirements into Parser-owned capture requirements without contract drift."""
+    source_capture = capability.expected_contract.source_capture
+    source_values = [
+        item.source_value if item.source_value is not None else item.value
+        for item in capability.evidence
+    ]
+
+    def source_type(value: object) -> str:
+        if isinstance(value, bool):
+            return "boolean"
+        if isinstance(value, int):
+            return "integer"
+        if isinstance(value, float):
+            return "number"
+        if isinstance(value, str):
+            return "string"
+        if value is None:
+            return capability.expected_contract.type
+        return "json"
+
+    source_types = {source_type(value) for value in source_values}
+    parser_type = source_types.pop() if len(source_types) == 1 else "json"
+    parser_field = source_capture[2:] if source_capture is not None else fallback_field
+    expected = ExtractionContract(
+        type=parser_type,
+        nullable=capability.expected_contract.nullable,
+        minimum=capability.expected_contract.minimum if parser_type == capability.expected_contract.type else None,
+        maximum=capability.expected_contract.maximum if parser_type == capability.expected_contract.type else None,
+        grammar=capability.expected_contract.grammar,
+        source_capture=source_capture,
+        keep_raw=capability.expected_contract.keep_raw,
+    )
+    requirement = ExtractionRequirement(
+        parent_requirement_id=current.requirement_id,
+        causation_ids=[*current.causation_ids, current.requirement_id],
+        runtime_run_id=current.runtime_run_id,
+        parser_id=current.parser_id,
+        field=parser_field,
+        expected_contract=expected,
+        evidence=[item.raw for item in capability.evidence],
+        golden_tests=[
+            ExtractionGolden(
+                raw=item.raw,
+                expected={
+                    parser_field: item.source_value if item.source_value is not None else item.value,
+                },
+            )
+            for item in capability.evidence
+        ],
+        blocking=current.blocking,
+        base_parser_release=current.base_parser_release,
+    )
+    payload = requirement.model_dump(mode="json")
+    return {
+        key: payload[key]
+        for key in (
+            "parent_requirement_id",
+            "causation_ids",
+            "runtime_run_id",
+            "parser_id",
+            "field",
+            "expected_contract",
+            "evidence",
+            "golden_tests",
+            "blocking",
+            "base_parser_release",
+        )
+    }
 
 
 def execute_requirement(
@@ -345,29 +440,9 @@ def execute_requirement(
             parser_requirement_id = current.parser_requirement_id
         if parser_requirement_id is None:
             try:
-                created = parser_create({
-                    "parent_requirement_id": current.requirement_id,
-                    "causation_ids": [*current.causation_ids, current.requirement_id],
-                    "runtime_run_id": current.runtime_run_id,
-                    "parser_id": current.parser_id,
-                    "field": parser_field,
-                    "expected_contract": resolved.get(
-                        "expected_contract",
-                        capability.expected_contract.model_dump(mode="json"),
-                    ),
-                    "evidence": [item.raw for item in capability.evidence],
-                    "golden_tests": [
-                        {
-                            "raw": item.raw,
-                            "expected": {
-                                parser_field: item.source_value if item.source_value is not None else item.value,
-                            },
-                        }
-                        for item in capability.evidence
-                    ],
-                    "blocking": current.blocking,
-                    "base_parser_release": current.base_parser_release,
-                })
+                created = parser_create(_parser_extraction_payload(current, capability, parser_field))
+            except ValueError as error:
+                created = {"ok": False, "error": str(error), "exception_type": type(error).__name__}
             except Exception as error:
                 created = {
                     "ok": False,
