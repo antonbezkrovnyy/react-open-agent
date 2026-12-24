@@ -20,7 +20,7 @@
 5. S6 (Parser): `RuntimeParser` вместо модульного function-фасада и отдельный
    `AuthoringParser`; мигрированы Parser и Normalization consumers.
 6. S7 code завершён; S8 добавил Factory analysis, durable Taxonomy Dream и typed ingestion outbox.
-   Последние проверки: Taxonomy **336 fast + 7 db + 4 baseline**, полный root fast gate зелёный.
+   Последние проверки: Taxonomy **341 fast + 7 db + 4 baseline**, полный root fast gate зелёный.
    Полный MP live acceptance не заявлен: official `rcc`/`normalizer-cli` отсутствуют; smoke теперь
    делает fail-fast preflight. Полные факты и предупреждения — `PROGRESS.md`.
 
@@ -30,7 +30,7 @@
 
 - Главный режим — Native; MP — только по запросу, reference обе версии (8.0/28.0).
 - LLM/агенты только для неизвестных форматов; известное — без LLM.
-- Провайдер: GPT Lab → Neuraldeep Qwen ∞ XL (138k/16k, +3 потока); embeddings Qwen3-Embedding-4B (2560-dim).
+- Провайдер: Neuraldeep Qwen ∞ XL (138k/16k); наблюдаемые limits 30 RPM/3 inflight; embeddings Qwen3-Embedding-4B (2560-dim).
 - Web и `rust_log_data_plane` удалены/архивируются (Rust — отдельный трек `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md`).
 - Coordinated — заархивировать/удалить; вместо него х2 по агентам и СУБД (отдельная СУБД на режим).
 - Logicore Export — сохранить (вторая по важности фича).
@@ -51,8 +51,9 @@
    только отдельными срезами и после проверки manifest.
 4. **Текущий срез — S5:** Gateway alias isolation, explicit MP reference и mode-scoped Compose
    projects/volumes/physical DB и обязательные standalone DSN завершены и проверены. Дальше — полный
-   перевод explicit SQLite test fallback на isolated PostgreSQL и новый Native live replay после
-   Factory applicability prompt fix. **S9 Logicore завершён** с readiness/reference identity и HTTP
+   перевод explicit SQLite test fallback на isolated PostgreSQL и разбор evidence-authoring mismatch
+   после Factory applicability fix; повторный live replay уже завершился repeated_failed_tool_operation.
+   **S9 Logicore завершён** с readiness/reference identity и HTTP
    consumer smoke. Следующие срезы: S11 test classification, S12 pyright strict; live Native authoring
    success по-прежнему не заявлен после последнего repeated_failed_tool_operation.
 
