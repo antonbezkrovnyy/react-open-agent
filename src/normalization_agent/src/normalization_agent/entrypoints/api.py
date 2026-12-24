@@ -587,6 +587,7 @@ def create_app(
                         case_id=kwargs["case_id"],
                         trajectory=trajectory,
                         target_mode=settings.mode,
+                        required_capabilities=current.capabilities,
                     )
 
                 result = AuthoringNormalization(service).research(

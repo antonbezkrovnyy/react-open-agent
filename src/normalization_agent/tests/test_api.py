@@ -778,6 +778,7 @@ def test_transformation_publish_preserves_result_and_disambiguates_duplicate_val
     active = DuplicateValueService(published=False)
     candidate = DuplicateValueService(published=True)
     active.draft_snapshot = candidate.snapshot
+    captured = {}
 
     def runtime_factory(*args):
         if len(args) >= 2 and isinstance(args[1], NormalizationSnapshot):
@@ -785,6 +786,7 @@ def test_transformation_publish_preserves_result_and_disambiguates_duplicate_val
         return active
 
     def runner(*args, **kwargs):
+        captured.update(kwargs)
         return {
             "ok": True,
             "research_id": 1,
@@ -826,6 +828,7 @@ def test_transformation_publish_preserves_result_and_disambiguates_duplicate_val
     assert body["requirement"]["checkpoint"]["capabilities"]["device.product"]["field"] == "device_product"
     assert body["requirement"]["checkpoint"]["capabilities"]["device.vendor"]["field"] == "device_vendor"
     assert active.publish_calls == ["draft-duplicate-values"]
+    assert [item.semantic_capability for item in captured["required_capabilities"]] == ["device.vendor", "device.product"]
     durable = research_storage.get_research(body["requirement"]["checkpoint"]["research_id"])
     assert durable["status"] == "completed", durable
     assert durable["response"]["draft"]["draft_id"] == "draft-duplicate-values"

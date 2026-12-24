@@ -17,8 +17,10 @@ from normalization_agent.domain.models.registry import (
     Rule,
     TransformDefinition,
 )
-from normalization_agent.domain.models.transformations import ExtractionRequest
+from normalization_agent.domain.models.transformations import ExtractionRequest, SemanticCapability
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
+from normalization_agent.services.runtime import RuntimeNormalization
+from normalization_agent.services.transformations import prove_capability
 from normalization_agent.services.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
@@ -35,6 +37,7 @@ class NormalizationSession:
         normalization_snapshot: NormalizationSnapshot,
         allow_save: bool = False,
         case_id: str | None = None,
+        required_capabilities: Sequence[SemanticCapability] | None = None,
     ):
         self.message = message
         self.raw = raw
@@ -52,6 +55,7 @@ class NormalizationSession:
         self.latest_saved_draft_id = None
         self.failed_operations = set()
         self.last_full_validation = None
+        self.required_capabilities = list(required_capabilities or [])
 
     def candidate(self) -> NormalizationSnapshot:
         return build_normalization_snapshot(
@@ -332,6 +336,32 @@ class NormalizationSession:
 
     def validate(self) -> dict:
         result = validate_work(self.parser_snapshot, self.normalization_snapshot, self.work)
+        if result["ok"] and self.required_capabilities:
+            candidate = RuntimeNormalization(self.parser_snapshot, self.candidate())
+            missing = [
+                capability.semantic_capability
+                for capability in self.required_capabilities
+                if prove_capability(candidate, capability, parser_id=self.parser_id)["field"] is None
+            ]
+            if missing:
+                result = {
+                    **result,
+                    "ok": False,
+                    "error": "requirement_readback_required",
+                    "missing_capabilities": missing,
+                    "recovery": (
+                        "Resolve every missing capability with exact value, type, source lineage and declared "
+                        "allowed_values when present, then run validate_draft again."
+                    ),
+                    "issues": [
+                        *result.get("issues", []),
+                        {
+                            "kind": "requirement",
+                            "error": "requirement_readback_required",
+                            "capabilities": missing,
+                        },
+                    ],
+                }
         self.last_full_validation = result
         if not result["ok"]:
             signature = json.dumps(result["issues"], sort_keys=True, default=str)

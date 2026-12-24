@@ -551,7 +551,10 @@ def build_tools(
                 validation = session.validate()
             if not validation.get("ok"):
                 return _with_recovery(
-                    "normalization_validation_failed", case_id=case_id, issues=validation.get("issues", []),
+                    validation.get("error") or "normalization_validation_failed",
+                    case_id=case_id,
+                    issues=validation.get("issues", []),
+                    missing_capabilities=validation.get("missing_capabilities", []),
                 )
         if hasattr(session, "preview"):
             observed = session.preview(session.raw, final_case["context"])

@@ -7,14 +7,39 @@ from normalization_agent import agent as normalization_agent
 from normalization_agent.agent import loop as agent_loop
 from normalization_agent.agent.limits import agent_limits
 from normalization_agent.agent.session import NormalizationSession
+from normalization_agent.agent.tools import build_tools
 from normalization_agent.domain.models.registry import (
     FieldDefinition,
     NormalizationDefinitionsEdit,
     NormalizationProfileEdit,
 )
+from normalization_agent.domain.models.transformations import (
+    SemanticCapability,
+    SemanticExample,
+    TransformationContract,
+)
 from normalization_agent.services.workbench import normalization_work
 from tests.agent_support import accepted, blocked, fake_model
 from tests.test_normalization import RAW, runtime_snapshot
+
+
+def required_bundle() -> list[SemanticCapability]:
+    return [
+        SemanticCapability(
+            semantic_capability="event.value",
+            expected_contract=TransformationContract(type="string", source_capture="$.event"),
+            evidence=[SemanticExample(raw=RAW, value="Accepted", source_value="Accepted")],
+        ),
+        SemanticCapability(
+            semantic_capability="outcome.domain",
+            expected_contract=TransformationContract(
+                type="string",
+                source_capture="$.event",
+                allowed_values=["success", "failure", "unknown"],
+            ),
+            evidence=[SemanticExample(raw=RAW, value="success", source_value="Accepted")],
+        ),
+    ]
 
 
 def test_upsert_definitions_typed_behavior_matrix():
@@ -68,6 +93,81 @@ def test_upsert_definitions_typed_behavior_matrix():
     )
     assert session().upsert_profile({**profile_payload, "parser_release": 999})["error"] == "parser_scope_forbidden"
     assert session().upsert_profile({**profile_payload, "parser_schema_version": "wrong"})["error"] == "parser_scope_forbidden"
+
+
+def test_requirement_bundle_validation_blocks_and_recovers_in_same_session():
+    parser_snapshot, snapshot = runtime_snapshot()
+    session = NormalizationSession(
+        "task",
+        RAW,
+        "test.auth",
+        normalization_work(snapshot, "test.auth"),
+        parser_snapshot,
+        snapshot,
+        required_capabilities=required_bundle(),
+    )
+    assert session.validate()["ok"] is True
+
+    outcome = next(field for field in snapshot.normalization_fields if field.name == "outcome")
+    incomplete = outcome.model_copy(update={"allowed_values": ["success", "failure"]})
+    assert session.upsert_field(incomplete)["ok"] is True
+
+    rejected = session.validate()
+
+    assert rejected["ok"] is False
+    assert rejected["error"] == "requirement_readback_required"
+    assert rejected["missing_capabilities"] == ["outcome.domain"]
+    assert "allowed_values" in rejected["recovery"]
+
+    assert session.upsert_field(outcome)["ok"] is True
+    recovered = session.validate()
+    assert recovered["ok"] is True, recovered
+
+
+def test_incomplete_bundle_cannot_submit_and_recovers_without_new_case(monkeypatch, postgres_registry):
+    parser_snapshot, snapshot = runtime_snapshot()
+    import normalization_agent.services.parser_registry as parser_registry_shim
+    from normalization_agent.services.cases import get_case, start_case
+    from normalization_agent.storage.releases import load_active
+
+    monkeypatch.setattr(parser_registry_shim, "load_active", lambda: parser_snapshot)
+    case = start_case("test.auth", RAW)
+    session = NormalizationSession(
+        "task",
+        RAW,
+        "test.auth",
+        normalization_work(snapshot, "test.auth"),
+        parser_snapshot,
+        snapshot,
+        allow_save=True,
+        case_id=case["case_id"],
+        required_capabilities=required_bundle(),
+    )
+    tools = {tool.name: tool for tool in build_tools(session, include_case_tools=True)}
+    tools["set_case"].invoke({
+        "case_id": case["case_id"],
+        "reason": "Resolve the complete semantic bundle",
+        "unused_capture_reasons": {"host": "Peer hostname is outside this normalized profile"},
+    })
+    outcome = next(field for field in snapshot.normalization_fields if field.name == "outcome")
+    assert tools["upsert_field"].invoke({
+        "field": outcome.model_copy(update={"allowed_values": ["success", "failure"]}),
+    })["ok"] is True
+
+    rejected = tools["submit"].invoke({"case_id": case["case_id"]})
+
+    assert rejected["ok"] is False
+    assert rejected["error"] == "requirement_readback_required"
+    assert rejected["missing_capabilities"] == ["outcome.domain"]
+    assert get_case(case["case_id"])["status"] == "open"
+    assert load_active().version == 0
+
+    assert tools["upsert_field"].invoke({"field": outcome})["ok"] is True
+    recovered = tools["submit"].invoke({"case_id": case["case_id"]})
+
+    assert recovered["ok"] is True, recovered
+    assert get_case(case["case_id"])["status"] == "submitted"
+    assert load_active().version == 0
 
 
 def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, postgres_registry):

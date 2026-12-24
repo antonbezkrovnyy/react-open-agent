@@ -22,6 +22,7 @@ from normalization_agent.agent.validation import completion_recovery, final_cont
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationSnapshot
 from normalization_agent.domain.models.response import NormalizationResponse
+from normalization_agent.domain.models.transformations import SemanticCapability
 from normalization_agent.agent.text import text_content
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
@@ -84,6 +85,7 @@ def run_suggest(
     target_mode: TargetMode = "native",
     mp_formula: str | None = None,
     mp_task: str | None = None,
+    required_capabilities: list[SemanticCapability] | None = None,
 ) -> dict:
     validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
     context = NormalizationContext.model_validate(context or {}).model_dump(mode="json")
@@ -112,7 +114,7 @@ def run_suggest(
                 raise ValueError("invalid_tool_arguments")
     session = NormalizationSession(
         message, raw, parser_id, work, parser_snapshot, normalization_snapshot,
-        allow_save=allow_save, case_id=case_id,
+        allow_save=allow_save, case_id=case_id, required_capabilities=required_capabilities,
     )
     tools = build_tools(session, include_case_tools=case_id is not None, target_mode=target_mode)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}

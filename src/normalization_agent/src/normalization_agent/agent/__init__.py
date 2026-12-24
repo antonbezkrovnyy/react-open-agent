@@ -9,6 +9,7 @@ from normalization_agent.agent.modes import TargetMode
 from normalization_agent.agent.prompts import PROMPT_VERSION, prompt_hash, system_prompt
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.domain.models.transformations import SemanticCapability
 from normalization_agent.agent.model import make_model
 from agent_core.trajectory import TrajectoryRecorder
 from parser_agent.domain import RegistrySnapshot
@@ -42,6 +43,7 @@ def suggest(
     target_mode: TargetMode = "native",
     mp_formula: str | None = None,
     mp_task: str | None = None,
+    required_capabilities: list[SemanticCapability] | None = None,
 ) -> dict:
     from normalization_agent.agent.loop import run_suggest
     assembled_prompt = system_prompt(target_mode)
@@ -81,6 +83,7 @@ def suggest(
             target_mode=target_mode,
             mp_formula=mp_formula,
             mp_task=mp_task,
+            required_capabilities=required_capabilities,
         )
         if trajectory is not None:
             result["trace"] = trajectory.summary()
