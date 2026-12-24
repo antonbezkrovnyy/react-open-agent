@@ -28,6 +28,9 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "--strict-markers"
+markers = [
+    "db: tests using a unique disposable PostgreSQL database on the isolated parser_test cluster",
+]
 
 [tool.ruff]
 target-version = "py314"

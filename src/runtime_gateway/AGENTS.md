@@ -75,7 +75,10 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   correlates traces/analysis by runtime_run_id and proves replay with `authoring=never` after restart. All use
   separate Compose projects/volumes and never reset existing user registries.
 
-Checks: `uv run ruff check .`, `uv run pyright`, `uv run pytest -q`. From the repository root,
+Checks: `uv run ruff check .`, `uv run pyright`, `uv run pytest -q -m "not db"`. Runtime/readiness tests marked
+`db` create a unique database on the isolated `parser_test` PostgreSQL cluster and drop only that database after
+disposing its pool; config/container tests never open the placeholder DSN. SQLite is not a Gateway fallback.
+From the repository root,
 validate topology with `$env:PARSER_TARGET_MODE="native"; docker compose config --quiet`.
 Run the deterministic Docker smoke after runtime contract/topology changes and the live authoring
 smoke after research contracts, agent loops/prompts or authoring orchestration changes. Review feedback

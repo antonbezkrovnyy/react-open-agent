@@ -153,7 +153,8 @@ read-back; SQLite online backups открыты read-only и сверены. П�
 **Частично:** Gateway alias isolation и explicit MP reference завершены. Mode-scoped Compose projects/
 volumes/physical DB + selected audit/Polaris DSN проверены green Factory restart smoke и fresh MP
 Postgres. Standalone DSN теперь обязательны без implicit local files; root DB выполняет все 78/110/7.
-Остаётся полный перевод explicit SQLite test fallback на isolated PostgreSQL; S5 не закрыт.
+Gateway переведён на unique per-test PostgreSQL DB (37 DB + 5 fast, zero leftovers). Остаётся перевод
+Normalization/Taxonomy SQLite suites; S5 не закрыт.
 
 - **Спецификация:** Native и MP — отдельные СУБД/registries/volumes на режим.
   Один согласованный набор env/defaults без противоречий code-vs-Compose.

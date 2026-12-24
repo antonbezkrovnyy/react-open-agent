@@ -8,7 +8,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 from sqlalchemy.types import JSON
 
 
@@ -17,14 +16,9 @@ JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
 
 @lru_cache(maxsize=8)
 def engine_for(url: str) -> Engine:
-    """Create a small runtime-state pool; shared in-memory SQLite is test-friendly."""
-    if url == "sqlite:///:memory:":
-        return create_engine(
-            url,
-            pool_pre_ping=True,
-            poolclass=StaticPool,
-            connect_args={"check_same_thread": False},
-        )
+    """Create a runtime-state pool only for the supported explicit PostgreSQL DSN."""
+    if not url.startswith("postgresql+psycopg://"):
+        raise ValueError("runtime_database_url_requires_postgresql")
     return create_engine(url, pool_pre_ping=True)
 
 

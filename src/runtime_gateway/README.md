@@ -61,7 +61,8 @@ Compose дополнительно использует `RUNTIME_*_PUBLISH_PORT`
 ```powershell
 uv run ruff check .
 uv run pyright
-uv run pytest -q
+uv run pytest -q -m "not db"  # config/container tests, no DB connection
+uv run pytest -q -m db        # unique disposable PostgreSQL DB per runtime test
 ```
 
 Из корня — изолированные Docker end-to-end:

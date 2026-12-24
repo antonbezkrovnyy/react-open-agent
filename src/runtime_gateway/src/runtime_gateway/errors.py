@@ -21,6 +21,10 @@ ERROR_CATALOG: dict[str, dict[str, str]] = {
         "meaning": "Gateway audit storage has no explicit database URL",
         "recovery": "Set RUNTIME_STATE_DATABASE_URL; no local SQLite database is created implicitly",
     },
+    "runtime_database_url_requires_postgresql": {
+        "meaning": "Gateway audit storage requires PostgreSQL with the psycopg driver",
+        "recovery": "Use postgresql+psycopg:// on an isolated database; SQLite and other fallbacks are not supported",
+    },
     "config_mode_mismatch": {
         "meaning": "An MP-only operation was requested while the Gateway uses the Factory taxonomy registry",
         "recovery": "Use Factory process orchestration or explicitly configure both Gateway and Taxonomy with mode=mp",

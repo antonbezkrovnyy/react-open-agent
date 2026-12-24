@@ -36,6 +36,8 @@ class Settings(BaseSettings):
         """Reject missing storage configuration instead of creating a local SQLite database."""
         if not value.strip():
             raise ValueError("runtime_database_url_required")
+        if not value.startswith("postgresql+psycopg://"):
+            raise ValueError("runtime_database_url_requires_postgresql")
         return value
 
     def public_dict(self) -> dict[str, object]:

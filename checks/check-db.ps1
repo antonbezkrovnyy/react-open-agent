@@ -59,6 +59,10 @@ try {
     Remove-Item Env:TAXONOMY_DATABASE_URL -ErrorAction SilentlyContinue
 }
 
+Invoke-Step 'runtime_gateway' @(
+    'uv run pytest -q -m db'
+)
+
 if ($failed.Count -gt 0) {
     Write-Host "Database checks failed: $($failed -join ', ')"
     exit 1

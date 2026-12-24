@@ -1,6 +1,7 @@
 """Runtime gateway contracts over mocked HTTP agent boundaries."""
 
 import json
+import os
 
 from fastapi.testclient import TestClient
 import httpx
@@ -11,6 +12,9 @@ from runtime_gateway.api import create_app
 from runtime_gateway.config import Settings
 from runtime_gateway.errors import ERROR_CATALOG
 from runtime_gateway.storage import RunStore
+
+
+pytestmark = pytest.mark.db
 
 
 def parser_body(ok=True):
@@ -234,7 +238,7 @@ def test_default_factory_pipeline_returns_typed_result_and_factory_release(tmp_p
             return httpx.Response(200, json=factory_mapping_body())
         return httpx.Response(404, json={"ok": False, "error": "not_found"})
 
-    store = RunStore(f"sqlite:///{(tmp_path / 'factory.db').as_posix()}")
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
     with TestClient(create_app(
         factory_configured(state_database_url=store.database_url),
         transport=httpx.MockTransport(handler),
@@ -289,7 +293,7 @@ def test_factory_persist_runtime_runs_even_with_authoring_never(tmp_path):
             return httpx.Response(200, json=persistence)
         return httpx.Response(404, json={"ok": False, "error": "not_found"})
 
-    store = RunStore(f"sqlite:///{(tmp_path / 'factory-persist.db').as_posix()}")
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
     with TestClient(create_app(
         factory_configured(state_database_url=store.database_url),
         transport=httpx.MockTransport(handler),
@@ -375,7 +379,7 @@ def test_factory_persistence_failure_fails_instead_of_degrading_to_none():
 
 def test_factory_requires_each_record_metadata_field_before_any_agent_call(tmp_path):
     calls = []
-    store = RunStore(f"sqlite:///{(tmp_path / 'factory-required.db').as_posix()}")
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
 
     def handler(request: httpx.Request):
         calls.append(request.url.path)
@@ -404,7 +408,7 @@ def test_factory_requires_each_record_metadata_field_before_any_agent_call(tmp_p
 
 def test_factory_rejects_invalid_record_metadata_before_any_agent_call(tmp_path):
     calls = []
-    store = RunStore(f"sqlite:///{(tmp_path / 'factory-invalid.db').as_posix()}")
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
 
     def handler(request: httpx.Request):
         calls.append(request.url.path)
@@ -693,7 +697,7 @@ def test_missing_semantic_input_uses_one_typed_bundle_and_deterministic_replay(t
             })
         return httpx.Response(404, json={"ok": False, "error": "not_found"})
 
-    store = RunStore(f"sqlite:///{(tmp_path / 'discovery.db').as_posix()}")
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
     with TestClient(create_app(
         configured(state_database_url=store.database_url),
         transport=httpx.MockTransport(handler),
@@ -776,7 +780,7 @@ def test_factory_missing_semantic_input_uses_shared_requirement_flow(tmp_path):
             })
         return httpx.Response(404, json={"ok": False, "error": "not_found"})
 
-    store = RunStore(f"sqlite:///{(tmp_path / 'factory-discovery.db').as_posix()}")
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
     with TestClient(create_app(
         factory_configured(state_database_url=store.database_url),
         transport=httpx.MockTransport(handler),
@@ -952,7 +956,7 @@ def test_mp_artifact_is_returned_and_downloaded_through_gateway(tmp_path):
             return httpx.Response(200, content=package, headers={"content-type": "application/zip"})
         return httpx.Response(404, json={"ok": False, "error": "not_found"})
 
-    url = f"sqlite:///{(tmp_path / 'artifacts.db').as_posix()}"
+    url = os.environ["RUNTIME_STATE_DATABASE_URL"]
     with TestClient(create_app(
         configured(state_database_url=url),
         transport=httpx.MockTransport(handler),
@@ -1002,7 +1006,7 @@ def test_missing_mp_artifact_triggers_explicit_taxonomy_research(tmp_path):
             })
         return httpx.Response(404, json={"ok": False})
 
-    url = f"sqlite:///{(tmp_path / 'artifact-recovery.db').as_posix()}"
+    url = os.environ["RUNTIME_STATE_DATABASE_URL"]
     with TestClient(create_app(
         configured(state_database_url=url),
         transport=httpx.MockTransport(handler),
@@ -1017,7 +1021,7 @@ def test_missing_mp_artifact_triggers_explicit_taxonomy_research(tmp_path):
 
 
 def test_gateway_proxies_semantic_requirements_with_runtime_run(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'requirements.db').as_posix()}"
+    url = os.environ["RUNTIME_STATE_DATABASE_URL"]
     store = RunStore(url)
     seen = []
 
@@ -1065,7 +1069,7 @@ def test_gateway_proxies_semantic_requirements_with_runtime_run(tmp_path):
 
 
 def test_pending_semantic_requirement_resumes_after_restart_without_duplicate(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'pending-discovery.db').as_posix()}"
+    url = os.environ["RUNTIME_STATE_DATABASE_URL"]
     state = {"pending": True, "creates": 0}
     execute_revisions = []
 
@@ -1154,9 +1158,8 @@ def test_pending_semantic_requirement_resumes_after_restart_without_duplicate(tm
     assert state["creates"] == 1
 
 
-def test_identical_raw_gets_distinct_durable_run_ids_readable_after_restart(tmp_path):
-    database = tmp_path / "runtime-runs.db"
-    url = f"sqlite:///{database.as_posix()}"
+def test_identical_raw_gets_distinct_durable_run_ids_readable_after_restart():
+    url = os.environ["RUNTIME_STATE_DATABASE_URL"]
 
     def handler(request: httpx.Request):
         if request.url.path == "/v1/parse":
@@ -1198,7 +1201,7 @@ def test_identical_raw_gets_distinct_durable_run_ids_readable_after_restart(tmp_
 
 
 def test_runtime_evidence_aggregates_all_agents_by_exact_run_id(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'evidence.db').as_posix()}"
+    url = os.environ["RUNTIME_STATE_DATABASE_URL"]
     store = RunStore(url)
     runtime_run_id = store.create_run("same raw", target="event", authoring="never")
     headers = []
@@ -1234,7 +1237,7 @@ def test_runtime_evidence_aggregates_all_agents_by_exact_run_id(tmp_path):
 
 
 def test_failure_before_agent_case_is_durable_and_has_runtime_run_id(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'failed-run.db').as_posix()}"
+    url = os.environ["RUNTIME_STATE_DATABASE_URL"]
 
     def handler(request: httpx.Request):
         return httpx.Response(200, json=parser_body(ok=False))

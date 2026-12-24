@@ -2,6 +2,12 @@
 
 from pathlib import Path
 
+import pytest
+
+from runtime_gateway.config import Settings
+from runtime_gateway.errors import ERROR_CATALOG
+from runtime_gateway.storage.db import engine_for
+
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -59,6 +65,14 @@ def test_taxonomy_image_prepares_factory_archive_volume_for_non_root_writer():
     dockerfile = (ROOT / "src" / "taxonomy_agent" / "Dockerfile").read_text(encoding="utf-8")
     assert "mkdir -p /var/lib/taxonomy-agent/factory-archive/projections" in dockerfile
     assert "chown -R taxonomy-agent:taxonomy-agent /var/lib/taxonomy-agent" in dockerfile
+
+
+def test_gateway_rejects_non_postgresql_storage_before_opening_a_connection():
+    with pytest.raises(ValueError, match="runtime_database_url_requires_postgresql"):
+        Settings(RUNTIME_STATE_DATABASE_URL="sqlite:///forbidden.db")
+    with pytest.raises(ValueError, match="runtime_database_url_requires_postgresql"):
+        engine_for("sqlite:///forbidden.db")
+    assert "runtime_database_url_requires_postgresql" in ERROR_CATALOG
 
 
 def test_gateway_dockerfile_does_not_copy_agent_packages():

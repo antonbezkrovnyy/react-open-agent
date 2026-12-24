@@ -51,8 +51,9 @@
    только отдельными срезами и после проверки manifest.
 4. **Текущий срез — S5:** Gateway alias isolation, explicit MP reference и mode-scoped Compose
    projects/volumes/physical DB и обязательные standalone DSN завершены и проверены. Дальше — полный
-   перевод explicit SQLite test fallback на isolated PostgreSQL и разбор evidence-authoring mismatch
-   после Factory applicability fix; повторный live replay уже завершился repeated_failed_tool_operation.
+   перевод оставшихся Normalization/Taxonomy SQLite suites на isolated PostgreSQL и live verification
+   evidence diagnostics. Gateway переведён на per-test PostgreSQL databases: 37 DB + 5 fast passed,
+   zero leftover test DBs. Native live verification фиксируется в PROGRESS после фактического прогона.
    **S9 Logicore завершён** с readiness/reference identity и HTTP
    consumer smoke. Следующие срезы: S11 test classification, S12 pyright strict; live Native authoring
    success по-прежнему не заявлен после последнего repeated_failed_tool_operation.

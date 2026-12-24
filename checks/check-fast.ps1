@@ -58,7 +58,7 @@ Invoke-Step 'taxonomy_agent' @(
 Invoke-Step 'runtime_gateway' @(
     'uv run ruff check src',
     'uv run pyright',
-    'uv run pytest -q'
+    'uv run pytest -q -m "not db"'
 )
 
 Invoke-Step 'mp_siem_sdk' @(

@@ -17,6 +17,17 @@
   reference/read-back, HTTP YAML/report download и matching source-set SHA-256: 2 source formulas,
   1 success + 1 development failure. Saturn replay/Logicore import по-прежнему не заявляются.
 
+### S5 (Gateway): SQLite fallback заменён isolated PostgreSQL
+
+- Все 37 runtime/readiness tests переведены с per-file SQLite на unique `runtime_gateway_test_<uuid>`
+  PostgreSQL databases. Fixture разрешает только `parser_test` cluster, dispose pool и удаляет лишь
+  созданную test DB. Пять config/container tests остаются fast и не открывают соединение.
+- `engine_for` и typed Settings отклоняют non-PostgreSQL как `runtime_database_url_requires_postgresql`;
+  SQLite StaticPool/in-memory branch удалён. Root fast исключает `db`, root DB теперь включает Gateway.
+- Проверки: **37 DB passed + 5 fast passed**, ruff/pyright зелёные; post-run SQL read-back показал
+  **0 leftover `runtime_gateway_test_*` databases**. Normalization/Taxonomy SQLite suites остаются
+  отдельными вертикальными подсрезами и здесь не засчитаны.
+
 ### S5 (storage): explicit DSN и live applicability feedback
 
 - Normalization, Taxonomy и Gateway больше не имеют implicit `*_agent.db`/`runtime_gateway.db`:

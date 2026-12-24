@@ -1,3 +1,5 @@
+import os
+
 from fastapi.testclient import TestClient
 import httpx
 import pytest
@@ -5,6 +7,9 @@ import pytest
 from runtime_gateway.api import create_app
 from runtime_gateway.config import Settings
 from runtime_gateway.storage import RunStore
+
+
+pytestmark = pytest.mark.db
 
 
 def _settings(mode: str) -> Settings:
@@ -24,7 +29,7 @@ def _client(mode: str, tmp_path, reports):
     return TestClient(create_app(
         _settings(mode),
         transport=httpx.MockTransport(handler),
-        run_store=RunStore(f"sqlite:///{tmp_path / 'readiness.db'}"),
+        run_store=RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"]),
     ))
 
 
