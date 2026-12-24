@@ -501,7 +501,7 @@ def create_app(
             work = candidate_result.get("work")
             if not isinstance(work, dict):
                 return outcome(ok=False, error="requirement_readback_required")
-            candidate_snapshot = NormalizationSnapshot.model_validate(work)
+            candidate_snapshot = NormalizationSnapshot.model_validate(work).identified()
             candidate = RuntimeNormalization(service.parser_snapshot, candidate_snapshot)
             candidate_fields = actual_fields_for(candidate)
             if not all(candidate_fields.values()):

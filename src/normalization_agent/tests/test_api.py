@@ -617,13 +617,13 @@ def test_finalizer_rejects_non_winning_result_and_draft_work_mismatch(monkeypatc
         "base_normalization_release": 3,
         "runtime_run_id": uuid4().hex,
     }
-    valid_work = NormalizationSnapshot(version=0, normalization_fields=definitions).model_dump(mode="json")
+    valid_work = NormalizationSnapshot(version=0, normalization_fields=definitions).identified().model_dump(mode="json")
     for ok, draft_snapshot, active_version, expected_calls, expected_note in (
         (False, NormalizationSnapshot(version=0, normalization_fields=definitions), 4, [], "research_blocked"),
         (True, NormalizationSnapshot(), 4, [], "case_draft_changed"),
         (
             True,
-            NormalizationSnapshot(version=0, normalization_fields=definitions),
+            NormalizationSnapshot(version=0, normalization_fields=definitions).identified(),
             3,
             ["draft-guard"],
             "requirement_release_mismatch",
@@ -773,7 +773,7 @@ def test_transformation_publish_preserves_result_and_disambiguates_duplicate_val
             return {"ok": True, "version": 4}
 
         def get_draft(self, draft_id):
-            return {"snapshot": self.draft_snapshot}
+            return {"snapshot": self.draft_snapshot.identified()}
 
     active = DuplicateValueService(published=False)
     candidate = DuplicateValueService(published=True)
