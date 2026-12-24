@@ -37,13 +37,11 @@ Standalone controller требует явный `target_mode=native|mp` чере
 `PARSER_TARGET_MODE`; неявного `native` нет. В режиме `mp` агент дополнительно работает с
 `formula.xp` через независимый `mp_siem_sdk`: компиляция и replay выполняются только
 официальными `rcc` и `normalizer-cli`. Собственного XP интерпретатора у parser_agent нет;
-MP formula не заменяет Native Registry. Coordinated — отдельный integration workflow в
-`src/coordinated_workflow`, а не третий standalone mode. Границы описаны в `AGENTS.md` и
-`REFERENCE.md`.
+MP formula не заменяет Native Registry. Границы описаны в `AGENTS.md` и `REFERENCE.md`.
 
 ## Что требуется для работы
 
-- **LLM-провайдер** (DeepSeek / OpenAI-совместимый API) — ключи `PARSER_AI_API_KEY`
+- **LLM-провайдер** (Neuraldeep Qwen / OpenAI-совместимый API) — ключи `PARSER_AI_API_KEY`
   и `EMBED_API_KEY` в `.env` (выдаёт владелец проекта). Используется
   для исследования незнакомых форматов и генерации описаний;
 - **PostgreSQL** — хранение реестра (релизы, drafts, feedback, research, эмбеддинги).
@@ -229,12 +227,9 @@ feedback — внутренний канал «агент → разработч
 
 - `parser_agent` (этот) — разбор строк телеметрии в структурированные поля;
 - `normalization_agent` — нормализация и семантика полей, отправитель предложений;
-- `coordinated_workflow` — опциональная точка входа combined authoring; использует агентов
-  через публичные API и `rule_orchestration`, standalone parser от неё не зависит;
-- `rule_orchestration` — детерминированная библиотека `SemanticRuleSpec`/`RuleBundle`,
-  не runtime и не агент;
-- `web` — операторский UI для реестров (заархивирован, вне scope);
-- `coordinated_workflow`, `rule_orchestration`, `rust_log_data_plane` — заархивированы (вне scope).
+- `taxonomy_agent` — Native/MP event mapping;
+- `runtime_gateway` — HTTP-only composition root;
+- `web`, `coordinated_workflow`, `rule_orchestration`, `rust_log_data_plane` — заархивированы (вне scope).
 
 ## Архитектура: луковичная (onion / hexagonal)
 

@@ -48,5 +48,5 @@ uv run pytest -m baseline -q
 - Живое LLM-качество исследования новых семей (live smoke — отдельно).
 - Полный Cisco acceptance (отдельный `acceptance` marker).
 - ClickHouse/official SDK/eventlog runtime (отдельный `infra`/`opt-in` marker).
-- Режимную изоляцию env (известный gap D12 — ambient `TAXONOMY_MODE` протекает;
-  решается в S11).
+- Режимная изоляция env: Taxonomy и Gateway имеют autouse fixtures против ambient
+  root/shell mode; остальная классификация Native/MP/reference — отдельный S11.

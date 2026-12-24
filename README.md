@@ -29,29 +29,23 @@ taxonomy_agent       по normalized-полям и их описаниям ст�
 
 | Пакет | Что |
 |---|---|
-| `src/taxonomy_agent` | MP SIEM mapping: полный taxonomy reference, ordinary/semantic search, deterministic flat events и mapping lineage; MP AST для coordinated variant |
+| `src/taxonomy_agent` | Native typed events и MP SIEM mapping: полный reference, ordinary/semantic search, mapping lineage и строгая валидация required fields |
 | `src/parser_agent` | Standalone `compose.yaml` + `Dockerfile`: PostgreSQL `55433`, SearXNG `58081`, HTTP API `8800`, CLI/workers; обязательный `native|mp`, настройки — `SETTINGS.md` |
 | `src/runtime_gateway` | HTTP-only управляющий runtime: `POST /v1/process` → Parser → Normalization → опционально Taxonomy; корневой `compose.yaml` поднимает весь контур |
 | `src/mp_siem_sdk` | Независимый adapter официальных `rcc`/`normalizer-cli` и поиск по MP reference; используется parser, normalization и taxonomy tools |
 | `src/logicore_export` | Независимый read-only HTTP export последних MP XP normalization rules в общий Saturn YAML + development report; источник только MP-mode Taxonomy |
 | `src/mpsiem_xp_converter` | Вендоренный MP XP → VRL/YAML converter; используется Logicore Export только через normalization facade |
-| `src/agent_core` | Общее ядро **механизмов** (без агентской семантики): JSONL-трасса, хэш/гарды промпта, движки репозиторных проверок, compaction истории наблюдения, контракт обмена требованиями (`exchange`), триггер сна (`dream_trigger`) |
+| `src/agent_core` | Общее ядро **механизмов**: LLM/model config, metrics, trajectory, compaction, checkpoint/loop state, limits, requirements CAS/transitions и exchange |
+| `src/deploy` | `compose.yaml`: Postgres 16 (127.0.0.1:55432) + SearXNG (127.0.0.1:58080) |
 
 Архивированы в `archives/` (вне scope): `web`, `coordinated_workflow`, `rule_orchestration`, `rust_log_data_plane`.
-| `src/deploy` | `compose.yaml`: Postgres 16 (127.0.0.1:55432) + SearXNG (127.0.0.1:58080) |
 
 Standalone Parser Agent требует явный `target_mode=native|mp` без implicit default: через CLI или
 `PARSER_TARGET_MODE`. Native не предоставляет MP SDK tools/инструкции и не запускает SDK; `mp`
-включает formula/task. Coordinated не является третьим standalone mode: workflow использует
-controller-only integration seams и closed neutral payloads для combined Native+MP authoring.
+включает formula/task. Coordinated больше не существует как active contour.
 
-План coordinated Native/MP-контура и фактические статусы WP0–WP6 —
-`MP_SIEM_GENERATION_PLAN.md`. Официальный developer reference MP SIEM 28.0 сохранён в
-`docs/mp_siem_28.0/`; границы первого syntax subset — `docs/RUBACKUP_MP_CAPABILITY.md`.
-Пример детерминированной генерации RuBackup — `src/rule_orchestration/README.md` и
-`src/rule_orchestration/tmp/smoke_rubackup_offline.py` (артефакты в `tmp/`, не release).
-Onboarding/reuse live-smoke трёх агентов — `src/coordinated_workflow/tmp/smoke_rubackup_agent_payloads.py`:
-parser/normalization `reuse`, taxonomy `new_mapping`, Native replay 6/6, open feedback 0.
+Официальный developer reference MP SIEM 28.0 сохранён в `docs/mp_siem_28.0/`;
+границы syntax subset — `docs/RUBACKUP_MP_CAPABILITY.md`.
 Official `rcc + normalizer-cli` replay той же MP formula — 6/6 synthetic cases
 (`src/mp_siem_sdk/tmp/official_sdk_report.json`); live tool-invocation smoke —
 `src/mp_siem_sdk/tmp/smoke_agent_tools_live.py`: все три агента вызвали SDK, cases `submitted`,
