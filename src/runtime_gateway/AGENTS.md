@@ -52,6 +52,9 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   HTTP 503 `config_mode_mismatch` before the gateway is ready, without registry/case/research side effects.
 - Upstream transport failures are HTTP 503 and contain only the exception type, not credentials,
   database DSNs, internal URLs or response secrets. Configuration diagnostics redact all URLs/tokens.
+- Root Compose scopes its project, volumes and physical PostgreSQL database by `TAXONOMY_MODE`:
+  `log-runtime-factory`/`log_runtime_factory` versus `log-runtime-mp`/`log_runtime_mp`. The selected
+  pipeline and Gateway audit share that mode's DSN by default; run-specific `-p` projects remain isolated.
 - The root `compose.yaml` is local/loopback runtime infrastructure, not a claim of production HA,
   TLS, network policy or multi-tenant authn/authz. Web and Rust are outside this stack. SearXNG is
   included for bounded documentation research; Gateway does not receive LLM credentials.

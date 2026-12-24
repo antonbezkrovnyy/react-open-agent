@@ -17,10 +17,11 @@
 Copy-Item .env.example .env
 # Для исследования НОВЫХ форматов заранее заполните src/parser_agent/.env:
 # PARSER_AI_API_KEY и, при использовании semantic index, EMBED_API_KEY.
+# Либо задайте AGENT_ENV_FILE=.env.neuraldeep для отдельного Git-ignored provider config.
 docker compose up -d --build --wait
 ```
 
-Этот `.env` подключается к Parser, Normalization и Taxonomy. Gateway LLM-ключи не получает.
+Выбранный `AGENT_ENV_FILE` подключается к Parser, Normalization и Taxonomy. Gateway LLM-ключи не получает.
 
 | Сервис | Адрес на хосте |
 |---|---|
@@ -36,9 +37,12 @@ docker compose up -d --build --wait
 
 SearXNG — backend поиска документации, не Web UI. Web и Rust в стек не входят.
 
-По умолчанию создаётся отдельная БД `log_runtime`. Для существующих правил задайте `RUNTIME_DATABASE_URL`
-с Docker-доступным адресом PostgreSQL. Parser и Normalization обязаны использовать общую БД; Taxonomy
-должна видеть mappings выбранного `TAXONOMY_REFERENCE`.
+Compose project и volumes изолированы по `TAXONOMY_MODE`: `log-runtime-factory` или `log-runtime-mp`.
+По умолчанию selected instance использует физическую БД `log_runtime_factory` либо `log_runtime_mp` для всех
+четырёх контуров; смешения Native/MP в одном project по умолчанию нет. Для существующих правил задайте
+`RUNTIME_DATABASE_URL` с Docker-доступным адресом БД именно выбранного режима. Parser и Normalization обязаны
+использовать общую БД; Taxonomy дополнительно требует явный `TAXONOMY_REFERENCE` в MP. При одновременном запуске
+Native и MP на одном хосте второму project назначаются другие `*_PUBLISH_PORT`, чтобы loopback-порты не пересекались.
 
 ## 2. Вкинуть неизвестное сообщение
 

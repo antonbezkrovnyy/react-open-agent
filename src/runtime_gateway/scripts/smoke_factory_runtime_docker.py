@@ -167,7 +167,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     clickhouse_port = published_port(environment, "clickhouse", 8123)
     database_url = (
         "postgresql+psycopg://log_runtime:log-runtime-local-only@"
-        f"127.0.0.1:{postgres_port}/log_runtime"
+        f"127.0.0.1:{postgres_port}/log_runtime_factory"
     )
     os.environ.update({
         "PARSER_DATABASE_URL": database_url,
@@ -409,7 +409,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     postgres_port = published_port(environment, "postgres", 5432)
     database_url = (
         "postgresql+psycopg://log_runtime:log-runtime-local-only@"
-        f"127.0.0.1:{postgres_port}/log_runtime"
+        f"127.0.0.1:{postgres_port}/log_runtime_factory"
     )
     os.environ.update({
         "PARSER_DATABASE_URL": database_url,

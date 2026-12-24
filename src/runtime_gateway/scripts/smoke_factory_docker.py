@@ -1,7 +1,7 @@
 """Isolated default-Factory Docker acceptance with fully model-authored genesis.
 
 Run from the repository root:
-    uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_factory_docker.py
+    uv run --project src/taxonomy_agent python src/runtime_gateway/scripts/smoke_factory_docker.py
 
 Only the dedicated per-run log-runtime-factory-smoke Compose project is created;
 its volumes are preserved for post-run diagnostics (D7).
@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from types import SimpleNamespace
 import uuid
 
 import httpx
@@ -57,12 +58,35 @@ def published_port(environment: dict[str, str], service: str, container_port: in
     return address.rsplit(":", 1)[1]
 
 
+def load_synthetic_fixture():
+    """Load active-domain test data; no archived Python package is imported or executed."""
+    from normalization_agent.domain.models.registry import NormalizationSnapshot
+    from parser_agent.domain import RegistrySnapshot
+    from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
+
+    payload = json.loads(Path(__file__).with_name("fixtures").joinpath("synthetic_factory.json").read_text(encoding="utf-8"))
+    assert payload["format"] == "runtime-gateway-synthetic-factory-v1"
+    cases = []
+    for item in payload["spec"]["evidence"]["cases"]:
+        case = dict(item)
+        case["context"] = SimpleNamespace(**case["context"])
+        cases.append(SimpleNamespace(**case))
+    spec = SimpleNamespace(
+        rule_id=payload["spec"]["rule_id"],
+        evidence=SimpleNamespace(cases=cases),
+    )
+    candidate = SimpleNamespace(
+        parser=RegistrySnapshot.model_validate(payload["parser"]),
+        normalization=NormalizationSnapshot.model_validate(payload["normalization"]),
+        taxonomy=TaxonomySnapshot.model_validate(payload["taxonomy"]),
+    )
+    return spec, candidate
+
+
 def seed_parser():
     from parser_agent.services.runtime import runtime as parser_runtime
-    from rule_orchestration import NativeBackend, load_mp_siem_28_taxonomy, synthetic_rubackup_603_spec
 
-    spec = synthetic_rubackup_603_spec()
-    candidate = NativeBackend.lower(spec, load_mp_siem_28_taxonomy())
+    spec, candidate = load_synthetic_fixture()
     parser_saved = parser_runtime.save_draft(candidate.parser)
     parser_published = parser_runtime.publish_draft(parser_saved["draft_id"])
     assert parser_published["ok"], parser_published
@@ -316,7 +340,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     taxonomy_port = published_port(environment, "taxonomy", 8802)
     database_url = (
         "postgresql+psycopg://log_runtime:log-runtime-local-only@"
-        f"127.0.0.1:{postgres_port}/log_runtime"
+        f"127.0.0.1:{postgres_port}/log_runtime_factory"
     )
     os.environ.update({
         "PARSER_DATABASE_URL": database_url,
@@ -329,10 +353,9 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     })
 
     from normalization_agent.services.runtime import RuntimeNormalization
-    from rule_orchestration import synthetic_rubackup_603_spec
     from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 
-    preview_spec = synthetic_rubackup_603_spec()
+    preview_spec, _ = load_synthetic_fixture()
     preview_case = next(
         case
         for case in preview_spec.evidence.cases
@@ -417,7 +440,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     taxonomy = f"http://127.0.0.1:{taxonomy_port}"
     database_url = (
         "postgresql+psycopg://log_runtime:log-runtime-local-only@"
-        f"127.0.0.1:{postgres_port}/log_runtime"
+        f"127.0.0.1:{postgres_port}/log_runtime_factory"
     )
     with httpx.Client(timeout=60) as client:
         restarted_response = client.post(

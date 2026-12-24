@@ -4,6 +4,26 @@
 
 ## 2026-12-24
 
+### S5 (resources): mode-scoped Compose projects, volumes and databases
+
+- Root Compose теперь выбирает `log-runtime-factory`/`log-runtime-mp` project и физическую
+  `log_runtime_factory`/`log_runtime_mp` БД одним `TAXONOMY_MODE`. Все agent DSN и Gateway audit по
+  умолчанию используют selected DSN; Polaris schema/bootstrap/runtime и healthcheck тоже переведены,
+  старого implicit `log_runtime` в topology не осталось. Run-specific `-p` сохраняет дополнительную
+  изоляцию. Старые ресурсы не удалялись.
+- Первый smoke выявил stale Polaris DSN до трафика; после исправления `smoke_factory_docker.py`
+  полностью зелёный: project `log-runtime-factory-smoke-18c20a3b`, Parser/Normalization/Factory
+  release 1, identical replay до/после restart, нулевые case/research и MP side effects.
+  Отдельный fresh MP Postgres `log-runtime-mp-resource-smoke-0427` healthy, `current_database()` =
+  `log_runtime_mp`; init read-back видит обе mode-specific DB names. Контейнеры остановлены без
+  удаления volumes.
+- Smoke больше не импортирует удалённый `rule_orchestration`: текущий candidate сериализован в
+  autonomous `scripts/fixtures/synthetic_factory.json` и валидируется активными Pydantic models.
+  Host command использует `src/taxonomy_agent` project с реальными dependencies; локальный current-engine
+  replay fixture зелёный. Удалённые coordinated commands в README/docstring исправлены.
+- Проверки: Gateway ruff/pyright + **40 tests**, обе Compose configs и factory Docker acceptance.
+  Это закрывает per-mode default resources, но не explicit-DSN/SQLite fallback подсрез.
+
 ### S5 (reference): explicit MP reference everywhere
 
 - `RuntimeMpTaxonomy`, HTTP `ApiSettings`, CLI, Dream и Outbox больше не имеют implicit MP reference:

@@ -1,7 +1,7 @@
 """Live Taxonomy → Normalization → Parser reverse-requirement acceptance.
 
 Run from the repository root:
-    uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_reverse_requirements_live.py
+    uv run --project src/taxonomy_agent python src/runtime_gateway/scripts/smoke_reverse_requirements_live.py
 
 Uses the existing persistent runtime stack and never resets registries or volumes.
 """

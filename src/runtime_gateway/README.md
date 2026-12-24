@@ -68,8 +68,8 @@ uv run pytest -q
 
 ```powershell
 # Synthetic fixture: deterministic pipeline без LLM.
-uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_docker.py
+uv run --project src/taxonomy_agent python src/runtime_gateway/scripts/smoke_factory_docker.py
 
 # Живой LLM: пустые реестры → исследование тремя агентами → replay без LLM.
-uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_authoring_docker.py
+uv run --project src/runtime_gateway python src/runtime_gateway/scripts/smoke_authoring_docker.py
 ```

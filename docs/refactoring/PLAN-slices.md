@@ -150,9 +150,9 @@ read-back; SQLite online backups открыты read-only и сверены. П�
 
 ### S5. Отдельная СУБД на режим + единая конфигурация с fail-fast + MP reference (D6 + D2)
 
-**Частично:** Gateway `populate_by_name` ambiguity удалена (Gateway 40 passed); explicit MP reference
-реализован во Runtime/HTTP/CLI/Dream/Outbox и Compose (Taxonomy 338 fast + 7 db + 4 baseline).
-Per-mode resources и SQLite fallback продолжаются; S5 не закрыт.
+**Частично:** Gateway alias isolation и explicit MP reference завершены. Mode-scoped Compose projects/
+volumes/physical DB + selected audit/Polaris DSN проверены green Factory restart smoke и fresh MP
+Postgres. Остаются standalone explicit DSN и SQLite fallback; S5 не закрыт.
 
 - **Спецификация:** Native и MP — отдельные СУБД/registries/volumes на режим.
   Один согласованный набор env/defaults без противоречий code-vs-Compose.

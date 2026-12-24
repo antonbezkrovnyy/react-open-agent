@@ -1,4 +1,4 @@
-name: log-runtime
+name: log-runtime-${TAXONOMY_MODE:-factory}
 
 # Deterministic runtime: one RAW in, normalized fields and optionally a taxonomy event out.
 # Background authoring workers, Web and Rust are intentionally not part of this stack.
@@ -10,13 +10,14 @@ services:
     environment:
       POSTGRES_USER: log_runtime
       POSTGRES_PASSWORD: log-runtime-local-only
-      POSTGRES_DB: log_runtime
+      POSTGRES_DB: log_runtime_${TAXONOMY_MODE:-factory}
     volumes:
       - runtime-postgres:/var/lib/postgresql/data
+      - ./src/runtime_gateway/docker/postgres/initdb.sql:/docker-entrypoint-initdb.d/001-mode-databases.sql:ro
     ports:
       - "127.0.0.1:${RUNTIME_POSTGRES_PUBLISH_PORT:-55434}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U log_runtime -d log_runtime"]
+      test: ["CMD-SHELL", "pg_isready -U log_runtime -d log_runtime_${TAXONOMY_MODE:-factory}"]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -47,7 +48,7 @@ services:
         required: false
     environment:
       PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?Set PARSER_TARGET_MODE=native or mp in .env}
-      PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
+      PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
       PARSER_API_HOST: 0.0.0.0
       PARSER_API_PORT: 8800
       PARSER_API_WORKER_ENABLED: "false"
@@ -86,8 +87,8 @@ services:
       - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
         required: false
     environment:
-      PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
-      NORMALIZATION_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
+      PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
+      NORMALIZATION_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
       NORMALIZATION_API_HOST: 0.0.0.0
       NORMALIZATION_API_PORT: 8801
       NORMALIZATION_API_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
@@ -163,7 +164,7 @@ services:
       - -c
       - >-
         for i in $$(seq 1 60); do
-          psql -h postgres -U log_runtime -d log_runtime -c "CREATE SCHEMA IF NOT EXISTS polaris_schema;" && exit 0;
+          psql -h postgres -U log_runtime -d log_runtime_${TAXONOMY_MODE:-factory} -c "CREATE SCHEMA IF NOT EXISTS polaris_schema;" && exit 0;
           sleep 1;
         done;
         exit 1
@@ -177,7 +178,7 @@ services:
     environment:
       POLARIS_PERSISTENCE_TYPE: relational-jdbc
       POLARIS_PERSISTENCE_RELATIONAL_JDBC_DATABASE_TYPE: postgresql
-      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/log_runtime?currentSchema=POLARIS_SCHEMA
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}?currentSchema=POLARIS_SCHEMA
       QUARKUS_DATASOURCE_USERNAME: log_runtime
       QUARKUS_DATASOURCE_PASSWORD: log-runtime-local-only
     command: ["bootstrap", "--realm=POLARIS", "--credential=POLARIS,root,s3cr3t"]
@@ -199,7 +200,7 @@ services:
       POLARIS_PERSISTENCE_RELATIONAL_JDBC_MAX_RETRIES: 5
       POLARIS_PERSISTENCE_RELATIONAL_JDBC_INITIAL_DELAY_IN_MS: 100
       POLARIS_PERSISTENCE_RELATIONAL_JDBC_MAX_DURATION_IN_MS: 5000
-      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/log_runtime?currentSchema=POLARIS_SCHEMA
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}?currentSchema=POLARIS_SCHEMA
       QUARKUS_DATASOURCE_USERNAME: log_runtime
       QUARKUS_DATASOURCE_PASSWORD: log-runtime-local-only
       POLARIS_BOOTSTRAP_CREDENTIALS: POLARIS,root,s3cr3t
@@ -252,9 +253,9 @@ services:
       - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
         required: false
     environment:
-      PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
-      NORMALIZATION_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
-      TAXONOMY_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
+      PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
+      NORMALIZATION_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
+      TAXONOMY_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
       TAXONOMY_API_HOST: 0.0.0.0
       TAXONOMY_API_PORT: 8802
       TAXONOMY_API_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
@@ -344,7 +345,7 @@ services:
       RUNTIME_NORMALIZATION_URL: http://normalization:8801
       RUNTIME_TAXONOMY_URL: http://taxonomy:8802
       RUNTIME_TAXONOMY_MODE: ${TAXONOMY_MODE:-factory}
-      RUNTIME_STATE_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
+      RUNTIME_STATE_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
       RUNTIME_UPSTREAM_TIMEOUT_SECONDS: ${RUNTIME_UPSTREAM_TIMEOUT_SECONDS:-30}
       RUNTIME_AUTHORING_TIMEOUT_SECONDS: ${RUNTIME_AUTHORING_TIMEOUT_SECONDS:-3600}
     depends_on:

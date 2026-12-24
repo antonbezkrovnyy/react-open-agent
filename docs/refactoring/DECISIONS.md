@@ -308,12 +308,14 @@ read-back/replay, consumers и retention.
 
 Конкретные открытые вопросы:
 
-- остаётся ли общий root PostgreSQL для всех registries при запрете смешивания
-  MP/Factory scopes и потребности в независимых тестах;
+- ~~общий root PostgreSQL между режимами~~: с S5 default projects/DSN разделены на
+  `log-runtime-factory`/`log_runtime_factory` и `log-runtime-mp`/`log_runtime_mp`; произвольный
+  `RUNTIME_DATABASE_URL` обязан ссылаться на выбранный режим, старые ресурсы не удаляются;
 - где должен находиться immutable Factory archive: сейчас `factory-archive`
   volume, а SeaweedFS используется только для materialized modules;
 - как согласуются archive + SQL + ClickHouse без распределённой транзакции;
-- как исправить несоответствие `RUNTIME_STATE_DATABASE_URL` в example/Compose;
+- ~~несоответствие `RUNTIME_STATE_DATABASE_URL`~~: Compose audit по умолчанию получает тот же
+  selected-mode DSN, что и pipeline; standalone override остаётся явным;
 - какие local SQLite/Parquet fallbacks допустимы только в isolated tests.
 
 ## D7. Retention и cleanup policy
