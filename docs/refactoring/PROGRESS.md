@@ -4,6 +4,69 @@
 
 ## 2026-12-24
 
+### D20: сквозные data contracts вынесены на явное review
+
+- По требованию владельца создана `docs/refactoring/DATA_CONTRACTS.md`: единая карта основного Native data flow,
+  Semantic Exchange, canonical models и различий Create/Edit/Durable/Execution/ORM. В `DECISIONS.md` зафиксировано
+  правило: одинаковая semantic payload использует одну Pydantic model на всех совместимых границах, а отдельный класс
+  требует различия полей, инвариантов, trust boundary или технической роли.
+- Аудит подтвердил фактический reuse `SemanticExample`, `SemanticCapability` и `TransformationContract` между Taxonomy
+  tool/session, обеими HTTP APIs, durable requirements и `prove_capability`; это не разные копии. При этом bundle
+  validators/mirrored single-capability fields и client-writable envelopes остаются локальными кандидатами на упрощение.
+- Run `289af96a` завершился `requirement_research_failed` и не является acceptance. Normalization release 2 содержал
+  12 normalized fields без unused captures, но `event_severity=6` не имел declared `allowed_values`. Второй Taxonomy
+  research снова запросил `cef.severity.domain` и текстовый `cef.severity.level=warning`; Factory release не опубликован.
+- Кодовая причина для отдельного среза: `SemanticCapability` машинно выражает только expected output value и не
+  различает canonical projection с declaration closed domain. Имя `.domain` и prompt не меняют `prove_capability`.
+  Следующий live остановлен до минимальной typed contract правки и regression; новых gates/универсального request
+  для всех слоёв этот audit не вводит.
+
+### P1.8 + D20: многораундовый exchange и typed domains реализованы
+
+- `4d8232b` (`taxonomy: resume follow-up semantic requirements`): повторный `factory_semantic_input_required` создаёт
+  linked durable requirement с собственным immutable bundle и causation chain. Parent остаётся running при upstream pending,
+  resume использует saved follow-up без повторного parent research/duplicate, а после финального release каждый parent
+  закрывается собственным exact replay. Настоящая follow-up research error оставляет оба requirement failed.
+- `49c7361` (`normalization: prove declared semantic domains`): `TransformationContract.allowed_values` — additive typed
+  domain declaration. `None` исключается из JSON и не меняет legacy identity; declared domain меняет requirement identity.
+  `prove_capability` требует exact type-strict совпадение полного `FieldDefinition.allowed_values` на candidate/active replay.
+- `849805f` (`taxonomy: type closed-domain semantic requests`): OpenAI-facing tool получил optional `allowed_values`.
+  Identity request из normalized lineage сохраняет normalized output отдельно от source capture (`value=6` против
+  `source_value="6"`), а ambiguous implicit projection отклоняется. Prompt больше не предлагает передавать domain через
+  `expected_value` или угадывать его из суффикса capability.
+- `docs/refactoring/DATA_CONTRACTS.md` обновлён до фактических моделей и этой реализации; D20 в `DECISIONS.md` закрыто.
+- Проверки: **Normalization 148 fast + 176 DB**, **Taxonomy 198 fast + 161 DB + 8 skipped**, **11 prompt goldens**,
+  ruff/import-linter/domain docs/pyright обоих пакетов и root fast зелёные. Три первоначальных ingestion DB failures были
+  вызваны отсутствующим isolated-test env `PARSER_SEMANTIC_MODE=lexical`; повтор всего DB suite в правильном env зелёный.
+  Fresh Native live ещё не выполнен, acceptance по-прежнему не заявлен.
+
+### Operational note: `factory_semantic_input_required` — waiting, а не failure
+
+- В run `289af96a` первая Taxonomy trace получила `failed` из-за `factory_semantic_input_required`. По смыслу это **ожидание
+  upstream Normalization**, а не failed outcome: после requirement Normalization release 2 опубликован, exact replay прошёл,
+  вторая Taxonomy trace продолжила работу. Не считать такую trace доказательством неуспеха pipeline и не менять статус-машину
+  сейчас. Отдельно зафиксировано для будущего уточнения lifecycle labels без новых правок.
+
+### Каталог повторяющихся типов ошибок
+
+1. **Неполные данные:** unused captures, отсутствующие normalized-поля, `allowed_values` не объявлен, incomplete evidence,
+  compound source сохранён частично, closed domain отсутствует.
+2. **Несовпадающие данные:** разные labels/ожидания моделей, wrong `source_capture`, duplicate-value mixups, reverse severity,
+  stale constants/releases, canonical output не совпадает с исходным capture.
+3. **Нарушение контрактов:** скрытые/untyped tool arguments, неисполняемые examples, DTO defaults/scope drift,
+  `forbidden_normalized_field`, неверный Parser golden contract.
+4. **Identity-конфликты:** raw work против identified draft, optional fields меняют hash, active release отличается от
+  publish/read-back, stale parser/normalization releases.
+5. **Lifecycle-ошибки:** потерянные `draft/case/research`, publication до replay, non-winning candidate, failed authoring
+  выдаётся за успех, waiting upstream ошибочно отображается как failed.
+6. **Replay/persistence:** stored evidence проходит, а live record теряет значения; после internal requirement старый release
+  идёт в persistence, replay failure не останавливает archive/Core writes.
+7. **Инфраструктура/наблюдение:** provider connection errors/timeouts, transient Windows filesystem errors, structured logs
+  рискуют содержать secret/RAW/upstream prose.
+- Общее правило: сначала определить класс, затем regression на класс. Не считать failed authoring успехом и не подгонять
+  prompt/проверки под конкретное значение или vendor. Многие повторные ошибки — это не новые баги, а проявления тех же
+  contract/identity/evidence gaps в другом месте.
+
 ### Системная стабилизация: P0/P1 deterministic integrity gates
 
 - Текущий `9390d53b` завершился `requirement_readback_required` и не считается acceptance. Независимый read-only audit

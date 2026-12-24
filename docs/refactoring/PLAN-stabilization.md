@@ -1,6 +1,6 @@
 # Стабилизация перед продолжением рефакторинга
 
-Статус: **P0/P1 deterministic gates зелёные; малые коммиты и один fresh Native live впереди**.
+Статус: **P1.8 и D20 реализованы; deterministic gates и root fast зелёные, один fresh Native live впереди**.
 
 Причина: серия live runs нашла не отдельные ошибки модели, а повторяющиеся системные классы:
 разные доказательства на разных control-flow paths, publication без winning result, потерю identity/context,
@@ -71,6 +71,24 @@ self-authored replay вместо runtime acceptance и рассинхрон pro
 - Structured logs содержат stable codes/exception types, не provider/model/upstream prose или RAW.
 - Injected `provider secret + RAW` не появляется ни в одном structured event.
 - Gateway replay failure не делает persistence и оставляет failed durable run.
+
+### 8. Повторный Semantic Exchange обязан быть многораундовым
+
+- Run `289af96a` доказал дефект: первый bundle `device.vendor + cef.envelope.version + device.product` прошёл
+  Normalization release 2 и read-back, но второй Taxonomy request `cef.severity.domain + cef.severity.level` не стал
+  новым durable requirement. Gateway завершился `requirement_research_failed`, Factory release не опубликован.
+- Кодовая причина: первый `factory_semantic_input_required` особым образом создаёт requirement в `entrypoints/api.py`,
+  но после upstream resume любой `ok:false` от `research_runner`, включая новый `factory_semantic_input_required`,
+  немедленно переводит исходный requirement в `failed` в `services/requirements.py`. Явного лимита «один запрос» нет,
+  но текущий автоматический путь фактически завершает только один полноценный раунд.
+- Требуемое поведение: именно повторный `factory_semantic_input_required` запускает следующий typed requirement cycle
+  со своим immutable capabilities bundle, causal links и тем же `runtime_run_id`; ожидание дополнительного semantic input
+  не является failed outcome. Остальные research errors остаются failed: blanket retry и новые статусы запрещены.
+- Regression: первый bundle закрывается новым Normalization release, второй bundle — следующим release, затем Taxonomy
+  resume публикует Factory только после exact replay/read-back. Проверить оба durable requirements, их causal linkage,
+  dedup повторного identical request и сохранение failed для настоящей research/replay ошибки.
+- Это отдельный срез от D20: D20 типизирует разницу canonical projection и `allowed_values` declaration, а P1.8 чинит
+  многораундовую оркестрацию. Даже правильно типизированный второй request сейчас завершится failed. Reasoning это не чинит.
 
 ## Порядок малых коммитов
 

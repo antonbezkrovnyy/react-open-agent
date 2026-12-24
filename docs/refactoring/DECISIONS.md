@@ -701,3 +701,22 @@ tool calls не превышают 60/6.
   переставляются местами и publication не превращается в ложный `normalization_draft_not_created`.
 - Live acceptance дополнительно проходит ручной semantic review фактического события: nonempty reason и successful
   self-authored replay сами по себе не доказывают полноту или правильность mapping.
+
+## D20. Канонические data contracts и явное переиспользование
+
+Статус: **реализовано 2026-12-24 — одна семантическая структура объявляется один раз; typed domain declaration проверен**.
+
+- Сквозная карта фактических моделей и их ролей находится в `docs/refactoring/DATA_CONTRACTS.md`. Она показывает
+  RAW → captures → `NormalizationResult` → `TaxonomyObservation` → `FactoryInput` → `FactoryResult`, а также
+  Semantic Exchange. Источником истины остаются указанные Pydantic models, а не параллельная handwritten schema.
+- Одинаковая вложенная структура обязана использовать одну domain model для typed runtime, HTTP DTO, model-facing
+  JSON Schema и serialized payload, если у этих границ совпадают данные и доверие. `SemanticExample`,
+  `SemanticCapability` и `TransformationContract` уже переиспользуются так между Taxonomy и Normalization.
+- Отдельные Create/Edit/Durable/Execution/ORM формы допустимы только при различии набора полей, инвариантов,
+  trust boundary или технической роли. Похожесть имён сама по себе не требует слияния; один универсальный класс
+  для LLM, API, durable state и SQLAlchemy запрещён как скрытие server-owned/trusted данных.
+- `TransformationContract.allowed_values` машинно различает canonical projection (`SemanticExample.value`) и declaration
+  полного `FieldDefinition.allowed_values`. `None` исключается из JSON и сохраняет legacy identity; declared domain входит
+  в requirement identity. `prove_capability` требует exact type-strict domain на candidate и active read-back. Factory
+  tool использует ту же форму через optional `allowed_values`, а identity request из normalized lineage сохраняет фактический
+  normalized output отдельно от исходного capture. Повторные requests исполняются многораундово по P1.8.

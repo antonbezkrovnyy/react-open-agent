@@ -6,7 +6,9 @@
 
 - `REFACTORING.md` — постановка (clean break, критерии, порядок).
 - `docs/refactoring/INVENTORY.md` — факты о текущем коде (+ приложения APPENDIX_*).
-- `docs/refactoring/DECISIONS.md` — решения владельца; сверху простой текст, ниже D0–D19.
+- `docs/refactoring/DECISIONS.md` — решения владельца; сверху простой текст, ниже D0–D20.
+- `docs/refactoring/DATA_CONTRACTS.md` — **обязательная к review карта сквозных Pydantic models**, их reuse
+  между tool/HTTP/runtime/storage и подтверждённый пробел semantic requirement intent.
 - `docs/refactoring/PROGRESS.md` — журнал выполненных шагов.
 - `docs/refactoring/PLAN-legacy-removal.md` — план удаления legacy и статус.
 - `docs/refactoring/PLAN-tool-schema-visibility.md` — **P1 cross-agent audit** typed model-facing schemas;
@@ -32,7 +34,7 @@
 
 ## Решения, которые уже приняты владельцем
 
-Полный реестр — `DECISIONS.md` (D0–D19). Ключевое:
+Полный реестр — `DECISIONS.md` (D0–D20). Ключевое:
 
 - Главный режим — Native; MP — только по запросу, reference обе версии (8.0/28.0).
 - LLM/агенты только для неизвестных форматов; известное — без LLM.
@@ -67,6 +69,10 @@
    evidence context, typed DTO behavior, trace/log lifecycle и Gateway failure gates. Полные **Normalization 323**,
    **Taxonomy 198 fast + 165 DB**, **Gateway 44** и root fast зелёные. Изменения разбиваются на малые коммиты;
    затем один fresh Native live с полным semantic review. Native acceptance и MP acceptance не заявлены.
+5. **P1.8 и D20 реализованы.** Semantic Exchange имеет durable follow-up rounds с causal links и parent replay;
+   `docs/refactoring/DATA_CONTRACTS.md` зафиксировал фактический typed contract. `TransformationContract.allowed_values`
+   отличает closed-domain declaration от canonical projection и проверяется на candidate/active replay. Следующий шаг —
+   один fresh Native live с полным semantic review; затем S10.
 
 ## Правила работы (из корня)
 
