@@ -1,6 +1,8 @@
 """ORM persistence records; domain meaning remains in taxonomy_agent.domain."""
 
-from sqlalchemy import BigInteger, Boolean, Index, Integer, LargeBinary, String, Text
+from datetime import datetime
+
+from sqlalchemy import BigInteger, Boolean, DateTime, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from taxonomy_agent.storage.db import Base, JSON_VALUE
@@ -276,6 +278,82 @@ class TaxonomyAnalysisFindingRecord(Base):
     confidence: Mapped[str] = mapped_column(String)
     evidence: Mapped[dict] = mapped_column(JSON_VALUE)
     created_at: Mapped[str] = mapped_column(String)
+
+
+class TaxonomyIngestionRecord(Base):
+    """One typed normalized observation with durable retry and lease state."""
+
+    __tablename__ = "taxonomy_ingestion_outbox"
+    __table_args__ = (
+        Index("ix_taxonomy_ingestion_due", "status", "next_retry_at", "created_at"),
+        Index("ix_taxonomy_ingestion_lease", "status", "lease_expires_at"),
+    )
+
+    ingestion_id: Mapped[str] = mapped_column(String, primary_key=True)
+    mode: Mapped[str] = mapped_column(String, index=True)
+    normalized: Mapped[dict] = mapped_column(JSON_VALUE)
+    parser_release: Mapped[int] = mapped_column(Integer)
+    normalization_release: Mapped[int] = mapped_column(Integer)
+    factory_record: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    task: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String, nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    response: Mapped[dict | None] = mapped_column(JSON_VALUE, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    trace_path: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TaxonomyDreamRunRecord(Base):
+    """One durable taxonomy maintenance attempt with a fenced lease."""
+
+    __tablename__ = "taxonomy_dream_runs"
+    __table_args__ = (
+        Index("ix_taxonomy_dream_task", "task_key", "mode", "created_at"),
+        Index("ix_taxonomy_dream_lease", "status", "lease_expires_at"),
+    )
+
+    dream_run_id: Mapped[str] = mapped_column(String, primary_key=True)
+    task_key: Mapped[str] = mapped_column(String)
+    trigger: Mapped[str] = mapped_column(String)
+    mode: Mapped[str] = mapped_column(String)
+    registry_mode: Mapped[str] = mapped_column(String)
+    base_release: Mapped[int] = mapped_column(Integer)
+    normalization_release: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String, index=True)
+    options: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    manifest: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    report: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    metrics: Mapped[dict] = mapped_column(JSON_VALUE, default=dict)
+    trace_path: Mapped[str] = mapped_column(String)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    retry_of: Mapped[str | None] = mapped_column(String, nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String, nullable=True)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TaxonomyDreamArtifactRecord(Base):
+    """Compressed immutable artifact payload retained independently of run metadata."""
+
+    __tablename__ = "taxonomy_dream_artifacts"
+
+    dream_run_id: Mapped[str] = mapped_column(String, primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    path: Mapped[str] = mapped_column(String)
+    sha256: Mapped[str] = mapped_column(String)
+    content_encoding: Mapped[str] = mapped_column(String)
+    content: Mapped[str] = mapped_column(Text)
+    bytes: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class TaxonomyFeedbackRecord(Base):

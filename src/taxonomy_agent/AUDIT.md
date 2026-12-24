@@ -158,10 +158,11 @@ candidate отклоняется, а не исправляется контро�
   `publish_draft → RuntimeMpTaxonomy.map_raw()` выполнен на реальном runtime/PostgreSQL с
   aware reference_time, точным event/lineage и повторным map из нового service instance.
   MP SIEM external acceptance этим не доказывается.
-- Taxonomy отсутствует в `src/web`; операторский web UI обслуживает parser и normalization.
-- Exchange с parser/normalization у taxonomy не реализован. Текущий typed input —
-  observation; feedback хранится в собственной taxonomy схеме.
-- Outbox и Dream намеренно отсутствуют; их таблицы и заготовки не нужны текущему потребителю.
+- Taxonomy не подключена к активному web UI; Web заархивирован и не является runtime consumer.
+- Текущий typed input — observation; Taxonomy владеет feedback и durable Semantic RequirementClient к
+  Normalization в MP/Factory. Прямого Exchange с Parser у Taxonomy нет.
+- Durable Dream и typed ingestion outbox реализованы с CLI consumers (migration 0011, `DREAM.md`);
+  semantic auto-merge/auto-close ими не заявляются.
 - Semantic search зависит от внешнего embedding provider. При сбое поиск остаётся доступен
   lexical fallback и обязан честно вернуть `provider_mode`.
 

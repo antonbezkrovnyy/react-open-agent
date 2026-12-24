@@ -1,5 +1,6 @@
 """Public deterministic taxonomy runtime for persistence, search and event mapping."""
 
+from collections.abc import Callable
 from threading import RLock
 from typing import cast
 
@@ -395,8 +396,10 @@ class RuntimeMpTaxonomy:
             "taxonomy": self.taxonomy,
         }
 
-    def refresh_normalization_release(self) -> dict:
+    def refresh_normalization_release(self, *, lease_fence: Callable[[], None] | None = None) -> dict:
         """Rebase stale mappings only when fresh evidence proves byte-identical events."""
+        fence = lease_fence or (lambda: None)
+        fence()
         active = self.load_active()
         normalization_release = self.normalization_service.snapshot.version
         stale = [item for item in active.mappings if item.normalization_release != normalization_release]
@@ -407,6 +410,7 @@ class RuntimeMpTaxonomy:
             rebased = definition.model_copy(update={"normalization_release": normalization_release})
             evidence = []
             for case in definition.evidence:
+                fence()
                 normalized = NormalizationResult.model_validate(
                     self.normalization_service.normalize(
                         definition.parser_id,
@@ -471,6 +475,7 @@ class RuntimeMpTaxonomy:
             "mappings": refreshed,
             "content_hash": "",
         }).identified()
+        fence()
         saved = self.save_draft(
             candidate,
             normalization_release=normalization_release,
@@ -478,6 +483,7 @@ class RuntimeMpTaxonomy:
         )
         if not saved.get("ok"):
             return {"ok": False, "error": "taxonomy_maintenance_failed", "draft": saved}
+        fence()
         published = self.publish_draft(saved["draft_id"])
         if not published.get("ok"):
             return {"ok": False, "error": "taxonomy_maintenance_failed", "publication": published}

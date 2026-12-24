@@ -220,6 +220,11 @@ read-back; SQLite online backups открыты read-only и сверены. П�
 
 ### S8. Паритет возможностей: Taxonomy Dream/Outbox + Factory analysis (D5 #1/#2)
 
+**Статус: реализовано 2026-12-24.** Factory analysis — `de7a96e`; Dream/Outbox, migration 0011,
+CLI workers и проверки описаны в `PROGRESS.md`/`src/taxonomy_agent/DREAM.md`. Factory stale rebase
+намеренно остаётся failed без typed exact-evidence операции. Полный MP live acceptance отдельно
+ограничен отсутствующим official SDK, а не выдаётся за успех.
+
 - **Спецификация:** добавить Taxonomy Dream/Outbox (автономное обслуживание
   taxonomy через общий Dream-механизм из S7, не только persistence retry) и
   Factory analysis (typed findings по traces/feedback, `/v1/analysis*` вместо 409).

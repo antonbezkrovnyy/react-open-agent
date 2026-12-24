@@ -9,6 +9,7 @@ from agent_core.checks import main_domain_docs  # noqa: E402
 from taxonomy_agent.domain.models import (  # noqa: E402
     analysis,
     case,
+    dream,
     errors,
     factory,
     factory_event,
@@ -34,6 +35,7 @@ if __name__ == "__main__":
         errors,
         analysis,
         case,
+        dream,
         factory,
         factory_event,
         factory_projection,

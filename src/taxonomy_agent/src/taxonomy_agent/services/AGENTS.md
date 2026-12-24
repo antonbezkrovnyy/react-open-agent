@@ -46,4 +46,8 @@
 - Case services derive verdicts and enforce row-locked single submit plus optimistic
   draft guards. Research and feedback are durable per run and consumed by the loop.
   Agent sessions expose local work only; controller alone calls save/publish.
-  Outbox and Dream remain outside this phase; do not add their methods or tables.
+- Dream review is deterministic/read-only. Apply may invoke only typed exact-evidence maintenance and
+  fenced ordinary publication; duplicate review and feedback never authorize an automatic merge/close.
+- Ingestion accepts successful typed NormalizationResult only. Covered input never calls LLM; researched
+  input requires exact draft/official MP validation or Factory gates plus deterministic replay. Lease
+  heartbeat/fences are mandatory around external mutations, and no DB transaction spans LLM/SDK work.

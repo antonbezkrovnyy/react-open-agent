@@ -1,11 +1,11 @@
 # taxonomy-agent
 
 Детерминированный третий контур: результат `normalization-agent` преобразуется в
-плоское событие **MaxPatrol SIEM 8.0** с полной mapping lineage. Пакет включает полный
-ordinary/semantic/hybrid search, собственную SQLAlchemy/Alembic схему и публичный
-`RuntimeMpTaxonomy`. Bounded LLM mapping research выполняет `AuthoringMpTaxonomy`;
-Native/Factory research — `AuthoringNativeTaxonomy`. Оба используют case/research/feedback и
-полные JSONL-трассы; outbox и Dream здесь отсутствуют.
+Native typed Factory event или плоское MP SIEM event с полной mapping lineage. Пакет включает полный
+ordinary/semantic/hybrid search, собственную SQLAlchemy/Alembic схему и раздельные
+`RuntimeNativeTaxonomy`/`RuntimeMpTaxonomy`. Bounded research выполняют
+`AuthoringNativeTaxonomy`/`AuthoringMpTaxonomy`; оба используют case/research/feedback и полные трассы.
+Durable Dream и typed ingestion outbox описаны в `DREAM.md`.
 
 ## Публичный runtime
 
@@ -59,7 +59,8 @@ uv run alembic -c alembic.ini upgrade head
 Migration `0001` создаёт `taxonomy_metadata`, `taxonomy_releases`, `taxonomy_drafts`,
 `taxonomy_semantic_embeddings`. Migration `0002` добавляет фактически используемые
 `taxonomy_cases`, `taxonomy_research` и `taxonomy_feedback`. Migrations `0003`–`0004` добавляют
-traces/analysis, `0005` — durable MP XP artifacts.
+traces/analysis, `0005` — durable MP XP artifacts, `0006`–`0010` — semantic requirements и Factory
+registry/persistence/projections, `0011` — durable Dream runs/artifacts и typed ingestion outbox.
 
 ## Durable MP SIEM XP artifacts
 

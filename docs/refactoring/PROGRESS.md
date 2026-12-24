@@ -4,6 +4,43 @@
 
 ## 2026-12-24
 
+### S8: Taxonomy Dream + typed Outbox, срез реализован
+
+- `taxonomy-dream` выполняет deterministic Native/MP review с отдельными baselines, общим
+  `DreamTrigger`, durable retries/leases, run-specific traces и gzip+SHA-256 artifacts. MP apply
+  использует только existing exact-evidence `refresh_normalization_release` с mutation fences;
+  duplicate mappings не объединяются и feedback не закрывается автоматически. Empty Factory имеет
+  honest release 0; stale Factory rebase остаётся явно failed до появления typed safe operation.
+- `taxonomy-ingest` принимает successful typed `NormalizationResult` с exact release/mode/record
+  identity. Covered Native/MP input завершается без LLM; research требует submitted exact candidate,
+  fresh official MP formula validation либо Factory gates и deterministic source replay. Admission
+  cap/dedup, JIT CAS claims, heartbeat, absolute-expiry recovery и stale-owner fencing реализованы.
+- Migration 0011 создаёт ровно три consumed tables: Dream runs/artifacts и ingestion outbox.
+  Factory analysis открыт отдельно (`de7a96e`) и использует owning feedback + empty base release 0.
+- Проверки: **Taxonomy 336 fast + 7 PostgreSQL + 4 baseline**, включая concurrent outbox claim;
+  ruff/import-linter/domain-docs/error emitters/pyright и `uv lock --check` зелёные. Полный root
+  `checks/check-fast.ps1` также зелёный (core 77, Parser 215, Normalization 193, Taxonomy 336,
+  Gateway 39, MP SDK 45, converter 3781, Logicore 16). Новых LLM prompts/loop mechanics срез не менял;
+  deterministic Dream/Outbox не выдаются за дополнительную live acceptance.
+
+### S7: live Qwen verification — ограничение official SDK
+
+- Parser run `723e5e9f` построил и validated draft, но publish откатился после transient embedding
+  HTTP 422. Тот же сохранённый draft позже прошёл штатный publish: **release 1, 67 semantic documents,
+  exact replay ok/21 captures**; read-only batch retry вернул 64 vectors ×2560, поэтому input/dimension
+  bug не подтверждён. Recovery feedback закрыт фактическим resolution, open feedback после него 0.
+- Continued run `22284bbbf35f4ffdb70723b09b5703ff` успешно выполнил Parser/Normalization и получил
+  submitted Taxonomy mapping, но остановился на `taxonomy_mp_validation_failed` с `ValueError`.
+  Fresh rebuilt run `32fc3135562242c7bea4acf10a6dfccd` повторил тот же boundary; все three loops
+  дошли до результата и failure evidence содержит zero open feedback. Полный MP acceptance не зелёный.
+- Read-only official SDK reproduction на актуальном rebuilt image дал точную причину:
+  `mp_sdk_config_invalid:missing_env:MP_SIEM_SDK_NORMALIZER_CLI`. Default SDK mount содержит только
+  README, официальные Linux `rcc`/`normalizer-cli` не предоставлены. Это infrastructure limitation,
+  а не подтверждённый semantic formula failure; эмуляция не использовалась и новых MP retries нет.
+- Smoke теперь всегда пересобирает images и выполняет SDK config/file preflight. Run `d1822fc6`
+  доказал fail-fast на отсутствующем `MP_SIEM_SDK_NORMALIZER_CLI` до любого `/v1/process` вызова.
+  Deadlines 3600/provider timeout 900 явно читаются внутри контейнера; host-only env bug устранён.
+
 ### S7: общий checkpoint store + metrics middleware
 
 - `agent_core.checkpoint` содержит bounded incremental `CheckpointState`,
@@ -33,8 +70,8 @@
   прочитан из сохранённой DB: 53 events, 14 tool calls, 7 compaction events;
   последний model call занял ~92s. Это измеренная latency, не schema loop.
   Agent deadlines выставлены 3600s, provider request 900s, Gateway authoring 7200s.
-- Текущий fresh run выполняется; результат и feedback будут добавлены только после
-  фактического завершения. Failed volumes/reports/traces сохранены.
+- Последующие фактические результаты и terminal SDK limitation вынесены в отдельный раздел выше.
+  Failed volumes/reports/traces сохранены; этот исторический пункт больше не означает активный run.
 
 ### P0: проверенная архивация диагностики
 
@@ -100,8 +137,8 @@
   `test_native_authoring_separates_internal_run_and_external_runtime_ids` проверяет
   internal run в research/result и external ID в loop одновременно.
 - RUNTIME/Taxonomy AGENTS и D5 #5 синхронизированы. Проверки: ruff/import-linter/
-  pyright + **Taxonomy 324 fast + 6 db + 4 baseline** passed. Live smoke остаётся
-  credential-blocked и не выдаётся за выполненный.
+  pyright + **Taxonomy 324 fast + 6 db + 4 baseline** passed. Live acceptance
+  отдельно отслеживается в S7 live verification и здесь не засчитывается.
 
 ### S7 (D11): общие loop state/tool ledger/budgets
 
@@ -118,8 +155,8 @@
   Normalization **197 fast + 126 db + 2 baseline**, Taxonomy **323 fast + 6 db +
   4 baseline**; ruff/import-linter/pyright зелёные. Error emitters теперь 257/298/332
   после переноса в core; прежние warning 7/64 не выросли.
-- Live smoke по-прежнему ждёт Neuraldeep credential (см. D14 подсрез), старый
-  provider не использовался как substitute.
+- Live acceptance выносится в S7 live verification ниже; на этом шаге он не
+  засчитывался. Позже полученные credentials не меняют фактическую историю.
 
 ### S7 (D14): единый Qwen model/embedding profile
 

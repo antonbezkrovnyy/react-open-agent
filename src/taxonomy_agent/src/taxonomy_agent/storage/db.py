@@ -21,7 +21,20 @@ DEFAULT_DATABASE_URL = "sqlite:///taxonomy_agent.db"
 
 def utcnow() -> str:
     """Return an ISO-8601 UTC timestamp for portable persistent records."""
-    return datetime.now(timezone.utc).isoformat()
+    return utc_datetime().isoformat()
+
+
+def utc_datetime() -> datetime:
+    """Return an aware UTC timestamp for lease-bearing records."""
+    return datetime.now(timezone.utc)
+
+
+def as_utc_datetime(value: datetime | str) -> datetime:
+    """Normalize persisted naive datetimes and ISO strings to aware UTC."""
+    parsed = datetime.fromisoformat(value) if isinstance(value, str) else value
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 def insert_for(session: Session, model: type):

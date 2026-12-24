@@ -5,8 +5,9 @@
 - The schema is owned exclusively by `migrations/` and `taxonomy_alembic_version`.
   Runtime DDL and `Base.metadata.create_all` are forbidden.
 - Only consumed tables belong here: metadata, releases, drafts, semantic embeddings,
-  cases, per-run research/feedback, traces/analysis and validated downloadable MP XP artifacts.
-  Outbox/Dream tables require a later phase with an actual consumer.
+  cases, per-run research/feedback, traces/analysis, validated downloadable MP XP artifacts, plus the
+  Dream/outbox tables consumed by `taxonomy-dream` and `taxonomy-ingest` (migration 0011).
+  Dream and ingestion claims/final writes use owner-token CAS and absolute leases; stale decisions stay in services.
 - Repositories perform persistence and dialect-compatible upserts. Release eligibility,
   validation, stale decisions and provider policy belong to services.
   `list_latest_artifacts` selects max `taxonomy_release` per parser (not latest `created_at`) without a cap;

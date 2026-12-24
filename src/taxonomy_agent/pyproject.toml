@@ -32,6 +32,8 @@ api = [
 [project.scripts]
 taxonomy-agent = "taxonomy_agent.entrypoints.cli:main"
 taxonomy-api = "taxonomy_agent.entrypoints.api:main"
+taxonomy-dream = "taxonomy_agent.entrypoints.dream:main"
+taxonomy-ingest = "taxonomy_agent.entrypoints.ingest:main"
 
 [dependency-groups]
 dev = [

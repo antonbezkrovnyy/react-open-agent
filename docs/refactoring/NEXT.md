@@ -19,9 +19,10 @@
 4. S6 (Normalization): `RuntimeNormalization`.
 5. S6 (Parser): `RuntimeParser` вместо модульного function-фасада и отдельный
    `AuthoringParser`; мигрированы Parser и Normalization consumers.
-6. Последние проверки зелёные: Parser 215 fast + 78 db + 3 baseline;
-   Normalization 195 fast + 126 db + 2 baseline; Taxonomy 315 fast + 6 db +
-   4 baseline. Полные факты и предупреждения — `PROGRESS.md`.
+6. S7 code завершён; S8 добавил Factory analysis, durable Taxonomy Dream и typed ingestion outbox.
+   Последние проверки: Taxonomy **336 fast + 7 db + 4 baseline**, полный root fast gate зелёный.
+   Полный MP live acceptance не заявлен: official `rcc`/`normalizer-cli` отсутствуют; smoke теперь
+   делает fail-fast preflight. Полные факты и предупреждения — `PROGRESS.md`.
 
 ## Решения, которые уже приняты владельцем
 
@@ -41,18 +42,16 @@
 
 1. **S6 закрыт:** runtime/authoring services, `map_normalized`/`map_raw`, все
    authoring controllers, dual-mode Taxonomy CLI и D1a/D1b/D1c реализованы и проверены.
-2. **Текущий срез — S7:** перенос повторяющейся механики requirements и LLM-контура в
-   `agent_core`, единый Neuraldeep Qwen ∞ XL config, embeddings и runtime ID.
-   Qwen profile, loop state/budgets, runtime ID, requirement gates и удаление
-   Normalization legacy contour уже внедрены. Дальше — checkpoint/middleware и
-   **safe run-specific live smoke/reindex** через игнорируемый `.env.neuraldeep`;
-   старые hardcoded drop-schema scripts не использовать.
-   После loop/prompt/core обязательны live smoke всех затронутых consumers.
+2. **S7 code и S8 завершены:** общие requirements/loop/checkpoint/model/runtime ID, Taxonomy Dream/
+   Outbox и Factory analysis внедрены. Live loops выполнены на Qwen, но полный MP success требует
+   предоставленного official SDK; отсутствие `MP_SIEM_SDK_NORMALIZER_CLI` зафиксировано как limitation.
+   Старые hardcoded drop-schema scripts не использовать; run-specific traces/reports сохраняются.
 3. **P0 выполнен:** run `p0-20261223T225937Z` содержит restore-checked PostgreSQL/
    SQLite archives и manifest. S5/S13 разблокированы; destructive операции всё равно
    только отдельными срезами и после проверки manifest.
-4. Независимые следующие срезы после их предусловий: S9 Logicore, S11 test
-   classification, S12 pyright strict.
+4. **Следующий основной срез — S5:** per-mode DB/resources, fail-fast config/reference policy,
+   удаление Gateway `populate_by_name` ambiguity и SQLite fallback. Независимые следующие срезы после
+   предусловий: S9 Logicore, S11 test classification, S12 pyright strict.
 
 ## Правила работы (из корня)
 

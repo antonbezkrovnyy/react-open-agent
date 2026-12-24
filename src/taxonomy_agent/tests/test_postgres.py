@@ -23,8 +23,9 @@ from taxonomy_agent.services.mp_artifacts import (
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 from taxonomy_agent.storage import cases as case_repository
+from taxonomy_agent.storage import ingestion as ingestion_repository
 from taxonomy_agent.storage import semantic_index
-from taxonomy_agent.storage.db import SCHEMA_READY, engine, engine_for
+from taxonomy_agent.storage.db import SCHEMA_READY, engine, engine_for, session_scope
 from taxonomy_agent.storage.migrations import migrate
 from taxonomy_agent.storage.models import TaxonomyMetadataRecord, TaxonomyReleaseRecord
 
@@ -39,6 +40,9 @@ from test_semantic_storage import PersistentFakeEmbeddings
 pytestmark = pytest.mark.db
 
 TAXONOMY_TABLES = (
+    "taxonomy_dream_artifacts",
+    "taxonomy_dream_runs",
+    "taxonomy_ingestion_outbox",
     "taxonomy_feedback",
     "taxonomy_research",
     "taxonomy_analysis_findings",
@@ -332,6 +336,33 @@ def test_postgres_cross_reference_scope_rejects_load_save_publish_and_map(
     mapped = modern.map_raw(PARSER_ID, replay_data["raw"])
     assert mapped.ok is True, mapped.errors
     assert mapped.event == expected_cisco_event()
+
+
+def test_postgres_outbox_concurrent_claim_has_one_owner(postgres_database, normalization_result):
+    with session_scope() as session:
+        queued = ingestion_repository.enqueue(
+            session, "mp", normalization_result, parser_release=1, normalization_release=1,
+            trace_path="tmp/taxonomy_ingestion/postgres-race",
+        )
+
+    def claim():
+        with session_scope() as session:
+            return ingestion_repository.claim_next(session, ingestion_id=queued["ingestion_id"], lease_seconds=60)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: claim(), range(2)))
+    winners = [item for item in results if item is not None]
+    assert len(winners) == 1
+    winner = winners[0]
+    assert winner["attempts"] == 1 and winner["lease_owner"]
+    with session_scope() as session:
+        finished = ingestion_repository.mark_finished(
+            session, queued["ingestion_id"], "covered", lease_owner=winner["lease_owner"], attempts=1,
+            response={"mapping": {"ok": True}},
+        )
+        stored = ingestion_repository.get(session, queued["ingestion_id"])
+    assert finished is not None and finished["status"] == "covered"
+    assert stored is not None and stored["lease_owner"] is None
 
 
 @pytest.mark.baseline

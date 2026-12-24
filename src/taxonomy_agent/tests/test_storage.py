@@ -28,6 +28,9 @@ EXPECTED_TABLES = {
     "taxonomy_factory_drafts",
     "taxonomy_factory_record_states",
     "taxonomy_factory_materializations",
+    "taxonomy_dream_runs",
+    "taxonomy_dream_artifacts",
+    "taxonomy_ingestion_outbox",
     "taxonomy_alembic_version",
 }
 
@@ -42,7 +45,7 @@ def test_migration_roundtrip_uses_only_owned_tables(tmp_path):
     assert set(inspect(target).get_table_names()) == EXPECTED_TABLES
     with target.begin() as connection:
         version = connection.exec_driver_sql("SELECT version_num FROM taxonomy_alembic_version").scalar_one()
-    assert version == "0010"
+    assert version == "0011"
 
 
 def test_draft_identity_publish_reload_and_monotonic_release(

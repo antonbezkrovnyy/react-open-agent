@@ -29,8 +29,10 @@ class AuthoringNativeTaxonomy:
         self._factory = factory
         self._cases = FactoryCaseService(factory)
 
-    def finalize(self, session: FactorySession, *, allow_save: bool, allow_publish: bool) -> dict:
+    def finalize(self, session: FactorySession, *, allow_save: bool, allow_publish: bool,
+                 lease_fence: Callable[[], None] | None = None) -> dict:
         """Apply stale-base, save, publication and replay gates without trusting model output."""
+        fence = lease_fence or (lambda: None)
         candidate = session.candidate()
         if candidate is None:
             return {"ok": False, "error": "factory_required_module_missing:origin_v1"}
@@ -68,6 +70,7 @@ class AuthoringNativeTaxonomy:
             elif active is None:
                 if not allow_publish:
                     return {"ok": False, "error": "publish_requires_save"}
+                fence()
                 publish_result = self._factory.publish_genesis(candidate)
                 if not publish_result.get("ok"):
                     return {"ok": False, "error": "factory_release_not_published", "publish": publish_result}
@@ -83,6 +86,7 @@ class AuthoringNativeTaxonomy:
                 if not attached.get("ok"):
                     return {"ok": False, "error": attached.get("error", "factory_case_draft_changed")}
                 if allow_publish:
+                    fence()
                     publish_result = self._factory.publish_draft(draft_result["draft_id"])
                     if not publish_result.get("ok"):
                         return {"ok": False, "error": "factory_release_not_published", "publish": publish_result}
@@ -126,6 +130,7 @@ class AuthoringNativeTaxonomy:
         trajectory=None,
         allow_save: bool = True,
         allow_publish: bool = True,
+        lease_fence: Callable[[], None] | None = None,
     ) -> dict:
         """Start one durable case, run the bounded loop and independently replay its publication."""
         record = self._factory.build_input(
@@ -166,7 +171,9 @@ class AuthoringNativeTaxonomy:
                 trajectory=trajectory,
             )
             if result.get("ok"):
-                result = self.finalize(session, allow_save=allow_save, allow_publish=allow_publish)
+                result = self.finalize(
+                    session, allow_save=allow_save, allow_publish=allow_publish, lease_fence=lease_fence,
+                )
             result.update({
                 "run_id": run_id,
                 "research_id": research_id,

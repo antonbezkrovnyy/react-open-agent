@@ -7,8 +7,8 @@
 
 - Реализованы домен, детерминированный engine, полный search service, read-only
   bundled reference MP SIEM 8.0, SQLAlchemy/Alembic storage, публичный runtime и
-  bounded LLM loop с case/research/feedback. Outbox и Dream отсутствуют; их таблицы
-  и заготовки запрещены.
+  bounded LLM loop с case/research/feedback. Durable Dream и typed ingestion outbox имеют реальных
+  CLI/worker consumers и описаны в `DREAM.md`; новые таблицы без consumer по-прежнему запрещены.
 - WP1 MP syntax contour живёт отдельно от `MappingRule` в `domain.models.mp_siem` и
   `engine.mp_siem`: закрытый AST, renderer/parser и static validation RuBackup 603.
   `syntax_version="28.0"` не смешивается с taxonomy target/hash; MP runtime, import и
@@ -253,8 +253,8 @@ just test-fast     # только pytest; БД не нужна
 - Nonempty unused reason — структурная, а не смысловая гарантия. После правок prompt
   нужен live-smoke с проверкой фактических значений event; одного replay недостаточно.
 - Подтверждённый corpus — 11 Cisco parser IDs / 1752 rows, а не все vendors и releases.
-  Outbox, Taxonomy Dream и scheduled workers отсутствуют намеренно; Factory research и durable requirement resume
-  используют общий Semantic Exchange в MP и Factory. Local Parquet, SeaweedFS + Iceberg + Polaris и полное
-  assembled-event query API реализованы; Taxonomy Dream — следующий этап.
+  Durable Taxonomy Dream/ingestion workers реализованы (`DREAM.md`); Dream не делает semantic merge и не закрывает
+  feedback автоматически. Factory stale-normalization apply остаётся failed до появления typed exact-evidence rebase.
+  Factory research и durable requirement resume используют общий Semantic Exchange в MP и Factory.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.
