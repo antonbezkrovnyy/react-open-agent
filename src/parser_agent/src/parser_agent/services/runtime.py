@@ -1,11 +1,13 @@
 from contextlib import contextmanager
+from typing import Literal, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from parser_agent.domain.models import ParserResponse, RegistrySnapshot, ResearchReport
+from parser_agent.domain.models import FieldSpec, ParserResponse, RegistrySnapshot, ResearchReport
 from parser_agent.domain.models.requirements import ExtractionRequirement
 from parser_agent.engine import compact_snapshot, execute_observation, execute_parser
+from parser_agent.engine.fields import field_type_error
 from parser_agent.services import exchange as exchange_service
 from parser_agent.services.publication import publish_draft as publish_release
 from parser_agent.services.publication import with_evidence_history as merge_release_history
@@ -30,6 +32,38 @@ from parser_agent.storage.models import (
     SemanticEmbeddingRecord,
 )
 from parser_agent.services.semantic import index_snapshot as _index_snapshot
+
+
+ParserFieldType = Literal["string", "integer", "ip", "hex", "timestamp", "boolean", "json"]
+
+
+def _same_value(left: object, right: object) -> bool:
+    if isinstance(left, dict) and isinstance(right, dict):
+        return left.keys() == right.keys() and all(_same_value(left[key], right[key]) for key in left)
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right))
+    return type(left) is type(right) and left == right
+
+
+def _contract_type_matches(value: object, expected: str) -> bool:
+    if expected == "number":
+        if isinstance(value, bool):
+            return False
+        if isinstance(value, (int, float)):
+            return True
+        if isinstance(value, str):
+            try:
+                float(value)
+                return True
+            except ValueError:
+                return False
+        return False
+    if expected not in {"string", "integer", "ip", "hex", "timestamp", "boolean", "json"}:
+        return False
+    return field_type_error(
+        FieldSpec(name="requirement", source="$.requirement", type=cast(ParserFieldType, expected)),
+        value,
+    ) is None
 
 
 class RuntimeParser:
@@ -131,8 +165,15 @@ class RuntimeParser:
             captures = parsed.get("captures", {})
             if not parsed.get("ok"):
                 return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw, "parse": parsed}
+            if parsed.get("parser_release") != parser_release:
+                return {
+                    "ok": False,
+                    "error": "requirement_release_mismatch",
+                    "expected": parser_release,
+                    "actual": parsed.get("parser_release"),
+                }
             for field, expected in golden.expected.items():
-                if captures.get(field) != expected:
+                if field not in captures or not _same_value(captures[field], expected):
                     return {
                         "ok": False,
                         "error": "requirement_replay_failed",
@@ -145,6 +186,15 @@ class RuntimeParser:
             if value is None and not current.expected_contract.nullable:
                 return {"ok": False, "error": "requirement_replay_failed", "case": golden.raw}
             if value is not None:
+                if not _contract_type_matches(value, current.expected_contract.type):
+                    return {
+                        "ok": False,
+                        "error": "requirement_replay_failed",
+                        "case": golden.raw,
+                        "field": current.field,
+                        "expected": current.expected_contract.type,
+                        "actual": value,
+                    }
                 minimum = current.expected_contract.minimum
                 maximum = current.expected_contract.maximum
                 if (minimum is not None or maximum is not None) and not isinstance(value, (int, float)):

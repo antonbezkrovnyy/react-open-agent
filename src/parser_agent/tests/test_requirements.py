@@ -7,6 +7,7 @@ from parser_agent.domain.models.requirements import (
     ExtractionTransition,
 )
 from parser_agent.services import requirements as requirement_service
+from parser_agent.services.runtime import RuntimeParser
 from parser_agent.services.exchange import resolve_request
 from parser_agent.storage import requirements as requirement_repository
 from parser_agent.storage.db import session_scope, utc_datetime
@@ -79,6 +80,63 @@ def test_requirement_resume_checkpoints_and_protected_closing():
         replay_runner=replay,
     )
     assert stale["error"] == "requirement_revision_conflict"
+
+
+def test_replay_rejects_active_release_mismatch(monkeypatch):
+    runtime = RuntimeParser()
+    monkeypatch.setattr(runtime, "parse", lambda raw, parser_id: {
+        "ok": True,
+        "captures": {"required_capture": "raw message"},
+        "parser_release": 2,
+    })
+
+    rejected = runtime.replay_extraction_requirement(requirement(), 1)
+
+    assert rejected["ok"] is False
+    assert rejected["error"] == "requirement_release_mismatch"
+    assert rejected["expected"] == 1
+    assert rejected["actual"] == 2
+
+
+@pytest.mark.parametrize(("contract_type", "captured", "expected"), [
+    ("string", 1, 1),
+    ("integer", True, 1),
+])
+def test_replay_rejects_wrong_capture_type_and_bool_int_equivalence(monkeypatch, contract_type, captured, expected):
+    current = requirement().model_copy(update={
+        "expected_contract": ExtractionContract(type=contract_type),
+        "golden_tests": [ExtractionGolden(raw="raw message", expected={"required_capture": expected})],
+    })
+    runtime = RuntimeParser()
+    monkeypatch.setattr(runtime, "parse", lambda raw, parser_id: {
+        "ok": True,
+        "captures": {"required_capture": captured},
+        "parser_release": 1,
+    })
+
+    rejected = runtime.replay_extraction_requirement(current, 1)
+
+    assert rejected["ok"] is False
+    assert rejected["error"] == "requirement_replay_failed"
+    assert rejected["field"] == "required_capture"
+
+
+def test_replay_accepts_declared_integer_capture_with_exact_golden_type(monkeypatch):
+    current = requirement().model_copy(update={
+        "expected_contract": ExtractionContract(type="integer"),
+        "golden_tests": [ExtractionGolden(raw="raw message", expected={"required_capture": "1"})],
+    })
+    runtime = RuntimeParser()
+    monkeypatch.setattr(runtime, "parse", lambda raw, parser_id: {
+        "ok": True,
+        "captures": {"required_capture": "1"},
+        "parser_release": 1,
+    })
+
+    replayed = runtime.replay_extraction_requirement(current, 1)
+
+    assert replayed["ok"] is True, replayed
+    assert replayed["parser_release"] == 1
 
 
 def test_legacy_exchange_resolve_cannot_close_typed_requirement():
