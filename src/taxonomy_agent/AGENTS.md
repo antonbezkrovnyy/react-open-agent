@@ -156,8 +156,8 @@ text/content_hash. Индекс
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
-  `FactoryExecutionResult`. MP-only artifacts/analysis routes в Factory mode возвращают HTTP 409
-  до side effects; `/v1/requirements` — общий Semantic Exchange для MP и Factory. `AuthoringNativeTaxonomy`
+  `FactoryExecutionResult`. MP-only artifact routes в Factory mode возвращают HTTP 409
+  до side effects; `/v1/analysis*` и `/v1/requirements` — общие контракты для MP и Factory. `AuthoringNativeTaxonomy`
   обслуживает `/v1/research` через typed Factory session/tools/case-form, bounded loop, durable research/
   traces/feedback и controller-only genesis/draft publication с replay. Model-facing `FactoryModuleEdit` и
   `FactoryMappingEdit` содержат только semantics/expected values: observation inputs, evidence envelopes и content hashes
@@ -208,7 +208,8 @@ text/content_hash. Индекс
   записывает `running` row после каждого event/model/tool call; финальный `save_from_file` лишь обновляет status/IDs.
   `TAXONOMY_TRACE_RETENTION` (default 5) ограничивает artifacts per status.
 - `POST /v1/analysis/run` — детерминированный tool-less анализ traces/open feedback с typed findings и
-  baseline только после `succeeded`; auto-apply запрещён. Analysis run сам содержит runtime_run_id.
+  baseline только после `succeeded`; auto-apply запрещён. Analysis run сам содержит runtime_run_id. MP и Factory
+  используют owning feedback и фактический active release; пустой Factory имеет `base_release=0` без synthetic release.
 - Migration 0006 добавляет `taxonomy_semantic_requirements`: root requirement, upstream Normalization ID,
   exact revisions и waiting_normalization. Для одного события допустим `capabilities[]` bundle с общим
   upstream и closing только после replay всех полей. Перед bundled mapping research Taxonomy через HTTP вызывает

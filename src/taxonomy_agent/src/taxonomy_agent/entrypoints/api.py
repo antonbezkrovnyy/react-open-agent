@@ -1128,16 +1128,16 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="mp-xp-{artifact_id[:12]}.zip"'},
         )
 
-    @app.post("/v1/analysis/run", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.post("/v1/analysis/run", dependencies=[Depends(authorize)])
     def run_analysis(http_request: HttpRequest, force: bool = False) -> dict:
         return analysis_service.maybe_run(
             force=force,
             runtime_run_id=_runtime_run_id(http_request),
             taxonomy=settings.taxonomy,
-            taxonomy_service=runtime_service(),
+            taxonomy_service=factory_runtime_service() if settings.mode == "factory" else runtime_service(),
         )
 
-    @app.get("/v1/analysis/runs", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/analysis/runs", dependencies=[Depends(authorize)])
     def analysis_runs(status: str | None = None, runtime_run_id: str | None = None, limit: int = 50) -> dict:
         items = analysis_service.list_analysis_runs(
             status=status,
@@ -1146,7 +1146,7 @@ def create_app(
         )
         return {"ok": True, "items": items, "total": len(items)}
 
-    @app.get("/v1/analysis/runs/{analysis_id}", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/analysis/runs/{analysis_id}", dependencies=[Depends(authorize)])
     def analysis_run(analysis_id: str) -> dict:
         item = analysis_service.get_analysis_run(analysis_id)
         if item is None:
@@ -1156,7 +1156,7 @@ def create_app(
             )
         return {"ok": True, "analysis": item}
 
-    @app.get("/v1/analysis/findings", dependencies=[Depends(authorize), Depends(require_mp_mode)])
+    @app.get("/v1/analysis/findings", dependencies=[Depends(authorize)])
     def analysis_findings(analysis_id: str = "", limit: int = 100) -> dict:
         items = analysis_service.list_analysis_findings(analysis_id=analysis_id, limit=max(1, min(limit, 500)))
         return {"ok": True, "items": items, "total": len(items)}

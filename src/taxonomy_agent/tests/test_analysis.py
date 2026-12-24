@@ -6,8 +6,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
+
+from taxonomy_agent.config import ApiSettings
 
 from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
+from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services import traces as trace_service
 from taxonomy_agent.storage.db import session_scope
@@ -126,3 +130,41 @@ def test_analysis_finding_requires_real_evidence():
         )
     with pytest.raises(ValueError, match="taxonomy_analysis_threshold_positive"):
         analysis_service.maybe_run(threshold=0)
+
+
+def test_factory_analysis_uses_empty_release_and_owning_feedback(monkeypatch, tmp_path):
+    configure(monkeypatch, tmp_path, [])
+    with session_scope() as session:
+        feedback = report_feedback(
+            session,
+            category="factory_mapping_incomplete",
+            summary="Factory evidence is incomplete",
+            run_id="factory-run",
+            case_id="factory-case",
+            evidence=["raw"],
+            blocking=True,
+        )
+
+    class Factory:
+        def status(self):
+            return {"ok": True, "release": None}
+
+        def load_active(self):
+            return None
+
+    with TestClient(create_app(ApiSettings(mode="factory"), taxonomy_service=Factory())) as client:
+        response = client.post("/v1/analysis/run?force=true")
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["ok"] is True
+        assert body["run"]["status"] == "succeeded"
+        assert body["run"]["base_release"] == 0
+        analysis_id = body["run"]["analysis_id"]
+        runs = client.get("/v1/analysis/runs")
+        findings = client.get(f"/v1/analysis/findings?analysis_id={analysis_id}")
+
+    assert runs.status_code == 200
+    assert runs.json()["total"] == 1
+    assert findings.status_code == 200
+    assert findings.json()["items"][0]["category"] == "open_feedback"
+    assert findings.json()["items"][0]["evidence"]["feedback_ids"] == [feedback["id"]]

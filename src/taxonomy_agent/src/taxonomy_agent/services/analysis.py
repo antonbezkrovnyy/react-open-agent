@@ -5,8 +5,10 @@ from uuid import uuid4
 
 from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
 from taxonomy_agent.services.reference import DEFAULT_TAXONOMY
+from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services import traces as trace_service
+from taxonomy_agent.services.research import list_feedback
 from taxonomy_agent.storage import analysis as analysis_repository
 from taxonomy_agent.storage.db import (
     Session,
@@ -110,7 +112,7 @@ def maybe_run(
     force: bool = False,
     runtime_run_id: str | None = None,
     taxonomy: str = DEFAULT_TAXONOMY,
-    taxonomy_service: RuntimeMpTaxonomy | None = None,
+    taxonomy_service: RuntimeMpTaxonomy | RuntimeNativeTaxonomy | None = None,
 ) -> dict:
     """Analyze only durable evidence; advance baseline solely after a successful audit."""
     if threshold < 1:
@@ -122,7 +124,8 @@ def maybe_run(
         lock_session.commit()
         try:
             service = taxonomy_service or RuntimeMpTaxonomy(taxonomy=taxonomy)
-            parser_ids = sorted({item.parser_id for item in service.load_active().mappings})
+            active = service.load_active()
+            parser_ids = sorted({item.parser_id for item in active.mappings}) if active is not None else []
             baseline = _read_baseline()
             previous = set(baseline.get("parser_ids", []))
             new_parser_ids = [item for item in parser_ids if item not in previous]
@@ -132,14 +135,14 @@ def maybe_run(
                 *trace_service.list_traces(status="succeeded", limit=RETENTION_PER_STATUS, include_content=True),
                 *trace_service.list_traces(status="failed", limit=RETENTION_PER_STATUS, include_content=True),
             ]
-            feedback = service.feedback("open")["items"]
+            feedback = service.feedback("open")["items"] if isinstance(service, RuntimeMpTaxonomy) else list_feedback("open")
             analysis_id = uuid4().hex
             with session_scope() as session:
                 analysis_repository.create_run(
                     session,
                     analysis_id,
                     trigger=trigger,
-                    base_release=service.load_active().version,
+                    base_release=0 if active is None else active.version,
                     parser_ids=parser_ids,
                     new_parser_ids=new_parser_ids,
                     trace_ids=[item["trace_id"] for item in traces],

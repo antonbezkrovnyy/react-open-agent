@@ -486,7 +486,7 @@ def test_factory_http_map_builds_typed_input_and_research_never_starts_mp_work(
         assert session.scalars(select(TaxonomyResearchRecord)).all() == []
 
 
-def test_factory_rejects_mp_only_artifact_and_analysis_routes_before_store_writes(
+def test_factory_rejects_mp_only_artifact_routes_before_store_writes(
     tmp_path,
     monkeypatch,
     normalization_service,
@@ -518,10 +518,6 @@ def test_factory_rejects_mp_only_artifact_and_analysis_routes_before_store_write
         ("GET", "/v1/mp-artifacts/missing/formulas_graph.json", None),
         ("GET", "/v1/mp-artifacts/missing/validation.json", None),
         ("GET", "/v1/mp-artifacts/missing/package.zip", None),
-        ("POST", "/v1/analysis/run?force=true", None),
-        ("GET", "/v1/analysis/runs", None),
-        ("GET", "/v1/analysis/runs/missing", None),
-        ("GET", "/v1/analysis/findings", None),
     ]
 
     with TestClient(create_app(ApiSettings(), taxonomy_service=service)) as client:
