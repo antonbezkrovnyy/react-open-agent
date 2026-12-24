@@ -65,16 +65,30 @@ def prove_capability(service, capability: SemanticCapability, *, parser_id: str,
         service.normalize(parser_id, example.raw, _example_context(example))
         for example in capability.evidence
     ]
-    field_types = {field.name: field.type for field in service.snapshot.normalization_fields}
+    field_types = {field.name: field for field in service.snapshot.normalization_fields}
     available = candidates
     if available is None:
         available = sorted({key for result in observations for key in result.get("normalized", {})})
     source_capture = capability.expected_contract.source_capture
+    required_domain = capability.expected_contract.allowed_values
+
+    def domain_matches(candidate: str) -> bool:
+        if required_domain is None:
+            return True
+        definition = field_types.get(candidate)
+        actual_domain = None if definition is None else definition.allowed_values
+        if actual_domain is None or len(actual_domain) != len(required_domain):
+            return False
+        return (
+            all(any(same_value(actual, required) for required in required_domain) for actual in actual_domain)
+            and all(any(same_value(actual, required) for actual in actual_domain) for required in required_domain)
+        )
 
     def matches(result: dict, example, candidate: str) -> bool:
         if not result.get("ok") or not same_value(result.get("normalized", {}).get(candidate), example.value):
             return False
-        if field_types.get(candidate) != capability.expected_contract.type:
+        definition = field_types.get(candidate)
+        if definition is None or definition.type != capability.expected_contract.type or not domain_matches(candidate):
             return False
         if source_capture is None:
             return True

@@ -6,6 +6,7 @@ import pytest
 
 from normalization_agent.domain.models.registry import FieldDefinition, NormalizationContext
 from normalization_agent.domain.models.transformations import (
+    SemanticCapability,
     SemanticExample,
     ExtractionRequest,
     TransformationContract,
@@ -120,6 +121,53 @@ def test_semantic_context_changes_identity_and_drives_exact_proof():
     assert contexts == [context]
     assert "source_value" not in SemanticExample(raw="raw", value="x").model_dump(mode="json")
     assert "context" not in SemanticExample(raw="raw", value="x").model_dump(mode="json")
+
+
+def test_closed_domain_contract_changes_identity_and_requires_exact_field_domain():
+    open_requirement = requirement()
+    assert "allowed_values" not in open_requirement.expected_contract.model_dump(mode="json")
+    closed_data = open_requirement.model_dump(mode="json")
+    domain = ["192.0.2.10", "192.0.2.11"]
+    closed_data["expected_contract"]["allowed_values"] = domain
+    closed_data["capabilities"][0]["expected_contract"]["allowed_values"] = domain
+    closed_requirement = TransformationRequirement.model_validate(closed_data).identified()
+    assert closed_requirement.requirement_id != open_requirement.requirement_id
+
+    capability = SemanticCapability(
+        semantic_capability="source.ip",
+        expected_contract=TransformationContract(type="ip", source_capture="$.source", allowed_values=domain),
+        evidence=[SemanticExample(raw="raw message", value="192.0.2.10", source_value="192.0.2.10")],
+    )
+
+    class DomainService:
+        def __init__(self, allowed_values):
+            self.snapshot = SimpleNamespace(normalization_fields=[
+                FieldDefinition(
+                    name="source_ip",
+                    type="ip",
+                    description="Source IP",
+                    allowed_values=allowed_values,
+                ),
+            ])
+
+        def normalize(self, parser_id, raw, context, **kwargs):
+            return {
+                "ok": True,
+                "captures": {"source": "192.0.2.10"},
+                "normalized": {"source_ip": "192.0.2.10"},
+                "lineage": [{"field": "source_ip", "source_values": {"$.source": "192.0.2.10"}}],
+                "errors": [],
+            }
+
+    assert requirement_service.prove_capability(
+        DomainService(domain), capability, parser_id="custom.event",
+    )["field"] == "source_ip"
+    assert requirement_service.prove_capability(
+        DomainService(["192.0.2.10"]), capability, parser_id="custom.event",
+    )["field"] is None
+    assert requirement_service.prove_capability(
+        DomainService(None), capability, parser_id="custom.event",
+    )["field"] is None
 
 
 def test_structured_requirement_logs_drop_secret_raw_and_upstream_text(caplog):

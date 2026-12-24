@@ -22,6 +22,11 @@ class TransformationContract(RegistryModel):
     grammar: str = Field(default="", max_length=2000, description="Optional deterministic grammar for parser capture")
     source_capture: str | None = Field(default=None, description="Optional existing capture JSON Pointer to decompose")
     keep_raw: bool = Field(default=False, description="Whether a decomposed capture must remain available")
+    allowed_values: list[object] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Full closed domain required on the selected normalized field; null leaves the domain open",
+    )
 
 
 class SemanticExample(RegistryModel):

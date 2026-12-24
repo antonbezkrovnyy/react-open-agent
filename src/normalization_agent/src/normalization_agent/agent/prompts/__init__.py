@@ -17,7 +17,7 @@ from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.agent.modes import TargetMode, validate_mp_arguments, validate_target_mode
 
 
-PROMPT_VERSION = "normalization-v19"
+PROMPT_VERSION = "normalization-v21"
 
 
 def load_prompt(filename: str) -> str:
