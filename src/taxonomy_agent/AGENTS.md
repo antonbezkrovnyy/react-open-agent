@@ -165,6 +165,8 @@ text/content_hash. Индекс
   `FactoryMappingEdit` содержат только semantics/expected values: observation inputs, evidence envelopes и content hashes
   прикрепляет контроллер. Успешный submit сразу является code-derived terminal без обязательного повторного model JSON;
   invalid terminal без submit сохраняет bounded `completion_diagnostics` с точным schema error и content preview.
+  `validate_factory` возвращает bounded `evidence_diagnostics` с expected/actual Core diff и module values в том же
+  validation pass; assertion values не заменяют executable mappings, timestamp expectations записываются в UTC `Z`.
   `request_factory_semantic_input` создаёт `SemanticCapability` только из exact unused capture и останавливает publication;
   общий `execute_requirement` использует Factory research/replay adapters и закрывается только после фактического
   normalized-field lineage в FactoryResult. Deterministic discovery доказывает `factory_module_incomplete` по exact

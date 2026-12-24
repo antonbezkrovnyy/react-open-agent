@@ -64,6 +64,10 @@ def test_factory_prompt_separates_normalized_conditions_from_parser_scope():
     assert "Applicability all_of/none_of conditions read" in FACTORY_SYSTEM_PROMPT
     assert "exclusively through applicability.parser_ids/families" in FACTORY_SYSTEM_PROMPT
     assert "never through a synthetic parser_id/family condition" in FACTORY_SYSTEM_PROMPT
+    assert "Expected values are assertions, never substitutes for executable mappings" in FACTORY_SYSTEM_PROMPT
+    assert "including event_type" in FACTORY_SYSTEM_PROMPT
+    assert "timestamp outputs are canonical UTC with Z" in FACTORY_SYSTEM_PROMPT
+    assert "validate_factory.evidence_diagnostics" in FACTORY_SYSTEM_PROMPT
 
 
 def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():

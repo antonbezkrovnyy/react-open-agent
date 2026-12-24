@@ -634,8 +634,14 @@ def factory_result_matches(actual: FactoryResult, expected: FactoryResult) -> bo
     return _same_value(actual_payload, expected_payload)
 
 
-def validate_factory_snapshot(snapshot: FactorySnapshot) -> list[str]:
-    """Replay exact Core evidence and every module's positive/negative applicability evidence."""
+def _evidence_diagnostic(diagnostics: list[dict] | None, payload: dict) -> None:
+    """Keep model-facing evidence diagnostics bounded without hiding the original error code."""
+    if diagnostics is not None and len(diagnostics) < 100:
+        diagnostics.append(payload)
+
+
+def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[dict] | None = None) -> list[str]:
+    """Replay exact evidence and optionally attach bounded expected/actual diagnostics to the same pass."""
     errors = _registry_errors(snapshot)
     for definition in sorted(snapshot.mappings, key=lambda item: (item.parser_id, item.normalization_release)):
         for index, case in enumerate(definition.evidence):
@@ -663,7 +669,23 @@ def validate_factory_snapshot(snapshot: FactorySnapshot) -> list[str]:
                 or not factory_core_matches(actual.result.core, case.expected_core)
                 or not _same_value(actual_modules, case.expected_modules)
             ):
-                errors.append(f"factory_mapping_evidence_mismatch:{definition.parser_id}:{index}")
+                code = f"factory_mapping_evidence_mismatch:{definition.parser_id}:{index}"
+                errors.append(code)
+                actual_core = actual.result.core.model_dump(mode="json")
+                expected_core = case.expected_core.model_dump(mode="json")
+                _evidence_diagnostic(diagnostics, {
+                    "code": code,
+                    "parser_id": definition.parser_id,
+                    "evidence_index": index,
+                    "core_diff": [
+                        {"field": field, "expected": expected_core.get(field), "actual": actual_core.get(field)}
+                        for field in sorted(set(expected_core) | set(actual_core))
+                        if not _same_value(expected_core.get(field), actual_core.get(field))
+                    ],
+                    "expected_modules": case.expected_modules,
+                    "actual_modules": actual_modules,
+                    "errors": list(actual.errors),
+                })
     for module in sorted(snapshot.modules, key=lambda item: item.name):
         for index, case in enumerate(module.positive_evidence):
             applicable, applied, _, replay_errors = _apply_module(module, case.input, snapshot.event_types)
@@ -673,7 +695,17 @@ def validate_factory_snapshot(snapshot: FactorySnapshot) -> list[str]:
                 or applied is None
                 or not _same_value(applied.values, case.expected_values)
             ):
-                errors.append(f"factory_module_evidence_mismatch:{module.name}:{index}")
+                code = f"factory_module_evidence_mismatch:{module.name}:{index}"
+                errors.append(code)
+                _evidence_diagnostic(diagnostics, {
+                    "code": code,
+                    "module": module.name,
+                    "evidence_index": index,
+                    "applicable": applicable,
+                    "expected_values": case.expected_values,
+                    "actual_values": None if applied is None else applied.values,
+                    "errors": list(replay_errors),
+                })
         for index, case in enumerate(module.negative_evidence):
             applicable, applied, _, replay_errors = _apply_module(module, case.input, snapshot.event_types)
             if applicable or applied is not None or replay_errors:

@@ -66,16 +66,18 @@ class FactoryWorkbench:
     def validate(self) -> dict:
         preview = self.preview()
         snapshot = self._execution_snapshot()
+        diagnostics: list[dict] = []
         issues = (
             ["factory_required_module_missing:origin_v1"]
             if snapshot is None
-            else validate_factory_snapshot(snapshot)
+            else validate_factory_snapshot(snapshot, diagnostics=diagnostics)
         )
         report = {
             "ok": not issues and preview["ok"],
             "state_hash": self.candidate_hash(),
             "issues": issues,
             "preview_errors": preview["errors"],
+            "evidence_diagnostics": diagnostics,
         }
         self.last_full_validation = report
         return report

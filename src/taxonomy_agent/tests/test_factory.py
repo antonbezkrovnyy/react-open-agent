@@ -27,6 +27,7 @@ from taxonomy_agent.domain.models.factory import (
 )
 from taxonomy_agent.domain.models.errors import ERROR_CATALOG
 from taxonomy_agent.domain.models.mapping import ObservedNormalizedField, ParserMetadata, TaxonomyObservation
+from taxonomy_agent.services.factory_workbench import FactoryWorkbench
 from taxonomy_agent.engine.factory import (
     apply_factory,
     factory_result_matches,
@@ -652,6 +653,32 @@ def test_core_evidence_requires_the_complete_exact_result():
         "factory_mapping_evidence_mismatch",
         "factory_mapping_evidence_mismatch:acme.events:0",
     )
+
+
+def test_validation_exposes_bounded_expected_actual_evidence_diagnostics():
+    wrong_origin = origin_module().model_copy(update={
+        "positive_evidence": [FactoryPositiveModuleEvidence(
+            input=make_record(origin_fields()).observation,
+            expected_values={"origin_fqdn": "wrong.example", "origin_ip": "192.0.2.10"},
+        )],
+    }).identified()
+    wrong = FactoryMappingEvidence(input=make_record({}), expected_core=make_core(message="invented"))
+    snapshot = make_snapshot(mapping=make_mapping(evidence=[wrong]), origin=wrong_origin)
+
+    report = FactoryWorkbench(snapshot, make_record({})).validate()
+
+    assert report["ok"] is False
+    diagnostics = {item["code"]: item for item in report["evidence_diagnostics"]}
+    assert set(diagnostics) == {
+        "factory_mapping_evidence_mismatch:acme.events:0",
+        "factory_module_evidence_mismatch:origin_v1:0",
+    }
+    mapping = diagnostics["factory_mapping_evidence_mismatch:acme.events:0"]
+    assert mapping["core_diff"] == [{"field": "message", "expected": "invented", "actual": None}]
+    module = diagnostics["factory_module_evidence_mismatch:origin_v1:0"]
+    assert module["expected_values"]["origin_fqdn"] == "wrong.example"
+    assert module["actual_values"]["origin_fqdn"] == "edge.example.com"
+    assert module["applicable"] is True
 
 
 def test_registry_identity_and_required_origin_errors_are_catalogued_emitters():

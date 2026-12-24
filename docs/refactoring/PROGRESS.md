@@ -4,6 +4,23 @@
 
 ## 2026-12-24
 
+### Native: evidence-mismatch diagnostics и повторная live граница
+
+- По сохранённому `eb2d6e9b` trace доказаны две конкретные причины: Core `mappings=[]` при
+  expected `event_type`, а module timestamp assertion содержал исходный `+03:00` вместо emitted UTC `Z`.
+  `validate_factory_snapshot` теперь принимает optional bounded diagnostics и в том же pure pass
+  возвращает Core field diff и module expected/actual; `validate_factory` отдаёт их как
+  `evidence_diagnostics`. Generic prompt требует executable Core rules, exact UTC assertions и запрещает
+  повторять unchanged edits вместо чтения diagnostics.
+- Проверки: focused 47; полный **Taxonomy 342 fast + 7 PostgreSQL + 4 baseline**, ruff/pyright/import/
+  domain contracts зелёные. Replay старого candidate показал `event_type expected=[pool_group_deleted],
+  actual=[]` и timestamp `12:34:56+03:00 → 09:34:56Z` именно через новый diagnostic contract.
+- Live run `log-runtime-factory-research-smoke-d67c79be` / runtime `3e43af3b6e4b414299c8d77ef3403ac1`
+  поднялся после liveness fix и сократил Factory loop до 41 model call, но завершился
+  `requirement_readback_required` после upstream `requirement_research_failed` для четырёх exact
+  unused-capture capabilities. Публикации нет, Native acceptance по-прежнему **не пройден**. Краткий
+  run-specific summary сохранён в `src/runtime_gateway/tmp/factory_research_docker-d67c79be.live-summary.json`.
+
 ### S9: Logicore readiness + reference identity, срез завершён
 
 - Logicore readiness больше не сообщает process-only `ok:true`: lightweight Taxonomy `/health/ready`

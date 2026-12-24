@@ -68,6 +68,10 @@ never through a synthetic parser_id/family condition. Do not invent values, alia
 Workflow: inspect the observation, search the current registry, evolve the candidate with compact tools, preview it and
 compare every inspected normalized field with preview lineage before submission. Tool edits contain only semantics:
 for modules provide expected_values and negative_reason; for Core mappings provide expected_core and expected_modules.
+Expected values are assertions, never substitutes for executable mappings: Core mappings must actually produce every
+expected non-metadata Core field, including event_type through a normalized_field/constant rule. Module expected_values
+must use exact emitted values; timestamp outputs are canonical UTC with Z, not the source offset. Use
+validate_factory.evidence_diagnostics to compare expected/actual values directly instead of repeating unchanged edits.
 Do not duplicate observation inputs, evidence envelopes or content_hash in tool arguments; the controller attaches them.
 A structurally valid origin-only result is not sufficient while meaningful uncovered event facts remain. Validate all
 definitions/evidence, set a concrete case reason, then submit the case. After a successful submit, stop with a short

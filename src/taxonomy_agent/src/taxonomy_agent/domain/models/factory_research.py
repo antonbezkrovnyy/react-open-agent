@@ -26,7 +26,9 @@ class FactoryModuleEdit(RegistryModel):
     fields: list[FactoryModuleField] = Field(min_length=1, description="Typed field semantics and concrete consumers")
     applicability: FactoryApplicability = Field(description="Declarative conditions controlling module activation")
     mappings: list[FactoryMappingRule] = Field(min_length=1, description="Complete normalized/constant field mappings")
-    expected_values: dict[str, object] = Field(description="Exact values expected from the current positive observation")
+    expected_values: dict[str, object] = Field(
+        description="Exact emitted values expected from the positive observation; timestamps use canonical UTC Z",
+    )
     negative_reason: NonBlank = Field(description="Concrete boundary demonstrated by the controller-derived negative case")
     negative_input: TaxonomyObservation | None = Field(
         default=None,
@@ -41,7 +43,7 @@ class FactoryMappingEdit(RegistryModel):
     normalization_release: int = Field(ge=0, description="Exact normalization release copied from observation metadata")
     mappings: list[FactoryMappingRule] = Field(
         default_factory=list,
-        description="Rules for event_timestamp, event_type, event_severity and message only",
+        description="Executable rules for every expected non-metadata Core field; expected_core is only an assertion",
     )
     unused_normalized_reasons: dict[str, NonBlank] | None = Field(
         default=None,
