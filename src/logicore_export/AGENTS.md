@@ -45,6 +45,8 @@ Import-linter контракты обязательны и не ослабляю
 - Оба attachment response содержат `X-Source-Set-Sha256`; клиент сравнивает его при раздельном скачивании.
 - Per-rule failures не меняют HTTP 200 и не отменяют успешные правила.
 - Bearer auth использует constant-time comparison; readiness не содержит секретов.
+- Docker healthcheck использует `/health/live`, не MP readiness: unsupported Factory остаётся 503 на
+  `/health/ready`, но не блокирует Native stack. Live endpoint не вызывает source.
 - Readiness обязан вызывать lightweight owning `/health/ready`: только `mode=mp` + `target_mode=mp` даёт
   `ready`; incompatible runtime — 503 `unsupported`, transport/contract failure — 503 `unavailable`.
   Нельзя возвращать `ok:true` по одному факту запуска процесса или скачивать formulas ради readiness.

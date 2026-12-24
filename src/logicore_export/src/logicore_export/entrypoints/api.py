@@ -60,6 +60,11 @@ def create_app(settings: Settings | None = None, *, source: FormulaSource | None
                 exception_type=type(error).__name__,
             ) from error
 
+    @app.get("/health/live")
+    def live() -> Response:
+        """Report only process liveness without contacting the source or claiming MP support."""
+        return JSONResponse(status_code=200, content={"ok": True, "status": "live"})
+
     @app.get("/health/ready")
     def ready() -> Response:
         """Report source support honestly without triggering conversion or formula downloads."""

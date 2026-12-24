@@ -222,6 +222,7 @@ Report предназначен для разработки. Он не меня�
 |---|---|
 | `GET /v1/normalization.yml` | `application/yaml`, attachment `normalization.yml` |
 | `GET /v1/results.json` | JSON attachment `results.json` |
+| `GET /health/live` | 200 `live` без source calls; используется Docker healthcheck |
 | `GET /health/ready` | 200 `ready`; 503 `unsupported` для non-MP target или `unavailable` при source failure |
 
 Readiness делает только lightweight Taxonomy `/health/ready` probe и проверяет `mode=mp` +

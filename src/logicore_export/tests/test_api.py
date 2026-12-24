@@ -50,7 +50,9 @@ def test_http_downloads_yaml_and_development_report(formula_factory):
 
 def test_readiness_distinguishes_ready_unsupported_and_unavailable_sources():
     with TestClient(create_app(Settings(_env_file=None), source=StubSource())) as client:
+        live = client.get("/health/live")
         ready = client.get("/health/ready")
+    assert live.status_code == 200 and live.json() == {"ok": True, "status": "live"}
     assert ready.status_code == 200 and ready.json() == {"ok": True, "status": "ready"}
 
     unsupported_source = StubSource(error=FormulaSourceModeError("SourceMode"))

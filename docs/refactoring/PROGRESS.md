@@ -29,6 +29,9 @@
 - `latest-formulas` grouping исправлен на `(parser_id, taxonomy)`; `taxonomy` добавлен в owning payload,
   Logicore `XpFormula`, deterministic ordering, source-set SHA-256 и каждый development item. Это
   предотвращает silent reference collision и сохраняет consumer-visible provenance.
+- Follow-up: Docker healthcheck использует новый `/health/live`, поэтому Factory `unsupported` не
+  блокирует Native startup. Fresh project `log-runtime-native-liveness-smoke-0601`: Logicore live 200,
+  readiness 503 `unsupported`, Gateway ready 200; volumes сохранены. Это не MP external acceptance.
 - Проверки: **Logicore 21 passed**, **Taxonomy 341 fast + 7 PostgreSQL**, все lint/type/domain/error
   contracts зелёные. Обязательный isolated Docker consumer smoke `4dc84784` прошёл readiness,
   reference/read-back, HTTP YAML/report download и matching source-set SHA-256: 2 source formulas,
