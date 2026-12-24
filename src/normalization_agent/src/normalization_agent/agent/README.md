@@ -11,7 +11,7 @@
 
 - `system_prompt(target_mode="native")` — стабильная инструкция `registry_system.md`,
   vendor-neutral примеры `registry_examples.md` + JSON-схема `NormalizationResponse`;
-  MP/coordinated addenda подключаются только соответствующим controller mode;
+  MP addenda подключаются только controller mode `mp`;
 - `observation_prompt(...)` — короткий шаблон `registry_research.md`: только
   задание, parser_id/profile/context/permissions, литерал `case_id=<id>` и
   untrusted строка в `<log>`; общий протокол не дублируется в observation.
@@ -75,7 +75,7 @@
 `build_tools(target_mode=...)`: inspect/execute parser, search кирпичей +
 research + web_search (гарды обезличивания parser-сервиса SearXNG), upsert-ы
 рабочей копии, preview/validate, extraction-запрос, capability feedback. Два MP SDK
-tools добавляются только в `mp`/`coordinated`; native их не получает. Три
+tools добавляются только в `mp`; native их не получает. Три
 case-тула (`set_case`/`case_status`/`submit`) передаются только при явном case_id;
 в case-less batch reasons идут в `NormalizationResponse`. `save_draft`/`publish_draft`
 модели **не** передаются. Мутируемость — метаданные (`RegistryTool.mutates`),

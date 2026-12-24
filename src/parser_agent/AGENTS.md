@@ -142,27 +142,14 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   corpus/Dream/ingestion runbook, migrations и resource notes. Не подменяй его
   одноразовым prompt под конкретную RAW.
 
-## Standalone target modes и coordinated integration
+## Standalone target modes
 
 - Standalone `make_agent`/`run_raw`/`run_observation` принимают только `native|mp`; неявного
   `default=native` нет. CLI и Docker требуют `--target-mode` или `PARSER_TARGET_MODE`.
   Режим валидируется до dispatch, case creation и других side effects. Native не получает MP SDK
   tools/formula/task и не запускает SDK; `mp` добавляет official reference/validation tools.
-- `make_coordinated_agent`/`run_coordinated_observation` — отдельный controller-only integration
-  seam для `src/coordinated_workflow`, а не standalone mode. Persisted coordinated CaseForm и
-  error codes сохраняются для существующих JSONB cases; generic standalone API отклоняет
-  `coordinated=True` и `target_mode='coordinated'`.
-- `domain/models/coordinated.py` — closed probe-envelope + CEF payload без Native component
-  names, MP TEXT или произвольной grammar. `CaseForm.coordinated_extraction` обязателен в
-  coordinated case; `set_case` и `case_status` выводят outstanding перед submit. Namespace
-  `cef.*` разрешён только CEF header fields; extension captures используют `kv.*`, probe —
-  `envelope.*`. Неверный namespace отклоняется до submit с recoverable error.
-- Coordinated submit дополнительно проверяет payload captures/applicability против active parser
-  и требует полный CEF header capture schema; required flags совпадают с active record_schema.
-  Проверка на submit сохраняет чтение legacy JSONB;
-  старые incomplete payloads не мигрируются молча. Это не clean-slate generation и не отменяет
-  обычный publish gate или verdict derivation.
   `mp_task` передаёт target-specific MP-задачу без Dream guidance и без требования менять Native grammar.
+  Coordinated/controller integration удалён вместе с archived packages; compatibility mode не поддерживается.
 
 ## Standalone HTTP и конфигурация
 

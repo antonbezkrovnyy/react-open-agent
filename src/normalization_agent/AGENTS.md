@@ -120,21 +120,13 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   а закрывается только replay всех capabilities. `waiting_parser` — resumable статус, existing release допустим
   без новой публикации.
 
-## Controller target modes и coordinated WP5a
+## Controller target modes
 
-- `suggest`/`run_suggest` принимают `target_mode=native|mp|coordinated` (default `native`).
-  Native не получает MP SDK tools, formula/task arguments или MP/coordinated prompt instructions и
-  не запускает SDK. `mp` добавляет reference/validation tools и разрешает `mp_formula`/`mp_task`;
-  `coordinated` помечает case контроллером и требует Native profile + closed payload + formula.
+- `suggest`/`run_suggest` принимают только `target_mode=native|mp` (default `native`).
+  Native не получает MP SDK tools, formula/task arguments или MP prompt instructions и не запускает SDK.
+  `mp` добавляет reference/validation tools и разрешает `mp_formula`/`mp_task`; coordinated mode удалён.
   `submit` выводит verdict/normalized из фактического session candidate даже при `allow_save=False`;
   отсутствие разрешения на Native draft не подменяет candidate пустым active release.
-- `domain/models/coordinated.py` — closed string/split_and_index/ip/iso_datetime operations
-  с capture/value refs. Payload не является registry Rule/TransformDefinition и не импортирует
-  `rule_orchestration`.
-- `CaseForm.coordinated_payload` обязателен в coordinated case; `set_case`, outstanding и
-  submit проверяют наличие и parser scope. Namespace `cef.*` разрешён только CEF header fields;
-  extension captures используют `kv.*`, probe — `envelope.*`. Обычные cases получают
-  non-coordinated defaults без миграции; существующие verdict derivation и save/publish gates не меняются.
 
 ## Операционные антипаттерны (не повторять)
 

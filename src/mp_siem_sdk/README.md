@@ -37,12 +37,10 @@ taxonomy. Пакет не реализует XP и не заменяет офи�
 Controller-owned target modes:
 
 - `native` (default) — MP tools и MP addenda отсутствуют, SDK не создаётся;
-- `mp` — `search_mp_siem_reference`, `get_mp_siem_reference_page`, `validate_mp_formula`, `mp_formula` и `mp_task`;
-- `coordinated` — Native + MP artifacts и closed RuBackup payloads.
+- `mp` — `search_mp_siem_reference`, `get_mp_siem_reference_page`, `validate_mp_formula`, `mp_formula` и `mp_task`.
 
 `get_mp_siem_reference_page` выдаёт полный документ/секцию с pagination вместо повторных поисковых запросов.
-`mp_formula` сохраняется в case-form, включая обычные non-coordinated cases; закрытые probe+CEF payloads
-нужны только специальному RuBackup coordinated mode.
+`mp_formula` сохраняется в обычной MP case-form; coordinated mode и его closed payloads удалены.
 
 Разделение ответственности:
 
@@ -111,12 +109,12 @@ uv run python tmp\smoke_official_sdk.py
 uv run python tmp\smoke_agent_tools.py
 ```
 
-Cross-package live smoke запускаются из `src/coordinated_workflow`, где собраны зависимости
-всех агентов, rule library и `python-dotenv`:
+Cross-package live smoke запускаются из корня через `src/taxonomy_agent`, где собраны зависимости
+всех агентов:
 
 ```powershell
-uv run python ..\mp_siem_sdk\tmp\smoke_agent_tools_live.py
-uv run python ..\mp_siem_sdk\tmp\smoke_semantic_reference.py
+uv run --project src/taxonomy_agent python src/mp_siem_sdk/tmp/smoke_agent_tools_live.py
+uv run --project src/taxonomy_agent python src/mp_siem_sdk/tmp/smoke_semantic_reference.py
 ```
 
 Последний требует настроенный embedding provider и завершается успехом только при
