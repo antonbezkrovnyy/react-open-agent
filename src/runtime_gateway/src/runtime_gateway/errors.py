@@ -17,6 +17,10 @@ ERROR_CATALOG: dict[str, dict[str, str]] = {
         "meaning": "Runtime archive/Core persistence was requested outside Factory mode",
         "recovery": "Use Factory mode or remove persist=runtime; MP behavior does not use Factory persistence",
     },
+    "runtime_database_url_required": {
+        "meaning": "Gateway audit storage has no explicit database URL",
+        "recovery": "Set RUNTIME_STATE_DATABASE_URL; no local SQLite database is created implicitly",
+    },
     "config_mode_mismatch": {
         "meaning": "An MP-only operation was requested while the Gateway uses the Factory taxonomy registry",
         "recovery": "Use Factory process orchestration or explicitly configure both Gateway and Taxonomy with mode=mp",

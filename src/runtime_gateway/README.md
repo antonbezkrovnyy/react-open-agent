@@ -49,7 +49,7 @@ HTTP 503 `config_mode_mismatch`, поэтому Compose readiness не проп�
 | `RUNTIME_PARSER_URL` | `http://127.0.0.1:8800` | Parser API base URL |
 | `RUNTIME_NORMALIZATION_URL` | `http://127.0.0.1:8801` | Normalization API base URL |
 | `RUNTIME_TAXONOMY_URL` | `http://127.0.0.1:8802` | Taxonomy API base URL |
-| `RUNTIME_STATE_DATABASE_URL` | `sqlite:///runtime_gateway.db` | Gateway-owned run store; Compose использует общий PostgreSQL |
+| `RUNTIME_STATE_DATABASE_URL` | обязателен | Gateway-owned run store; Compose использует selected-mode PostgreSQL |
 | `RUNTIME_UPSTREAM_TIMEOUT_SECONDS` | `30` | Таймаут обычного upstream HTTP call |
 | `RUNTIME_AUTHORING_TIMEOUT_SECONDS` | `3600` | Таймаут одного `/v1/research` вызова |
 

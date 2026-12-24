@@ -123,7 +123,7 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
 
     @registry_tool(mutates=True)
     def upsert_factory_module(definition: dict, reuse_review: dict | None = None) -> dict:
-        """Add a maximally reusable module with expected values and existing-module reuse evidence."""
+        """Add a reusable module; conditions use normalized fields, parser/family scopes use parser_ids/families."""
         edit = FactoryModuleEdit.model_validate(definition)
         review = None if reuse_review is None else FactoryModuleReuseReview.model_validate(reuse_review)
         return session.workbench.upsert_module(module_definition(edit), reuse_review=review)

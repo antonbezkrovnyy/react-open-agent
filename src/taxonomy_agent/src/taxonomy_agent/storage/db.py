@@ -16,7 +16,7 @@ from sqlalchemy.types import JSON
 
 
 JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
-DEFAULT_DATABASE_URL = "sqlite:///taxonomy_agent.db"
+DEFAULT_DATABASE_URL = ""
 
 
 def utcnow() -> str:
@@ -43,8 +43,11 @@ def insert_for(session: Session, model: type):
 
 
 def database_url() -> str:
-    """Resolve the taxonomy-only database URL."""
-    return os.getenv("TAXONOMY_DATABASE_URL", DEFAULT_DATABASE_URL)
+    """Resolve only an explicit taxonomy store; no implicit local SQLite fallback."""
+    url = os.getenv("TAXONOMY_DATABASE_URL", DEFAULT_DATABASE_URL)
+    if not url:
+        raise RuntimeError("TAXONOMY_DATABASE_URL is required")
+    return url
 
 
 @lru_cache(maxsize=8)

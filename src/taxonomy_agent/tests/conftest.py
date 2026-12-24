@@ -40,11 +40,13 @@ SEVERITY_IMPORTANCE = {
 
 
 @pytest.fixture(autouse=True)
-def isolate_taxonomy_mode(monkeypatch):
+def isolate_taxonomy_mode(monkeypatch, tmp_path, request):
     """Keep root/shell MP selection from changing default-Native test contracts."""
     monkeypatch.delenv("TAXONOMY_MODE", raising=False)
     monkeypatch.delenv("TAXONOMY_TARGET_MODE", raising=False)
     monkeypatch.setenv("TAXONOMY_REFERENCE", "mp_siem_8.0")
+    if "postgres_database" not in request.fixturenames:
+        monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'default-taxonomy.db'}")
 
 
 @pytest.fixture(scope="session")

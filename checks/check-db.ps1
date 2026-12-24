@@ -5,6 +5,12 @@ $failed = @()
 if (-not $env:PARSER_DATABASE_URL) {
     $env:PARSER_DATABASE_URL = 'postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test'
 }
+if (-not $env:NORMALIZATION_DATABASE_URL) {
+    $env:NORMALIZATION_DATABASE_URL = $env:PARSER_DATABASE_URL
+}
+if (-not $env:TAXONOMY_DATABASE_URL) {
+    $env:TAXONOMY_DATABASE_URL = $env:PARSER_DATABASE_URL
+}
 $env:PARSER_SEMANTIC_MODE = 'lexical'
 
 # Каждая команда шага проверяется отдельно (см. check-fast.ps1): падение

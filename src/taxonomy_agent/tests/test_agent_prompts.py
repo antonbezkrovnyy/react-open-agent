@@ -58,6 +58,14 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
         assert mp_only not in prompt
 
 
+def test_factory_prompt_separates_normalized_conditions_from_parser_scope():
+    from taxonomy_agent.agent.factory_loop import FACTORY_SYSTEM_PROMPT
+
+    assert "Applicability all_of/none_of conditions read" in FACTORY_SYSTEM_PROMPT
+    assert "exclusively through applicability.parser_ids/families" in FACTORY_SYSTEM_PROMPT
+    assert "never through a synthetic parser_id/family condition" in FACTORY_SYSTEM_PROMPT
+
+
 def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():
     mp = system_prompt("mp_siem_28.0", "mp")
     assert "all 923 documents" in mp

@@ -4,6 +4,8 @@ import json
 
 from fastapi.testclient import TestClient
 import httpx
+from pydantic import ValidationError
+import pytest
 
 from runtime_gateway.api import create_app
 from runtime_gateway.config import Settings
@@ -188,6 +190,14 @@ def test_full_pipeline_returns_normalized_fields_and_event():
     assert calls[1][1]["trace"] == [{"layer": "root"}]
     assert all(call[2] == "Bearer internal" for call in calls)
     assert all(call[3] == body["runtime_run_id"] for call in calls)
+
+
+def test_gateway_requires_explicit_audit_database(monkeypatch):
+    monkeypatch.setenv("RUNTIME_STATE_DATABASE_URL", "")
+    with pytest.raises(ValidationError) as raised:
+        Settings()
+    assert "runtime_database_url_required" in str(raised.value)
+    assert "runtime_database_url_required" in ERROR_CATALOG
 
 
 def test_gateway_mode_ignores_ambient_taxonomy_alias_and_python_field_name(monkeypatch):

@@ -49,7 +49,7 @@ Gateway `POST /v1/process`; см. корневой `RUNTIME.md`. `/v1/map` не 
 Доступны `load_release`, `get_draft`, `drafts`, `releases`, taxonomy getters и
 `search_taxonomy(query, kind="", mode="exact|semantic|hybrid", detail="summary|full")`
 (по умолчанию summary; full сохраняет text/content_hash/metadata). Database URL —
-`TAXONOMY_DATABASE_URL` (default `sqlite:///taxonomy_agent.db`). Схема создаётся только
+`TAXONOMY_DATABASE_URL` (обязательный explicit DSN; локальный SQLite файл автоматически не создаётся). Схема создаётся только
 собственными Alembic migrations с версией `taxonomy_alembic_version`:
 
 ```powershell

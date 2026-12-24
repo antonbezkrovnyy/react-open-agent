@@ -28,6 +28,13 @@ def pytest_collection_modifyitems(items):
             item.add_marker(pytest.mark.db)
 
 
+@pytest.fixture(autouse=True)
+def isolate_default_database(monkeypatch, tmp_path, request):
+    """Use explicit per-test SQLite except when the PostgreSQL fixture owns the DSN."""
+    if "postgres_registry" not in request.fixturenames:
+        monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'default-normalization.db'}")
+
+
 def _worker_url(base: str) -> str:
     """Для xdist-воркера gwN — клон parser_test_gwN, чтобы воркеры не терли схему друг друга."""
     worker = os.getenv("PYTEST_XDIST_WORKER", "")

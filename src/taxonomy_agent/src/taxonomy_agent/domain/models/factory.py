@@ -187,6 +187,14 @@ class FactoryApplicability(RegistryModel):
         description="Negative predicates that forbid application when any one matches",
     )
 
+    @model_validator(mode="after")
+    def reject_metadata_conditions(self) -> "FactoryApplicability":
+        """Keep parser/family metadata in their dedicated closed scopes, not normalized-field predicates."""
+        for condition in [*self.all_of, *self.none_of]:
+            if condition.field in {"parser_id", "family"}:
+                raise ValueError(f"factory_condition_metadata_forbidden:{condition.field}")
+        return self
+
 
 class FactoryModuleField(RegistryModel):
     """One model-authored typed module field with an explicit real consumer."""

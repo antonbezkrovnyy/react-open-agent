@@ -5,6 +5,8 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
 - The gateway communicates with agents only through HTTP APIs. Do not import agent packages, their
   storage, domain models, LLM loops or `rule_orchestration` into this package. Gateway owns only its
   independent `runtime_gateway_runs` / `runtime_gateway_stage_runs` schema and never writes agent registries.
+- `RUNTIME_STATE_DATABASE_URL` is required and has no implicit local-file default. Compose supplies the
+  selected-mode PostgreSQL DSN; isolated tests explicitly inject their own temporary store.
 - `runtime_run_id` is created before the first upstream call and propagated as `X-Runtime-Run-Id` into
   runtime/research/read/error paths. Agent-local research/run/attempt IDs remain separate references.
   Identical RAW values in different calls receive different runtime run IDs; reads are by exact ID only.

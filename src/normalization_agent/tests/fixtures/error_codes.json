@@ -1,4 +1,5 @@
 {
+  "NORMALIZATION_DATABASE_URL is required": {},
   "PARSER_AI_TIMEOUT_SECONDS must be positive": {},
   "accepted response requires validate_draft state_hash": {},
   "agent_deadline_exceeded": {},

@@ -25,6 +25,7 @@ from taxonomy_agent.domain.models.factory import (
     FactoryReuseReview,
     FactorySnapshot,
 )
+from taxonomy_agent.domain.models.errors import ERROR_CATALOG
 from taxonomy_agent.domain.models.mapping import ObservedNormalizedField, ParserMetadata, TaxonomyObservation
 from taxonomy_agent.engine.factory import (
     apply_factory,
@@ -51,6 +52,19 @@ CORE_FIELDS = {
     "event_severity",
     "message",
 }
+
+
+def test_applicability_rejects_parser_metadata_as_a_normalized_condition():
+    assert "factory_condition_metadata_forbidden" in ERROR_CATALOG
+    with pytest.raises(ValueError, match="factory_condition_metadata_forbidden:parser_id"):
+        FactoryApplicability(all_of=[FactoryCondition(field="parser_id", equals="acme.events")])
+    with pytest.raises(ValueError, match="factory_condition_metadata_forbidden:family"):
+        FactoryApplicability(all_of=[FactoryCondition(field="family", equals="acme")])
+    scoped = FactoryApplicability(
+        parser_ids=["acme.events"], families=["acme"],
+        all_of=[FactoryCondition(field="event_source", present=True)],
+    )
+    assert scoped.parser_ids == ["acme.events"]
 
 
 def make_record(fields: dict[str, tuple[FieldType, object]], *, raw: str = "untrusted raw evidence") -> FactoryInput:

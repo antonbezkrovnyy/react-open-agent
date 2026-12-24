@@ -153,6 +153,8 @@ text/content_hash. Индекс
   `record_id` в общем projection search. Partial
   coverage не отдаёт частичное событие: `materialization_required|materialization_incomplete|stale|failed` явно
   различаются. `materialize=never` не пишет, `auto` достраивает только отсутствующие projections.
+- `TAXONOMY_DATABASE_URL` обязателен: implicit `taxonomy_agent.db` удалён. Явный per-test SQLite остаётся
+  временным isolated-test fallback до полного PostgreSQL перевода S5.
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed
@@ -175,6 +177,8 @@ text/content_hash. Индекс
   принимает origin-only публикацию с потерянными event facts. Constant разрешён только для parser-invariant факта:
   varying severity/version/account/address/timestamp/path из одного observation нельзя зашивать в family mapping.
   Второй compatible event с изменёнными severity/device version обязан пройти без LLM и stale constants.
+- `FactoryApplicability.all_of/none_of` читает только normalized fields. Parser/family scope задаётся только
+  через `parser_ids/families`; metadata conditions отклоняются `factory_condition_metadata_forbidden` до preview.
 - Новые modules должны быть максимально общими: vendor/parser/message-ID живут в aliases/values, а не в schema names
   без необходимости. `FactoryModuleReuseReview` обязателен для каждого нового non-origin module и содержит реальные
   existing modules в `considered`; draft publication проверяет `factory_module_reuse_required`. Account subject

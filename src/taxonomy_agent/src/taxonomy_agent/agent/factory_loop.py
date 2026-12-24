@@ -61,7 +61,9 @@ If a required varying fact exists only in unused_captures, call request_factory_
 machine identifier such as cef.format.version (never a prose sentence), expected type and exact capture name, then stop:
 the shared Semantic Exchange will ask Normalization (and Parser when necessary). Put human-readable rationale in the
 case reason, not semantic_capability. Without exact unused-capture evidence, omit the unproven projection and report a concrete limitation instead
-of guessing. Positive and negative applicability evidence is mandatory. Do not invent values, aliases, event types or modules.
+of guessing. Positive and negative applicability evidence is mandatory. Applicability all_of/none_of conditions read
+only actual normalized field names: scope by parser or family exclusively through applicability.parser_ids/families,
+never through a synthetic parser_id/family condition. Do not invent values, aliases, event types or modules.
 
 Workflow: inspect the observation, search the current registry, evolve the candidate with compact tools, preview it and
 compare every inspected normalized field with preview lineage before submission. Tool edits contain only semantics:

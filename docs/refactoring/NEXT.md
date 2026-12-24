@@ -50,8 +50,9 @@
    SQLite archives и manifest. S5/S13 разблокированы; destructive операции всё равно
    только отдельными срезами и после проверки manifest.
 4. **Текущий срез — S5:** Gateway alias isolation, explicit MP reference и mode-scoped Compose
-   projects/volumes/physical DB завершены и проверены Docker smoke. Дальше — standalone explicit DSN
-   и SQLite fallback. Независимые следующие срезы после
+   projects/volumes/physical DB и обязательные standalone DSN завершены и проверены. Дальше — полный
+   перевод explicit SQLite test fallback на isolated PostgreSQL и новый Native live replay после
+   Factory applicability prompt fix. Независимые следующие срезы после
    предусловий: S9 Logicore, S11 test classification, S12 pyright strict.
 
 ## Правила работы (из корня)

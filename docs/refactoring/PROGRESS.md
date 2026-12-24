@@ -4,6 +4,26 @@
 
 ## 2026-12-24
 
+### S5 (storage): explicit DSN и live applicability feedback
+
+- Normalization, Taxonomy и Gateway больше не имеют implicit `*_agent.db`/`runtime_gateway.db`:
+  `NORMALIZATION_DATABASE_URL`, `TAXONOMY_DATABASE_URL`, `RUNTIME_STATE_DATABASE_URL` обязательны с
+  каталогизированными ошибками. Isolated tests получают explicit per-test SQLite URL; это временный
+  test fallback, а не скрытое production поведение и не завершённый PostgreSQL перевод всех suites.
+- Root `check-db.ps1` явно передаёт Normalization/Taxonomy DSN. Autouse test fixtures уступают owning
+  PostgreSQL fixtures, поэтому прежние 7 Taxonomy skip устранены, а не скрыты.
+- Полный root fast: core 77, Parser 215, Normalization 194, Taxonomy 341, Gateway 41, MP SDK 45,
+  converter 3781, Logicore 16. Root DB: **Parser 78 + Normalization 110 + Taxonomy 7 passed**.
+  Ruff/pyright/import-linter/domain/error contracts зелёные; новый Normalization error golden обновлён.
+- Native live project `log-runtime-factory-research-smoke-4f0b6455`, runtime
+  `1238b51d6cf9413088d03bc43a618900`: Normalization release 1 опубликован, Factory loop сделал 77 model
+  calls, но завершился `requirement_readback_required` после failed Normalization semantic research.
+  Durable feedback и 145/320-event traces сохранены. Причина model guidance: parser metadata был
+  ошибочно помещён в normalized-only `FactoryCondition`, поэтому modules не применялись. Engine здесь
+  не «чинился» под vendor: system prompt теперь требует dedicated `parser_ids/families`, а домен
+  отклоняет такие conditions как `factory_condition_metadata_forbidden`. Failed requirements не
+  закрывались вручную; нужен новый live replay для доказательства исправления.
+
 ### S5 (resources): mode-scoped Compose projects, volumes and databases
 
 - Root Compose теперь выбирает `log-runtime-factory`/`log-runtime-mp` project и физическую

@@ -18,7 +18,7 @@ from sqlalchemy.types import JSON
 
 
 JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
-DEFAULT_DATABASE_URL = "sqlite:///normalization_agent.db"
+DEFAULT_DATABASE_URL = ""
 
 
 def utcnow() -> str:
@@ -43,7 +43,11 @@ def insert_for(session: Session, model):
 
 
 def database_url() -> str:
-    return os.getenv("NORMALIZATION_DATABASE_URL", DEFAULT_DATABASE_URL)
+    """Require an explicit store; never create a local SQLite file implicitly."""
+    url = os.getenv("NORMALIZATION_DATABASE_URL", DEFAULT_DATABASE_URL)
+    if not url:
+        raise RuntimeError("NORMALIZATION_DATABASE_URL is required")
+    return url
 
 
 @lru_cache(maxsize=4)
