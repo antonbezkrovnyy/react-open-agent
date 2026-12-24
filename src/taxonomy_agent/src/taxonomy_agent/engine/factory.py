@@ -30,6 +30,7 @@ from taxonomy_agent.domain.models.factory import (
     FactorySnapshot,
 )
 from taxonomy_agent.domain.models.mapping import ObservedNormalizedField, TaxonomyObservation
+from taxonomy_agent.engine.mapping import same_value
 
 
 _CORE_TARGET_TYPES = {
@@ -43,15 +44,6 @@ _SEVERITIES = frozenset({"debug", "info", "warning", "error", "critical"})
 _SEVERITY_RANK = {name: index for index, name in enumerate(("debug", "info", "warning", "error", "critical"))}
 _TRANSFORMS = frozenset({"lowercase", "strip_trailing_dot"})
 _MISSING = object()
-
-
-def _same_value(left: object, right: object) -> bool:
-    """Compare JSON-shaped values without Python bool/int coercion."""
-    if isinstance(left, dict) and isinstance(right, dict):
-        return left.keys() == right.keys() and all(_same_value(left[key], right[key]) for key in left)
-    if isinstance(left, list) and isinstance(right, list):
-        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right, strict=True))
-    return type(left) is type(right) and left == right
 
 
 def _unique(errors: Iterable[str]) -> list[str]:
@@ -436,9 +428,9 @@ def _condition_matches(condition: FactoryCondition, normalized: dict[str, Observ
     if condition.field_type is not None:
         return observed.type == condition.field_type
     if condition.one_of is not None:
-        return any(_same_value(observed.value, candidate) for candidate in condition.one_of)
+        return any(same_value(observed.value, candidate) for candidate in condition.one_of)
     if condition.equals is not None:
-        return _same_value(observed.value, condition.equals)
+        return same_value(observed.value, condition.equals)
     return False
 
 
@@ -595,7 +587,7 @@ def _normalized_coverage_errors(
         exact_duplicate_emitted = any(
             other.name != observed.name
             and other.name in used_sources
-            and _same_value(other.value, observed.value)
+            and same_value(other.value, observed.value)
             for other in record.observation.normalized
         )
         if not reasons.get(observed.name) or not exact_duplicate_emitted:
@@ -708,7 +700,7 @@ def factory_core_matches(actual: FactoryCore, expected: FactoryCore) -> bool:
         actual_payload["schema_version"] = 1
         actual_payload.pop("event_modules", None)
         expected_payload.pop("event_modules", None)
-    return _same_value(actual_payload, expected_payload)
+    return same_value(actual_payload, expected_payload)
 
 
 def factory_result_matches(actual: FactoryResult, expected: FactoryResult) -> bool:
@@ -731,13 +723,13 @@ def factory_result_matches(actual: FactoryResult, expected: FactoryResult) -> bo
             actual_module.pop("description", None)
         if expected_definition.fields is None:
             actual_module.pop("fields", None)
-        if not _same_value(actual_module, expected_module):
+        if not same_value(actual_module, expected_module):
             return False
     actual_payload["applied_modules"] = []
     expected_payload["applied_modules"] = []
     actual_payload.pop("core")
     expected_payload.pop("core")
-    return _same_value(actual_payload, expected_payload)
+    return same_value(actual_payload, expected_payload)
 
 
 def _evidence_diagnostic(diagnostics: list[dict] | None, payload: dict) -> None:
@@ -761,7 +753,7 @@ def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[di
             if (
                 not actual.ok
                 or not factory_core_matches(actual.result.core, case.expected_core)
-                or not _same_value(actual_modules, case.expected_modules)
+                or not same_value(actual_modules, case.expected_modules)
             ):
                 code = f"factory_mapping_evidence_mismatch:{definition.parser_id}:{index}"
                 errors.append(code)
@@ -774,7 +766,7 @@ def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[di
                     "core_diff": [
                         {"field": field, "expected": expected_core.get(field), "actual": actual_core.get(field)}
                         for field in sorted(set(expected_core) | set(actual_core))
-                        if not _same_value(expected_core.get(field), actual_core.get(field))
+                        if not same_value(expected_core.get(field), actual_core.get(field))
                     ],
                     "expected_modules": case.expected_modules,
                     "actual_modules": actual_modules,
@@ -790,7 +782,7 @@ def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[di
                 not applicable
                 or replay_errors
                 or applied is None
-                or not _same_value(applied.values, case.expected_values)
+                or not same_value(applied.values, case.expected_values)
             ):
                 code = f"factory_module_evidence_mismatch:{module.name}:{index}"
                 errors.append(code)

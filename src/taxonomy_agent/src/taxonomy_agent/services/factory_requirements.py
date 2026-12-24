@@ -5,11 +5,8 @@ from normalization_agent.domain.models.transformations import SemanticCapability
 
 from taxonomy_agent.domain.models.factory import FactoryRecordMetadata
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
+from taxonomy_agent.engine.mapping import same_value
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
-
-
-def _same_value(left: object, right: object) -> bool:
-    return type(left) is type(right) and left == right
 
 
 def _not_proven(errors: list[str]) -> dict:
@@ -68,7 +65,7 @@ def discover_semantic_input(
         if not candidates:
             return _not_proven(execution.errors)
         first = candidates[0]
-        if any(not _same_value(item.value, first.value) or item.type != first.type for item in candidates[1:]):
+        if any(not same_value(item.value, first.value) or item.type != first.type for item in candidates[1:]):
             return _not_proven(execution.errors)
         source_captures = {
             pointer
@@ -76,11 +73,11 @@ def discover_semantic_input(
             for pointer in item.lineage.source_values
         }
         source_capture = next(iter(source_captures)) if len(source_captures) == 1 else None
-        source_value = first.value
+        source_value = None
         if source_capture is not None:
             source_value = first.lineage.source_values[source_capture]
             if any(
-                not _same_value(item.lineage.source_values.get(source_capture), source_value)
+                not same_value(item.lineage.source_values.get(source_capture), source_value)
                 for item in candidates[1:]
             ):
                 return _not_proven(execution.errors)
@@ -199,7 +196,7 @@ def replay_requirement(current: SemanticRequirement, taxonomy_release: int, fact
                 ),
             )
             actual_value = normalized.normalized.get(field)
-            if not _same_value(actual_value, example.value):
+            if not same_value(actual_value, example.value):
                 return {
                     "ok": False,
                     "error": "requirement_replay_failed",
@@ -218,7 +215,7 @@ def replay_requirement(current: SemanticRequirement, taxonomy_release: int, fact
             )
             execution = factory.map(record)
             consumed = any(
-                item.normalized_field == field and _same_value(item.source_value, example.value)
+                item.normalized_field == field and same_value(item.source_value, example.value)
                 for item in execution.result.lineage
             )
             if (

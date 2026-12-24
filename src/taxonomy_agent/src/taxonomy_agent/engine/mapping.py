@@ -42,12 +42,12 @@ CONDITION_FORMATS: dict[str, Callable[[object], bool]] = {
 }
 
 
-def _same_value(left: object, right: object) -> bool:
+def same_value(left: object, right: object) -> bool:
     """Recursively compare JSON-shaped values without Python bool/int coercion."""
     if isinstance(left, dict) and isinstance(right, dict):
-        return left.keys() == right.keys() and all(_same_value(left[key], right[key]) for key in left)
+        return left.keys() == right.keys() and all(same_value(left[key], right[key]) for key in left)
     if isinstance(left, list) and isinstance(right, list):
-        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right, strict=True))
+        return len(left) == len(right) and all(same_value(a, b) for a, b in zip(left, right, strict=True))
     return type(left) is type(right) and left == right
 
 
@@ -396,6 +396,6 @@ def validate_mapping(
         errors.extend(coverage)
     for index, case in enumerate(definition.evidence):
         actual = apply_mapping(definition, taxonomy, case.input)
-        if actual.errors or not _same_value(actual.event, case.expected_event):
+        if actual.errors or not same_value(actual.event, case.expected_event):
             errors.append(f"mapping_evidence_mismatch:{index}")
     return _unique(errors)

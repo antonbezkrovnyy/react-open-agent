@@ -141,7 +141,7 @@ def test_research_uses_gated_save_publish_and_replays_mapping(tmp_path):
         response = client.post(
             "/v1/research",
             json={
-                "normalization": normalization(),
+                "normalization": {**normalization(), "context": {"timezone": "UTC"}},
                 "parser_release": 2,
                 "normalization_release": 3,
                 "context": {"timezone": "UTC"},
@@ -159,6 +159,23 @@ def test_research_uses_gated_save_publish_and_replays_mapping(tmp_path):
     assert calls[0]["create_case"] is True
     assert calls[0]["allow_save"] is True
     assert calls[0]["allow_publish"] is True
+    assert calls[0]["context"]["timezone"] == "UTC"
+
+
+def test_research_rejects_conflicting_normalization_context(tmp_path):
+    with TestClient(create_app(
+        ApiSettings(mode="mp", target_mode="native", trace_dir=str(tmp_path)),
+        taxonomy_service=FakeTaxonomyService(),
+        research_runner=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("research must not run")),
+    )) as client:
+        response = client.post("/v1/research", json={
+            "normalization": normalization(),
+            "parser_release": 2,
+            "normalization_release": 3,
+            "context": {"timezone": "UTC"},
+        })
+    assert response.json()["ok"] is False
+    assert response.json()["error"] == "normalization_context_mismatch"
 
 
 def test_stale_mapping_requires_successful_maintenance_before_research(tmp_path):
@@ -408,14 +425,21 @@ def test_semantic_research_runs_after_normalization_maintenance(monkeypatch, tmp
             return {"ok": True}
 
         def start_case(self, parser_id, raw, context):
+            case_contexts.append(context)
             return {"case_id": "case-1"}
 
+    case_contexts = []
+    research_contexts = []
     current = SemanticRequirement(
         runtime_run_id="f" * 32,
         parser_id="custom.event",
         semantic_capability="source.ip",
         expected_contract={"type": "ip"},
-        evidence=[{"raw": "raw message", "value": "192.0.2.10"}],
+        evidence=[{
+            "raw": "raw message",
+            "value": "192.0.2.10",
+            "context": {"reference_time": "2026-12-18T12:35:00+03:00"},
+        }],
         base_parser_release=1,
         base_normalization_release=1,
         base_taxonomy_release=1,
@@ -432,6 +456,7 @@ def test_semantic_research_runs_after_normalization_maintenance(monkeypatch, tmp
         return {"ok": True, "status": "refreshed"}
 
     def research(parser_id, raw, **kwargs):
+        research_contexts.append(kwargs["context"])
         calls.append(("research", kwargs["runtime_run_id"]))
         return {"ok": True, "research_id": 8, "draft": {"draft_id": "draft-1"}}
 
@@ -450,6 +475,8 @@ def test_semantic_research_runs_after_normalization_maintenance(monkeypatch, tmp
         ("taxonomy_maintenance", 7),
         ("research", "f" * 32),
     ]
+    assert case_contexts[0]["reference_time"] == "2026-12-18T12:35:00+03:00"
+    assert research_contexts[0]["reference_time"] == "2026-12-18T12:35:00+03:00"
 
 
 def test_semantic_replay_uses_each_upstream_capability_field(monkeypatch):
@@ -508,3 +535,43 @@ def test_semantic_replay_uses_each_upstream_capability_field(monkeypatch):
         response = client.post("/v1/requirements/abc/execute", json={})
     assert response.json()["ok"] is True, response.text
     assert [item["field"] for item in response.json()["readback"]["cases"]] == ["source_ip", "timestamp"]
+
+    class StaleService(Service):
+        def load_active(self):
+            return SimpleNamespace(version=5)
+
+    with TestClient(create_app(ApiSettings(mode="mp", target_mode="native"), taxonomy_service=StaleService())) as client:
+        stale = client.post("/v1/requirements/abc/execute", json={})
+    assert stale.json()["ok"] is False
+    assert stale.json()["error"] == "requirement_release_mismatch"
+    assert stale.json()["expected"] == 4
+    assert stale.json()["actual"] == 5
+
+    bool_current = SemanticRequirement(
+        parser_id="custom.event",
+        semantic_capability="source.port",
+        expected_contract={"type": "integer"},
+        evidence=[{"raw": "raw message", "value": 1}],
+        base_parser_release=1,
+        base_normalization_release=1,
+        base_taxonomy_release=1,
+        parser_release=7,
+        normalization_release=7,
+        normalization_field="source_port",
+    )
+
+    class BoolService(Service):
+        def normalize(self, parser_id, raw, context):
+            return {**normalization(), "normalized": {"source_port": True}}
+
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.requirement_service.execute_requirement",
+        lambda requirement_id, **kwargs: kwargs["replay_runner"](bool_current, 4),
+    )
+    with TestClient(create_app(ApiSettings(mode="mp", target_mode="native"), taxonomy_service=BoolService())) as client:
+        rejected = client.post("/v1/requirements/abc/execute", json={})
+    assert rejected.json()["ok"] is False
+    assert rejected.json()["error"] == "requirement_replay_failed"
+    assert rejected.json()["expected"] == 1
+    assert rejected.json()["actual"] is True
+

@@ -49,6 +49,8 @@ def test_factory_mutation_tools_expose_nested_provider_json_schemas():
     assert "not source or value" in constant["description"]
     assert mapping["properties"]["expected_core"]["properties"]["schema_version"]["enum"] == [1, 2]
     assert mapping["properties"]["expected_core"]["properties"]["event_severity"]
+    assert "parser_id" not in mapping["required"]
+    assert "normalization_release" not in mapping["required"]
 
     semantic = parameters("request_factory_semantic_input")["properties"]
     domain = semantic["allowed_values"]
@@ -135,6 +137,38 @@ def test_finalize_rejects_unsubmitted_candidate_without_publication(tmp_path, mo
 
     assert rejected["ok"] is False
     assert factory.load_active() is None
+
+
+def test_factory_mapping_edit_binds_scope_and_rejects_mismatch(normalization_service):
+    factory = RuntimeNativeTaxonomy(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    valid_snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    execution = apply_factory(valid_snapshot, record)
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+    tools = {tool.name: tool for tool in build_factory_tools(session, factory)}
+    origin = next(item for item in valid_snapshot.modules if item.name == "origin_v1")
+    assert session.workbench.upsert_module(origin)["ok"] is True
+    mapping = valid_snapshot.mappings[0].model_dump(
+        mode="json",
+        exclude={"evidence", "parser_id", "normalization_release"},
+    )
+    expected = {
+        "expected_core": execution.result.core.model_dump(mode="json"),
+        "expected_modules": {
+            item.name: item.values
+            for item in execution.result.applied_modules
+            if item.name == "origin_v1"
+        },
+    }
+
+    wrong = tools["upsert_factory_mapping"].invoke({
+        "definition": {**mapping, **expected, "parser_id": "other.parser"},
+    })
+    assert wrong["ok"] is False
+    assert wrong["error"] == "factory_mapping_conflict"
+
+    accepted = tools["upsert_factory_mapping"].invoke({"definition": {**mapping, **expected}})
+    assert accepted["ok"] is True, accepted
 
 
 def test_tool_loop_uses_code_derived_submit_instead_of_terminal_model_json(tmp_path, monkeypatch, normalization_service):
@@ -436,4 +470,49 @@ def test_factory_semantic_request_uses_shared_requirement_orchestration(tmp_path
     assert captured["requirement"].factory_record.record_id == record.record_id
     assert captured["execute"]["expected_revision"] == 0
     assert captured["map_calls"][0]["normalization_release"] == 11
+    assert trace_statuses[0] == "running", trace_statuses
     assert trace_statuses[-1] == "succeeded", trace_statuses
+
+    pending_statuses = []
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.trace_service.save_from_file",
+        lambda **kwargs: pending_statuses.append(kwargs["status"]) or {"trace_id": kwargs["trace_id"]},
+    )
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.requirement_service.execute_requirement",
+        lambda requirement_id, **kwargs: {
+            "ok": False,
+            "error": "normalization_requirement_pending",
+            "requirement": {"requirement_id": requirement_id, "status": "waiting_normalization"},
+        },
+    )
+    with TestClient(create_app(
+        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        taxonomy_service=RequirementFactory(),
+        factory_research_runner=runner,
+    )) as client:
+        pending = client.post("/v1/research", json=payload)
+    assert pending.json()["error"] == "normalization_requirement_pending"
+    assert pending_statuses == ["running"]
+
+    failed_statuses = []
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.trace_service.save_from_file",
+        lambda **kwargs: failed_statuses.append(kwargs["status"]) or {"trace_id": kwargs["trace_id"]},
+    )
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.requirement_service.execute_requirement",
+        lambda requirement_id, **kwargs: {
+            "ok": False,
+            "error": "requirement_research_failed",
+            "requirement": {"requirement_id": requirement_id, "status": "failed"},
+        },
+    )
+    with TestClient(create_app(
+        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        taxonomy_service=RequirementFactory(),
+        factory_research_runner=runner,
+    )) as client:
+        failed = client.post("/v1/research", json=payload)
+    assert failed.json()["error"] == "requirement_research_failed"
+    assert failed_statuses == ["running", "failed"]

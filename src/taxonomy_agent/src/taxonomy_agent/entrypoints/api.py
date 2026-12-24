@@ -16,7 +16,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from typing import Literal
 import uvicorn
 
-from normalization_agent.domain.models.registry import NormalizationResult
+from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult
 from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
 from taxonomy_agent.services.durable_traces import durable_trajectory as TrajectoryRecorder
 from taxonomy_agent.config import ApiSettings, validate_api_mode
@@ -125,7 +125,10 @@ class FactoryEventSearchRequest(BaseModel):
 class ResearchMapRequest(MapRequest):
     """A normalized observation explicitly submitted for taxonomy authoring."""
 
-    context: dict = Field(default_factory=dict, description="Observation context for the taxonomy investigation")
+    context: NormalizationContext | None = Field(
+        default=None,
+        description="Optional exact context assertion; when present it must equal normalization.context",
+    )
     record_id: UUID | None = Field(default=None, description="Factory record identity required in Factory mode")
     tenant_id: UUID | NonBlank | None = Field(default=None, description="Factory tenant boundary required in Factory mode")
     received_timestamp: AwareDatetime | None = Field(default=None, description="Factory ingestion timestamp in Factory mode")
@@ -435,6 +438,10 @@ def create_app(
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
     def research(request: ResearchMapRequest, http_request: HttpRequest) -> dict:
+        normalized = request.normalization
+        if request.context is not None and request.context != normalized.context:
+            return _with_run_id({"ok": False, "error": "normalization_context_mismatch"}, http_request)
+        context = normalized.context.model_dump(mode="json")
         if settings.mode == "factory":
             metadata = {
                 "record_id": request.record_id,
@@ -503,7 +510,7 @@ def create_app(
                 }, http_request)
             case = result.get("case") or {}
             if result.get("error") == "factory_semantic_input_required":
-                persist_factory_trace("failed", result.get("research_id"))
+                persist_factory_trace("running", result.get("research_id"))
                 capabilities = [
                     SemanticCapability.model_validate(item)
                     for item in result.get("capabilities", [])
@@ -539,6 +546,8 @@ def create_app(
                 )
                 current = executed.get("requirement") or {}
                 if not executed.get("ok") or current.get("status") != "succeeded":
+                    if executed.get("error") not in {"normalization_requirement_pending", "parser_requirement_pending"}:
+                        persist_factory_trace("failed", result.get("research_id"))
                     return _with_run_id({
                         **executed,
                         "ok": False,
@@ -551,7 +560,7 @@ def create_app(
                     factory.normalization_service.normalize(
                         normalized.parser_id,
                         normalized.raw,
-                        request.context or normalized.context.model_dump(mode="json"),
+                        context,
                     ),
                 )
                 mapped = factory_runtime_service().map_normalized(
@@ -630,8 +639,6 @@ def create_app(
                 }
             service = runtime_service()
         runner = research_runner or AuthoringMpTaxonomy(service).research
-        normalized = request.normalization
-        context = request.context or normalized.context.model_dump(mode="json")
         trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
         trajectory = None
         case = {}
@@ -782,7 +789,8 @@ def create_app(
             service = runtime_service()
         runner = research_runner or AuthoringMpTaxonomy(service).research
         first = current.evidence[0]
-        case = service.start_case(current.parser_id, first.raw, {})
+        first_context = first.context.model_dump(mode="json") if first.context is not None else {}
+        case = service.start_case(current.parser_id, first.raw, first_context)
         checkpoint({"stage": "case_started", "case_id": case["case_id"]})
         trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
         result = None
@@ -811,7 +819,7 @@ def create_app(
                         "change parser definitions: "
                         + json.dumps(current.model_dump(mode="json"), ensure_ascii=False)
                     ),
-                    context={},
+                    context=first_context,
                     case_id=case["case_id"],
                     allow_save=True,
                     allow_publish=True,
@@ -849,6 +857,14 @@ def create_app(
 
     def default_semantic_replay(current: SemanticRequirement, taxonomy_release: int) -> dict:
         service = runtime_service()
+        active = service.load_active()
+        if active is None or active.version != taxonomy_release:
+            return {
+                "ok": False,
+                "error": "requirement_release_mismatch",
+                "expected": taxonomy_release,
+                "actual": None if active is None else active.version,
+            }
         normalization_field = current.normalization_field
         if normalization_field is None:
             return {"ok": False, "error": "requirement_readback_required"}
@@ -877,7 +893,9 @@ def create_app(
                     parser_release=current.parser_release,
                     normalization_release=current.normalization_release,
                 )
-                if not mapped.ok or normalized.normalized.get(field) != example.value:
+                if not mapped.ok or not factory_requirement_service.same_value(
+                    normalized.normalized.get(field), example.value,
+                ):
                     return {
                         "ok": False,
                         "error": "requirement_replay_failed",
@@ -929,7 +947,11 @@ def create_app(
             case_id=result.get("case_id"),
             research_id=None if result.get("research_id") is None else str(result["research_id"]),
             parser_id=current.parser_id,
-            status="succeeded" if result.get("ok") else "failed",
+            status=(
+                "succeeded"
+                if result.get("ok")
+                else "running" if result.get("error") == "factory_semantic_input_required" else "failed"
+            ),
             parser_release=factory.normalization_service.parser_snapshot.version,
             normalization_release=factory.normalization_service.snapshot.version,
             taxonomy_release=0 if active is None else active.version,

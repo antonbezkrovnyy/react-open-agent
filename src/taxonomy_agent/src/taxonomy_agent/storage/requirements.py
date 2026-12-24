@@ -27,6 +27,7 @@ IMMUTABLE_FIELDS = (
     "requirement_id",
     "causation_ids",
     "runtime_run_id",
+    "factory_record",
     "sender",
     "recipient",
     "parser_id",

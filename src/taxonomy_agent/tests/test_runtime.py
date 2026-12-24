@@ -149,12 +149,16 @@ def test_semantic_discovery_uses_only_exact_historical_raw_evidence(
         assert capability["expected_contract"]["type"] == (
             "timestamp" if field == "event_timestamp" else "string"
         )
-        assert capability["evidence"] == [{
+        expected_evidence = {
             "raw": replay_data["raw"],
             "value": replay_data["normalized"][field],
-            "source_value": replay_data["normalized"][field],
             "context": complete["context"],
-        }]
+        }
+        if capability["expected_contract"].get("source_capture") is not None:
+            expected_evidence["source_value"] = replay_data["normalized"][field]
+        else:
+            assert "source_value" not in capability["evidence"][0]
+        assert capability["evidence"] == [expected_evidence]
 
     invalid = deepcopy(complete)
     invalid["normalized"]["event_timestamp"] = "not-a-date"

@@ -1,6 +1,7 @@
 import pytest
 
 from normalization_agent.domain.models.transformations import SemanticExample, TransformationContract
+from taxonomy_agent.domain.models.factory import FactoryRecordMetadata
 from taxonomy_agent.domain.models.requirements import SemanticRequirement, SemanticTransition
 from taxonomy_agent.services import requirements as requirement_service
 from taxonomy_agent.storage import requirements as requirement_repository
@@ -132,6 +133,34 @@ def test_storage_rejects_secondary_capability_mutation(taxonomy_service):
     })
     with session_scope() as session:
         rejected = requirement_repository.update_requirement(session, mutated)
+    assert rejected["error"] == "requirement_payload_mutation_forbidden"
+
+
+def test_storage_rejects_factory_record_identity_mutation(taxonomy_service):
+    record_metadata = FactoryRecordMetadata(
+        record_id="123e4567-e89b-12d3-a456-426655440000",
+        tenant_id="factory-smoke-tenant",
+        received_timestamp="2026-12-18T12:35:00+03:00",
+        raw_reference="synthetic://record",
+    )
+    initial = requirement().model_copy(update={"factory_record": record_metadata})
+    created = requirement_service.create_requirement(initial)
+    current = SemanticRequirement.model_validate(created["requirement"]).model_copy(update={
+        "status": "waiting_normalization",
+        "revision": 1,
+        "factory_record": record_metadata.model_copy(update={"tenant_id": "other-tenant"}),
+        "history": [SemanticTransition(
+            from_status="pending",
+            to_status="waiting_normalization",
+            at=utcnow(),
+            parser_release=0,
+            normalization_release=0,
+            taxonomy_release=0,
+            note="mutate record identity",
+        )],
+    })
+    with session_scope() as session:
+        rejected = requirement_repository.update_requirement(session, current)
     assert rejected["error"] == "requirement_payload_mutation_forbidden"
 
 

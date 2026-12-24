@@ -650,7 +650,7 @@ class RuntimeMpTaxonomy:
                 for pointer in item.lineage.source_values
             }
             source_capture = next(iter(source_captures)) if len(source_captures) == 1 else None
-            source_value = first.value
+            source_value = None
             if source_capture is not None:
                 source_value = first.lineage.source_values[source_capture]
                 if any(

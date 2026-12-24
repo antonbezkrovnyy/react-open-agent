@@ -131,9 +131,12 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
         )
 
     def mapping_definition(edit: FactoryMappingEdit) -> FactoryMappingDefinition:
+        parser = session.record.observation.parser
         return FactoryMappingDefinition(
-            parser_id=edit.parser_id,
-            normalization_release=edit.normalization_release,
+            parser_id=parser.parser_id if edit.parser_id is None else edit.parser_id,
+            normalization_release=(
+                parser.normalization_release if edit.normalization_release is None else edit.normalization_release
+            ),
             mappings=edit.mappings,
             unused_normalized_reasons=edit.unused_normalized_reasons,
             evidence=[FactoryMappingEvidence(

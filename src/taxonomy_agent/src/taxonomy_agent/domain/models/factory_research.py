@@ -34,8 +34,15 @@ class FactoryModuleEdit(RegistryModel):
 class FactoryMappingEdit(RegistryModel):
     """Compact Core mapping edit for one scoped observation without a duplicated evidence envelope."""
 
-    parser_id: ParserId = Field(description="Scoped parser identity copied from trusted observation metadata")
-    normalization_release: int = Field(ge=0, description="Exact normalization release copied from observation metadata")
+    parser_id: ParserId | None = Field(
+        default=None,
+        description="Optional parser scope assertion; the controller binds the trusted observation parser",
+    )
+    normalization_release: int | None = Field(
+        default=None,
+        ge=0,
+        description="Optional release assertion; the controller binds the observation normalization release",
+    )
     mappings: list[FactoryMappingRule] = Field(
         default_factory=list,
         description="Executable rules for every expected non-metadata Core field; expected_core is only an assertion",

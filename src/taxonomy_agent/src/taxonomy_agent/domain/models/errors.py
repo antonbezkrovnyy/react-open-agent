@@ -220,6 +220,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Use the MappingDefinition pinned to the input parser_id", dynamic=True),
     _spec("normalization_release_mismatch", "Observation and mapping pin different normalization releases",
           "Rebuild the observation or mapping against one normalization release", dynamic=True),
+    _spec("normalization_context_mismatch", "Research context assertion conflicts with the normalized observation",
+          "Omit the duplicate context or pass the exact NormalizationResult.context"),
     _spec("parser_release_mismatch", "A normalized pipeline input and the active parser registry use different releases",
           "Repeat parsing and normalization against one active parser release before taxonomy mapping", dynamic=True),
     _spec("missing_parser_description", "Observation builder received no ParserDefinition.description",

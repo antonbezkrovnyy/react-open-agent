@@ -6,6 +6,7 @@ from factory_projection_fixtures import normalization_for
 from taxonomy_agent.domain.models.factory import FactoryRecordMetadata
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.engine.factory import apply_factory
+from taxonomy_agent.engine.mapping import same_value
 from taxonomy_agent.services.factory_requirements import discover_semantic_input, replay_requirement, research_requirement
 
 from test_factory import make_record, make_snapshot, normalized_rule, origin_fields
@@ -69,6 +70,13 @@ def test_factory_discovery_uses_exact_module_evidence_for_same_raw():
     assert {item["semantic_capability"] for item in discovered["capabilities"]} == {"origin_v1.origin_ip"}
     for item in discovered["capabilities"]:
         assert item["evidence"][0]["raw"] == record.observation.raw_evidence
+        if item["expected_contract"].get("source_capture") is None:
+            assert "source_value" not in item["evidence"][0]
+
+
+def test_requirement_value_comparison_is_recursive_and_type_strict():
+    assert same_value({"nested": [True]}, {"nested": [1]}) is False
+    assert same_value({"nested": [1]}, {"nested": [1]}) is True
 
 
 def test_factory_replay_requires_normalized_lineage_not_only_value_presence():
