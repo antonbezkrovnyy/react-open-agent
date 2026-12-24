@@ -845,10 +845,14 @@ def create_app(
 
     @app.post("/v1/requirements", dependencies=[Depends(authorize)])
     def create_semantic_requirement(input: dict, http_request: Request) -> dict:
+        examples = list(input.get("evidence", []))
+        for capability in input.get("capabilities", []):
+            if isinstance(capability, dict):
+                examples.extend(capability.get("evidence", []))
         raw = next(
             (
                 item["raw"]
-                for item in input.get("evidence", [])
+                for item in examples
                 if isinstance(item, dict) and isinstance(item.get("raw"), str)
             ),
             "semantic requirement",

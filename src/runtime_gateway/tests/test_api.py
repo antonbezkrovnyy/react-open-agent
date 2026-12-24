@@ -1,5 +1,6 @@
 """Runtime gateway contracts over mocked HTTP agent boundaries."""
 
+import hashlib
 import json
 import os
 
@@ -731,12 +732,14 @@ def test_factory_semantic_requirement_proxy_is_mode_independent():
             "base_normalization_release": 1,
             "base_taxonomy_release": 1,
         })
+        stored = client.get(f"/v1/runs/{created.json()['runtime_run_id']}")
 
     assert listed.status_code == 200 and listed.json()["total"] == 0
     assert created.status_code == 200, created.text
     assert created.json()["requirement"]["requirement_id"] == "req-1"
     assert calls[0][0] == "/v1/requirements"
     assert calls[1][1]["factory_record"] == factory_metadata()
+    assert stored.json()["run"]["raw_sha256"] == hashlib.sha256(b"raw message").hexdigest()
 
 
 def test_factory_module_search_proxy_and_mp_scope_guard():
