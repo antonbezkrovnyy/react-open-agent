@@ -1,6 +1,6 @@
 """Agent-local taxonomy session; intentionally exposes no save or publish operation."""
 
-from taxonomy_agent.domain.models.mapping import TaxonomyObservation
+from taxonomy_agent.domain.models.mapping import MappingEdit, TaxonomyObservation
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services.research import capability_problem
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
@@ -36,8 +36,13 @@ class TaxonomySession:
     def candidate(self) -> TaxonomySnapshot:
         return self.workbench.candidate()
 
-    def upsert_mapping(self, mapping: dict) -> dict:
-        return self.workbench.upsert_mapping(mapping)
+    def upsert_mapping(self, mapping: MappingEdit | dict) -> dict:
+        payload = (
+            {key: value for key, value in mapping.model_dump(mode="json").items() if value is not None}
+            if isinstance(mapping, MappingEdit)
+            else mapping
+        )
+        return self.workbench.upsert_mapping(payload)
 
     def preview(self) -> dict:
         return self.workbench.preview()

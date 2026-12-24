@@ -11,6 +11,7 @@ from taxonomy_agent.agent.modes import TargetMode, case_argument_error, case_too
 from taxonomy_agent.agent.session import TaxonomySession
 from taxonomy_agent.agent.validation import validation_error_response
 from taxonomy_agent.domain import ERROR_CATALOG, explain_error
+from taxonomy_agent.domain.models.mapping import MappingEdit
 from taxonomy_agent.domain.models.tool_results import ToolResult
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
@@ -54,25 +55,34 @@ class RegistryTool(StructuredTool):
     """Structured tool whose mutation behavior is machine-readable metadata."""
 
     mutates: bool = False
+    recovery_example: dict | None = None
 
     def invoke(self, input, config=None, **kwargs):
         try:
             return super().invoke(input, config, **kwargs)
         except ValidationError as error:
+            details: dict[str, object] = {"exception_type": type(error).__name__}
+            if self.recovery_example is not None:
+                details["valid_example"] = self.recovery_example
             return ToolMessage(
-                content=validation_error_response(error, exception_type=type(error).__name__),
+                content=validation_error_response(error, **details),
                 tool_call_id=input.get("id", "") if isinstance(input, dict) else "",
                 name=self.name,
                 status="error",
             )
 
 
-def registry_tool(*, mutates: bool = False, return_direct: bool = False):
+def registry_tool(*, mutates: bool = False, return_direct: bool = False, recovery_example: dict | None = None):
     def decorator(func):
         @functools.wraps(func)
         def typed_result(*args, **kwargs):
             return ToolResult.model_validate(func(*args, **kwargs)).model_dump(mode="json")
-        return RegistryTool.from_function(typed_result, mutates=mutates, return_direct=return_direct)
+        return RegistryTool.from_function(
+            typed_result,
+            mutates=mutates,
+            return_direct=return_direct,
+            recovery_example=recovery_example,
+        )
     return decorator
 
 
@@ -212,7 +222,7 @@ def build_tools(
         return session.workbench.search_mappings(query, scope, limit, detail)
 
     @registry_tool(mutates=True)
-    def upsert_mapping(mapping: dict) -> dict:
+    def upsert_mapping(mapping: MappingEdit) -> dict:
         """Add MappingDefinition only, never mp_formula; scope errors return expected/actual values."""
         return _ensure_recovery(session.upsert_mapping(mapping))
 

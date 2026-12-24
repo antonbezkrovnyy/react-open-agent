@@ -568,6 +568,7 @@ def create_app(
                         "mapping": mapped.model_dump(mode="json"),
                     }, http_request)
                 checkpoint = current.get("checkpoint") or {}
+                persist_factory_trace("succeeded", checkpoint.get("research_id"))
                 return _with_run_id({
                     **mapped.model_dump(mode="json"),
                     "case_id": checkpoint.get("case_id"),
@@ -865,7 +866,11 @@ def create_app(
             )
             for example in capability.evidence:
                 normalized = NormalizationResult.model_validate(
-                    service.normalization_service.normalize(current.parser_id, example.raw, {}),
+                    service.normalization_service.normalize(
+                        current.parser_id,
+                        example.raw,
+                        example.context.model_dump(mode="json") if example.context is not None else {},
+                    ),
                 )
                 mapped = service.map_normalized(
                     normalized,

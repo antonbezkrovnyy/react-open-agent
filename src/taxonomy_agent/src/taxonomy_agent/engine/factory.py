@@ -6,7 +6,7 @@ import json
 import math
 import re
 from datetime import datetime, timezone
-from typing import Iterable
+from typing import Iterable, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from taxonomy_agent.domain.models.factory import (
@@ -40,6 +40,7 @@ _CORE_TARGET_TYPES = {
 }
 _CORE_OPTIONAL_ORDER = ("event_timestamp", "event_type", "event_severity", "message")
 _SEVERITIES = frozenset({"debug", "info", "warning", "error", "critical"})
+_SEVERITY_RANK = {name: index for index, name in enumerate(("debug", "info", "warning", "error", "critical"))}
 _TRANSFORMS = frozenset({"lowercase", "strip_trailing_dot"})
 _MISSING = object()
 
@@ -163,6 +164,19 @@ def _resolve_event_types(
     return sorted(resolved), sorted(aliases), []
 
 
+def _apply_generic_transforms(value: object, transforms: Iterable[str], target: str) -> tuple[object, str | None]:
+    for transform in transforms:
+        if transform not in _TRANSFORMS:
+            return None, f"factory_unsupported_transform:{target}:{transform}"
+        if not isinstance(value, str):
+            return None, _invalid_type(target, "string", value)
+        if transform == "lowercase":
+            value = value.lower()
+        else:
+            value = value.removesuffix(".")
+    return value, None
+
+
 def _produce_rule(
     rule: FactoryMappingRule,
     *,
@@ -186,15 +200,9 @@ def _produce_rule(
         source_value = copy.deepcopy(rule.constant)
         upstream = None
     value = copy.deepcopy(source_value)
-    for transform in rule.transforms:
-        if transform not in _TRANSFORMS:
-            return None, None, [f"factory_unsupported_transform:{target}:{transform}"]
-        if not isinstance(value, str):
-            return None, None, [_invalid_type(target, "string", value)]
-        if transform == "lowercase":
-            value = value.lower()
-        else:
-            value = value.removesuffix(".")
+    value, transform_error = _apply_generic_transforms(value, rule.transforms, target)
+    if transform_error is not None:
+        return None, None, [transform_error]
     value_map_key: str | None = None
     if rule.value_map is not None:
         value_map_key = _value_map_key(value)
@@ -266,6 +274,55 @@ def _core_definition_errors(definition: FactoryMappingDefinition) -> list[str]:
             errors.append(f"factory_unknown_core_field:{rule.target}")
             continue
         errors.extend(_rule_errors(rule, rule.target))
+    return errors
+
+
+def _value_map_domain_errors(
+    rule: FactoryMappingRule,
+    target: str,
+    normalized: dict[str, ObservedNormalizedField],
+) -> list[str]:
+    if rule.source_kind != "normalized_field" or rule.source is None or rule.value_map is None:
+        return []
+    observed = normalized.get(rule.source)
+    if observed is None:
+        return []
+    if observed.allowed_values is None:
+        return [f"factory_value_map_domain_required:{target}:{rule.source}"]
+    expected_keys = set()
+    for allowed in observed.allowed_values:
+        transformed, error = _apply_generic_transforms(copy.deepcopy(allowed), rule.transforms, target)
+        if error is not None:
+            return [f"factory_value_map_domain_mismatch:{target}:{rule.source}"]
+        expected_keys.add(_value_map_key(transformed))
+    if set(rule.value_map) != expected_keys:
+        return [f"factory_value_map_domain_mismatch:{target}:{rule.source}"]
+    return []
+
+
+def _severity_map_errors(rule: FactoryMappingRule, target: str) -> list[str]:
+    if target != "event_severity" or rule.value_map is None:
+        return []
+    errors = [
+        _invalid_type(target, "severity", value)
+        for value in rule.value_map.values()
+        if not isinstance(value, str) or value not in _SEVERITIES
+    ]
+    if errors:
+        return errors
+    numeric_keys = []
+    for key in rule.value_map:
+        try:
+            value = json.loads(key)
+        except json.JSONDecodeError:
+            return []
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return []
+        numeric_keys.append(float(value))
+    ranks = [_SEVERITY_RANK[cast(str, rule.value_map[key])] for key in rule.value_map]
+    ordered = sorted(zip(numeric_keys, ranks, strict=True))
+    if any(current[1] < previous[1] for previous, current in zip(ordered, ordered[1:])):
+        errors.append(f"factory_severity_map_nonmonotonic:{target}:{rule.source}")
     return errors
 
 
@@ -410,6 +467,10 @@ def _apply_module(
     values: dict[str, object] = {}
     lineage: list[FactoryLineage] = []
     errors: list[str] = []
+    for rule in module.mappings:
+        errors.extend(_value_map_domain_errors(rule, f"{module.name}.{rule.target}", normalized))
+    if errors:
+        return True, None, [], errors
     for field in sorted(module.fields, key=lambda item: item.name):
         target = f"{module.name}.{field.name}"
         value, provenance, field_errors = _produce_rule(
@@ -502,6 +563,46 @@ def _active_release_errors(snapshot: FactorySnapshot) -> list[str]:
     return []
 
 
+def _normalized_coverage_errors(
+    definition: FactoryMappingDefinition,
+    snapshot: FactorySnapshot,
+    record: FactoryInput,
+    candidate_names: set[str],
+) -> list[str]:
+    """Reject uncovered distinct values while preserving legitimate non-applicable projections."""
+    used_sources = {
+        rule.source
+        for rule in definition.mappings
+        if rule.source_kind == "normalized_field" and rule.source is not None
+    }
+    for module in snapshot.modules:
+        if module.name not in candidate_names:
+            continue
+        used_sources.update(
+            rule.source
+            for rule in module.mappings
+            if rule.source_kind == "normalized_field" and rule.source is not None
+        )
+        used_sources.update(
+            condition.field
+            for condition in [*module.applicability.all_of, *module.applicability.none_of]
+        )
+    reasons = definition.unused_normalized_reasons or {}
+    errors = []
+    for observed in record.observation.normalized:
+        if observed.name in used_sources:
+            continue
+        exact_duplicate_emitted = any(
+            other.name != observed.name
+            and other.name in used_sources
+            and _same_value(other.value, observed.value)
+            for other in record.observation.normalized
+        )
+        if not reasons.get(observed.name) or not exact_duplicate_emitted:
+            errors.append(f"factory_unused_normalized_reasons_required:{observed.name}")
+    return errors
+
+
 def apply_factory_mapping(
     definition: FactoryMappingDefinition,
     snapshot: FactorySnapshot,
@@ -512,6 +613,10 @@ def apply_factory_mapping(
     errors = _active_release_errors(snapshot)
     errors.extend(_registry_errors(snapshot))
     errors.extend(_core_definition_errors(definition))
+    normalized = {item.name: item for item in record.observation.normalized}
+    for rule in definition.mappings:
+        errors.extend(_value_map_domain_errors(rule, rule.target, normalized))
+        errors.extend(_severity_map_errors(rule, rule.target))
     if definition.parser_id != record.observation.parser.parser_id:
         errors.append(f"parser_id_mismatch:expected={definition.parser_id}:actual={record.observation.parser.parser_id}")
     if definition.normalization_release != record.observation.parser.normalization_release:
@@ -521,7 +626,6 @@ def apply_factory_mapping(
         )
     if errors:
         return _execution_result(snapshot, record, core, [], lineage, errors)
-    normalized = {item.name: item for item in record.observation.normalized}
     rules = {rule.target: rule for rule in definition.mappings}
     for target in _CORE_OPTIONAL_ORDER:
         rule = rules.get(target)
@@ -566,6 +670,8 @@ def apply_factory_mapping(
             source_value=module_names,
             constant=module_names,
         ))
+    if not errors:
+        errors.extend(_normalized_coverage_errors(definition, snapshot, record, candidate_names))
     return _execution_result(snapshot, record, core, modules, lineage, errors)
 
 
@@ -645,25 +751,13 @@ def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[di
     errors = _registry_errors(snapshot)
     for definition in sorted(snapshot.mappings, key=lambda item: (item.parser_id, item.normalization_release)):
         for index, case in enumerate(definition.evidence):
+            normalized = {item.name: item for item in case.input.observation.normalized}
+            for rule in definition.mappings:
+                errors.extend(_value_map_domain_errors(rule, rule.target, normalized))
+                errors.extend(_severity_map_errors(rule, rule.target))
             actual = apply_factory_mapping(definition, snapshot, case.input)
             actual_modules = {module.name: module.values for module in actual.result.applied_modules}
-            if definition.unused_normalized_reasons is not None:
-                used_sources = {
-                    rule.source
-                    for rule in definition.mappings
-                    if rule.source_kind == "normalized_field" and rule.source is not None
-                }
-                for applied in actual.result.applied_modules:
-                    module = next((item for item in snapshot.modules if item.name == applied.name), None)
-                    if module is not None:
-                        used_sources.update(
-                            rule.source
-                            for rule in module.mappings
-                            if rule.source_kind == "normalized_field" and rule.source is not None
-                        )
-                for observed in case.input.observation.normalized:
-                    if observed.name not in used_sources and not definition.unused_normalized_reasons.get(observed.name):
-                        errors.append(f"factory_unused_normalized_reasons_required:{observed.name}")
+            errors.extend(actual.errors)
             if (
                 not actual.ok
                 or not factory_core_matches(actual.result.core, case.expected_core)
@@ -688,6 +782,9 @@ def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[di
                 })
     for module in sorted(snapshot.modules, key=lambda item: item.name):
         for index, case in enumerate(module.positive_evidence):
+            normalized = {item.name: item for item in case.input.normalized}
+            for rule in module.mappings:
+                errors.extend(_value_map_domain_errors(rule, f"{module.name}.{rule.target}", normalized))
             applicable, applied, _, replay_errors = _apply_module(module, case.input, snapshot.event_types)
             if (
                 not applicable

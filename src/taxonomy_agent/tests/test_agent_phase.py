@@ -2,6 +2,7 @@ import json
 
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
@@ -384,6 +385,25 @@ def test_tool_surface_compact_defaults_preserve_full_access(
     assert payload["exception_type"] == "ValidationError"
     assert len(payload["invalid_parameters"]) == 1
     assert "validation_errors" not in payload
+
+
+def test_mp_upsert_mapping_exposes_typed_edit_schema(
+    taxonomy_service: RuntimeMpTaxonomy,
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+):
+    session = TaxonomySession(
+        "test", observation.raw_evidence, observation, taxonomy,
+        run_id="run-schema", case_id=None, inspection=_inspection(observation),
+    )
+    tools = {tool.name: tool for tool in build_tools(session, taxonomy_service, include_case_tools=False)}
+    schema = convert_to_openai_tool(tools["upsert_mapping"])["function"]["parameters"]
+    mapping = schema["properties"]["mapping"]
+    assert mapping["properties"]["mappings"]["items"]["properties"]["constant"]
+    assert mapping["properties"]["mappings"]["items"]["properties"]["source_kind"]
+    assert mapping["properties"]["normalization_release"]["anyOf"][0]["type"] == "integer"
+    assert mapping["properties"]["taxonomy"]["anyOf"][0]["type"] == "string"
+    assert mapping["properties"]["evidence"]["anyOf"][0]["type"] == "array"
 
 
 def test_upsert_derives_default_evidence_and_preview_compact_omits_lineage(

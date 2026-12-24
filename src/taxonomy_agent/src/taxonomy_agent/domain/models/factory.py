@@ -123,8 +123,14 @@ class FactoryMappingRule(RegistryModel):
     source_kind: Literal["constant", "normalized_field"] = Field(
         description="Whether source names a typed normalized field or constant supplies the value",
     )
-    source: RegistryName | None = Field(default=None, description="Normalized field name for normalized_field rules")
-    constant: object | None = Field(default=None, description="Non-null authored constant for constant rules")
+    source: RegistryName | None = Field(
+        default=None,
+        description="Required normalized field name only for normalized_field rules; never holds a constant value",
+    )
+    constant: object | None = Field(
+        default=None,
+        description="Required non-null authored value only for constant rules; use this key, not source or value",
+    )
     value_map: dict[str, object] | None = Field(
         default=None,
         description="Exact post-transform source keys to declared output values; unknown keys are errors",
@@ -161,7 +167,7 @@ class FactoryMappingDefinition(RegistryModel):
     )
     unused_normalized_reasons: dict[str, NonBlank] | None = Field(
         default=None,
-        description="Concrete reasons for every meaningful normalized field not mapped into Core or a module; null marks legacy definitions",
+        description="Concrete reason for an exact duplicate emitted by another normalized field; unique values must be mapped",
     )
     evidence: list[FactoryMappingEvidence] = Field(min_length=1, description="Exact complete-Core positive replay cases")
 

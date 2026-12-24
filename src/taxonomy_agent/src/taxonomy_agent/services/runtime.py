@@ -649,13 +649,33 @@ class RuntimeMpTaxonomy:
                 for item in candidates
                 for pointer in item.lineage.source_values
             }
+            source_capture = next(iter(source_captures)) if len(source_captures) == 1 else None
+            source_value = first.value
+            if source_capture is not None:
+                source_value = first.lineage.source_values[source_capture]
+                if any(
+                    type(item.lineage.source_values.get(source_capture)) is not type(source_value)
+                    or item.lineage.source_values.get(source_capture) != source_value
+                    for item in candidates[1:]
+                ):
+                    return {
+                        "ok": False,
+                        "error": "taxonomy_semantic_input_not_proven",
+                        "capabilities": [],
+                        "mapping_errors": mapped.errors,
+                    }
             capabilities.append(SemanticCapability(
                 semantic_capability=source,
                 expected_contract=TransformationContract(
                     type=first.type,
-                    source_capture=next(iter(source_captures)) if len(source_captures) == 1 else None,
+                    source_capture=source_capture,
                 ),
-                evidence=[SemanticExample(raw=normalized.raw, value=first.value)],
+                evidence=[SemanticExample(
+                    raw=normalized.raw,
+                    value=first.value,
+                    source_value=source_value,
+                    context=normalized.context,
+                )],
             ))
             seen_sources.add(source)
         if not capabilities:

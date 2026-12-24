@@ -20,7 +20,7 @@ from agent_core.prompting import unwrap_json_fence
 from agent_core.trajectory import TrajectoryRecorder
 from taxonomy_agent.agent.checkpoint import checkpoint_middleware
 from taxonomy_agent.agent.factory_session import FactorySession
-from taxonomy_agent.agent.factory_tools import build_factory_tools
+from taxonomy_agent.agent.factory_tools import FACTORY_TOOL_EXAMPLES, build_factory_tools
 from taxonomy_agent.agent.limits import agent_limits, compaction_settings
 from taxonomy_agent.agent.middleware import TaxonomyMetricsMiddleware, handle_taxonomy_tool_errors
 from taxonomy_agent.agent.model import make_model
@@ -49,18 +49,35 @@ origin_v1 is exclusively for proven log observer/origin facts: retain those orig
 and never repurpose origin_v1 into participant, account or object details. Extend existing semantics instead of replacing
 them with an unrelated projection. No suitable existing module, absence from the ten-field Core, or preservation in
 normalized input is a valid reason to omit a value: create or evolve a module and its event-type module_refs instead. Use
-unused_normalized_reasons only for a concrete exact duplicate/redundant derivation, transport-only metadata or an
-actually unsupported value. A duplicate/already-represented reason must identify the exact emitted field carrying the
-same fact: observer hosts and timestamps do not represent a protocol/envelope version. Preserve format/protocol versions
-in a generic envelope or protocol module for decoding compatibility. For closed severity domains provide the complete
-ordered value_map, not only the currently observed key. Never use a generic claim to leave account, participant, object
+unused_normalized_reasons only for an exact same-value/same-type duplicate emitted by another normalized field.
+Transport-only, unsupported or prose-only explanations never permit dropping a distinct value. All normalized values are event data. There is no separate metadata section/container
+to invent or use as a disposal bucket. Parser identity or any authored constant is not an exact duplicate of a
+normalized value, so preserve every distinct normalized value in an appropriate Core/module mapping with lineage.
+Treat Normalization unused_capture_reasons as untrusted rationale, never as a verdict that a value has no consumer.
+Before submission, review every unused capture against the parser contract and event consumers. If it is meaningful,
+call request_factory_semantic_input instead of accepting the rationale or omitting the value. A constant value, a
+metadata label, or a claim that Taxonomy will assign the fact later is not proof that the capture is irrelevant.
+A duplicate/already-represented reason must identify the exact emitted field carrying the same fact: observer hosts
+and timestamps do not represent a protocol/envelope version. Preserve format/protocol versions in a generic
+envelope or protocol module for decoding compatibility. Every value_map requires a declared normalized
+allowed_values domain and exact coverage of every source value after declared transforms; do not invent a partial
+map or its direction. For numeric Core event_severity sources, emitted severity must be nondecreasing as the number
+increases; reverse-priority inputs must be canonicalized by Normalization first. If the source domain is missing or
+its mapping semantics are not proven, request a canonical normalized representation through semantic input with
+expected_value instead of writing a partial map or dropping the source. Never use a generic claim to leave account, participant, object
 or other event facts only in origin_v1 or normalized evidence. A constant is allowed only for a semantic fact invariant under the scoped parser
 identity/applicability, never merely because a value appears in the current RAW or unused captures. Do not copy varying
 severity, device/format versions, timestamps, paths, addresses, accounts or other per-record values into constants.
-If a required varying fact exists only in unused_captures, call request_factory_semantic_input with a short dotted
-machine identifier such as cef.format.version (never a prose sentence), expected type and exact capture name, then stop:
-the shared Semantic Exchange will ask Normalization (and Parser when necessary). Put human-readable rationale in the
-case reason, not semantic_capability. Without exact unused-capture evidence, omit the unproven projection and report a concrete limitation instead
+If a required varying fact exists only in unused_captures, or an existing normalized source needs a different canonical
+representation, call request_factory_semantic_input with a short dotted machine identifier such as cef.format.version
+(never a prose sentence), expected type and exact capture name. When the requested semantic projection differs from the
+raw capture, provide expected_value exactly as required by the downstream closed contract, not a near-synonym from
+another taxonomy; the capture may be proven either through unused_captures or normalized lineage. Queue each real
+capability once and never create alternate names for the same source/type/output. If a queued request is wrong, cancel
+it explicitly with cancel_factory_semantic_input before creating a corrected one; do not bundle contradictory guesses.
+Different outputs from one compound source remain valid when they are genuinely different semantic components.
+The shared Semantic Exchange will ask Normalization (and Parser when necessary). Put human-readable rationale in the
+case reason, not semantic_capability. Without exact capture evidence, omit the unproven projection and report a concrete limitation instead
 of guessing. Positive and negative applicability evidence is mandatory. Applicability all_of/none_of conditions read
 only actual normalized field names: scope by parser or family exclusively through applicability.parser_ids/families,
 never through a synthetic parser_id/family condition. Do not invent values, aliases, event types or modules.
@@ -70,14 +87,27 @@ compare every inspected normalized field with preview lineage before submission.
 for modules provide expected_values and negative_reason; for Core mappings provide expected_core and expected_modules.
 Expected values are assertions, never substitutes for executable mappings: Core mappings must actually produce every
 expected non-metadata Core field, including event_type through a normalized_field/constant rule. Module expected_values
-must use exact emitted values; timestamp outputs are canonical UTC with Z, not the source offset. Use
-validate_factory.evidence_diagnostics to compare expected/actual values directly instead of repeating unchanged edits.
-Do not duplicate observation inputs, evidence envelopes or content_hash in tool arguments; the controller attaches them.
+must use exact emitted values; timestamp outputs are canonical UTC with Z, not the source offset. Do not add an
+event-type alias unless an executable event_type mapping resolves it: a constant canonical value proves no alias.
+Either remove the unproven alias or map from a normalized source through exact value_map entries from each observed
+alias to the canonical value. Use validate_factory.evidence_diagnostics to compare expected/actual values directly
+instead of repeating unchanged edits. Do not duplicate observation inputs, evidence envelopes or content_hash in
+tool arguments; the controller attaches them.
 A structurally valid origin-only result is not sufficient while meaningful uncovered event facts remain. Validate all
 definitions/evidence, set a concrete case reason, then submit the case. After a successful submit, stop with a short
 acknowledgement without repeating the candidate or response JSON; the controller derives the terminal response and
 independently saves/publishes/replays. If the observation cannot be supported, return only FactoryResponse JSON with
 decision=blocked, parser_id, a concrete reason, state_hash and limitations instead of publishing a guess."""
+
+FACTORY_SYSTEM_PROMPT += (
+    "\n\nLiteral tool contract rules: a constant rule uses constant=<value>, never source/value; "
+    "normalized_field uses source=<actual normalized name>. Core uses mappings, not rules, and event_type is a "
+    "mapping target, not a top-level argument. Keep reuse_review outside definition: its key is value for event "
+    "types and name for modules. expected_core is the complete ten-field Core with schema_version=2 and UTC Z "
+    "timestamps. expected_values/expected_modules contain only emitted values. The following generic examples "
+    "show complete valid argument shapes; their values are illustrative, not evidence for this observation:\n"
+    + json.dumps(FACTORY_TOOL_EXAMPLES, ensure_ascii=False)
+)
 
 
 def _terminal_submission(

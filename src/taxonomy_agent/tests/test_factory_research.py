@@ -1,13 +1,16 @@
 """Factory workbench and controller publication gates without LLM calls."""
 
+import json
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from factory_projection_fixtures import normalization_for
 from taxonomy_agent.agent.factory_loop import run_factory_loop
 from taxonomy_agent.agent.factory_session import FactorySession
+from taxonomy_agent.agent.factory_tools import build_factory_tools
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.domain.models.factory import FactoryReuseReview
@@ -19,6 +22,53 @@ from taxonomy_agent.services.authoring import AuthoringNativeTaxonomy
 
 from test_factory import make_record, make_snapshot, normalized_rule, origin_fields
 
+
+
+def test_factory_mutation_tools_expose_nested_provider_json_schemas():
+    session = FactorySession("task", None, None, run_id="run-schema", case_id="case-schema")
+    tools = {tool.name: tool for tool in build_factory_tools(session, object())}
+
+    def parameters(name: str) -> dict:
+        return convert_to_openai_tool(tools[name])["function"]["parameters"]
+
+    module = parameters("upsert_factory_module")
+    module_definition = module["properties"]["definition"]
+    assert module_definition["properties"]["mappings"]["items"]["properties"]["constant"]
+    assert module_definition["properties"]["fields"]["items"]["properties"]["consumer"]
+    assert module_definition["properties"]["applicability"]["properties"]["all_of"]
+    assert "negative_reason" in module_definition["required"]
+    assert module["properties"]["reuse_review"]["anyOf"][0]["properties"]["name"]
+
+    event_type = parameters("upsert_factory_event_type")
+    assert event_type["properties"]["definition"]["properties"]["value"]
+    assert event_type["properties"]["definition"]["properties"]["module_refs"]
+    assert event_type["properties"]["reuse_review"]["anyOf"][0]["properties"]["value"]
+
+    mapping = parameters("upsert_factory_mapping")["properties"]["definition"]
+    constant = mapping["properties"]["mappings"]["items"]["properties"]["constant"]
+    assert "not source or value" in constant["description"]
+    assert mapping["properties"]["expected_core"]["properties"]["schema_version"]["enum"] == [1, 2]
+    assert mapping["properties"]["expected_core"]["properties"]["event_severity"]
+
+
+def test_factory_validation_error_contains_valid_example_and_preview_has_recovery():
+    session = FactorySession("task", None, None, run_id="run-recovery", case_id="case-recovery")
+    tools = {tool.name: tool for tool in build_factory_tools(session, object())}
+
+    rejected = tools["upsert_factory_mapping"].invoke({"definition": {}})
+    payload = json.loads(rejected.content)
+    assert payload["error"] == "invalid_tool_arguments"
+    example_rule = payload["valid_example"]["definition"]["mappings"][0]
+    assert example_rule == {
+        "target": "event_type",
+        "source_kind": "constant",
+        "constant": "resource_deleted",
+    }
+
+    preview = tools["preview_factory"].invoke({})
+    assert preview["ok"] is False
+    assert preview["error"] == "factory_required_module_missing:origin_v1"
+    assert "origin_v1" in preview["recovery"]
 
 
 def test_empty_workbench_requires_origin_then_publishes_genesis_and_replay(tmp_path, monkeypatch, normalization_service):
@@ -350,9 +400,10 @@ def test_factory_semantic_request_uses_shared_requirement_orchestration(tmp_path
 
     monkeypatch.setattr("taxonomy_agent.entrypoints.api.requirement_service.create_requirement", create)
     monkeypatch.setattr("taxonomy_agent.entrypoints.api.requirement_service.execute_requirement", execute)
+    trace_statuses = []
     monkeypatch.setattr(
         "taxonomy_agent.entrypoints.api.trace_service.save_from_file",
-        lambda **kwargs: {"trace_id": kwargs["trace_id"]},
+        lambda **kwargs: trace_statuses.append(kwargs["status"]) or {"trace_id": kwargs["trace_id"]},
     )
     payload = {
         "normalization": normalization_for(record).model_dump(mode="json"),
@@ -380,3 +431,4 @@ def test_factory_semantic_request_uses_shared_requirement_orchestration(tmp_path
     assert captured["requirement"].factory_record.record_id == record.record_id
     assert captured["execute"]["expected_revision"] == 0
     assert captured["map_calls"][0]["normalization_release"] == 11
+    assert trace_statuses[-1] == "succeeded", trace_statuses

@@ -34,6 +34,79 @@ def _validated(result: dict) -> dict:
     return ToolResult.model_validate(result).model_dump(mode="json")
 
 
+FACTORY_TOOL_EXAMPLES = {
+    "upsert_factory_module": {
+        "definition": {
+            "name": "account_subject_v1",
+            "description": "Account actor that performed the observed action",
+            "aliases": [],
+            "fields": [{
+                "name": "subject_name",
+                "type": "string",
+                "description": "Name of the account that performed the action",
+                "consumer": "Find events initiated by a particular account",
+            }],
+            "applicability": {
+                "parser_ids": [],
+                "families": [],
+                "all_of": [{"field": "actor_user", "present": True}],
+                "none_of": [],
+            },
+            "mappings": [{
+                "target": "subject_name",
+                "source_kind": "normalized_field",
+                "source": "actor_user",
+            }],
+            "expected_values": {"subject_name": "alice"},
+            "negative_reason": "The observation has no actor_user, so no account actor is proven",
+        },
+        "reuse_review": {
+            "name": "account_subject_v1",
+            "considered": ["origin_v1"],
+            "reason": "origin_v1 stores observer facts and cannot represent the acting account",
+        },
+    },
+    "upsert_factory_event_type": {
+        "definition": {
+            "value": "resource_deleted",
+            "description": "A resource was deleted by an account",
+            "aliases": [],
+            "module_refs": ["origin_v1", "account_subject_v1"],
+        },
+        "reuse_review": {
+            "value": "resource_deleted",
+            "considered": ["resource_updated"],
+            "reason": "The observed action is deletion, not an update",
+        },
+    },
+    "upsert_factory_mapping": {
+        "definition": {
+            "parser_id": "vendor.event",
+            "normalization_release": 1,
+            "mappings": [
+                {"target": "event_type", "source_kind": "constant", "constant": "resource_deleted"},
+                {"target": "event_timestamp", "source_kind": "normalized_field", "source": "event_time"},
+                {"target": "event_severity", "source_kind": "normalized_field", "source": "severity_label"},
+                {"target": "message", "source_kind": "normalized_field", "source": "event_name"},
+            ],
+            "expected_core": {
+                "record_id": "123e4567-e89b-12d3-a456-426655440000",
+                "tenant_id": "tenant-a",
+                "schema_version": 2,
+                "received_timestamp": "2026-01-01T00:00:00Z",
+                "raw_reference": "archive://records/1",
+                "event_timestamp": "2026-01-01T00:00:00Z",
+                "event_type": ["resource_deleted"],
+                "event_modules": ["origin_v1"],
+                "event_severity": "info",
+                "message": "Resource deleted",
+            },
+            "expected_modules": {"origin_v1": {"observer_host": "192.0.2.1"}},
+        },
+    },
+}
+
+
 def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy) -> list:
     """Build only observation, registry, validation, feedback and case-form tools."""
     cases = FactoryCaseService(service)
@@ -51,7 +124,7 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
                 expected_values=edit.expected_values,
             )],
             negative_evidence=[FactoryNegativeModuleEvidence(
-                input=edit.negative_input or session.record.observation,
+                input=session.record.observation,
                 reason=edit.negative_reason,
             )],
         )
@@ -112,32 +185,30 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
             }
         return {"ok": True, "candidate": candidate.model_dump(mode="json")}
 
-    @registry_tool(mutates=True)
-    def upsert_factory_event_type(definition: dict, reuse_review: dict | None = None) -> dict:
+    @registry_tool(mutates=True, recovery_example=FACTORY_TOOL_EXAMPLES["upsert_factory_event_type"])
+    def upsert_factory_event_type(definition: FactoryEventType, reuse_review: FactoryReuseReview | None = None) -> dict:
         """Add or evolve one canonical event type and module_refs with reuse-first review."""
-        review = None if reuse_review is None else FactoryReuseReview.model_validate(reuse_review)
-        return session.workbench.upsert_event_type(
-            FactoryEventType.model_validate(definition),
-            reuse_review=review,
-        )
+        return session.workbench.upsert_event_type(definition, reuse_review=reuse_review)
 
-    @registry_tool(mutates=True)
-    def upsert_factory_module(definition: dict, reuse_review: dict | None = None) -> dict:
+    @registry_tool(mutates=True, recovery_example=FACTORY_TOOL_EXAMPLES["upsert_factory_module"])
+    def upsert_factory_module(definition: FactoryModuleEdit, reuse_review: FactoryModuleReuseReview | None = None) -> dict:
         """Add a reusable module; conditions use normalized fields, parser/family scopes use parser_ids/families."""
-        edit = FactoryModuleEdit.model_validate(definition)
-        review = None if reuse_review is None else FactoryModuleReuseReview.model_validate(reuse_review)
-        return session.workbench.upsert_module(module_definition(edit), reuse_review=review)
+        return session.workbench.upsert_module(module_definition(definition), reuse_review=reuse_review)
 
-    @registry_tool(mutates=True)
-    def upsert_factory_mapping(definition: dict) -> dict:
+    @registry_tool(mutates=True, recovery_example=FACTORY_TOOL_EXAMPLES["upsert_factory_mapping"])
+    def upsert_factory_mapping(definition: FactoryMappingEdit) -> dict:
         """Add Core rules and expected outputs; controller attaches the current record as exact evidence."""
-        edit = FactoryMappingEdit.model_validate(definition)
-        return session.workbench.upsert_mapping(mapping_definition(edit))
+        return session.workbench.upsert_mapping(mapping_definition(definition))
 
     @registry_tool()
     def preview_factory() -> dict:
         """Replay the current candidate on the exact typed observation and return complete result/errors."""
-        return session.preview()
+        result = session.preview()
+        errors = result.get("errors") or []
+        if result.get("ok") is False and errors and isinstance(errors[0], str):
+            recovery = _recovery(errors[0])
+            return {**result, **recovery}
+        return result
 
     @registry_tool()
     def validate_factory(detail: Literal["summary", "full"] = "summary") -> dict:
@@ -185,9 +256,15 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
         semantic_capability: str,
         expected_type: FieldType,
         capture_name: str,
+        expected_value: object | None = None,
     ) -> dict:
-        """Request one typed capability through the shared Exchange using only an exact unused capture."""
-        return session.request_semantic_input(semantic_capability, expected_type, capture_name)
+        """Request typed semantics from exact unused/lineage capture; expected_value may be a canonical projection."""
+        return session.request_semantic_input(semantic_capability, expected_type, capture_name, expected_value)
+
+    @registry_tool()
+    def cancel_factory_semantic_input(semantic_capability: str) -> dict:
+        """Cancel a wrong queued request before durable creation; do not replace it with synonym capabilities."""
+        return session.cancel_semantic_input(semantic_capability)
 
     @registry_tool()
     def report_factory_feedback(
@@ -221,5 +298,6 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
         factory_case_status,
         submit_factory_case,
         request_factory_semantic_input,
+        cancel_factory_semantic_input,
         report_factory_feedback,
     ]

@@ -14,7 +14,6 @@ from taxonomy_agent.domain.models.factory import (
     ParserId,
     RegistryName,
 )
-from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 
 
 class FactoryModuleEdit(RegistryModel):
@@ -30,10 +29,6 @@ class FactoryModuleEdit(RegistryModel):
         description="Exact emitted values expected from the positive observation; timestamps use canonical UTC Z",
     )
     negative_reason: NonBlank = Field(description="Concrete boundary demonstrated by the controller-derived negative case")
-    negative_input: TaxonomyObservation | None = Field(
-        default=None,
-        description="Typed non-null counterexample required only when every applicability condition uses present=false",
-    )
 
 
 class FactoryMappingEdit(RegistryModel):
@@ -47,7 +42,7 @@ class FactoryMappingEdit(RegistryModel):
     )
     unused_normalized_reasons: dict[str, NonBlank] | None = Field(
         default=None,
-        description="Concrete reasons for normalized fields intentionally not emitted into Core or modules",
+        description="Exact same-value/same-type duplicates emitted by another normalized field; other values must be mapped",
     )
     expected_core: FactoryCore = Field(description="Complete expected Core for the controller-attached current record")
     expected_modules: dict[str, dict[str, object]] = Field(

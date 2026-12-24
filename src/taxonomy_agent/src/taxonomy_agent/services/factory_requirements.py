@@ -75,13 +75,27 @@ def discover_semantic_input(
             for item in candidates
             for pointer in item.lineage.source_values
         }
+        source_capture = next(iter(source_captures)) if len(source_captures) == 1 else None
+        source_value = first.value
+        if source_capture is not None:
+            source_value = first.lineage.source_values[source_capture]
+            if any(
+                not _same_value(item.lineage.source_values.get(source_capture), source_value)
+                for item in candidates[1:]
+            ):
+                return _not_proven(execution.errors)
         capabilities.append(SemanticCapability(
             semantic_capability=f"{module_name}.{target}",
             expected_contract=TransformationContract(
                 type=first.type,
-                source_capture=next(iter(source_captures)) if len(source_captures) == 1 else None,
+                source_capture=source_capture,
             ),
-            evidence=[SemanticExample(raw=normalized.raw, value=first.value)],
+            evidence=[SemanticExample(
+                raw=normalized.raw,
+                value=first.value,
+                source_value=source_value,
+                context=normalized.context,
+            )],
         ))
         seen_targets.add((module_name, target))
     if not capabilities:
@@ -119,8 +133,9 @@ def research_requirement(
             "actual": actual_releases,
         }
     first = current.evidence[0]
+    first_context = first.context.model_dump(mode="json") if first.context is not None else {}
     normalized = NormalizationResult.model_validate(
-        factory.normalization_service.normalize(current.parser_id, first.raw, {}),
+        factory.normalization_service.normalize(current.parser_id, first.raw, first_context),
     )
     result = runner(
         normalized,
@@ -177,7 +192,11 @@ def replay_requirement(current: SemanticRequirement, taxonomy_release: int, fact
         )
         for example in capability.evidence:
             normalized = NormalizationResult.model_validate(
-                factory.normalization_service.normalize(current.parser_id, example.raw, {}),
+                factory.normalization_service.normalize(
+                    current.parser_id,
+                    example.raw,
+                    example.context.model_dump(mode="json") if example.context is not None else {},
+                ),
             )
             actual_value = normalized.normalized.get(field)
             if not _same_value(actual_value, example.value):

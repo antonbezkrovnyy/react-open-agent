@@ -27,6 +27,11 @@ class ObservedNormalizedField(RegistryModel):
     type: FieldType = Field(description="Canonical type copied from FieldDefinition, never inferred from the value")
     description: str = Field(min_length=1, description="Semantic description copied from FieldDefinition")
     value: object = Field(description="Observed canonical value from NormalizationResult.normalized")
+    allowed_values: list[object] | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Closed canonical domain copied from FieldDefinition; null means an open domain",
+    )
     lineage: Provenance = Field(description="Required upstream provenance for this normalized value")
 
 
@@ -113,6 +118,34 @@ class MappingEvidenceCase(RegistryModel):
 
     input: TaxonomyObservation = Field(description="Complete taxonomy observation; RAW is untrusted evidence only")
     expected_event: dict[str, object] = Field(description="Complete expected flat MP SIEM event with exact value types")
+
+
+class MappingEdit(RegistryModel):
+    """Model-writable mapping fields; the controller supplies exact scope and ordinary evidence."""
+
+    parser_id: str | None = Field(
+        default=None,
+        pattern=PARSER_ID.pattern,
+        description="Optional scope assertion; the controller replaces it with the observation parser and rejects mismatch",
+    )
+    normalization_release: int | None = Field(
+        default=None,
+        ge=0,
+        description="Optional release assertion; the controller replaces it with the observation release and rejects mismatch",
+    )
+    taxonomy: str | None = Field(
+        default=None,
+        description="Optional taxonomy assertion; the controller replaces it with the selected reference and rejects mismatch",
+    )
+    mappings: list[MappingRule] = Field(min_length=1, description="Ordered mapping rules following the MP SIEM guideline stages")
+    evidence: list[MappingEvidenceCase] | None = Field(
+        default=None,
+        description="Optional complete custom exact observation; null derives ordinary evidence from the current observation",
+    )
+    unused_normalized_reasons: dict[str, str] = Field(
+        default_factory=dict,
+        description="Nonempty semantic justification for each normalized field intentionally not mapped",
+    )
 
 
 class MappingDefinition(RegistryModel):

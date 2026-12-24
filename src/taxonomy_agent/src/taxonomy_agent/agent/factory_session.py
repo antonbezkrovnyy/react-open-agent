@@ -53,19 +53,37 @@ class FactorySession:
         semantic_capability: str,
         expected_type: FieldType,
         capture_name: str,
+        expected_value: object | None = None,
     ) -> dict:
-        """Queue a typed shared-Exchange request backed by one exact unused capture."""
+        """Queue a typed request backed by exact unused-capture or normalized-lineage evidence."""
         capability_name = semantic_capability.strip()
         if PARSER_ID.fullmatch(capability_name) is None:
             return {"ok": False, "error": "factory_semantic_capability_invalid", "capability": semantic_capability}
-        capture = next((item for item in self.record.observation.unused_captures if item.name == capture_name), None)
-        if capture is None:
-            return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capture": capture_name}
         pointer = capture_name if capture_name.startswith("$") else f"$.{capture_name}"
+        capture_key = capture_name.removeprefix("$.")
+        capture = next((item for item in self.record.observation.unused_captures if item.name == capture_key), None)
+        if capture is not None:
+            capture_value = capture.value
+        else:
+            source_values = [
+                item.lineage.source_values[pointer]
+                for item in self.record.observation.normalized
+                if pointer in item.lineage.source_values
+            ]
+            if not source_values:
+                return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capture": capture_name}
+            capture_value = source_values[0]
+            if any(type(value) is not type(capture_value) or value != capture_value for value in source_values[1:]):
+                return {"ok": False, "error": "taxonomy_semantic_input_not_proven", "capture": capture_name}
         capability = SemanticCapability(
             semantic_capability=capability_name,
             expected_contract=TransformationContract(type=expected_type, source_capture=pointer),
-            evidence=[SemanticExample(raw=self.raw, value=capture.value)],
+            evidence=[SemanticExample(
+                raw=self.raw,
+                value=capture_value if expected_value is None else expected_value,
+                source_value=capture_value,
+                context=self.record.observation.context,
+            )],
         )
         existing = next(
             (item for item in self.semantic_capabilities if item.semantic_capability == capability.semantic_capability),
@@ -73,9 +91,38 @@ class FactorySession:
         )
         if existing is not None and existing != capability:
             return {"ok": False, "error": "requirement_conflict", "capability": capability.semantic_capability}
+        equivalent = next(
+            (
+                item
+                for item in self.semantic_capabilities
+                if item.semantic_capability != capability.semantic_capability
+                and item.expected_contract == capability.expected_contract
+                and item.evidence == capability.evidence
+            ),
+            None,
+        )
+        if equivalent is not None:
+            return {
+                "ok": False,
+                "error": "requirement_conflict",
+                "capability": capability.semantic_capability,
+                "existing_capability": equivalent.semantic_capability,
+                "recovery": "Use the existing equivalent capability or cancel it explicitly before requesting a different output.",
+            }
         if existing is None:
             self.semantic_capabilities.append(capability)
         return {"ok": True, "capability": capability.model_dump(mode="json"), "unchanged": existing is not None}
+
+    def cancel_semantic_input(self, semantic_capability: str) -> dict:
+        """Cancel one local request before the durable root requirement is created."""
+        existing = next(
+            (item for item in self.semantic_capabilities if item.semantic_capability == semantic_capability),
+            None,
+        )
+        if existing is None:
+            return {"ok": False, "error": "requirement_not_found", "capability": semantic_capability}
+        self.semantic_capabilities.remove(existing)
+        return {"ok": True, "cancelled": semantic_capability}
 
     def report(
         self,

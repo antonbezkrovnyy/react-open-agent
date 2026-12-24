@@ -11,18 +11,24 @@ from sqlalchemy.orm import Session
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.domain.models.factory import (
     FACTORY_CORE_SCHEMA_VERSION,
+    FactoryApplicability,
+    FactoryCondition,
     FactoryCore,
     FactoryEventType,
     FactoryEventTypeDictionary,
     FactoryInput,
     FactoryMappingDefinition,
     FactoryMappingEvidence,
+    FactoryModuleDefinition,
+    FactoryModuleField,
+    FactoryNegativeModuleEvidence,
+    FactoryPositiveModuleEvidence,
     FactoryRegistryDraft,
     FactoryReuseReview,
     FactorySnapshot,
 )
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.engine.factory import publish_factory_genesis, validate_factory_genesis
+from taxonomy_agent.engine.factory import apply_factory, publish_factory_genesis, validate_factory_genesis
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
@@ -61,7 +67,7 @@ RAW_REFERENCE = "archive://records/123e4567"
 
 
 def empty_genesis(observation) -> FactorySnapshot:
-    """A minimal authored genesis with no dictionary values and one exact Core mapping."""
+    """A complete authored genesis whose expected result comes from executable replay."""
     record = FactoryInput(
         record_id=RECORD_ID,
         tenant_id="tenant-a",
@@ -69,25 +75,80 @@ def empty_genesis(observation) -> FactorySnapshot:
         raw_reference=RAW_REFERENCE,
         observation=observation,
     )
-    expected = FactoryCore(
-        record_id=RECORD_ID,
-        tenant_id="tenant-a",
-        schema_version=FACTORY_CORE_SCHEMA_VERSION,
-        received_timestamp=RECEIVED_UTC,
-        raw_reference=RAW_REFERENCE,
-        event_modules=[],
+    fields = [
+        FactoryModuleField(
+            name=f"data_{item.name}",
+            type=item.type,
+            description=item.description,
+            consumer="Preserve normalized event data in typed module search",
+        )
+        for item in observation.normalized
+    ]
+    module = FactoryModuleDefinition(
+        name="origin_v1",
+        description="Generic normalized event data preserved with exact lineage",
+        fields=fields,
+        applicability=FactoryApplicability(
+            all_of=[FactoryCondition(field="event_action", present=True)],
+        ),
+        mappings=[normalized_rule(item.name, f"data_{item.name}") for item in observation.normalized],
+        positive_evidence=[FactoryPositiveModuleEvidence(input=observation, expected_values={})],
+        negative_evidence=[FactoryNegativeModuleEvidence(
+            input=observation.model_copy(update={"normalized": []}),
+            reason="No normalized evidence means no applicable projection",
+        )],
+    ).identified()
+    definition = FactoryMappingDefinition(
+        parser_id=observation.parser.parser_id,
+        normalization_release=observation.parser.normalization_release,
+        mappings=[normalized_rule("event_action", "event_type")],
+        evidence=[FactoryMappingEvidence(
+            input=record,
+            expected_core=FactoryCore(
+                record_id=RECORD_ID,
+                tenant_id="tenant-a",
+                schema_version=FACTORY_CORE_SCHEMA_VERSION,
+                received_timestamp=RECEIVED_UTC,
+                raw_reference=RAW_REFERENCE,
+                event_modules=[],
+            ),
+            expected_modules={},
+        )],
     )
+    replay_snapshot = FactorySnapshot(
+        version=1,
+        core_schema_version=FACTORY_CORE_SCHEMA_VERSION,
+        event_types=FactoryEventTypeDictionary(
+            version=1,
+            values=[FactoryEventType(
+                value="deny",
+                description="Denied action fixture",
+                module_refs=["origin_v1"],
+            )],
+        ),
+        modules=[module],
+        mappings=[definition],
+    ).identified()
+    execution = apply_factory(replay_snapshot, record)
+    assert execution.ok, execution.errors
+    applied = execution.result.applied_modules[0]
+    module = module.model_copy(update={
+        "positive_evidence": [module.positive_evidence[0].model_copy(update={
+            "expected_values": applied.values,
+        })],
+    }).identified()
+    mapping = definition.model_copy(update={
+        "evidence": [definition.evidence[0].model_copy(update={
+            "expected_core": execution.result.core,
+            "expected_modules": {applied.name: applied.values},
+        })],
+    })
     return FactorySnapshot(
         version=0,
         core_schema_version=FACTORY_CORE_SCHEMA_VERSION,
-        event_types=FactoryEventTypeDictionary(version=0, values=[]),
-        modules=[origin_module()],
-        mappings=[FactoryMappingDefinition(
-            parser_id=observation.parser.parser_id,
-            normalization_release=observation.parser.normalization_release,
-            mappings=[],
-            evidence=[FactoryMappingEvidence(input=record, expected_core=expected, expected_modules={})],
-        )],
+        event_types=replay_snapshot.event_types.model_copy(update={"version": 0}),
+        modules=[module],
+        mappings=[mapping],
     ).identified()
 
 
@@ -464,13 +525,15 @@ def test_factory_http_map_builds_typed_input_and_research_never_starts_mp_work(
         "received_timestamp": "2024-01-02T00:04:05Z",
         "raw_reference": RAW_REFERENCE,
         "event_timestamp": None,
-        "event_type": [],
-        "event_modules": [],
+        "event_type": ["deny"],
+        "event_modules": ["origin_v1"],
         "event_severity": None,
         "message": None,
     }
     assert mapped.json()["result"]["releases"]["factory_release"] == 1
-    assert mapped.json()["result"]["applied_modules"] == []
+    applied = mapped.json()["result"]["applied_modules"]
+    assert len(applied) == 1 and applied[0]["name"] == "origin_v1"
+    assert len(applied[0]["values"]) == len(observation.normalized)
     assert "event" not in mapped.json()
     assert research.json()["error"] == "factory_record_metadata_required"
     assert not list((tmp_path / "traces").glob("*.jsonl"))

@@ -43,6 +43,7 @@ def build_observation(
             type=definition.type,
             description=definition.description,
             value=result.normalized[name],
+            allowed_values=definition.allowed_values,
             lineage=provenance,
         ))
     if errors:

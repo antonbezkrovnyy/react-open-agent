@@ -55,6 +55,17 @@ CORE_FIELDS = {
 }
 
 
+def test_optional_allowed_values_preserves_legacy_observation_json():
+    legacy = make_record({"event_kind": ("string", "backup_job")}).observation.normalized[0]
+    assert "allowed_values" not in legacy.model_dump(mode="json")
+
+    closed = make_record(
+        {"event_kind": ("string", "backup_job")},
+        allowed_values={"event_kind": ["backup_job"]},
+    ).observation.normalized[0]
+    assert closed.model_dump(mode="json")["allowed_values"] == ["backup_job"]
+
+
 def test_applicability_rejects_parser_metadata_as_a_normalized_condition():
     assert "factory_condition_metadata_forbidden" in ERROR_CATALOG
     with pytest.raises(ValueError, match="factory_condition_metadata_forbidden:parser_id"):
@@ -68,13 +79,19 @@ def test_applicability_rejects_parser_metadata_as_a_normalized_condition():
     assert scoped.parser_ids == ["acme.events"]
 
 
-def make_record(fields: dict[str, tuple[FieldType, object]], *, raw: str = "untrusted raw evidence") -> FactoryInput:
+def make_record(
+    fields: dict[str, tuple[FieldType, object]],
+    *,
+    raw: str = "untrusted raw evidence",
+    allowed_values: dict[str, list[object]] | None = None,
+) -> FactoryInput:
     normalized = [
         ObservedNormalizedField(
             name=name,
             type=field_type,
             description=f"Trusted normalized {name}",
             value=value,
+            allowed_values=(allowed_values or {}).get(name),
             lineage=Provenance(
                 field=name,
                 value=value,
@@ -442,6 +459,120 @@ def test_legacy_module_metadata_is_optional_but_values_and_new_semantics_still_m
     assert not factory_result_matches(actual, forged_semantics)
 
 
+def snapshot_with_mapping_evidence(rules, record):
+    execution = apply_factory(make_snapshot(rules), record)
+    mapping = make_mapping(rules, evidence=[FactoryMappingEvidence(
+        input=record,
+        expected_core=execution.result.core,
+        expected_modules={item.name: item.values for item in execution.result.applied_modules},
+    )])
+    return make_snapshot(mapping=mapping)
+
+
+def test_factory_value_map_error_codes_are_catalogued():
+    assert {
+        "factory_value_map_domain_required",
+        "factory_value_map_domain_mismatch",
+        "factory_severity_map_nonmonotonic",
+    } <= set(ERROR_CATALOG)
+
+
+@pytest.mark.parametrize(("allowed_domains", "value_map", "expected_error"), [
+    (None, {"4": "error"}, "factory_value_map_domain_required:event_severity:severity"),
+    ({"severity": [4, 5]}, {"4": "error"}, "factory_value_map_domain_mismatch:event_severity:severity"),
+    (
+        {"severity": list(range(8))},
+        {
+            "0": "critical", "1": "critical", "2": "critical", "3": "error",
+            "4": "warning", "5": "info", "6": "info", "7": "debug",
+        },
+        "factory_severity_map_nonmonotonic:event_severity:severity",
+    ),
+])
+def test_factory_value_map_domain_and_numeric_severity_gates(allowed_domains, value_map, expected_error):
+    rules = [
+        normalized_rule("event_kind", "event_type"),
+        normalized_rule("severity", "event_severity", value_map=value_map),
+    ]
+    record = make_record({
+        "event_kind": ("string", "backup_job"),
+        "severity": ("integer", 4 if allowed_domains is None or len(allowed_domains["severity"]) == 2 else 6),
+        **origin_fields(),
+    }, allowed_values=allowed_domains)
+
+    errors = validate_factory_snapshot(snapshot_with_mapping_evidence(rules, record))
+
+    assert expected_error in errors, errors
+
+
+def test_complete_ordered_severity_domain_passes_validation():
+    value_map = {
+        "0": "debug", "1": "debug", "2": "info", "3": "info",
+        "4": "warning", "5": "warning", "6": "error", "7": "critical",
+    }
+    rules = [
+        normalized_rule("event_kind", "event_type"),
+        normalized_rule("severity", "event_severity", value_map=value_map),
+    ]
+    record = make_record({
+        "event_kind": ("string", "backup_job"),
+        "severity": ("integer", 6),
+        **origin_fields(),
+    }, allowed_values={"severity": list(range(8))})
+
+    assert validate_factory_snapshot(snapshot_with_mapping_evidence(rules, record)) == []
+
+
+def test_runtime_rejects_uncovered_distinct_value_outside_stored_evidence():
+    snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    assert validate_factory_snapshot(snapshot) == []
+    record = make_record({
+        "event_kind": ("string", "backup_job"),
+        "unique_fact": ("string", "not-covered-by-any-rule"),
+        **origin_fields(),
+    })
+
+    execution = apply_factory(snapshot, record)
+
+    assert execution.ok is False
+    assert "factory_unused_normalized_reasons_required:unique_fact" in execution.errors
+
+
+def test_runtime_value_map_domain_and_numeric_severity_gates_apply_to_live_records():
+    rules = [
+        normalized_rule("event_kind", "event_type"),
+        normalized_rule("severity", "event_severity", value_map={"4": "error"}),
+    ]
+    missing_domain = make_record({
+        "event_kind": ("string", "backup_job"),
+        "severity": ("integer", 4),
+        **origin_fields(),
+    })
+
+    execution = apply_factory(make_snapshot(rules), missing_domain)
+
+    assert execution.ok is False
+    assert "factory_value_map_domain_required:event_severity:severity" in execution.errors
+
+    reverse_rules = [
+        normalized_rule("event_kind", "event_type"),
+        normalized_rule("severity", "event_severity", value_map={
+            "0": "critical", "1": "critical", "2": "critical", "3": "error",
+            "4": "warning", "5": "info", "6": "info", "7": "debug",
+        }),
+    ]
+    reverse = make_record({
+        "event_kind": ("string", "backup_job"),
+        "severity": ("integer", 6),
+        **origin_fields(),
+    }, allowed_values={"severity": list(range(8))})
+
+    execution = apply_factory(make_snapshot(reverse_rules), reverse)
+
+    assert execution.ok is False
+    assert "factory_severity_map_nonmonotonic:event_severity:severity" in execution.errors
+
+
 def test_dictionary_alias_severity_time_and_release_identities():
     rules = [
         normalized_rule("event_kind", "event_type"),
@@ -459,7 +590,7 @@ def test_dictionary_alias_severity_time_and_release_identities():
         **backup_fields(),
     }
 
-    execution = apply_factory(snapshot, make_record(fields))
+    execution = apply_factory(snapshot, make_record(fields, allowed_values={"severity": [4]}))
 
     assert execution.ok, execution.errors
     core = execution.result.core

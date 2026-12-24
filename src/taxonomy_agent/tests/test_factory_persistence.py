@@ -25,6 +25,7 @@ from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.factory_records import get_state
 
 from fastapi.testclient import TestClient
+from factory_projection_fixtures import all_types_envelope
 from test_factory import RECORD_ID, make_record, make_snapshot, normalized_rule, origin_fields
 from test_factory_control_plane import empty_genesis
 from test_runtime import real_normalization_service
@@ -91,15 +92,23 @@ def make_service(tmp_path, monkeypatch, normalization_service, core=None):
 
 def test_archive_roundtrip_covers_all_field_types_and_opaque_raw_reference(tmp_path):
     fields = {
-        "text": ("string", "value"),
+        "text": ("string", "example"),
         "signed": ("integer", -42),
         "ratio": ("number", 1.25),
         "flag": ("boolean", True),
-        "address": ("ip", "192.0.2.1"),
+        "address": ("ip", "2001:db8::1"),
         "occurred": ("timestamp", "2026-01-01T01:02:03+03:00"),
         "payload": ("json", {"nested": [1, False, None]}),
     }
-    envelope = make_envelope(fields=fields, raw_reference="../../opaque/reference")
+    envelope, _, _ = all_types_envelope()
+    envelope = envelope.model_copy(update={
+        "input": envelope.input.model_copy(update={
+            "raw_reference": "../../opaque/reference",
+            "observation": envelope.input.observation.model_copy(update={"raw_evidence": "../../opaque/reference"}),
+        }),
+        "normalization": envelope.normalization.model_copy(update={"raw": "../../opaque/reference"}),
+        "content_hash": "",
+    }).identified()
     store = FactoryArchiveStore(tmp_path / "archive")
 
     first_hash = store.put(envelope)
@@ -114,7 +123,8 @@ def test_archive_roundtrip_covers_all_field_types_and_opaque_raw_reference(tmp_p
     assert first_read.input.observation.raw_evidence == "../../opaque/reference"
     assert first_read.normalization.raw == "../../opaque/reference"
     values = {item.name: item.value for item in first_read.input.observation.normalized}
-    assert values == {name: value for name, (_, value) in fields.items()}
+    for name, (_, expected) in fields.items():
+        assert values[name] == expected
     assert {path.name for path in (tmp_path / "archive").iterdir()} == {f"{first_hash}.json.gz"}
 
     with pytest.raises(FactoryArchiveError, match="factory_archive_not_found"):
@@ -151,6 +161,52 @@ def test_legacy_archive_without_module_semantics_roundtrips_and_replays(tmp_path
     assert replay.ok and factory_result_matches(replay.result, read_back.expected)
     assert replay.result.core.schema_version == 2
     assert replay.result.core.event_modules == [item.name for item in replay.result.applied_modules]
+
+
+def test_uncovered_live_record_is_not_archived_or_persisted(tmp_path):
+    snapshot = make_snapshot()
+    record = make_record({"unique_fact": ("string", "uncovered")})
+    normalization = NormalizationResult(
+        ok=True,
+        parser_id=record.observation.parser.parser_id,
+        raw=record.observation.raw_evidence,
+        context=record.observation.context,
+        captures={},
+        normalized={"unique_fact": "uncovered"},
+        lineage=[record.observation.normalized[0].lineage],
+        unused_captures={},
+        errors=[],
+        parser_trace=[],
+    )
+    envelope = FactoryArchiveEnvelope(
+        schema_version=FACTORY_ARCHIVE_SCHEMA_VERSION,
+        input=record,
+        normalization=normalization,
+        expected=apply_factory(snapshot, record).result,
+    ).identified()
+    core = FakeCore()
+    archive = FactoryArchiveStore(tmp_path / "archive")
+
+    class Factory:
+        def map_normalized_detailed(self, normalization, **metadata):
+            return envelope.input, apply_factory(snapshot, envelope.input)
+
+    service = FactoryPersistenceService(Factory(), archive, core)
+    result = service.persist_normalized(
+        envelope.normalization,
+        record_id=envelope.input.record_id,
+        tenant_id=envelope.input.tenant_id,
+        received_timestamp=envelope.input.received_timestamp,
+        raw_reference=envelope.input.raw_reference,
+        parser_release=envelope.input.observation.parser.parser_release,
+        normalization_release=envelope.input.observation.parser.normalization_release,
+        expected=envelope.expected,
+    )
+
+    assert result.ok is False
+    assert "factory_unused_normalized_reasons_required:unique_fact" in result.errors
+    assert core.insert_calls == 0
+    assert archive.content_hashes() == []
 
 
 def test_retry_restart_conflict_and_crash_reconciliation(tmp_path, monkeypatch, normalization_service):
@@ -277,10 +333,6 @@ def test_uuid_tenant_null_time_empty_and_multi_event_types(tmp_path, monkeypatch
     service, _ = make_service(tmp_path, monkeypatch, normalization_service, core)
     tenant_uuid = UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     empty = make_envelope(tenant_id=tenant_uuid)
-    multi = make_envelope(
-        tenant_id=tenant_uuid,
-        fields={"event_kinds": ("json", ["backup", "scheduled"])},
-    )
     multi_record = make_record({"event_kinds": ("json", ["backup", "scheduled"])}).model_copy(
         update={
             "tenant_id": tenant_uuid,
@@ -289,11 +341,23 @@ def test_uuid_tenant_null_time_empty_and_multi_event_types(tmp_path, monkeypatch
     )
     multi_execution = apply_factory(make_snapshot([normalized_rule("event_kinds", "event_type")]), multi_record)
     assert multi_execution.ok
-    multi = multi.model_copy(update={
-        "input": multi_record,
-        "expected": multi_execution.result,
-        "content_hash": "",
-    }).identified()
+    multi = FactoryArchiveEnvelope(
+        schema_version=FACTORY_ARCHIVE_SCHEMA_VERSION,
+        input=multi_record,
+        normalization=NormalizationResult(
+            ok=True,
+            parser_id=multi_record.observation.parser.parser_id,
+            raw=multi_record.observation.raw_evidence,
+            context=multi_record.observation.context,
+            captures={},
+            normalized={"event_kinds": ["backup", "scheduled"]},
+            lineage=[multi_record.observation.normalized[0].lineage],
+            unused_captures={},
+            errors=[],
+            parser_trace=[],
+        ),
+        expected=multi_execution.result,
+    ).identified()
 
     empty_result = service.persist_envelope(empty)
     multi_result = service.persist_envelope(multi)

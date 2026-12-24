@@ -81,6 +81,9 @@
   `unmapped_normalized`; порядок ошибок стабилен.
 - Новый машинный код ошибки требует записи с recovery в `ERROR_CATALOG` и
   bare-литерала в тесте, который вызывает настоящий emitter.
+- Closed model-facing tool arguments используют typed Pydantic models; `definition: dict` не должен скрывать
+  доменную схему. Regression проверяет `convert_to_openai_tool`; сложные validation responses содержат
+  `valid_example`, preview errors — явный `error/recovery`.
 - Все доменные модели и поля документированы. Новые поля появляются только вместе
   с потребителем.
 
@@ -167,18 +170,32 @@ text/content_hash. Индекс
   invalid terminal без submit сохраняет bounded `completion_diagnostics` с точным schema error и content preview.
   `validate_factory` возвращает bounded `evidence_diagnostics` с expected/actual Core diff и module values в том же
   validation pass; assertion values не заменяют executable mappings, timestamp expectations записываются в UTC `Z`.
-  `request_factory_semantic_input` создаёт `SemanticCapability` только из exact unused capture и останавливает publication;
-  общий `execute_requirement` использует Factory research/replay adapters и закрывается только после фактического
-  normalized-field lineage в FactoryResult. Deterministic discovery доказывает `factory_module_incomplete` по exact
+  `request_factory_semantic_input` создаёт `SemanticCapability` из exact unused capture или exact normalized-lineage
+  capture и останавливает publication; optional `expected_value` запрашивает каноническую проекцию, отличную от исходного
+  capture. `SemanticExample.source_value` сохраняет исходное значение для resolver/Parser golden tests, а `value` —
+  canonical output для normalized replay. Одинаковый source/type/output под другим именем отклоняется как
+  `requirement_conflict`; ошибочный local request до durable creation отменяется `cancel_factory_semantic_input`.
+  Разные semantic components одного compound source остаются допустимыми. Без точного evidence запрос запрещён. Общий `execute_requirement` использует Factory research/replay adapters
+  и закрывается только после фактического normalized-field lineage в FactoryResult. Deterministic discovery доказывает `factory_module_incomplete` по exact
   historical evidence той же RAW; `factory_record` — опциональная часть общего requirement, обязательная для Factory.
 - Factory research сохраняет каждое meaningful distinct normalized value в Core или предметном module с lineage.
   Отсутствие готового target/module и сохранность во входном normalized evidence не являются причиной потери: модель
-  создаёт/развивает module и `module_refs`. `unused_normalized_reasons` допустим для конкретного exact duplicate/
-  redundant derivation, transport-only metadata или действительно unsupported value. Структурный gate требует reasons;
-  semantic live acceptance дополнительно сравнивает фактические output values/lineage со всеми distinct inputs и не
-  принимает origin-only публикацию с потерянными event facts. Constant разрешён только для parser-invariant факта:
+  создаёт/развивает module и `module_refs`. `unused_normalized_reasons` допустим только для exact duplicate:
+  другое emitted normalized-поле обязано иметь то же значение и тип. Distinct value нельзя скрыть prose reason,
+  transport-only label или parser identity; deterministic validation отклоняет его до publication. Структурный gate
+  проверяет exact duplicate; semantic live acceptance дополнительно сравнивает фактические output values/lineage
+  со всеми distinct inputs и не принимает origin-only публикацию с потерянными event facts. Constant разрешён только
+  для parser-invariant факта:
   varying severity/version/account/address/timestamp/path из одного observation нельзя зашивать в family mapping.
   Второй compatible event с изменёнными severity/device version обязан пройти без LLM и stale constants.
+- `ObservedNormalizedField.allowed_values` переносит closed domain из Normalization в typed observation (отсутствующий null
+  исключается из JSON/hash для legacy identity). Каждый normalized `value_map` обязан точно покрывать transformed domain;
+  отсутствие domain даёт `factory_value_map_domain_required`, расхождение — `factory_value_map_domain_mismatch`.
+  Для числового Core `event_severity` итоговая severity не убывает с ростом числа (`factory_severity_map_nonmonotonic`);
+  reverse-priority источник канонизируется Normalization. Replay текущего ключа не заменяет полную проверку map.
+- Normalization `unused_capture_reasons` — untrusted rationale, не разрешение потерять значение. Factory researcher обязан
+  проверить каждый unused capture по parser contract/event consumers; meaningful значение запрашивается через typed
+  semantic input, а не отбрасывается как constant/metadata или «Taxonomy назначит позже».
 - `FactoryApplicability.all_of/none_of` читает только normalized fields. Parser/family scope задаётся только
   через `parser_ids/families`; metadata conditions отклоняются `factory_condition_metadata_forbidden` до preview.
 - Новые modules должны быть максимально общими: vendor/parser/message-ID живут в aliases/values, а не в schema names

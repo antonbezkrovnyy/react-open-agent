@@ -152,6 +152,8 @@ def test_semantic_discovery_uses_only_exact_historical_raw_evidence(
         assert capability["evidence"] == [{
             "raw": replay_data["raw"],
             "value": replay_data["normalized"][field],
+            "source_value": replay_data["normalized"][field],
+            "context": complete["context"],
         }]
 
     invalid = deepcopy(complete)

@@ -125,10 +125,99 @@ def test_semantic_input_request_requires_exact_unused_capture():
     assert accepted["ok"] is True
     contract = accepted["capability"]["expected_contract"]
     assert contract["type"] == "string" and contract["source_capture"] == "$.cef_version"
-    assert accepted["capability"]["evidence"] == [{"raw": record.observation.raw_evidence, "value": "0"}]
+    assert accepted["capability"]["evidence"] == [{
+        "raw": record.observation.raw_evidence,
+        "value": "0",
+        "source_value": "0",
+        "context": record.observation.context.model_dump(mode="json"),
+    }]
     assert duplicate["unchanged"] is True
     assert conflict["error"] == "requirement_conflict"
     assert len(session.semantic_capabilities) == 1
+
+
+def test_semantic_input_request_uses_exact_lineage_capture_and_canonical_expected_value():
+    record = make_record({"event_severity": ("integer", 6), **origin_fields()})
+    normalized = record.observation.normalized[0].model_copy(update={
+        "lineage": record.observation.normalized[0].lineage.model_copy(update={
+            "source_values": {"$.severity": "6"},
+        }),
+    })
+    record = record.model_copy(update={
+        "observation": record.observation.model_copy(update={
+            "normalized": [normalized, *record.observation.normalized[1:]],
+            "unused_captures": [],
+        }),
+    })
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+
+    accepted = session.request_semantic_input(
+        "cef.severity.label",
+        "string",
+        "severity",
+        expected_value="info",
+    )
+    duplicate = session.request_semantic_input(
+        "cef.severity.label",
+        "string",
+        "severity",
+        expected_value="info",
+    )
+
+    assert accepted["ok"] is True, accepted
+    assert accepted["capability"]["expected_contract"]["source_capture"] == "$.severity"
+    assert accepted["capability"]["evidence"] == [{
+        "raw": record.observation.raw_evidence,
+        "value": "info",
+        "source_value": "6",
+        "context": record.observation.context.model_dump(mode="json"),
+    }]
+    assert duplicate["unchanged"] is True
+    assert len(session.semantic_capabilities) == 1
+
+
+def test_semantic_input_request_supports_cancellation_and_rejects_synonym_duplicates():
+    record = make_record({"event_severity": ("integer", 6), **origin_fields()})
+    normalized = record.observation.normalized[0].model_copy(update={
+        "lineage": record.observation.normalized[0].lineage.model_copy(update={
+            "source_values": {"$.severity": "6"},
+        }),
+    })
+    record = record.model_copy(update={
+        "observation": record.observation.model_copy(update={
+            "normalized": [normalized, *record.observation.normalized[1:]],
+            "unused_captures": [],
+        }),
+    })
+    session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
+    first = session.request_semantic_input(
+        "cef.severity.label",
+        "string",
+        "severity",
+        expected_value="informational",
+    )
+    assert first["ok"] is True
+
+    synonym = session.request_semantic_input(
+        "core.severity.label",
+        "string",
+        "severity",
+        expected_value="informational",
+    )
+    assert synonym["error"] == "requirement_conflict"
+    assert synonym["existing_capability"] == "cef.severity.label"
+
+    cancelled = session.cancel_semantic_input("cef.severity.label")
+    assert cancelled["ok"] is True
+    corrected = session.request_semantic_input(
+        "core.severity.label",
+        "string",
+        "severity",
+        expected_value="info",
+    )
+    assert corrected["ok"] is True
+    assert [item.semantic_capability for item in session.semantic_capabilities] == ["core.severity.label"]
+    assert session.cancel_semantic_input("missing")["error"] == "requirement_not_found"
 
 
 def test_legacy_mapping_without_unused_reasons_keeps_content_identity():
@@ -142,26 +231,40 @@ def test_legacy_mapping_without_unused_reasons_keeps_content_identity():
     assert with_reasons.model_dump(mode="json")["unused_normalized_reasons"] == {}
 
 
-def test_meaningful_normalized_field_requires_mapping_or_reason(tmp_path, monkeypatch, normalization_service):
+def test_distinct_value_requires_emission_and_unused_reason_needs_exact_duplicate(tmp_path, monkeypatch, normalization_service):
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({
         "event_kind": ("string", "backup_job"),
-        "source_ip": ("ip", "192.0.2.10"),
+        "unique_fact": ("string", "unique-value"),
         **origin_fields(),
     })
     session, _, _, _ = ready_case(factory, record, validate=False)
 
     rejected = session.validate()
     assert rejected["ok"] is False
-    assert "factory_unused_normalized_reasons_required:source_ip" in rejected["issues"]
+    assert "factory_unused_normalized_reasons_required:unique_fact" in rejected["issues"]
 
     definition = session.candidate().mappings[0].model_copy(update={
         "unused_normalized_reasons": {
-            "source_ip": "The source address is transport metadata already preserved in normalized evidence, not a separate projection.",
+            "unique_fact": "This unique value is transport metadata already preserved in normalized evidence, not a separate projection.",
         },
     })
     assert session.workbench.upsert_mapping(definition)["ok"] is True
-    assert session.validate()["ok"] is True
+    assert "factory_unused_normalized_reasons_required:unique_fact" in session.validate()["issues"]
+
+    duplicated_record = make_record({
+        "event_kind": ("string", "backup_job"),
+        "event_kind_alias": ("string", "backup_job"),
+        **origin_fields(),
+    })
+    duplicated, _, _, _ = ready_case(factory, duplicated_record, case_id="case-duplicate", validate=False)
+    definition = duplicated.candidate().mappings[0].model_copy(update={
+        "unused_normalized_reasons": {
+            "event_kind_alias": "event_kind emits the exact same string value, so this is an exact duplicate.",
+        },
+    })
+    assert duplicated.workbench.upsert_mapping(definition)["ok"] is True
+    assert duplicated.validate()["ok"] is True
 
 
 def test_reuse_review_and_case_form_errors(tmp_path, monkeypatch, normalization_service):

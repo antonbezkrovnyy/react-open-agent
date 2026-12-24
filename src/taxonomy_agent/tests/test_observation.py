@@ -44,6 +44,9 @@ def test_builder_joins_metadata_values_lineage_context_and_unused_captures(
     assert source_ip.type == "ip"
     assert source_ip.description
     assert source_ip.value == "182.67.171.242"
+    assert source_ip.allowed_values == next(
+        item.allowed_values for item in field_metadata if item.name == "source_ip"
+    )
     assert source_ip.lineage.rule == "source_ip_from_message_body"
     assert observation.unused_captures[0].name == "leftover"
     assert observation.unused_captures[0].value == "abc"
