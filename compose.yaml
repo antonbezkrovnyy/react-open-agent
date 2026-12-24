@@ -43,7 +43,7 @@ services:
       dockerfile: parser_agent/Dockerfile
     restart: unless-stopped
     env_file:
-      - path: ./src/parser_agent/.env
+      - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
         required: false
     environment:
       PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?Set PARSER_TARGET_MODE=native or mp in .env}
@@ -51,6 +51,8 @@ services:
       PARSER_API_HOST: 0.0.0.0
       PARSER_API_PORT: 8800
       PARSER_API_WORKER_ENABLED: "false"
+      PARSER_AGENT_DEADLINE_SECONDS: ${PARSER_AGENT_DEADLINE_SECONDS:-600}
+      PARSER_AI_TIMEOUT_SECONDS: ${PARSER_AI_TIMEOUT_SECONDS:-120}
       PARSER_API_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
       PARSER_TRACE_PATH: /var/lib/parser-agent/traces/observations.jsonl
       PARSER_INGESTION_TRACE_DIR: /var/lib/parser-agent/ingestion
@@ -81,7 +83,7 @@ services:
       dockerfile: normalization_agent/Dockerfile
     restart: unless-stopped
     env_file:
-      - path: ./src/parser_agent/.env
+      - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
         required: false
     environment:
       PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
@@ -91,6 +93,8 @@ services:
       NORMALIZATION_API_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
       NORMALIZATION_PARSER_URL: http://parser:8800
       NORMALIZATION_MODE: ${NORMALIZATION_MODE:-native}
+      NORMALIZATION_AGENT_DEADLINE_SECONDS: ${NORMALIZATION_AGENT_DEADLINE_SECONDS:-3600}
+      PARSER_AI_TIMEOUT_SECONDS: ${PARSER_AI_TIMEOUT_SECONDS:-120}
       NORMALIZATION_TRACE_DIR: /var/lib/normalization-agent/traces
       SEARXNG_BASE_URL: http://searxng:8080
       MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
@@ -221,7 +225,7 @@ services:
       context: ./src
       dockerfile: taxonomy_agent/Dockerfile
     env_file:
-      - path: ./src/parser_agent/.env
+      - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
         required: false
     environment:
       TAXONOMY_FACTORY_ICEBERG_REST_URI: http://polaris:8181/api/catalog
@@ -245,7 +249,7 @@ services:
       dockerfile: taxonomy_agent/Dockerfile
     restart: unless-stopped
     env_file:
-      - path: ./src/parser_agent/.env
+      - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
         required: false
     environment:
       PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime}
@@ -258,6 +262,8 @@ services:
       TAXONOMY_MODE: ${TAXONOMY_MODE:-factory}
       TAXONOMY_REFERENCE: ${TAXONOMY_REFERENCE:-mp_siem_28.0}
       TAXONOMY_TARGET_MODE: ${TAXONOMY_TARGET_MODE:-}
+      TAXONOMY_AGENT_DEADLINE_SECONDS: ${TAXONOMY_AGENT_DEADLINE_SECONDS:-3600}
+      PARSER_AI_TIMEOUT_SECONDS: ${PARSER_AI_TIMEOUT_SECONDS:-120}
       TAXONOMY_TRACE_DIR: /var/lib/taxonomy-agent/traces
       TAXONOMY_FACTORY_ARCHIVE_DIR: /var/lib/taxonomy-agent/factory-archive
       TAXONOMY_CLICKHOUSE_HOST: clickhouse

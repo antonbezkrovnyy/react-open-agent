@@ -1,9 +1,9 @@
 """Live empty-registry authoring smoke for one explicitly selected Cisco fixture.
 
 Run from the repository root:
-    uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_authoring_docker.py
+    uv run --project src/runtime_gateway python src/runtime_gateway/scripts/smoke_authoring_docker.py
 
-Uses real LLM credentials from src/parser_agent/.env inside agent containers. A separate Compose
+Uses real credentials from the Git-ignored root .env.neuraldeep inside agent containers. A separate Compose
 project and volumes are always used; existing user registries are never seeded or reset.
 """
 
@@ -81,20 +81,32 @@ def main() -> None:
         artifact.unlink(missing_ok=True)
     environment = dict(os.environ)
     environment.update({
-        "PARSER_TARGET_MODE": "native",
+        "PARSER_TARGET_MODE": "mp",
+        "NORMALIZATION_MODE": "mp",
         "TAXONOMY_MODE": "mp",
         "RUNTIME_TAXONOMY_MODE": "mp",
         "TAXONOMY_REFERENCE": "mp_siem_28.0",
-        "TAXONOMY_TARGET_MODE": "native",
+        "TAXONOMY_TARGET_MODE": "mp",
+        "AGENT_ENV_FILE": os.getenv("AGENT_ENV_FILE", str(ROOT / ".env.neuraldeep")),
         "PARSER_API_PUBLISH_PORT": "0",
         "NORMALIZATION_API_PUBLISH_PORT": "0",
         "TAXONOMY_API_PUBLISH_PORT": "0",
         "RUNTIME_API_PUBLISH_PORT": "0",
         "RUNTIME_POSTGRES_PUBLISH_PORT": "0",
         "RUNTIME_SEARXNG_PUBLISH_PORT": "0",
+        "CLICKHOUSE_HTTP_PUBLISH_PORT": "0",
+        "SEAWEEDFS_S3_PUBLISH_PORT": "0",
+        "POLARIS_API_PUBLISH_PORT": "0",
+        "POLARIS_MANAGEMENT_PUBLISH_PORT": "0",
+        "LOGICORE_EXPORT_API_PUBLISH_PORT": "0",
         "RUNTIME_DATABASE_URL": "",
         "RUNTIME_API_BEARER_TOKEN": "",
         "RUNTIME_UPSTREAM_BEARER_TOKEN": "",
+        "PARSER_AGENT_DEADLINE_SECONDS": "3600",
+        "NORMALIZATION_AGENT_DEADLINE_SECONDS": "3600",
+        "TAXONOMY_AGENT_DEADLINE_SECONDS": "3600",
+        "PARSER_AI_TIMEOUT_SECONDS": "900",
+        "RUNTIME_AUTHORING_TIMEOUT_SECONDS": "7200",
     })
     fixture = json.loads(
         (ROOT / "src" / "taxonomy_agent" / "tests" / "fixtures" / "cisco_first_hit.json").read_text(encoding="utf-8"),
@@ -218,7 +230,7 @@ def main() -> None:
         REPORT.parent.mkdir(parents=True, exist_ok=True)
         REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(report, ensure_ascii=False, indent=2))
-    except Exception:
+    except Exception as error:
         REPORT.parent.mkdir(parents=True, exist_ok=True)
         if authored and not REPORT.exists():
             REPORT.write_text(json.dumps(authored, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -233,7 +245,8 @@ def main() -> None:
             check=False,
         )
         LOGS.parent.mkdir(parents=True, exist_ok=True)
-        LOGS.write_text(logs.stdout + logs.stderr, encoding="utf-8")
+        startup_output = (getattr(error, "stdout", "") or "") + (getattr(error, "stderr", "") or "")
+        LOGS.write_text(startup_output + logs.stdout + logs.stderr, encoding="utf-8")
         raise
     finally:
         compose(environment, "down", "--remove-orphans")
