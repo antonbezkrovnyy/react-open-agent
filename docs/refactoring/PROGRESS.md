@@ -4,6 +4,254 @@
 
 ## 2026-12-24
 
+### Системная стабилизация: P0/P1 deterministic integrity gates
+
+- Текущий `9390d53b` завершился `requirement_readback_required` и не считается acceptance. Независимый read-only audit
+  текущего diff подтвердил системные причины: runtime gates обходили live records, fast/research/replay использовали разные
+  доказательства, finalizer мог опубликовать non-winning/mismatched candidate, а context/source values терялись.
+  Курс зафиксирован в `PLAN-stabilization.md`; новых live runs до закрытия P0/P1 не было.
+- Factory coverage теперь действует на live records и `persist_normalized`: uncovered unique value, missing domain и reverse
+  severity отклоняются без archive/Core writes. `unused_normalized_reasons=None` сохраняет hash/read compatibility, но не
+  отменяет safety. Negative applicability учитывает candidate mappings/conditions и не выдаёт ложные потери.
+- Единый `prove_capability` применяет type-strict value + expected type + exact `source_capture` + original context + exact
+  release. `True`, wrong capture и wrong release отклоняются на fast/research/replay. Finalizer пропускает только winning
+  candidate, проверяет draft/work hash и active release. `SemanticExample.context`/`source_value` заполняются всеми producers.
+- Typed DTO matrix подтверждает empty/field-only/profile-only/full/wrong scope; controller принимает matching scope и
+  отклоняет parser/release/schema mismatch. Parser golden contract использует реальные Parser models и обязательные goldens.
+  Transform implementation/metadata keys совпадают. Successful semantic requirement завершается succeeded trace, а structured
+  logs отбрасывают secret/RAW/upstream prose. Gateway replay failure блокирует persistence и оставляет failed run.
+- Проверки: **Normalization 323**, **Taxonomy 198 fast + 165 DB**, **Gateway 44**, root fast со schema visibility зелёный.
+  Изменения разбиваются на малые коммиты по владению; Native live acceptance всё ещё не заявлен.
+
+### Native: cancellable semantic requests и synonym-conflict gate
+
+- `eaedb1c2` / runtime `0344b199e15b47878ba6b98864e264e8` сначала запросил недопустимый downstream output
+  `informational`, затем добавил восемь synonym-capabilities вместо исправления. Normalization создала рабочий
+  `cef_severity_label=info` с full lookup, но исходная capability не могла закрыться; bundle завершился
+  `requirement_readback_required`, publication не выполнена.
+- Теперь одинаковый source/type/output под другим именем даёт `requirement_conflict` с `existing_capability`. Ошибочный
+  local request до durable creation отменяется `cancel_factory_semantic_input`; затем допускается corrected request.
+  Разные semantic components одного compound source не блокируются. Prompt требует точное значение downstream closed
+  contract и запрещает накапливать contradictory guesses.
+- Полный **Normalization 317**, **Taxonomy 196 fast + 164 DB**, ruff/pyright/import/domain/error contracts зелёные.
+  Старый failed run и evidence сохранены; следующий fresh live допускается после этих regressions.
+
+### Native: source value отделён от canonical output
+
+- `fe6efd66` / runtime `88d228e0f0314a69a5a24b75fc2a2cd0` дошёл до рабочего canonical request
+  `severity.canonical_label=info`, но resolver сравнил исходный capture `"6"` с output `"info"` и ошибочно эскалировал
+  в Parser. Parser корректно отклонил `grammar_required_for_capture_decomposition`; Factory release не опубликован.
+- `SemanticExample.source_value` теперь хранит exact исходный capture независимо от canonical `value`. Resolver и Parser
+  golden tests используют source, а candidate/active normalized replay — output. Additive `None` исключается из JSON,
+  поэтому legacy requirement identity сохраняется. Regressions покрывают exact capture proof и Parser golden payload.
+- Полный **Normalization 317**, **Taxonomy 196 fast + 163 DB**, ruff/pyright/import/domain/error contracts зелёные.
+  Старый failed run сохранён; следующий fresh live допускается только после этих проверок.
+
+### Native: requirement result integrity и canonical semantic input
+
+- `7d2c3b79` / runtime `34794a42f6164851b297711a551b1195` завершился failed после публикации Normalization release 2.
+  Первая Factory trace использовала 100 model calls и оставила четыре подробных open feedback. Первичный Normalization и
+  replay фактически содержали все capture-backed fields; Factory release не опубликован, run не acceptance.
+- Первая причина: `finalize_candidate` возвращал новый dict без `draft` и `case` после успешного publish.
+  `AuthoringNormalization` затем сам marks result failed как `normalization_draft_not_created`, а research не прикреплялся
+  к submitted case. Теперь finalizer сохраняет исходный result (`draft/case/work`) во всех success/failure outcomes.
+- Вторая причина: `actual_fields_for` сравнивал только значения и при равных `RuBackup` выбрал `device_vendor` для
+  `device.product`. Теперь field identity требует value + expected type + exact `source_capture` lineage, с детерминированным
+  порядком candidates. API regression с двумя одинаковыми значениями доказывает publication, succeeded requirement,
+  durable draft/case и правильное `device.product → device_product`.
+- Отдельный capability gap: semantic request принимал только unused captures, поэтому существующее open-domain numeric
+  severity нельзя было канонизировать без запрещённого partial map. Request теперь доказывает capture через unused или
+  normalized lineage и принимает optional `expected_value` для канонической проекции. Partial map не разрешается; Factory
+  обязан запросить canonical normalized representation через Normalization.
+- Полный **Normalization 315**, **Taxonomy 196 fast + 163 DB**, ruff/pyright/import/domain/error contracts зелёные.
+  Старый failed run и open feedback сохранены; следующий fresh live допускается после этих regressions.
+
+### Native: closed-domain semantics и review unused captures
+
+- Technical run `2c08e495` / runtime `23a3332e2a3a4033a091e0550349cb82` завершил releases/replay/restart/persistence
+  с zero feedback и сохранил `resource_path=192.0.2.10/backup/pool`. Однако acceptance снова не объявлен: semantic
+  review показал, что `device_vendor/device_product` были отброшены через prose unused reason, а severity map покрывала
+  только 0..7 и убывала до `debug` при росте числового severity. Successful self-authored replay этого не доказал.
+- D19 переносит `FieldDefinition.allowed_values` в typed observation и требует exact transformed-domain coverage для
+  каждого Factory `value_map`. Missing/incomplete domains отклоняются `factory_value_map_domain_required|mismatch`.
+  Числовой Core severity обязан быть nondecreasing (`factory_severity_map_nonmonotonic`); reverse priority канонизируется
+  в Normalization. Проверки действуют для Core и modules, не только для текущего observed key.
+- Optional `allowed_values=None` исключается из JSON/hash. Первый read-back поймал изменение legacy identity; после
+  additive-serialization fix сохранённый `2c08e495` снова загружается без hash mismatch, а новый валидатор возвращает
+  ровно `factory_value_map_domain_required:event_severity:severity` и
+  `factory_severity_map_nonmonotonic:event_severity:severity`.
+- Нормализатор больше не должен трактовать запрет invented constants как разрешение отбросить capture-backed facts.
+  Factory prompt требует просмотреть каждый unused capture: nonempty reason, constant/metadata label или «Taxonomy
+  назначит позже» не являются semantic verdict; meaningful input запрашивается через typed requirement.
+- Проверки: **Normalization 314**, **Taxonomy 196 fast + 162 DB**, ruff/pyright/import/domain/error contracts зелёные.
+  Два transient Windows `PermissionError` в Parquet tests разобраны: одиночные short/long-path tests и instrumented
+  полный DB suite зелёные, продуктовый код ради них не менялся. Fresh live ещё не заявлен.
+
+### Native: executable transform contracts и code-derived blocked verdict
+
+- Fresh `3d5487fe` / runtime `ec02bcc67cf04b32933f18485e34f277` подтвердил D18: модель сохранила и extracted IP,
+  и полный `src_raw=192.0.2.10/backup/pool`; preservation gate больше не скрывает compound source. Однако run честно
+  завершился failed до publication: модель угадывала negative examples/error codes, получила `transform_negative_evidence`
+  и `decision_mismatch` вместо завершения. Reports/traces/volumes и пять open feedback записей сохранены и разобраны.
+- Первый общий defect: `list_transform_implementations` показывал типы без executable contract, а prompt example для
+  `lowercase_v1` содержал неверный `lowercase_requires_string` вместо фактического pre-validation
+  `invalid_field_type:expected=string`. Теперь каждая implementation публикует positive/negative examples с точными
+  error codes; tests исполняют все metadata examples и сам prompt example. Инструкция запрещает угадывать contract.
+- Второй defect: `derive_verdict` выбирал `extend/new_profile` по changed candidate даже при failed registry validation,
+  поэтому честный model `blocked` превращался в `decision_mismatch`. Теперь validation issues имеют приоритет и выводят
+  `blocked`; прежний порядок draft/reuse derivation сохранён. Regression воспроизводит invalid negative example и
+  подтверждает ветки всех существующих verdict tests.
+- Полный **Normalization 314 passed**, ruff/pyright/import-linter/domain/error contracts зелёные. Старый run не
+  перезапускался вслепую; следующий fresh live допускается только после этих regression и полного пакетного gate.
+
+### Native: general partial-capture preservation gate; прежний acceptance отозван
+
+- Семантический разбор `7e1ff0ce` нашёл потерю, которую прежний smoke пропустил: из compound capture сохранился только
+  extracted IP, а полное исходное значение с resource path отсутствовало и в normalized, и в итоговом событии. Причина —
+  бинарный `used_captures`: любой transform помечал весь source использованным, поэтому Taxonomy уже не видела исходный
+  capture и не могла запросить недостающий semantic input. Технически успешный run **не считается Native acceptance**.
+- D18 вводит общий `source_coverage=full|partial` для code-owned transform implementations. Для `partial` требуется
+  независимый direct-capture lineage полного источника; extracted components при этом тоже обязательны. Нарушение даёт
+  `normalization_partial_capture_unpreserved`, оставляет source в `unused_captures` и блокирует preview/replay/publication.
+  D17 затем требует emit'ить полное normalized-значение и каждый distinct component в Native Factory.
+- Generic regression на `alpha/beta` отклоняет partial-only profile и принимает partial + complete direct source. Повторный
+  replay сохранённого release из `7e1ff0ce` теперь честно возвращает `ok:false`,
+  `normalization_partial_capture_unpreserved:map_target_ip:$.src` и восстанавливает полный source в `unused_captures`.
+  Никаких правил для конкретного path/IP/vendor в код или smoke не добавлено. Полный **Normalization 311 passed**,
+  ruff/pyright/import-linter/domain/error contracts зелёные. Fresh live запущен; результат заранее не заявляется.
+
+### Native technical run `7e1ff0ce` (acceptance отозван после semantic review)
+
+- Полный live `log-runtime-factory-research-smoke-7e1ff0ce` / runtime `042445aeeada43ae8dc92fde05c7f0fc`
+  технически завершился с `factory_live_llm_research_confirmed`, однако последующий semantic review отозвал acceptance:
+  binary capture coverage скрыл потерю части compound source. Исторические технические факты ниже сохранены, но не
+  являются доказательством полноты события. Parser/Normalization/Factory releases **1/1/1**, `normalization_research=1`,
+  `taxonomy_research=1`, semantic requirements=0, extension research не потребовался. Smoke отчитал 11 captures как
+  покрытые и unused=0; `event_type=backup_pool_group_deleted`, четыре generic modules с полной lineage.
+- Compatible variant сменил severity и device version без LLM и stale constants. Negative applicability,
+  complete event после restart, exact read-back и complete event search подтверждены. Open feedback у
+  Normalization и Taxonomy — **0**. Сохранён `factory_research_docker-7e1ff0ce.report.json`.
+- Wall-clock и usage: **232.581s total**, **27 model calls** (Normalization 16/24 tools, Taxonomy 11/14 tools).
+  Parser — deterministic fixture seed: **0.028s, 0 model/tool calls, 0 tokens**.
+  Input/output/total tokens для LLM stages — `unavailable`: provider не вернул usable metadata в persisted traces;
+  оценки не фабрикуются. Метрики сохранены в `factory_research_docker-7e1ff0ce.metrics.json`.
+
+### Native: proven capture routing, live provider proof и release-refresh replay
+
+- По сохранённому `334f27a9` подтверждён ранний отказ до LLM: Normalization отправляла Parser
+  `source_capture` без обязательного `grammar`, Parser отвечал `grammar_required_for_capture_decomposition`
+  ещё до создания requirement. Exact-доказанный существующий capture теперь остаётся в Normalization:
+  resolver возвращает `capture_proven`, Parser create/execute пропускаются, bundled research обязателен.
+  Mismatch capture не считается доказанным. Early failures сохраняют stage/capability/exception/upstream
+  в durable checkpoint и RAW-free structured events; HTTP lifecycle пишется только для валидного run ID.
+- Live `log-runtime-factory-research-smoke-0bd996b1` / runtime `2f2a863880764ae599e964b56ca21346`
+  доказал вызов Normalization LLM: шесть capabilities прошли без Parser escalation, release **2** опубликован,
+  `research_finished ok=true` и exact bundled `replay_passed`. Первичный provider-call defect закрыт.
+- Тот же run выявил следующий независимый defect и завершился HTTP 422 без успешного persistence:
+  Taxonomy internal requirement обновил Normalization до 2, а Gateway вызвал Factory persist с исходным 1
+  (`normalization_release_mismatch:expected=2:actual=1`). Gateway теперь после Factory research с
+  `requirement_id` делает полный `replay_only` перед response/persist и сохраняет authoring lineage.
+  Regression воспроизводит release 1 → 2 и требует второй parse/normalize/map перед persist.
+- Проверки первого исправления: **Normalization 307**, **Gateway 43**, ruff/pyright/import-linter/domain/error
+  contracts и общий root fast зелёные. Reports, Docker logs и volumes сохранены без завершения failed run вручную.
+- Следующий live `log-runtime-factory-research-smoke-290a2674` / runtime `9532e99a55cc4f4e90f99b922be71877`
+  дошёл до валидного Normalization candidate, но submit остановился на model/tool recovery: модель сначала передала
+  `unused_capture_reasons={}`, получила пять `missing_reasons`, затем вызвала `set_case` с standalone `name`.
+  Wrapper ошибочно превратил это в `tool_execution_failed` с советом feedback, и модель неверно заявила
+  `tool_contract_gap`. Tool slots расширять не требуется: теперь binding TypeError возвращает
+  `invalid_tool_arguments` + allowed arguments, `missing_reasons` требует один `unused_capture_reasons` dict,
+  а tool description явно запрещает standalone captures. Четыре open feedback разобраны по исходной трассе,
+  искусственно не закрывались; active Normalization остался 1. Полный повторный suite — **308 passed**.
+  Следующий live acceptance проверяет именно recovery/submit; final success заранее не заявляется.
+
+### S10/P1: model-facing tool schema visibility во всех агентах
+
+- По трассам `cc9cb633` и остановленному `62f44fda` подтверждён общий defect: Factory mutation tools принимали
+  `definition: dict`, поэтому LLM не видела closed nested schema и угадывала `value/source`, `rules/mappings`,
+  `name/value` и evidence. Reasoning только ускорил перебор неправильных форм. Пользователь выделил это как
+  важную ошибку; инвентаризация оформлена как **D16 / blocking-часть S10** в
+  `PLAN-tool-schema-visibility.md`.
+- Factory получил typed event/module/mapping/review arguments, полные generic examples в system prompt и
+  `valid_example` в validation responses; `preview_factory` теперь возвращает явный `error/recovery`.
+  Taxonomy MP получил typed `MappingEdit`; Normalization — typed atomic/profile/extraction edits, typed
+  `EvidenceCase` и `NormalizationContext`. Controller-owned parser scope/evidence не расширялись.
+- AST inventory всех decorated tools завершён: closed `dict`/`list[dict]` не осталось. Пять documented open-form
+  maps (`unused reasons`, family descriptions, feedback details) закреплены в
+  `checks/check-tool-schema-visibility.py`, включённом в root fast. OpenAI conversion regression доказывает,
+  что provider получает вложенные `constant/source/mappings/fields/evidence`, а не голый `$ref`.
+- Проверки: **Taxonomy 190 fast + 162 DB**, **Normalization 309**, focused schema/recovery tests, ruff/pyright/
+  import/domain contracts. Live acceptance после изменения tool contracts ещё обязателен и не засчитан.
+
+### Native: Taxonomy model-side failure и per-agent reasoning fallback
+
+- Live `log-runtime-factory-research-smoke-cc9cb633` / runtime `74b5712f6f1a47889e6888ae60d420b0`
+  успешно завершил Parser/Normalization, но Taxonomy сделала 98 model calls и завершила `research_blocked`.
+  Factory release не опубликован. По trace и open feedback доказано, что заявленный «architectural gap»
+  неверен: runtime связывает Core `event_type` с dictionary `module_refs`; модель создала пустой `mappings`
+  и использовала несуществующие slots `value`/`source` вместо `constant`. Два incorrect feedback остаются
+  open как evidence и не закрыты вручную. Это model-side behavior после уже исправленных code defects.
+- По решению владельца D15 provider policy — сначала `noreason`, затем reasoning только у агента, который не
+  справился. Root Compose принимает `PARSER_AGENT_ENV_FILE`, `NORMALIZATION_AGENT_ENV_FILE` и
+  `TAXONOMY_AGENT_ENV_FILE` поверх общего `AGENT_ENV_FILE`; reasoning не используется для обхода
+  transport/validation/gates и не является заранее заявленным acceptance.
+- Следующий `0aea734a` на исправленных schemas сократил Taxonomy с 98 до **22 model calls**, Normalization
+  закрыла release 2, но publication остановился на `factory_dictionary_alias_evidence_required`. Модель добавила
+  alias `Pool group deleted`, а canonical `resource_deleted` задала constant: alias replay не доказан. Gate не
+  ослаблен. System prompt и error recovery теперь явно требуют либо удалить alias, либо доказать его через
+  `normalized_field + exact value_map`; focused suite **190 passed**. Текущий retry использует reasoning только
+  у Taxonomy и то же исправленное правило, Parser/Normalization остаются `noreason`.
+- `2ad0a7de` дошёл до Taxonomy publication и persistence, но semantic acceptance нашёл ровно одно потерянное
+  значение: `event_id='603'` не попало в lineage или exact duplicate. Модель ошибочно назвала его transport-only
+  metadata. Сначала я ошибочно добавил частное имя поля в prompt; по замечанию владельца оно удалено. Итоговый
+  контракт остался общим: все normalized values — event data, отдельной metadata-секции нет, parser identity и
+  authored constants не заменяют distinct value. Бриттл prompt-text assertions тоже удалены; полезные schema/
+  validation/replay tests оставлены. Свежий acceptance запущен только после этого уточнения.
+- Следующий `2793d85c` повторил потерю уже `signature_id='603'`, поэтому правило перенесено из prompt в
+  deterministic Native validation: distinct normalized value обязан быть emitted, `unused_normalized_reasons`
+  допустим только при exact duplicate того же значения и типа в другом emitted normalized-поле. MP не затронут.
+  DB suite сначала поймал ошибочный test fixture (`source_ip` действительно имел duplicate); после замены на
+  уникальное значение полный прогон **162 passed**. Это кодовый барьер потери данных до publication, а не prompt hack.
+- `c613b717` выявил отдельный publish-order defect: active release 2 оставил `cef_version` unused, а
+  `default_transformation_research` сообщил `requirement_readback_required` только после publication. Для semantic
+  transformation requirements теперь `allow_publish=False`, candidate строится из `result["work"]`, каждая
+  capability доказывается candidate replay до `publish_draft`, затем повторяется read-back на active release.
+  Regression запрещает `publish_draft` при отсутствии capability; полный **Normalization 310 passed**. Обычный
+  `/v1/research` не изменён. Свежий live проверяет этот порядок вместе с exact-duplicate validation.
+- `fd1441e1` дошёл до publication/persistence, но semantic coverage выявил потерю `participant_ip`: Normalization
+  оставила только составной `source_path` и не выделила IP-компонент. Остальные normalized-поля были покрыты.
+  В общий Normalization prompt добавлено правило compound captures: каждый самостоятельно значимый компонент
+  испускается через registered transform, passthrough всей строки не доказывает покрытие компонентов. Частных имён
+  полей/vendor нет; `PROMPT_VERSION=normalization-v16`, goldens обновлены и прочитаны повторно. Полный повторный
+  **Normalization 310 passed**. Следующий live проверяет полное покрытие и participant role без частных prompt-хаков.
+- `492a4e09` дошёл до semantic/restart/persistence checks, но финальный invariant показал `normalization_cases=2`,
+  `normalization_research=0`. Причина — `default_transformation_research` вызывал `suggest` напрямую без durable
+  research lifecycle. Теперь capture evidence + `start_research` идут до LLM, реальный ID попадает в trajectory/result,
+  каждый исход завершается `finish_research`, исключения — `fail_research`, submitted case получает attach.
+  Regression одновременно запрещает pre-publish candidate и проверяет `status=failed` у research record;
+  полный **Normalization 310 passed**. Live acceptance требует и publication, и наличие durable research.
+- Последующий preflight исправил тот же класс и для обычного `/v1/research`: `AuthoringNormalization` принимает
+  optional existing case и finalizer до `finish_research`. Обычный API и transformation используют один controller;
+  save/publish guards сохраняют исходный blocked error, exception возвращается sanitized `exception_type` без
+  provider secret. Parser уже использует `AuthoringParser`, Taxonomy — свои `Authoring*` controllers.
+  `PLAN-live-preflight.md` фиксирует сквозные invariants: identity, replay, compound/duplicate coverage, runtime
+  refresh, persistence и sanitized errors. Все **17 API tests**, полный **Normalization 310** и root fast зелёные.
+- Первый run после controller unification поймал реальную `ingest` schema: возвращаемый объект вложен как
+  `{"evidence": {"evidence_id": ...}}`, а API читал `["evidence_id"]` и получал `KeyError`. Оба вызова исправлены
+  на `["evidence"]["evidence_id"]`, fake приведён к реальной форме. Прямое `AuthoringNormalization.research` на
+  сохранённой БД теперь `ok:true, research_id=1`; полный **Normalization 310** подтверждён повторно.
+
+### Observability: isolated Vector → VictoriaLogs profile
+
+- Root Compose получил opt-in `--profile logs`: VictoriaLogs UI/API на loopback и Vector с disk buffer в
+  project-scoped volumes. Docker source фильтрует точный `com.docker.compose.project`; Vector 0.63 запускается
+  с explicit env-interpolation flag и получает только project name/log level, не LLM/DB credentials.
+- Normalization structured events попадают в JSON Lines с project/service/runtime IDs; обычный stdout/stderr
+  всех сервисов текущего project тоже собирается. Полные LLM traces остаются в owning catalogs. Это локальный
+  UI без production authentication/TLS и без backfill до запуска collector.
+- `smoke_logs_docker.py` проверил project `log-runtime-logs-smoke-07acf0ef`: **1 текущее structured event,
+  0 unrelated-project events, UI 200**, service field `normalization`. Live `0bd996b1` дополнительно дал
+  26 run events и HTTP/read-back proof. Каждый smoke останавливает свои containers, volumes сохраняются.
+
 ### Native: evidence-mismatch diagnostics и повторная live граница
 
 - По сохранённому `eb2d6e9b` trace доказаны две конкретные причины: Core `mappings=[]` при

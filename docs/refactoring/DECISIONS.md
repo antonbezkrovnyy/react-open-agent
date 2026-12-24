@@ -28,7 +28,10 @@
 - Rust — удалить из дерева; план AUTONOMOUS_RUST_DATA_PLANE_PLAN.md — отдельный трек;
 - единый общий ERROR_CATALOG/обработка ошибок + короткие доки;
 - pyright (ужесточить), не mypy;
-- целевая система тестов + явный infra/opt-in для env-gated тестов.
+- целевая система тестов + явный infra/opt-in для env-gated тестов;
+- provider policy: сначала `noreason`, при model-side authoring failure — reasoning только у нужного агента;
+- P1: closed model-facing tool arguments обязаны иметь видимую LLM typed JSON Schema во всех агентах;
+- Native Factory: все normalized values — event data; отдельной metadata-секции сейчас нет и её не выдумывают.
 
 **Что ещё не решили:** допустимые capability-исключения (D5), финальная
 детализация единого механизма требований в agent_core (D5b) и подходов к
@@ -617,3 +620,84 @@ tool calls не превышают 60/6.
   переиндексация всех пакетов после смены модели;
 - обновить `EMBED_*` конфиг (base_url/model/2560-dim) и dimension-guard; тесты,
   пинящие размерность/`embedding_provider_dimension_mismatch`, пересобрать.
+
+## D15. Per-agent reasoning fallback
+
+Статус: **принято 2026-12-24 — сначала `noreason`, затем reasoning у агента, который не справился**.
+
+- Базовый live authoring использует `qwen4-unlim-xl-noreason`. Если конкретный агент показал model-side
+  failure (неверные аргументы/семантический тупик при рабочих contracts), для него допустим fallback на
+  `qwen4-unlim-xl` с reasoning. Другие агенты остаются на `noreason`.
+- `AGENT_ENV_FILE` задаёт общий provider config; `PARSER_AGENT_ENV_FILE`, `NORMALIZATION_AGENT_ENV_FILE` и
+  `TAXONOMY_AGENT_ENV_FILE` переопределяют его только в owning service. Env files остаются Git-ignored,
+  credentials не выводятся и не коммитятся.
+- Reasoning fallback не запускается для transport/validation/gate defects, не ослабляет validation/publication/
+  replay и не превращает failed authoring в success. Сначала исправляются доказанные code/contract bugs;
+  model variant выбирается только для оставшегося model-side поведения.
+
+## D16. Model-facing tool schemas должны быть явными во всех агентах
+
+Статус: **принято 2026-12-24 — обязательный P1 cross-agent audit**.
+
+- Closed nested tool arguments описываются typed Pydantic models; untyped `definition: dict` не должен скрывать
+  существующую доменную схему от LLM. Plain `dict` допустим только для намеренно open-form данных.
+- Фактическая `tool.args`/JSON Schema проверяется тестом, а не выводится из сигнатуры на глаз. Validation и preview
+  responses содержат actionable recovery и, для сложных nested contracts, минимальный корректный пример.
+- Inventory и критерии завершения: `docs/refactoring/PLAN-tool-schema-visibility.md`. Найденные Factory defects
+  исправляются первыми; аналогичные места в Taxonomy MP, Normalization, Parser и общих wrappers проверяются
+  обязательно до объявления среза завершённым.
+
+## D17. Native Factory: data, а не выдуманная metadata
+
+Статус: **принято 2026-12-24 — все normalized values являются данными события**.
+
+- Event/signature/message identifiers, timestamps, actors, severity, hosts, paths и другие normalized values —
+  data. Отдельной metadata-секции/контейнера сейчас нет; модель не выдумывает её и не использует
+  как причину отбрасывания значений. В общий prompt попадает только этот инвариант, без частных имён полей.
+- Parser identity или constant `event_type` не является exact duplicate normalized identifier. Такие значения
+  сохраняются в подходящем Core/module с lineage либо доказывается exact duplicate другого emitted поля.
+- Правило форсируется кодом, а не только prompt: distinct normalized value обязан быть emitted. `unused_normalized_reasons`
+  допустим только при exact duplicate того же значения и типа в другом emitted normalized-поле; prose reason
+  сам по себе не доказывает право потерять значение.
+- Acceptance покрытия проверяет фактические data values, а не наличие специальной metadata-области.
+
+## D18. Partial transforms не считаются полным покрытием capture
+
+Статус: **принято 2026-12-24 — источник частичного извлечения сохраняется как event data**.
+
+- Бинарного `used/unused` недостаточно: один transform, извлекающий компонент compound capture, не доказывает сохранность
+  остальных компонентов. Каждая code-owned implementation объявляет общий `source_coverage=full|partial` в
+  `TRANSFORM_METADATA`; частные имена captures/vendors в проверке отсутствуют.
+- Для `partial` обязателен отдельный direct-capture lineage того же источника с полным значением. Извлечённые
+  самостоятельные компоненты также сохраняются: полное значение и декомпозиция не подменяют друг друга.
+- Проверка выполняется детерминированным Normalization engine на фактическом lineage каждого preview/replay. Нарушение
+  даёт `normalization_partial_capture_unpreserved`, оставляет источник в `unused_captures` и блокирует publication.
+  Затем D17 обязывает Native Factory emit'ить и полное normalized-значение, и каждый distinct component.
+- Общий regression использует произвольный compound `alpha/beta`: один partial extraction отклоняется, а partial extraction
+  плюс полный direct source проходит. End-to-end acceptance не содержит отдельного правила для `path`, IP или vendor.
+
+## D19. Closed value maps и semantic review unused captures
+
+Статус: **принято 2026-12-24 — self-authored replay текущего значения недостаточен**.
+
+- `ObservedNormalizedField.allowed_values` переносит closed domain из Normalization в typed Factory observation. `None`
+  исключается из JSON/hash, поэтому старые evidence/releases сохраняют identity; объявленный domain входит в identity.
+- Каждый normalized `value_map` обязан иметь declared domain и покрывать ровно все source values после declared transforms.
+  Missing domain даёт `factory_value_map_domain_required`, missing/extra keys — `factory_value_map_domain_mismatch`.
+  Проверка выполняется для Core и reusable modules до publication, а не только для наблюдаемого ключа.
+- Для числового Core `event_severity` рост числа не может уменьшать итоговую severity; reverse-priority источник сначала
+  канонизируется Normalization. Нарушение — `factory_severity_map_nonmonotonic`. Это инвариант Core, не vendor rule.
+- Normalization `unused_capture_reasons` — rationale, а не code-derived verdict. Factory researcher обязан просмотреть
+  каждый unused capture и запросить meaningful значение через semantic input. Constant/metadata label или обещание
+  «Taxonomy назначит позже» не доказывает отсутствие потребителя. Запрет invented constants не разрешает потерять
+  capture-backed facts в самой Normalization. Semantic input принимает exact unused capture или exact normalized-lineage
+  capture; `expected_value` запрашивает каноническую проекцию, когда простого копирования capture недостаточно.
+  `SemanticExample.source_value` отделяет исходный capture от canonical `value`: resolver и Parser golden tests
+  используют source, normalized replay — output; additive `None` не меняет legacy requirement identity.
+  Одинаковый source/type/output под другим именем отклоняется, а ошибочный local request до durable creation можно
+  отменить `cancel_factory_semantic_input`; разные компоненты одного compound source остаются разрешены.
+- Transformation finalizer сохраняет полный research result (`draft`, `case`, `work`) после publication. Field identity
+  выводится из value + expected type + exact `source_capture` lineage, поэтому одинаковые значения разных captures не
+  переставляются местами и publication не превращается в ложный `normalization_draft_not_created`.
+- Live acceptance дополнительно проходит ручной semantic review фактического события: nonempty reason и successful
+  self-authored replay сами по себе не доказывают полноту или правильность mapping.

@@ -6,11 +6,17 @@
 
 - `REFACTORING.md` — постановка (clean break, критерии, порядок).
 - `docs/refactoring/INVENTORY.md` — факты о текущем коде (+ приложения APPENDIX_*).
-- `docs/refactoring/DECISIONS.md` — решения владельца; сверху простой текст, ниже D0–D14.
+- `docs/refactoring/DECISIONS.md` — решения владельца; сверху простой текст, ниже D0–D19.
 - `docs/refactoring/PROGRESS.md` — журнал выполненных шагов.
 - `docs/refactoring/PLAN-legacy-removal.md` — план удаления legacy и статус.
+- `docs/refactoring/PLAN-tool-schema-visibility.md` — **P1 cross-agent audit** typed model-facing schemas;
+  обязателен к завершению перед новым циклом live retries.
+- `docs/refactoring/PLAN-stabilization.md` — **обязательный этап перед коммитом текущего diff**: системные
+  error classes, P0/P1 gates и малые коммиты по владению. Выполняется до новых live runs и до S10.
+- `docs/refactoring/PLAN-live-preflight.md` — сквозной preflight research/publication/replay/persistence;
+  новый live только после всех deterministic checks.
 
-## Что уже сделано на `main` (ещё не запушено)
+## Что уже сделано на `main` (базовый `754c4a1` запушен; текущий срез ещё не коммичен)
 
 1. Web, Coordinated Workflow, Rule Orchestration и Rust crate заархивированы и
    удалены из активного дерева; coordinated-швы убраны из всех трёх агентов.
@@ -26,11 +32,16 @@
 
 ## Решения, которые уже приняты владельцем
 
-Полный реестр — `DECISIONS.md` (D0–D14). Ключевое:
+Полный реестр — `DECISIONS.md` (D0–D19). Ключевое:
 
 - Главный режим — Native; MP — только по запросу, reference обе версии (8.0/28.0).
 - LLM/агенты только для неизвестных форматов; известное — без LLM.
 - Провайдер: Neuraldeep Qwen ∞ XL (138k/16k); наблюдаемые limits 30 RPM/3 inflight; embeddings Qwen3-Embedding-4B (2560-dim).
+- Authoring сначала использует `noreason`; после model-side failure reasoning включается только у нужного агента
+  через `*_AGENT_ENV_FILE`, без смены gates или ослабления validation.
+- Все normalized values в Native — event data; отдельной metadata-секции нет. Identifiers сохраняются с lineage
+  либо доказывается exact duplicate, а не списываются как выдуманная metadata. Partial transform не считается полным
+  покрытием capture: полный источник сохраняется отдельным direct-capture правилом вместе со значимыми компонентами.
 - Web и `rust_log_data_plane` удалены/архивируются (Rust — отдельный трек `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md`).
 - Coordinated — заархивировать/удалить; вместо него х2 по агентам и СУБД (отдельная СУБД на режим).
 - Logicore Export — сохранить (вторая по важности фича).
@@ -52,8 +63,10 @@
 4. **S5 закрыт:** alias isolation, explicit MP reference, mode-scoped resources, обязательные DSN и
    PostgreSQL-only Gateway/Normalization/Taxonomy подтверждены полным root fast/DB. **S9 Logicore тоже
    завершён**. Следующий основной срез — S10 (единый ERROR_CATALOG/error handling), затем S11/S12.
-   Native live acceptance не заявлен: после diagnostics run upstream requirement research остаётся failed;
-   MP acceptance требует official SDK.
+   Сначала завершена `PLAN-stabilization.md`: runtime coverage, единый semantic proof, winning finalization,
+   evidence context, typed DTO behavior, trace/log lifecycle и Gateway failure gates. Полные **Normalization 323**,
+   **Taxonomy 198 fast + 165 DB**, **Gateway 44** и root fast зелёные. Изменения разбиваются на малые коммиты;
+   затем один fresh Native live с полным semantic review. Native acceptance и MP acceptance не заявлены.
 
 ## Правила работы (из корня)
 
