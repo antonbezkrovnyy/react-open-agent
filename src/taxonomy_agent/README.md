@@ -80,7 +80,7 @@ GET /v1/mp-artifacts/{artifact_id}/package.zip
 ```
 
 `latest-formulas` — read-only MP-only источник для независимого `logicore_export`: без list cap возвращает
-одну запись с max `taxonomy_release` на каждый `parser_id`, включая exact UTF-8 formula и её SHA-256.
+одну запись с max `taxonomy_release` на каждый `(parser_id, taxonomy reference)`, включая exact UTF-8 formula и SHA-256.
 В Factory mode он отклоняется существующим `config_mode_mismatch` guard.
 
 ZIP содержит `formula.xp`, `formulas_graph.json`, `validation.json` и `manifest.json`; повторное чтение

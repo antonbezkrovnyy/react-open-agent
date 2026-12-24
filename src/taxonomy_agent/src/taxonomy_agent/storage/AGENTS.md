@@ -10,7 +10,7 @@
   Dream and ingestion claims/final writes use owner-token CAS and absolute leases; stale decisions stay in services.
 - Repositories perform persistence and dialect-compatible upserts. Release eligibility,
   validation, stale decisions and provider policy belong to services.
-  `list_latest_artifacts` selects max `taxonomy_release` per parser (not latest `created_at`) without a cap;
+  `list_latest_artifacts` selects max `taxonomy_release` per parser+taxonomy reference (not latest `created_at`) without a cap;
   its consumer is the read-only Logicore formula source and it must stay dialect-compatible.
 - ORM objects do not escape their session. Public read helpers return domain models or
   plain dictionaries; expected data failures use catalogued `ok: false` responses.

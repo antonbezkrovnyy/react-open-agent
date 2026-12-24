@@ -17,7 +17,7 @@ from logicore_export.domain import ConversionItem, ConversionReport, LogicoreExp
 
 
 def _ordered(formulas: Iterable[XpFormula]) -> list[XpFormula]:
-    ordered = sorted(formulas, key=lambda item: (item.parser_id, item.artifact_id))
+    ordered = sorted(formulas, key=lambda item: (item.parser_id, item.taxonomy, item.artifact_id))
     for item in ordered:
         actual = hashlib.sha256(item.formula.encode("utf-8")).hexdigest()
         if actual != item.formula_sha256:
@@ -31,6 +31,7 @@ def _source_set_sha256(formulas: list[XpFormula]) -> str:
             "artifact_id": item.artifact_id,
             "parser_id": item.parser_id,
             "taxonomy_release": item.taxonomy_release,
+            "taxonomy": item.taxonomy,
             "formula_sha256": item.formula_sha256,
         }
         for item in formulas
@@ -67,6 +68,7 @@ def convert_formulas(formulas: Iterable[XpFormula]) -> LogicoreExport:
             artifact_id=source.artifact_id,
             parser_id=source.parser_id,
             taxonomy_release=source.taxonomy_release,
+            taxonomy=source.taxonomy,
             formula_sha256=source.formula_sha256,
             status="success" if success else "failure",
             error_message=error_message,

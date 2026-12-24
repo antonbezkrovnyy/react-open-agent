@@ -17,6 +17,7 @@ class XpFormula(ExportModel):
     artifact_id: str = Field(min_length=1, description="Immutable XP artifact identity used as the YAML rule UUID")
     parser_id: str = Field(min_length=1, description="Parser identity used as the YAML rule name")
     taxonomy_release: int = Field(ge=0, description="Latest Taxonomy release containing this parser artifact")
+    taxonomy: str = Field(min_length=1, description="Exact MP taxonomy reference owning this artifact")
     formula_sha256: str = Field(
         min_length=64,
         max_length=64,
@@ -32,6 +33,7 @@ class ConversionItem(ExportModel):
     artifact_id: str = Field(description="Source artifact identity")
     parser_id: str = Field(description="Parser whose latest formula was submitted")
     taxonomy_release: int = Field(ge=0, description="Taxonomy release of the submitted artifact")
+    taxonomy: str = Field(min_length=1, description="MP taxonomy reference of the submitted artifact")
     formula_sha256: str = Field(description="Source formula content identity")
     status: Literal["success", "failure"] = Field(description="Converter-owned per-rule outcome")
     error_message: str | None = Field(default=None, description="Original converter diagnostic for a failed rule")

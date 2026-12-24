@@ -10,7 +10,7 @@
 
 Что делает:
 
-- запрашивает по HTTP последнюю XP-формулу для каждого `parser_id`;
+- запрашивает по HTTP последнюю XP-формулу для каждого `(parser_id, taxonomy)`;
 - проверяет SHA-256 точного UTF-8 содержимого;
 - передаёт весь набор в normalization converter;
 - отдаёт один YAML со всеми успешными правилами;
@@ -33,7 +33,7 @@ Taxonomy DB
     │ владеет Taxonomy
     ▼
 Taxonomy /v1/mp-artifacts/latest-formulas
-    │ HTTP, последняя taxonomy_release на parser_id
+    │ HTTP, последняя taxonomy_release на parser_id + reference
     ▼
 logicore_export.sources.TaxonomyFormulaSource
     │ list[XpFormula]
@@ -85,6 +85,7 @@ Authorization header отправляется только при настрое
       "artifact_id": "content-derived-artifact-id",
       "parser_id": "rubackup.603.pool_group_deleted",
       "taxonomy_release": 8,
+      "taxonomy": "mp_siem_28.0",
       "formula_sha256": "64 lowercase hex characters",
       "formula": "TEXT = '...'\n..."
     }
@@ -94,7 +95,7 @@ Authorization header отправляется только при настрое
 
 Обязанности источника:
 
-- вернуть **одну последнюю по `taxonomy_release` запись для каждого `parser_id`**;
+- вернуть **одну последнюю по `taxonomy_release` запись для каждого `(parser_id, taxonomy)`**;
 - не включать исторические дубли;
 - передать точный текст `formula.xp` без newline normalization;
 - вычислить `formula_sha256` от тех же UTF-8 bytes;
@@ -116,6 +117,7 @@ source = XpFormula(
     artifact_id="artifact-1",
     parser_id="parser.example",
     taxonomy_release=8,
+    taxonomy="mp_siem_28.0",
     formula_sha256=hashlib.sha256(formula.encode("utf-8")).hexdigest(),
     formula=formula,
 )
@@ -136,7 +138,7 @@ report_dict = exported.report.model_dump(mode="json")
 
 ## Детерминизм и ошибки
 
-Перед конвертацией элементы сортируются по `(parser_id, artifact_id)`. Поэтому порядок ответа источника не меняет YAML или report.
+Перед конвертацией элементы сортируются по `(parser_id, taxonomy, artifact_id)`. Поэтому порядок ответа источника не меняет YAML или report.
 
 Для каждого элемента:
 
@@ -155,7 +157,7 @@ report_dict = exported.report.model_dump(mode="json")
 - валидный upstream `parser_id="appendix.xp"` зарезервирован самим конвертером: Export возвращает для него development `failure`, не допускает молчаливого исчезновения success-правила или подмены общего appendix;
 - каждый converter `success` проверяется на наличие output rule с соответствующим `artifact_id`.
 
-`source_set_sha256` вычисляется из отсортированных `artifact_id`, `parser_id`, `taxonomy_release` и `formula_sha256`. В report дополнительно записывается установленная версия `mpsiem-xp-converter`.
+`source_set_sha256` вычисляется из отсортированных `artifact_id`, `parser_id`, `taxonomy`, `taxonomy_release` и `formula_sha256`. Тот же reference записывается в каждый development item; версия конвертера указывается отдельно.
 
 ## Пример YAML
 
@@ -194,6 +196,7 @@ rules:
       "artifact_id": "artifact-broken",
       "parser_id": "parser.broken",
       "taxonomy_release": 8,
+      "taxonomy": "mp_siem_28.0",
       "formula_sha256": "64 hex characters",
       "status": "failure",
       "error_message": "Исходная диагностика конвертера"
@@ -202,6 +205,7 @@ rules:
       "artifact_id": "artifact-good",
       "parser_id": "parser.good",
       "taxonomy_release": 8,
+      "taxonomy": "mp_siem_28.0",
       "formula_sha256": "64 hex characters",
       "status": "success",
       "error_message": null
@@ -218,7 +222,10 @@ Report предназначен для разработки. Он не меня�
 |---|---|
 | `GET /v1/normalization.yml` | `application/yaml`, attachment `normalization.yml` |
 | `GET /v1/results.json` | JSON attachment `results.json` |
-| `GET /health/ready` | `{"ok": true}` |
+| `GET /health/ready` | 200 `ready`; 503 `unsupported` для non-MP target или `unavailable` при source failure |
+
+Readiness делает только lightweight Taxonomy `/health/ready` probe и проверяет `mode=mp` +
+`target_mode=mp`; формулы не скачиваются и конвертация не запускается. Ответы не содержат URL/секреты.
 
 Оба download endpoint вызывают конвертацию заново из текущего source snapshot и возвращают header:
 

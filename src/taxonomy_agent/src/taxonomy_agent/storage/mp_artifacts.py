@@ -97,13 +97,14 @@ def list_artifacts(
 
 
 def list_latest_artifacts(session: Session) -> list[MpXpArtifact]:
-    """Return every parser's maximum-release artifact without a list cap."""
+    """Return each parser+reference maximum-release artifact without a list cap."""
     latest_releases = (
         select(
             TaxonomyMpXpArtifactRecord.parser_id,
+            TaxonomyMpXpArtifactRecord.taxonomy,
             func.max(TaxonomyMpXpArtifactRecord.taxonomy_release).label("taxonomy_release"),
         )
-        .group_by(TaxonomyMpXpArtifactRecord.parser_id)
+        .group_by(TaxonomyMpXpArtifactRecord.parser_id, TaxonomyMpXpArtifactRecord.taxonomy)
         .subquery()
     )
     statement = (
@@ -112,9 +113,14 @@ def list_latest_artifacts(session: Session) -> list[MpXpArtifact]:
             latest_releases,
             and_(
                 TaxonomyMpXpArtifactRecord.parser_id == latest_releases.c.parser_id,
+                TaxonomyMpXpArtifactRecord.taxonomy == latest_releases.c.taxonomy,
                 TaxonomyMpXpArtifactRecord.taxonomy_release == latest_releases.c.taxonomy_release,
             ),
         )
-        .order_by(TaxonomyMpXpArtifactRecord.parser_id, TaxonomyMpXpArtifactRecord.artifact_id)
+        .order_by(
+            TaxonomyMpXpArtifactRecord.parser_id,
+            TaxonomyMpXpArtifactRecord.taxonomy,
+            TaxonomyMpXpArtifactRecord.artifact_id,
+        )
     )
     return [_serialize(record) for record in session.scalars(statement).all()]

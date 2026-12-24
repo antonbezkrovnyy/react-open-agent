@@ -79,7 +79,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     export_port = published_port(environment, "logicore-export", 8803)
     database_url = (
         "postgresql+psycopg://log_runtime:log-runtime-local-only@"
-        f"127.0.0.1:{postgres_port}/log_runtime"
+        f"127.0.0.1:{postgres_port}/log_runtime_mp"
     )
     os.environ.update({
         "PARSER_DATABASE_URL": database_url,
@@ -96,6 +96,8 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
     broken = store_formula("smoke.broken", 2, BROKEN_FORMULA)
 
     with httpx.Client(timeout=30) as client:
+        ready_response = client.get(f"http://127.0.0.1:{export_port}/health/ready")
+        assert ready_response.status_code == 200 and ready_response.json() == {"ok": True, "status": "ready"}
         source_response = client.get(f"http://127.0.0.1:{taxonomy_port}/v1/mp-artifacts/latest-formulas")
         source_response.raise_for_status()
         source = source_response.json()
@@ -105,12 +107,14 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         results_response.raise_for_status()
 
     assert source["total"] == 2, source
+    assert {item["taxonomy"] for item in source["items"]} == {"mp_siem_28.0"}
     assert {item["artifact_id"] for item in source["items"]} == {
         latest_good["artifact_id"],
         broken["artifact_id"],
     }, source
     yaml_text = yaml_response.text
     results = results_response.json()
+    assert {item["taxonomy"] for item in results["items"]} == {"mp_siem_28.0"}
     assert 'name: "smoke.good"' in yaml_text, yaml_text
     assert 'name: "smoke.broken"' not in yaml_text, yaml_text
     assert f"uuid: {latest_good['artifact_id']}" in yaml_text, yaml_text
@@ -143,11 +147,12 @@ def main() -> None:
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     environment = dict(os.environ)
     environment.update({
-        "PARSER_TARGET_MODE": "native",
+        "PARSER_TARGET_MODE": "mp",
+        "NORMALIZATION_MODE": "mp",
         "TAXONOMY_MODE": "mp",
         "RUNTIME_TAXONOMY_MODE": "mp",
         "TAXONOMY_REFERENCE": "mp_siem_28.0",
-        "TAXONOMY_TARGET_MODE": "native",
+        "TAXONOMY_TARGET_MODE": "mp",
         "PARSER_API_PUBLISH_PORT": "0",
         "NORMALIZATION_API_PUBLISH_PORT": "0",
         "TAXONOMY_API_PUBLISH_PORT": "0",
@@ -155,6 +160,10 @@ def main() -> None:
         "RUNTIME_API_PUBLISH_PORT": "0",
         "RUNTIME_POSTGRES_PUBLISH_PORT": "0",
         "RUNTIME_SEARXNG_PUBLISH_PORT": "0",
+        "CLICKHOUSE_HTTP_PUBLISH_PORT": "0",
+        "SEAWEEDFS_S3_PUBLISH_PORT": "0",
+        "POLARIS_API_PUBLISH_PORT": "0",
+        "POLARIS_MANAGEMENT_PUBLISH_PORT": "0",
         "RUNTIME_DATABASE_URL": "",
         "RUNTIME_API_BEARER_TOKEN": "",
         "RUNTIME_UPSTREAM_BEARER_TOKEN": "",

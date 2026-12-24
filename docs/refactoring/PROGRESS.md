@@ -4,6 +4,19 @@
 
 ## 2026-12-24
 
+### S9: Logicore readiness + reference identity, срез завершён
+
+- Logicore readiness больше не сообщает process-only `ok:true`: lightweight Taxonomy `/health/ready`
+  probe требует `mode=mp` + `target_mode=mp`. Factory/mapping-only дают 503 `unsupported`; transport/
+  contract failure — 503 `unavailable`, без URL/secrets и без formula download/conversion.
+- `latest-formulas` grouping исправлен на `(parser_id, taxonomy)`; `taxonomy` добавлен в owning payload,
+  Logicore `XpFormula`, deterministic ordering, source-set SHA-256 и каждый development item. Это
+  предотвращает silent reference collision и сохраняет consumer-visible provenance.
+- Проверки: **Logicore 21 passed**, **Taxonomy 341 fast + 7 PostgreSQL**, все lint/type/domain/error
+  contracts зелёные. Обязательный isolated Docker consumer smoke `4dc84784` прошёл readiness,
+  reference/read-back, HTTP YAML/report download и matching source-set SHA-256: 2 source formulas,
+  1 success + 1 development failure. Saturn replay/Logicore import по-прежнему не заявляются.
+
 ### S5 (storage): explicit DSN и live applicability feedback
 
 - Normalization, Taxonomy и Gateway больше не имеют implicit `*_agent.db`/`runtime_gateway.db`:
@@ -23,6 +36,13 @@
   не «чинился» под vendor: system prompt теперь требует dedicated `parser_ids/families`, а домен
   отклоняет такие conditions как `factory_condition_metadata_forbidden`. Failed requirements не
   закрывались вручную; нужен новый live replay для доказательства исправления.
+- Повторный Native run `log-runtime-factory-research-smoke-eb2d6e9b` / runtime
+  `b829519daee94e3bbf683786c69620c5` подтвердил устранение прежнего applicability loop (preview стал
+  успешным), но не прошёл: 95 model calls закончились `repeated_failed_tool_operation` на несовпадающих
+  evidence attachments. Publication отсутствует. Read-back сохранённой DB показал failed trace
+  `e6d27f213dfd4044ad04b58f8cd073f3` и два open feedback (`validation`, `repeated_failed_tool_operation`).
+  Это остаётся model/evidence-authoring limitation; третий одинаковый full run не выполнялся и оба
+  open feedback не закрывались искусственно.
 
 ### S5 (resources): mode-scoped Compose projects, volumes and databases
 

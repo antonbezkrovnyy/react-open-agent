@@ -152,6 +152,7 @@ def list_latest_mp_formulas() -> list[dict]:
                 "artifact_id": item.artifact_id,
                 "parser_id": item.parser_id,
                 "taxonomy_release": item.taxonomy_release,
+                "taxonomy": item.taxonomy,
                 "formula_sha256": item.formula_sha256,
                 "formula": item.formula.decode("utf-8"),
             }

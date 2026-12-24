@@ -52,8 +52,9 @@
 4. **Текущий срез — S5:** Gateway alias isolation, explicit MP reference и mode-scoped Compose
    projects/volumes/physical DB и обязательные standalone DSN завершены и проверены. Дальше — полный
    перевод explicit SQLite test fallback на isolated PostgreSQL и новый Native live replay после
-   Factory applicability prompt fix. Независимые следующие срезы после
-   предусловий: S9 Logicore, S11 test classification, S12 pyright strict.
+   Factory applicability prompt fix. **S9 Logicore завершён** с readiness/reference identity и HTTP
+   consumer smoke. Следующие срезы: S11 test classification, S12 pyright strict; live Native authoring
+   success по-прежнему не заявлен после последнего repeated_failed_tool_operation.
 
 ## Правила работы (из корня)
 

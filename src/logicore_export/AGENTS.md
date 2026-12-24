@@ -25,8 +25,9 @@ Import-linter контракты обязательны и не ослабляю
 ## Инварианты конвертации
 
 - Источник — только Taxonomy с `TAXONOMY_MODE=mp`; default Factory mode отклоняет MP-only endpoint через 409.
-- Источник выбирает последнюю `taxonomy_release` на `parser_id`; сервис не выбирает историю и не читает releases.
-- Все элементы сортируются по `(parser_id, artifact_id)` до converter call.
+- Источник выбирает последнюю `taxonomy_release` на `(parser_id, taxonomy reference)`; сервис не выбирает историю и не читает releases.
+- Все элементы сортируются по `(parser_id, taxonomy, artifact_id)` до converter call. `taxonomy` обязателен
+  в source contract и development report, чтобы одинаковые parser/release identities не смешивали references.
 - `formula_sha256` обязан совпадать с SHA-256 точного UTF-8 текста. Mismatch — invalid source snapshot и общий export failure, не per-rule language failure.
 - Весь набор передаётся одним `NormRulesInput` в `convert_norm_rules()`; нельзя тихо менять semantics на per-rule orchestration.
 - Cardinality `converted.results == len(source)` проверяется кодом.
@@ -36,7 +37,7 @@ Import-linter контракты обязательны и не ослабляю
 - `success` попадает в общий YAML, `failure` — только в development report с исходной диагностикой.
 - Пустой набор и all-failed набор возвращают валидный YAML с `rules: []`.
 - YAML получается только через `dump_norm_rules_to_string()`, не ручной сборкой.
-- `source_set_sha256` покрывает отсортированные artifact/parser/release/formula identities; converter version указывается отдельно.
+- `source_set_sha256` покрывает отсортированные artifact/parser/reference/release/formula identities; converter version указывается отдельно.
 
 ## HTTP-контракт
 
@@ -44,6 +45,9 @@ Import-linter контракты обязательны и не ослабляю
 - Оба attachment response содержат `X-Source-Set-Sha256`; клиент сравнивает его при раздельном скачивании.
 - Per-rule failures не меняют HTTP 200 и не отменяют успешные правила.
 - Bearer auth использует constant-time comparison; readiness не содержит секретов.
+- Readiness обязан вызывать lightweight owning `/health/ready`: только `mode=mp` + `target_mode=mp` даёт
+  `ready`; incompatible runtime — 503 `unsupported`, transport/contract failure — 503 `unavailable`.
+  Нельзя возвращать `ok:true` по одному факту запуска процесса или скачивать formulas ради readiness.
 - Source transport/contract failure — 503; unexpected assembly — 500; authentication — 401.
 - Наружу только allowlisted `ok/error/exception_type`: никаких DSN, внутренних URL, bearer tokens, upstream bodies или traceback.
 

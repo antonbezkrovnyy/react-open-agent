@@ -17,6 +17,7 @@ def formula_factory():
             artifact_id=artifact_id,
             parser_id=parser_id,
             taxonomy_release=taxonomy_release,
+            taxonomy="mp_siem_8.0",
             formula_sha256=hashlib.sha256(formula.encode("utf-8")).hexdigest(),
             formula=formula,
         )

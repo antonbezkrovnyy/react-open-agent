@@ -3,7 +3,7 @@ import hashlib
 import httpx
 import pytest
 
-from logicore_export.errors import ERROR_CATALOG, FormulaSourceError
+from logicore_export.errors import ERROR_CATALOG, FormulaSourceError, FormulaSourceModeError
 from logicore_export.sources import TaxonomyFormulaSource
 
 
@@ -21,6 +21,7 @@ def test_taxonomy_source_reads_latest_formula_contract():
                 "artifact_id": "artifact-1",
                 "parser_id": "parser.a",
                 "taxonomy_release": 8,
+                "taxonomy": "mp_siem_8.0",
                 "formula_sha256": hashlib.sha256(FORMULA.encode("utf-8")).hexdigest(),
                 "formula": FORMULA,
             }],
@@ -37,6 +38,31 @@ def test_taxonomy_source_reads_latest_formula_contract():
     assert items[0].artifact_id == "artifact-1"
     assert items[0].formula == FORMULA
     assert requests[0].url.path == "/v1/mp-artifacts/latest-formulas"
+    assert requests[0].headers["authorization"] == "Bearer upstream-secret"
+
+
+@pytest.mark.parametrize(("payload", "supported"), [
+    ({"ok": True, "mode": "mp", "target_mode": "mp"}, True),
+    ({"ok": True, "mode": "factory", "target_mode": "native"}, False),
+    ({"ok": True, "mode": "mp", "target_mode": "native"}, False),
+])
+def test_taxonomy_source_checks_lightweight_mp_readiness(payload, supported):
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json=payload)
+
+    source = TaxonomyFormulaSource(
+        "http://taxonomy.internal", bearer_token="upstream-secret", transport=httpx.MockTransport(handler),
+    )
+    if supported:
+        assert source.check_readiness() is None
+    else:
+        with pytest.raises(FormulaSourceModeError) as caught:
+            source.check_readiness()
+        assert caught.value.code == "logicore_export_source_unsupported"
+    assert [item.url.path for item in requests] == ["/health/ready"]
     assert requests[0].headers["authorization"] == "Bearer upstream-secret"
 
 

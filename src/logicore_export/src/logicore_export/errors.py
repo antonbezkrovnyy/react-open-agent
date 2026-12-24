@@ -3,6 +3,7 @@
 ERROR_CATALOG = {
     "logicore_export_api_unauthorized": "The request does not carry the configured API bearer credential.",
     "logicore_export_source_failed": "The owning XP formula source failed or returned an invalid contract.",
+    "logicore_export_source_unsupported": "The owning Taxonomy runtime is not in full MP target mode.",
     "logicore_export_failed": "The export could not be assembled because of an internal conversion failure.",
 }
 
@@ -15,6 +16,12 @@ class FormulaSourceError(RuntimeError):
     def __init__(self, exception_type: str) -> None:
         super().__init__(self.code)
         self.exception_type = exception_type
+
+
+class FormulaSourceModeError(FormulaSourceError):
+    """The reachable source is explicitly incompatible with MP-only export."""
+
+    code = "logicore_export_source_unsupported"
 
 
 class ExportHttpError(RuntimeError):

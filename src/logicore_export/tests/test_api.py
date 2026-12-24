@@ -3,7 +3,7 @@ import yaml
 
 from logicore_export.config import Settings
 from logicore_export.entrypoints.api import create_app
-from logicore_export.errors import ERROR_CATALOG, FormulaSourceError
+from logicore_export.errors import ERROR_CATALOG, FormulaSourceError, FormulaSourceModeError
 
 
 GOOD_FORMULA = "TEXT = '{$a=WORD}'\nmsgid = $a\n"
@@ -18,6 +18,10 @@ class StubSource:
         if self._error is not None:
             raise self._error
         return self._items
+
+    def check_readiness(self):
+        if self._error is not None:
+            raise self._error
 
 
 def test_http_downloads_yaml_and_development_report(formula_factory):
@@ -42,6 +46,27 @@ def test_http_downloads_yaml_and_development_report(formula_factory):
     assert report["succeeded"] == 1
     assert report["failed"] == 1
     assert report_response.headers["x-source-set-sha256"] == yaml_response.headers["x-source-set-sha256"]
+
+
+def test_readiness_distinguishes_ready_unsupported_and_unavailable_sources():
+    with TestClient(create_app(Settings(_env_file=None), source=StubSource())) as client:
+        ready = client.get("/health/ready")
+    assert ready.status_code == 200 and ready.json() == {"ok": True, "status": "ready"}
+
+    unsupported_source = StubSource(error=FormulaSourceModeError("SourceMode"))
+    with TestClient(create_app(Settings(_env_file=None), source=unsupported_source)) as client:
+        unsupported = client.get("/health/ready")
+    assert unsupported.status_code == 503
+    assert unsupported.json()["status"] == "unsupported"
+    assert unsupported.json()["error"] == "logicore_export_source_unsupported"
+    assert "logicore_export_source_unsupported" in ERROR_CATALOG
+
+    unavailable_source = StubSource(error=FormulaSourceError("ConnectError"))
+    with TestClient(create_app(Settings(_env_file=None), source=unavailable_source)) as client:
+        unavailable = client.get("/health/ready")
+    assert unavailable.status_code == 503
+    assert unavailable.json()["status"] == "unavailable"
+    assert unavailable.json()["error"] == "logicore_export_source_failed"
 
 
 def test_http_authentication_uses_stable_error(formula_factory):

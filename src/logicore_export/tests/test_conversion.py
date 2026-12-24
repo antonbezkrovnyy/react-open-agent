@@ -98,6 +98,18 @@ def test_source_order_does_not_change_export(formula_factory):
     assert forward == reverse
 
 
+def test_taxonomy_reference_is_part_of_source_and_report_identity(formula_factory):
+    legacy = formula_factory("artifact-1", "parser.a", 1, GOOD_FORMULA)
+    modern = legacy.model_copy(update={"taxonomy": "mp_siem_28.0"})
+
+    legacy_export = convert_formulas([legacy])
+    modern_export = convert_formulas([modern])
+
+    assert legacy_export.report.source_set_sha256 != modern_export.report.source_set_sha256
+    assert legacy_export.report.items[0].taxonomy == "mp_siem_8.0"
+    assert modern_export.report.items[0].taxonomy == "mp_siem_28.0"
+
+
 def test_formula_identity_is_checked_before_conversion(formula_factory):
     source = formula_factory("artifact-1", "parser.a", 1, GOOD_FORMULA)
     mismatched = source.model_copy(update={"formula_sha256": "0" * 64})

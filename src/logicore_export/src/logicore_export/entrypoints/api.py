@@ -9,7 +9,7 @@ import uvicorn
 
 from logicore_export.config import Settings
 from logicore_export.domain import LogicoreExport
-from logicore_export.errors import ExportHttpError, FormulaSourceError
+from logicore_export.errors import ExportHttpError, FormulaSourceError, FormulaSourceModeError
 from logicore_export.services import convert_formulas
 from logicore_export.sources import FormulaSource, TaxonomyFormulaSource
 
@@ -61,8 +61,25 @@ def create_app(settings: Settings | None = None, *, source: FormulaSource | None
             ) from error
 
     @app.get("/health/ready")
-    def ready() -> dict[str, bool]:
-        return {"ok": True}
+    def ready() -> Response:
+        """Report source support honestly without triggering conversion or formula downloads."""
+        try:
+            formula_source.check_readiness()
+        except FormulaSourceModeError as error:
+            return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content={
+                "ok": False,
+                "status": "unsupported",
+                "error": "logicore_export_source_unsupported",
+                "exception_type": error.exception_type,
+            })
+        except FormulaSourceError as error:
+            return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content={
+                "ok": False,
+                "status": "unavailable",
+                "error": "logicore_export_source_failed",
+                "exception_type": error.exception_type,
+            })
+        return JSONResponse(status_code=200, content={"ok": True, "status": "ready"})
 
     @app.get("/v1/normalization.yml", dependencies=[Depends(authorize)])
     def download_normalization() -> Response:

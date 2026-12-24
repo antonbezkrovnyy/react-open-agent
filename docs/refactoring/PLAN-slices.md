@@ -246,6 +246,10 @@ CLI workers и проверки описаны в `PROGRESS.md`/`src/taxonomy_ag
 
 ### S9. Logicore как проверенный MP consumer (D4)
 
+**Статус: реализовано 2026-12-24.** Readiness ready/unsupported/unavailable, parser+reference grouping
+и consumer payload/hash/report подтверждены unit/PostgreSQL и isolated HTTP smoke. External Saturn
+replay/Logicore import не заявляются.
+
 - **Спецификация:** сохранить `logicore_export` как независимый optional MP-only
   exporter и проверить его как MP consumer: readiness явно показывает
   `unsupported` (не `ok:true`) в Factory/при нерабочем export (`INVENTORY.md:118-120`);
