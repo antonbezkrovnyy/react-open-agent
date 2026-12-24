@@ -316,9 +316,9 @@ read-back/replay, consumers и retention.
 - как согласуются archive + SQL + ClickHouse без распределённой транзакции;
 - ~~несоответствие `RUNTIME_STATE_DATABASE_URL`~~: Compose audit по умолчанию получает тот же
   selected-mode DSN, что и pipeline; standalone override остаётся явным;
-- local SQLite больше не выбирается production по умолчанию: DSN обязателен; explicit per-test SQLite
-  остаётся временным fallback до isolated-PostgreSQL перевода. Parquet остаётся isolated-test projection
-  fallback и не подменяет root Iceberg.
+- ~~local SQLite fallback~~: S5 завершил PostgreSQL-only runtime/tests с guarded unique disposable DB;
+  implicit и explicit SQLite execution paths удалены из трёх stores. Parquet остаётся isolated-test
+  projection fallback и не подменяет root Iceberg.
 
 ## D7. Retention и cleanup policy
 

@@ -1,8 +1,13 @@
 import json
+import os
+import re
 from collections.abc import Callable
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from normalization_agent.domain.models.registry import (
     FieldDefinition,
     NormalizationContext,
@@ -39,14 +44,78 @@ SEVERITY_IMPORTANCE = {
 }
 
 
+POSTGRES_TEST_FILES = {
+    "test_analysis.py",
+    "test_api.py",
+    "test_durable_traces.py",
+    "test_dream_runner.py",
+    "test_factory_control_plane.py",
+    "test_factory_event.py",
+    "test_factory_iceberg.py",
+    "test_factory_materialization.py",
+    "test_factory_persistence.py",
+    "test_factory_research.py",
+    "test_factory_research_errors.py",
+    "test_ingestion.py",
+    "test_mp_artifacts.py",
+    "test_runtime.py",
+    "test_runtime_28.py",
+    "test_semantic_storage.py",
+    "test_storage.py",
+    "test_traces.py",
+}
+TEST_DATABASE_NAME = re.compile(r"^parser_test(_gw\d+)?$")
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if (
+            item.path.name in POSTGRES_TEST_FILES
+            or "taxonomy_service" in item.fixturenames
+            or "postgres_database" in item.fixturenames
+        ):
+            item.add_marker(pytest.mark.db)
+
+
+@pytest.fixture
+def isolated_postgres_database():
+    """Create and later drop only one unique former-SQLite test database."""
+    from taxonomy_agent.storage.db import SCHEMA_READY, engine_for
+
+    base = make_url(os.getenv(
+        "PARSER_DATABASE_URL",
+        "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test",
+    ))
+    if base.drivername != "postgresql+psycopg" or TEST_DATABASE_NAME.fullmatch(base.database or "") is None:
+        pytest.fail("Taxonomy isolated tests require parser_test(_gwN) PostgreSQL")
+    name = f"taxonomy_test_{uuid4().hex}"
+    url = base.set(database=name).render_as_string(hide_password=False)
+    admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as connection:
+            connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
+        yield url
+        engine_for(url).dispose()
+        SCHEMA_READY.discard(url)
+        with admin.connect() as connection:
+            connection.exec_driver_sql(f'DROP DATABASE "{name}"')
+    finally:
+        admin.dispose()
+
+
 @pytest.fixture(autouse=True)
-def isolate_taxonomy_mode(monkeypatch, tmp_path, request):
-    """Keep root/shell MP selection from changing default-Native test contracts."""
+def isolate_taxonomy_mode(monkeypatch, request):
+    """Keep ambient modes out of tests and route every registry consumer to isolated PostgreSQL."""
     monkeypatch.delenv("TAXONOMY_MODE", raising=False)
     monkeypatch.delenv("TAXONOMY_TARGET_MODE", raising=False)
     monkeypatch.setenv("TAXONOMY_REFERENCE", "mp_siem_8.0")
-    if "postgres_database" not in request.fixturenames:
-        monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'default-taxonomy.db'}")
+    if "postgres_database" in request.fixturenames:
+        return
+    if request.node.get_closest_marker("db") is not None:
+        selected = request.getfixturevalue("isolated_postgres_database")
+    else:
+        selected = "postgresql+psycopg://unused:unused@127.0.0.1/unused"
+    monkeypatch.setenv("TAXONOMY_DATABASE_URL", selected)
 
 
 @pytest.fixture(scope="session")
@@ -223,11 +292,8 @@ def normalization_service(field_metadata: list[FieldDefinition]) -> RuntimeNorma
 
 @pytest.fixture
 def taxonomy_service(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     normalization_service: RuntimeNormalization,
 ) -> RuntimeMpTaxonomy:
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'taxonomy.db'}")
     return RuntimeMpTaxonomy(
         normalization_service,
         taxonomy="mp_siem_8.0",

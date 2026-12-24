@@ -51,7 +51,6 @@ def test_covered_observation_deduplicates_and_never_calls_llm(
 def test_native_covered_observation_uses_factory_without_llm(
     tmp_path, monkeypatch, normalization_result, observation, replay_data, field_metadata,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-ingestion.db'}")
     service = ingestion_service.RuntimeNativeTaxonomy(real_normalization_service(replay_data, field_metadata))
     assert service.publish_genesis(empty_genesis(observation))["ok"] is True
     metadata = {

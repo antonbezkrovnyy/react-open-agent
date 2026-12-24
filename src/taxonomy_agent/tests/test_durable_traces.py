@@ -11,7 +11,6 @@ from test_factory import make_record, make_snapshot, normalized_rule, origin_fie
 
 
 def test_durable_trajectory_is_queryable_before_final_status(tmp_path, monkeypatch):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'traces.db'}")
     path = tmp_path / "trace.jsonl"
     recorder = durable_trajectory(path, {"parser_id": "custom.event"}, {
         "runtime_run_id": "f" * 32,
@@ -49,7 +48,6 @@ def test_durable_trajectory_is_queryable_before_final_status(tmp_path, monkeypat
 
 
 def test_factory_api_trace_is_visible_during_research(tmp_path, monkeypatch):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'api-traces.db'}")
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
     seen = {}

@@ -8,7 +8,6 @@ from taxonomy_agent.services import traces as trace_service
 
 
 def test_trace_roundtrip_has_all_release_scopes_and_no_host_path(monkeypatch, tmp_path):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'catalog.db').as_posix()}")
     trace_id = "a" * 32
     runtime_run_id = "b" * 32
     path = tmp_path / "trace.jsonl"
@@ -44,7 +43,6 @@ def test_trace_roundtrip_has_all_release_scopes_and_no_host_path(monkeypatch, tm
 
 def test_retention_preserves_running_traces(monkeypatch, tmp_path):
     # D7: retention prunes only completed work; active running traces are never deleted.
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'catalog.db').as_posix()}")
 
     def save(trace_id: str, status: str) -> None:
         path = tmp_path / f"{trace_id}.jsonl"
@@ -78,7 +76,6 @@ def test_retention_preserves_running_traces(monkeypatch, tmp_path):
 
 
 def test_invalid_or_missing_trace_is_rejected(monkeypatch, tmp_path):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'invalid.db').as_posix()}")
     invalid = tmp_path / "invalid.jsonl"
     invalid.write_text("not-json\n", encoding="utf-8")
     with pytest.raises(ValueError, match="taxonomy_trace_invalid"):

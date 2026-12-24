@@ -53,7 +53,6 @@ def ready_case(factory, record, *, case_id="case-1", base=None, fill_reason=True
 
 
 def test_equals_applicability_also_has_controller_derived_negative_case(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-equals-negative.db'}")
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
     origin = next(item for item in make_snapshot().modules if item.name == "origin_v1")
@@ -144,7 +143,6 @@ def test_legacy_mapping_without_unused_reasons_keeps_content_identity():
 
 
 def test_meaningful_normalized_field_requires_mapping_or_reason(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-unused-field.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({
         "event_kind": ("string", "backup_job"),
@@ -167,7 +165,6 @@ def test_meaningful_normalized_field_requires_mapping_or_reason(tmp_path, monkey
 
 
 def test_reuse_review_and_case_form_errors(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-form-errors.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
@@ -187,7 +184,6 @@ def test_reuse_review_and_case_form_errors(tmp_path, monkeypatch, normalization_
 
 
 def test_case_reason_is_required_before_submit(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-reason.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record, fill_reason=False)
@@ -198,7 +194,6 @@ def test_case_reason_is_required_before_submit(tmp_path, monkeypatch, normalizat
 
 
 def test_submitted_hash_change_and_publication_failures(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-publication-errors.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
@@ -217,7 +212,6 @@ def test_submitted_hash_change_and_publication_failures(tmp_path, monkeypatch, n
 
 
 def test_publish_and_replay_errors(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-replay-errors.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
@@ -238,7 +232,6 @@ def test_publish_and_replay_errors(tmp_path, monkeypatch, normalization_service)
 
 
 def test_genesis_save_only_does_not_publish(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-save-only.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session, cases, validation, preview = ready_case(factory, record)
@@ -251,7 +244,6 @@ def test_genesis_save_only_does_not_publish(tmp_path, monkeypatch, normalization
 
 
 def test_draft_save_failure_does_not_publish(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-save-errors.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     published = factory.publish_genesis(rich_genesis())

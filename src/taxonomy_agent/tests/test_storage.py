@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import inspect
 
 from taxonomy_agent.domain.models.mapping import MappingDefinition
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
@@ -35,8 +35,8 @@ EXPECTED_TABLES = {
 }
 
 
-def test_migration_roundtrip_uses_only_owned_tables(tmp_path):
-    target = create_engine(f"sqlite:///{tmp_path / 'migration.db'}")
+def test_migration_roundtrip_uses_only_owned_tables():
+    target = engine()
     migrate(target)
     assert set(inspect(target).get_table_names()) == EXPECTED_TABLES
     migrate(target, "base")

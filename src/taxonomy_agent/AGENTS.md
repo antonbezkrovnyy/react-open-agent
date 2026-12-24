@@ -153,8 +153,8 @@ text/content_hash. Индекс
   `record_id` в общем projection search. Partial
   coverage не отдаёт частичное событие: `materialization_required|materialization_incomplete|stale|failed` явно
   различаются. `materialize=never` не пишет, `auto` достраивает только отсутствующие projections.
-- `TAXONOMY_DATABASE_URL` обязателен: implicit `taxonomy_agent.db` удалён. Явный per-test SQLite остаётся
-  временным isolated-test fallback до полного PostgreSQL перевода S5.
+- `TAXONOMY_DATABASE_URL` обязателен и принимает только `postgresql+psycopg`. Registry tests используют
+  guarded shared fixture либо unique disposable PostgreSQL DB; SQLite fallback удалён.
 - `TAXONOMY_MODE` default `factory`; MP включается только явным `TAXONOMY_MODE=mp`. Одна физическая БД имеет
   один active semantic registry: nonempty MP/Factory scope отклоняется с `config_mode_mismatch` до mutations.
 - Factory `/v1/map` дополнительно принимает record/tenant/received/raw_reference и возвращает typed

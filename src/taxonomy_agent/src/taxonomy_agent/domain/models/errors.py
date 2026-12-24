@@ -433,6 +433,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Supply the configured bearer token"),
     _spec("TAXONOMY_DATABASE_URL is required", "Taxonomy storage DSN is missing",
           "Set an explicit TAXONOMY_DATABASE_URL; no local SQLite file is created implicitly"),
+    _spec("taxonomy_database_url_requires_postgresql", "Taxonomy storage requires PostgreSQL with psycopg",
+          "Use postgresql+psycopg:// on an isolated database; SQLite and other drivers are not supported"),
     _spec("database_not_ready", "Taxonomy Registry database is not ready",
           "Check PostgreSQL connectivity and migrations before retrying"),
     _spec("taxonomy_maintenance_failed", "Stale taxonomy mappings failed fresh normalization replay before research",

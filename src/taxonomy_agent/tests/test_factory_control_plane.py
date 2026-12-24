@@ -167,7 +167,6 @@ def test_empty_factory_has_no_snapshot_and_genesis_evidence_failure_publishes_no
     normalization_service,
     observation,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory.db'}")
     service = RuntimeNativeTaxonomy(normalization_service)
 
     assert service.load_active() is None
@@ -205,7 +204,6 @@ def test_subsequent_factory_draft_roundtrip_uses_exact_base_and_pure_evolution_g
     monkeypatch,
     normalization_service,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-evolution.db'}")
     service = RuntimeNativeTaxonomy(normalization_service)
     genesis = rich_genesis()
     assert service.publish_genesis(genesis)["ok"] is True
@@ -269,7 +267,6 @@ def test_factory_publication_rechecks_active_version_and_hash_after_save(
     normalization_service,
     observation,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-stale.db'}")
     service = RuntimeNativeTaxonomy(normalization_service)
     assert service.publish_genesis(empty_genesis(observation))["ok"] is True
     active = service.load_active()
@@ -353,7 +350,6 @@ def test_factory_active_content_prevents_existing_and_new_mp_service_writes(
     observation,
     candidate: TaxonomySnapshot,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-scope.db'}")
     existing_mp = RuntimeMpTaxonomy(normalization_service, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     factory = RuntimeNativeTaxonomy(normalization_service)
     assert factory.publish_genesis(empty_genesis(observation))["ok"] is True
@@ -380,7 +376,7 @@ def test_nonempty_mp_0006_upgrade_preserves_release_and_mapping_reads(
     replay_data,
     field_metadata,
 ):
-    url = f"sqlite:///{tmp_path / 'mp-upgrade.db'}"
+    url = os.environ["TAXONOMY_DATABASE_URL"]
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", url)
     target = create_engine(url)
     migrate(target, "0006")
@@ -425,7 +421,6 @@ def test_factory_http_map_builds_typed_input_and_research_never_starts_mp_work(
     replay_data,
     field_metadata,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-api.db'}")
     normalization = real_normalization_service(replay_data, field_metadata)
     service = RuntimeNativeTaxonomy(normalization)
     settings = ApiSettings(trace_dir=str(tmp_path / "traces"))
@@ -492,7 +487,6 @@ def test_factory_rejects_mp_only_artifact_routes_before_store_writes(
     normalization_service,
     normalization_result,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-mp-routes.db'}")
     service = RuntimeNativeTaxonomy(normalization_service)
     map_payload = {
         "normalization": normalization_result.model_dump(mode="json"),

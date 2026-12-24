@@ -22,7 +22,6 @@ from test_factory import make_record, make_snapshot, normalized_rule, origin_fie
 
 
 def test_empty_workbench_requires_origin_then_publishes_genesis_and_replay(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     valid_snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
@@ -73,7 +72,6 @@ def test_empty_workbench_requires_origin_then_publishes_genesis_and_replay(tmp_p
 
 
 def test_finalize_rejects_unsubmitted_candidate_without_publication(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-rejected.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")
@@ -85,7 +83,6 @@ def test_finalize_rejects_unsubmitted_candidate_without_publication(tmp_path, mo
 
 
 def test_tool_loop_uses_code_derived_submit_instead_of_terminal_model_json(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-loop.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     valid_snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
@@ -166,7 +163,6 @@ def test_tool_loop_uses_code_derived_submit_instead_of_terminal_model_json(tmp_p
 
 
 def test_agent_semantic_request_skips_terminal_and_publication(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-requirement.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     record = record.model_copy(update={
@@ -214,7 +210,6 @@ def test_agent_semantic_request_skips_terminal_and_publication(tmp_path, monkeyp
 
 
 def test_invalid_terminal_without_submit_preserves_schema_diagnostics(tmp_path, monkeypatch, normalization_service):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-research-invalid-response.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     session = FactorySession("task", record, None, run_id="run-1", case_id="case-1")

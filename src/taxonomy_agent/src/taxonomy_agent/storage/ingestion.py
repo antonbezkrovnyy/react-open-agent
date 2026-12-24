@@ -1,7 +1,6 @@
 """Persistent typed taxonomy outbox with atomic admission and owner-token CAS leases."""
 
 from datetime import datetime, timedelta
-import json
 from uuid import uuid4
 
 from normalization_agent.domain.models.registry import NormalizationResult
@@ -97,35 +96,11 @@ def enqueue(session: Session, mode: str, normalized: NormalizationResult | dict,
         "created_at": now,
         "updated_at": now,
     }
-    if session.get_bind().dialect.name == "sqlite":
-        inserted = session.execute(text(
-            "INSERT INTO taxonomy_ingestion_outbox "
-            "(ingestion_id, mode, normalized, parser_release, normalization_release, factory_record, task, status, "
-            "attempts, trace_path, created_at, updated_at) "
-            "SELECT :ingestion_id, :mode, :normalized, :parser_release, :normalization_release, :factory_record, "
-            ":task, 'pending', 0, :trace_path, :created_at, :updated_at "
-            "WHERE (SELECT COUNT(*) FROM taxonomy_ingestion_outbox "
-            "WHERE status IN ('pending', 'running', 'failed')) < :max_pending "
-            "ON CONFLICT (ingestion_id) DO NOTHING RETURNING ingestion_id"
-        ), {
-            **values,
-            "normalized": json.dumps(values["normalized"], ensure_ascii=False, sort_keys=True),
-            "factory_record": json.dumps(values["factory_record"], ensure_ascii=False, sort_keys=True),
-            "created_at": now.isoformat(),
-            "updated_at": now.isoformat(),
-            "max_pending": max_pending,
-        }).scalar_one_or_none()
-        if inserted is None:
-            existing = session.get(TaxonomyIngestionRecord, identifier)
-            if existing is not None:
-                return {**_to_dict(existing), "deduplicated": True}
-            raise RuntimeError("taxonomy_ingestion_backpressure")
-    else:
-        inserted = session.execute(insert_for(session, TaxonomyIngestionRecord).values(
-            **values,
-        ).on_conflict_do_nothing(
-            index_elements=[TaxonomyIngestionRecord.ingestion_id],
-        ).returning(TaxonomyIngestionRecord.ingestion_id)).scalar_one_or_none()
+    inserted = session.execute(insert_for(session, TaxonomyIngestionRecord).values(
+        **values,
+    ).on_conflict_do_nothing(
+        index_elements=[TaxonomyIngestionRecord.ingestion_id],
+    ).returning(TaxonomyIngestionRecord.ingestion_id)).scalar_one_or_none()
     record = session.get(TaxonomyIngestionRecord, identifier)
     if record is None:
         raise RuntimeError("taxonomy_ingestion_not_found")

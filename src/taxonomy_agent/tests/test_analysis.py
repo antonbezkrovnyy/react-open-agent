@@ -1,8 +1,6 @@
 """Deterministic taxonomy trace/feedback analysis and baseline behavior."""
 
 import json
-import os
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -19,7 +17,6 @@ from taxonomy_agent.storage.feedback import list_feedback, report_feedback
 
 
 def configure(monkeypatch, tmp_path, parser_ids):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'analysis.db').as_posix()}")
 
     class Service:
         def __init__(self, taxonomy="mp_siem_8.0"):
@@ -39,8 +36,8 @@ def configure(monkeypatch, tmp_path, parser_ids):
     monkeypatch.setattr(analysis_service, "RuntimeMpTaxonomy", Service)
 
 
-def put_trace(trace_id, *, status="failed", runtime_run_id="a" * 32):
-    path = Path(os.environ["TAXONOMY_DATABASE_URL"].removeprefix("sqlite:///") + f"-{trace_id}.jsonl")
+def put_trace(trace_id, tmp_path, *, status="failed", runtime_run_id="a" * 32):
+    path = tmp_path / f"{trace_id}.jsonl"
     path.write_text(
         json.dumps({"trace_id": trace_id, "event": "trace_start", "runtime_run_id": runtime_run_id}) + "\n"
         + json.dumps({"trace_id": trace_id, "event": "tool_call", "duplicate": True}) + "\n"
@@ -67,7 +64,7 @@ def put_trace(trace_id, *, status="failed", runtime_run_id="a" * 32):
 def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch, tmp_path):
     parser_ids = [f"custom.event.{index}" for index in range(5)]
     configure(monkeypatch, tmp_path, parser_ids)
-    put_trace("trace-failure")
+    put_trace("trace-failure", tmp_path)
     with session_scope() as session:
         feedback = report_feedback(
             session,
@@ -105,7 +102,7 @@ def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch
 
 def test_failed_analysis_does_not_advance_baseline(monkeypatch, tmp_path):
     configure(monkeypatch, tmp_path, ["custom.event.new"])
-    put_trace("trace-failure")
+    put_trace("trace-failure", tmp_path)
     monkeypatch.setattr(
         analysis_service.analysis_repository,
         "put_findings",

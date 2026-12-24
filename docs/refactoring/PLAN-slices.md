@@ -150,11 +150,11 @@ read-back; SQLite online backups открыты read-only и сверены. П�
 
 ### S5. Отдельная СУБД на режим + единая конфигурация с fail-fast + MP reference (D6 + D2)
 
-**Частично:** Gateway alias isolation и explicit MP reference завершены. Mode-scoped Compose projects/
-volumes/physical DB + selected audit/Polaris DSN проверены green Factory restart smoke и fresh MP
-Postgres. Standalone DSN теперь обязательны без implicit local files; root DB выполняет все 78/110/7.
-Gateway и Normalization переведены на guarded isolated PostgreSQL (37+5 и 161+142, zero leftovers).
-Остаётся перевод Taxonomy SQLite suites; S5 не закрыт.
+**Статус: выполнено 2026-12-24.** Gateway alias isolation, explicit MP reference, mode-scoped
+projects/volumes/physical DB, selected audit/Polaris DSN и обязательные standalone DSN реализованы.
+Gateway/Normalization/Taxonomy переведены на guarded isolated PostgreSQL; финальные root DB counts —
+78/161/159/37, root fast зелёный, leftover test DBs нет. Live limitations не входят в этот фактический
+storage/config closure и отслеживаются отдельно.
 
 - **Спецификация:** Native и MP — отдельные СУБД/registries/volumes на режим.
   Один согласованный набор env/defaults без противоречий code-vs-Compose.

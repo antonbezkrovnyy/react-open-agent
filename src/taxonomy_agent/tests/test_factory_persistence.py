@@ -84,7 +84,6 @@ def make_envelope(*, tenant_id="tenant-a", fields=None, raw_reference="opaque://
 
 
 def make_service(tmp_path, monkeypatch, normalization_service, core=None):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-persistence.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     archive = FactoryArchiveStore(tmp_path / "archive")
     return FactoryPersistenceService(factory, archive, core or FakeCore()), archive
@@ -422,7 +421,6 @@ def test_persistence_endpoint_uses_typed_expected_result(
     normalization_service,
     normalization_result,
 ):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-persist-api.db'}")
     factory = RuntimeNativeTaxonomy(normalization_service)
     expected = make_envelope().expected
     captured = {}

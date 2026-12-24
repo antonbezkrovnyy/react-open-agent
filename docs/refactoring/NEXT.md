@@ -49,14 +49,11 @@
 3. **P0 выполнен:** run `p0-20261223T225937Z` содержит restore-checked PostgreSQL/
    SQLite archives и manifest. S5/S13 разблокированы; destructive операции всё равно
    только отдельными срезами и после проверки manifest.
-4. **Текущий срез — S5:** Gateway alias isolation, explicit MP reference и mode-scoped Compose
-   projects/volumes/physical DB и обязательные standalone DSN завершены и проверены. Дальше — полный
-   перевод оставшихся Taxonomy SQLite suites на isolated PostgreSQL и live verification
-   evidence diagnostics. Gateway переведён на per-test PostgreSQL databases: 37 DB + 5 fast passed,
-   zero leftover test DBs. Native live verification фиксируется в PROGRESS после фактического прогона.
-   **S9 Logicore завершён** с readiness/reference identity и HTTP
-   consumer smoke. Следующие срезы: S11 test classification, S12 pyright strict; live Native authoring
-   success по-прежнему не заявлен после последнего repeated_failed_tool_operation.
+4. **S5 закрыт:** alias isolation, explicit MP reference, mode-scoped resources, обязательные DSN и
+   PostgreSQL-only Gateway/Normalization/Taxonomy подтверждены полным root fast/DB. **S9 Logicore тоже
+   завершён**. Следующий основной срез — S10 (единый ERROR_CATALOG/error handling), затем S11/S12.
+   Native live acceptance не заявлен: после diagnostics run upstream requirement research остаётся failed;
+   MP acceptance требует official SDK.
 
 ## Правила работы (из корня)
 

@@ -72,7 +72,6 @@ class StoreReader:
 
 
 def make_search(tmp_path, monkeypatch, snapshot, envelopes, projection_store=None):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'materialization.db'}")
     ensure_schema()
     archive = FactoryArchiveStore(tmp_path / "archive")
     for envelope in envelopes:
@@ -393,7 +392,6 @@ def test_all_field_types_are_returned_with_typed_values(tmp_path, monkeypatch):
 
 
 def test_catalog_failure_is_raised_when_row_never_materializes(tmp_path, monkeypatch):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'catalog.db'}")
     ensure_schema()
     values = {
         "generation_id": "g1",

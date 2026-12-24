@@ -37,6 +37,19 @@
   reference/read-back, HTTP YAML/report download и matching source-set SHA-256: 2 source formulas,
   1 success + 1 development failure. Saturn replay/Logicore import по-прежнему не заявляются.
 
+### S5 (Taxonomy + closure): SQLite fallback удалён из всех runtime stores
+
+- Former SQLite Taxonomy suites переведены на unique `taxonomy_test_<uuid>` PostgreSQL DB; owning
+  `taxonomy_service`/`postgres_database` автоматически маркируют DB tests, pure config/container tests
+  используют non-connecting placeholder и не получают fallback. Девять boundary tests были явно
+  классифицированы после fast failure, без скрытия ошибок.
+- SQLite upsert/admission/process-lock fallback удалены; `taxonomy_database_url_requires_postgresql`
+  каталогизирован и покрыт negative test. Migration roundtrip выполняется на PostgreSQL.
+- Проверки: **Taxonomy 159 DB + 190 fast + 4 baseline**, **0 leftover `taxonomy_test_*` databases**.
+  Финальный root DB: **Parser 78 + Normalization 161 + Taxonomy 159 + Gateway 37 passed**; root fast
+  также полностью зелёный. Таким образом S5 закрыт целиком: aliases/reference, mode-scoped resources,
+  explicit DSN и PostgreSQL-only test/runtime stores. Native/MP live limitations остаются отдельно.
+
 ### S5 (Normalization): SQLite fallback заменён isolated PostgreSQL
 
 - Все former SQLite suites переведены на guarded PostgreSQL: shared `postgres_registry` для существующих

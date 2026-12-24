@@ -16,5 +16,5 @@
   plain dictionaries; expected data failures use catalogued `ok: false` responses.
 - Publication inserts releases only through `services.publication.publish_draft`; active
   metadata is row-locked and reindex rollback includes release, metadata and draft state.
-- Every schema change requires an explicit migration plus SQLite upgrade/downgrade
-  roundtrip. PostgreSQL integration coverage is marked `db` and uses the same migration.
+- Every schema change requires an explicit migration plus PostgreSQL upgrade/downgrade roundtrip.
+  Former SQLite suites use unique disposable PostgreSQL databases and are marked `db`; no fallback driver remains.

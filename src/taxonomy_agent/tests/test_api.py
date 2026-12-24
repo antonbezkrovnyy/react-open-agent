@@ -243,7 +243,6 @@ def test_research_exception_is_a_typed_failure(tmp_path):
 
 
 def test_missing_trace_is_a_typed_404(monkeypatch, tmp_path):
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{(tmp_path / 'traces.db').as_posix()}")
     service = FakeTaxonomyService()
     settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
     with TestClient(create_app(settings, taxonomy_service=service)) as client:

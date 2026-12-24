@@ -41,7 +41,6 @@ class IncompletePersistentFakeEmbeddings(PersistentFakeEmbeddings):
 
 
 def _service(normalization_service: RuntimeNormalization, client, monkeypatch, tmp_path) -> RuntimeMpTaxonomy:
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'semantic.db'}")
     return RuntimeMpTaxonomy(
         normalization_service,
         taxonomy="mp_siem_8.0",

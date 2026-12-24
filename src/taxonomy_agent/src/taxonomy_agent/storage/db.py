@@ -9,7 +9,6 @@ import threading
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.types import JSON
@@ -38,8 +37,8 @@ def as_utc_datetime(value: datetime | str) -> datetime:
 
 
 def insert_for(session: Session, model: type):
-    """Return the SQLite/PostgreSQL INSERT construct supporting ON CONFLICT."""
-    return sqlite_insert(model) if session.get_bind().dialect.name == "sqlite" else pg_insert(model)
+    """Return the supported PostgreSQL INSERT construct supporting ON CONFLICT."""
+    return pg_insert(model)
 
 
 def database_url() -> str:
@@ -52,7 +51,9 @@ def database_url() -> str:
 
 @lru_cache(maxsize=8)
 def engine_for(url: str) -> Engine:
-    """Create and cache an engine for one explicit URL."""
+    """Create and cache an engine only for an explicit PostgreSQL URL."""
+    if not url.startswith("postgresql+psycopg://"):
+        raise ValueError("taxonomy_database_url_requires_postgresql")
     return create_engine(url, pool_pre_ping=True)
 
 
@@ -67,30 +68,18 @@ class Base(DeclarativeBase):
 
 SCHEMA_LOCK = threading.RLock()
 SCHEMA_READY: set[str] = set()
-_ADVISORY_LOCKS: dict[str, threading.Lock] = {}
-_ADVISORY_LOCKS_GUARD = threading.Lock()
 
 
 def try_advisory_lock(session: Session, name: str) -> bool:
-    """Serialize analysis leaders on PostgreSQL or with a process lock on SQLite."""
-    if session.get_bind().dialect.name == "postgresql":
-        return bool(session.execute(
-            text("SELECT pg_try_advisory_lock(hashtext(:name))"), {"name": name},
-        ).scalar())
-    with _ADVISORY_LOCKS_GUARD:
-        lock = _ADVISORY_LOCKS.setdefault(name, threading.Lock())
-    return lock.acquire(blocking=False)
+    """Serialize maintenance leaders through the owning PostgreSQL connection."""
+    return bool(session.execute(
+        text("SELECT pg_try_advisory_lock(hashtext(:name))"), {"name": name},
+    ).scalar())
 
 
 def advisory_unlock(session: Session, name: str) -> None:
     """Release a leader lock acquired by try_advisory_lock."""
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(text("SELECT pg_advisory_unlock(hashtext(:name))"), {"name": name})
-        return
-    with _ADVISORY_LOCKS_GUARD:
-        lock = _ADVISORY_LOCKS.get(name)
-    if lock is not None and lock.locked():
-        lock.release()
+    session.execute(text("SELECT pg_advisory_unlock(hashtext(:name))"), {"name": name})
 
 
 def ensure_schema() -> None:

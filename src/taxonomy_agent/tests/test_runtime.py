@@ -86,7 +86,6 @@ def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     tmp_path,
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'runtime.db'}")
     service = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", semantic_mode="lexical")
 
     direct = normalization.normalize(PARSER_ID, replay_data["raw"])
@@ -131,7 +130,6 @@ def test_semantic_discovery_uses_only_exact_historical_raw_evidence(
     tmp_path,
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'discovery.db'}")
     service = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     saved = service.save_draft(candidate, normalization_release=1)
     assert service.publish_draft(saved["draft_id"])["ok"] is True
@@ -171,7 +169,6 @@ def test_semantic_discovery_rejects_mapping_repair_and_unproven_raw(
     tmp_path,
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'discovery-repair.db'}")
     service = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     definition = candidate.mappings[0]
     without_action = definition.model_copy(update={
@@ -203,7 +200,6 @@ def test_refresh_normalization_release_rebases_only_identical_evidence(
     tmp_path,
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
-    monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'rebase.db'}")
     service = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     saved = service.save_draft(candidate, normalization_release=1)
     assert service.publish_draft(saved["draft_id"])["ok"] is True
