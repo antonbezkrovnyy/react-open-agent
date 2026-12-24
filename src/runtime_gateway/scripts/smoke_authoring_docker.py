@@ -123,7 +123,7 @@ def main() -> None:
     agent_urls: dict[str, str] = {}
     authored: dict = {}
     try:
-        compose(environment, "up", "-d", "--wait")
+        compose(environment, "up", "-d", "--wait", "--build")
         compose(
             environment,
             "exec",
