@@ -16,8 +16,7 @@ from tests.test_normalization import RAW, runtime_snapshot
 def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypatch, postgres_registry):
     # `research` заводит observation-case и читает active release парсера
     # (services.cases -> parser_registry), поэтому тесту нужна тестовая БД парсера;
-    # хранилище нормализатора здесь намеренно своя, sqlite.
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'normalization-service.db'}")
+    # Parser and Normalization use the same isolated PostgreSQL fixture in this cross-registry path.
     parser_snapshot, normalized = runtime_snapshot()
     service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
     ingested = service.ingest("test.auth", RAW, expected=normalized.normalization_profiles[0].evidence[0].expected)
@@ -105,9 +104,7 @@ def test_research_wires_observation_case(postgres_registry):
     assert service.research_detail(researched["research_id"])["status"] == "completed"
 
 
-def test_independent_schema_uses_its_own_alembic_version(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path / 'normalization_agent.db'}"
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", url)
+def test_independent_schema_uses_its_own_alembic_version():
     ensure_schema()
     tables = set(inspect(engine()).get_table_names())
     assert "normalization_alembic_version" in tables

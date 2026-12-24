@@ -174,7 +174,8 @@ def test_compaction_middleware_is_wired_with_env_config(monkeypatch, postgres_re
     assert str(tool_messages[2].content) == "y" * 500
 
 
-def test_compaction_wiring_folds_old_large_ai_args_without_db_or_history_mutation(monkeypatch):
+@pytest.mark.db
+def test_compaction_wiring_folds_old_large_ai_args_without_history_mutation(monkeypatch):
     from langchain_core.messages import HumanMessage, ToolMessage
 
     parser_snapshot, normalization_snapshot = runtime_snapshot()

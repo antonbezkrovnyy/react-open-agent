@@ -155,7 +155,6 @@ def test_existing_database_upgrades_from_initial_schema_to_semantic_index(tmp_pa
     from sqlalchemy import inspect
     from normalization_agent.storage.db import engine
     from normalization_agent.storage.migrations import migrate
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'normalization-upgrade.db'}")
     target = engine()
     migrate(target, "0001")
     assert "normalization_semantic_embeddings" not in inspect(target).get_table_names()
@@ -235,7 +234,6 @@ def test_query_dimension_mismatch_uses_honest_lexical_fallback(postgres_registry
 
 def test_parallel_schema_initialization_and_semantic_search_are_thread_safe(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'normalization-parallel.db'}")
     client = semantic_provider(monkeypatch)
     _, snapshot = runtime_snapshot()
     requests = [

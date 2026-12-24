@@ -408,6 +408,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("PARSER_AI_TIMEOUT_SECONDS must be positive", "LLM timeout должен быть положительным", ""),
     _spec("NORMALIZATION_DATABASE_URL is required", "Normalization storage DSN не задан",
           "Задай явный NORMALIZATION_DATABASE_URL; локальный SQLite файл не создаётся автоматически"),
+    _spec("normalization_database_url_requires_postgresql", "Normalization storage требует PostgreSQL psycopg DSN",
+          "Используй postgresql+psycopg:// на isolated database; SQLite и другие fallback не поддерживаются"),
     _spec("submitted case requires result", "Submitted case обязан содержать result", ""),
     _spec("result requires submitted status", "Result допускается только у submitted case", ""),
     _spec("transform requires at least one positive golden example", "Transform требует positive golden example",

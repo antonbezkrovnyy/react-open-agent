@@ -1,6 +1,5 @@
 """Persistent normalization outbox with atomic admission and owner-token CAS leases."""
 from datetime import datetime, timedelta
-import json
 from uuid import uuid4
 
 from sqlalchemy import func, select, text, update
@@ -55,8 +54,7 @@ def _serialize_admission(session: Session) -> None:
     if session.get_bind().dialect.name == "postgresql":
         # Transaction-scoped: released by the caller's commit/rollback.
         session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": ADMISSION_LOCK})
-    # SQLite uses the atomic INSERT..SELECT admission statement below; its
-    # writer serialization provides the cap check without BEGIN IMMEDIATE.
+    # PostgreSQL uses the transaction-scoped advisory lock plus conditional insert below.
 
 
 def enqueue(
@@ -100,35 +98,11 @@ def enqueue(
         "created_at": now,
         "updated_at": now,
     }
-    if session.get_bind().dialect.name == "sqlite":
-        inserted = session.execute(text(
-            "INSERT INTO normalization_ingestion_outbox "
-            "(ingestion_id, parser_id, parser_release, raw, context, expected, task, status, attempts, "
-            "trace_path, created_at, updated_at) "
-            "SELECT :ingestion_id, :parser_id, :parser_release, :raw, :context, :expected, :task, "
-            "'pending', 0, :trace_path, :created_at, :updated_at "
-            "WHERE (SELECT COUNT(*) FROM normalization_ingestion_outbox "
-            "WHERE status IN ('pending', 'running', 'failed')) < :max_pending "
-            "ON CONFLICT (ingestion_id) DO NOTHING RETURNING ingestion_id"
-        ), {
-            **values,
-            "context": json.dumps(values["context"], ensure_ascii=False, sort_keys=True),
-            "expected": json.dumps(values["expected"], ensure_ascii=False, sort_keys=True),
-            "created_at": now.isoformat(),
-            "updated_at": now.isoformat(),
-            "max_pending": max_pending,
-        }).scalar_one_or_none()
-        if inserted is None:
-            existing = session.get(NormalizationIngestionRecord, identifier)
-            if existing is not None:
-                return {**_to_dict(existing), "deduplicated": True}
-            raise RuntimeError("normalization_ingestion_backpressure")
-    else:
-        inserted = session.execute(insert_for(session, NormalizationIngestionRecord).values(
-            **values,
-        ).on_conflict_do_nothing(
-            index_elements=[NormalizationIngestionRecord.ingestion_id],
-        ).returning(NormalizationIngestionRecord.ingestion_id)).scalar_one_or_none()
+    inserted = session.execute(insert_for(session, NormalizationIngestionRecord).values(
+        **values,
+    ).on_conflict_do_nothing(
+        index_elements=[NormalizationIngestionRecord.ingestion_id],
+    ).returning(NormalizationIngestionRecord.ingestion_id)).scalar_one_or_none()
     record = session.get(NormalizationIngestionRecord, identifier)
     if record is None:
         raise RuntimeError("normalization_ingestion_not_found")

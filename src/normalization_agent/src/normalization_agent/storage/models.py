@@ -177,7 +177,6 @@ class NormalizationFeedbackRecord(Base):
             "uq_normalization_feedback_open_dedup",
             "dedup_key",
             unique=True,
-            sqlite_where=text("status = 'open'"),
             postgresql_where=text("status = 'open'"),
         ),
     )

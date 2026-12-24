@@ -37,6 +37,19 @@
   reference/read-back, HTTP YAML/report download и matching source-set SHA-256: 2 source formulas,
   1 success + 1 development failure. Saturn replay/Logicore import по-прежнему не заявляются.
 
+### S5 (Normalization): SQLite fallback заменён isolated PostgreSQL
+
+- Все former SQLite suites переведены на guarded PostgreSQL: shared `postgres_registry` для существующих
+  cross-registry cases и unique `normalization_test_<uuid>` DB для isolated files. Файлы переименованы в
+  `test_dream_postgres.py`/`test_ingestion_postgres.py`; DB marker classification обновлена. Один
+  compaction test, который реально пишет runner feedback, явно стал `db`.
+- Dialect-specific SQLite upsert/admission, partial-index option и legacy-only SQLite migration test
+  удалены. Storage отклоняет другой driver как `normalization_database_url_requires_postgresql`.
+  Historical migration code не используется как runtime fallback.
+- Проверки: **161 DB + 142 fast + 2 baseline passed**, ruff/pyright/import/domain/error contracts
+  зелёные; SQL read-back после прогона — **0 leftover `normalization_test_*` databases**. Это закрывает
+  Normalization подсрез; Taxonomy остаётся отдельно.
+
 ### S5 (Gateway): SQLite fallback заменён isolated PostgreSQL
 
 - Все 37 runtime/readiness tests переведены с per-file SQLite на unique `runtime_gateway_test_<uuid>`

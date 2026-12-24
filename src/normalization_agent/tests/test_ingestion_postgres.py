@@ -1,4 +1,4 @@
-"""Isolated SQLite side-effect and concurrency regressions for ingestion."""
+"""Isolated PostgreSQL side-effect and concurrency regressions for ingestion."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import threading
@@ -15,7 +15,7 @@ from normalization_agent.storage.db import Session, session_scope, utc_datetime
 from normalization_agent.storage.drafts import save_draft
 from normalization_agent.storage.models import NormalizationIngestionRecord
 from normalization_agent.storage.releases import load_active
-from tests.durable_support import sqlite_registry
+from tests.durable_support import postgres_registry
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -51,7 +51,7 @@ def _research_candidate(parser, candidate, calls, advance_parser=None):
 
 
 def test_exact_saved_draft_is_validated_then_published_and_verified(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         parser, candidate = runtime_snapshot()
         monkeypatch.setattr(parser_registry, "load_active", lambda: parser)
         service = _service(parser, NormalizationSnapshot())
@@ -81,7 +81,7 @@ def test_exact_saved_draft_is_validated_then_published_and_verified(tmp_path, mo
 
 
 def test_expected_mismatch_is_not_covered_and_fails_before_publication(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         parser, candidate = runtime_snapshot()
         monkeypatch.setattr(parser_registry, "load_active", lambda: parser)
         _publish_initial(parser, candidate)
@@ -106,7 +106,7 @@ def test_expected_mismatch_is_not_covered_and_fails_before_publication(tmp_path,
 
 
 def test_stale_worker_cannot_publish_or_overwrite_interrupted_record(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         parser, candidate = runtime_snapshot()
         monkeypatch.setattr(parser_registry, "load_active", lambda: parser)
         expected = candidate.normalization_profiles[0].evidence[0].expected
@@ -142,7 +142,7 @@ def test_stale_worker_cannot_publish_or_overwrite_interrupted_record(tmp_path, m
 
 
 def test_parser_release_advance_dead_letters_without_publication_or_retry(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         parser, candidate = runtime_snapshot()
         current = {"parser": parser}
         monkeypatch.setattr(parser_registry, "load_active", lambda: current["parser"])
@@ -171,8 +171,8 @@ def test_parser_release_advance_dead_letters_without_publication_or_retry(tmp_pa
         assert load_active().version == 0
 
 
-def test_sqlite_concurrent_claim_has_one_owner(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch) as target:
+def test_postgres_concurrent_claim_has_one_owner(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch) as target:
         parser, snapshot = runtime_snapshot()
         queued = ingest.enqueue_raw("test.auth", RAW, service=_service(parser, snapshot))
         barrier = threading.Barrier(8)
@@ -199,7 +199,7 @@ def test_sqlite_concurrent_claim_has_one_owner(tmp_path, monkeypatch):
 
 
 def test_backpressure_deduplicates_existing_at_cap(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         with session_scope() as session:
             first = outbox.enqueue(session, "test.auth", 0, RAW, max_pending=1)
             duplicate = outbox.enqueue(session, "test.auth", 0, RAW, max_pending=1)
@@ -209,8 +209,8 @@ def test_backpressure_deduplicates_existing_at_cap(tmp_path, monkeypatch):
                 outbox.enqueue(session, "test.auth", 0, RAW + "different", max_pending=1)
 
 
-def test_sqlite_concurrent_admission_never_exceeds_cap(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch) as target:
+def test_postgres_concurrent_admission_never_exceeds_cap(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch) as target:
         barrier = threading.Barrier(12)
 
         def enqueue(index):
@@ -234,7 +234,7 @@ def test_sqlite_concurrent_admission_never_exceeds_cap(tmp_path, monkeypatch):
 
 
 def test_process_once_targets_requested_record_not_older_pending(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         parser, snapshot = runtime_snapshot()
         monkeypatch.setattr(parser_registry, "load_active", lambda: parser)
         _publish_initial(parser, snapshot)
@@ -252,6 +252,6 @@ def test_process_once_targets_requested_record_not_older_pending(tmp_path, monke
 
 
 def test_missing_show_returns_nonzero(tmp_path, monkeypatch, capsys):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         assert ingest.main(["--show", "missing"]) == 1
         assert "normalization_ingestion_not_found" in capsys.readouterr().out

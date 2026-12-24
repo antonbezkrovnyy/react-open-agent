@@ -3,7 +3,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
 from normalization_agent.storage import migrations
@@ -93,48 +93,3 @@ def test_0006_is_guarded_for_direct_current_metadata(postgres_registry):
     migrate(target, "head")
     assert "dream_run_id" in _columns("normalization_dream_runs")
 
-
-def test_0006_legacy_upgrade_round_trip_sqlite(tmp_path):
-    target = create_engine(f"sqlite:///{tmp_path.as_posix()}/legacy-dream.db")
-    try:
-        with target.begin() as connection:
-            connection.execute(text(
-                "CREATE TABLE normalization_dream_runs ("
-                "id INTEGER PRIMARY KEY AUTOINCREMENT, applied BOOLEAN NOT NULL, "
-                "base_release INTEGER NOT NULL, parser_release INTEGER NOT NULL, "
-                "status VARCHAR NOT NULL, report JSON NOT NULL, created_at DATETIME NOT NULL)"
-            ))
-            connection.execute(text(
-                "INSERT INTO normalization_dream_runs "
-                "(applied, base_release, parser_release, status, report, created_at) "
-                "VALUES (1, 1, 0, 'passed', '{}', CURRENT_TIMESTAMP)"
-            ))
-            connection.execute(text("CREATE TABLE normalization_alembic_version (version_num VARCHAR(32) NOT NULL)"))
-            connection.execute(text("INSERT INTO normalization_alembic_version (version_num) VALUES ('0005')"))
-
-        migrate(target, "0006")
-        columns = {column["name"] for column in inspect(target).get_columns("normalization_dream_runs")}
-        assert {"dream_run_id", "task_key", "lease_expires_at", "next_retry_at"} <= columns
-        with target.begin() as connection:
-            row = connection.execute(text(
-                "SELECT dream_run_id, task_key, mode, status, created_at, finished_at FROM normalization_dream_runs"
-            )).one()
-            assert row.dream_run_id == "legacy-1"
-            assert row.task_key == "legacy:1"
-            assert row.mode == "apply"
-            assert row.status == "succeeded"
-            assert row.finished_at == row.created_at
-
-        migrate(target, "head")
-        assert inspect(target).has_table("normalization_ingestion_outbox")
-        _downgrade(target, "0005")
-        assert "dream_run_id" not in {
-            column["name"] for column in inspect(target).get_columns("normalization_dream_runs")
-        }
-        with target.begin() as connection:
-            assert connection.execute(text("SELECT status FROM normalization_dream_runs")).scalar_one() == "passed"
-        migrate(target, "head")
-        assert inspect(target).has_table("normalization_dream_artifacts")
-        assert inspect(target).has_table("normalization_ingestion_outbox")
-    finally:
-        target.dispose()

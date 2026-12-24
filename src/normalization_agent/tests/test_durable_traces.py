@@ -4,7 +4,6 @@ from normalization_agent.services import traces as trace_service
 
 
 def test_durable_trajectory_is_queryable_before_final_status(tmp_path, monkeypatch):
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'traces.db'}")
     path = tmp_path / "trace.jsonl"
     recorder = trace_service.durable_trajectory(path, {"parser_id": "custom.event"}, {
         "runtime_run_id": "f" * 32,

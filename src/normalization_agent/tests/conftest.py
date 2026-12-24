@@ -11,8 +11,11 @@
 """
 import os
 import re
+from uuid import uuid4
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 
 # Дефолтный URL тестовой БД (если не задан через окружение)
 DEFAULT_TEST_DB_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
@@ -22,17 +25,60 @@ DEFAULT_TEST_DB_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:5
 TEST_DB_NAME = re.compile(r"/parser_test(_gw\d+)?$")
 
 
+POSTGRES_TEST_FILES = {
+    "test_analysis.py",
+    "test_api.py",
+    "test_dream_postgres.py",
+    "test_durable_traces.py",
+    "test_ingestion_postgres.py",
+    "test_normalization_migrations.py",
+    "test_normalization_semantic.py",
+    "test_normalization_service.py",
+    "test_traces.py",
+}
+
+
 def pytest_collection_modifyitems(items):
     for item in items:
-        if "postgres_registry" in item.fixturenames:
+        if "postgres_registry" in item.fixturenames or item.path.name in POSTGRES_TEST_FILES:
             item.add_marker(pytest.mark.db)
 
 
+@pytest.fixture
+def isolated_postgres_database():
+    """Create one unique database for a former SQLite test and remove only that resource."""
+    from normalization_agent.storage.db import SCHEMA_READY, engine_for
+
+    base = make_url(os.getenv("PARSER_DATABASE_URL") or DEFAULT_TEST_DB_URL)
+    if base.drivername != "postgresql+psycopg" or not TEST_DB_NAME.search(
+        base.render_as_string(hide_password=True).rstrip("/"),
+    ):
+        pytest.fail("Normalization isolated tests require parser_test(_gwN) PostgreSQL")
+    name = f"normalization_test_{uuid4().hex}"
+    url = base.set(database=name).render_as_string(hide_password=False)
+    admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as connection:
+            connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
+        yield url
+        engine_for(url).dispose()
+        SCHEMA_READY.discard(url)
+        with admin.connect() as connection:
+            connection.exec_driver_sql(f'DROP DATABASE "{name}"')
+    finally:
+        admin.dispose()
+
+
 @pytest.fixture(autouse=True)
-def isolate_default_database(monkeypatch, tmp_path, request):
-    """Use explicit per-test SQLite except when the PostgreSQL fixture owns the DSN."""
-    if "postgres_registry" not in request.fixturenames:
-        monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{tmp_path / 'default-normalization.db'}")
+def isolate_default_database(monkeypatch, request):
+    """Route DB tests to isolated PostgreSQL; pure tests never open their placeholder DSN."""
+    if "postgres_registry" in request.fixturenames:
+        return
+    if request.node.get_closest_marker("db") is not None:
+        selected = request.getfixturevalue("isolated_postgres_database")
+    else:
+        selected = "postgresql+psycopg://unused:unused@127.0.0.1/unused"
+    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", selected)
 
 
 def _worker_url(base: str) -> str:

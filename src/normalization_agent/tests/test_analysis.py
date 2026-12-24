@@ -1,8 +1,6 @@
 """Deterministic trace/feedback analysis and baseline behavior."""
 
 import json
-import os
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -14,7 +12,6 @@ from normalization_agent.storage.feedback import list_feedback, report_feedback
 
 
 def configure(monkeypatch, tmp_path, parser_ids):
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{(tmp_path / 'analysis.db').as_posix()}")
 
     class Service:
         def __init__(self):
@@ -30,8 +27,8 @@ def configure(monkeypatch, tmp_path, parser_ids):
     monkeypatch.setattr(analysis_service, "RuntimeNormalization", Service)
 
 
-def put_trace(trace_id, *, status="failed", runtime_run_id="a" * 32):
-    path = Path(os.environ["NORMALIZATION_DATABASE_URL"].removeprefix("sqlite:///") + f"-{trace_id}.jsonl")
+def put_trace(trace_id, tmp_path, *, status="failed", runtime_run_id="a" * 32):
+    path = tmp_path / f"{trace_id}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps({"trace_id": trace_id, "event": "trace_start", "runtime_run_id": runtime_run_id}) + "\n"
@@ -57,7 +54,7 @@ def put_trace(trace_id, *, status="failed", runtime_run_id="a" * 32):
 def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch, tmp_path):
     parser_ids = [f"custom.event.{index}" for index in range(5)]
     configure(monkeypatch, tmp_path, parser_ids)
-    put_trace("trace-failure")
+    put_trace("trace-failure", tmp_path)
     feedback = report_feedback("missing_context", "Required transform context is absent", ["raw"], blocking=True)
 
     result = analysis_service.maybe_run(force=True, runtime_run_id="runtime-1")
@@ -86,7 +83,7 @@ def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch
 
 def test_failed_analysis_does_not_advance_baseline(monkeypatch, tmp_path):
     configure(monkeypatch, tmp_path, ["custom.event.new"])
-    put_trace("trace-failure")
+    put_trace("trace-failure", tmp_path)
     monkeypatch.setattr(
         analysis_service.analysis_repository,
         "put_findings",

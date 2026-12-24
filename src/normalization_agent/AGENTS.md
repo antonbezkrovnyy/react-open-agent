@@ -78,8 +78,8 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   предоставляются case-less batch и принимают только controller-bound case с его
   parser/RAW; reasons тогда идут в `NormalizationResponse`, id не угадывается. Durable runs/artifacts и outbox — `DREAM.md` и
   `entrypoints/{dream_runner,ingest}.py`; leases/CAS обязательны.
-- **Явный storage DSN**: `NORMALIZATION_DATABASE_URL` обязателен, implicit `normalization_agent.db` удалён.
-  До завершения S5 isolated tests могут явно выбирать per-test SQLite; production fallback не возвращается.
+- **PostgreSQL-only storage**: `NORMALIZATION_DATABASE_URL` обязателен и принимает `postgresql+psycopg`.
+  DB tests используют shared guarded fixture либо unique disposable PostgreSQL DB; SQLite fallback удалён.
 - **Коды ошибок — публичный контракт** (доходят до LLM): новый код = запись в
   `ERROR_CATALOG` + bare-литерал в тестах; инструментальные коды тулов —
   `TOOL_ERROR_CODES` (граница сверяет с каталогом).

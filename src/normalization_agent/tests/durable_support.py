@@ -1,25 +1,27 @@
-"""Temporary SQLite registry helpers for durable operations integration tests."""
+"""Isolated PostgreSQL registry helpers for durable operations integration tests."""
+
 from contextlib import contextmanager
+import os
 
 from normalization_agent.storage import db
-from normalization_agent.storage.db import Session, engine, engine_for
-from normalization_agent.storage.models import Base, NormalizationMetadataRecord
+from normalization_agent.storage.db import Session, engine, ensure_schema
+from normalization_agent.storage.models import NormalizationMetadataRecord
 
 
 @contextmanager
-def sqlite_registry(tmp_path, monkeypatch):
-    url = f"sqlite:///{tmp_path.as_posix()}/durable.db"
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", url)
-    db.SCHEMA_READY.clear()
+def postgres_registry(tmp_path, monkeypatch):
+    """Use the per-test isolated PostgreSQL DSN and own only its schema lifecycle."""
+    del tmp_path, monkeypatch  # The autouse isolated database fixture owns creation and teardown.
+    db.SCHEMA_READY.discard(os.environ["NORMALIZATION_DATABASE_URL"])
     target = engine()
-    Base.metadata.create_all(target)
+    ensure_schema()
     with Session(target) as session:
-        session.add(NormalizationMetadataRecord(key="active_release", value="0"))
-        session.add(NormalizationMetadataRecord(key="registry_format", value="normalization-v2"))
+        # Keep metadata seeding explicit for legacy tests that read it before another service call.
+        session.merge(NormalizationMetadataRecord(key="active_release", value="0"))
+        session.merge(NormalizationMetadataRecord(key="registry_format", value="normalization-v2"))
         session.commit()
     try:
         yield target
     finally:
-        db.SCHEMA_READY.clear()
+        db.SCHEMA_READY.discard(os.environ["NORMALIZATION_DATABASE_URL"])
         target.dispose()
-        engine_for.cache_clear()

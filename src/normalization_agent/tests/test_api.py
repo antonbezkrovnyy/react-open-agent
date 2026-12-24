@@ -294,7 +294,6 @@ def test_research_exception_is_a_typed_failure(monkeypatch):
 
 
 def test_missing_trace_is_a_typed_404(monkeypatch, tmp_path):
-    monkeypatch.setenv("NORMALIZATION_DATABASE_URL", f"sqlite:///{(tmp_path / 'traces.db').as_posix()}")
     service = FakeNormalizationService()
     with TestClient(create_app(ApiSettings(), normalization_service=service)) as client:
         response = client.get("/v1/traces/missing")

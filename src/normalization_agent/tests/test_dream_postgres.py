@@ -1,4 +1,4 @@
-"""Isolated SQLite regressions for Dream leases, retention and provenance."""
+"""Isolated PostgreSQL regressions for Dream leases, retention and provenance."""
 import base64
 from datetime import datetime, timedelta
 import gzip
@@ -16,7 +16,7 @@ from normalization_agent.storage import dream_artifacts, dream_runs
 from normalization_agent.storage.db import as_utc_datetime, session_scope, utc_datetime
 from normalization_agent.storage.feedback import report_feedback
 from normalization_agent.storage.models import NormalizationDreamArtifactRecord, NormalizationDreamRunRecord
-from tests.durable_support import sqlite_registry
+from tests.durable_support import postgres_registry
 from tests.test_normalization import runtime_snapshot
 
 
@@ -47,7 +47,7 @@ def _create_run(status="succeeded", *, created_at=None, finished_at=None, artifa
 
 
 def test_retention_coalesces_legacy_null_finished_and_new_runs(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         payload = tmp_path / "trace.jsonl"
         payload.write_text('{"ok":true}\n', encoding="utf-8")
         now = utc_datetime()
@@ -63,7 +63,7 @@ def test_retention_coalesces_legacy_null_finished_and_new_runs(tmp_path, monkeyp
 
 
 def test_expired_owner_cannot_finish_and_interrupted_artifacts_are_finalized(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         run_id = str(uuid4())
         with session_scope() as session:
@@ -92,7 +92,7 @@ def test_expired_owner_cannot_finish_and_interrupted_artifacts_are_finalized(tmp
 
 
 def test_setup_exception_is_terminal_and_artifact_persisted(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
         monkeypatch.setattr(dream_runner, "_source_provenance", lambda: {
@@ -109,7 +109,7 @@ def test_setup_exception_is_terminal_and_artifact_persisted(tmp_path, monkeypatc
 
 
 def test_success_baseline_excludes_inputs_arriving_during_run(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
 
         def succeed_with_concurrent_feedback(*args, **kwargs):
@@ -127,8 +127,8 @@ def test_success_baseline_excludes_inputs_arriving_during_run(tmp_path, monkeypa
         assert evaluation["inputs_since_last_run"] == 1
 
 
-def test_naive_sqlite_created_at_is_aware_utc(tmp_path, monkeypatch):
-    with sqlite_registry(tmp_path, monkeypatch):
+def test_naive_created_at_is_aware_utc(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         run_id = str(uuid4())
         with session_scope() as session:
             session.add(NormalizationDreamRunRecord(
@@ -147,7 +147,7 @@ def test_naive_sqlite_created_at_is_aware_utc(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("corruption", ["encoding", "base64", "gzip", "utf8", "size", "hash"])
 def test_artifact_decode_failures_use_catalog_code(tmp_path, monkeypatch, corruption):
-    with sqlite_registry(tmp_path, monkeypatch):
+    with postgres_registry(tmp_path, monkeypatch):
         payload = tmp_path / "artifact.json"
         payload.write_text("{}", encoding="utf-8")
         run_id = _create_run(artifact_path=payload)

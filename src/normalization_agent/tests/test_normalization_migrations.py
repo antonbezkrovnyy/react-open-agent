@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import os
+
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
@@ -18,8 +20,8 @@ def _downgrade(target: Engine, revision: str) -> None:
         command.downgrade(config, revision)
 
 
-def test_alembic_concurrency_indexes_round_trip(tmp_path):
-    target = create_engine(f"sqlite:///{tmp_path.as_posix()}/migration-roundtrip.db")
+def test_alembic_concurrency_indexes_round_trip():
+    target = create_engine(os.environ["NORMALIZATION_DATABASE_URL"])
     try:
         migrate(target, "head")
         indexes = {

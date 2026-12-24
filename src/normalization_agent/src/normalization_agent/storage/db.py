@@ -11,7 +11,6 @@ import threading
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.types import JSON
@@ -38,8 +37,8 @@ def as_utc_datetime(value: datetime | str) -> datetime:
 
 
 def insert_for(session: Session, model):
-    """Dialect-compatible INSERT with PostgreSQL/SQLite ON CONFLICT support."""
-    return sqlite_insert(model) if session.get_bind().dialect.name == "sqlite" else pg_insert(model)
+    """Build the supported PostgreSQL ON CONFLICT insert."""
+    return pg_insert(model)
 
 
 def database_url() -> str:
@@ -52,6 +51,8 @@ def database_url() -> str:
 
 @lru_cache(maxsize=4)
 def engine_for(url: str) -> Engine:
+    if not url.startswith("postgresql+psycopg://"):
+        raise ValueError("normalization_database_url_requires_postgresql")
     return create_engine(url, pool_pre_ping=True)
 
 

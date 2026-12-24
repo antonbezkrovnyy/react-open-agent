@@ -146,8 +146,7 @@ and attempt predicates. Records are claimed just in time, not batch-prefetched.
 The singleton advisory lock `normalization_ingestion_worker`, background heartbeat,
 absolute-expiry recovery and conditional terminal writes fence stale workers. No
 DB transaction remains open over parser/LLM work. Admission uses a PostgreSQL
-transaction advisory lock or atomic SQLite `INSERT..SELECT` cap check; existing
-records deduplicate even at the cap.
+transaction advisory lock and conditional insert; existing records deduplicate even at the cap.
 
 A record that normalizes successfully **and matches supplied expected output under
 exact golden semantics** becomes `covered` without an LLM. Otherwise the worker

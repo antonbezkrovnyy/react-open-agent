@@ -51,7 +51,7 @@
    только отдельными срезами и после проверки manifest.
 4. **Текущий срез — S5:** Gateway alias isolation, explicit MP reference и mode-scoped Compose
    projects/volumes/physical DB и обязательные standalone DSN завершены и проверены. Дальше — полный
-   перевод оставшихся Normalization/Taxonomy SQLite suites на isolated PostgreSQL и live verification
+   перевод оставшихся Taxonomy SQLite suites на isolated PostgreSQL и live verification
    evidence diagnostics. Gateway переведён на per-test PostgreSQL databases: 37 DB + 5 fast passed,
    zero leftover test DBs. Native live verification фиксируется в PROGRESS после фактического прогона.
    **S9 Logicore завершён** с readiness/reference identity и HTTP
