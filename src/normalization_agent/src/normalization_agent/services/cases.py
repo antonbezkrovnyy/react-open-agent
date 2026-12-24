@@ -11,6 +11,7 @@ from uuid import uuid4
 from normalization_agent.domain.models.case import CaseForm, CaseResult, FieldMetadata, ObservationCase
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationSnapshot
 from normalization_agent.engine.normalize import normalize
+from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services import parser_registry
 from normalization_agent.storage import cases as case_repository
 from normalization_agent.storage.db import Session as SessionFactory
@@ -138,7 +139,10 @@ def derive_verdict(
     parser_snapshot = parser_registry.load_active() if parser_snapshot is None else parser_snapshot
     result = normalize(parser_snapshot, snapshot, case["parser_id"], case["raw"], case["context"])
     candidate_changed = candidate is not None and candidate.content_hash() != active.content_hash()
-    if pending_draft(case) is not None or candidate_changed:
+    validation_issues = validate_normalization(parser_snapshot, snapshot)
+    if validation_issues:
+        verdict = "blocked"
+    elif pending_draft(case) is not None or candidate_changed:
         base = load_release(case["base_release"]) if base is None else base
         had_profile = base is not None and any(
             item.parser_id == case["parser_id"] for item in base.normalization_profiles

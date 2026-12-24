@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 from langchain_core.messages import ToolMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 import pytest
 
 from normalization_agent.agent import middleware
@@ -138,6 +139,27 @@ def test_tool_error_codes_are_declared_llm_codes():
         assert spec.recovery.strip(), code
 
 
+def test_normalization_mutation_tools_expose_typed_provider_schemas():
+    tools = {item.name: item for item in build_tools(SimpleNamespace(parser_id="x", message="", raw=""))}
+
+    def parameters(name: str) -> dict:
+        return convert_to_openai_tool(tools[name])["function"]["parameters"]
+
+    definitions = parameters("upsert_definitions")["properties"]["definitions"]["properties"]
+    assert definitions["normalization_fields"]["items"]["properties"]["name"]
+    assert definitions["transforms"]["items"]["properties"]["positive_examples"]
+    assert definitions["normalization_components"]["items"]["properties"]["rules"]
+    assert definitions["normalization_profiles"]["items"]["properties"]["evidence"]
+    assert parameters("upsert_mapping")["properties"]["rule"]["properties"]["source"]
+    assert parameters("upsert_mapping")["properties"]["evidence"]["anyOf"][0]["items"]["properties"]["expected"]
+    assert parameters("preview_normalization")["properties"]["context"]["anyOf"][0]["properties"]["reference_time"]
+    assert parameters("upsert_component")["properties"]["component"]["properties"]["inputs"]
+    extraction = parameters("request_extraction")["properties"]["requirement"]["properties"]
+    assert extraction["expected_contract"]["properties"]["grammar"]
+    assert extraction["expected_contract"]["properties"]["source_capture"]
+    assert extraction["golden_tests"]["items"]["properties"]["expected"]
+
+
 def test_mutability_is_tool_metadata_not_a_name_set():
     tools = build_tools(SimpleNamespace(parser_id="x", message="", raw=""))
     mutating = {item.name for item in tools if getattr(item, "mutates", False)}
@@ -175,6 +197,20 @@ def test_real_tool_schema_error_is_compact_invalid_tool_arguments():
     assert len(parameter["received"]) == 500
     assert "validation_errors" not in payload
     assert "with kwargs" not in message.content
+
+
+def test_unexpected_tool_kwarg_is_recoverable_invalid_tool_arguments():
+    tools = {item.name: item for item in build_tools(SimpleNamespace(parser_id="x", message="", raw=""))}
+    message = tools["set_case"].invoke({"case_id": "unused", "name": "standalone-capture"})
+    assert isinstance(message, ToolMessage)
+    assert message.status == "error"
+    payload = json.loads(message.content)
+    assert payload["ok"] is False
+    assert payload["error"] == "invalid_tool_arguments"
+    assert "unexpected keyword argument 'name'" in payload["invalid_parameters"][0]["problem"]
+    assert "unused_capture_reasons" in payload["allowed_arguments"]
+    assert "name" not in payload["allowed_arguments"]
+    assert "not a tool capability gap" in payload["message"]
 
 
 def test_successful_tool_transport_can_carry_domain_failure():

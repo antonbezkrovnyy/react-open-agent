@@ -9,8 +9,20 @@ from pydantic import ValidationError
 
 from normalization_agent.agent.modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
 from normalization_agent.agent.session import NormalizationSession
-from normalization_agent.agent.validation import validation_error_response
+from normalization_agent.agent.validation import completion_recovery, validation_error_response
 from normalization_agent.domain import explain_error
+from normalization_agent.domain.models.registry import (
+    EvidenceCase,
+    FieldDefinition,
+    LookupDefinition,
+    NormalizationComponent,
+    NormalizationContext,
+    NormalizationDefinitionsEdit,
+    NormalizationProfileEdit,
+    Rule,
+    TransformDefinition,
+)
+from normalization_agent.domain.models.transformations import ExtractionRequest
 from normalization_agent.domain.models.tool_results import ToolResult
 from normalization_agent.services import cases as case_service
 from normalization_agent.storage.feedback import capability_problem
@@ -162,6 +174,27 @@ class RegistryTool(StructuredTool):
                 name=self.name,
                 status="error",
             )
+        except TypeError as error:
+            message = str(error)
+            binding_markers = (
+                "unexpected keyword argument",
+                "missing required positional argument",
+                "multiple values for argument",
+            )
+            if not any(marker in message for marker in binding_markers):
+                raise
+            return ToolMessage(
+                content=completion_recovery(
+                    "invalid_tool_arguments",
+                    "Fix the rejected call using allowed_arguments. This is a caller-correctable schema error, "
+                    "not a tool capability gap.",
+                    invalid_parameters=[{"parameter": "arguments", "problem": message}],
+                    allowed_arguments=sorted(self.args),
+                ),
+                tool_call_id=input.get("id", "") if isinstance(input, dict) else "",
+                name=self.name,
+                status="error",
+            )
 
 
 def registry_tool(*, mutates: bool = False, return_direct: bool = False):
@@ -273,7 +306,7 @@ def build_tools(
 
     @registry_tool()
     def list_transform_implementations() -> dict:
-        """Возвращает имена, input/output type и описание каждой зарегистрированной transform implementation."""
+        """Возвращает типы, source_coverage и исполняемые positive/negative examples каждой registered implementation."""
         from normalization_agent.engine.transforms import TRANSFORM_METADATA
         return {
             "ok": True,
@@ -297,39 +330,39 @@ def build_tools(
         return _ensure_recovery(searxng_search(query, limit))
 
     @registry_tool(mutates=True)
-    def upsert_definitions(definitions: dict) -> dict:
+    def upsert_definitions(definitions: NormalizationDefinitionsEdit) -> dict:
         """Атомарно добавляет полный набор definitions и profile текущего parser в локальную work."""
         return _ensure_recovery(session.upsert_definitions(definitions))
 
     @registry_tool(mutates=True)
-    def upsert_component(component: dict) -> dict:
+    def upsert_component(component: NormalizationComponent) -> dict:
         """Создаёт typed NormalizationComponent с абстрактными inputs только в локальной work."""
         return _ensure_recovery(session.upsert_component(component))
 
     @registry_tool(mutates=True)
-    def upsert_field(field: dict) -> dict:
+    def upsert_field(field: FieldDefinition) -> dict:
         """Создаёт или обновляет FieldDefinition только в локальной normalization work."""
         return _ensure_recovery(session.upsert_field(field))
 
     @registry_tool(mutates=True)
-    def upsert_lookup(lookup: dict) -> dict:
+    def upsert_lookup(lookup: LookupDefinition) -> dict:
         """Создаёт конечный LookupDefinition с обязательным on_unknown в локальной work."""
         return _ensure_recovery(session.upsert_lookup(lookup))
 
     @registry_tool(mutates=True)
-    def upsert_transform(transform: dict) -> dict:
+    def upsert_transform(transform: TransformDefinition) -> dict:
         """Регистрирует только TransformDefinition с существующей implementation и examples в локальной work."""
         return _ensure_recovery(session.upsert_transform(transform))
 
     @registry_tool(mutates=True)
-    def upsert_profile(profile: dict) -> dict:
+    def upsert_profile(profile: NormalizationProfileEdit) -> dict:
         """Атомарно создаёт или заменяет весь NormalizationDefinition текущего parser в локальной work, включая positive/negative Evidence."""
         return _ensure_recovery(session.upsert_profile(profile))
 
     @registry_tool(mutates=True)
     def upsert_mapping(
-        rule: dict,
-        evidence: list[dict] | None = None,
+        rule: Rule,
+        evidence: list[EvidenceCase] | None = None,
         negative_evidence: list[str] | None = None,
         required_fields: list[str] | None = None,
         allowed_fields: list[str] | None = None,
@@ -343,9 +376,10 @@ def build_tools(
         return _ensure_recovery(session.upsert_mapping(rule, evidence, negative_evidence, required_fields, allowed_fields, conflict_policy))
 
     @registry_tool()
-    def preview_normalization(raw: str, context: dict | None = None) -> dict:
+    def preview_normalization(raw: str, context: NormalizationContext | None = None) -> dict:
         """Детерминированно показывает captures, normalized fields, ошибки, unused captures и lineage локальной work."""
-        return _ensure_recovery(session.preview(raw, context))
+        serialized = None if context is None else context.model_dump(mode="json")
+        return _ensure_recovery(session.preview(raw, serialized))
 
     @registry_tool()
     def validate_draft(detail: Literal["summary", "full"] = "summary") -> dict:
@@ -357,7 +391,7 @@ def build_tools(
         return _ensure_recovery(_validation_for_model(session.validate(), detail))
 
     @registry_tool(mutates=True)
-    def request_extraction(requirement: dict, summary: str, blocking: bool = False) -> dict:
+    def request_extraction(requirement: ExtractionRequest, summary: str, blocking: bool = False) -> dict:
         """Создаёт typed extraction_requirement с Evidence/golden tests; никогда не запрашивает смыслы и не меняет parser."""
         return _ensure_recovery(session.request_extraction(requirement, summary, blocking))
 
@@ -531,9 +565,15 @@ def build_tools(
                 if not str(reasons.get(name, "")).strip()
             )
             if missing:
-                return _with_recovery(
+                rejected = _with_recovery(
                     "case_form_incomplete", case_id=case_id, missing_reasons=missing,
                 )
+                rejected["recovery"] = (
+                    "Call set_case(case_id=..., unused_capture_reasons={capture_name: 'non-empty English reason'}) "
+                    "with one entry for every missing_reasons item, then retry submit. "
+                    "Capture names are not standalone set_case arguments."
+                )
+                return rejected
         submitted = case_service.mark_submitted(
             case_id,
             case_service.build_result(final_case, candidate=candidate),
@@ -548,9 +588,16 @@ def build_tools(
     assert case_function is not None
     case_description = set_case.description
     if target_mode == "native":
-        case_description = "Fill Native case reason, limitations and unused-capture reasons; then call submit."
+        case_description = (
+            "Fill Native case reason, limitations and unused-capture reasons; pass every unused capture in one "
+            "unused_capture_reasons={capture_name: non-empty English reason} object, never as standalone kwargs; "
+            "then call submit."
+        )
     elif target_mode == "mp":
-        case_description = "Fill Native case fields and optional MP formula.xp; then call submit."
+        case_description = (
+            "Fill Native case fields and optional MP formula.xp; pass unused captures only inside "
+            "unused_capture_reasons={capture_name: reason}, never as standalone kwargs; then call submit."
+        )
     set_case = RegistryTool.from_function(
         case_function,
         name="set_case",

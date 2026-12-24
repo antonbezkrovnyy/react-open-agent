@@ -4,7 +4,9 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel, canonical_hash
+from parser_agent.domain.models.primitives import NAME, PARSER_ID, RegistryModel, canonical_hash
+from parser_agent.domain.models.requirements import ExtractionContract, ExtractionGolden
+from normalization_agent.domain.models.registry import NormalizationContext
 
 
 TransformationStatus = Literal["pending", "running", "waiting_parser", "succeeded", "failed", "blocked"]
@@ -23,10 +25,31 @@ class TransformationContract(RegistryModel):
 
 
 class SemanticExample(RegistryModel):
-    """One RAW observation and the semantic value it must produce."""
+    """One RAW observation, its exact capture input and the semantic value it must produce."""
 
     raw: str = Field(min_length=1, description="One untrusted RAW observation")
     value: object = Field(description="Expected semantic value selected by Taxonomy evidence")
+    source_value: object | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Exact source-capture value when it differs from the canonical expected output",
+    )
+    context: NormalizationContext | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Original reference time, timezone and rollover context required for exact replay",
+    )
+
+
+class ExtractionRequest(RegistryModel):
+    """Model-writable request for Parser-owned extraction with deterministic replay evidence."""
+
+    field: str = Field(pattern=NAME.pattern, description="Required capture field selected by Normalization")
+    expected_contract: ExtractionContract = Field(description="Expected capture type and deterministic constraints")
+    golden_tests: list[ExtractionGolden] = Field(
+        min_length=1,
+        description="RAW observations and expected captured values required before Parser closing",
+    )
 
 
 class SemanticCapability(RegistryModel):

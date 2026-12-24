@@ -374,16 +374,120 @@ def assert_transform_examples(transform):
         assert str(raised.value) == case.error
 
 
-def test_split_slash_first_registered_transform_and_goldens():
+def test_transform_implementation_metadata_examples_are_executable():
     from normalization_agent.engine.transforms import TRANSFORM_METADATA
 
+    for implementation, metadata in TRANSFORM_METADATA.items():
+        transform = TransformDefinition(
+            name="contract_example",
+            description="Executable implementation contract",
+            input_type=metadata["input_type"],
+            output_type=metadata["output_type"],
+            implementation=implementation,
+            positive_examples=metadata["positive_examples"],
+            negative_examples=metadata["negative_examples"],
+        )
+        assert_transform_examples(transform)
+
+
+def test_split_slash_first_registered_transform_and_goldens():
+    from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS, TRANSFORM_METADATA
+
     parser_snapshot, _ = runtime_snapshot()
+    assert set(TRANSFORM_IMPLEMENTATIONS) == set(TRANSFORM_METADATA)
     transform = split_slash_first_definition()
     snapshot = NormalizationSnapshot(transforms=[transform]).identified()
     assert validate_normalization(parser_snapshot, snapshot) == []
     assert_transform_examples(transform)
     assert TRANSFORM_METADATA["split_slash_first_v1"]["input_type"] == "string"
     assert TRANSFORM_METADATA["split_slash_first_v1"]["output_type"] == "string"
+    assert TRANSFORM_METADATA["split_slash_first_v1"]["source_coverage"] == "partial"
+    assert all(
+        metadata["source_coverage"] in {"full", "partial"}
+        for metadata in TRANSFORM_METADATA.values()
+    )
+
+
+def test_partial_capture_transform_requires_full_source_preservation():
+    raw = "alpha/beta"
+    parser = ParserDefinition(
+        parser_id="test.compound",
+        family="test",
+        layers=[make_layer(id="root", composite="COMPOUND_LINE")],
+        required_fields=["compound"],
+        record_schema=[FieldSpec(name="compound", source="$.compound", description="Compound source value")],
+        evidence=[{"raw": raw, "expected": {"compound": raw}}],
+        negative_evidence=["gamma"],
+        description="Compound capture preservation fixture",
+    )
+    parser_snapshot = build_snapshot(
+        literals=[Literal(
+            name="COMPOUND",
+            values=[raw],
+            negative_examples=["gamma"],
+            description="Compound value",
+        )],
+        composites=[Composite(
+            name="COMPOUND_LINE",
+            pattern="%{COMPOUND:compound}",
+            positive_examples=[raw],
+            negative_examples=["gamma"],
+            description="One compound capture",
+        )],
+        parsers=[parser],
+        family_descriptions={"test": "Normalization tests"},
+    )
+    transform = split_slash_first_definition()
+    fields = [FieldDefinition(name="first_segment", type="string", description="First extracted segment")]
+    partial_rule = Rule(
+        name="first_segment_computed",
+        field="first_segment",
+        source="transform:split_slash_first:$.compound",
+    )
+    profile = NormalizationDefinition(
+        parser_id=parser.parser_id,
+        parser_release=0,
+        parser_schema_version=parser_output_contract(parser, 0).schema_version,
+        rules=[partial_rule],
+        required_fields=["first_segment"],
+        allowed_fields=["first_segment"],
+        evidence=[EvidenceCase(raw=raw, expected={"first_segment": "alpha"})],
+    )
+    candidate = NormalizationSnapshot(
+        normalization_fields=fields,
+        transforms=[transform],
+        normalization_profiles=[profile],
+    ).identified()
+
+    rejected = normalize(parser_snapshot, candidate, parser.parser_id, raw)
+    assert rejected.normalized == {"first_segment": "alpha"}
+    assert rejected.unused_captures == {"compound": raw}
+    assert rejected.errors == ["normalization_partial_capture_unpreserved:first_segment_computed:$.compound"]
+    assert rejected.ok is False
+    issues = validate_normalization(parser_snapshot, candidate)
+    assert any(
+        issue["error"] == "normalization_positive_evidence"
+        and "normalization_partial_capture_unpreserved:first_segment_computed:$.compound" in issue["errors"]
+        for issue in issues
+    ), issues
+
+    fields.append(FieldDefinition(name="original_value", type="string", description="Complete original source value"))
+    preserved_rule = Rule(name="original_value_direct", field="original_value", source="capture:$.compound")
+    preserved_profile = profile.model_copy(update={
+        "rules": [partial_rule, preserved_rule],
+        "required_fields": ["first_segment", "original_value"],
+        "allowed_fields": ["first_segment", "original_value"],
+        "evidence": [EvidenceCase(raw=raw, expected={"first_segment": "alpha", "original_value": raw})],
+    })
+    preserved = candidate.model_copy(update={
+        "normalization_fields": fields,
+        "normalization_profiles": [preserved_profile],
+    }).identified()
+    accepted = normalize(parser_snapshot, preserved, parser.parser_id, raw)
+    assert accepted.ok is True, accepted.errors
+    assert accepted.normalized == {"first_segment": "alpha", "original_value": raw}
+    assert accepted.unused_captures == {}
+    assert validate_normalization(parser_snapshot, preserved) == []
 
 
 def test_iso_datetime_registered_transform_and_goldens():

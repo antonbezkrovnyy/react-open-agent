@@ -242,6 +242,10 @@ class RuntimeNormalization:
     def save_draft(self, work: dict) -> dict:
         return save_work(self.parser_snapshot, self.snapshot, work)
 
+    def get_draft(self, draft_id: str) -> dict | None:
+        from normalization_agent.storage.drafts import get_draft
+        return get_draft(draft_id)
+
     def publish_draft(self, draft_id: str) -> dict:
         result = publish_work(self.parser_snapshot, draft_id)
         if result.get("ok"):

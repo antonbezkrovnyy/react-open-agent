@@ -13,7 +13,7 @@ from normalization_agent.domain.models.registry import (
     Rule,
     TransformDefinition,
 )
-from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
+from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS, TRANSFORM_METADATA, TransformError
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser, pointer_value
 from parser_agent.domain import RegistrySnapshot
@@ -156,6 +156,38 @@ def run_transform(definition: TransformDefinition, value: object, context: Norma
                 raise TransformError(f"missing_transform_output:{name}")
             coerce_type(field_type, result[name])
     return result
+
+
+def _preserves_entire_source(rule: Rule, transforms: dict[str, TransformDefinition]) -> bool:
+    if rule.kind != "computed":
+        return True
+    transform = transforms.get(rule.ref_name() or "")
+    if transform is None:
+        return False
+    return TRANSFORM_METADATA.get(transform.implementation, {}).get("source_coverage") == "full"
+
+
+def _partial_capture_errors(lineage: list[Provenance], transforms: dict[str, TransformDefinition]) -> list[str]:
+    direct_sources = {
+        source
+        for item in lineage
+        if item.source_kind == "capture"
+        for source in item.source_values
+    }
+    errors = []
+    for item in lineage:
+        if item.source_kind != "computed" or item.transform is None:
+            continue
+        transform = transforms.get(item.transform)
+        if transform is None:
+            continue
+        coverage = TRANSFORM_METADATA.get(transform.implementation, {}).get("source_coverage")
+        if coverage == "full":
+            continue
+        for source in sorted(item.source_values):
+            if source not in direct_sources:
+                errors.append(f"normalization_partial_capture_unpreserved:{item.rule}:{source}")
+    return errors
 
 
 def _conditions_match(rule: Rule, captures: dict) -> tuple[bool, set[str]]:
@@ -362,6 +394,7 @@ def normalize(
         if not isinstance(rule.source, str) or not rule.source:
             errors.append(f"{rule.name}:invalid_rule_source:{rule.source}")
             continue
+        preserve_entire_source = _preserves_entire_source(rule, transforms)
         matches, condition_sources = _conditions_match(rule, parsed["captures"])
         used_captures.update(condition_sources)
         if not matches:
@@ -398,7 +431,8 @@ def normalize(
                     source_values = {}
                     for name, source in rule.sources.items():
                         item, error = _capture_value(parsed["captures"], source)
-                        used_captures.add(source)
+                        if preserve_entire_source:
+                            used_captures.add(source)
                         if error is not None:
                             if rule.required:
                                 raise TransformError(error)
@@ -416,7 +450,8 @@ def normalize(
                     value, error = _capture_value(parsed["captures"], path)
                     input_value = copy.deepcopy(value)
                     source_values = {path: value}
-                    used_captures.add(path)
+                    if preserve_entire_source:
+                        used_captures.add(path)
                     if error is not None:
                         if rule.required:
                             raise TransformError(error)
@@ -477,6 +512,7 @@ def normalize(
             component=getattr(rule, "component", None),
             component_instance=getattr(rule, "component_instance", None),
         ))
+    errors.extend(_partial_capture_errors(lineage, transforms))
     for required in profile.required_fields:
         if required not in normalized:
             errors.append(f"missing_required_normalized_field:{required}")

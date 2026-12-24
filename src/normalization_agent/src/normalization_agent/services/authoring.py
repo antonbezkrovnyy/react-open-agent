@@ -1,5 +1,7 @@
 """Normalization authoring controller with an injected LLM researcher."""
 
+from collections.abc import Callable
+
 from normalization_agent.services import cases as case_service
 from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services.workbench import normalization_work
@@ -27,6 +29,9 @@ class AuthoringNormalization:
         researcher,
         save: bool = False,
         publish: bool = False,
+        *,
+        case: dict | None = None,
+        finalize: Callable[[dict], dict] | None = None,
     ) -> dict:
         # researcher внедряется сверху (entrypoints/agent): services не знает про LLM.
         evidence = self.runtime.evidence(evidence_id)
@@ -37,7 +42,8 @@ class AuthoringNormalization:
         if publish and not save:
             return {"ok": False, "error": "publish_requires_save"}
         # наблюдение заведено до исследования (ритуал парсера): case знает base-релизы прогона
-        case = case_service.start_case(evidence["parser_id"], evidence["raw"], evidence["context"])
+        if case is None:
+            case = case_service.start_case(evidence["parser_id"], evidence["raw"], evidence["context"])
         started = research_storage.start_research(evidence, task, self.snapshot.version)
         research_id = started["research_id"]
         work = normalization_work(self.snapshot, evidence["parser_id"])
@@ -64,6 +70,8 @@ class AuthoringNormalization:
                 allow_publish=publish,
                 case_id=case["case_id"],
             )
+            if finalize is not None:
+                result = finalize(result)
         except Exception as error:
             research_storage.fail_research(research_id, error)
             return {
@@ -71,10 +79,11 @@ class AuthoringNormalization:
                 "research_id": research_id,
                 "case_id": case["case_id"],
                 "error": f"{type(error).__name__}: {error}",
+                "exception_type": type(error).__name__,
             }
-        if save and not result.get("draft", {}).get("ok"):
+        if result.get("ok") and save and not result.get("draft", {}).get("ok"):
             result = {**result, "ok": False, "error": "normalization_draft_not_created"}
-        if publish and not result.get("publish", {}).get("ok"):
+        if result.get("ok") and publish and not result.get("publish", {}).get("ok"):
             result = {
                 **result,
                 "ok": False,

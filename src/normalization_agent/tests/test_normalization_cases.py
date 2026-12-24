@@ -65,6 +65,29 @@ def test_reuse_verdict_guidance_and_submission(published):
     assert fill_form(case["case_id"], reason="задним числом")["error"] == "case_already_submitted"
 
 
+def test_invalid_changed_candidate_derives_blocked_instead_of_profile_verdict(published):
+    parser_snapshot, snapshot = published
+    case = start_case("test.auth", RAW)
+    transform = snapshot.transforms[0]
+    invalid_transform = transform.model_copy(update={
+        "negative_examples": [
+            transform.negative_examples[0].model_copy(update={"error": "invented_error"}),
+        ],
+    })
+    candidate = snapshot.model_copy(update={
+        "transforms": [invalid_transform],
+    })
+
+    verdict = derive_verdict(
+        case,
+        candidate=candidate,
+        active=snapshot,
+        parser_snapshot=parser_snapshot,
+    )
+
+    assert verdict["verdict"] == "blocked", verdict
+
+
 def test_blocked_without_work_then_new_profile_with_draft(published):
     parser_snapshot, snapshot = published
     case = start_case("test.missing", RAW)
@@ -175,6 +198,8 @@ def test_case_tools_drive_form_to_submission(published):
     rejected = tools["submit"].invoke({"case_id": case["case_id"]})
     assert rejected["error"] == "case_form_incomplete"
     assert rejected["missing_reasons"] == ["host"]
+    assert "unused_capture_reasons" in rejected["recovery"]
+    assert "not standalone" in rejected["recovery"]
     assert get_case(case["case_id"])["status"] == "open"
 
     tools["set_case"].invoke({

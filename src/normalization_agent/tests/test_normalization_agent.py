@@ -6,9 +6,68 @@ import pytest
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent import loop as agent_loop
 from normalization_agent.agent.limits import agent_limits
+from normalization_agent.agent.session import NormalizationSession
+from normalization_agent.domain.models.registry import (
+    FieldDefinition,
+    NormalizationDefinitionsEdit,
+    NormalizationProfileEdit,
+)
 from normalization_agent.services.workbench import normalization_work
 from tests.agent_support import accepted, blocked, fake_model
 from tests.test_normalization import RAW, runtime_snapshot
+
+
+def test_upsert_definitions_typed_behavior_matrix():
+    parser_snapshot, snapshot = runtime_snapshot()
+
+    def session():
+        return NormalizationSession(
+            "task",
+            RAW,
+            "test.auth",
+            normalization_work(snapshot, "test.auth"),
+            parser_snapshot,
+            snapshot,
+        )
+
+    assert session().upsert_definitions({})["error"] == "empty_definitions"
+    assert session().upsert_definitions(NormalizationDefinitionsEdit())["error"] == "empty_definitions"
+
+    field = FieldDefinition(name="behavior_field", type="string", description="Behavior fixture")
+    field_only = session().upsert_definitions(NormalizationDefinitionsEdit(normalization_fields=[field]))
+    assert field_only["ok"] is True, field_only
+
+    source = snapshot.normalization_profiles[0]
+    profile_payload = {
+        "rules": [rule.model_dump(mode="json") for rule in source.rules],
+        "components": [],
+        "required_fields": source.required_fields,
+        "allowed_fields": source.allowed_fields,
+        "conflict_policy": source.conflict_policy,
+        "evidence": [case.model_dump(mode="json") for case in source.evidence],
+        "negative_evidence": source.negative_evidence,
+    }
+    profile = NormalizationProfileEdit.model_validate(profile_payload)
+    profile_only = session().upsert_definitions(NormalizationDefinitionsEdit(normalization_profiles=[profile]))
+    assert profile_only["ok"] is True, profile_only
+
+    full = session().upsert_definitions(NormalizationDefinitionsEdit(
+        normalization_fields=[field],
+        normalization_profiles=[profile],
+    ))
+    assert full["ok"] is True, full
+
+    wrong_scope = session().upsert_definitions({
+        "normalization_profiles": [{**profile_payload, "parser_id": "other.parser"}],
+    })
+    assert wrong_scope["error"] == "parser_scope_forbidden"
+    matching_scope = session().upsert_profile(source.model_dump(mode="json"))
+    assert matching_scope["ok"] is True, matching_scope
+    assert {"parser_id", "parser_release", "parser_schema_version"} <= set(
+        NormalizationProfileEdit.model_json_schema()["properties"]
+    )
+    assert session().upsert_profile({**profile_payload, "parser_release": 999})["error"] == "parser_scope_forbidden"
+    assert session().upsert_profile({**profile_payload, "parser_schema_version": "wrong"})["error"] == "parser_scope_forbidden"
 
 
 def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, postgres_registry):

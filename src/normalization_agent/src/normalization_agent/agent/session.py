@@ -1,18 +1,23 @@
 import copy
 import json
+from collections.abc import Sequence
 
 from pydantic import ValidationError
 
 from normalization_agent.storage.feedback import capability_problem, report_feedback as report_normalization_feedback
 from normalization_agent.domain.models.registry import (
+    EvidenceCase,
     FieldDefinition,
     LookupDefinition,
     NormalizationComponent,
     NormalizationDefinition,
+    NormalizationDefinitionsEdit,
+    NormalizationProfileEdit,
     NormalizationSnapshot,
     Rule,
     TransformDefinition,
 )
+from normalization_agent.domain.models.transformations import ExtractionRequest
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
 from normalization_agent.services.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_agent.domain import RegistrySnapshot
@@ -95,11 +100,20 @@ class NormalizationSession:
         return reused
 
     def _profile_data(self, profile: dict, work: dict | None = None) -> dict:
+        expected_schema = parser_output_contract(self.target_parser, self.parser_snapshot.version).schema_version
+        for field, expected in (
+            ("parser_id", self.parser_id),
+            ("parser_release", self.parser_snapshot.version),
+            ("parser_schema_version", expected_schema),
+        ):
+            provided = profile.get(field)
+            if provided is not None and provided != expected:
+                raise ValueError("parser_scope_forbidden")
         data = {
             **profile,
             "parser_id": self.parser_id,
             "parser_release": self.parser_snapshot.version,
-            "parser_schema_version": parser_output_contract(self.target_parser, self.parser_snapshot.version).schema_version,
+            "parser_schema_version": expected_schema,
         }
         source = self.work if work is None else work
         if "evidence" not in data and source.get("expected_evidence"):
@@ -119,7 +133,18 @@ class NormalizationSession:
                 binding["component_hash"] = component.component_hash
         return data
 
-    def upsert_definitions(self, definitions: dict) -> dict:
+    def upsert_definitions(self, definitions: NormalizationDefinitionsEdit | dict) -> dict:
+        if isinstance(definitions, NormalizationDefinitionsEdit):
+            definitions = {
+                key: value
+                for key, value in definitions.model_dump(mode="json", exclude_none=True).items()
+                if value not in (None, [])
+            }
+            if "normalization_profiles" in definitions:
+                definitions["normalization_profiles"] = [
+                    {key: value for key, value in profile.items() if value is not None}
+                    for profile in definitions["normalization_profiles"]
+                ]
         validators = {
             "normalization_fields": FieldDefinition,
             "lookups": LookupDefinition,
@@ -163,12 +188,16 @@ class NormalizationSession:
                 self._merge(updated, "normalization_profiles", self.parser_id, profile.model_dump(mode="json"))
                 counts["normalization_profiles"] = 1
         except Exception as error:
+            if str(error) == "parser_scope_forbidden":
+                return {"ok": False, "error": "parser_scope_forbidden"}
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
         self.work = updated
         self.changes.append({"operation": "upsert_definitions", "counts": counts})
         return {"ok": True, "counts": counts, "preview_required": True}
 
-    def upsert_component(self, component: dict) -> dict:
+    def upsert_component(self, component: NormalizationComponent | dict) -> dict:
+        if isinstance(component, NormalizationComponent):
+            component = component.model_dump(mode="json")
         try:
             validated = NormalizationComponent.model_validate(component).identified()
         except Exception as error:
@@ -177,7 +206,9 @@ class NormalizationSession:
         self.changes.append({"operation": "upsert_component", "name": validated.name, "reused": reused})
         return {"ok": True, "name": validated.name, "component_hash": validated.component_hash, "reused": reused, "preview_required": True}
 
-    def upsert_field(self, field: dict) -> dict:
+    def upsert_field(self, field: FieldDefinition | dict) -> dict:
+        if isinstance(field, FieldDefinition):
+            field = field.model_dump(mode="json")
         try:
             validated = FieldDefinition.model_validate(field)
         except Exception as error:
@@ -186,7 +217,9 @@ class NormalizationSession:
         self.changes.append({"operation": "upsert_field", "name": validated.name, "reused": reused})
         return {"ok": True, "name": validated.name, "reused": reused, "preview_required": True}
 
-    def upsert_lookup(self, lookup: dict) -> dict:
+    def upsert_lookup(self, lookup: LookupDefinition | dict) -> dict:
+        if isinstance(lookup, LookupDefinition):
+            lookup = lookup.model_dump(mode="json")
         try:
             validated = LookupDefinition.model_validate(lookup)
         except Exception as error:
@@ -195,7 +228,9 @@ class NormalizationSession:
         self.changes.append({"operation": "upsert_lookup", "name": validated.name})
         return {"ok": True, "name": validated.name, "preview_required": True}
 
-    def upsert_transform(self, transform: dict) -> dict:
+    def upsert_transform(self, transform: TransformDefinition | dict) -> dict:
+        if isinstance(transform, TransformDefinition):
+            transform = transform.model_dump(mode="json")
         implementation = transform.get("implementation")
         if implementation not in TRANSFORM_IMPLEMENTATIONS:
             self.report(
@@ -214,24 +249,30 @@ class NormalizationSession:
         self.changes.append({"operation": "upsert_transform", "name": validated.name})
         return {"ok": True, "name": validated.name, "preview_required": True}
 
-    def upsert_profile(self, profile: dict) -> dict:
+    def upsert_profile(self, profile: NormalizationProfileEdit | dict) -> dict:
+        if isinstance(profile, NormalizationProfileEdit):
+            profile = {key: value for key, value in profile.model_dump(mode="json").items() if value is not None}
         try:
             validated = NormalizationDefinition.model_validate(self._profile_data(profile))
             self._merge(self.work, "normalization_profiles", self.parser_id, validated.model_dump(mode="json"))
         except Exception as error:
+            if str(error) == "parser_scope_forbidden":
+                return {"ok": False, "error": "parser_scope_forbidden"}
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
         self.changes.append({"operation": "upsert_profile", "parser_id": self.parser_id, "rules": len(validated.rules)})
         return {"ok": True, "parser_id": self.parser_id, "rules": len(validated.rules), "preview_required": True}
 
     def upsert_mapping(
         self,
-        rule: dict,
-        evidence: list[dict] | None = None,
+        rule: Rule | dict,
+        evidence: Sequence[EvidenceCase | dict] | None = None,
         negative_evidence: list[str] | None = None,
         required_fields: list[str] | None = None,
         allowed_fields: list[str] | None = None,
         conflict_policy: str | None = None,
     ) -> dict:
+        if isinstance(rule, Rule):
+            rule = rule.model_dump(mode="json")
         try:
             validated = Rule.model_validate(rule)
             profiles = self.work.setdefault("normalization_profiles", [])
@@ -297,9 +338,18 @@ class NormalizationSession:
             result["stop_required"] = self.failed(signature, "Повторная validation", "validate_draft", "registry_validation_failed")
         return result
 
-    def request_extraction(self, requirement: dict, summary: str, blocking: bool = False) -> dict:
+    def request_extraction(self, requirement: ExtractionRequest | dict, summary: str, blocking: bool = False) -> dict:
         from parser_agent.services.runtime import runtime as parser_runtime
 
+        if isinstance(requirement, ExtractionRequest):
+            requirement = {
+                "field": requirement.field,
+                "expected_contract": requirement.expected_contract.model_dump(mode="json"),
+                "golden_tests": [
+                    {"raw": item.raw, "expected": item.expected}
+                    for item in requirement.golden_tests
+                ],
+            }
         golden_tests = requirement.get("golden_tests", [])
         try:
             created = parser_runtime.create_extraction_requirement({

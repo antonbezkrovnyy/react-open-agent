@@ -295,6 +295,35 @@ class EvidenceCase(RegistryModel):
     exact: bool = Field(default=True, description="Сравнивать весь normalized или только перечисленные expected")
 
 
+class NormalizationProfileEdit(RegistryModel):
+    """Model-writable profile fields; parser scope and default evidence remain optional assertions."""
+
+    parser_id: str | None = Field(
+        default=None,
+        pattern=PARSER_ID.pattern,
+        description="Optional parser scope assertion; the controller rejects any mismatch before binding",
+    )
+    parser_release: int | None = Field(
+        default=None,
+        ge=0,
+        description="Optional parser release assertion; the controller rejects any mismatch before binding",
+    )
+    parser_schema_version: str | None = Field(
+        default=None,
+        description="Optional parser schema identity assertion; the controller rejects any mismatch before binding",
+    )
+    rules: list[Rule] = Field(default_factory=list, description="Direct capture-to-normalized mapping rules")
+    components: list[ComponentBinding] = Field(default_factory=list, description="Bindings of reusable components")
+    required_fields: list[str] = Field(default_factory=list, description="Required normalized output fields")
+    allowed_fields: list[str] = Field(default_factory=list, description="Closed normalized output allowlist")
+    conflict_policy: ConflictPolicy = Field(default="error", description="Resolution policy for conflicting sources")
+    evidence: list[EvidenceCase] | None = Field(
+        default=None,
+        description="Optional complete positive cases; null derives evidence from the bound observation",
+    )
+    negative_evidence: list[str] = Field(default_factory=list, description="RAW observations the profile must reject")
+
+
 class NormalizationDefinition(RegistryModel):
     """Профиль нормализации ровно одного parser_id."""
 
@@ -324,6 +353,19 @@ class NormalizationDefinition(RegistryModel):
         if len(set(self.allowed_fields)) != len(self.allowed_fields):
             raise ValueError("allowed fields must be unique")
         return self
+
+
+class NormalizationDefinitionsEdit(RegistryModel):
+    """Typed atomic collections accepted from the model for one bounded registry edit."""
+
+    normalization_fields: list[FieldDefinition] = Field(default_factory=list, description="Normalized field definitions")
+    lookups: list[LookupDefinition] = Field(default_factory=list, description="Deterministic value mappings")
+    transforms: list[TransformDefinition] = Field(default_factory=list, description="Registered deterministic transforms")
+    normalization_components: list[NormalizationComponent] = Field(default_factory=list, description="Reusable rule groups")
+    normalization_profiles: list[NormalizationProfileEdit] = Field(
+        default_factory=list,
+        description="At most one profile edit for the controller-bound parser",
+    )
 
 
 class NormalizationSnapshot(RegistryModel):

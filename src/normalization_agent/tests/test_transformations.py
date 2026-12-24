@@ -1,9 +1,13 @@
+import json
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
+from normalization_agent.domain.models.registry import FieldDefinition, NormalizationContext
 from normalization_agent.domain.models.transformations import (
     SemanticExample,
+    ExtractionRequest,
     TransformationContract,
     TransformationRequirement,
     TransformationTransition,
@@ -48,6 +52,104 @@ def requirement(*, base_normalization_release=0, capability="source.ip") -> Tran
         base_parser_release=0,
         base_normalization_release=base_normalization_release,
     ).identified()
+
+
+def test_extraction_request_requires_parser_goldens_and_valid_decomposition_contract():
+    with pytest.raises(ValueError):
+        ExtractionRequest(
+            field="severity",
+            expected_contract={"type": "string"},
+            golden_tests=[],
+        )
+    with pytest.raises(ValueError, match="grammar_required_for_capture_decomposition"):
+        ExtractionRequest(
+            field="severity_label",
+            expected_contract={"type": "string", "source_capture": "$.severity"},
+            golden_tests=[{"raw": "raw message", "expected": {"severity_label": "info"}}],
+        )
+
+    accepted = ExtractionRequest(
+        field="severity_label",
+        expected_contract={
+            "type": "string",
+            "source_capture": "$.severity",
+            "grammar": "%{INT:severity}",
+            "keep_raw": True,
+        },
+        golden_tests=[{"raw": "raw message", "expected": {"severity_label": "info"}}],
+    )
+    assert accepted.expected_contract.grammar == "%{INT:severity}"
+    assert accepted.golden_tests[0].expected == {"severity_label": "info"}
+
+
+def test_semantic_context_changes_identity_and_drives_exact_proof():
+    context = NormalizationContext(reference_time="2026-12-18T12:00:00+03:00", timezone="Europe/Moscow")
+    first = requirement()
+    second = first.model_copy(update={
+        "evidence": [SemanticExample(
+            raw="raw message",
+            value="192.0.2.10",
+            source_value="192.0.2.10",
+            context=NormalizationContext(reference_time="2027-01-01T00:00:00Z", timezone="UTC"),
+        )],
+    }).identified()
+    assert first.requirement_id != second.requirement_id
+
+    contexts = []
+
+    class ContextService:
+        snapshot = SimpleNamespace(normalization_fields=[
+            FieldDefinition(name="source_ip", type="ip", description="Source IP"),
+        ])
+
+        def normalize(self, parser_id, raw, context, **kwargs):
+            contexts.append(context)
+            return {
+                "ok": True,
+                "captures": {"source": "192.0.2.10"},
+                "normalized": {"source_ip": "192.0.2.10"},
+                "lineage": [{"field": "source_ip", "source_values": {"$.source": "192.0.2.10"}}],
+                "errors": [],
+            }
+
+    original = first.evidence[0].model_copy(update={"context": context})
+    capability = first.capabilities[0].model_copy(update={"evidence": [original]})
+    proof = requirement_service.prove_capability(ContextService(), capability, parser_id=first.parser_id)
+
+    assert proof["field"] == "source_ip"
+    assert contexts == [context]
+    assert "source_value" not in SemanticExample(raw="raw", value="x").model_dump(mode="json")
+    assert "context" not in SemanticExample(raw="raw", value="x").model_dump(mode="json")
+
+
+def test_structured_requirement_logs_drop_secret_raw_and_upstream_text(caplog):
+    secret = "provider-secret-and-raw-message"
+    caplog.set_level("INFO", logger="normalization_agent.requirements")
+
+    requirement_service._log_event(
+        "normalization_test_event",
+        requirement_id="a" * 64,
+        runtime_run_id="b" * 32,
+        case_id="c" * 32,
+        capability="severity.label",
+        ok=False,
+        note=secret,
+        upstream={"error": secret},
+        error=secret,
+        result={"raw": secret},
+    )
+
+    messages = [record.message for record in caplog.records]
+    assert len(messages) == 1
+    assert secret not in messages[0]
+    event = json.loads(messages[0])
+    assert event["event"] == "normalization_test_event"
+    assert event["requirement_id"] == "a" * 64
+    assert event["runtime_run_id"] == "b" * 32
+    assert event["case_id"] == "c" * 32
+    assert event["capability"] == "severity.label"
+    assert event["ok"] is False
+    assert "note" not in event and "upstream" not in event and "error" not in event and "result" not in event
 
 
 def test_capability_bundle_closes_all_fields_in_one_research():
@@ -166,6 +268,86 @@ def test_existing_profile_closes_without_parser_or_new_release():
     assert closed["requirement"]["normalization_field"] == "source_ip"
 
 
+def test_proven_existing_capture_is_researched_without_parser_escalation():
+    created = requirement_service.create_requirement(requirement(capability="existing.capture"))
+    requirement_id = created["requirement"]["requirement_id"]
+
+    def unexpected_parser(*args):
+        raise AssertionError("existing proven capture must not invoke Parser")
+
+    closed = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=0,
+        capability_resolver=lambda current: {
+            "satisfied": False,
+            "field": "source_ip",
+            "capture_proven": True,
+            "parser_release": 0,
+        },
+        parser_create=unexpected_parser,
+        parser_execute=unexpected_parser,
+        research_runner=lambda current, checkpoint: {
+            "ok": True,
+            "normalization_release": 1,
+            "normalization_fields": {"existing.capture": "source_ip"},
+            "case_id": "case-normalization",
+        },
+        replay_runner=lambda current, release: {
+            "ok": True,
+            "readback": {"normalized": {"source_ip": "192.0.2.10"}, "normalization_release": release},
+        },
+    )
+
+    assert closed["ok"] is True, closed
+    assert closed["requirement"]["normalization_release"] == 1
+    assert closed["requirement"]["normalization_field"] == "source_ip"
+    assert closed["requirement"]["parser_requirement_id"] is None
+    assert "waiting_parser" not in [item["to_status"] for item in closed["requirement"]["history"]]
+
+
+def test_parser_create_failure_persists_structured_evidence_without_research(caplog):
+    created = requirement_service.create_requirement(requirement(capability="invalid.parser.contract"))
+    requirement_id = created["requirement"]["requirement_id"]
+    runtime_run_id = created["requirement"]["runtime_run_id"]
+    caplog.set_level("INFO", logger="normalization_agent.requirements")
+
+    def unexpected(*args):
+        raise AssertionError("failed Parser creation must not execute Parser or Normalization research")
+
+    failed = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=0,
+        capability_resolver=lambda current: {"satisfied": False, "field": "source_ip"},
+        parser_create=lambda payload: {
+            "ok": False,
+            "error": "requirement_research_failed",
+            "exception_type": "UnprocessableEntity",
+        },
+        parser_execute=unexpected,
+        research_runner=unexpected,
+        replay_runner=unexpected,
+    )
+
+    assert failed["requirement"]["status"] == "failed"
+    assert failed["requirement"]["history"][-1]["note"] == "requirement_research_failed"
+    assert failed["requirement"]["checkpoint"]["stage"] == "parser_create_failed"
+    capability = failed["requirement"]["checkpoint"]["capabilities"]["invalid.parser.contract"]
+    assert capability["status"] == "parser_create_failed"
+    assert capability["upstream"]["exception_type"] == "UnprocessableEntity"
+    events = [
+        json.loads(record.message)
+        for record in caplog.records
+        if record.name == "normalization_agent.requirements"
+    ]
+    assert any(
+        item["event"] == "normalization_parser_requirement_created"
+        and item["runtime_run_id"] == runtime_run_id
+        and item["ok"] is False
+        for item in events
+    )
+    assert all("raw message" not in record.message for record in caplog.records)
+
+
 def test_parser_escalation_resumes_normalization_and_returns_actual_field():
     created = requirement_service.create_requirement(requirement(capability="escalated.source_ip"))
     requirement_id = created["requirement"]["requirement_id"]
@@ -213,6 +395,48 @@ def test_parser_escalation_resumes_normalization_and_returns_actual_field():
     assert closed["requirement"]["normalization_release"] == 2
     assert closed["requirement"]["normalization_field"] == "source_ip"
     assert "waiting_parser" in [event["to_status"] for event in closed["requirement"]["history"]]
+
+
+def test_parser_golden_tests_use_source_value_instead_of_canonical_output():
+    payload = requirement().model_dump(mode="json")
+    capability = {
+        "semantic_capability": "severity.canonical_label",
+        "expected_contract": {"type": "string", "source_capture": "$.severity"},
+        "evidence": [{"raw": "raw message", "value": "info", "source_value": "6"}],
+    }
+    payload.update({
+        "semantic_capability": capability["semantic_capability"],
+        "expected_contract": capability["expected_contract"],
+        "evidence": capability["evidence"],
+        "capabilities": [capability],
+    })
+    created = requirement_service.create_requirement(TransformationRequirement.model_validate(payload).identified())
+    requirement_id = created["requirement"]["requirement_id"]
+    calls = {}
+
+    def parser_create(parser_payload):
+        calls["create"] = parser_payload
+        return {"ok": True, "requirement": {"requirement_id": "parser-severity", "revision": 0}}
+
+    closed = requirement_service.execute_requirement(
+        requirement_id,
+        expected_revision=0,
+        capability_resolver=lambda current: {"satisfied": False, "field": "severity"},
+        parser_create=parser_create,
+        parser_execute=lambda parser_id, expected_revision, runtime_run_id: {
+            "ok": True,
+            "requirement": {"requirement_id": parser_id, "parser_release": 1, "status": "succeeded"},
+        },
+        research_runner=lambda current, checkpoint: {
+            "ok": True,
+            "normalization_release": 1,
+            "normalization_field": "severity_label",
+        },
+        replay_runner=lambda current, release: {"ok": True, "readback": {"normalized": {"severity_label": "info"}}},
+    )
+
+    assert closed["ok"] is True, closed
+    assert calls["create"]["golden_tests"] == [{"raw": "raw message", "expected": {"severity": "6"}}]
 
 
 def test_parser_pending_and_resume_do_not_duplicate_requirement():

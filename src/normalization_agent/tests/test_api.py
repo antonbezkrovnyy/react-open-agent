@@ -1,12 +1,16 @@
 """HTTP boundary for deterministic normalization without a live LLM."""
 
+import json
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 import pytest
+from uuid import uuid4
 
 from normalization_agent.config import ApiSettings
+from normalization_agent.domain.models.registry import FieldDefinition, NormalizationDefinition, NormalizationSnapshot, Rule
 from normalization_agent.entrypoints.api import create_app
+from normalization_agent.storage import research as research_storage
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +24,7 @@ def fake_trace_writes(monkeypatch):
 class FakeNormalizationService:
     def __init__(self):
         self.parser_snapshot = SimpleNamespace(version=7)
-        self.snapshot = SimpleNamespace(version=3)
+        self.snapshot = NormalizationSnapshot(version=3)
         self.calls = []
 
     def status(self):
@@ -28,6 +32,26 @@ class FakeNormalizationService:
 
     def start_case(self, parser_id, raw, context):
         return {"case_id": "case-1", "parser_id": parser_id, "raw": raw, "context": context}
+
+    def ingest(self, parser_id, raw, context):
+        self.last_evidence = {
+            "ok": True,
+            "evidence": {
+                "evidence_id": "evidence-1",
+                "parser_id": parser_id,
+                "raw": raw,
+                "context": context,
+                "expected": {},
+                "parser_release": self.parser_snapshot.version,
+            },
+        }
+        return self.last_evidence
+
+    def evidence(self, evidence_id):
+        return self.last_evidence["evidence"]
+
+    def refresh(self):
+        pass
 
     def feedback(self, status="open"):
         return {"ok": True, "items": [], "total": 0}
@@ -98,6 +122,7 @@ def test_research_uses_gated_save_publish_and_replays_result(monkeypatch):
             "research_id": 21,
             "response": {"decision": "new_profile"},
             "publish": {"ok": True, "version": 4},
+            "draft": {"ok": True, "draft_id": "draft-1"},
         }
 
     runtime_run_id = "b" * 32
@@ -117,7 +142,8 @@ def test_research_uses_gated_save_publish_and_replays_result(monkeypatch):
             headers={"X-Runtime-Run-Id": runtime_run_id},
         )
     assert response.status_code == 200
-    assert response.json()["runtime_run_id"] == runtime_run_id
+    assert response.json().get("ok") is True, response.json()
+    assert response.json()["runtime_run_id"] == runtime_run_id, response.json()
     assert response.headers["x-runtime-run-id"] == runtime_run_id
     assert calls[0]["trajectory"].context["runtime_run_id"] == runtime_run_id
     assert response.json()["ok"] is True
@@ -133,9 +159,14 @@ def test_stale_profiles_require_successful_dream_before_research(monkeypatch):
         def __init__(self, maintenance_ok):
             super().__init__()
             self.parser_snapshot = SimpleNamespace(version=2)
-            self.snapshot = SimpleNamespace(
+            self.snapshot = NormalizationSnapshot(
                 version=1,
-                normalization_profiles=[SimpleNamespace(parser_id="custom.old", parser_release=1)],
+                normalization_profiles=[NormalizationDefinition(
+                    parser_id="custom.old",
+                    parser_release=1,
+                    rules=[Rule(name="old_rule", field="old_field", source="const:value")],
+                    evidence=[{"raw": "old observation"}],
+                )],
             )
             self.maintenance_ok = maintenance_ok
             self.dream_calls = []
@@ -151,7 +182,11 @@ def test_stale_profiles_require_successful_dream_before_research(monkeypatch):
     with TestClient(create_app(
         ApiSettings(),
         normalization_service=service,
-        research_runner=lambda *args, **kwargs: {"ok": True},
+        research_runner=lambda *args, **kwargs: {
+            "ok": True,
+            "draft": {"ok": True, "draft_id": "draft-1"},
+            "publish": {"ok": True, "version": 2},
+        },
     )) as client:
         response = client.post("/v1/research", json={
             "raw": "known",
@@ -159,7 +194,7 @@ def test_stale_profiles_require_successful_dream_before_research(monkeypatch):
             "parser_release": 2,
         })
     assert response.status_code == 200
-    assert response.json()["ok"] is True
+    assert response.json()["ok"] is True, response.json()
     assert response.json()["normalization"]["normalization_release"] == 2
     assert len(service.dream_calls) == 1
     assert service.dream_calls[0][0] is True
@@ -183,9 +218,14 @@ def test_refresh_parser_pins_maintenance_is_explicit():
         def __init__(self, maintenance_ok):
             super().__init__()
             self.parser_snapshot = SimpleNamespace(version=2)
-            self.snapshot = SimpleNamespace(
+            self.snapshot = NormalizationSnapshot(
                 version=1,
-                normalization_profiles=[SimpleNamespace(parser_id="custom.old", parser_release=1)],
+                normalization_profiles=[NormalizationDefinition(
+                    parser_id="custom.old",
+                    parser_release=1,
+                    rules=[Rule(name="old_rule", field="old_field", source="const:value")],
+                    evidence=[{"raw": "old observation"}],
+                )],
             )
             self.maintenance_ok = maintenance_ok
             self.dream_calls = []
@@ -230,7 +270,7 @@ def test_process_mode_is_propagated_to_research(monkeypatch):
     with TestClient(create_app(
         ApiSettings(mode="mp"),
         normalization_service=service,
-        research_runner=lambda *args, **kwargs: calls.append(kwargs) or {"ok": True},
+        research_runner=lambda *args, **kwargs: calls.append(kwargs) or {"ok": True, "draft": {"ok": True, "draft_id": "draft-1"}},
     )) as client:
         response = client.post("/v1/research", json={
             "raw": "known",
@@ -263,7 +303,12 @@ def test_research_failure_and_replay_failure_are_explicit(monkeypatch):
     with TestClient(create_app(
         ApiSettings(),
         normalization_service=FailedReplay(),
-        research_runner=lambda *args, **kwargs: {"ok": True, "research_id": 22},
+        research_runner=lambda *args, **kwargs: {
+            "ok": True,
+            "research_id": 22,
+            "draft": {"ok": True, "draft_id": "draft-1"},
+            "publish": {"ok": True, "version": 4},
+        },
     )) as client:
         failed = client.post("/v1/research", json={
             "raw": "known",
@@ -346,6 +391,446 @@ def test_api_requires_configured_bearer_token():
     assert denied.json()["detail"]["error"] == "api_unauthorized"
     assert allowed.status_code == 200
     assert allowed.json()["settings"]["bearer_token"] is True
+
+
+def test_runtime_http_log_is_structured_and_raw_free(caplog):
+    caplog.set_level("INFO", logger="normalization_agent.api")
+    runtime_run_id = "d" * 32
+    with TestClient(create_app(ApiSettings(), normalization_service=FakeNormalizationService())) as client:
+        response = client.post(
+            "/v1/normalize",
+            json={"raw": "sensitive raw", "parser_id": "custom.event", "context": {}},
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
+        client.post(
+            "/v1/normalize",
+            json={"raw": "not correlated", "parser_id": "custom.event", "context": {}},
+            headers={"X-Runtime-Run-Id": "invalid"},
+        )
+
+    assert response.status_code == 200
+    events = [json.loads(record.message) for record in caplog.records if record.name == "normalization_agent.api"]
+    assert events == [{
+        "event": "normalization_http_request",
+        "runtime_run_id": runtime_run_id,
+        "method": "POST",
+        "path": "/v1/normalize",
+        "outcome": "response",
+        "status_code": 200,
+    }]
+    assert all("sensitive raw" not in record.message for record in caplog.records)
+
+
+def test_default_requirement_resolver_proves_only_exact_existing_capture(monkeypatch):
+    class ExistingCaptureService(FakeNormalizationService):
+        def __init__(self):
+            super().__init__()
+            self.snapshot = SimpleNamespace(version=3, normalization_fields=[])
+            self.capture_value = "0"
+
+        def normalize(self, parser_id, raw, context, *, captures=None, trace=None):
+            result = super().normalize(parser_id, raw, context, captures=captures, trace=trace)
+            return {**result, "captures": {"cef_format_version": self.capture_value}, "normalized": {}}
+
+    service = ExistingCaptureService()
+    captured = {}
+
+    def create(requirement):
+        captured["create"] = requirement
+        return {"ok": True, "requirement": requirement.model_dump(mode="json")}
+
+    def execute(requirement_id, **kwargs):
+        captured["resolver"] = kwargs["capability_resolver"]
+        captured["resolution"] = captured["resolver"](captured["create"])
+        return {"ok": True, "requirement": captured["create"].model_dump(mode="json")}
+
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.create_requirement", create)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.execute_requirement", execute)
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "cef.format.version",
+        "expected_contract": {
+            "type": "string",
+            "source_capture": "$.cef_format_version",
+            "keep_raw": True,
+        },
+        "evidence": [{"raw": "raw message", "value": "0"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+    }
+    with TestClient(create_app(ApiSettings(), normalization_service=service)) as client:
+        created = client.post("/v1/requirements", json=payload)
+        executed = client.post("/v1/requirements/abc/execute", json={"expected_revision": 0})
+
+    assert created.status_code == 200, created.text
+    assert executed.status_code == 200, executed.text
+    resolution = captured["resolution"]
+    assert resolution["satisfied"] is False
+    assert resolution["field"] == "cef_format_version"
+    assert resolution["expected_contract"]["source_capture"] == "$.cef_format_version"
+    assert resolution["expected_contract"]["keep_raw"] is True
+    assert resolution["capture_proven"] is True
+    assert resolution["parser_release"] == 7
+    service.capture_value = "different"
+    assert captured["resolver"](captured["create"])["capture_proven"] is False
+
+
+def test_canonical_requirement_resolver_uses_source_value_for_capture_proof(monkeypatch):
+    class ExistingCaptureService(FakeNormalizationService):
+        def __init__(self):
+            super().__init__()
+            self.snapshot = SimpleNamespace(version=3, normalization_fields=[])
+
+        def normalize(self, parser_id, raw, context, *, captures=None, trace=None):
+            result = super().normalize(parser_id, raw, context, captures=captures, trace=trace)
+            return {**result, "captures": {"severity": "6"}, "normalized": {}}
+
+    service = ExistingCaptureService()
+    captured = {}
+
+    def create(requirement):
+        captured["create"] = requirement
+        return {"ok": True, "requirement": requirement.model_dump(mode="json")}
+
+    def execute(requirement_id, **kwargs):
+        captured["resolution"] = kwargs["capability_resolver"](captured["create"])
+        return {"ok": True, "requirement": captured["create"].model_dump(mode="json")}
+
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.create_requirement", create)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.execute_requirement", execute)
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "severity.canonical_label",
+        "expected_contract": {"type": "string", "source_capture": "$.severity"},
+        "evidence": [{"raw": "raw message", "value": "info", "source_value": "6"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+    }
+    with TestClient(create_app(ApiSettings(), normalization_service=service)) as client:
+        created = client.post("/v1/requirements", json=payload)
+        executed = client.post("/v1/requirements/abc/execute", json={"expected_revision": 0})
+
+    assert created.status_code == 200, created.text
+    assert executed.status_code == 200, executed.text
+    assert captured["resolution"]["capture_proven"] is True, captured["resolution"]
+    assert captured["create"].evidence[0].source_value == "6"
+    assert captured["create"].evidence[0].value == "info"
+
+
+def test_existing_profile_resolver_requires_strict_value_and_exact_lineage(monkeypatch):
+    class WrongProofService(FakeNormalizationService):
+        def __init__(self, normalized_value, source_capture):
+            super().__init__()
+            self.snapshot = NormalizationSnapshot(
+                version=3,
+                normalization_fields=[FieldDefinition(name="severity_label", type="integer", description="Severity")],
+            )
+            self.normalized_value = normalized_value
+            self.source_capture = source_capture
+
+        def normalize(self, parser_id, raw, context, *, captures=None, trace=None):
+            return {
+                "ok": True,
+                "captures": {"severity": "1"},
+                "normalized": {"severity_label": self.normalized_value},
+                "lineage": [{
+                    "field": "severity_label",
+                    "value": self.normalized_value,
+                    "source_values": {self.source_capture: "1"},
+                }],
+                "errors": [],
+            }
+
+    captured = {}
+
+    def create(requirement):
+        captured["create"] = requirement
+        return {"ok": True, "requirement": requirement.model_dump(mode="json")}
+
+    def execute(requirement_id, **kwargs):
+        captured["resolution"] = kwargs["capability_resolver"](captured["create"])
+        return {"ok": True, "requirement": captured["create"].model_dump(mode="json")}
+
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.create_requirement", create)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.requirement_service.execute_requirement", execute)
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "severity.label",
+        "expected_contract": {"type": "integer", "source_capture": "$.severity"},
+        "evidence": [{"raw": "raw message", "value": 1, "source_value": "1"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+    }
+    for service in (
+        WrongProofService(True, "$.severity"),
+        WrongProofService(1, "$.other"),
+    ):
+        with TestClient(create_app(ApiSettings(), normalization_service=service)) as client:
+            created = client.post("/v1/requirements", json=payload)
+            executed = client.post("/v1/requirements/abc/execute", json={"expected_revision": 0})
+        assert created.status_code == 200, created.text
+        assert executed.status_code == 200, executed.text
+        assert captured["resolution"]["satisfied"] is False, captured["resolution"]
+
+
+def test_finalizer_rejects_non_winning_result_and_draft_work_mismatch(monkeypatch):
+    definitions = [FieldDefinition(name="device_vendor", type="string", description="Device vendor")]
+
+    class GuardService(FakeNormalizationService):
+        def __init__(self, draft_snapshot, active_version=4, *, published):
+            super().__init__()
+            self.snapshot = NormalizationSnapshot(version=3, normalization_fields=definitions)
+            self.draft_snapshot = draft_snapshot
+            self.active_version = active_version
+            self.publish_calls = []
+            self.published = published
+
+        def normalize(self, parser_id, raw, context, *, captures=None, trace=None):
+            normalized = {"device_vendor": "RuBackup"} if self.published else {}
+            return {
+                "ok": True,
+                "captures": {"device_vendor": "RuBackup"},
+                "normalized": normalized,
+                "lineage": [{
+                    "field": "device_vendor",
+                    "value": "RuBackup",
+                    "source_values": {"$.device_vendor": "RuBackup"},
+                }] if normalized else [],
+                "errors": [],
+            }
+
+        def get_draft(self, draft_id):
+            return {"snapshot": self.draft_snapshot}
+
+        def publish_draft(self, draft_id):
+            self.publish_calls.append(draft_id)
+            self.published = True
+            self.snapshot = NormalizationSnapshot(version=self.active_version, normalization_fields=definitions)
+            return {"ok": True, "version": 4}
+
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "device.vendor",
+        "expected_contract": {"type": "string", "source_capture": "$.device_vendor"},
+        "evidence": [{"raw": "raw message", "value": "RuBackup"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+        "runtime_run_id": uuid4().hex,
+    }
+    valid_work = NormalizationSnapshot(version=0, normalization_fields=definitions).model_dump(mode="json")
+    for ok, draft_snapshot, active_version, expected_calls, expected_note in (
+        (False, NormalizationSnapshot(version=0, normalization_fields=definitions), 4, [], "research_blocked"),
+        (True, NormalizationSnapshot(), 4, [], "case_draft_changed"),
+        (
+            True,
+            NormalizationSnapshot(version=0, normalization_fields=definitions),
+            3,
+            ["draft-guard"],
+            "requirement_release_mismatch",
+        ),
+    ):
+        active = GuardService(draft_snapshot, active_version, published=False)
+        candidate = GuardService(draft_snapshot, active_version, published=True)
+
+        def runtime_factory(*args):
+            if len(args) >= 2 and isinstance(args[1], NormalizationSnapshot):
+                return candidate
+            return active
+
+        payload["runtime_run_id"] = uuid4().hex
+
+        def runner(*args, **kwargs):
+            return {
+                "ok": ok,
+                "error": "research_blocked" if not ok else None,
+                "work": valid_work,
+                "draft": {"ok": True, "draft_id": "draft-guard"},
+            }
+
+        monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", runtime_factory)
+        with TestClient(create_app(ApiSettings(), normalization_service=active, research_runner=runner)) as client:
+            created = client.post("/v1/requirements", json=payload)
+            requirement_id = created.json()["requirement"]["requirement_id"]
+            executed = client.post(f"/v1/requirements/{requirement_id}/execute", json={"expected_revision": 0})
+
+        body = executed.json()
+        assert "requirement" in body, body
+        assert body["requirement"]["status"] == "failed", body
+        assert body["requirement"]["history"][-1]["note"] == expected_note, body
+        assert active.publish_calls == expected_calls, body
+
+
+def test_requirement_replay_rejects_missing_capability_before_publication(monkeypatch):
+    class MissingCapabilityService(FakeNormalizationService):
+        def __init__(self):
+            super().__init__()
+            self.snapshot = NormalizationSnapshot(version=3)
+            self.publish_calls = []
+
+        def normalize(self, parser_id, raw, context, *, captures=None, trace=None):
+            return {
+                "ok": True,
+                "parser_id": parser_id,
+                "raw": raw,
+                "context": context,
+                "captures": {"cef_version": "0"},
+                "normalized": {},
+                "lineage": [],
+                "unused_captures": {"cef_version": "0"},
+                "errors": ["normalization_profile_not_found"],
+                "parser_trace": [],
+            }
+
+        def publish_draft(self, draft_id):
+            self.publish_calls.append(draft_id)
+            return {"ok": True, "version": 4}
+
+    service = MissingCapabilityService()
+    research_calls = []
+
+    def runner(*args, **kwargs):
+        research_calls.append(kwargs)
+        return {
+            "ok": True,
+            "research_id": 1,
+            "work": NormalizationSnapshot(version=3).model_dump(mode="json"),
+            "draft": {"draft_id": "draft-missing-capability"},
+        }
+
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "cef.format.version",
+        "expected_contract": {"type": "string", "source_capture": "$.cef_version"},
+        "evidence": [{"raw": "raw message", "value": "0"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+    }
+    monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", lambda *args: service)
+    with TestClient(create_app(ApiSettings(), normalization_service=service, research_runner=runner)) as client:
+        created = client.post("/v1/requirements", json=payload)
+        requirement_id = created.json()["requirement"]["requirement_id"]
+        executed = client.post(f"/v1/requirements/{requirement_id}/execute", json={"expected_revision": 0})
+
+    assert executed.status_code == 200, executed.text
+    body = executed.json()
+    assert body["requirement"]["status"] == "failed"
+    assert body["requirement"]["history"][-1]["note"] == "requirement_readback_required", body
+    assert body["requirement"]["checkpoint"]["result"]["error"] == "requirement_readback_required"
+    assert research_calls[0]["allow_save"] is True
+    assert research_calls[0]["allow_publish"] is False
+    assert service.publish_calls == []
+    research_id = body["requirement"]["checkpoint"]["result"]["research_id"]
+    assert research_storage.get_research(research_id)["status"] == "failed"
+
+
+def test_transformation_publish_preserves_result_and_disambiguates_duplicate_values(monkeypatch):
+    definitions = [
+        FieldDefinition(name="device_vendor", type="string", description="Device vendor"),
+        FieldDefinition(name="device_product", type="string", description="Device product"),
+    ]
+
+    class DuplicateValueService(FakeNormalizationService):
+        def __init__(self, published):
+            super().__init__()
+            self.published = published
+            self.publish_calls = []
+            self.snapshot = NormalizationSnapshot(
+                version=3,
+                normalization_fields=definitions if published else [],
+            )
+
+        def normalize(self, parser_id, raw, context, *, captures=None, trace=None):
+            normalized = {
+                "device_vendor": "RuBackup",
+                "device_product": "RuBackup",
+            } if self.published else {}
+            lineage = [
+                {
+                    "field": name,
+                    "value": "RuBackup",
+                    "source_kind": "capture",
+                    "source_values": {f"$.{name}": "RuBackup"},
+                }
+                for name in sorted(normalized)
+            ]
+            return {
+                "ok": True,
+                "parser_id": parser_id,
+                "raw": raw,
+                "context": context,
+                "captures": {"device_vendor": "RuBackup", "device_product": "RuBackup"},
+                "normalized": normalized,
+                "lineage": lineage,
+                "unused_captures": {},
+                "errors": [],
+                "parser_trace": [],
+            }
+
+        def publish_draft(self, draft_id):
+            self.publish_calls.append(draft_id)
+            self.published = True
+            self.snapshot = NormalizationSnapshot(version=4, normalization_fields=definitions)
+            return {"ok": True, "version": 4}
+
+        def get_draft(self, draft_id):
+            return {"snapshot": self.draft_snapshot}
+
+    active = DuplicateValueService(published=False)
+    candidate = DuplicateValueService(published=True)
+    active.draft_snapshot = candidate.snapshot
+
+    def runtime_factory(*args):
+        if len(args) >= 2 and isinstance(args[1], NormalizationSnapshot):
+            return candidate
+        return active
+
+    def runner(*args, **kwargs):
+        return {
+            "ok": True,
+            "research_id": 1,
+            "case": {"case_id": "case-1", "status": "submitted"},
+            "work": candidate.snapshot.model_dump(mode="json"),
+            "draft": {"ok": True, "draft_id": "draft-duplicate-values"},
+        }
+
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "device.vendor",
+        "expected_contract": {"type": "string", "source_capture": "$.device_vendor"},
+        "evidence": [{"raw": "raw message", "value": "RuBackup"}],
+        "capabilities": [
+            {
+                "semantic_capability": "device.vendor",
+                "expected_contract": {"type": "string", "source_capture": "$.device_vendor"},
+                "evidence": [{"raw": "raw message", "value": "RuBackup"}],
+            },
+            {
+                "semantic_capability": "device.product",
+                "expected_contract": {"type": "string", "source_capture": "$.device_product"},
+                "evidence": [{"raw": "raw message", "value": "RuBackup"}],
+            },
+        ],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+    }
+    monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", runtime_factory)
+    with TestClient(create_app(ApiSettings(), normalization_service=active, research_runner=runner)) as client:
+        created = client.post("/v1/requirements", json=payload)
+        requirement_id = created.json()["requirement"]["requirement_id"]
+        executed = client.post(f"/v1/requirements/{requirement_id}/execute", json={"expected_revision": 0})
+
+    assert executed.status_code == 200, executed.text
+    body = executed.json()
+    assert body["ok"] is True, body
+    assert body["requirement"]["status"] == "succeeded", body["requirement"]["checkpoint"]["result"].get("error")
+    assert body["requirement"]["checkpoint"]["capabilities"]["device.product"]["field"] == "device_product"
+    assert body["requirement"]["checkpoint"]["capabilities"]["device.vendor"]["field"] == "device_vendor"
+    assert active.publish_calls == ["draft-duplicate-values"]
+    durable = research_storage.get_research(body["requirement"]["checkpoint"]["research_id"])
+    assert durable["status"] == "completed", durable
+    assert durable["response"]["draft"]["draft_id"] == "draft-duplicate-values"
+    assert durable["response"]["case"]["status"] == "submitted"
+    assert durable["response"]["normalization_fields"]["device.product"] == "device_product"
 
 
 def test_transformation_api_uses_owned_models_and_revision_guard(monkeypatch):

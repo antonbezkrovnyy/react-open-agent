@@ -66,7 +66,7 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 
 - **Вердикты доменные**: `reuse`/`extend`/`new_profile`/`blocked`; выводит код
   (`services.cases.build_result`), модель их не объявляет — в `CaseForm` слота
-  verdict нет.
+  verdict нет. Failed registry validation имеет приоритет над changed-candidate ветками и выводит `blocked`.
 - **`$raw` запрещён контрактом**: нормализатор читает captures; parser metadata
   закрыт списком `parser_id`/`family`/`parser_release`.
 - **`publish_draft` — единственный путь в релиз**; переиндексация семантики —
@@ -74,10 +74,19 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - **Модель не сохраняет и не публикует**: `save_draft`/`publish_draft` ей не
   передаются; публикация — контроллер после независимой валидации. В ingestion
   exact saved draft проходит expected/golden replay **до** publish.
+- **Compound captures декомпозируются по смыслу**: каждый самостоятельно значимый компонент с потребителем
+  испускается через registered transform; passthrough полной строки не доказывает покрытие компонентов.
+  У каждой implementation явный `source_coverage=full|partial`. Для `partial` полное исходное значение обязательно
+  сохраняется отдельным direct-capture правилом как downstream event data; это не заменяет отдельные компоненты.
+  Иначе движок возвращает `normalization_partial_capture_unpreserved`, а валидация/публикация отклоняют profile.
+- Запрет выдуманных constants не разрешает потерять capture-backed facts: даже постоянные в рамках parser vendor/product
+  или другие доказанные значения сохраняются как normalized event data с lineage для Taxonomy.
 - **Case-тулы только при явном `case_id`**: `set_case`/`case_status`/`submit` не
   предоставляются case-less batch и принимают только controller-bound case с его
   parser/RAW; reasons тогда идут в `NormalizationResponse`, id не угадывается. Durable runs/artifacts и outbox — `DREAM.md` и
-  `entrypoints/{dream_runner,ingest}.py`; leases/CAS обязательны.
+  `entrypoints/{dream_runner,ingest}.py`; leases/CAS обязательны. Unknown/binding kwargs — recoverable
+  `invalid_tool_arguments`, не `tool_execution_failed`; `missing_reasons` исправляется одним
+  `unused_capture_reasons={capture: reason}` через `set_case`, не standalone kwargs и не capability-gap feedback.
 - **PostgreSQL-only storage**: `NORMALIZATION_DATABASE_URL` обязателен и принимает `postgresql+psycopg`.
   DB tests используют shared guarded fixture либо unique disposable PostgreSQL DB; SQLite fallback удалён.
 - **Коды ошибок — публичный контракт** (доходят до LLM): новый код = запись в
@@ -87,6 +96,10 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   инструкции меняет golden; `prompt_hash` в трассе идентифицирует промпт прогона.
 - **Мутируемость инструмента — метаданные** (`RegistryTool.mutates`), kill-guard
   убивает прогон только на повторяющейся мутации.
+- **Closed tool arguments — typed Pydantic**, включая atomic/profile/extraction edits, evidence и context.
+  Наружная OpenAI-facing schema проверяется тестом; plain `dict` только для задокументированного open-form.
+  Registered transforms отдают executable positive/negative examples и точные error codes; metadata/prompt examples
+  обязаны проходить execution regression, чтобы модель не угадывала golden contract.
 
 ## Deterministic HTTP runtime и Docker
 
@@ -98,9 +111,11 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   Engine независимо повторяет parser и сверяет переданные доказательства; LLM/case/outbox не создаются.
 - `POST /v1/maintenance/refresh-parser-pins` — owning HTTP seam для обязательного Dream refresh перед
   downstream research; без stale profiles возвращает `unchanged`, при failed gates не запускает downstream case.
-- Отдельный `POST /v1/research` — явный authoring: fixed generic task, case, живой agent loop,
+- Отдельный `POST /v1/research` — явный authoring через `AuthoringNormalization`: fixed generic task, case, живой agent loop,
   `allow_save=True + allow_publish=True` и replay исходной RAW после публикации. Gateway вызывает его
   только при `normalization_profile_not_found`; blocked/replay failure не выдаются за normalized result.
+  Capture evidence + `start_research` идут до LLM; `finish_research`/`fail_research` фиксируют исход и реальный ID
+  попадает в trajectory/result. Exception наружу sanitized `exception_type`, без provider secret/raw message.
   Перед research при stale `profile.parser_release` обязателен существующий `agent.dream.run_dream`:
   refresh_parser_pins + regression/equivalence + publish. При failure — `normalization_maintenance_failed`,
   case не создаётся и старый profile молча не ослабляется.
@@ -115,10 +130,20 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   процесс и передаётся в research вместо hardcoded target; default native не меняет старое поведение.
 - Migration 0010 добавляет `normalization_transformation_requirements`. Taxonomy передаёт только semantic
   capability/type/evidence; для одного события допустим `capabilities[]` bundle. Normalization сам выбирает
-  parser fields и actual normalized identities, при необходимости вызывает Parser `/v1/requirements`, один раз
-  запускает bundled research после closing всех dependencies и обязательного Dream refresh_parser_pins,
-  а закрывается только replay всех capabilities. `waiting_parser` — resumable статус, existing release допустим
-  без новой публикации.
+  parser fields и actual normalized identities. Exact-доказанный существующий `source_capture` идёт напрямую в
+  Normalization research без Parser escalation; Parser `/v1/requirements` нужен только при недостающем capture.
+  Затем один раз запускается bundled research после closing всех dependencies и обязательного Dream refresh_parser_pins,
+  а закрывается только replay всех capabilities. Перед `publish_draft` контроллер строит candidate из `result["work"]`
+  и доказывает каждую capability candidate replay с `allow_publish=False`; после publication повторяется active
+  read-back. Finalizer сохраняет исходные `draft/case/work`, а field identity выводит из value + expected type +
+  exact `source_capture` lineage: одинаковые значения разных captures не переставляются и publish не становится
+  ложным `normalization_draft_not_created`. `SemanticExample.source_value` отделяет исходный capture от canonical
+  `value`: resolver и Parser golden tests используют source, а normalized replay — canonical output.
+  Частичный release без required capability запрещён. `waiting_parser` — resumable статус, existing release допустим
+  без новой публикации. Capture evidence + `start_research` идут до LLM; реальный ID попадает в trajectory/result,
+  каждый исход завершается `finish_research`, исключения — `fail_research`, submitted case получает attach. Failed transitions сохраняют stage/capability/exception/upstream evidence в durable
+  checkpoint; structured stdout events содержат `runtime_run_id`, но не RAW. HTTP lifecycle events пишутся только
+  для валидного 32-hex `X-Runtime-Run-Id`, healthchecks без run ID не логируются этим контуром.
 
 ## Controller target modes
 

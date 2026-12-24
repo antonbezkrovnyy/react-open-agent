@@ -152,6 +152,7 @@
   "normalization_localization_not_russian": {},
   "normalization_maintenance_failed": {},
   "normalization_parser_not_found": {},
+  "normalization_partial_capture_unpreserved": {},
   "normalization_profile_not_found": {},
   "normalization_release_not_published": {},
   "normalization_research_already_finished": {},

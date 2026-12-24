@@ -106,6 +106,23 @@ def test_registry_json_examples_are_schema_valid():
     Rule.model_validate(payloads[3])
 
 
+def test_registry_transform_example_replays_against_real_implementation():
+    from normalization_agent.engine.normalize import run_transform
+    from normalization_agent.engine.transforms import TransformError
+
+    payloads = [
+        json.loads(block)
+        for block in re.findall(r"```json\n(.*?)\n```", REGISTRY_EXAMPLES_PROMPT, re.DOTALL)
+    ]
+    transform = TransformDefinition.model_validate(payloads[2])
+    for case in transform.positive_examples:
+        assert run_transform(transform, case.input, case.context) == case.expected
+    for case in transform.negative_examples:
+        with pytest.raises(TransformError) as raised:
+            run_transform(transform, case.input, case.context)
+        assert str(raised.value) == case.error
+
+
 def test_prompt_hash_is_stable_sha256():
     assert prompt_hash("x") == prompt_hash("x")
     assert len(prompt_hash("x")) == 64
@@ -120,7 +137,15 @@ def test_target_mode_filters_mp_tools_and_validates_case_arguments():
     assert {"search_mp_siem_reference", "validate_mp_formula"}.isdisjoint(native)
     assert {"mp_formula", "coordinated", "coordinated_payload"}.isdisjoint(native["set_case"].args)
     assert "mp_formula" not in native["set_case"].description
+    assert "unused_capture_reasons" in native["set_case"].description
+    assert "standalone kwargs" in native["set_case"].description
     assert native["submit"].return_direct is True
+    contracts = native["list_transform_implementations"].invoke({})["implementations"]
+    assert contracts["split_slash_first_v1"]["positive_examples"]
+    assert contracts["split_slash_first_v1"]["negative_examples"] == [{
+        "input": 17,
+        "error": "invalid_field_type:expected=string",
+    }]
     selected = {tool.name: tool for tool in build_tools(session, target_mode="mp")}
     assert {"search_mp_siem_reference", "validate_mp_formula"} <= set(selected)
     assert "mp_formula" in selected["set_case"].args

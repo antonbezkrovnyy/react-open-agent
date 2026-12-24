@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 import hmac
 import json
+import logging
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,11 +14,12 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
 
+from normalization_agent.services.authoring import AuthoringNormalization
 from normalization_agent.services.traces import durable_trajectory as TrajectoryRecorder
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent import dream as dream_agent
 from normalization_agent.config import ApiSettings
-from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult
+from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult, NormalizationSnapshot
 from normalization_agent.domain.models.transformations import (
     SemanticCapability,
     SemanticExample,
@@ -28,7 +30,7 @@ from normalization_agent.services import transformations as requirement_service
 from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services import analysis as analysis_service
 from normalization_agent.services import traces as trace_service
-from normalization_agent.services.workbench import normalization_work
+from normalization_agent.services.workbench import normalization_work  # noqa: F401  # public test seam
 
 
 class NormalizeRequest(BaseModel):
@@ -99,6 +101,19 @@ def _with_run_id(payload: dict, request: HttpRequest) -> dict:
     return {**payload, **({"runtime_run_id": runtime_run_id} if runtime_run_id is not None else {})}
 
 
+API_LOGGER = logging.getLogger("normalization_agent.api")
+
+
+def _log_http_request(request: HttpRequest, runtime_run_id: str, **fields: object) -> None:
+    API_LOGGER.info(json.dumps({
+        "event": "normalization_http_request",
+        "runtime_run_id": runtime_run_id,
+        "method": request.method,
+        "path": request.url.path,
+        **fields,
+    }, ensure_ascii=False))
+
+
 def create_app(
     settings: ApiSettings | None = None,
     *,
@@ -134,10 +149,21 @@ def create_app(
 
     @app.middleware("http")
     async def propagate_runtime_run_id(request: HttpRequest, call_next):
-        response = await call_next(request)
         runtime_run_id = _runtime_run_id(request)
+        try:
+            response = await call_next(request)
+        except Exception as error:
+            if runtime_run_id is not None:
+                _log_http_request(
+                    request,
+                    runtime_run_id,
+                    outcome="exception",
+                    exception_type=type(error).__name__,
+                )
+            raise
         if runtime_run_id is not None:
             response.headers["X-Runtime-Run-Id"] = runtime_run_id
+            _log_http_request(request, runtime_run_id, outcome="response", status_code=response.status_code)
         return response
 
     def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
@@ -272,21 +298,32 @@ def create_app(
                 "normalization_release": service.snapshot.version,
             }) as trajectory:
                 case = service.start_case(request.parser_id, request.raw, request.context)
-                result = runner(
+
+                def invoke(message, raw, parser_id, work, **kwargs):
+                    return runner(
+                        message,
+                        raw,
+                        parser_id,
+                        work,
+                        parser_snapshot=kwargs["parser_snapshot"],
+                        normalization_snapshot=kwargs["normalization_snapshot"],
+                        context=kwargs["context"],
+                        allow_save=kwargs["allow_save"],
+                        allow_publish=kwargs["allow_publish"],
+                        case_id=kwargs["case_id"],
+                        trajectory=trajectory,
+                        target_mode=settings.mode,
+                    )
+
+                result = AuthoringNormalization(service).research(
+                    service.ingest(request.parser_id, request.raw, request.context)["evidence"]["evidence_id"],
                     "Research this parsed observation, create or extend its normalization profile using the existing "
                     "registry contracts, submit the case, and let the controller validate and publish the exact "
                     "candidate. Do not change parser definitions.",
-                    request.raw,
-                    request.parser_id,
-                    normalization_work(service.snapshot, request.parser_id),
-                    parser_snapshot=service.parser_snapshot,
-                    normalization_snapshot=service.snapshot,
-                    context=request.context,
-                    allow_save=True,
-                    allow_publish=True,
-                    case_id=case["case_id"],
-                    trajectory=trajectory,
-                    target_mode=settings.mode,
+                    invoke,
+                    save=True,
+                    publish=True,
+                    case=case,
                 )
         except Exception as error:
             persist_trace("failed", None, service.snapshot.version)
@@ -299,6 +336,13 @@ def create_app(
         case_id = case["case_id"]
         if not result.get("ok"):
             persist_trace("failed", result.get("research_id"), service.snapshot.version)
+            if result.get("exception_type") is not None:
+                return {
+                    "ok": False,
+                    "error": "normalization_authoring_failed",
+                    "exception_type": result["exception_type"],
+                    "case_id": case_id,
+                }
             return {
                 "ok": False,
                 "error": result.get("error") or "normalization_authoring_failed",
@@ -389,22 +433,25 @@ def create_app(
             names = {capability_name(field.name), *(capability_name(alias) for alias in field.aliases)}
             if required in names and field.name not in candidates:
                 candidates.append(field.name)
-        for candidate in candidates:
-            observations = [service.normalize(current.parser_id, item.raw, {}) for item in current.evidence]
-            if all(
-                result.get("ok") and result.get("normalized", {}).get(candidate) == example.value
-                for result, example in zip(observations, current.evidence, strict=True)
-            ):
-                return {
-                    "satisfied": True,
-                    "field": candidate,
-                    "parser_release": service.parser_snapshot.version,
-                    "normalization_release": service.snapshot.version,
-                }
+        proof = requirement_service.prove_capability(
+            service,
+            current.capabilities[0],
+            parser_id=current.parser_id,
+            candidates=candidates,
+        )
+        if proof["field"] is not None:
+            return {
+                "satisfied": True,
+                "field": proof["field"],
+                "parser_release": service.parser_snapshot.version,
+                "normalization_release": service.snapshot.version,
+            }
         return {
             "satisfied": False,
             "field": candidates[0],
             "expected_contract": current.primary_contract.model_dump(mode="json"),
+            "capture_proven": proof["capture_proven"],
+            "parser_release": service.parser_snapshot.version,
         }
 
     def default_transformation_research(current: TransformationRequirement, checkpoint: Callable[[dict], None]) -> dict:
@@ -426,8 +473,90 @@ def create_app(
             service = runtime_service()
         runner = research_runner or normalization_agent.suggest
         first = current.evidence[0]
-        case = service.start_case(current.parser_id, first.raw, {})
+        first_context = first.context.model_dump(mode="json") if first.context is not None else {}
+        case = service.start_case(current.parser_id, first.raw, first_context)
         checkpoint({"stage": "case_started", "case_id": case["case_id"]})
+        task = (
+            "Resolve this typed semantic transformation requirement through existing registry contracts: "
+            + json.dumps(current.model_dump(mode="json"), ensure_ascii=False)
+        )
+
+        def actual_fields_for(service: RuntimeNormalization) -> dict[str, str | None]:
+            return {
+                capability.semantic_capability: requirement_service.prove_capability(
+                    service,
+                    capability,
+                    parser_id=current.parser_id,
+                )["field"]
+                for capability in current.capabilities
+            }
+
+        def finalize_candidate(candidate_result: dict) -> dict:
+            if not candidate_result.get("ok"):
+                return candidate_result
+
+            def outcome(**values) -> dict:
+                return {**candidate_result, **values}
+
+            work = candidate_result.get("work")
+            if not isinstance(work, dict):
+                return outcome(ok=False, error="requirement_readback_required")
+            candidate_snapshot = NormalizationSnapshot.model_validate(work)
+            candidate = RuntimeNormalization(service.parser_snapshot, candidate_snapshot)
+            candidate_fields = actual_fields_for(candidate)
+            if not all(candidate_fields.values()):
+                return outcome(
+                    ok=False,
+                    error="requirement_readback_required",
+                    normalization_release=service.snapshot.version,
+                    normalization_fields=candidate_fields,
+                    draft_id=(candidate_result.get("draft") or {}).get("draft_id"),
+                )
+            draft_id = (candidate_result.get("draft") or {}).get("draft_id")
+            if not isinstance(draft_id, str) or not draft_id:
+                return outcome(ok=False, error="normalization_draft_not_created")
+            draft = service.get_draft(draft_id)
+            if draft is None:
+                return outcome(ok=False, error="normalization_draft_not_found", draft_id=draft_id)
+            draft_snapshot = draft["snapshot"]
+            if draft_snapshot.content_hash() != candidate_snapshot.content_hash():
+                return outcome(
+                    ok=False,
+                    error="case_draft_changed",
+                    draft_id=draft_id,
+                    expected_candidate_hash=draft_snapshot.content_hash(),
+                    actual_candidate_hash=candidate_snapshot.content_hash(),
+                )
+            publish = service.publish_draft(draft_id)
+            if not publish.get("ok"):
+                return outcome(
+                    ok=False,
+                    error=publish.get("error", "requirement_research_failed"),
+                    draft_id=draft_id,
+                    publish=publish,
+                )
+            fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
+            if fresh.snapshot.version != publish.get("version"):
+                return outcome(
+                    ok=False,
+                    error="requirement_release_mismatch",
+                    normalization_release=fresh.snapshot.version,
+                    expected_release=publish.get("version"),
+                    draft_id=draft_id,
+                    publish=publish,
+                )
+            actual_fields = actual_fields_for(fresh)
+            actual_field = actual_fields.get(current.primary_capability)
+            return outcome(
+                ok=all(actual_fields.values()),
+                error=None if all(actual_fields.values()) else "requirement_readback_required",
+                normalization_release=fresh.snapshot.version,
+                normalization_field=actual_field,
+                normalization_fields=actual_fields,
+                draft_id=draft_id,
+                publish=publish,
+            )
+
         trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
         result = None
         trajectory = None
@@ -444,20 +573,30 @@ def create_app(
                 "parser_release": service.parser_snapshot.version,
                 "normalization_release": service.snapshot.version,
             }) as trajectory:
-                result = runner(
-                    "Resolve this typed semantic transformation requirement through existing registry contracts: "
-                    + json.dumps(current.model_dump(mode="json"), ensure_ascii=False),
-                    first.raw,
-                    current.parser_id,
-                    normalization_work(service.snapshot, current.parser_id),
-                    parser_snapshot=service.parser_snapshot,
-                    normalization_snapshot=service.snapshot,
-                    context={},
-                    allow_save=True,
-                    allow_publish=True,
-                    case_id=case["case_id"],
-                    trajectory=trajectory,
-                    target_mode=settings.mode,
+                def invoke(message, raw, parser_id, work, **kwargs):
+                    return runner(
+                        message,
+                        raw,
+                        parser_id,
+                        work,
+                        parser_snapshot=kwargs["parser_snapshot"],
+                        normalization_snapshot=kwargs["normalization_snapshot"],
+                        context=kwargs["context"],
+                        allow_save=kwargs["allow_save"],
+                        allow_publish=kwargs["allow_publish"],
+                        case_id=kwargs["case_id"],
+                        trajectory=trajectory,
+                        target_mode=settings.mode,
+                    )
+
+                result = AuthoringNormalization(service).research(
+                    service.ingest(current.parser_id, first.raw, first_context)["evidence"]["evidence_id"],
+                    task,
+                    invoke,
+                    save=True,
+                    publish=False,
+                    case=case,
+                    finalize=finalize_candidate,
                 )
         finally:
             if trajectory is not None:
@@ -475,68 +614,48 @@ def create_app(
                 )
         if result is None:
             return {"ok": False, "error": "requirement_research_failed"}
-        if not result.get("ok"):
-            return result
-        fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
-        actual_fields = {}
-        for capability in current.capabilities:
-            observations = [fresh.normalize(current.parser_id, item.raw, {}) for item in capability.evidence]
-            candidates = {
-                key
-                for result_item in observations
-                for key in result_item.get("normalized", {})
-            }
-            actual_fields[capability.semantic_capability] = next(
-                (
-                    candidate
-                    for candidate in candidates
-                    if all(
-                        result_item.get("normalized", {}).get(candidate) == example.value
-                        for result_item, example in zip(observations, capability.evidence, strict=True)
-                    )
-                ),
-                None,
-            )
-        actual_field = actual_fields.get(current.semantic_capability)
-        return {
-            "ok": all(actual_fields.values()),
-            "error": None if all(actual_fields.values()) else "requirement_readback_required",
-            "normalization_release": fresh.snapshot.version,
-            "normalization_field": actual_field,
-            "normalization_fields": actual_fields,
-            "case_id": case["case_id"],
-            "research_id": result.get("research_id"),
-            "draft_id": (result.get("draft") or {}).get("draft_id"),
-            "publish": result.get("publish"),
-        }
+        return result
 
     def default_transformation_replay(current: TransformationRequirement, normalization_release: int) -> dict:
         service = runtime_service()
+        if service.snapshot.version != normalization_release:
+            return {
+                "ok": False,
+                "error": "requirement_release_mismatch",
+                "expected": normalization_release,
+                "actual": service.snapshot.version,
+            }
         cases = []
         for capability in current.capabilities:
             field = current.checkpoint.get("capabilities", {}).get(
                 capability.semantic_capability,
                 {},
             ).get("field", current.normalization_field)
-            observations = [service.normalize(current.parser_id, item.raw, {}) for item in capability.evidence]
-            for result, example in zip(observations, capability.evidence, strict=True):
-                if not result.get("ok") or result.get("normalized", {}).get(field) != example.value:
-                    return {
-                        "ok": False,
-                        "error": "requirement_replay_failed",
-                        "capability": capability.semantic_capability,
-                        "expected": example.value,
-                        "actual": result.get("normalized", {}).get(field),
-                    }
+            proof = requirement_service.prove_capability(
+                service,
+                capability,
+                parser_id=current.parser_id,
+                candidates=[field] if field else [],
+            )
+            if field is None or proof["field"] != field:
+                return {
+                    "ok": False,
+                    "error": "requirement_replay_failed",
+                    "capability": capability.semantic_capability,
+                    "field": field,
+                }
             cases.append({
                 "capability": capability.semantic_capability,
                 "field": field,
-                "observations": [result.get("normalized", {}) for result in observations],
+                "observations": [
+                    requirement_service.proof_case(result)
+                    for result in proof["observations"]
+                ],
             })
         return {
             "ok": True,
             "readback": {
-                "normalization_release": normalization_release,
+                "normalization_release": service.snapshot.version,
                 "normalization_field": current.normalization_field,
                 "capabilities": cases,
             },
@@ -681,6 +800,7 @@ def create_app(
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     settings = ApiSettings()
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
 

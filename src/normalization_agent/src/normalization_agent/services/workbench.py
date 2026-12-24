@@ -214,7 +214,7 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
             "parser": parser_report["scopes"],
             "normalization": {
                 "ok": not normalization_issues,
-                "checks": ["definitions", "transform_examples", "normalized_evidence", "lineage", "component_bindings", "parser_release", "parser_schema_version"],
+                "checks": ["definitions", "transform_examples", "normalized_evidence", "lineage", "partial_capture_preservation", "component_bindings", "parser_release", "parser_schema_version"],
             },
         },
     }

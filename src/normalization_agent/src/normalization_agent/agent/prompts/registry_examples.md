@@ -31,7 +31,7 @@ TransformDefinition описывает контракт и golden-примеры
   "output_type": "string",
   "implementation": "lowercase_v1",
   "positive_examples": [{"input": "Ab", "expected": "ab"}],
-  "negative_examples": [{"input": 1, "error": "lowercase_requires_string"}]
+  "negative_examples": [{"input": 1, "error": "invalid_field_type:expected=string"}]
 }
 ```
 Rule ссылается на имя TransformDefinition, а не на implementation:
