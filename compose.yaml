@@ -44,7 +44,7 @@ services:
       dockerfile: parser_agent/Dockerfile
     restart: unless-stopped
     env_file:
-      - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
+      - path: ${PARSER_AGENT_ENV_FILE:-${AGENT_ENV_FILE:-./src/parser_agent/.env}}
         required: false
     environment:
       PARSER_TARGET_MODE: ${PARSER_TARGET_MODE:?Set PARSER_TARGET_MODE=native or mp in .env}
@@ -84,7 +84,7 @@ services:
       dockerfile: normalization_agent/Dockerfile
     restart: unless-stopped
     env_file:
-      - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
+      - path: ${NORMALIZATION_AGENT_ENV_FILE:-${AGENT_ENV_FILE:-./src/parser_agent/.env}}
         required: false
     environment:
       PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
@@ -250,7 +250,7 @@ services:
       dockerfile: taxonomy_agent/Dockerfile
     restart: unless-stopped
     env_file:
-      - path: ${AGENT_ENV_FILE:-./src/parser_agent/.env}
+      - path: ${TAXONOMY_AGENT_ENV_FILE:-${AGENT_ENV_FILE:-./src/parser_agent/.env}}
         required: false
     environment:
       PARSER_DATABASE_URL: ${RUNTIME_DATABASE_URL:-postgresql+psycopg://log_runtime:log-runtime-local-only@postgres:5432/log_runtime_${TAXONOMY_MODE:-factory}}
@@ -364,6 +364,34 @@ services:
       retries: 24
       start_period: 10s
 
+  # Optional local log exploration. Vector follows only this Compose project's Docker stdout/stderr.
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    profiles: ["logs"]
+    restart: unless-stopped
+    command: ["-storageDataPath=/storage", "-httpListenAddr=:9428"]
+    volumes:
+      - victorialogs-data:/storage
+    ports:
+      - "127.0.0.1:${VICTORIALOGS_PUBLISH_PORT:-9428}:9428"
+
+  vector:
+    image: timberio/vector:0.63.0-debian
+    profiles: ["logs"]
+    restart: unless-stopped
+    # Vector 0.63 requires explicit opt-in; its environment contains only project name/log level.
+    command: ["--dangerously-allow-env-var-interpolation"]
+    environment:
+      RUNTIME_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
+      VECTOR_LOG: ${VECTOR_LOG:-info}
+    volumes:
+      - ./src/runtime_gateway/docker/vector/vector.yaml:/etc/vector/vector.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - vector-data:/var/lib/vector
+    depends_on:
+      victorialogs:
+        condition: service_started
+
 volumes:
   runtime-postgres:
   parser-data:
@@ -372,3 +400,5 @@ volumes:
   clickhouse-data:
   factory-archive:
   seaweed-data:
+  victorialogs-data:
+  vector-data:

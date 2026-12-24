@@ -494,6 +494,164 @@ def test_factory_missing_registry_triggers_research_with_record_metadata_then_re
     assert len(body["authoring"]["stages"]) == 1
 
 
+def test_factory_internal_requirement_replays_new_normalization_release_before_persist(tmp_path):
+    calls = []
+    normalize_calls = 0
+    map_calls = 0
+    persistence = {
+        "ok": True,
+        "state": "core_ready",
+        "tenant_id": "tenant-a",
+        "record_id": "123e4567-e89b-12d3-a456-426655440000",
+        "content_hash": "a" * 64,
+        "deduplicated": False,
+        "errors": [],
+    }
+
+    def successful_mapping():
+        body = factory_mapping_body()
+        body["result"]["releases"]["normalization_release"] = 2
+        body["result"]["releases"]["factory_release"] = 10
+        return body
+
+    def handler(request: httpx.Request):
+        nonlocal normalize_calls, map_calls
+        payload = json.loads(request.content)
+        calls.append((request.url.path, payload))
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            normalize_calls += 1
+            body = normalization_body()
+            body["normalization_release"] = normalize_calls
+            if normalize_calls == 2:
+                body["normalized"]["event_version"] = "2"
+            return httpx.Response(200, json=body)
+        if request.url.path == "/v1/map":
+            map_calls += 1
+            if map_calls == 1:
+                return httpx.Response(200, json={
+                    **successful_mapping(),
+                    "ok": False,
+                    "errors": ["factory_active_release_missing"],
+                })
+            assert payload["normalization_release"] == 2
+            assert payload["normalization"]["normalized"]["event_version"] == "2"
+            return httpx.Response(200, json=successful_mapping())
+        if request.url.path == "/v1/research":
+            assert payload["normalization_release"] == 1
+            return httpx.Response(200, json={
+                "ok": True,
+                "mapping": successful_mapping(),
+                "decision": "semantic_requirement",
+                "requirement_id": "internal-factory-requirement",
+                "case_id": "factory-case",
+                "research_id": 5,
+                "active_release": 10,
+                "open_feedback": 0,
+            })
+        if request.url.path == "/v1/factory/persist":
+            assert payload["normalization_release"] == 2
+            assert payload["normalization"]["normalized"]["event_version"] == "2"
+            assert payload["expected"] == successful_mapping()["result"]
+            return httpx.Response(200, json=persistence)
+        return httpx.Response(404, json={"ok": False, "error": "unexpected"})
+
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
+    with TestClient(create_app(
+        factory_configured(state_database_url=store.database_url),
+        transport=httpx.MockTransport(handler),
+        run_store=store,
+    )) as client:
+        response = client.post("/v1/process", json={
+            "raw": "raw message",
+            "authoring": "auto",
+            "persist": "runtime",
+            **factory_metadata(),
+        })
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["normalized"]["event_version"] == "2"
+    assert body["releases"] == {"parser": 7, "normalization": 2, "factory": 10}
+    assert body["persistence"] == persistence
+    assert body["authoring"]["stages"] == [{
+        "stage": "taxonomy",
+        "decision": "semantic_requirement",
+        "case_id": "factory-case",
+        "research_id": 5,
+        "active_release": 10,
+        "open_feedback": 0,
+        "requirement_id": "internal-factory-requirement",
+    }]
+    assert [path for path, _ in calls] == [
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+        "/v1/research",
+        "/v1/parse",
+        "/v1/normalize",
+        "/v1/map",
+        "/v1/factory/persist",
+    ]
+    assert store.get_run(body["runtime_run_id"])["status"] == "succeeded"
+
+
+def test_factory_internal_requirement_replay_failure_blocks_persistence(tmp_path):
+    persist_calls = 0
+    normalize_calls = 0
+
+    def handler(request: httpx.Request):
+        nonlocal normalize_calls, persist_calls
+        if request.url.path == "/v1/parse":
+            return httpx.Response(200, json=parser_body())
+        if request.url.path == "/v1/normalize":
+            normalize_calls += 1
+            body = normalization_body()
+            body["normalization_release"] = normalize_calls
+            return httpx.Response(200, json=body)
+        if request.url.path == "/v1/map":
+            return httpx.Response(200, json={
+                **factory_mapping_body(),
+                "ok": False,
+                "errors": ["factory_replay_failed"],
+            })
+        if request.url.path == "/v1/research":
+            return httpx.Response(200, json={
+                "ok": True,
+                "mapping": factory_mapping_body(),
+                "decision": "semantic_requirement",
+                "requirement_id": "internal-factory-requirement",
+                "case_id": "factory-case",
+                "research_id": 5,
+                "active_release": 10,
+                "open_feedback": 0,
+            })
+        if request.url.path == "/v1/factory/persist":
+            persist_calls += 1
+            return httpx.Response(200, json={"ok": True, "state": "core_ready"})
+        return httpx.Response(404, json={"ok": False, "error": "unexpected"})
+
+    store = RunStore(os.environ["RUNTIME_STATE_DATABASE_URL"])
+    with TestClient(create_app(
+        factory_configured(state_database_url=store.database_url),
+        transport=httpx.MockTransport(handler),
+        run_store=store,
+    )) as client:
+        response = client.post("/v1/process", json={
+            "raw": "raw message",
+            "authoring": "auto",
+            "persist": "runtime",
+            **factory_metadata(),
+        })
+        stored = client.get(f"/v1/runs/{response.json()['runtime_run_id']}")
+
+    assert response.status_code == 422, response.text
+    assert response.json()["error"] == "factory_replay_failed"
+    assert persist_calls == 0
+    assert stored.json()["run"]["status"] == "failed"
+
+
 def test_factory_empty_registry_and_mapping_fail_without_mp_fallback():
     for code in ("factory_active_release_missing", "factory_mapping_not_found:custom.event:3"):
         calls = []

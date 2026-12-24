@@ -25,6 +25,11 @@ Gateway не импортирует код агентов и сам не изм�
 - `POST {agent}/v1/analysis/run?force=true` — forced read-only analysis в owning-агенте;
 - `GET {agent}/v1/traces?runtime_run_id=...` — owning traces без host paths.
 
+Опциональный `docker compose --profile logs up -d --build --wait` добавляет Vector + VictoriaLogs UI на
+`http://127.0.0.1:9428/select/vmui/`. Vector собирает Docker stdout/stderr только текущего Compose project;
+structured `runtime_run_id` можно фильтровать через LogsQL. Данные и disk buffer живут в project-scoped volumes.
+Это локальный loopback UI без production authentication/TLS. Примеры запросов — корневой `RUNTIME.md`.
+
 `runtime_run_id` не заменяет agent-local `case_id`, `research_id` или taxonomy `run_id`; все ссылки
 возвращаются раздельно.
 
@@ -68,6 +73,9 @@ uv run pytest -q -m db        # unique disposable PostgreSQL DB per runtime test
 Из корня — изолированные Docker end-to-end:
 
 ```powershell
+# Vector → VictoriaLogs: ingestion, project isolation и UI без LLM/agent builds.
+uv run --project src/runtime_gateway python src/runtime_gateway/scripts/smoke_logs_docker.py
+
 # Synthetic fixture: deterministic pipeline без LLM.
 uv run --project src/taxonomy_agent python src/runtime_gateway/scripts/smoke_factory_docker.py
 

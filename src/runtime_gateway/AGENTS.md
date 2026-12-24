@@ -32,7 +32,9 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   RequirementClient, exact evidence and `factory_record`. Only a complete bundle backed by exact historical evidence
   for the same RAW is created and executed once in the current run. Pending returns HTTP 202 with the durable run
   `running`; success requires a fresh deterministic replay.
-  Each successful research stage is followed by deterministic replay.
+  Each successful research stage is followed by deterministic replay. In particular, a Factory research response
+  with `requirement_id` may have advanced Normalization internally: Gateway must run a fresh full `replay_only`
+  pass before response/persistence instead of reusing the original normalization release or normalized payload.
 - Only the owning agent creates cases, drafts, research or releases through its existing submit,
   validation and publication gates. Gateway never writes a registry or bypasses a gate. Blocked or
   unproven research is a failed response, not a guessed normalized/event result.
@@ -60,14 +62,23 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
 - The root `compose.yaml` is local/loopback runtime infrastructure, not a claim of production HA,
   TLS, network policy or multi-tenant authn/authz. Web and Rust are outside this stack. SearXNG is
   included for bounded documentation research; Gateway does not receive LLM credentials.
+  `AGENT_ENV_FILE` supplies shared provider settings; optional `PARSER_AGENT_ENV_FILE`,
+  `NORMALIZATION_AGENT_ENV_FILE` and `TAXONOMY_AGENT_ENV_FILE` override only their owning service. A reasoning
+  model is a per-agent fallback after demonstrated model-side authoring failure, never a transport/gate bypass.
+- Optional Compose profile `logs` starts Vector + VictoriaLogs with project-scoped volumes. Vector's Docker
+  source must retain the exact `com.docker.compose.project` filter so run-specific projects never ingest each
+  other's logs. The UI is loopback-only and does not replace owning durable trace catalogs.
+  `scripts/smoke_logs_docker.py` proves Vector ingestion, structured fields, exact project isolation and UI on
+  an isolated project without agent builds or LLM credentials; it stops its own emitters and preserves volumes.
 - `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_factory_docker.py` additionally
   proves default-Factory empty registry, model-authored genesis, typed process and identical restart replay.
   `smoke_factory_runtime_docker.py` proves archive/Core recovery plus cold-auto → warm-never → restart-never
   Iceberg reuse, all FieldTypes, late-arrival commits, failed-commit non-readiness, SeaweedFS multipart/Range/List,
   complete-event auto/incomplete/restart behavior and cross-tenant denial on an isolated project.
   `smoke_factory_research_docker.py` seeds only Parser deterministically, then uses real LLM research from empty
-  Normalization and Factory registries. It requires capture/reason coverage upstream, reusable subject-matter coverage
-  for every distinct normalized value (or an emitted exact duplicate), a second compatible event without LLM or stale
+  Normalization and Factory registries. It requires capture/reason coverage upstream, deterministic rejection of partial
+  transforms without full direct-source preservation, reviewed unused captures, exact closed-domain value maps,
+  nondecreasing numeric severity, reusable subject-matter coverage for every distinct normalized value (or an emitted exact duplicate), a second compatible event without LLM or stale
   severity/device-version constants, negative applicability, complete-event restart behavior and zero open feedback
   in both owning agents.
   `smoke_authoring_docker.py` starts with empty

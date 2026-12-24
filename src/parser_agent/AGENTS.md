@@ -126,6 +126,8 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
 2. Публичный код: запись в `ERROR_CATALOG` + recovery + bare-литерал в тесте,
    который вызывает реальный эмитент. Динамический суффикс = `dynamic=True` и
    тест полной строки, не только prefix.
+   Closed model-facing arguments описываются typed Pydantic models; open-form maps перечислены в
+   `checks/check-tool-schema-visibility.py`, который включён в root fast.
 3. Неожиданные Python/DB exceptions не каталогизируй механически: middleware
    возвращает `tool_execution_failed` + `exception_type`. Ожидаемые отказы обязаны
    иметь собственный код, не общий `tool_execution_failed`.

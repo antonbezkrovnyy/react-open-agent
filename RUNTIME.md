@@ -22,6 +22,10 @@ docker compose up -d --build --wait
 ```
 
 Выбранный `AGENT_ENV_FILE` подключается к Parser, Normalization и Taxonomy. Gateway LLM-ключи не получает.
+При необходимости `PARSER_AGENT_ENV_FILE`, `NORMALIZATION_AGENT_ENV_FILE` и `TAXONOMY_AGENT_ENV_FILE`
+переопределяют общий файл только своего агента. Обычная provider policy для живого исследования: сначала
+`noreason`; если конкретный агент не справляется с model-side authoring, для него можно выбрать reasoning env,
+не меняя остальных. Transport/contract failures reasoning-fallback не маскирует и не исправляет.
 
 | Сервис | Адрес на хосте |
 |---|---|
@@ -34,6 +38,7 @@ docker compose up -d --build --wait
 | SeaweedFS S3 | `127.0.0.1:8333` |
 | Polaris REST / health | `127.0.0.1:8181` / `127.0.0.1:8182` |
 | SearXNG | `127.0.0.1:58082` |
+| VictoriaLogs UI/API, только `--profile logs` | `http://127.0.0.1:9428/select/vmui/` |
 
 SearXNG — backend поиска документации, не Web UI. Web и Rust в стек не входят.
 
@@ -183,6 +188,49 @@ Traces хранятся в owning catalogs (`parser_observation_traces`, `normal
 `taxonomy_traces`) и возвращаются без host paths. Analysis у Normalization/Taxonomy детерминированный:
 failed traces, duplicate calls и open feedback становятся typed findings. Baseline продвигается только
 после `succeeded`; auto-apply отсутствует. Для Parser сохраняется отдельный Code Evolution.
+
+### Централизованные Docker-логи (opt-in)
+
+Для просмотра stdout/stderr всех сервисов выбранного Compose project в одном UI запустите стек с profile `logs`:
+
+```powershell
+docker compose --profile logs up -d --build --wait
+Start-Process "http://127.0.0.1:9428/select/vmui/"
+```
+
+Vector читает Docker API только для точного `com.docker.compose.project` текущего project, распаковывает
+JSON-поля structured events и отправляет JSON Lines в VictoriaLogs. Оба используют отдельные project-scoped
+volumes `vector-data` и `victorialogs-data`; обычный `docker compose up` их не запускает. Это локальный
+loopback UI без authentication/TLS, не production observability backend. Логи могут содержать operational
+данные приложений. Полные LLM traces по-прежнему читаются через `/v1/runs/{id}/evidence`, а не дублируются
+в логи.
+
+Примеры LogsQL для UI или HTTP API:
+
+```text
+# Все свежие записи текущего Native project.
+_time:1h {compose_project="log-runtime-factory"}
+
+# Structured Normalization events конкретного run.
+_time:1h {compose_project="log-runtime-factory"} AND runtime_run_id:=21247915d6064d16a433f7b7973b8ceb
+
+# Только Normalization внутри project.
+_time:1h {compose_project="log-runtime-factory",service="normalization"}
+```
+
+То же через HTTP (ответ — JSON Lines):
+
+```powershell
+$query = '_time:1h {compose_project="log-runtime-factory"} AND runtime_run_id:=' + $result.runtime_run_id
+curl.exe --get "http://127.0.0.1:9428/select/logsql/query" `
+  --data-urlencode "query=$query" `
+  --data-urlencode "limit=500"
+```
+
+`docker compose down` останавливает collector и UI, но без `-v` сохраняет логи. Чтобы позже открыть историю
+run-specific smoke project, достаточно поднять только VictoriaLogs: `docker compose --profile logs -p <project>
+up -d victorialogs`; фактический loopback port возвращает `docker compose -p <project> port victorialogs 9428`.
+Vector собирает новые Docker events после своего запуска и не обещает backfill записей, предшествующих collector.
 
 ### MP target и скачивание XP
 

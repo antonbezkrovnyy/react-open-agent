@@ -736,6 +736,15 @@ def create_app(
                 mapped = nested("taxonomy_authoring", researched, "mapping")
                 mp_artifact = researched.get("mp_artifact")
                 authoring_stages.append(authoring_summary("taxonomy", researched))
+                if settings.taxonomy_mode == "factory" and researched.get("requirement_id") is not None:
+                    # Taxonomy may close an upstream Normalization requirement during its own research.
+                    # Re-read all releases before returning or persisting the original observation.
+                    replayed = process_untracked(input, replay_only=True)
+                    replayed["authoring"]["stages"] = [
+                        *authoring_stages,
+                        *replayed["authoring"]["stages"],
+                    ]
+                    return replayed
             try:
                 require_ok("taxonomy", mapped)
             except UpstreamError as error:

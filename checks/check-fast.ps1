@@ -25,7 +25,8 @@ function Invoke-Step([string]$project, [string[]]$commands) {
 
 Invoke-Step 'agent_core' @(
     'uv run ruff check src',
-    'uv run pytest -q'
+    'uv run pytest -q',
+    'uv run python ../../checks/check-tool-schema-visibility.py'
 )
 
 Invoke-Step 'parser_agent' @(

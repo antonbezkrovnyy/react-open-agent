@@ -39,6 +39,9 @@ def test_root_compose_contains_only_deterministic_runtime_services():
     assert "apache/polaris:1.9.1" in compose
     assert "apache/polaris-admin-tool:1.9.1" in compose
     assert "TAXONOMY_FACTORY_PROJECTION_BACKEND: ${TAXONOMY_FACTORY_PROJECTION_BACKEND:-iceberg}" in compose
+    assert "PARSER_AGENT_ENV_FILE:-${AGENT_ENV_FILE:-" in compose
+    assert "NORMALIZATION_AGENT_ENV_FILE:-${AGENT_ENV_FILE:-" in compose
+    assert "TAXONOMY_AGENT_ENV_FILE:-${AGENT_ENV_FILE:-" in compose
     assert "POLARIS_PERSISTENCE_TYPE: relational-jdbc" in compose
     assert "CREATE SCHEMA IF NOT EXISTS polaris_schema" in compose
     assert "minio" not in compose.lower()

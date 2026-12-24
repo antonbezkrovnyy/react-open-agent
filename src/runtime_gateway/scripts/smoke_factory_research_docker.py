@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 from uuid import UUID, uuid4
 
 import httpx
@@ -20,11 +21,12 @@ RUN_ID = uuid4().hex[:8]
 PROJECT = f"log-runtime-factory-research-smoke-{RUN_ID}"
 REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"factory_research_docker-{RUN_ID}.report.json"
 PARTIAL_REPORT = ROOT / "src" / "runtime_gateway" / "tmp" / f"factory_research_docker-{RUN_ID}.partial.json"
+FAILURE_LOG = ROOT / "src" / "runtime_gateway" / "tmp" / f"factory_research_docker-{RUN_ID}.docker.log"
 
 
 def compose(environment: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["docker", "compose", "-p", PROJECT, *args],
+        ["docker", "compose", "--profile", "logs", "-p", PROJECT, *args],
         cwd=ROOT,
         env=environment,
         text=True,
@@ -38,6 +40,39 @@ def published_port(environment: dict[str, str], service: str, container_port: in
     if not address:
         raise RuntimeError(f"No published port for {service}:{container_port}")
     return address.rsplit(":", 1)[1]
+
+
+def read_run_logs(environment: dict[str, str], runtime_run_id: str) -> dict:
+    """Wait for structured run evidence and prove the project's VictoriaLogs read path."""
+    port = published_port(environment, "victorialogs", 9428)
+    query = f'{{compose_project="{PROJECT}"}} AND runtime_run_id:={runtime_run_id}'
+    url = f"http://127.0.0.1:{port}"
+    deadline = time.monotonic() + 45
+    events = []
+    while time.monotonic() < deadline:
+        response = httpx.post(
+            f"{url}/select/logsql/query",
+            data={"query": query, "limit": "1000"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        events = [json.loads(line) for line in response.text.splitlines() if line.strip()]
+        if any(item.get("event") == "normalization_http_request" for item in events):
+            ui = httpx.get(f"{url}/select/vmui/", timeout=10)
+            assert ui.status_code == 200, ui.status_code
+            return {
+                "ok": True,
+                "query": query,
+                "matched_events": len(events),
+                "normalization_http_events": sum(
+                    item.get("event") == "normalization_http_request" for item in events
+                ),
+                "services": sorted({item.get("service", "") for item in events}),
+                "ui_url": f"{url}/select/vmui/",
+                "restart_ui_command": f"docker compose --profile logs -p {PROJECT} up -d victorialogs",
+            }
+        time.sleep(1)
+    raise AssertionError(f"VictoriaLogs has no structured HTTP event for {runtime_run_id}; query={query}")
 
 
 def research_payload(normalization, *, parser_release: int, normalization_release: int) -> dict:
@@ -189,8 +224,23 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         empty = client.get(f"{taxonomy}/v1/registry/summary")
         assert empty.status_code == 200 and empty.json()["release"] is None
         response = client.post(f"{gateway}/v1/process", json=request_payload)
-        assert response.status_code == 200, response.text
         initial = response.json()
+        runtime_run_id = initial.get("runtime_run_id") or response.headers.get("x-runtime-run-id")
+        PARTIAL_REPORT.parent.mkdir(parents=True, exist_ok=True)
+        PARTIAL_REPORT.write_text(json.dumps({
+            "compose_project": PROJECT,
+            "http_status": response.status_code,
+            "initial": initial,
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        assert runtime_run_id, initial
+        observability = read_run_logs(environment, runtime_run_id)
+        PARTIAL_REPORT.write_text(json.dumps({
+            "compose_project": PROJECT,
+            "http_status": response.status_code,
+            "initial": initial,
+            "observability": observability,
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        assert response.status_code == 200, response.text
         active_normalization = load_active_normalization()
         assert active_normalization.version > 0 and active_normalization.normalization_profiles
         normalization_service = RuntimeNormalization(active_parser, active_normalization)
@@ -206,7 +256,6 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         assert len(normalization_stages) == 1 and normalization_stages[0].get("case_id")
         taxonomy_stages = [stage for stage in initial["authoring"]["stages"] if stage["stage"] == "taxonomy"]
         assert len(taxonomy_stages) == 1 and taxonomy_stages[0].get("case_id")
-        runtime_run_id = initial["runtime_run_id"]
         normalized = NormalizationResult.model_validate(normalization_service.normalize(
             spec.rule_id,
             selected.raw,
@@ -262,6 +311,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         PARTIAL_REPORT.write_text(json.dumps({
             "initial": initial,
             "extension": extension,
+            "observability": observability,
             "active_factory": active_factory.model_dump(mode="json"),
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         normalized_coverage = assert_normalized_coverage(
@@ -372,6 +422,7 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
 
     compose(environment, "restart")
     compose(environment, "up", "-d", "--wait")
+    assert read_run_logs(environment, runtime_run_id)["matched_events"] >= observability["matched_events"]
     postgres_port = published_port(environment, "postgres", 5432)
     gateway_port = published_port(environment, "gateway", 8880)
     normalization_port = published_port(environment, "normalization", 8801)
@@ -448,11 +499,14 @@ def seed_and_verify(environment: dict[str, str]) -> dict:
         "ok": True,
         "evidence": "factory_live_llm_research_confirmed",
         "compose_project": PROJECT,
+        "observability": observability,
         "normalization_release": active_normalization.version,
         "normalization_capture_coverage": {
             "captures": len(normalized.captures),
             "used": len(used_capture_names),
             "unused": len(normalized.unused_captures),
+            "unused_names": sorted(normalized.unused_captures),
+            "unused_values": normalized.unused_captures,
             "unused_reasons_complete": True,
         },
         "factory_release": active_factory.version,
@@ -499,23 +553,39 @@ def main() -> None:
         "SEAWEEDFS_S3_PUBLISH_PORT": "0",
         "POLARIS_API_PUBLISH_PORT": "0",
         "POLARIS_MANAGEMENT_PUBLISH_PORT": "0",
+        "VICTORIALOGS_PUBLISH_PORT": "0",
         "RUNTIME_DATABASE_URL": "",
         "RUNTIME_API_BEARER_TOKEN": "",
         "RUNTIME_UPSTREAM_BEARER_TOKEN": "",
     })
     try:
         compose(environment, "up", "-d", "--wait", "--build")
+        logs_port = published_port(environment, "victorialogs", 9428)
+        launch = {
+            "compose_project": PROJECT,
+            "observability": {"ui_url": f"http://127.0.0.1:{logs_port}/select/vmui/"},
+        }
+        PARTIAL_REPORT.parent.mkdir(parents=True, exist_ok=True)
+        PARTIAL_REPORT.write_text(json.dumps(launch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(launch, ensure_ascii=False), flush=True)
         report = seed_and_verify(environment)
         REPORT.parent.mkdir(parents=True, exist_ok=True)
         REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         PARTIAL_REPORT.unlink(missing_ok=True)
         print(json.dumps(report, ensure_ascii=False, indent=2))
-    except subprocess.CalledProcessError as error:
-        print(error.stdout)
-        print(error.stderr)
-        logs = compose(environment, "logs", "--no-color", "taxonomy", "gateway")
-        print(logs.stdout)
-        print(logs.stderr)
+    except Exception as error:
+        if isinstance(error, subprocess.CalledProcessError):
+            print(error.stdout)
+            print(error.stderr)
+        try:
+            logs = compose(environment, "logs", "--no-color", "--timestamps")
+            FAILURE_LOG.parent.mkdir(parents=True, exist_ok=True)
+            FAILURE_LOG.write_text(logs.stdout + logs.stderr, encoding="utf-8")
+            print(f"Docker logs preserved in {FAILURE_LOG}")
+        except Exception as log_error:
+            print(f"Could not preserve Docker logs: {type(log_error).__name__}")
+        if PARTIAL_REPORT.exists():
+            print(f"Partial report preserved in {PARTIAL_REPORT}")
         raise
     finally:
         compose(environment, "down", "--remove-orphans")
