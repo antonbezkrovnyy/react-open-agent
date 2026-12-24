@@ -197,9 +197,14 @@ allowed_values: list[object] | None = None  # omitted from JSON when None
 ```
 
 Это ограничения ожидаемого normalized value. `source_capture` связывает output с exact capture lineage.
-`allowed_values=None` оставляет domain открытым и не меняет legacy JSON identity. Переданный список является явным
-**domain declaration** для `FieldDefinition.allowed_values`; порядок значений при proof не важен, типы и полный состав
-важны. Список передаётся именно здесь, а не через `SemanticExample.value`.
+`nullable` отличает отсутствие/`None` от обязательного значения, а `minimum/maximum` проверяются численно во всех
+candidate/active proofs. `allowed_values=None` оставляет domain открытым и не меняет legacy JSON identity. Переданный
+список является явным **domain declaration** для `FieldDefinition.allowed_values`; порядок значений при proof не важен,
+типы и полный состав важны. Список передаётся именно здесь, а не через `SemanticExample.value`.
+
+Parser escalation использует отдельный существующий `ExtractionContract`: field и type выводятся из exact
+`source_capture/source_value`, normalized `allowed_values` туда не копируется, а decomposition invariants валидируются до
+HTTP. Невалидный или несовместимый request останавливается локально, а не превращается в HTTP 422 или невозможный golden.
 
 `ExtractionContract` в Parser имеет похожие поля, но это **не тот же контракт**: у Parser decomposition
 есть дополнительные инварианты `grammar + keep_raw`. Объединять их только из-за совпадения имён полей
@@ -218,7 +223,9 @@ context: NormalizationContext | None = None
 - `value` — expected normalized output, который должен доказать `prove_capability`;
 - при identity transformation они совпадают;
 - при canonical projection они различаются;
-- `context` обязан сохранять исходные replay conditions, когда они есть.
+- `context` обязан сохранять исходные replay conditions, когда они есть. MP requirement research использует context
+  первого `SemanticExample`, а не пустой replacement; HTTP duplicate context допустим только как exact assertion
+  `NormalizationResult.context`.
 
 ### 4.3 `SemanticCapability`
 
@@ -304,7 +311,14 @@ ORM-модель как tool schema не нужно.
 Список домена запрещено передавать через `expected_value`: там остаётся output конкретного observation.
 `prove_capability` проверяет `value + type + exact source_capture + context`, а при declared domain дополнительно
 требует точное type-strict совпадение полного domain. Open/incomplete/wrong domain не даёт candidate или active
-read-back и поэтому не проходит publication/replay gates.
+read-back и поэтому не проходит publication/replay gates. Тот же `SemanticCapability[]` передаётся в
+`NormalizationSession`: неполный bundle отклоняется при `validate_draft` и `submit` до `mark_submitted`, поэтому модель
+может исправить его в том же bounded research, а finalizer независимо повторяет proof после loop.
+
+Parser, Normalization и Taxonomy replay сверяют фактические active releases с researched identities. Golden и event
+comparisons рекурсивно type-strict (`True != 1`, включая nested JSON); `factory_record` входит и в requirement identity,
+и в durable immutable fields. Pending semantic work остаётся `running`, genuine failure завершается `failed`, а bundle-only
+Gateway requirement вычисляет RAW hash из `capabilities[].evidence`.
 
 Regressions закрепляют одну форму на всех границах:
 

@@ -1,5 +1,29 @@
 # Следующий шаг (handoff)
 
+## Цель до 09:00
+
+**Привести Native data contracts и runtime в понятное согласованное состояние и получить честный Native acceptance.**
+
+Цель считается достигнутой только при одновременном выполнении всех условий:
+
+- Полное фактическое событие прошло semantic review: все distinct source/normalized values сохранены с правильными
+  типами, domains и lineage; нет stale constants или потерянных captures.
+- Parser/Normalization/Factory winning releases опубликованы через существующие gates; requirement-aware completion
+  происходит до terminal submit; waiting upstream не отображается как failed outcome.
+- Replay, restart и запрошенная persistence доказаны на фактических active releases; archive/Core read-back совпадает.
+- Open feedback во всех owning agents — ноль; model calls/tokens/wall-clock берутся только из фактической metadata.
+- `DATA_CONTRACTS.md` соответствует коду: одинаковые semantic payloads используют одни canonical Pydantic models на
+  совместимых tool/HTTP/durable границах; `source_value/value/context` и Create/Edit/Durable/Execution роли однозначны.
+- Полные owning suites и root fast/DB зелёные; изменения разбиты на малые проверенные коммиты без посторонних файлов.
+- **Финальный acceptance выполнен на полном Cisco corpus через `checks/check-acceptance.ps1`** с фактическими counts
+  и semantic review результатов. Synthetic RuBackup — только промежуточный smoke; routine fast/db без явно маркированного
+  acceptance эту проверку не заменяют.
+
+**Failed authoring, HTTP 200 без semantic review, self-authored replay без read-back или новый план без кода целью не
+являются.** После Native acceptance продолжить S10–S12; MP acceptance не выдумывать без official SDK.
+
+## Назначение документа
+
 Короткая справка, чтобы новая сессия сразу поняла, где мы и что делать дальше.
 
 ## Где что лежит
@@ -73,8 +97,13 @@
    `e6e1cff3` показал корректный typed domain payload и правильный rejection неполного candidate: Normalization создала
    `severity_label="info"`, но оставила `severity.allowed_values=null`. Первый bundle завершился
    `requirement_readback_required` до follow-up P1.8 и Factory publication. Следующий разбор обязан адресовать класс
-   incomplete bundled authoring, а не менять data contracts снова; blind live retries запрещены. S10 начинается после
+   incomplete bundled authoring, а не менять data contracts снова; blind live retries запрещены. S10 начинается только после
    доказанного Native acceptance.
+6. **Текущий remediation завершён на уровне кода и deterministic gates.** `ccd6047` проверяет полный bundle до submit;
+   `3556cb3` независимо доказывает каждую capability и строит typed Parser extraction; `27305f6` сверяет Parser release/
+   capture types; `8810660` выравнивает Taxonomy replay/context/record/lifecycle; `50379db` исправляет Gateway RAW hash.
+   Все конкретные находки read-only data-contract audit закрыты regressions, owning suites и root fast зелёные. Запущен
+   следующий промежуточный Native live; после него финальная проверка выполняется на полном Cisco corpus.
 
 ## Правила работы (из корня)
 
