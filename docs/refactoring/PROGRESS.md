@@ -2,6 +2,25 @@
 
 Журнал выполненных шагов. Ведётся по мере реализации, чтобы не запутаться.
 
+## 2026-12-25
+
+### Цель и первые acceptance evidence
+
+- Оперативная цель зафиксирована в `docs/refactoring/GOAL.md`: честный Native acceptance на полном Cisco corpus
+  (11 parser IDs / 1752 строки), winning releases, replay/restart/persistence, согласованные data contracts и zero feedback.
+  Synthetic RuBackup разрешён только как промежуточный smoke; routine tests и parser-only acceptance цель не завершают.
+- Synthetic run `3423e423` / runtime `87e53cd60e0a4d6cbfed77cbe7cd7668` прошёл Parser release 1, Normalization release 3
+  и Factory release 1. Semantic review подтвердил покрытие всех 12 normalized values, `event_type=resource_deleted`,
+  `event_severity=warning`, variant/restart/persistence и complete-event read-back. `severity.allowed_values=[0..10]`
+  доказан в active release 3; stale feedback id 1 закрыт после этого доказательства. Итоговые open feedback — 0 у обоих
+  owning agents. Proof сохранён в `src/runtime_gateway/tmp/factory_research_docker-3423e423.feedback-resolution.json`.
+- `checks/check-acceptance.ps1` завершён: **38 passed in 854.39s (0:14:14)**. Это Parser acceptance, а не самостоятельное
+  доказательство Native Taxonomy; следующие Normalization и Native Factory corpus runs обязательны отдельно.
+- Data-contract remediation закоммичен: `ccd6047` (полный bundle до submit), `3556cb3` (независимый resolver и typed Parser
+  extraction), `27305f6` (Parser replay contracts), `8810660` (Taxonomy replay/context/record/lifecycle), `50379db`
+  (Gateway RAW hash). Полные owning suites и root fast зелёные; фактические counts — **Normalization 149 fast + 181 DB**,
+  **Parser 215 fast + 82 DB**, **Taxonomy 199 fast + 164 DB + 8 skipped**.
+
 ## 2026-12-24
 
 ### Native live `e6e1cff3`: typed bundle прошёл, Normalization выполнила только одну capability
