@@ -116,8 +116,8 @@ text/content_hash. Индекс
   не запускает SDK; обычный taxonomy search/mapping остаётся. `mp` добавляет SDK tools и обязательную
   `mp_formula`; controller независимо повторяет official compile/replay перед publication.
   Собранный prompt всегда получает и `service.taxonomy`, и target mode, поэтому 28.0 guidance не подменяется 8.0.
-- `RuntimeMpTaxonomy(..., taxonomy="mp_siem_28.0")` явно выбирает 28.0 runtime/search/publication;
-  default `mp_siem_8.0` не меняется. Одна БД не используется как два одновременных active
+- `RuntimeMpTaxonomy(..., taxonomy=...)` требует явный `mp_siem_8.0|mp_siem_28.0` без implicit default;
+  HTTP/CLI/Dream/Outbox соблюдают тот же контракт. Одна БД не используется как два одновременных active
   taxonomy registry: cross-reference active release отклоняется typed scope error.
 - MP static validation не является runtime replay или external acceptance.
 
@@ -185,7 +185,8 @@ text/content_hash. Индекс
 - `Dockerfile` собирает `taxonomy-api` с `--extra api`; root `compose.yaml` публикует порт 8802 на
   loopback. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE`, `TAXONOMY_TARGET_MODE=native|mp`
   и `TAXONOMY_TRACE_DIR` (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы
-  в `config.ApiSettings`. Factory при пустом target выбирает Native; MP требует явный target.
+  в `config.ApiSettings`. Factory при пустом target выбирает Native и очищает irrelevant MP reference;
+  MP требует явные target и `TAXONOMY_REFERENCE`.
   Явный `native` в MP — только standalone mapping-only diagnostic; полный runtime и Gateway требуют
   `target_mode=mp` и downloadable XP.
 - `POST /v1/map` принимает полный NormalizationResult и обе upstream release identities. Публичный

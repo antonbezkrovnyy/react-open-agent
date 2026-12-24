@@ -24,6 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("normalized", nargs="?", help="NormalizationResult JSON object, or @path/to/result.json")
     parser.add_argument("--mode", choices=("native", "mp"), default="native")
+    parser.add_argument("--taxonomy", choices=("mp_siem_8.0", "mp_siem_28.0"), default=None)
     parser.add_argument("--task", default="")
     parser.add_argument("--record-id", default="")
     parser.add_argument("--tenant-id", default="")
@@ -72,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             queued = enqueue_normalized(
                 _normalized(args.normalized), mode=args.mode, task=args.task, factory_record=factory_record,
+                taxonomy=args.taxonomy,
             )
         except ValueError as error:
             parser.error(str(error))
@@ -79,7 +81,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.watch:
         while True:
             report = process_pending(
-                args.limit, mode=args.mode, lease_seconds=args.stale_after_seconds, max_attempts=args.max_attempts,
+                args.limit, mode=args.mode, taxonomy=args.taxonomy,
+                lease_seconds=args.stale_after_seconds, max_attempts=args.max_attempts,
             )
             if report["processed"]:
                 print(json.dumps(report, ensure_ascii=False, indent=2, default=str), flush=True)
@@ -90,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if queued is not None and not args.enqueue_only:
         report = process_pending(
-            1, ingestion_id=queued["ingestion_id"], mode=args.mode,
+            1, ingestion_id=queued["ingestion_id"], mode=args.mode, taxonomy=args.taxonomy,
             lease_seconds=args.stale_after_seconds, max_attempts=args.max_attempts,
         )
         print(json.dumps(report, ensure_ascii=False, indent=2, default=str))

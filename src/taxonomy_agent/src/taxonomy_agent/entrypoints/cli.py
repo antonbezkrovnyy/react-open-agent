@@ -29,7 +29,7 @@ def _json_object(value: str) -> dict:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="taxonomy-agent", description="Native/MP normalized-event taxonomy agent")
     parser.add_argument("--mode", dest="runtime_mode", choices=["native", "mp"], default="native")
-    parser.add_argument("--taxonomy", choices=["mp_siem_8.0", "mp_siem_28.0"], default="mp_siem_8.0")
+    parser.add_argument("--taxonomy", choices=["mp_siem_8.0", "mp_siem_28.0"], default=None)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init")
     commands.add_parser("status")
@@ -158,6 +158,9 @@ def _mp_map(service: RuntimeMpTaxonomy, args: argparse.Namespace) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.runtime_mode == "mp" and args.taxonomy is None:
+        print(json.dumps({"ok": False, "error": "taxonomy_reference_required"}, ensure_ascii=False))
+        return 1
     metadata = None
     if args.command == "map" and args.runtime_mode == "native":
         metadata, error = _native_metadata(args)

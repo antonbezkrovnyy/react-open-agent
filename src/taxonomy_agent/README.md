@@ -13,7 +13,7 @@ Durable Dream и typed ingestion outbox описаны в `DREAM.md`.
 from taxonomy_agent import RuntimeMpTaxonomy
 from taxonomy_agent.services.reference import load_taxonomy
 
-service = RuntimeMpTaxonomy()  # существующий RuntimeNormalization используется по умолчанию
+service = RuntimeMpTaxonomy(taxonomy="mp_siem_28.0")  # explicit reference; RuntimeNormalization по умолчанию
 active = service.load_active()
 status = service.status()
 
@@ -97,15 +97,15 @@ uv run taxonomy-agent init
 uv run taxonomy-agent status                    # Native — default
 uv run taxonomy-agent --mode mp status
 uv run taxonomy-agent --mode mp --taxonomy mp_siem_28.0 search "source endpoint" --mode hybrid
-uv run taxonomy-agent --mode mp map --parser-id cisco.106100.first_hit.asa_host --raw $raw --save
+uv run taxonomy-agent --mode mp --taxonomy mp_siem_28.0 map --parser-id cisco.106100.first_hit.asa_host --raw $raw --save
 uv run taxonomy-agent map --parser-id $parser --raw $raw --save --record-id $id --tenant-id $tenant --received-timestamp 2026-12-23T00:00:00Z --raw-reference $archive_ref
 uv run taxonomy-agent draft-publish DRAFT_ID    # отдельное решение контроллера, оба режима
 uv run taxonomy-agent research                  # журнал per-run research, оба режима
 uv run taxonomy-agent research 1                # полный результат одного прогона
 ```
 
-Global `--mode native|mp` выбирает runtime (default `native`); `--taxonomy` выбирает
-MP reference. `status`, `map`, `research` и `draft-publish` работают в обоих режимах;
+Global `--mode native|mp` выбирает runtime (default `native`); `--taxonomy` обязателен для каждого
+MP запуска и не имеет implicit default. `TAXONOMY_REFERENCE` играет ту же роль для HTTP/Dream/Outbox. `status`, `map`, `research` и `draft-publish` работают в обоих режимах;
 `search` и MP TaxonomySnapshot `draft-save` остаются MP-only и честно отклоняются в Native.
 Native `map` сначала выполняет `RuntimeNormalization`, затем вызывает
 `AuthoringNativeTaxonomy`; четыре record metadata обязательны и не генерируются CLI.

@@ -79,7 +79,7 @@ def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch
             blocking=True,
         )
 
-    result = analysis_service.maybe_run(force=True, runtime_run_id="runtime-1")
+    result = analysis_service.maybe_run(force=True, runtime_run_id="runtime-1", taxonomy="mp_siem_8.0")
     assert result["ok"] is True
     assert result["run"]["status"] == "succeeded"
     assert result["run"]["runtime_run_id"] == "runtime-1"
@@ -94,11 +94,11 @@ def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch
     assert all(item["finding_id"] for item in stored)
     assert analysis_service.get_analysis_run(result["run"]["analysis_id"])["status"] == "succeeded"
 
-    repeated = analysis_service.maybe_run(force=True, runtime_run_id="runtime-2")
+    repeated = analysis_service.maybe_run(force=True, runtime_run_id="runtime-2", taxonomy="mp_siem_8.0")
     assert repeated["ok"] is True, repeated
     assert len(analysis_service.list_analysis_findings(repeated["run"]["analysis_id"])) == 3
 
-    second = analysis_service.maybe_run()
+    second = analysis_service.maybe_run(taxonomy="mp_siem_8.0")
     assert second["due"] is False
     assert second["new_parser_ids"] == []
 
@@ -111,7 +111,7 @@ def test_failed_analysis_does_not_advance_baseline(monkeypatch, tmp_path):
         "put_findings",
         lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("injected")),
     )
-    result = analysis_service.maybe_run(force=True)
+    result = analysis_service.maybe_run(force=True, taxonomy="mp_siem_8.0")
     assert result["ok"] is False
     assert result["run"]["status"] == "failed"
     assert analysis_service._read_baseline()["parser_ids"] == []

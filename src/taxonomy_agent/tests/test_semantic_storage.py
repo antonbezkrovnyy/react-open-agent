@@ -44,6 +44,7 @@ def _service(normalization_service: RuntimeNormalization, client, monkeypatch, t
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'semantic.db'}")
     return RuntimeMpTaxonomy(
         normalization_service,
+        taxonomy="mp_siem_8.0",
         embedding_client=client,
         embedding_model="persistent-fake",
         semantic_mode="auto",
@@ -81,6 +82,7 @@ def test_semantic_index_persists_all_666_documents_and_is_reused(
 
     reloaded = RuntimeMpTaxonomy(
         normalization_service,
+        taxonomy="mp_siem_8.0",
         embedding_client=client,
         embedding_model="persistent-fake",
         semantic_mode="auto",

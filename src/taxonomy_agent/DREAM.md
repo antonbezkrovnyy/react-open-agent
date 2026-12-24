@@ -44,7 +44,7 @@ retention.
 
 ```powershell
 taxonomy-dream --mode native --force
-taxonomy-dream --mode mp --apply --force
+taxonomy-dream --mode mp --taxonomy mp_siem_28.0 --apply --force
 taxonomy-dream --mode native --watch --apply --interval-seconds 60
 taxonomy-dream --list --status succeeded
 taxonomy-dream --show <dream_run_id>
@@ -76,11 +76,11 @@ of the following:
 
 ```powershell
 # NormalizationResult can be inline JSON or @path/to/result.json.
-taxonomy-ingest --mode mp --enqueue-only @normalized.json
+taxonomy-ingest --mode mp --taxonomy mp_siem_28.0 --enqueue-only @normalized.json
 taxonomy-ingest --mode native --record-id $record_id --tenant-id $tenant_id `
   --received-timestamp 2026-12-24T00:00:00Z --raw-reference raw/1 @normalized.json
 taxonomy-ingest --mode native --watch --interval-seconds 5 --limit 100
-taxonomy-ingest --mode mp --list --status failed
+taxonomy-ingest --mode mp --taxonomy mp_siem_28.0 --list --status failed
 taxonomy-ingest --show <ingestion_id>
 ```
 

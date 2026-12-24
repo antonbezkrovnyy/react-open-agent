@@ -4,7 +4,6 @@ import json
 from uuid import uuid4
 
 from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
-from taxonomy_agent.services.reference import DEFAULT_TAXONOMY
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services import traces as trace_service
@@ -111,7 +110,7 @@ def maybe_run(
     threshold: int = 5,
     force: bool = False,
     runtime_run_id: str | None = None,
-    taxonomy: str = DEFAULT_TAXONOMY,
+    taxonomy: str | None = None,
     taxonomy_service: RuntimeMpTaxonomy | RuntimeNativeTaxonomy | None = None,
 ) -> dict:
     """Analyze only durable evidence; advance baseline solely after a successful audit."""
@@ -123,7 +122,12 @@ def maybe_run(
             return {"ok": True, "due": False, "leader": False}
         lock_session.commit()
         try:
-            service = taxonomy_service or RuntimeMpTaxonomy(taxonomy=taxonomy)
+            if taxonomy_service is None:
+                if taxonomy is None:
+                    raise ValueError("taxonomy_reference_required")
+                service = RuntimeMpTaxonomy(taxonomy=taxonomy)
+            else:
+                service = taxonomy_service
             active = service.load_active()
             parser_ids = sorted({item.parser_id for item in active.mappings}) if active is not None else []
             baseline = _read_baseline()

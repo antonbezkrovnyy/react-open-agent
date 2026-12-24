@@ -11,6 +11,7 @@ from taxonomy_agent.services.dream import get_dream_artifact, get_dream_run, lis
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("native", "mp"), default="native")
+    parser.add_argument("--taxonomy", choices=("mp_siem_8.0", "mp_siem_28.0"), default=None)
     parser.add_argument("--trigger", default="manual")
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--force", action="store_true", help="Bypass due and retry-time guards")
@@ -33,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _run(args: argparse.Namespace) -> dict:
     return dream_runner.maybe_run(
         registry_mode=args.mode,
+        taxonomy=args.taxonomy,
         trigger=args.trigger,
         apply=args.apply,
         threshold=args.review_mappings,

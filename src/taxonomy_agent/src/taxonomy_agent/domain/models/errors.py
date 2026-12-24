@@ -149,6 +149,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Retry with materialize=auto; failed or changed files are never searched"),
     _spec("materialization_failed", "Synchronous lazy Parquet materialization failed before a ready read-back",
           "Inspect the sanitized failure and retry; no failed file or failed catalog state is searched", dynamic=True),
+    _spec("taxonomy_reference_required", "MP runtime requires an explicit supported taxonomy reference",
+          "Set TAXONOMY_REFERENCE=mp_siem_8.0 or mp_siem_28.0; Native Factory does not select an MP reference"),
     _spec("taxonomy_reference_scope_mismatch", "Selected taxonomy reference and snapshot or active release differ",
           "Select the snapshot's taxonomy explicitly, or use a separate database for the other taxonomy release", dynamic=True),
     _spec("mp_sdk_config_invalid", "MP SDK configuration or evidence is invalid",

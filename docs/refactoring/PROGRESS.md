@@ -4,6 +4,17 @@
 
 ## 2026-12-24
 
+### S5 (reference): explicit MP reference everywhere
+
+- `RuntimeMpTaxonomy`, HTTP `ApiSettings`, CLI, Dream и Outbox больше не имеют implicit MP reference:
+  каждый MP runtime выбирает `mp_siem_8.0|mp_siem_28.0`; отсутствие даёт `taxonomy_reference_required`
+  до runtime side effects. Publication service тоже получает reference обязательным параметром.
+- Factory очищает irrelevant reference и работает без него. Compose больше не подставляет 28.0 молча;
+  `.env.example` требует явного выбора только для MP. Analysis без injected service также требует reference.
+- Проверки: **Taxonomy 338 fast + 7 PostgreSQL + 4 baseline**, lint/import/domain/error/pyright зелёные;
+  Native Factory и MP 28.0 Compose configs валидны. Это закрывает D2 default discrepancy, но не per-mode
+  DSN/SQLite части S5.
+
 ### S5 (config): Gateway mode alias isolation
 
 - Gateway `Settings` больше не использует `populate_by_name`: ambient `TAXONOMY_MODE` и Python field

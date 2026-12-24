@@ -19,7 +19,8 @@ def test_covered_observation_deduplicates_and_never_calls_llm(
     taxonomy_service, candidate, normalization_result, replay_data, field_metadata, monkeypatch,
 ):
     taxonomy_service = RuntimeMpTaxonomy(
-        real_normalization_service(replay_data, field_metadata), embedding_model="test-embeddings", semantic_mode="lexical",
+        real_normalization_service(replay_data, field_metadata), taxonomy="mp_siem_8.0",
+        embedding_model="test-embeddings", semantic_mode="lexical",
     )
     assert taxonomy_service.publish_draft(
         taxonomy_service.save_draft(candidate, normalization_release=1)["draft_id"],
@@ -78,6 +79,10 @@ def test_admission_validation_backpressure_and_stale_pins(taxonomy_service, norm
         )
     with pytest.raises(ValueError, match="taxonomy_ingestion_mode_invalid"):
         outbox.identity("other", normalization_result, 1, 1)
+    with pytest.raises(ValueError, match="taxonomy_reference_required"):
+        ingestion_service._service("mp")
+    with pytest.raises(ValueError, match="taxonomy_reference_required"):
+        ingestion_service.process_pending(mode="mp")
     with pytest.raises(ValueError, match="taxonomy_ingestion_factory_metadata_invalid"):
         ingestion_service._factory_metadata("bad", "bad", "bad", "")
     with pytest.raises(RuntimeError, match="taxonomy_ingestion_backpressure"):

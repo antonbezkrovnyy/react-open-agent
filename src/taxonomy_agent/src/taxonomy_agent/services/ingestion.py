@@ -36,8 +36,12 @@ class PermanentIngestionError(RuntimeError):
     """An invalid input or stale pinned release cannot be repaired by retrying the same record."""
 
 
-def _service(mode: str) -> TaxonomyRuntime:
-    return RuntimeMpTaxonomy() if mode == "mp" else RuntimeNativeTaxonomy()
+def _service(mode: str, taxonomy: str | None = None) -> TaxonomyRuntime:
+    if mode == "mp":
+        if taxonomy is None:
+            raise ValueError("taxonomy_reference_required")
+        return RuntimeMpTaxonomy(taxonomy=taxonomy)
+    return RuntimeNativeTaxonomy()
 
 
 def _factory_metadata(record_id: str, tenant_id: str, received_timestamp: str, raw_reference: str) -> dict:
@@ -59,9 +63,9 @@ def _factory_metadata(record_id: str, tenant_id: str, received_timestamp: str, r
 
 def enqueue_normalized(normalized: NormalizationResult | dict, *, mode: str = "native", task: str = "",
                        factory_record: dict | None = None, service: TaxonomyRuntime | None = None,
-                       max_pending: int = 10000) -> dict:
+                       taxonomy: str | None = None, max_pending: int = 10000) -> dict:
     """Admit one exact typed result against the currently selected upstream release identities."""
-    selected = service or _service(mode)
+    selected = service or _service(mode, taxonomy)
     normalized = NormalizationResult.model_validate(normalized)
     parser_release = selected.normalization_service.parser_snapshot.version
     normalization_release = selected.normalization_service.snapshot.version
@@ -280,9 +284,12 @@ def _process_record(record: dict, service: TaxonomyRuntime, trajectory: Trajecto
 
 
 def process_pending(limit: int = 100, *, ingestion_id: str | None = None, mode: str | None = None,
-                    service_factory: Callable[[str], TaxonomyRuntime] = _service, lease_seconds: int = 3600,
-                    max_attempts: int = 2) -> dict:
+                    service_factory: Callable[[str], TaxonomyRuntime] | None = None, taxonomy: str | None = None,
+                    lease_seconds: int = 3600, max_attempts: int = 2) -> dict:
     """Process due records without holding a DB transaction over official SDK or LLM work."""
+    if mode == "mp" and service_factory is None and taxonomy is None:
+        raise ValueError("taxonomy_reference_required")
+    selected_factory = service_factory or (lambda selected_mode: _service(selected_mode, taxonomy))
     processed = []
     with Session(engine()) as lock_session:
         if not try_advisory_lock(lock_session, WORKER_LOCK):
@@ -324,7 +331,7 @@ def process_pending(limit: int = 100, *, ingestion_id: str | None = None, mode: 
                 try:
                     heartbeat.start()
                     trajectory.record("ingestion_claimed", lease_expires_at=record["lease_expires_at"])
-                    service = service_factory(record["mode"])
+                    service = selected_factory(record["mode"])
                     result = _process_record(record, service, trajectory, heartbeat)
                 except Exception as error:
                     trajectory.record("ingestion_error", error=f"{type(error).__name__}: {error}")

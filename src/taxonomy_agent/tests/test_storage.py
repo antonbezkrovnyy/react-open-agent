@@ -67,7 +67,7 @@ def test_draft_identity_publish_reload_and_monotonic_release(
     assert published["ok"] is True, published
     assert published["version"] == 1
     assert published["status"] == "published"
-    reloaded = RuntimeMpTaxonomy(taxonomy_service.normalization_service, semantic_mode="lexical").load_active()
+    reloaded = RuntimeMpTaxonomy(taxonomy_service.normalization_service, taxonomy="mp_siem_8.0", semantic_mode="lexical").load_active()
     assert reloaded.version == 1
     assert reloaded.content_hash == candidate.content_hash
     assert reloaded.mappings == candidate.mappings

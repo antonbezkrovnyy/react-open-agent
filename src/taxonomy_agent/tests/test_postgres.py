@@ -96,7 +96,7 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     target = postgres_database
     assert "taxonomy_alembic_version" in inspect(target).get_table_names()
     normalization = real_normalization_service(replay_data, field_metadata)
-    service = RuntimeMpTaxonomy(normalization, embedding_model="postgres-live", semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", embedding_model="postgres-live", semantic_mode="lexical")
     context = {"reference_time": "2023-02-12T13:00:30+03:00"}
 
     missing = service.map_raw(PARSER_ID, replay_data["raw"], context)
@@ -121,7 +121,7 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     assert result.event == expected_cisco_event()
     assert {item.field for item in result.lineage} == set(result.event)
 
-    reloaded = RuntimeMpTaxonomy(normalization, embedding_model="postgres-live", semantic_mode="lexical")
+    reloaded = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", embedding_model="postgres-live", semantic_mode="lexical")
     replayed = reloaded.map_raw(PARSER_ID, replay_data["raw"], context)
     assert replayed == result
     assert reloaded.load_active().mappings == candidate.mappings
@@ -148,7 +148,7 @@ def test_postgres_concurrent_duplicate_submit_has_one_winner(
     definition,
     monkeypatch,
 ):
-    service = RuntimeMpTaxonomy(normalization_service, embedding_model="postgres-submit", semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization_service, taxonomy="mp_siem_8.0", embedding_model="postgres-submit", semantic_mode="lexical")
     cases = TaxonomyCaseService(service)
     case = cases.start_case(observation.parser.parser_id, observation.raw_evidence)
     workbench = TaxonomyWorkbench(taxonomy, observation)
@@ -202,7 +202,7 @@ def test_postgres_concurrent_duplicate_publish_preserves_committed_report(
     candidate: TaxonomySnapshot,
     monkeypatch,
 ):
-    service = RuntimeMpTaxonomy(normalization_service, embedding_model="postgres-publish", semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization_service, taxonomy="mp_siem_8.0", embedding_model="postgres-publish", semantic_mode="lexical")
     saved = service.save_draft(candidate, normalization_release=1)
     rendezvous = Barrier(2)
     original_validation = publication._validation_issues
@@ -240,6 +240,7 @@ def test_postgres_provider_failure_rolls_back_release_draft_metadata_and_vectors
     healthy_client = PersistentFakeEmbeddings()
     service = RuntimeMpTaxonomy(
         normalization_service,
+        taxonomy="mp_siem_8.0",
         embedding_client=healthy_client,
         embedding_model=model,
         semantic_mode="auto",
@@ -270,6 +271,7 @@ def test_postgres_provider_failure_rolls_back_release_draft_metadata_and_vectors
     failing_client = PersistentFakeEmbeddings(fail_after_batches=1)
     failing = RuntimeMpTaxonomy(
         normalization_service,
+        taxonomy="mp_siem_8.0",
         embedding_client=failing_client,
         embedding_model=model,
         semantic_mode="auto",
@@ -308,7 +310,7 @@ def test_postgres_cross_reference_scope_rejects_load_save_publish_and_map(
     candidate: TaxonomySnapshot,
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
-    legacy = RuntimeMpTaxonomy(normalization, embedding_model="postgres-scope", semantic_mode="lexical")
+    legacy = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", embedding_model="postgres-scope", semantic_mode="lexical")
     modern = RuntimeMpTaxonomy(
         normalization,
         taxonomy="mp_siem_28.0",

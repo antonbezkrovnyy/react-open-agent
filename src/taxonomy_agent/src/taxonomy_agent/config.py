@@ -70,8 +70,8 @@ class ApiSettings(BaseSettings):
     )
     mode: Literal["mp", "factory"] = Field(default="factory", validation_alias="TAXONOMY_MODE")
     target_mode: Literal["native", "mp"] | None = Field(default=None, validation_alias="TAXONOMY_TARGET_MODE")
-    taxonomy: Literal["mp_siem_8.0", "mp_siem_28.0"] = Field(
-        default="mp_siem_8.0",
+    taxonomy: Literal["mp_siem_8.0", "mp_siem_28.0"] | None = Field(
+        default=None,
         validation_alias="TAXONOMY_REFERENCE",
     )
 
@@ -85,6 +85,10 @@ class ApiSettings(BaseSettings):
         if self.mode == "factory" and self.target_mode is None:
             object.__setattr__(self, "target_mode", "native")
         validate_api_mode(self.mode, self.target_mode)
+        if self.mode == "factory":
+            object.__setattr__(self, "taxonomy", None)
+        if self.mode == "mp" and self.taxonomy is None:
+            raise ValueError("taxonomy_reference_required")
         if self.factory_projection_backend == "iceberg" and (
             not self.factory_iceberg_rest_uri.strip()
             or not self.factory_iceberg_credential.strip()
@@ -105,6 +109,12 @@ class ApiSettings(BaseSettings):
         assert self.target_mode is not None
         return self.target_mode
 
+    @property
+    def selected_taxonomy(self) -> Literal["mp_siem_8.0", "mp_siem_28.0"]:
+        """Return the explicit MP reference; Factory has no MP reference to select."""
+        assert self.taxonomy is not None
+        return self.taxonomy
+
     def public_dict(self) -> dict[str, object]:
         """Return diagnostics without exposing the configured bearer secret or an inapplicable MP reference."""
         result: dict[str, object] = {
@@ -117,7 +127,7 @@ class ApiSettings(BaseSettings):
             "target_mode": self.selected_target_mode,
         }
         if self.mode == "mp":
-            result["taxonomy"] = self.taxonomy
+            result["taxonomy"] = self.selected_taxonomy
         else:
             result["factory_persistence"] = {
                 "archive_dir": "<redacted>",

@@ -333,7 +333,7 @@ def test_nonempty_mp_scope_rejects_factory_writes_and_preserves_mp_reads(
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=factory:actual=mp"):
         RuntimeNativeTaxonomy(normalization)
 
-    runtime = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
+    runtime = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     mapped = runtime.map_normalized(
         normalization_result,
         parser_release=1,
@@ -354,7 +354,7 @@ def test_factory_active_content_prevents_existing_and_new_mp_service_writes(
     candidate: TaxonomySnapshot,
 ):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'factory-scope.db'}")
-    existing_mp = RuntimeMpTaxonomy(normalization_service, semantic_mode="lexical")
+    existing_mp = RuntimeMpTaxonomy(normalization_service, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     factory = RuntimeNativeTaxonomy(normalization_service)
     assert factory.publish_genesis(empty_genesis(observation))["ok"] is True
 
@@ -363,7 +363,7 @@ def test_factory_active_content_prevents_existing_and_new_mp_service_writes(
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=mp:actual=factory"):
         existing_mp.save_draft(candidate, normalization_release=1)
     with pytest.raises(ValueError, match="config_mode_mismatch:expected=mp:actual=factory"):
-        RuntimeMpTaxonomy(normalization_service, semantic_mode="lexical")
+        RuntimeMpTaxonomy(normalization_service, taxonomy="mp_siem_8.0", semantic_mode="lexical")
 
     with Session(engine()) as session:
         assert session.scalars(select(TaxonomyReleaseRecord)).all() == []
@@ -402,7 +402,7 @@ def test_nonempty_mp_0006_upgrade_preserves_release_and_mapping_reads(
     migrate(target)
     SCHEMA_READY.discard(url)
     normalization = real_normalization_service(replay_data, field_metadata)
-    service = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", semantic_mode="lexical")
 
     assert service.load_active() == release
     mapped = service.map_normalized(normalization_result, parser_release=1, normalization_release=1)
@@ -582,6 +582,17 @@ def test_api_mode_defaults_to_factory_and_rejects_mp_controller_before_runtime()
     missing = ApiSettings(mode="mp", target_mode="native").model_copy(update={"target_mode": None})
     with pytest.raises(ValueError, match="config_mode_mismatch:mode=mp:target_mode=required"):
         create_app(missing)
+
+
+def test_mp_api_requires_explicit_reference_while_factory_does_not(monkeypatch):
+    monkeypatch.delenv("TAXONOMY_REFERENCE", raising=False)
+    with pytest.raises(ValidationError) as raised:
+        ApiSettings(mode="mp", target_mode="mp")
+    assert "taxonomy_reference_required" in str(raised.value)
+    native = ApiSettings()
+    assert native.mode == "factory" and native.taxonomy is None
+    assert "taxonomy" not in native.public_dict()
+    assert ApiSettings(mode="mp", target_mode="mp", taxonomy="mp_siem_28.0").selected_taxonomy == "mp_siem_28.0"
 
 
 def test_iceberg_backend_requires_complete_service_owned_configuration():

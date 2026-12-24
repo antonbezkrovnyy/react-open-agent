@@ -203,7 +203,7 @@ def create_app(
         # Upstream parser/normalization releases may change while this process stays alive.
         if taxonomy_service is not None:
             return cast(RuntimeMpTaxonomy, taxonomy_service)
-        return RuntimeMpTaxonomy(taxonomy=settings.taxonomy)
+        return RuntimeMpTaxonomy(taxonomy=settings.selected_taxonomy)
 
     def factory_runtime_service() -> RuntimeNativeTaxonomy:
         if taxonomy_service is not None:
@@ -308,7 +308,7 @@ def create_app(
     @app.get("/health/live")
     def live() -> dict:
         selected = "factory" if settings.mode == "factory" else (
-            cast(RuntimeMpTaxonomy, taxonomy_service).taxonomy if taxonomy_service is not None else settings.taxonomy
+            cast(RuntimeMpTaxonomy, taxonomy_service).taxonomy if taxonomy_service is not None else settings.selected_taxonomy
         )
         return {"ok": True, "service": "taxonomy-agent", "taxonomy": selected, "mode": settings.mode}
 
@@ -1133,7 +1133,7 @@ def create_app(
         return analysis_service.maybe_run(
             force=force,
             runtime_run_id=_runtime_run_id(http_request),
-            taxonomy=settings.taxonomy,
+            taxonomy=settings.taxonomy if settings.mode == "factory" else settings.selected_taxonomy,
             taxonomy_service=factory_runtime_service() if settings.mode == "factory" else runtime_service(),
         )
 

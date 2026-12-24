@@ -47,6 +47,15 @@ def test_cli_defaults_to_native_and_selects_mp_explicitly(monkeypatch, capsys):
     assert calls == ["mp_siem_28.0"]
 
 
+def test_mp_cli_requires_reference_before_runtime(monkeypatch, capsys):
+    def unexpected(*args, **kwargs):
+        raise AssertionError("MP runtime must not be constructed without an explicit reference")
+
+    monkeypatch.setattr(cli, "RuntimeMpTaxonomy", unexpected)
+    assert cli.main(["--mode", "mp", "status"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "taxonomy_reference_required"
+
+
 def test_native_cli_requires_record_metadata_before_runtime_or_case(monkeypatch, capsys):
     def unexpected():
         raise AssertionError("runtime must not be constructed")
@@ -143,6 +152,8 @@ def test_mp_cli_preserves_mp_authoring_options(monkeypatch, capsys):
         [
             "--mode",
             "mp",
+            "--taxonomy",
+            "mp_siem_8.0",
             "map",
             "--parser-id",
             "rubackup.603.pool_group_deleted",
@@ -178,7 +189,7 @@ def test_cli_runtime_and_search_mode_options_do_not_collide(monkeypatch, capsys)
             return {"ok": True}
 
     monkeypatch.setattr(cli, "RuntimeMpTaxonomy", Mp)
-    code = cli.main(["--mode", "mp", "search", "event", "--mode", "exact"])
+    code = cli.main(["--mode", "mp", "--taxonomy", "mp_siem_8.0", "search", "event", "--mode", "exact"])
     payload = json.loads(capsys.readouterr().out)
 
     assert code == 0

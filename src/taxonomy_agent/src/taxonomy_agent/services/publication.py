@@ -9,7 +9,7 @@ from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.mapping import validate_mapping
 from taxonomy_agent.services.mp_artifacts import store_mp_artifact
-from taxonomy_agent.services.reference import DEFAULT_TAXONOMY, load_taxonomy
+from taxonomy_agent.services.reference import load_taxonomy
 from taxonomy_agent.services.semantic import index_snapshot, model_name
 from taxonomy_agent.storage import drafts, releases
 from taxonomy_agent.storage.db import ensure_schema, session_scope, utcnow
@@ -58,10 +58,10 @@ def publish_draft(
     draft_id: str,
     *,
     normalization_release: int | Callable[[], int],
+    taxonomy: str,
     embedding_client=None,
     embedding_model: str | None = None,
     resolve_embedding_client: bool = True,
-    taxonomy: str = DEFAULT_TAXONOMY,
     mp_artifact: MpXpArtifact | None = None,
 ) -> dict:
     """Publish every mapping and evidence case, or leave the release untouched."""

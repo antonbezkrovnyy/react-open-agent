@@ -50,14 +50,16 @@ def test_selected_28_runtime_searches_publishes_and_maps_full_reference(
     assert result.event == expected_cisco_event()
     assert service.load_active().taxonomy == "mp_siem_28.0"
 
-    legacy = RuntimeMpTaxonomy(normalization, semantic_mode="lexical")
+    legacy = RuntimeMpTaxonomy(normalization, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     with pytest.raises(ValueError, match="taxonomy_reference_scope_mismatch"):
         legacy.load_active()
 
 
-def test_legacy_default_reference_is_unchanged(tmp_path, monkeypatch, normalization_service):
+def test_explicit_legacy_reference_and_required_mp_selection(tmp_path, monkeypatch, normalization_service):
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'legacy-default.db'}")
-    service = RuntimeMpTaxonomy(normalization_service, semantic_mode="lexical")
+    with pytest.raises(TypeError):
+        RuntimeMpTaxonomy(normalization_service, semantic_mode="lexical")
+    service = RuntimeMpTaxonomy(normalization_service, taxonomy="mp_siem_8.0", semantic_mode="lexical")
     assert service.taxonomy == "mp_siem_8.0"
     assert service.document_count == 666
     assert service.load_active().taxonomy == "mp_siem_8.0"

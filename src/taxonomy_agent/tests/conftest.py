@@ -44,6 +44,7 @@ def isolate_taxonomy_mode(monkeypatch):
     """Keep root/shell MP selection from changing default-Native test contracts."""
     monkeypatch.delenv("TAXONOMY_MODE", raising=False)
     monkeypatch.delenv("TAXONOMY_TARGET_MODE", raising=False)
+    monkeypatch.setenv("TAXONOMY_REFERENCE", "mp_siem_8.0")
 
 
 @pytest.fixture(scope="session")
@@ -227,6 +228,7 @@ def taxonomy_service(
     monkeypatch.setenv("TAXONOMY_DATABASE_URL", f"sqlite:///{tmp_path / 'taxonomy.db'}")
     return RuntimeMpTaxonomy(
         normalization_service,
+        taxonomy="mp_siem_8.0",
         embedding_model="test-embeddings",
         semantic_mode="lexical",
     )

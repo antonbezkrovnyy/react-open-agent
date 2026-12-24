@@ -15,7 +15,7 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyFiel
 from taxonomy_agent.engine.mapping import apply_mapping
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.services.publication import publish_draft as publish_release
-from taxonomy_agent.services.reference import DEFAULT_TAXONOMY, SUPPORTED_TAXONOMIES, load_taxonomy, require_taxonomy_scope
+from taxonomy_agent.services.reference import SUPPORTED_TAXONOMIES, load_taxonomy, require_taxonomy_scope
 from taxonomy_agent.services.search import GuidelineDetail, SearchDetail, SearchMode, SemanticMode, TaxonomySearchService
 from taxonomy_agent.services.semantic import embedding_client as configured_embedding_client
 from taxonomy_agent.services.semantic import (
@@ -39,7 +39,7 @@ class RuntimeMpTaxonomy:
         embedding_client: object | None = None,
         embedding_model: str | None = None,
         semantic_mode: SemanticMode | None = None,
-        taxonomy: str = DEFAULT_TAXONOMY,
+        taxonomy: str,
     ) -> None:
         if taxonomy not in SUPPORTED_TAXONOMIES:
             raise ValueError(f"taxonomy_reference_scope_mismatch:expected={SUPPORTED_TAXONOMIES}:actual={taxonomy}")

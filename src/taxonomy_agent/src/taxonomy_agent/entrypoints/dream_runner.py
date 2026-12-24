@@ -376,9 +376,15 @@ def _maybe_run_unlocked(service: TaxonomyRuntime, *, trigger: str, apply: bool =
     }
 
 
-def maybe_run(*, service: TaxonomyRuntime | None = None, registry_mode: str = "native", **kwargs) -> dict:
+def maybe_run(*, service: TaxonomyRuntime | None = None, registry_mode: str = "native",
+              taxonomy: str | None = None, **kwargs) -> dict:
     """Run one scheduler pass under a singleton Native/MP-scoped advisory lock."""
-    selected = service or (RuntimeMpTaxonomy() if registry_mode == "mp" else RuntimeNativeTaxonomy())
+    if service is None and registry_mode == "mp" and taxonomy is None:
+        raise ValueError("taxonomy_reference_required")
+    selected = service or (
+        RuntimeMpTaxonomy(taxonomy=taxonomy) if registry_mode == "mp" and taxonomy is not None
+        else RuntimeNativeTaxonomy()
+    )
     selected_mode = "mp" if isinstance(selected, RuntimeMpTaxonomy) else "factory"
     lock_name = f"{REGISTRY_LOCK}:{selected_mode}"
     with Session(engine()) as lock_session:
