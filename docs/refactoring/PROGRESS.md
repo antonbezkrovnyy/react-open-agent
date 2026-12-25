@@ -4,6 +4,23 @@
 
 ## 2026-12-25
 
+### Native Cisco acceptance завершён
+
+- Полный Native authoring и active replay завершены: **11/11 parser IDs, 1752/1752 rows**, deterministic second pass
+  **1752/1752**, Factory release **55** / `9ce0999ef88c4a1cbe83145005c6a0dacc1256242923e369fc404a7702467e24`,
+  Normalization release **12** / `55460d64b19469b95fa6c7cdcc8a9606a4036a56747128c0e02b04652feaf3c1`, Parser release **1**.
+  Authoring run `native-cisco-ipssi-scoped` занял 852.103s, полный replay — 332.981s.
+- Fresh-process `native-cisco-restart-persistence` подтвердил **1752/1752** replay за 334.227s и **1752/1752** archive/Core
+  persistence за 472.655s; idempotent retry `deduplicated=true`, failures нет, общий restart run — 1144.694s.
+  Open feedback Parser/Normalization/Taxonomy — **0**.
+- Финальный `native-cisco-final-semantic-review.json` проверил **32658 captures**, **30867 normalized values** и
+  **47718 Factory lineage entries**. Ошибок strict types, closed domains, capture accounting, output values и lineage — **0**;
+  review занял 175.292s. Все события содержат `network_traffic_denied` и фактически применённые origin/subject modules.
+- Parser acceptance — **38 passed in 854.39s**. Полный Normalization — **331 passed**. Taxonomy — **203 fast + 174 DB**.
+  Root fast зелёный. Root DB: Parser **82**, Normalization **182**, Taxonomy **174**, Gateway **39** — все зелёные.
+  Агрегированные model calls/tokens — `unavailable`: provider usage metadata отсутствует/непригодна, оценки не фабриковались.
+  Оперативная цель `GOAL.md` закрыта; следующий этап — S10–S12, MP acceptance без official SDK не заявляется.
+
 ### Цель и первые acceptance evidence
 
 - Оперативная цель зафиксирована в `docs/refactoring/GOAL.md`: честный Native acceptance на полном Cisco corpus

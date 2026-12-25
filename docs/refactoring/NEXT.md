@@ -1,10 +1,11 @@
 # Следующий шаг (handoff)
 
-## Цель до 09:00
+## Цель до 09:00 — завершена
 
 Оперативная цель и критерии завершения зафиксированы в `docs/refactoring/GOAL.md`.
 
-**Привести Native data contracts и runtime в понятное согласованное состояние и получить честный Native acceptance на полном Cisco corpus.**
+**Честный Native acceptance на полном Cisco corpus достигнут: 11 parser IDs / 1752 строки, winning releases,
+fresh-process replay/persistence, согласованные data contracts и zero open feedback.** Следующий основной этап — S10–S12.
 
 Цель считается достигнутой только при одновременном выполнении всех условий:
 
@@ -106,12 +107,11 @@
    capture types; `8810660` выравнивает Taxonomy replay/context/record/lifecycle; `50379db` исправляет Gateway RAW hash.
    Все конкретные находки read-only data-contract audit закрыты regressions, owning suites и root fast зелёные. Запущен
    следующий промежуточный Native live; после него финальная проверка выполняется на полном Cisco corpus.
-7. **Normalization corpus завершён, Native Factory ещё нет.** Run `a93d10fe1b0140ff98c0376d7e3d3813` дал 1752/1752
-   deterministic rows; semantic review подтвердил 6994 distinct values и 32658 captures без type/domain/lineage/capture errors.
-   `e4a7aea` закрыл потерю других parser profiles в `run_suggest`, `2363100` — configured embedding batch size, `b7d6f0b`
-   сохраняет Cisco harness с active re-normalization и opt-in archive/Core read-back. Полный Normalization **331** и root fast
-   зелёные, коммиты запушены. Сейчас нужен именно успешный Native Factory full-corpus authoring/replay, затем fresh-process
-   restart+persistence, root DB и финальные метрики; S10–S12 всё ещё заблокированы до этого результата.
+7. **Native acceptance завершён.** Factory release 55 и Normalization release 12 активны для всех 11 mappings. Full replay
+   и fresh-process restart дали 1752/1752; archive/Core persistence также 1752/1752 с retry read-back. Финальный semantic
+   report подтвердил 32658 captures, 30867 normalized values и 47718 lineage entries без ошибок. Parser acceptance **38**,
+   Normalization **331**, Taxonomy **203 fast + 174 DB**, root fast/DB зелёные, open feedback 0. Evidence — `GOAL.md` и
+   `PROGRESS.md`. Следующий кодовый срез — **S10 (единый ERROR_CATALOG/error handling)**, затем S11/S12.
 
 ## Правила работы (из корня)
 

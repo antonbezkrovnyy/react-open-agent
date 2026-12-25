@@ -36,5 +36,17 @@
 
 ## Текущий статус
 
-**В работе, цель не достигнута.** Промежуточный Native live используется только для локализации дефектов. Финальная
-проверка выполняется на полном Cisco corpus.
+**Цель достигнута 2026-12-25 до 09:00.** Полный Native Cisco acceptance подтверждён на **11 parser IDs / 1752 строки**:
+
+- Parser release 1, Normalization release 12 и Factory release 55 опубликованы через winning-only gates; все 11 mappings активны.
+- Active replay: **1752/1752**, deterministic second pass **1752/1752**. Fresh-process restart: те же 1752/1752.
+- Persistence: **1752/1752** archive + ClickHouse Core read-back, idempotent retry подтверждён, failures нет.
+- Semantic review: **32658 captures**, **30867 normalized values**, **47718 Factory lineage entries**, ошибок типов,
+  domains, captures, output values и lineage — **0**. Полный report: `src/taxonomy_agent/tmp/native-cisco-final-semantic-review.json`.
+- Parser acceptance: **38 passed**. Normalization: **331 passed**. Taxonomy: **203 fast + 174 DB**. Root fast и root DB зелёные.
+- Open feedback Parser/Normalization/Taxonomy — **0**. Длительности измерены по фактическим monotonic timestamps;
+  агрегированные model calls/tokens — `unavailable`, поскольку provider не вернул пригодную usage metadata.
+- Evidence: `native-cisco-ipssi-scoped/manifest.json` (authoring), `native-cisco-restart-persistence/manifest.json`
+  (fresh-process replay/persistence) и `native-cisco-final-semantic-review.json` в `src/taxonomy_agent/tmp/`.
+
+Следующий этап — S10–S12. MP acceptance по-прежнему не заявляется без official Linux `rcc` и `normalizer-cli`.
