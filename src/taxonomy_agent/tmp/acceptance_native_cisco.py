@@ -329,6 +329,7 @@ def main() -> None:
     parser.add_argument("--run-name", default=f"native-cisco-{uuid4().hex}")
     parser.add_argument("--replay-only", action="store_true")
     parser.add_argument("--persist", action="store_true", help="Persist and independently read back every replayed event")
+    parser.add_argument("--force-parser", action="append", default=[], help="Research this parser again after a reviewed defect")
     args = parser.parse_args()
 
     os.environ["PARSER_DATABASE_URL"] = args.upstream_database_url
@@ -417,11 +418,15 @@ def main() -> None:
             }
 
         by_parser = {parser_id: [row for row in rows if row.parser_id == parser_id] for parser_id in expected}
+        ordered = [
+            *[parser_id for parser_id in expected if parser_id in args.force_parser],
+            *[parser_id for parser_id in expected if parser_id not in args.force_parser],
+        ]
         parser_reports = {}
-        for parser_id in expected:
+        for parser_id in ordered:
             active = factory.load_active()
             normalization_release = normalization.snapshot.version
-            mapped = active is not None and any(
+            mapped = parser_id not in args.force_parser and active is not None and any(
                 item.parser_id == parser_id and item.normalization_release == normalization_release
                 for item in active.mappings
             )

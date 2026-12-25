@@ -210,6 +210,11 @@ class FactoryModuleField(RegistryModel):
     description: NonBlank = Field(description="Subject-matter meaning of the field")
     aliases: list[RegistryName] = Field(default_factory=list, description="Alternative field names available for registry reuse")
     consumer: NonBlank = Field(description="Concrete view, filter, aggregation or other justified consumer")
+    required: bool = Field(
+        default=True,
+        exclude_if=lambda value: value is True,
+        description="Whether a missing normalized source is an error; false omits only this optional output value",
+    )
 
 
 class FactoryPositiveModuleEvidence(RegistryModel):

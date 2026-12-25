@@ -41,6 +41,14 @@
   replay дополнительно учёл **32658 captures**: каждый имеет exact source value или присутствует в `unused_captures`, потерянных
   и неучтённых captures нет. Полный report — `normalization-empty-db-cisco-a93d10fe1b0140ff98c0376d7e3d3813.replay.semantic-review.json`.
   Root fast gate после remediation зелёный; root DB и финальный Native review остаются обязательными.
+- Первый Factory release 1 дал полное hostful событие и 7/7 active replay rows после пересчёта Normalization release 2.
+  Второй research опубликовал release 2 с `syslog_origin_v1` вместо `origin_v1`: все 39 hostless rows потеряли обязательный
+  origin. Причина состоит из двух контрактных пробелов: module fields были всегда обязательными, а publication не запрещала
+  перенос origin sources в заменяющий module. `FactoryModuleField.required=false` теперь поддерживает genuinely optional
+  значения с сохранением legacy JSON/hash (required=true по умолчанию), а validation отклоняет origin replacement с diagnostics.
+  Сохранены совместимость empty/unrelated events, dictionary evolution и `factory_module_incomplete` для required fields.
+  Проверки: **Taxonomy 201 fast + 171 DB**, ruff/import-linter/domain/error contracts и pyright зелёные. Следующий run
+  обрабатывает `--force-parser cisco.106023.icmp.asa_hostless` первым на том же Factory DB.
 
 ## 2026-12-24
 

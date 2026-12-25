@@ -35,6 +35,9 @@ def test_factory_mutation_tools_expose_nested_provider_json_schemas():
     module_definition = module["properties"]["definition"]
     assert module_definition["properties"]["mappings"]["items"]["properties"]["constant"]
     assert module_definition["properties"]["fields"]["items"]["properties"]["consumer"]
+    optional = module_definition["properties"]["fields"]["items"]["properties"]["required"]
+    assert optional["default"] is True
+    assert "missing normalized source" in optional["description"]
     assert module_definition["properties"]["applicability"]["properties"]["all_of"]
     assert "negative_reason" in module_definition["required"]
     assert module["properties"]["reuse_review"]["anyOf"][0]["properties"]["name"]

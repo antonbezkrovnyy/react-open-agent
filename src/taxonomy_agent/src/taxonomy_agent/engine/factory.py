@@ -475,8 +475,10 @@ def _apply_module(
         )
         errors.extend(field_errors)
         if value is _MISSING:
-            errors.append(f"factory_module_incomplete:{module.name}:{field.name}")
-        elif not field_errors:
+            if field.required:
+                errors.append(f"factory_module_incomplete:{module.name}:{field.name}")
+            continue
+        if not field_errors:
             values[field.name] = value
             if provenance is not None:
                 lineage.append(provenance)
@@ -741,6 +743,13 @@ def _evidence_diagnostic(diagnostics: list[dict] | None, payload: dict) -> None:
 def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[dict] | None = None) -> list[str]:
     """Replay exact evidence and optionally attach bounded expected/actual diagnostics to the same pass."""
     errors = _registry_errors(snapshot)
+    origin = next((module for module in snapshot.modules if module.name == FACTORY_ORIGIN_MODULE), None)
+    origin_sources = {
+        rule.source
+        for rule in (origin.mappings if origin is not None else [])
+        if rule.source_kind == "normalized_field" and rule.source is not None
+    }
+    modules_by_name = {module.name: module for module in snapshot.modules}
     for definition in sorted(snapshot.mappings, key=lambda item: (item.parser_id, item.normalization_release)):
         for index, case in enumerate(definition.evidence):
             normalized = {item.name: item for item in case.input.observation.normalized}
@@ -749,6 +758,31 @@ def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[di
                 errors.extend(_severity_map_errors(rule, rule.target))
             actual = apply_factory_mapping(definition, snapshot, case.input)
             actual_modules = {module.name: module.values for module in actual.result.applied_modules}
+            origin_projecting_modules = sorted(
+                module.name
+                for module in actual.result.applied_modules
+                if module.name != FACTORY_ORIGIN_MODULE
+                and any(
+                    rule.source_kind == "normalized_field" and rule.source in origin_sources
+                    for rule in modules_by_name[module.name].mappings
+                )
+            )
+            if (
+                snapshot.core_schema_version == FACTORY_CORE_SCHEMA_VERSION
+                and actual.result.core.event_type
+                and FACTORY_ORIGIN_MODULE not in actual_modules
+                and origin_projecting_modules
+            ):
+                code = f"factory_required_module_missing:{FACTORY_ORIGIN_MODULE}"
+                errors.append(code)
+                _evidence_diagnostic(diagnostics, {
+                    "code": code,
+                    "parser_id": definition.parser_id,
+                    "evidence_index": index,
+                    "event_type": actual.result.core.event_type,
+                    "origin_projecting_modules": origin_projecting_modules,
+                    "actual_modules": actual_modules,
+                })
             errors.extend(actual.errors)
             if (
                 not actual.ok

@@ -129,6 +129,11 @@ text/content_hash. Индекс
 - `domain/models/factory.py` фиксирует Core v2 из десяти полей; `event_type` — массив semantic dictionary values с
   `module_refs`, `event_modules` — точные имена фактически применённых modules. Обязательный model-authored
   `origin_v1` — обычная extension без `FactoryResult.origin`. Core v1 читается через legacy-aware replay/hash gates.
+  Normalized sources `origin_v1` нельзя переносить в заменяющий module: при emit origin facts фактически применённый
+  `origin_v1` обязателен, а другой origin-подобный module не заменяет его. `FactoryModuleField.required=true` — default,
+  исключённый из JSON для сохранения legacy identity;
+  `required=false` разрешает пропустить только отсутствующее optional value, а required source сохраняет
+  `factory_module_incomplete`.
 - `RuntimeNativeTaxonomy` отделён от MP `RuntimeMpTaxonomy`. Migration 0007 хранит exact Factory releases/drafts;
   empty DB не имеет synthetic snapshot. Genesis и последующие drafts публикуются только после exact evidence/
   regression gates; active metadata и draft rows блокируются в одной транзакции.

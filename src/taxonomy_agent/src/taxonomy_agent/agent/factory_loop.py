@@ -46,7 +46,11 @@ account subject use fields like subject_kind=account and subject_name, not opera
 module requires reuse_review with actual existing module names in considered and a concrete reason the boundary cannot
 be reused. Preserve every meaningful distinct normalized value in Core or a reusable subject-matter module with lineage.
 origin_v1 is exclusively for proven log observer/origin facts: retain those origin mappings when evolving the registry,
-and never repurpose origin_v1 into participant, account or object details. Extend existing semantics instead of replacing
+and never repurpose origin_v1 into participant, account or object details. When origin facts are emitted, origin_v1 must
+actually produce them; a differently named origin-like module cannot take over its normalized sources. Module fields are
+required by
+default: use required=false only for a genuinely optional fact that is absent in a compatible observation, and never to
+bypass incomplete mappings. Extend existing semantics instead of replacing
 them with an unrelated projection. No suitable existing module, absence from the ten-field Core, or preservation in
 normalized input is a valid reason to omit a value: create or evolve a module and its event-type module_refs instead. Use
 unused_normalized_reasons only for an exact same-value/same-type duplicate emitted by another normalized field.

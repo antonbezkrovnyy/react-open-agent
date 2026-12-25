@@ -405,6 +405,40 @@ def test_core_has_exact_ten_fields_empty_unknowns_and_no_origin_container():
         make_core(event_modules=["subject_v1", "origin_v1"])
 
 
+def test_optional_module_field_preserves_legacy_identity_and_skips_only_absent_value():
+    assert origin_module().content_hash == "17754869d84229acbd32f0dad2f20fe333113c4c6677da4973220ea6145499b2"
+    optional_origin = origin_module().model_copy(update={
+        "fields": [
+            field.model_copy(update={"required": False}) if field.name == "origin_ip" else field
+            for field in origin_module().fields
+        ],
+        "content_hash": "",
+    }).identified()
+    types = make_event_types()
+    event_types = types.model_copy(update={
+        "values": [
+            item.model_copy(update={"module_refs": ["origin_v1"]}) if item.value == "application_error" else item
+            for item in types.values
+        ],
+        "content_hash": "",
+    }).identified()
+    fields = {"event_kind": ("string", "app_error"), "observer_name": ("string", "Edge.Example.COM.")}
+    evidence = mapping_case(fields, ["application_error"], {"origin_v1": {"origin_fqdn": "edge.example.com"}})
+    snapshot = make_snapshot(
+        [normalized_rule("event_kind", "event_type")],
+        mapping=make_mapping([normalized_rule("event_kind", "event_type")], evidence=[evidence]),
+        event_types=event_types,
+        origin=optional_origin,
+    )
+
+    execution = apply_factory(snapshot, make_record(fields))
+
+    assert execution.ok, execution.errors
+    assert execution.result.core.event_modules == ["origin_v1"]
+    assert execution.result.applied_modules[0].values == {"origin_fqdn": "edge.example.com"}
+    assert validate_factory_snapshot(snapshot) == []
+
+
 def test_origin_v1_is_an_ordinary_declarative_module_with_generic_transforms_and_lineage():
     snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
@@ -773,6 +807,39 @@ def test_positive_and_negative_module_evidence_mismatches_are_rejected():
         "factory_module_negative_evidence_mismatch",
         "factory_module_negative_evidence_mismatch:origin_v1:0",
     )
+
+
+def test_event_type_evidence_requires_origin_module():
+    alternative = origin_module().model_copy(update={
+        "name": "syslog_origin_v1",
+        "aliases": [],
+        "content_hash": "",
+    }).identified()
+    event_types = FactoryEventTypeDictionary(values=[FactoryEventType(
+        value="origin_event",
+        description="Event with origin facts projected outside the mandatory module",
+        module_refs=["syslog_origin_v1"],
+    )]).identified()
+    event_type_rule = FactoryMappingRule.model_validate({
+        "target": "event_type",
+        "source_kind": "constant",
+        "constant": "origin_event",
+    })
+    evidence = mapping_case(origin_fields(), ["origin_event"], {
+        "syslog_origin_v1": {"origin_fqdn": "edge.example.com", "origin_ip": "192.0.2.10"},
+    })
+    snapshot = make_snapshot(
+        mapping=make_mapping([event_type_rule], evidence=[evidence]),
+        event_types=event_types,
+        modules=[alternative],
+    )
+
+    execution = apply_factory(snapshot, make_record(origin_fields()))
+
+    assert execution.ok, execution.errors
+    assert execution.result.core.event_type == ["origin_event"]
+    assert execution.result.core.event_modules == ["syslog_origin_v1"]
+    assert validate_factory_snapshot(snapshot) == ["factory_required_module_missing:origin_v1"]
 
 
 def test_core_evidence_requires_the_complete_exact_result():

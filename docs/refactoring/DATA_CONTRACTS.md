@@ -178,6 +178,12 @@ event_timestamp, event_type, event_modules, event_severity, message
 `FactoryExecutionResult` — отдельный diagnostics envelope: `ok/result/errors`. Он не дублирует событие,
 а отделяет успешное содержимое от транспортного результата исполнения.
 
+`FactoryModuleField.required=true` — default и не сериализуется, поэтому добавление этого признака не меняет legacy
+content identity. `required=false` разрешает пропустить только отсутствующее optional output value; отсутствие required
+source по-прежнему даёт `factory_module_incomplete`. В Core v2 normalized sources, принадлежащие `origin_v1`, нельзя
+переносить в заменяющий module: при emit origin facts фактически применённый `origin_v1` обязателен, а модуль с другим
+origin-подобным именем его не заменяет. Empty technical observation и события без origin facts сохраняют прежнее поведение.
+
 ## 4. Semantic Exchange: одна вложенная модель уже переиспользуется
 
 Файл канонических моделей:

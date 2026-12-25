@@ -68,6 +68,10 @@ def test_factory_prompt_separates_normalized_conditions_from_parser_scope():
     assert "including event_type" in FACTORY_SYSTEM_PROMPT
     assert "timestamp outputs are canonical UTC with Z" in FACTORY_SYSTEM_PROMPT
     assert "validate_factory.evidence_diagnostics" in FACTORY_SYSTEM_PROMPT
+    assert "When origin facts are emitted, origin_v1 must" in FACTORY_SYSTEM_PROMPT
+    assert "Module fields are" in FACTORY_SYSTEM_PROMPT
+    assert "required by" in FACTORY_SYSTEM_PROMPT
+    assert "required=false only for a genuinely optional fact" in FACTORY_SYSTEM_PROMPT
 
 
 def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():
