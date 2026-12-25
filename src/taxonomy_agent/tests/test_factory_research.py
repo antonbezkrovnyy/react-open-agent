@@ -3,6 +3,7 @@
 import json
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
@@ -209,6 +210,39 @@ def test_factory_mapping_edit_replaces_stale_releases_only_for_scoped_parser(nor
         ("other.parser", 10),
         (record.observation.parser.parser_id, 11),
     ]
+
+
+def test_provider_exception_recovers_partial_history(monkeypatch, normalization_service):
+    factory = RuntimeNativeTaxonomy(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    session = FactorySession("task", record, make_snapshot(), run_id="run-provider", case_id="case-provider")
+    cases = FactoryCaseService(factory)
+    cases.start_case(record, None, case_id="case-provider")
+    cases.attach_research("case-provider", 1)
+    recovered = []
+
+    class FailingAgent:
+        def invoke(self, payload, config):
+            raise RuntimeError("provider context failure")
+
+    monkeypatch.setattr(
+        "taxonomy_agent.agent.factory_loop.recover_partial_messages",
+        lambda agent, config, trajectory: recovered.append(config),
+    )
+
+    with pytest.raises(RuntimeError, match="provider context failure"):
+        run_factory_loop(
+            factory,
+            cases,
+            session,
+            research_id=1,
+            runtime_run_id=None,
+            trajectory=None,
+            agent_factory=lambda model, **kwargs: FailingAgent(),
+            model_factory=lambda: object(),
+        )
+
+    assert len(recovered) == 1 and recovered[0]["recursion_limit"] == 400
 
 
 def test_tool_loop_uses_code_derived_submit_instead_of_terminal_model_json(tmp_path, monkeypatch, normalization_service):

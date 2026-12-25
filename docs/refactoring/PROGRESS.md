@@ -92,6 +92,18 @@
   observation. Regression воспроизводит `warning + notice`: live `apply_factory` отклоняет incomplete direct map, а stored
   evidence остаётся incremental и не требует атомарной миграции всех parser IDs. Active release 26 после разделения проверок
   снова имеет `validate_factory_snapshot=[]`. Fast — **203 passed**, DB — **173 passed**; следующий шаг — `first_hit`.
+- `first_hit` remediation завершён: Factory release 27 содержит полный `severity_name → FactorySeverity` map
+  (`emergency/alert/critical→critical`, `notice/info→info`), а все **23/23** строки проходят, включая `notice`.
+  Открытый `semantic_input` feedback закрыт после проверки существующего Normalization closed domain; новый upstream request
+  не потребовался. На этом этапе active replay подтверждает **1745/1752**; остаются 7 строк трёх parser IDs.
+- `interval.asa_hostless` запросил неверное prose значение `notification` для severity 6. Normalization честно отклонил его
+  (`decision_mismatch`, без publication): canonical registry содержит `syslog_severity_name["6"]="info"`. Вместо ослабления
+  gates создан новый typed requirement `90c6e462…` с `expected_value`, выведенным из существующего lookup и exact source
+  capture; старый failed requirement остаётся историей. Execute/replay нового requirement является обязательным доказательством.
+- Corrected requirement поднял Normalization release 11 с `severity_name=info`, но Factory снова превысил provider context
+  после tool history. Generic exception path раньше терял partial messages/metrics; теперь `recover_partial_messages`
+  вызывается и для provider exceptions, что закреплено regression. Это не меняет verdict/publication gates, но позволяет
+  разобрать фактический последний tool result вместо очередного предположения о context. Fast — **203 passed**, DB — **174 passed**.
 
 ## 2026-12-24
 

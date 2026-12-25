@@ -174,6 +174,8 @@ text/content_hash. Индекс
   `FactoryMappingEdit` содержат только semantics/expected values: observation inputs, evidence envelopes и content hashes
   прикрепляет контроллер. Успешный submit сразу является code-derived terminal без обязательного повторного model JSON;
   invalid terminal без submit сохраняет bounded `completion_diagnostics` с точным schema error и content preview.
+  `InMemorySaver` сохраняет partial history не только после recursion stop, но и после provider/model exception;
+  `recover_partial_messages` вызывается перед пробросом ошибки, поэтому context/tool failure не остаётся без evidence.
   `validate_factory` возвращает bounded `evidence_diagnostics` с expected/actual Core diff и module values в том же
   validation pass; assertion values не заменяют executable mappings, timestamp expectations записываются в UTC `Z`.
   `request_factory_semantic_input` создаёт `SemanticCapability` из exact unused capture или exact normalized-lineage

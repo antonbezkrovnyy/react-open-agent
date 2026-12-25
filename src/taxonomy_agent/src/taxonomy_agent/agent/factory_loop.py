@@ -292,6 +292,10 @@ def run_factory_loop(
             recover_partial_messages(agent, config, trajectory)
             report("agent_recursion_limit", "Factory agent reached its recursion limit.", "Use fewer duplicate searches.")
             break
+        except Exception:
+            # Provider failures may happen after several hidden graph rounds; preserve their exact partial history.
+            recover_partial_messages(agent, config, trajectory)
+            raise
         messages = final_state["messages"]
         if trajectory is not None:
             for item in messages[scanned:]:
