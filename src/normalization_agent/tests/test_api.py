@@ -699,6 +699,75 @@ def test_finalizer_rejects_non_winning_result_and_draft_work_mismatch(monkeypatc
         assert active.publish_calls == expected_calls, body
 
 
+def test_finalizer_accepts_exact_active_reuse_without_draft(monkeypatch):
+    class ReuseService(FakeNormalizationService):
+        def __init__(self):
+            super().__init__()
+            self.snapshot = NormalizationSnapshot(
+                version=3,
+                normalization_fields=[FieldDefinition(
+                    name="event_severity",
+                    type="integer",
+                    description="CEF severity on the closed 0-10 scale",
+                    allowed_values=list(range(11)),
+                )],
+            ).identified()
+            self.publish_calls = []
+
+        def normalize(self, parser_id, raw, context, *, captures=None, trace=None):
+            return {
+                "ok": True,
+                "captures": {"severity": "6"},
+                "normalized": {"event_severity": 6},
+                "lineage": [{
+                    "field": "event_severity",
+                    "value": 6,
+                    "source_values": {"$.severity": "6"},
+                }],
+                "errors": [],
+            }
+
+        def publish_draft(self, draft_id):
+            self.publish_calls.append(draft_id)
+            return {"ok": True, "version": 4}
+
+    service = ReuseService()
+
+    def runner(*args, **kwargs):
+        return {
+            "ok": True,
+            "response": {"decision": "reuse"},
+            "changes": [],
+        }
+
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "cef.severity.level",
+        "expected_contract": {
+            "type": "integer",
+            "source_capture": "$.severity",
+            "allowed_values": list(range(11)),
+        },
+        "evidence": [{"raw": "raw message", "value": 6, "source_value": "6"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+    }
+    monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", lambda *args: service)
+    with TestClient(create_app(ApiSettings(), normalization_service=service, research_runner=runner)) as client:
+        created = client.post("/v1/requirements", json=payload)
+        requirement_id = created.json()["requirement"]["requirement_id"]
+        executed = client.post(f"/v1/requirements/{requirement_id}/execute", json={"expected_revision": 0})
+
+    assert executed.status_code == 200, executed.text
+    body = executed.json()
+    assert body["ok"] is True, body
+    assert body["requirement"]["status"] == "succeeded", body
+    assert body["requirement"]["normalization_release"] == 3
+    assert body["requirement"]["normalization_field"] == "event_severity"
+    assert body["readback"]["capabilities"][0]["field"] == "event_severity"
+    assert service.publish_calls == []
+
+
 def test_requirement_replay_rejects_missing_capability_before_publication(monkeypatch):
     class MissingCapabilityService(FakeNormalizationService):
         def __init__(self):

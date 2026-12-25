@@ -499,6 +499,8 @@ def create_app(
                 return {**candidate_result, **values}
 
             work = candidate_result.get("work")
+            if work is None and not candidate_result.get("changes"):
+                work = service.snapshot.model_dump(mode="json")
             if not isinstance(work, dict):
                 return outcome(ok=False, error="requirement_readback_required")
             candidate_snapshot = NormalizationSnapshot.model_validate(work).identified()
@@ -514,7 +516,19 @@ def create_app(
                 )
             draft_id = (candidate_result.get("draft") or {}).get("draft_id")
             if not isinstance(draft_id, str) or not draft_id:
-                return outcome(ok=False, error="normalization_draft_not_created")
+                fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
+                if fresh.snapshot.content_hash() != candidate_snapshot.content_hash():
+                    return outcome(ok=False, error="normalization_draft_not_created")
+                actual_fields = actual_fields_for(fresh)
+                actual_field = actual_fields.get(current.primary_capability)
+                return outcome(
+                    ok=all(actual_fields.values()),
+                    error=None if all(actual_fields.values()) else "requirement_readback_required",
+                    normalization_release=fresh.snapshot.version,
+                    normalization_field=actual_field,
+                    normalization_fields=actual_fields,
+                    draft={"ok": True, "draft_id": None, "status": "unchanged"},
+                )
             draft = service.get_draft(draft_id)
             if draft is None:
                 return outcome(ok=False, error="normalization_draft_not_found", draft_id=draft_id)
