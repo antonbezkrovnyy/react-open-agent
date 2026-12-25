@@ -182,6 +182,11 @@ event_timestamp, event_type, event_modules, event_severity, message
 `FactoryExecutionResult` — отдельный diagnostics envelope: `ok/result/errors`. Он не дублирует событие,
 а отделяет успешное содержимое от транспортного результата исполнения.
 
+`FactoryArchiveEnvelope = schema_version + input + normalization + expected + content_hash`. Projection identity
+состоит из `factory_release`, `module.content_hash`, `source_set_hash`, `iceberg_table` и `snapshot_id`. `materialize=never`
+не пишет; `materialize=auto` повторяет archived input через `apply_factory`, затем проверяет bytes/hash/schema/row count/logical
+content и публикует readiness только после полного read-back.
+
 `FactoryModuleField.required=true` — default и не сериализуется, поэтому добавление этого признака не меняет legacy
 content identity. `required=false` разрешает пропустить только отсутствующее optional output value; отсутствие required
 source по-прежнему даёт `factory_module_incomplete`. В Core v2 normalized sources, принадлежащие `origin_v1`, нельзя

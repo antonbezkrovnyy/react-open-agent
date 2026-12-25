@@ -11,6 +11,10 @@
   `DECISIONS.md` — ADR, `DATA_CONTRACTS.md` — living contract map, `PLAN-slices.md` — временная подробная спецификация.
 - Завершённые `GOAL/NEXT/BASELINE` и superseded stabilization/schema/preflight/legacy plans удалены из активного дерева;
   исторический `INVENTORY` и пять `APPENDIX_*` также удалены без попытки переписать сотни устаревших фактов.
+  Корневые `REFACTORING.md`, `FACTORY_LAKEHOUSE_DECISIONS.md`, `AUTONOMOUS_FACTORY_PLAN.md`,
+  `MP_SIEM_GENERATION_PLAN.md` и `docs/AUDIT_2026-12-19.md` удалены после переноса действующих инвариантов:
+  17 критериев — в `PLAN-slices.md`, Lakehouse — в `DECISIONS.md`, archive/projection — в `DATA_CONTRACTS.md`.
+  Канонические root docs — `AGENTS.md`, `README.md`, `RUNTIME.md`; RuBackup AST — `docs/RUBACKUP_MP_CAPABILITY.md`.
   Их содержимое сохранено в git history. Активных документов стало **5 вместо 17**, после S14 останется 4.
 - `src/coordinated_workflow` и `src/rule_orchestration` перед удалением побайтово сверены с существующими tar.gz
   архивами: расхождений и unarchived файлов не было. Активных consumers нет. `RUNTIME.md` больше не ссылается
@@ -948,7 +952,7 @@
   assert (`rust_log_data_plane not in compose`) — не сломан.
 - Обновлены `.gitignore`, `src/.dockerignore`, package-таблицы в `README.md` и
   `src/parser_agent/README.md` (удалены/помечены web, coordinated, rust).
-- Root `AGENTS.md`/`REFACTORING.md` sync — отложено в S14.
+- Root `AGENTS.md` и исторический `REFACTORING.md` (git history) sync — отложено в S14.
 - Проверки: crate архивирован read-back; runtime-кода crate не импортировал.
 
 ### S3a: архивация coordinated_workflow + rule_orchestration

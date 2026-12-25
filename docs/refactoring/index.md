@@ -53,6 +53,9 @@ Native evidence (не удалять эти run-specific artifacts, они иг�
 | `PLAN-live-preflight.md` | Authoring/replay/restart/persistence выполнены на полном Cisco corpus. |
 | `PLAN-legacy-removal.md` | Завершённые bridge-части устарели; остаток относится к S13. |
 | `INVENTORY.md` и `APPENDIX_*.md` | Исторические снимки, не текущая архитектура: Coordinated/Rust удалены, Dream/Factory analysis и Cisco acceptance появились. История сохранена в git. |
+| `REFACTORING.md`, `FACTORY_LAKEHOUSE_DECISIONS.md`, `AUTONOMOUS_FACTORY_PLAN.md` | Старые roadmap/решения и статусы; действующие инварианты перенесены в `DECISIONS.md` и `DATA_CONTRACTS.md`, acceptance — в `PLAN-slices.md` и `PROGRESS.md`. |
+| `MP_SIEM_GENERATION_PLAN.md` | План удалённых Rule Orchestration/Coordinated. Актуальный RuBackup AST contract — `docs/RUBACKUP_MP_CAPABILITY.md` и Taxonomy docs. |
+| `AUDIT_2026-12-19.md` | Датированный завершённый audit; сохранён в git history вместо активного reference. |
 | Coordinated/Rule Orchestration | Активных consumers нет; исходники только в `archives/` и git history. |
 | Полный MP live acceptance | Нет официального SDK. Native и Logicore readiness это не заменяют. |
 
@@ -75,6 +78,11 @@ uv run pytest -m baseline -q
 Root fast на 2026-12-25 зелёный. Root DB и полный Cisco acceptance выполняются в фоне; их результат добавляется только после фактического завершения.
 
 ## Активные документы
+
+Канонические корневые документы — `AGENTS.md`, `README.md`, `RUNTIME.md`. Узкий MP AST reference —
+`docs/RUBACKUP_MP_CAPABILITY.md`. Пользовательские untracked NOTES/TEST/Rust/Workbench drafts не изменялись.
+
+В `docs/refactoring`:
 
 1. **`index.md`** — единственный current-status/roadmap и handoff.
 2. `DECISIONS.md` — ADR и решения владельца, без дублирования ежедневного статуса.

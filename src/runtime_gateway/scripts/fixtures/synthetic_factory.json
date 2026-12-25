@@ -793,7 +793,7 @@
       "provenance": {
         "kind": "synthetic_non_vendor_confirmed",
         "note": "Synthetic examples derived from the documented formula. They are not vendor-confirmed RAW records and do not prove MP import, MP differential replay or production RuBackup coverage.",
-        "source": "MP_SIEM_GENERATION_PLAN.md RuBackup 603 formula",
+        "source": "docs/RUBACKUP_MP_CAPABILITY.md RuBackup 603 formula",
         "vendor_confirmed": false
       },
       "schema_version": 1

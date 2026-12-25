@@ -465,7 +465,8 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
 
 ### Стыки
 
-- **Gateway ↔ агенты:** только HTTP. Gateway не импортирует домены, storage или agent loops и сам не пишет БД.
+- **Gateway ↔ агенты:** только HTTP. Gateway не импортирует домены, storage или agent loops и не пишет agent-owned tables;
+  собственные `runtime_gateway_runs`/`runtime_gateway_stage_runs` создаёт и обновляет сам.
 - **Parser ↔ Normalization при authoring:** общая PostgreSQL, публичный parser runtime seam и typed
   Exchange/feedback для недостающих captures; таблицы и миграции раздельные.
 - **Normalization → Taxonomy:** фактический `NormalizationResult`, ParserDefinition и FieldDefinition

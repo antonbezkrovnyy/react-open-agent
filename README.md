@@ -20,9 +20,9 @@ normalization_agent   по captures парсера строит нормализ
    → normalized-записи Публичный контракт: $raw запрещён, lineage обязателен.
    │
    ▼
-taxonomy_agent       по normalized-полям и их описаниям строит MP SIEM event:
-   MP SIEM events    полный taxonomy reference, ordinary/semantic search,
-                     mapping lineage и строгая валидация required fields.
+taxonomy_agent       по normalized-полям и их описаниям строит событие:
+   Native Factory    полный typed event с modules и lineage; MP SIEM — только явный opt-in,
+                      с полным taxonomy reference, ordinary/semantic search и строгой валидацией.
 ```
 
 Рядом с конвейером:
@@ -80,7 +80,7 @@ storage — персистентность, services — оркестрацию,
   у таксономии. Тестовые ящики пересоздаются — вечная память только в трассах.
 - Межагентские требования: `agent_core.exchange` (`ExchangeRequest` /
   `ExchangeResponse`, идемпотентный `signature()`) используется между parser и
-  normalization. Taxonomy пока принимает typed observation без exchange-контура.
+  normalization. Taxonomy также имеет typed durable Semantic Exchange: Taxonomy → Normalization → Parser.
 - «Сон» (`dream`) есть у parser и normalization с единым инвариантом фаз: **работа
   (recovery/кандидаты) → детерминированная компактификация после работы под
   equivalence-гейтом → верификация и публикация только при всём зелёном →

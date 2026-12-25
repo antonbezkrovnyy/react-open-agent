@@ -719,3 +719,21 @@ tool calls не превышают 60/6.
   в requirement identity. `prove_capability` требует exact type-strict domain на candidate и active read-back. Factory
   tool использует ту же форму через optional `allowed_values`, а identity request из normalized lineage сохраняет фактический
   normalized output отдельно от исходного capture. Повторные requests исполняются многораундово по P1.8.
+
+## Factory Lakehouse — принятые архитектурные инварианты
+
+- Core v2 содержит ровно десять flat fields; `event_type` — semantic dictionary values, `event_modules` — фактически
+  применённые modules. `origin_v1` — обязательная model-authored extension без отдельного `FactoryResult.origin`.
+- Factory и MP — разные режимы и разные active registries. Одна физическая БД имеет один active semantic registry;
+  MP-only artifacts, Logicore и vendored converter не импортируются в Factory/Gateway.
+- `/v1/map` и `apply_factory` side-effect free. `persist=none` — default; `persist=runtime` разрешён только Factory
+  `target=event` и не маскирует failure под `persist=none`. Archive содержит exact FactoryInput, NormalizationResult,
+  expected FactoryResult, schema version и content hash.
+- Module Lake: SeaweedFS хранит Parquet bytes, Iceberg — tables/schemas/commits, Polaris REST — catalog metadata,
+  ClickHouse DataLakeCatalog — queries, PostgreSQL — Registry, releases, `source_set_hash`, `iceberg_table + snapshot_id`,
+  readiness и sanitized failures. MinIO не используется; local Parquet остаётся isolated-test fallback.
+- Projection tables разделены по `module_name + schema_hash_prefix`; writer владеет файлами и commits. `source_set_hash`
+  меняется при late arrival, а одинаковый source set переиспользуется только после read-back. `materialize=never` не пишет,
+  `materialize=auto` достраивает через тот же `apply_factory`; partial/corrupt никогда не `ready`.
+- Backend возвращает только полное `core + applied_modules + lineage + releases`, сначала доказав coverage всех projections.
+  Frontend не получает Polaris/SeaweedFS/ClickHouse credentials или внутренние paths; partial event запрещён.

@@ -6,9 +6,9 @@
 
 - Синтаксис и функции исследуются по официальной документации MP SIEM **28.0** в
   `docs/mp_siem_28.0/`.
-- Новый coordinated MP target — `mp_siem_28.0`. Machine-readable reference извлекается из
-  официальной документации 28.0 со provenance и отдельным content hash; прежний `mp_siem_8.0`
-  остаётся только legacy reference существующего runtime и не используется для нового variant.
+- Это отдельный Taxonomy MP AST variant `mp_siem_28.0`, а не новый coordinated target и не реализация официального
+  SDK runtime. Machine-readable reference извлекается из официальной документации 28.0 со provenance и отдельным
+  content hash; `mp_siem_8.0` остаётся legacy reference существующего runtime и не используется для нового variant.
 - `syntax_version`, taxonomy target и taxonomy reference hash фиксируются раздельно.
   Синтаксическая валидация по 28.0 не означает import-совместимость с 28.0.
 - До сверки с `taxonomy.json` из целевой Knowledge Base извлечённый snapshot не считается

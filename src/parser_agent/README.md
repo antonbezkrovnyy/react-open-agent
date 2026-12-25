@@ -283,7 +283,7 @@ flowchart TD
 | `src/parser_agent/services/` | оркестрация: runtime, publication, semantic, dream, workbench, cases (форма наблюдения) |
 | `src/parser_agent/storage/` | Postgres: релизы, drafts, feedback, research, cases, эмбеддинги |
 | `src/parser_agent/agent/` | LLM-цикл: инструменты, лимиты, траектории, промпты (сборка в `prompts/`, пины в golden-тестах) |
-| `src/parser_agent/entrypoints/` | CLI: разовый прогон, корпус, dream, визуализация |
+| `src/parser_agent/src/parser_agent/entrypoints/` | CLI: разовый прогон, корпус, dream, визуализация |
 | `tests/` | тесты, включая characterization-тесты (golden-фикстуры поведения: любое изменение «случайного» поведения роняет фикстуры — это осознанный контракт) |
 
 Подробное описание сущностей, их полей и правил — в документации соответствующих слоёв

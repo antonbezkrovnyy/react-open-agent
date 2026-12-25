@@ -11,7 +11,7 @@
 |---|---|
 | Парсер (извлечение грамматики) | `src/parser_agent/AGENTS.md` |
 | Нормализатор (capture → record) | `src/normalization_agent/AGENTS.md` |
-| Таксономия (normalized → MP SIEM) | `src/taxonomy_agent/AGENTS.md` (+ `AUDIT.md`) |
+| Таксономия (normalized → Native Factory event; MP — opt-in) | `src/taxonomy_agent/AGENTS.md` (+ `AUDIT.md`) |
 | Общее ядро механизмов | `src/agent_core/AGENTS.md` (расширения — обсуждать до кода) |
 | Archived Coordinated/Rule Orchestration | Только git history + `archives/`; активных consumers и instructions больше нет |
 | Синхронный runtime для сообщений | `src/runtime_gateway/AGENTS.md` + корневые `RUNTIME.md`/`compose.yaml` (HTTP-only, без LLM/публикаций) |
@@ -90,7 +90,8 @@
   read-only контур анализа сохранённых observation traces и open feedback после
   каждых 5 новых parser ID. Typed findings хранятся в СУБД; кода/Registry он не
   изменяет и не должен смешиваться с Parser Dream или normalization.
-- Parser ingestion (`src/parser_agent/entrypoints/ingest.py` + `api.py` + `SETTINGS.md`) —
+- Parser ingestion (`src/parser_agent/src/parser_agent/entrypoints/ingest.py` +
+  `src/parser_agent/src/parser_agent/entrypoints/api.py` + `SETTINGS.md`) —
   persistent RAW outbox и HTTP API: target-scoped dedup/locks, attempts, retry/dead_letter,
   per-record traces. Это authoring/research input, не production data plane и не задача Dream.
 - Runtime/Authoring — общий glossary: `RuntimeParser`/`AuthoringParser`,
@@ -100,8 +101,8 @@
 
 ## Ритуалы проверки
 
-- Быстрое — `checks/check-fast.ps1` для agent/parser + Logicore export; web и Rust пока исключены
-  по решению владельца 2026-12-21 и проверяются отдельно только при работе с ними.
+- Быстрое — `checks/check-fast.ps1` для agent/parser + Logicore export; Web и Rust заархивированы
+  и исключены из активного дерева, поэтому проверяются отдельно только при работе с архивами.
   С БД — `checks/check-db.ps1` (по умолчанию standalone Postgres из `src/parser_agent`
   на 55433; shared 55432 — через явный database URL). Routine fast/db исключают явно
   маркированный `acceptance`; полный Cisco corpus запускается только

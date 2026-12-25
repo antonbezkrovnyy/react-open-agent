@@ -150,4 +150,4 @@ Resume прежнего failed case выполняется `SHARED_MP_REPAIR_FRO
 он не заменяет deterministic SDK acceptance и требует настроенные LLM/embeddings. Подтверждённый
 результат: parser 1, normalization 2 и taxonomy 1 вызов `validate_mp_formula`, все cases `submitted`,
 исходная formula сохранена точно, open feedback 0, 85 taxonomy trace events и 1 duplicate tool call;
-исторический report — `rule_orchestration/tmp/live_agent_sdk.report.json`.
+исторический report в git history — `rule_orchestration/tmp/live_agent_sdk.report.json`; пакет удалён из активного дерева.
