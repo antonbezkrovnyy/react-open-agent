@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from normalization_agent.domain.models.registry import (
     EvidenceCase,
     FieldDefinition,
+    LookupDefinition,
     NormalizationContext,
     NormalizationDefinition,
     NormalizationSnapshot,
@@ -236,6 +237,79 @@ def test_extraction_feedback_resolves_from_parser_succeeded_readback(postgres_re
     )
 
     assert process_feedback(SimpleNamespace(version=7))["resolved"] == [saved["id"]]
+
+
+def test_semantic_replay_error_emitters(postgres_registry):
+    parser_snapshot, snapshot = runtime_snapshot()
+    profile = snapshot.normalization_profiles[0]
+
+    invalid_before = snapshot.model_copy(update={
+        "normalization_fields": [
+            field.model_copy(update={"type": "integer"}) if field.name == "event" else field
+            for field in snapshot.normalization_fields
+        ],
+    })
+    failed = semantic_replay_equivalence(parser_snapshot, invalid_before, snapshot)
+    assert [issue["error"] for issue in failed["issues"]] == ["semantic_replay_failed"]
+
+    lookup = LookupDefinition(
+        name="event_words",
+        description="Event words with an identity mapping",
+        entries={"Accepted": "Accepted"},
+    )
+    lookup_profile = profile.model_copy(update={
+        "rules": [
+            rule.model_copy(update={"source": "lookup:event_words:$.event"})
+            if rule.name == "event_direct" else rule
+            for rule in profile.rules
+        ],
+    })
+    lookup_after = snapshot.model_copy(update={
+        "lookups": [*snapshot.lookups, lookup],
+        "normalization_profiles": [lookup_profile],
+    })
+    lineage = semantic_replay_equivalence(parser_snapshot, snapshot, lookup_after)
+    assert [issue["error"] for issue in lineage["issues"]] == ["unexpected_lineage_change"]
+
+    changed_profile = profile.model_copy(update={
+        "rules": [
+            rule.model_copy(update={"source": "const:Changed"}) if rule.name == "event_direct" else rule
+            for rule in profile.rules
+        ],
+    })
+    changed_after = snapshot.model_copy(update={"normalization_profiles": [changed_profile]})
+    changed = semantic_replay_equivalence(parser_snapshot, snapshot, changed_after)
+    assert {issue["error"] for issue in changed["issues"]} == {
+        "unexpected_normalized_change",
+        "unexpected_lineage_change",
+    }
+
+    timestamp_profile = profile.model_copy(update={
+        "rules": [
+            *profile.rules,
+            Rule(
+                name="event_timestamp_value",
+                field="event_timestamp",
+                source="const:2026-01-01T00:00:00",
+            ),
+        ],
+        "allowed_fields": [*profile.allowed_fields, "event_timestamp"],
+    })
+    timestamp_after = snapshot.model_copy(update={
+        "normalization_fields": [
+            *snapshot.normalization_fields,
+            FieldDefinition(name="event_timestamp", type="string", description="Timestamp requiring ISO validation"),
+        ],
+        "normalization_profiles": [timestamp_profile],
+    })
+    invalid_timestamp = semantic_replay_equivalence(
+        parser_snapshot,
+        snapshot,
+        timestamp_after,
+        require_timestamps=True,
+    )
+    assert [issue["error"] for issue in invalid_timestamp["issues"]] == ["invalid_event_timestamp"]
+
 
 
 def test_dream_timestamp_context_defaults_publish(postgres_registry):

@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,7 +10,13 @@ from tests.examples.solaris_normalization import (
     build_solaris_normalization_snapshot,
     solaris_release,
 )
-from normalization_agent.engine.normalize import normalize, renormalize
+from normalization_agent.engine.normalize import normalize, renormalize, run_transform
+from normalization_agent.engine.transforms import (
+    TransformError,
+    bsd_timestamp_no_year_v1,
+    lowercase_v1,
+    timestamp_parts_v1,
+)
 from normalization_agent.engine.validate import validate_normalization
 from parser_agent.domain.models.contracts import parser_output_contract
 from normalization_agent.domain.models.errors import explain_error
@@ -163,7 +170,19 @@ def test_parser_context_and_supplied_captures_cannot_be_forged():
     assert forged.errors == ["captures_parser_mismatch"]
     wrong_parser = normalize(parser_snapshot, normalization_snapshot, "test.auth", "Failed 22 host1")
     assert wrong_parser.ok is False
-    assert wrong_parser.errors[0].startswith("parser_context_not_proven:")
+    assert wrong_parser.errors[0].split(":", 1)[0] == "parser_context_not_proven"
+
+    valid = normalize(parser_snapshot, normalization_snapshot, "test.auth", RAW)
+    wrong_trace = normalize(
+        parser_snapshot,
+        normalization_snapshot,
+        "test.auth",
+        RAW,
+        captures=valid.captures,
+        trace=[{"event": "forged"}],
+    )
+    assert wrong_trace.ok is False
+    assert wrong_trace.errors == ["parser_trace_mismatch"]
 
 
 def test_supplied_captures_require_strict_types_not_python_bool_int_equality():
@@ -367,6 +386,57 @@ def test_validation_error_codes_resolve_recovery():
     assert_recovery("normalization_negative_evidence")
 
 
+def test_release_validation_negative_error_emitters(monkeypatch):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    profile = normalization_snapshot.normalization_profiles[0]
+
+    missing_parser = profile.model_copy(update={"parser_id": "test.missing"})
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "normalization_profiles": [missing_parser],
+    }))
+    assert any(issue["error"] == "normalization_parser_not_found" for issue in issues)
+
+    unknown_allowed = profile.model_copy(update={"allowed_fields": ["missing"]})
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "normalization_profiles": [unknown_allowed],
+    }))
+    assert any(issue["error"] == "unknown_allowed_field" for issue in issues)
+
+    outcome = next(field for field in normalization_snapshot.normalization_fields if field.name == "outcome")
+    mistyped = normalization_snapshot.model_copy(update={
+        "normalization_fields": [outcome.model_copy(update={"allowed_values": [1]})],
+    })
+    issues = validate_normalization(parser_snapshot, mistyped)
+    assert any(issue["error"] == "allowed_values_type_mismatch" for issue in issues)
+
+    transform = normalization_snapshot.transforms[0].model_copy(update={
+        "negative_examples": [TransformNegativeExample(input="many", error="invalid_ip")],
+    })
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "transforms": [transform],
+    }))
+    assert any(issue["error"] == "transform_negative_error_mismatch" for issue in issues)
+
+    no_evidence = profile.model_copy(update={
+        "evidence": [EvidenceCase(raw=RAW, expected={}, exact=False)],
+    })
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "normalization_profiles": [no_evidence],
+    }))
+    assert any(issue["error"] == "missing_normalized_evidence" for issue in issues)
+
+    expected = dict(profile.evidence[0].expected)
+    monkeypatch.setattr(
+        "normalization_agent.engine.validate.normalize",
+        lambda *args, **kwargs: SimpleNamespace(ok=True, normalized=expected, lineage=[], errors=[]),
+    )
+    without_negative = normalization_snapshot.model_copy(update={
+        "normalization_profiles": [profile.model_copy(update={"negative_evidence": []})],
+    })
+    issues = validate_normalization(parser_snapshot, without_negative)
+    assert issues and {issue["error"] for issue in issues} == {"missing_lineage"}
+
+
 def test_unregistered_transform_and_invalid_examples_block_validation():
     parser_snapshot, normalization_snapshot = runtime_snapshot()
     transform = normalization_snapshot.transforms[0]
@@ -471,6 +541,37 @@ def test_transform_implementation_metadata_examples_are_executable():
             negative_examples=metadata["negative_examples"],
         )
         assert_transform_examples(transform)
+
+
+def test_direct_transform_error_emitters():
+    def expect(code, call):
+        with pytest.raises(TransformError) as raised:
+            call()
+        assert str(raised.value) == code
+
+    expect("timestamp_requires_string", lambda: bsd_timestamp_no_year_v1(23, CONTEXT))
+    expect("lowercase_requires_string", lambda: lowercase_v1(23, CONTEXT))
+    expect("timestamp_parts_require_object", lambda: timestamp_parts_v1("not-an-object", CONTEXT))
+    expect("timestamp_rollover_has_no_candidate", lambda: bsd_timestamp_no_year_v1(
+        "Dec 31 00:00:00",
+        NormalizationContext(
+            reference_time="0001-01-01T00:00:00+00:00",
+            timezone="UTC",
+            timestamp_rollover="past",
+        ),
+    ))
+
+    structured = TransformDefinition(
+        name="structured_lowercase",
+        description="Lowercase output must be an object when output_fields are declared",
+        input_type="string",
+        output_type="json",
+        output_fields={"part": "string"},
+        implementation="lowercase_v1",
+        positive_examples=[TransformExample(input="Ab", expected={"part": "ab"})],
+        negative_examples=[TransformNegativeExample(input=23, error="invalid_field_type:expected=string")],
+    )
+    expect("transform_output_fields_require_object", lambda: run_transform(structured, "Ab", CONTEXT))
 
 
 def test_split_slash_first_registered_transform_and_goldens():
@@ -988,6 +1089,8 @@ def test_registries_version_independently_and_reject_parser_release_drift():
     result = normalize(parser_snapshot.model_copy(update={"version": 1}), changed, "test.auth", RAW)
     assert result.ok is False
     assert result.errors == ["parser_release_mismatch:expected=0:actual=1"]
+    issues = validate_normalization(parser_snapshot.model_copy(update={"version": 1}), changed)
+    assert any(issue["error"] == "parser_release_mismatch" for issue in issues)
 
 
 def test_normalization_profile_requires_current_parser_schema_hash():

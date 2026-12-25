@@ -400,7 +400,7 @@ def semantic_replay_equivalence(
                     raise ValueError("timestamp_requires_string")
                 parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
                 if parsed.utcoffset() is None:
-                    raise ValueError("timezone_required")
+                    raise ValueError("invalid_event_timestamp")
             except (ValueError, TypeError):
                 issues.append({"parser_id": parser_id, "raw": case.raw, "error": "invalid_event_timestamp"})
     return {"ok": not issues, "checks": checks, "issues": issues}
