@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 
 from parser_agent.domain import ParserResponse
+from parser_agent.domain.models.errors import explain_error
 from parser_agent.entrypoints import ingest
 from parser_agent.storage import ingestion as outbox
 from parser_agent.storage.db import utc_datetime
@@ -113,3 +114,5 @@ def test_stale_running_record_returns_to_failed(postgres_registry):
     recovered = ingest.recover_stale(stale_after_seconds=0)
     assert recovered["recovered"] == 1
     assert postgres_registry.get_ingestion(record["ingestion_id"])["status"] == "failed"
+    assert postgres_registry.get_ingestion(record["ingestion_id"])["error"] == "ingestion_lease_expired"
+    assert explain_error("ingestion_lease_expired").recovery

@@ -1,5 +1,6 @@
 import pytest
 
+from parser_agent.domain.models.errors import explain_error
 from parser_agent.engine.matchers import tree as tree_matcher
 from parser_agent.engine import build_snapshot, execute_component, pattern_example_issues
 from parser_agent.domain import Atom, Composite, EvidenceCase, FieldSpec, Literal, ParserDefinition, make_layer
@@ -79,6 +80,7 @@ def test_tree_probe_rejects_multiple_prefix_candidates():
     result = execute_component(snapshot, "ACTION_ENTRY", "denied 12 extra", mode="probe")
     assert result["ok"] is False
     assert result["error"] == "ambiguous_probe"
+    assert explain_error(result["error"]).recovery
 
 
 def test_tree_localizes_unexpected_middle_and_suffix():
@@ -181,6 +183,7 @@ def test_tree_bounded_repetition_and_empty_match_rejection():
     assert mismatch["error"] == "composite_mismatch"  # базовый код отказа композита
     assert execute_component(snapshot, "DIGITS", "1234")["ok"] is False
     assert execute_component(snapshot, "MAYBE_SPACE", "")["error"] == "empty_match"
+    assert explain_error("empty_match").recovery
 
 
 def test_tree_rejects_raw_fragments_and_legacy_references():
