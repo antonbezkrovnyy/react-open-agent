@@ -1,0 +1,85 @@
+# Рефакторинг: текущий статус и следующий шаг
+
+Единая точка входа. Здесь только актуальное состояние; `PROGRESS.md` — хронология и evidence,
+`DECISIONS.md` — решения владельца, `DATA_CONTRACTS.md` — действующие контракты,
+`PLAN-slices.md` — временная подробная спецификация незавершённых срезов.
+
+## Сделано
+
+| Срез | Результат и доказательство |
+|---|---|
+| P0 — архивация диагностики | Restore/read-back проверен; manifest `p0-20261223T225937Z` в `Temp/opencode`. Ограничение образов явно зафиксировано. |
+| S2 — behavioral baseline | Девять baseline-тестов для Parser/Normalization/Taxonomy. Запуск из каждого пакета: `uv run pytest -m baseline -q`. |
+| S3 — Coordinated/Rule Orchestration | Пакеты удалены из активного дерева; исходники сохранены в `archives/coordinated_workflow-2026-12-23.tar.gz` и `archives/rule_orchestration-2026-12-23.tar.gz`. Текущие копии побайтово совпадали с архивами перед удалением. |
+| S4 — Rust crate | Архивирован в `archives/rust_log_data_plane-2026-12-23.tar.gz`; отдельный Rust-трек не входит в текущий рефакторинг. |
+| S5/S6/S7/S8/S9 | Mode-scoped PostgreSQL/config, Runtime/Authoring, общее ядро, Dream/Outbox/Factory analysis и Logicore readiness/versioning реализованы. Saturn replay/Logicore import и полный MP acceptance отдельно не заявляются. |
+| Native Cisco acceptance | **11 parser IDs / 1752 строки**, Parser release 1, Normalization release 12, Factory release 55. Authoring и second pass — 1752/1752; fresh-process replay и archive/Core persistence — тоже 1752/1752. Open feedback — 0. |
+| Предварительные проверки | Parser acceptance **38**, Normalization **331**, Taxonomy **203 fast + 174 DB**. Root fast зелёный. Полный отчёт — `PROGRESS.md`. |
+
+Native evidence (не удалять эти run-specific artifacts, они игнорируются git):
+
+- `src/taxonomy_agent/tmp/native-cisco-ipssi-scoped/manifest.json`
+- `src/taxonomy_agent/tmp/native-cisco-restart-persistence/manifest.json`
+- `src/taxonomy_agent/tmp/native-cisco-final-semantic-review.json` — **32658 captures**, **30867 normalized values**,
+  **47718 lineage entries**, ошибок 0.
+
+## В работе
+
+| Срез | Фактическое состояние | Ближайший шаг |
+|---|---|---|
+| S1 — безопасность/retention | Run-specific resources, infra markers и running-trace preservation реализованы. Остались Iceberg snapshot lifecycle/GC и точечная doc-проверка. | Задокументировать и проверить Iceberg lifecycle/GC, не смешивая routine checks с destructive cleanup. |
+| S10 — единый ERROR_CATALOG/error handling | Schema visibility и текущий trace isolation fix реализованы. Общий `agent_core.select_trace_bytes` изолирует interleaved running rows во всех трёх агентах; regressions зелёные. | Завершить root DB/acceptance и закоммитить trace fix. Затем recovery/middleware/retry/feedback, missing codes и behavioral emitter coverage. |
+| Документация | Активные документы сокращены до этого index, `DECISIONS.md`, `DATA_CONTRACTS.md`, `PROGRESS.md` и временного `PLAN-slices.md`. | Поддерживать index как единственный current-status; завершить S14 и удалить `PLAN-slices.md` из активного дерева. |
+
+## Не сделано
+
+| Срез | Что осталось |
+|---|---|
+| S11 — классификация тестов | Независимые Native/MP/reference/cross-agent axes, отдельные процессы/env/resources и команды; root fast/DB/acceptance. |
+| S12 — pyright strict | `strict` + tests во всех Python-пакетах, дочистка аннотаций, `just`/`check-fast`/CI. Сейчас `basic`, tests excluded. |
+| S13 — legacy/backfill removal | Кандидатный consumer-by-consumer cleanup: Normalization legacy readers, mirrored single-capability fields, Factory Core v1 и migration squash/read-back. P0 разблокирует destructive работу. |
+| S14 — финальная документация и приёмка | Все 17 критериев, включая Docker/DB smoke, representative before/after, фактические agent results и ссылки на traces/findings. Native Cisco закрывает только часть матрицы. |
+| MP acceptance | Требуются официальные Linux `rcc` и `normalizer-cli`. Не выдумывать без SDK; это внешний blocker, а не Native failure. |
+
+## Остановлено или устарело — и почему
+
+| Что остановлено | Причина и где искать теперь |
+|---|---|
+| `GOAL.md` | Native goal завершён; результат и ссылки перенесены в этот index и `PROGRESS.md`. |
+| `NEXT.md` | Противоречивый дублирующий handoff; заменён этим index. |
+| `BASELINE.md` | Команда и ограничения перенесены в разделы «Сделано» и «Проверки». |
+| `PLAN-stabilization.md` | Его P0/P1 stabilization завершены последующим Native acceptance. |
+| `PLAN-tool-schema-visibility.md` | Typed OpenAI schemas и live authoring/replay/zero-feedback доказаны. |
+| `PLAN-live-preflight.md` | Authoring/replay/restart/persistence выполнены на полном Cisco corpus. |
+| `PLAN-legacy-removal.md` | Завершённые bridge-части устарели; остаток относится к S13. |
+| `INVENTORY.md` и `APPENDIX_*.md` | Исторические снимки, не текущая архитектура: Coordinated/Rust удалены, Dream/Factory analysis и Cisco acceptance появились. История сохранена в git. |
+| Coordinated/Rule Orchestration | Активных consumers нет; исходники только в `archives/` и git history. |
+| Полный MP live acceptance | Нет официального SDK. Native и Logicore readiness это не заменяют. |
+
+## Проверки
+
+```powershell
+# Общий fast gate
+powershell -NoProfile -ExecutionPolicy Bypass -File checks/check-fast.ps1
+
+# PostgreSQL gate
+powershell -NoProfile -ExecutionPolicy Bypass -File checks/check-db.ps1
+
+# Полный Cisco Parser acceptance
+powershell -NoProfile -ExecutionPolicy Bypass -File checks/check-acceptance.ps1
+
+# Behavioral baseline — из каждого агента
+uv run pytest -m baseline -q
+```
+
+Root fast на 2026-12-25 зелёный. Root DB и полный Cisco acceptance выполняются в фоне; их результат добавляется только после фактического завершения.
+
+## Активные документы
+
+1. **`index.md`** — единственный current-status/roadmap и handoff.
+2. `DECISIONS.md` — ADR и решения владельца, без дублирования ежедневного статуса.
+3. `DATA_CONTRACTS.md` — living canonical contract map.
+4. `PROGRESS.md` — append-only хронология и run evidence, а не источник текущего статуса.
+5. `PLAN-slices.md` — временная детальная спецификация незавершённых срезов; удалить после S14.
+
+После S14 остаются четыре: index, DECISIONS, DATA_CONTRACTS, PROGRESS.

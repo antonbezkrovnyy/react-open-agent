@@ -33,10 +33,9 @@
 - P1: closed model-facing tool arguments обязаны иметь видимую LLM typed JSON Schema во всех агентах;
 - Native Factory: все normalized values — event data; отдельной metadata-секции сейчас нет и её не выдумывают.
 
-**Что ещё не решили:** допустимые capability-исключения (D5), финальная
-детализация единого механизма требований в agent_core (D5b) и подходов к
-разработке (D11) — это содержание первого большого среза; разрешение на
-реализацию срезов (D13) — отдельный gate после ревью плана.
+**Актуальная незавершённая работа:** D10 (единый ERROR_CATALOG/error handling),
+D11b (pyright strict + tests), D12 (классификация тестов), S13 legacy cleanup и S14 final acceptance.
+D13 уже разрешил реализацию; актуальные статусы — `index.md`, а не этот исторический список.
 
 ## D0. Основная продуктовая цель системы
 
@@ -643,7 +642,7 @@ tool calls не превышают 60/6.
   существующую доменную схему от LLM. Plain `dict` допустим только для намеренно open-form данных.
 - Фактическая `tool.args`/JSON Schema проверяется тестом, а не выводится из сигнатуры на глаз. Validation и preview
   responses содержат actionable recovery и, для сложных nested contracts, минимальный корректный пример.
-- Inventory и критерии завершения: `docs/refactoring/PLAN-tool-schema-visibility.md`. Найденные Factory defects
+- Inventory и критерии завершения: `docs/refactoring/index.md`. Найденные Factory defects
   исправляются первыми; аналогичные места в Taxonomy MP, Normalization, Parser и общих wrappers проверяются
   обязательно до объявления среза завершённым.
 

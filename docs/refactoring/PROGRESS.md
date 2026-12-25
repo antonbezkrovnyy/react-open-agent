@@ -4,6 +4,19 @@
 
 ## 2026-12-25
 
+### Консолидация документации рефакторинга
+
+- Активный `docs/refactoring/index.md` стал единственным current-status/roadmap. Его разделы: сделано, в работе,
+  не сделано, остановлено/устарело с причинами и проверки. `PROGRESS.md` остаётся append-only evidence log,
+  `DECISIONS.md` — ADR, `DATA_CONTRACTS.md` — living contract map, `PLAN-slices.md` — временная подробная спецификация.
+- Завершённые `GOAL/NEXT/BASELINE` и superseded stabilization/schema/preflight/legacy plans удалены из активного дерева;
+  исторический `INVENTORY` и пять `APPENDIX_*` также удалены без попытки переписать сотни устаревших фактов.
+  Их содержимое сохранено в git history. Активных документов стало **5 вместо 17**, после S14 останется 4.
+- `src/coordinated_workflow` и `src/rule_orchestration` перед удалением побайтово сверены с существующими tar.gz
+  архивами: расхождений и unarchived файлов не было. Активных consumers нет. `RUNTIME.md` больше не ссылается
+  на удалённые пакеты; smoke команды используют `runtime_gateway/taxonomy_agent`, volumes сохраняются для диагностики.
+  Игнорируемые Native evidence-файлы в `tmp` не удалялись.
+
 ### Native Cisco acceptance завершён
 
 - Полный Native authoring и active replay завершены: **11/11 parser IDs, 1752/1752 rows**, deterministic second pass
@@ -19,11 +32,11 @@
 - Parser acceptance — **38 passed in 854.39s**. Полный Normalization — **331 passed**. Taxonomy — **203 fast + 174 DB**.
   Root fast зелёный. Root DB: Parser **82**, Normalization **182**, Taxonomy **174**, Gateway **39** — все зелёные.
   Агрегированные model calls/tokens — `unavailable`: provider usage metadata отсутствует/непригодна, оценки не фабриковались.
-  Оперативная цель `GOAL.md` закрыта; следующий этап — S10–S12, MP acceptance без official SDK не заявляется.
+  Оперативная цель Native Cisco закрыта в `docs/refactoring/index.md`; следующий этап — S10–S12, MP acceptance без official SDK не заявляется.
 
 ### Цель и первые acceptance evidence
 
-- Оперативная цель зафиксирована в `docs/refactoring/GOAL.md`: честный Native acceptance на полном Cisco corpus
+- Оперативная цель и критерии завершения зафиксированы в `docs/refactoring/index.md`: честный Native acceptance на полном Cisco corpus
   (11 parser IDs / 1752 строки), winning releases, replay/restart/persistence, согласованные data contracts и zero feedback.
   Synthetic RuBackup разрешён только как промежуточный smoke; routine tests и parser-only acceptance цель не завершают.
 - Synthetic run `3423e423` / runtime `87e53cd60e0a4d6cbfed77cbe7cd7668` прошёл Parser release 1, Normalization release 3
@@ -214,7 +227,7 @@
 - Текущий `9390d53b` завершился `requirement_readback_required` и не считается acceptance. Независимый read-only audit
   текущего diff подтвердил системные причины: runtime gates обходили live records, fast/research/replay использовали разные
   доказательства, finalizer мог опубликовать non-winning/mismatched candidate, а context/source values терялись.
-  Курс зафиксирован в `PLAN-stabilization.md`; новых live runs до закрытия P0/P1 не было.
+  Курс зафиксирован в историческом `PLAN-stabilization.md` (git history); новых live runs до закрытия P0/P1 не было.
 - Factory coverage теперь действует на live records и `persist_normalized`: uncovered unique value, missing domain и reverse
   severity отклоняются без archive/Core writes. `unused_normalized_reasons=None` сохраняет hash/read compatibility, но не
   отменяет safety. Negative applicability учитывает candidate mappings/conditions и не выдаёт ложные потери.
@@ -375,7 +388,7 @@
   `definition: dict`, поэтому LLM не видела closed nested schema и угадывала `value/source`, `rules/mappings`,
   `name/value` и evidence. Reasoning только ускорил перебор неправильных форм. Пользователь выделил это как
   важную ошибку; инвентаризация оформлена как **D16 / blocking-часть S10** в
-  `PLAN-tool-schema-visibility.md`.
+  `PLAN-tool-schema-visibility.md` (исторический документ в git history).
 - Factory получил typed event/module/mapping/review arguments, полные generic examples в system prompt и
   `valid_example` в validation responses; `preview_factory` теперь возвращает явный `error/recovery`.
   Taxonomy MP получил typed `MappingEdit`; Normalization — typed atomic/profile/extraction edits, typed
@@ -438,7 +451,7 @@
   optional existing case и finalizer до `finish_research`. Обычный API и transformation используют один controller;
   save/publish guards сохраняют исходный blocked error, exception возвращается sanitized `exception_type` без
   provider secret. Parser уже использует `AuthoringParser`, Taxonomy — свои `Authoring*` controllers.
-  `PLAN-live-preflight.md` фиксирует сквозные invariants: identity, replay, compound/duplicate coverage, runtime
+  `PLAN-live-preflight.md` (исторический документ в git history) фиксирует сквозные invariants: identity, replay, compound/duplicate coverage, runtime
   refresh, persistence и sanitized errors. Все **17 API tests**, полный **Normalization 310** и root fast зелёные.
 - Первый run после controller unification поймал реальную `ingest` schema: возвращаемый объект вложен как
   `{"evidence": {"evidence_id": ...}}`, а API читал `["evidence_id"]` и получал `KeyError`. Оба вызова исправлены
@@ -959,7 +972,7 @@
   (taxonomy MP event), Native Factory event (genesis+execution), publish/replay/
   read-back (parser/normalization), release lifecycle, requirement exchange
   (reverse chain close), traces/feedback/findings, no-side-effects-on-error.
-- Документ `docs/refactoring/BASELINE.md` (запуск `pytest -m baseline`, покрытие,
+- Документ `docs/refactoring/index.md` (запуск `pytest -m baseline`, покрытие,
   ограничения).
 - Проверки: collect-only по всем агентам корректен; прогон — parser **3 passed**,
   normalization **2 passed**, taxonomy **4 passed** (вкл. Native Factory genesis

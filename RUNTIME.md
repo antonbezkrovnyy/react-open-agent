@@ -470,8 +470,8 @@ Taxonomy не использует RAW как mapping source. RAW остаётс
   Exchange/feedback для недостающих captures; таблицы и миграции раздельные.
 - **Normalization → Taxonomy:** фактический `NormalizationResult`, ParserDefinition и FieldDefinition
   metadata для forward runtime; обратный путь — Taxonomy semantic requirements в Normalization HTTP API.
-- **Combined RuleSpec/RuleBundle:** `coordinated_workflow` и `rule_orchestration` остаются отдельным
-  контуром; Gateway их не импортирует.
+- **Archived Coordinated/Rule Orchestration:** исходники и история только в `archives/` и git history;
+  активных consumers нет, Gateway их не импортирует.
 
 ## 6. Отдельные API
 
@@ -527,13 +527,13 @@ docker compose down -v       # УДАЛИТЬ локальную runtime БД и
 Изолированные проверки, не использующие существующие БД:
 
 ```powershell
-# Synthetic seeded fixture, deterministic pipeline, без LLM.
-uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_docker.py
+# Synthetic seeded fixture, deterministic Factory pipeline, без LLM; volumes сохраняются для диагностики.
+uv run --project src/taxonomy_agent python src/runtime_gateway/scripts/smoke_factory_docker.py
 
 # Живой LLM: пустые реестры → authoring всеми агентами → traces/analysis → restart и replay без LLM.
-uv run --project src/coordinated_workflow python src/runtime_gateway/scripts/smoke_authoring_docker.py
+uv run --project src/runtime_gateway python src/runtime_gateway/scripts/smoke_authoring_docker.py
 ```
 
-Оба smoke создают отдельные Compose projects и удаляют свои volumes. Первый использует synthetic
+Оба smoke создают отдельные Compose projects и сохраняют volumes для post-run diagnostics. Первый использует synthetic
 non-vendor-confirmed RuBackup fixture; второй — существующий Cisco fixture и живую LLM. Ни один не является
 MP import или production data plane acceptance. После live-прогона `open_feedback` каждой стадии должен быть 0.

@@ -70,8 +70,8 @@ Synchronous runtime and on-demand authoring composition for Parser, Normalizatio
   other's logs. The UI is loopback-only and does not replace owning durable trace catalogs.
   `scripts/smoke_logs_docker.py` proves Vector ingestion, structured fields, exact project isolation and UI on
   an isolated project without agent builds or LLM credentials; it stops its own emitters and preserves volumes.
-- `scripts/smoke_docker.py` uses synthetic seeded releases and no LLM. `smoke_factory_docker.py` additionally
-  proves default-Factory empty registry, model-authored genesis, typed process and identical restart replay.
+- `scripts/smoke_factory_docker.py` uses synthetic seeded releases and no LLM, additionally proving default-Factory empty registry,
+  model-authored genesis, typed process and identical restart replay.
   `smoke_factory_runtime_docker.py` proves archive/Core recovery plus cold-auto → warm-never → restart-never
   Iceberg reuse, all FieldTypes, late-arrival commits, failed-commit non-readiness, SeaweedFS multipart/Range/List,
   complete-event auto/incomplete/restart behavior and cross-tenant denial on an isolated project.
