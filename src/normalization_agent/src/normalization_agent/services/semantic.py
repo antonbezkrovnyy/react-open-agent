@@ -188,8 +188,9 @@ def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, clie
             existing = semantic_index.find_embedding(session, document["kind"], document["id"], model_name())
             if existing is None or existing.content_hash != document["content_hash"]:
                 pending.append(document)
-        for start in range(0, len(pending), 64):
-            batch = pending[start:start + 64]
+        batch_size = Settings.from_env(require_database=False).embedding_batch_size
+        for start in range(0, len(pending), batch_size):
+            batch = pending[start:start + batch_size]
             vectors = encode_many(client, [document["text"] for document in batch])
             if len(vectors) != len(batch):
                 raise ValueError("embedding_provider_batch_size_mismatch")

@@ -62,6 +62,30 @@ def test_release_indexes_all_entity_types_with_english_documents(postgres_regist
     assert client.calls == calls + 1
 
 
+def test_index_uses_configured_embedding_batch_size(postgres_registry, monkeypatch):
+    class BatchClient(FakeEmbeddings):
+        def __init__(self):
+            super().__init__()
+            self.batch_sizes = []
+
+        def create(self, model, input):
+            self.batch_sizes.append(len(input) if isinstance(input, list) else 1)
+            return super().create(model, input)
+
+    client = BatchClient()
+    monkeypatch.setenv("NORMALIZATION_SEMANTIC_MODE", "semantic")
+    monkeypatch.setenv("PARSER_EMBED_BATCH_SIZE", "1")
+    monkeypatch.setattr(semantic, "embedding_client", lambda **kwargs: client)
+    monkeypatch.setattr(semantic, "model_name", lambda: "fake-embeddings")
+    parser_snapshot, snapshot = runtime_snapshot()
+    saved = save_draft(snapshot, parser_release=parser_snapshot.version)
+
+    published = publish_draft(saved["draft_id"], parser_snapshot)
+
+    assert published["ok"] is True, published
+    assert client.batch_sizes == [1] * 8
+
+
 def test_search_and_inspect_cover_value_set_lookup_transform_component_and_profile(postgres_registry, monkeypatch):
     semantic_provider(monkeypatch)
     parser_snapshot, snapshot = runtime_snapshot()
