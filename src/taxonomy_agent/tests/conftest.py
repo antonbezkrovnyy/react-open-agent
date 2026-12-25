@@ -108,7 +108,7 @@ def isolate_taxonomy_mode(monkeypatch, request):
     """Keep ambient modes out of tests and route every registry consumer to isolated PostgreSQL."""
     monkeypatch.delenv("TAXONOMY_MODE", raising=False)
     monkeypatch.delenv("TAXONOMY_TARGET_MODE", raising=False)
-    monkeypatch.setenv("TAXONOMY_REFERENCE", "mp_siem_8.0")
+    monkeypatch.setenv("TAXONOMY_REFERENCE", os.getenv("TAXONOMY_REFERENCE", "mp_siem_8.0"))
     if "postgres_database" in request.fixturenames:
         return
     if request.node.get_closest_marker("db") is not None:

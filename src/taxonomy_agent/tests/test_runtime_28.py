@@ -8,6 +8,9 @@ from test_runtime import real_normalization_service
 from conftest import PARSER_ID, expected_cisco_event
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_28_0]
+
+
 def candidate_28(candidate: TaxonomySnapshot) -> TaxonomySnapshot:
     return candidate.model_copy(update={
         "taxonomy": "mp_siem_28.0",

@@ -20,6 +20,9 @@ from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from conftest import PARSER_DESCRIPTION, PARSER_ID, expected_cisco_event
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_8_0]
+
+
 def real_normalization_service(replay_data: dict, field_metadata: list[FieldDefinition], version: int = 1):
     raw = replay_data["raw"]
     parser = ParserDefinition(
