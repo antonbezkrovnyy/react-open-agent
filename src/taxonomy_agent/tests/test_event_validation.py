@@ -4,6 +4,9 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomyField, TaxonomySnapsho
 from taxonomy_agent.engine.mapping import apply_mapping, validate_event
 
 
+pytestmark = pytest.mark.reference_mp_siem_8_0
+
+
 UUID = "123e4567-e89b-12d3-a456-426655440000"
 
 

@@ -32,6 +32,7 @@ def golden(name: str, assembled: str) -> None:
     )
 
 
+@pytest.mark.native
 def test_system_prompt_golden():
     golden("system_prompt.txt", system_prompt())
 
@@ -40,10 +41,12 @@ def test_trace_analysis_prompt_golden():
     golden("trace_analysis_prompt.txt", trace_analysis_system_prompt())
 
 
+@pytest.mark.native
 def test_observation_prompt_golden():
     golden("observation_prompt.txt", observation_prompt(SAMPLE_RAW, SAMPLE_CASE_ID))
 
 
+@pytest.mark.mp
 def test_system_prompt_golden_mp():
     golden("system_prompt_mp.txt", system_prompt("mp"))
 
@@ -76,6 +79,7 @@ def test_target_mode_filters_mp_tools_and_validates_case_arguments():
     assert rejected["error"] == "invalid_tool_arguments"
 
 
+@pytest.mark.mp
 def test_mp_formula_and_task_require_non_native_controller_mode():
     with pytest.raises(ValueError, match="invalid_tool_arguments"):
         observation_prompt(SAMPLE_RAW, SAMPLE_CASE_ID, mp_task="Build formula")

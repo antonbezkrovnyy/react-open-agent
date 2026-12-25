@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from normalization_agent.services.runtime import RuntimeNormalization
 from sqlalchemy.orm import Session
 
@@ -7,6 +9,9 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.semantic_index import count_embeddings, index_state
+
+
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_8_0]
 
 
 class PersistentFakeEmbeddings:

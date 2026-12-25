@@ -68,6 +68,7 @@ def test_alternate_env_file_does_not_fall_back_to_default_dotenv(monkeypatch, tm
     assert configured.ai_model == "qwen4-unlim-xl"
 
 
+@pytest.mark.mp
 def test_selected_env_file_binds_mp_sdk_without_default_dotenv(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     Path(".env").write_text("MP_SIEM_DOCS_DIR=wrong-default-docs\n", encoding="utf-8")

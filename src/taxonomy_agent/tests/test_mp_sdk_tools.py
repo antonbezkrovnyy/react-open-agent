@@ -9,6 +9,9 @@ from taxonomy_agent.agent.session import TaxonomySession
 from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, MpSiemSdkConfig, MpValidationReport
 
 
+pytestmark = pytest.mark.mp
+
+
 def _write_reference_page(root: Path, content: bytes) -> None:
     relative = "pages/doc.md"
     page = root / relative

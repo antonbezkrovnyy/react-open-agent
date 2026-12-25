@@ -1,5 +1,10 @@
+import pytest
+
 from parser_agent.agent import tools
 from mp_siem_sdk import MpEvidenceCase, MpValidationReport
+
+
+pytestmark = pytest.mark.mp
 
 
 def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):

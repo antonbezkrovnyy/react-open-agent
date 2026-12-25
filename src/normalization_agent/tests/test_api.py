@@ -263,6 +263,7 @@ def test_refresh_parser_pins_maintenance_is_explicit():
     assert unchanged.json()["refreshed_profiles"] == []
 
 
+@pytest.mark.mp
 def test_process_mode_is_propagated_to_research(monkeypatch):
     service = FakeNormalizationService()
     calls = []

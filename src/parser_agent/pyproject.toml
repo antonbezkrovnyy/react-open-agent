@@ -64,6 +64,9 @@ markers = [
     "db: integration tests that reset the isolated parser_test database",
     "acceptance: full-corpus Cisco acceptance; run explicitly through checks/check-acceptance.ps1",
     "baseline: minimal trusted behavioral baseline for the clean break (cross-cutting contracts); run with -m baseline",
+    "native: behavior specific to the Native Factory pipeline",
+    "mp: behavior specific to the MP mapping/XP pipeline, independent of official SDK acceptance",
+    "cross_agent: behavior spanning multiple owning agents or the HTTP runtime gateway",
 ]
 
 [tool.ruff]

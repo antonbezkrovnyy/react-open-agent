@@ -35,7 +35,7 @@ Invoke-Step 'parser_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db and not acceptance" -n 2'
+    'uv run pytest -q -m "not db and not acceptance and not mp" -n 2'
 )
 
 Invoke-Step 'normalization_agent' @(
@@ -44,7 +44,7 @@ Invoke-Step 'normalization_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db" -n 2'
+    'uv run pytest -q -m "not db and not mp" -n 2'
 )
 
 Invoke-Step 'taxonomy_agent' @(
@@ -53,7 +53,7 @@ Invoke-Step 'taxonomy_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db and not infra"'
+    'uv run pytest -q -m "not db and not infra and not mp and not reference_mp_siem_8_0 and not reference_mp_siem_28_0"'
 )
 
 Invoke-Step 'runtime_gateway' @(

@@ -7,6 +7,9 @@ from taxonomy_agent.engine.taxonomy import build_taxonomy_documents
 from taxonomy_agent.reference import load_taxonomy
 
 
+pytestmark = pytest.mark.reference_mp_siem_8_0
+
+
 EXPECTED_HASH = "8f182a08c7ef4d8e7acdbaba87be6fbbf177a8f35db9daaa278cf27292b8efef"
 
 

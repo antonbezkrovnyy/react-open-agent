@@ -56,10 +56,12 @@ def sample_observation() -> str:
     )
 
 
+@pytest.mark.native
 def test_system_prompt_golden():
     golden("system_prompt.txt", system_prompt())
 
 
+@pytest.mark.mp
 def test_system_prompt_golden_mp():
     golden("system_prompt_mp.txt", system_prompt("mp"))
 
@@ -77,6 +79,7 @@ def test_system_prompt_target_modes_expose_only_selected_mp_instructions():
     assert "coordinated_payload" not in mp
 
 
+@pytest.mark.native
 def test_observation_prompt_golden():
     golden("observation_prompt.txt", sample_observation())
 
@@ -154,6 +157,7 @@ def test_target_mode_filters_mp_tools_and_validates_case_arguments():
     assert rejected["error"] == "invalid_tool_arguments"
 
 
+@pytest.mark.mp
 def test_mp_formula_and_task_require_non_native_controller_mode():
     with pytest.raises(ValueError, match="invalid_tool_arguments"):
         observation_prompt("task", SAMPLE_RAW, "test.auth", mp_task="Build formula")

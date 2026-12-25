@@ -249,6 +249,7 @@ def test_missing_trace_and_analysis_are_typed_404(monkeypatch):
     assert analysis.json()["detail"]["error"] == "analysis_run_not_found"
 
 
+@pytest.mark.mp
 def test_api_token_and_sanitized_config(monkeypatch):
     configured = settings(api_bearer_token="expected", target_mode="mp")
     client = client_for(monkeypatch, configured)

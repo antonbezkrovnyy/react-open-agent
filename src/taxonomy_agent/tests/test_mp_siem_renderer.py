@@ -1,8 +1,13 @@
 from pathlib import Path
 
+import pytest
+
 from taxonomy_agent.engine.mp_siem import render_mp_rule
 
 from mp_siem_fixtures import rubackup_rule
+
+
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_28_0]
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "rubackup_603_mp.rule"

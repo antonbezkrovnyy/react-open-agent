@@ -15,6 +15,9 @@ from taxonomy_agent.domain.models.mp_siem import (
 from mp_siem_fixtures import lookup, minimal_mp28_taxonomy, rubackup_rule, rubackup_variant, string
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_28_0]
+
+
 def test_rubackup_ast_has_closed_tokens_static_capture_and_thirteen_assignments():
     rule = rubackup_rule()
     assert len(rule.text.parts) == 10

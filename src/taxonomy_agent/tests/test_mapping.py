@@ -1,5 +1,7 @@
 from collections.abc import Callable
 
+import pytest
+
 from taxonomy_agent.domain.models.mapping import (
     MappingCondition,
     MappingDefinition,
@@ -9,6 +11,9 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.mapping import apply_mapping, validate_event, validate_mapping
 
 from conftest import expected_cisco_event
+
+
+pytestmark = pytest.mark.reference_mp_siem_8_0
 
 
 def test_current_cisco_first_hit_produces_valid_mp_event_and_lineage(

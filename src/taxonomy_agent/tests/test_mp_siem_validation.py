@@ -22,6 +22,9 @@ from mp_siem_fixtures import (
 )
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_28_0]
+
+
 @pytest.fixture
 def mp28() -> TaxonomySnapshot:
     return minimal_mp28_taxonomy()

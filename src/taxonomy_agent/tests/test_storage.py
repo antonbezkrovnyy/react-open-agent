@@ -14,6 +14,9 @@ from taxonomy_agent.storage.db import Session
 from conftest import expected_cisco_event
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_8_0]
+
+
 EXPECTED_TABLES = {
     "taxonomy_metadata",
     "taxonomy_releases",

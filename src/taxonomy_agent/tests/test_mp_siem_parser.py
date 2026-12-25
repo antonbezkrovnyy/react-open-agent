@@ -6,6 +6,9 @@ from mp_siem_fixtures import rubackup_rule
 from test_mp_siem_renderer import canonical_rubackup_text
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_28_0]
+
+
 def test_golden_parse_ast_and_text_round_trip_are_lossless():
     parsed = parse_mp_rule(canonical_rubackup_text())
     assert parsed.ok, parsed.errors

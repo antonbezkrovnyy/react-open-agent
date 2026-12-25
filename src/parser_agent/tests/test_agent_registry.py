@@ -7,6 +7,7 @@ from tests.examples.cisco_registry import publish_cisco
 from parser_agent.domain import ParserResponse
 
 
+@pytest.mark.native
 def test_agent_has_exact_thirteen_native_operations(postgres_registry):
     from parser_agent.agent.tools import REGISTRY_TOOLS
     assert [item.name for item in REGISTRY_TOOLS] == [
@@ -50,6 +51,7 @@ def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registr
 
 
 @pytest.mark.acceptance
+@pytest.mark.mp
 def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monkeypatch):
     from parser_agent.agent import tools
     from parser_agent.agent.metrics import make_model_metrics

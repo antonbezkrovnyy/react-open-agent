@@ -52,14 +52,16 @@ def _ensure_database(url: str) -> None:
 _effective_url = _worker_url(os.getenv("PARSER_DATABASE_URL") or DEFAULT_TEST_DB_URL)
 _ensure_database(_effective_url)
 os.environ["PARSER_DATABASE_URL"] = _effective_url
-# Test processes explicitly select native; production has no implicit target default.
-os.environ["PARSER_TARGET_MODE"] = "native"
+# Test processes explicitly select native unless a mode-specific suite selected MP.
+os.environ["PARSER_TARGET_MODE"] = os.getenv("PARSER_TARGET_MODE", "native")
 
 
 def pytest_collection_modifyitems(items):
     for item in items:
         if "postgres_registry" in item.fixturenames:
             item.add_marker(pytest.mark.db)
+        if item.get_closest_marker("acceptance") is not None:
+            item.add_marker(pytest.mark.native)
 
 
 def _database_guard(url: str | None) -> str:

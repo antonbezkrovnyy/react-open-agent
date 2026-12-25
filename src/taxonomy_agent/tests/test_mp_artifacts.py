@@ -13,6 +13,9 @@ from taxonomy_agent.agent.loop import run_suggest
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.domain.models.mapping import MappingResult
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
+
+
+pytestmark = pytest.mark.mp
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services import publication
 from taxonomy_agent.services.mp_artifacts import (
