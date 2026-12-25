@@ -19,6 +19,7 @@ class ErrorSpec(Protocol):
     code: str
     llm: bool
     recovery: str
+    dynamic: bool
 
 
 def _string_literals(text: str) -> set[str]:
@@ -63,7 +64,6 @@ def check_recovery(catalog: dict[str, ErrorSpec]) -> list[str]:
 
 def main_error_codes(catalog: dict[str, ErrorSpec], tests_dir: Path, verbose: bool = False) -> int:
     """Контракт кодов ошибок: блокировка за llm-код без recovery, warning за непокрытые тестами."""
-    known = set(catalog)
     broken_recovery = check_recovery(catalog)
     if broken_recovery:
         print(f"❌ {len(broken_recovery)} llm-кодов без recovery (публичный контракт нарушен):")
@@ -72,10 +72,18 @@ def main_error_codes(catalog: dict[str, ErrorSpec], tests_dir: Path, verbose: bo
         return 1
 
     test_codes = find_codes_in_tests(tests_dir)
-    missing = known - test_codes
+    missing = {
+        code
+        for code, spec in catalog.items()
+        if code not in test_codes
+        and not (
+            spec.dynamic
+            and any(value.startswith(f"{code}:") for value in test_codes)
+        )
+    }
 
     if verbose:
-        print(f"Известных кодов ошибок: {len(known)}")
+        print(f"Известных кодов ошибок: {len(catalog)}")
         print(f"Найдено строк в тестах: {len(test_codes)}")
         if missing:
             print(f"\nОтсутствуют в тестах ({len(missing)}):")

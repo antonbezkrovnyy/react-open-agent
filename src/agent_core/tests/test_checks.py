@@ -11,6 +11,7 @@ class FakeSpec:
     code: str
     llm: bool
     recovery: str
+    dynamic: bool = False
 
 
 def _catalog(**specs: FakeSpec) -> dict[str, FakeSpec]:
@@ -35,6 +36,19 @@ def test_error_codes_passes_when_code_pinned_in_tests(tmp_path):
     (tmp_path / "test_pin.py").write_text('assert code == "some_code"\n', encoding="utf-8")
     catalog = _catalog(a=FakeSpec("some_code", True, "почини"))
     assert main_error_codes(catalog, tmp_path) == 0
+
+
+def test_error_codes_accepts_full_dynamic_literal_as_behavioral_coverage(tmp_path, capsys):
+    (tmp_path / "test_pin.py").write_text(
+        'assert errors == ["invalid_ip:src.ip:not-an-ip"]\n',
+        encoding="utf-8",
+    )
+    catalog = _catalog(a=FakeSpec("invalid_ip", True, "исправь IP", dynamic=True))
+
+    assert main_error_codes(catalog, tmp_path, verbose=True) == 0
+    output = capsys.readouterr().out
+    assert "✅" in output
+    assert "Отсутствуют в тестах" not in output
 
 
 class Documented(BaseModel):
