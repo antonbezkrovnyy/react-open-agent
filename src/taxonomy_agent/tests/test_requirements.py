@@ -95,6 +95,51 @@ def test_taxonomy_bundle_uses_one_upstream_and_one_research(taxonomy_service):
     assert calls == {"execute": 1, "research": 1}
 
 
+def test_requirement_transition_history_and_revision_guards(taxonomy_service):
+    with session_scope() as session:
+        with pytest.raises(ValueError, match="^invalid_requirement_transition$"):
+            requirement_repository.save_requirement(session, requirement().model_copy(update={
+                "status": "running",
+                "revision": 1,
+            }))
+
+    created = requirement_service.create_requirement(requirement())
+    current = SemanticRequirement.model_validate(created["requirement"])
+    with session_scope() as session:
+        invalid = requirement_repository.update_requirement(session, current.model_copy(update={
+            "status": "running",
+            "revision": 1,
+            "history": [SemanticTransition(
+                from_status="pending",
+                to_status="running",
+                at=utcnow(),
+                parser_release=0,
+                normalization_release=0,
+                taxonomy_release=0,
+                note="skip dependency",
+            )],
+        }))
+        assert invalid["error"] == "invalid_requirement_transition"
+
+        missing_history = requirement_repository.update_requirement(session, current.model_copy(update={
+            "status": "waiting_normalization",
+            "revision": 1,
+            "history": [],
+        }))
+        assert missing_history["error"] == "requirement_history_mismatch"
+
+    stale = requirement_service.execute_requirement(
+        current.requirement_id,
+        expected_revision=99,
+        normalization_create=lambda payload: pytest.fail("stale revision must not create upstream"),
+        normalization_execute=lambda *args: pytest.fail("stale revision must not execute upstream"),
+        research_runner=lambda *args: pytest.fail("stale revision must not research"),
+        replay_runner=lambda *args: pytest.fail("stale revision must not replay"),
+    )
+    assert stale["error"] == "requirement_revision_conflict"
+    assert stale["actual_revision"] == 0
+
+
 def test_storage_rejects_secondary_capability_mutation(taxonomy_service):
     bundle = SemanticRequirement.model_validate({
         **requirement().model_dump(mode="json"),

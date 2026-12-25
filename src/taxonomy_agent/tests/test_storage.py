@@ -1,8 +1,11 @@
+import pytest
 from sqlalchemy import inspect
 
 from taxonomy_agent.domain.models.mapping import MappingDefinition
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
+from taxonomy_agent.services.research import finish_research, resolve_feedback, start_research
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.storage import releases as release_repository
 from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.migrations import migrate
 from taxonomy_agent.storage.models import TaxonomyMetadataRecord, TaxonomyReleaseRecord
@@ -147,6 +150,44 @@ def test_explicit_lexical_publication_does_not_resolve_configured_provider(
     monkeypatch.setattr(semantic, "embedding_client", unexpected_client)
     saved = taxonomy_service.save_draft(candidate, normalization_release=1)
     assert taxonomy_service.publish_draft(saved["draft_id"])["ok"] is True
+
+
+def test_release_research_and_feedback_error_emitters(
+    taxonomy_service: RuntimeMpTaxonomy,
+    taxonomy: TaxonomySnapshot,
+):
+    with Session(engine()) as session:
+        metadata = session.get(TaxonomyMetadataRecord, "active_release")
+        session.delete(metadata)
+        session.flush()
+        with pytest.raises(RuntimeError) as missing_metadata:
+            release_repository.load_active(session, taxonomy)
+        assert str(missing_metadata.value) == "taxonomy_active_release_metadata_missing"
+        session.rollback()
+
+        metadata = session.get(TaxonomyMetadataRecord, "active_release")
+        metadata.value = "999"
+        with pytest.raises(RuntimeError) as missing_release:
+            release_repository.load_active(session, taxonomy)
+        assert str(missing_release.value) == "taxonomy_active_release_missing:999"
+        session.rollback()
+
+    assert finish_research(999999, {"ok": True})["error"] == "taxonomy_research_not_found"
+    started = start_research(
+        run_id="run-error-emitter",
+        case_id=None,
+        parser_id="cisco.106100.first_hit.asa_host",
+        base_release=0,
+        parser_release=1,
+        normalization_release=1,
+        task="Cover durable research guards",
+        observation={},
+    )
+    research_id = started["research_id"]
+    assert finish_research(research_id, {"ok": True})["ok"] is True
+    assert finish_research(research_id, {"ok": True})["error"] == "taxonomy_research_already_finished"
+    assert resolve_feedback(999999, "Resolve the existing feedback")["error"] == "taxonomy_feedback_not_found"
+    assert resolve_feedback(1, "  ")["error"] == "taxonomy_feedback_resolution_required"
 
 
 def test_only_version_zero_can_be_saved(taxonomy_service: RuntimeMpTaxonomy, candidate: TaxonomySnapshot):

@@ -242,3 +242,7 @@ def test_runtime_rejects_not_ok_normalization_without_inventing_errors(
     result = service.map_raw(PARSER_ID, replay_data["raw"])
     assert result.ok is False
     assert result.errors == ["normalization_failed"]
+    inspection = service.inspect_normalization(PARSER_ID, replay_data["raw"])
+    assert inspection["ok"] is False
+    assert inspection["error"] == "taxonomy_observation_failed"
+    assert inspection["errors"] == ["normalization_failed"]

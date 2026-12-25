@@ -6,9 +6,11 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
+from agent_core.limits import check_agent_limits
 from taxonomy_agent.agent import TAXONOMY_AGENT_RECURSION_LIMIT
 from taxonomy_agent.agent.limits import agent_limits
 from taxonomy_agent.agent.loop import run_suggest
+from taxonomy_agent.agent.middleware import _error_code
 from taxonomy_agent.agent.session import TaxonomySession
 from taxonomy_agent.agent.tools import build_tools
 from taxonomy_agent.domain.models.case import CaseForm
@@ -78,6 +80,43 @@ def test_extended_default_research_budget(monkeypatch):
     }
 
 
+@pytest.mark.parametrize(("override", "expected"), [
+    ({"max_model_calls": 0}, "agent_model_call_limit"),
+    ({"max_tool_calls": 0}, "agent_tool_call_limit"),
+    ({"deadline_seconds": 0}, "agent_deadline_exceeded"),
+])
+def test_loop_budget_error_emitters(override, expected):
+    limits = {"max_model_calls": 10, "max_tool_calls": 10, "deadline_seconds": 3600, **override}
+    metrics = {
+        "model_calls": 1 if expected == "agent_model_call_limit" else 0,
+    }
+    tool_calls = 1 if expected == "agent_tool_call_limit" else 0
+
+    with pytest.raises(RuntimeError, match=f"^{expected}$"):
+        check_agent_limits(metrics, tool_calls, 0, limits)
+
+
+def test_tool_error_catalog_emitters(
+    taxonomy_service: RuntimeMpTaxonomy,
+    taxonomy: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+):
+    session = TaxonomySession(
+        "task",
+        observation.raw_evidence,
+        observation,
+        taxonomy,
+        run_id="run-tool-errors",
+        case_id=None,
+    )
+    tools = {tool.name: tool for tool in build_tools(session, taxonomy_service)}
+
+    unknown = tools["explain"].invoke({"error_code": "not.a.real.error"})
+    assert unknown["error"] == "unknown_error_code"
+    assert unknown["recovery"]
+    assert _error_code(RuntimeError("unexpected provider failure")) == "tool_execution_failed"
+
+
 def test_domain_response_and_case_form_contracts():
     with pytest.raises(ValidationError):
         CaseForm.model_validate({"verdict": "new_mapping"})
@@ -98,7 +137,10 @@ def test_workbench_derives_new_mapping_and_single_submit(
     cases = TaxonomyCaseService(taxonomy_service)
     case = cases.start_case(observation.parser.parser_id, observation.raw_evidence)
     workbench = TaxonomyWorkbench(taxonomy, observation)
-    assert workbench.validate()["ok"] is False
+    empty_validation = workbench.validate()
+    assert empty_validation["ok"] is False
+    assert empty_validation["issues"] == ["taxonomy_mapping_missing"]
+    assert workbench.preview()["error"] == "taxonomy_mapping_missing"
     assert workbench.upsert_mapping(definition.model_dump(mode="json"))["ok"] is True
     candidate = workbench.candidate()
     replacement = definition.model_copy(update={
@@ -120,6 +162,15 @@ def test_workbench_derives_new_mapping_and_single_submit(
     derived = cases.derive_verdict(case, candidate=candidate, observation=observation, validation=validation, preview=preview)
     assert derived["verdict"] == "new_mapping"
     assert "verdict" not in CaseForm.model_fields
+    invalid_validation = cases.submit(
+        case["case_id"],
+        candidate=candidate,
+        observation=observation,
+        validation={"ok": False, "state_hash": candidate.content_hash},
+        preview=preview,
+    )
+    assert invalid_validation["error"] == "taxonomy_case_validation_required"
+    assert cases.fill_form("missing-case", parser_id=observation.parser.parser_id)["error"] == "taxonomy_case_not_found"
     incomplete = cases.submit(
         case["case_id"], candidate=candidate, observation=observation, validation=validation, preview=preview,
     )
@@ -220,6 +271,21 @@ def test_case_derivation_reuse_extend_blocked_and_optimistic_draft_guard(
     )
     assert conflict["error"] == "taxonomy_case_draft_changed"
     assert conflict["actual_draft_id"] == saved["draft_id"]
+
+
+def test_case_becomes_stale_after_active_publication(
+    taxonomy_service: RuntimeMpTaxonomy,
+    candidate: TaxonomySnapshot,
+    observation: TaxonomyObservation,
+):
+    cases = TaxonomyCaseService(taxonomy_service)
+    case = cases.start_case(observation.parser.parser_id, observation.raw_evidence)
+    saved = taxonomy_service.save_draft(candidate, normalization_release=1)
+    assert taxonomy_service.publish_draft(saved["draft_id"])["ok"] is True
+
+    stale = cases.fill_form(case["case_id"], parser_id=observation.parser.parser_id, reason="Too late")
+
+    assert stale["error"] == "taxonomy_case_stale"
 
 
 def test_workbench_rejects_mutated_evidence_observation(
@@ -497,6 +563,55 @@ def test_taxonomy_collection_tools_are_bounded_and_recover_with_existing_errors(
             assert rejected["recovery"]
 
 
+@pytest.mark.parametrize(("mode", "expected"), [
+    ("state_hash", "state_hash_mismatch"),
+    ("verdict", "taxonomy_case_verdict_mismatch"),
+    ("save", "taxonomy_mapping_not_created"),
+])
+def test_terminal_response_and_save_error_emitters(
+    taxonomy_service: RuntimeMpTaxonomy,
+    observation: TaxonomyObservation,
+    definition: MappingDefinition,
+    monkeypatch,
+    mode,
+    expected,
+):
+    _patch_inspection(monkeypatch, taxonomy_service, observation)
+    captured = {}
+    if mode == "save":
+        monkeypatch.setattr(
+            taxonomy_service,
+            "save_draft",
+            lambda *args, **kwargs: {"ok": False, "error": "injected_save_failure"},
+        )
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {tool.name: tool for tool in captured["tools"]}
+            assert tools["upsert_mapping"].invoke({"mapping": definition.model_dump(mode="json")})["ok"]
+            validation = tools["validate_draft"].invoke({"detail": "full"})
+            assert validation["ok"] is True
+            state_hash = "0" * 64 if mode == "state_hash" else validation["state_hash"]
+            decision = "reuse" if mode == "verdict" else "new_mapping"
+            return {"messages": [_response(decision, observation.parser.parser_id, state_hash)]}
+
+    def create(model, tools, system_prompt, middleware=None, **_):
+        captured["tools"] = tools
+        return FakeAgent()
+
+    result = run_suggest(
+        taxonomy_service,
+        observation.parser.parser_id,
+        observation.raw_evidence,
+        allow_save=mode == "save",
+        agent_factory=create,
+        model_factory=lambda: object(),
+    )
+
+    assert result["ok"] is False
+    assert result["error"] == expected
+
+
 def test_case_less_fake_model_returns_reasons_without_guessing_case_id(
     taxonomy_service: RuntimeMpTaxonomy,
     taxonomy: TaxonomySnapshot,
@@ -648,6 +763,32 @@ def test_terminal_submit_requires_no_additional_model_turn(
     assert turns["count"] == 1
     assert result["response"]["decision"] == "new_mapping"
     assert result["case"]["status"] == "submitted"
+
+
+def test_recursion_stop_without_terminal_submission_is_catalogued(
+    taxonomy_service: RuntimeMpTaxonomy,
+    observation: TaxonomyObservation,
+    monkeypatch,
+):
+    _patch_inspection(monkeypatch, taxonomy_service, observation)
+
+    class StoppedAgent:
+        checkpointer = None
+
+        def invoke(self, payload, config=None):
+            raise GraphRecursionError("stop before any valid submit")
+
+    result = run_suggest(
+        taxonomy_service,
+        observation.parser.parser_id,
+        observation.raw_evidence,
+        agent_factory=lambda *args, **kwargs: StoppedAgent(),
+        model_factory=lambda: object(),
+    )
+
+    assert result["ok"] is False
+    assert result["error"] == "agent_recursion_limit"
+    assert result["budget"]["exceeded"] is True
 
 
 def test_recursion_stop_recovers_only_current_validated_terminal_submission(
