@@ -1122,6 +1122,34 @@
 исполняются. Единственный оставшийся skip — taxonomy ClickHouse
 (`FACTORY_TEST_CLICKHOUSE_PORT` не задан), это ожидаемо.
 
+### S10: единый ERROR_CATALOG и behavioral error handling — 2026-12-25
+
+- Ранние шаги `1fa8132`, `06ac69e`, `4f4d9bb`: incremental trace isolation, dynamic remainder recovery,
+  probe/lease catalog entries. `a166659` добавил Exchange request/resolution contracts во все три агента;
+  `1e1abbd` закрыл 11 Normalization validation emitters с golden catalog regressions.
+- `3b43d17` зарегистрировал `factory_case_verdict_mismatch` и устранил bypass structured verdict через
+  `recovered_terminal`: wrong/blocked response после submit больше не маскируется успехом, short acknowledgement
+  остаётся допустимым. Taxonomy **203 fast + 177 DB**.
+- Live project `4c3e1a9a` / runtime `38dd8fd3a8dc4f21bb067b655bdad175` выявил отдельный unchanged-reuse
+  failure; `8c5a5b7` разрешил close без нового draft только после exact active hash + fresh capability read-back.
+  Повторный smoke полностью зелёный: Normalization release 2, Factory release 1, 11 captures/14 normalized
+  values, compatible variant без stale constants, restart/replay, complete-event read-back и zero open feedback.
+- `2b7c052` научил общий checker принимать полный dynamic literal (`invalid_ip:...`) как behavioral coverage;
+  Taxonomy warnings **63 → 24**. `075cd32` закрыл Parser requirement guards и удалил мёртвые typed codes:
+  Parser **299 passed**, zero missing-code warnings. `028358b` закрыл оставшиеся 24 Taxonomy operational
+  emitters: **207 fast + 185 DB**, zero warnings.
+- `5220dae` и `58d89d7` закрыли Normalization domain/engine/operational emitters и удалили
+  `tests/fixtures/error_codes.json` плюс declarative operational set. Итог — **351 passed**, **222 local + 21
+  external codes** и **267 AST emitters** без self-referential fixture и без warnings.
+- `71ddcb5` вынес идентичные `completion_recovery`/`final_content` в `agent_core`, сохранил wrapper names и
+  JSON envelope, убрал duplicate `ErrorSpec` из Normalization. Проверки: agent_core **82**, Parser **299**,
+  Normalization **351**, Taxonomy **207 fast + 185 DB**; root fast зелёный по всем активным пакетам,
+  root DB зелёный: **83 Parser + 193 Normalization + 185 Taxonomy + 39 Gateway**.
+- Ограничения доказательства: `smoke_authoring_docker.py` остановлен до LLM отсутствием official MP SDK.
+  Три Native live-запроса к провайдеру завершились OpenAIRateLimitError 429 (`002690d0`, `d997c3e1`,
+  `a91f4c2e`); это не считается product acceptance и не скрывается. Успешный Native Factory run выше
+  подтверждает pre-change operational path, full owning suites подтверждают текущие изменения.
+
 ### Не выполнено (next)
 
 - Единый механизм requirements в `agent_core` (D5b) — отдельный срез.

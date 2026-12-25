@@ -269,6 +269,12 @@ replay/Logicore import не заявляются.
 
 ### S10. Единый ERROR_CATALOG и короткие доки (D10)
 
+**Статус: реализовано 2026-12-25.** Каталоги всех агентов покрыты behavioral emitters без self-referential
+fixtures; dynamic literals, requirement/storage/loop guards и shared `completion_recovery`/`final_content`/`ErrorSpec`
+закоммичены (`a166659`, `1e1abbd`, `3b43d17`, `8c5a5b7`, `2b7c052`, `075cd32`, `028358b`,
+`5220dae`, `58d89d7`, `71ddcb5`). Root fast и owning fast/DB зелёные. MP preflight по-прежнему требует
+официальный SDK; повторные Native live-запросы остановлены provider 429 и не считаются acceptance.
+
 - **Спецификация:** консолидировать каталоги 259/280/208 в один общий контракт в
   `agent_core` (доменные коды — по агентам); общая обработка ошибок (typed
   recovery, tool middleware, retry/abort, feedback signatures, trace filtering) в
@@ -290,6 +296,9 @@ replay/Logicore import не заявляются.
 - **Коммит:** `errors: unify error catalog and error handling in agent_core (D10)`.
 
 ### S11. Классификация тестов common/Native/MP/reference/cross-agent (D12)
+
+**Статус: в работе с 2026-12-25.** S10 закрыт; root fast зелёный. Следующий шаг — независимые маркеры
+и команды без изменения поведения tests или подмены official MP acceptance static suites.
 
 - **Спецификация:** независимые оси классификации; separate suites и команды;
   cross-agent suite фиксирует режим и reference; доказанно mode/reference-independent

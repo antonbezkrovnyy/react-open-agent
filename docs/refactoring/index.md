@@ -13,8 +13,9 @@
 | S3 — Coordinated/Rule Orchestration | Пакеты удалены из активного дерева; исходники сохранены в `archives/coordinated_workflow-2026-12-23.tar.gz` и `archives/rule_orchestration-2026-12-23.tar.gz`. Текущие копии побайтово совпадали с архивами перед удалением. |
 | S4 — Rust crate | Архивирован в `archives/rust_log_data_plane-2026-12-23.tar.gz`; отдельный Rust-трек не входит в текущий рефакторинг. |
 | S5/S6/S7/S8/S9 | Mode-scoped PostgreSQL/config, Runtime/Authoring, общее ядро, Dream/Outbox/Factory analysis и Logicore readiness/versioning реализованы. Saturn replay/Logicore import и полный MP acceptance отдельно не заявляются. |
+| S10 — ERROR_CATALOG/error handling | Каталоги и behavioral emitters покрыты во всех агентах без self-referential fixtures; shared recovery/ErrorSpec, dynamic literals, requirement guards, trace filtering и operational middleware regressions реализованы. Коммиты `1fa8132`…`71ddcb5`. |
 | Native Cisco acceptance | **11 parser IDs / 1752 строки**, Parser release 1, Normalization release 12, Factory release 55. Authoring и second pass — 1752/1752; fresh-process replay и archive/Core persistence — тоже 1752/1752. Open feedback — 0. |
-| Предварительные проверки | Parser acceptance **38**, Normalization **331**, Taxonomy **203 fast + 174 DB**. Root fast зелёный. Полный отчёт — `PROGRESS.md`. |
+| Предварительные проверки | Parser **299**, Normalization **351**, Taxonomy **207 fast + 185 DB**, agent_core **82**. Root fast зелёный; полный Cisco acceptance **38 passed**. Полный отчёт — `PROGRESS.md`. |
 
 Native evidence (не удалять эти run-specific artifacts, они игнорируются git):
 
@@ -28,14 +29,13 @@ Native evidence (не удалять эти run-specific artifacts, они иг�
 | Срез | Фактическое состояние | Ближайший шаг |
 |---|---|---|
 | S1 — безопасность/retention | Run-specific resources, infra markers и running-trace preservation реализованы. Остались Iceberg snapshot lifecycle/GC и точечная doc-проверка. | Задокументировать и проверить Iceberg lifecycle/GC, не смешивая routine checks с destructive cleanup. |
-| S10 — единый ERROR_CATALOG/error handling | Schema visibility и incremental trace isolation реализованы и закоммичены в `1fa8132`. Общий `agent_core.select_trace_bytes` изолирует interleaved running rows во всех трёх агентах; regressions зелёные. | Завершить recovery/middleware/retry/feedback, missing codes и behavioral emitter coverage. |
+| S11 — классификация тестов | Начат срез: root fast/DB и S10 behavioral suites зелёные, но Native/MP/reference/cross-agent всё ещё смешаны в одних командах. | Ввести независимые маркеры, separate processes/env/resources и отдельные команды для common/Native/MP/reference/cross-agent. |
 | Документация | Активные документы сокращены до этого index, `DECISIONS.md`, `DATA_CONTRACTS.md`, `PROGRESS.md` и временного `PLAN-slices.md`. | Поддерживать index как единственный current-status; завершить S14 и удалить `PLAN-slices.md` из активного дерева. |
 
 ## Не сделано
 
 | Срез | Что осталось |
 |---|---|
-| S11 — классификация тестов | Независимые Native/MP/reference/cross-agent axes, отдельные процессы/env/resources и команды; root fast/DB/acceptance. |
 | S12 — pyright strict | `strict` + tests во всех Python-пакетах, дочистка аннотаций, `just`/`check-fast`/CI. Сейчас `basic`, tests excluded. |
 | S13 — legacy/backfill removal | Кандидатный consumer-by-consumer cleanup: Normalization legacy readers, mirrored single-capability fields, Factory Core v1 и migration squash/read-back. P0 разблокирует destructive работу. |
 | S14 — финальная документация и приёмка | Все 17 критериев, включая Docker/DB smoke, representative before/after, фактические agent results и ссылки на traces/findings. Native Cisco закрывает только часть матрицы. |
@@ -75,7 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File checks/check-acceptance.ps1
 uv run pytest -m baseline -q
 ```
 
-Root fast и root DB на 2026-12-25 зелёные; полный Cisco acceptance — **38 passed in 873.62s**.
+Root fast и root DB на 2026-12-25 зелёные (**83 Parser + 193 Normalization + 185 Taxonomy + 39 Gateway DB tests**); полный Cisco acceptance — **38 passed in 873.62s**.
 
 ## Активные документы
 
