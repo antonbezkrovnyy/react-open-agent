@@ -57,6 +57,13 @@
   `--resume-requirement`, поэтому повторный run не создаёт новый upstream request. Проверки: **201 fast + 172 DB**, ruff,
   contracts и pyright зелёные. Одиночный Windows Parquet `PermissionError` повторён отдельно успешно и полным DB suite;
   продуктовый код ради transient filesystem issue не менялся.
+- Exact resume requirement `e4f9b80d…` завершился succeeded revision 7: Factory release 3 заменил stale hostless mapping,
+  применяет `origin_v1` с `observer_host.required=false`, проходит `validate_factory_snapshot=[]` и exact read-back.
+  Исходный blocking feedback id 3 закрыт этим доказательством, open feedback снова ноль.
+- Следующий `asa_host` research выявил отдельный harness defect: research payload брал baseline JSONL вместо active
+  Normalization release 4, поэтому запросил уже существующие `severity_name/raw_message/app_name` повторно и завершился
+  `requirement_readback_required`. Research payload теперь, как replay/persistence, сначала исполняет active Parser+Normalization
+  для каждой RAW. Ошибочный duplicate requirement сохранён как failed история и не используется повторно.
 
 ## 2026-12-24
 

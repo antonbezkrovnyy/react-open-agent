@@ -111,9 +111,10 @@ def record_for(factory: RuntimeNativeTaxonomy, row: NormalizationResult, line: i
 
 
 def research_payload_for(row: NormalizationResult, factory: RuntimeNativeTaxonomy, line: int) -> dict:
-    record = record_for(factory, row, line)
+    current = active_row(factory, row)
+    record = record_for(factory, current, line)
     return {
-        "normalization": row.model_dump(mode="json"),
+        "normalization": current.model_dump(mode="json"),
         "record_id": str(record.record_id),
         "tenant_id": record.tenant_id,
         "received_timestamp": record.received_timestamp.isoformat(),
