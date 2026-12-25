@@ -66,7 +66,9 @@ and timestamps do not represent a protocol/envelope version. Preserve format/pro
 envelope or protocol module for decoding compatibility. Every value_map requires a declared normalized
 allowed_values domain and exact coverage of every source value after declared transforms; do not invent a partial
 map or its direction. For numeric Core event_severity sources, emitted severity must be nondecreasing as the number
-increases; reverse-priority inputs must be canonicalized by Normalization first. If a different canonical normalized value
+increases; reverse-priority inputs must be canonicalized by Normalization first. A direct Core event_severity mapping is valid
+only when every declared normalized allowed_value already belongs to the closed Factory severity enum; otherwise provide a
+complete value_map, including domain values absent from the first observation. If a different canonical normalized value
 is required, request that projection through semantic input with expected_value instead of writing a partial map or
 dropping the source. Never use a generic claim to leave account, participant, object
 or other event facts only in origin_v1 or normalized evidence. A constant is allowed only for a semantic fact invariant under the scoped parser

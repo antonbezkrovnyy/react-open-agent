@@ -82,6 +82,16 @@
   module не закрывает значение. Старый тест, прямо разрешавший потерю non-applicable origin values, переведён на действующий
   D17 contract: module остаётся неприменённым, но uncovered values возвращают стабильные errors. Fast — **202 passed**,
   DB — **173 passed**; следующий шаг — точечный `--force-parser cisco.106023.ports.asa_host`.
+- Remediation прошёл `ports.asa_host` 9/9 и дошёл до оставшихся форматов. Active replay подтвердил **1722/1752**:
+  `asa_host` 7, `asa_hostless` 39, `pix_host` 21, `numbered` 1, `ports.asa_host` 9, `ports.asa_hostless` 902,
+  `ports.pix_host` 743. Factory release 19 валиден; `ports.pix_host` severity capability закрыта через Normalization release 9
+  и succeeded requirement revision 4, open feedback снова ноль. Остаются 30 строк четырёх parser IDs и финальные rebase/replay.
+- `first_hit` подтвердил 19/23, но четыре строки со `severity_name=notice` вернули invalid Core severity и uncovered value.
+  Direct mapping проверил только первый `warning` и не доказал closed-domain variants. Теперь direct Core severity разрешён
+  только при полном вхождении declared domain в Factory enum; иначе требуется `value_map`, включая значения вне первого
+  observation. Regression воспроизводит `warning + notice`: live `apply_factory` отклоняет incomplete direct map, а stored
+  evidence остаётся incremental и не требует атомарной миграции всех parser IDs. Active release 26 после разделения проверок
+  снова имеет `validate_factory_snapshot=[]`. Fast — **203 passed**, DB — **173 passed**; следующий шаг — `first_hit`.
 
 ## 2026-12-24
 

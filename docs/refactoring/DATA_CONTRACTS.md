@@ -197,6 +197,9 @@ definitions. `detail=full` нужен только для точечного aud
 
 Normalized coverage вычисляется только по фактически применённым Core/module projections. `module_refs` сам по себе не
 доказывает потребление значения: non-applicable module не скрывает uncovered source от `factory_unused_normalized_reasons_required`.
+Direct Core severity mapping допустим только при полном вхождении declared normalized domain в Factory enum; иначе нужен
+полный `value_map`, включая значения, отсутствующие в первом observation. Проверка выполняется на live research/runtime
+record, а stored evidence продолжает incremental migration без перезаписи всех parser IDs одним scoped edit.
 
 ## 4. Semantic Exchange: одна вложенная модель уже переиспользуется
 

@@ -201,6 +201,9 @@ text/content_hash. Индекс
   отсутствие domain даёт `factory_value_map_domain_required`, расхождение — `factory_value_map_domain_mismatch`.
   Для числового Core `event_severity` итоговая severity не убывает с ростом числа (`factory_severity_map_nonmonotonic`);
   reverse-priority источник канонизируется Normalization. Replay текущего ключа не заменяет полную проверку map.
+  Direct Core severity mapping допустим только когда весь declared normalized domain уже входит в Factory enum; иначе
+  `value_map` обязан покрывать и те значения, которых не было в первом observation. Проверка действует на live research/runtime
+  record; stored evidence остаётся incremental и не требует атомарной миграции всех parser IDs одним scoped upsert.
 - Normalization `unused_capture_reasons` — untrusted rationale, не разрешение потерять значение. Factory researcher обязан
   проверить каждый unused capture по parser contract/event consumers; meaningful значение запрашивается через typed
   semantic input, а не отбрасывается как constant/metadata или «Taxonomy назначит позже».

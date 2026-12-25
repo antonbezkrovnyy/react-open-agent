@@ -292,8 +292,23 @@ def _value_map_domain_errors(
     return []
 
 
-def _severity_map_errors(rule: FactoryMappingRule, target: str) -> list[str]:
-    if target != "event_severity" or rule.value_map is None:
+def _severity_map_errors(
+    rule: FactoryMappingRule,
+    target: str,
+    normalized: dict[str, ObservedNormalizedField],
+    check_direct_domain: bool,
+) -> list[str]:
+    if target != "event_severity":
+        return []
+    if rule.value_map is None:
+        if not check_direct_domain:
+            return []
+        observed = normalized.get(rule.source) if rule.source_kind == "normalized_field" and rule.source is not None else None
+        if observed is not None and observed.allowed_values is not None and any(
+            not isinstance(value, str) or value not in _SEVERITIES
+            for value in observed.allowed_values
+        ):
+            return [f"factory_value_map_domain_required:{target}:{rule.source}"]
         return []
     errors = [
         _invalid_type(target, "severity", value)
@@ -601,6 +616,8 @@ def apply_factory_mapping(
     definition: FactoryMappingDefinition,
     snapshot: FactorySnapshot,
     record: FactoryInput,
+    *,
+    check_severity_domain: bool = True,
 ) -> FactoryExecutionResult:
     """Apply Core and referenced ordinary modules without I/O, defaults or RAW mapping."""
     core, lineage = _base_core_and_lineage(record)
@@ -610,7 +627,7 @@ def apply_factory_mapping(
     normalized = {item.name: item for item in record.observation.normalized}
     for rule in definition.mappings:
         errors.extend(_value_map_domain_errors(rule, rule.target, normalized))
-        errors.extend(_severity_map_errors(rule, rule.target))
+        errors.extend(_severity_map_errors(rule, rule.target, normalized, check_severity_domain))
     if definition.parser_id != record.observation.parser.parser_id:
         errors.append(f"parser_id_mismatch:expected={definition.parser_id}:actual={record.observation.parser.parser_id}")
     if definition.normalization_release != record.observation.parser.normalization_release:
@@ -760,8 +777,8 @@ def validate_factory_snapshot(snapshot: FactorySnapshot, *, diagnostics: list[di
             normalized = {item.name: item for item in case.input.observation.normalized}
             for rule in definition.mappings:
                 errors.extend(_value_map_domain_errors(rule, rule.target, normalized))
-                errors.extend(_severity_map_errors(rule, rule.target))
-            actual = apply_factory_mapping(definition, snapshot, case.input)
+                errors.extend(_severity_map_errors(rule, rule.target, normalized, False))
+            actual = apply_factory_mapping(definition, snapshot, case.input, check_severity_domain=False)
             actual_modules = {module.name: module.values for module in actual.result.applied_modules}
             origin_projecting_modules = sorted(
                 module.name
@@ -889,7 +906,7 @@ def _dictionary_evidence_errors(
     errors: list[str] = []
     candidate_values = {item.value: item for item in candidate.event_types.values}
     replays = [
-        apply_factory_mapping(definition, candidate, case.input)
+        apply_factory_mapping(definition, candidate, case.input, check_severity_domain=False)
         for definition in sorted(candidate.mappings, key=lambda item: (item.parser_id, item.normalization_release))
         for case in definition.evidence
     ]

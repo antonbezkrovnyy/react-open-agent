@@ -590,6 +590,28 @@ def test_referenced_but_inapplicable_module_does_not_cover_normalized_value():
     assert execution.errors == ["factory_unused_normalized_reasons_required:unique_fact"]
 
 
+def test_direct_severity_mapping_requires_complete_closed_enum_domain():
+    rules = [normalized_rule("event_kind", "event_type"), normalized_rule("severity_name", "event_severity")]
+    record = make_record({
+        "event_kind": ("string", "backup_job"),
+        "severity_name": ("string", "warning"),
+        **origin_fields(),
+    }, allowed_values={"severity_name": ["warning", "notice"]})
+
+    execution = apply_factory(make_snapshot(rules), record)
+
+    assert execution.ok is False
+    assert execution.errors == ["factory_value_map_domain_required:event_severity:severity_name"]
+
+    evidence = FactoryMappingEvidence(
+        input=record,
+        expected_core=make_core(event_type=["backup"], event_severity="warning", event_modules=["origin_v1"]),
+        expected_modules={"origin_v1": {"origin_fqdn": "edge.example.com", "origin_ip": "192.0.2.10"}},
+    )
+    stored = make_snapshot(mapping=make_mapping(rules, evidence=[evidence]))
+    assert validate_factory_snapshot(stored) == []
+
+
 def test_runtime_value_map_domain_and_numeric_severity_gates_apply_to_live_records():
     rules = [
         normalized_rule("event_kind", "event_type"),
