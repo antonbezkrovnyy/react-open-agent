@@ -71,6 +71,11 @@
   capabilities и releases, а normalized values/lineage читаются через observation tools. Regression проверяет отсутствие
   checkpoint/readback markers и сохранение requirement identity. Полный fast — **201 passed**, DB — **172 passed**;
   фактический failed-requirement task сокращён с 14833 до **364 chars**.
+- `numbered.asa_hostless` закрыл очередную Normalization capability (release 6), но resume снова превысил context:
+  **151664 tokens** при human task всего 732 chars. Замер выявил второй источник: `get_factory_candidate` отдавал
+  **180904 chars** stored evidence внутрь model history. Теперь default `detail=compact` возвращает **19748 chars** semantic
+  rules/module definitions без stored positive/negative evidence; `detail=full` оставлен только для точечного audit.
+  Regression проверяет compact/full payloads и OpenAI-facing default. Fast — **201 passed**, DB — **173 passed**.
 
 ## 2026-12-24
 

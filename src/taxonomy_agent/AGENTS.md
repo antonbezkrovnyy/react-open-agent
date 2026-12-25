@@ -208,6 +208,9 @@ text/content_hash. Индекс
   без необходимости. `FactoryModuleReuseReview` обязателен для каждого нового non-origin module и содержит реальные
   existing modules в `considered`; draft publication проверяет `factory_module_reuse_required`. Account subject
   использует общие `subject_kind/subject_name`, а не vendor/action-specific `operator_*` схемы.
+- `get_factory_candidate` по умолчанию возвращает `detail=compact` без stored positive/negative evidence, но со всеми
+  semantic rules и module definitions. `detail=full` предназначен только для точечного audit: полный registry evidence
+  может многократно превысить model context в history.
 
 ## Deterministic HTTP runtime и Docker
 

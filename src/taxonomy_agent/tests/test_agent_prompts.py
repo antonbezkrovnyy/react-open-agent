@@ -72,6 +72,8 @@ def test_factory_prompt_separates_normalized_conditions_from_parser_scope():
     assert "Module fields are" in FACTORY_SYSTEM_PROMPT
     assert "required by" in FACTORY_SYSTEM_PROMPT
     assert "required=false only for a genuinely optional fact" in FACTORY_SYSTEM_PROMPT
+    assert "get_factory_candidate with its default" in FACTORY_SYSTEM_PROMPT
+    assert "request full stored evidence only for a targeted audit" in FACTORY_SYSTEM_PROMPT
 
 
 def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():

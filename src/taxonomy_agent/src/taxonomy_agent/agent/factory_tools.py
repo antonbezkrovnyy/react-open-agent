@@ -177,17 +177,27 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
         return session.workbench.search(query, limit=limit)
 
     @registry_tool()
-    def get_factory_candidate() -> dict:
-        """Read the complete local candidate; an empty registry requires model-authored origin_v1 first."""
+    def get_factory_candidate(detail: Literal["compact", "full"] = "compact") -> dict:
+        """Read the local candidate; compact omits stored evidence, while full is for targeted audits only."""
         candidate = session.candidate()
         if candidate is None:
             return {
                 "ok": True,
                 "candidate": None,
+                "detail": detail,
                 "required": "origin_v1",
                 "note": "Create model-authored origin_v1 before event types, Core mappings or other modules.",
             }
-        return {"ok": True, "candidate": candidate.model_dump(mode="json")}
+        exclude = {
+            "modules": {"__all__": {"positive_evidence", "negative_evidence"}},
+            "mappings": {"__all__": {"evidence"}},
+        } if detail == "compact" else None
+        return {
+            "ok": True,
+            "candidate": candidate.model_dump(mode="json", exclude=exclude),
+            "detail": detail,
+            "note": "Compact omits stored evidence; request full only for a targeted audit.",
+        }
 
     @registry_tool(mutates=True, recovery_example=FACTORY_TOOL_EXAMPLES["upsert_factory_event_type"])
     def upsert_factory_event_type(definition: FactoryEventType, reuse_review: FactoryReuseReview | None = None) -> dict:

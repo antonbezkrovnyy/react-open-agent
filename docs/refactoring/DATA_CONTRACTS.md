@@ -191,6 +191,10 @@ origin-подобным именем его не заменяет. Empty technic
 candidate и сохраняет mappings остальных parser IDs. Иначе новая валидная mapping оставалась бы рядом со stale evidence
 и не могла пройти publication; exact historical archives от этого не зависят.
 
+`get_factory_candidate(detail=compact)` не возвращает stored positive/negative evidence, сохраняя semantic rules и module
+definitions. `detail=full` нужен только для точечного audit: повторные full candidate responses в model history способны
+превысить provider context даже при коротком task.
+
 ## 4. Semantic Exchange: одна вложенная модель уже переиспользуется
 
 Файл канонических моделей:

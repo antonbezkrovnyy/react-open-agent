@@ -59,6 +59,7 @@ def test_factory_mutation_tools_expose_nested_provider_json_schemas():
     domain = semantic["allowed_values"]
     assert domain["anyOf"][0]["type"] == "array"
     assert "closed domain" in domain["description"]
+    assert parameters("get_factory_candidate")["properties"]["detail"]["default"] == "compact"
 
 
 def test_factory_validation_error_contains_valid_example_and_preview_has_recovery():
@@ -172,6 +173,24 @@ def test_factory_mapping_edit_binds_scope_and_rejects_mismatch(normalization_ser
 
     accepted = tools["upsert_factory_mapping"].invoke({"definition": {**mapping, **expected}})
     assert accepted["ok"] is True, accepted
+
+
+def test_factory_candidate_compact_omits_stored_evidence(normalization_service):
+    factory = RuntimeNativeTaxonomy(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    session = FactorySession("task", record, make_snapshot(), run_id="run-compact", case_id="case-compact")
+    tools = {tool.name: tool for tool in build_factory_tools(session, factory)}
+
+    compact = tools["get_factory_candidate"].invoke({})
+    full = tools["get_factory_candidate"].invoke({"detail": "full"})
+
+    assert compact["ok"] is True and compact["detail"] == "compact"
+    assert all("positive_evidence" not in module for module in compact["candidate"]["modules"])
+    assert all("negative_evidence" not in module for module in compact["candidate"]["modules"])
+    assert all("evidence" not in mapping for mapping in compact["candidate"]["mappings"])
+    assert full["detail"] == "full"
+    assert full["candidate"]["modules"][0]["positive_evidence"]
+    assert full["candidate"]["mappings"][0]["evidence"]
 
 
 def test_factory_mapping_edit_replaces_stale_releases_only_for_scoped_parser(normalization_service):
