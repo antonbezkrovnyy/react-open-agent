@@ -12,7 +12,7 @@ POST /v1/process
 Gateway не импортирует код агентов и сам не изменяет БД. Известные сообщения обрабатываются без LLM.
 В режиме `authoring="auto"` отсутствующие parser/profile/mapping исследуются через owning HTTP
 `/v1/research` с обычными validation/publication gates; `authoring="never"` отключает исследование.
-Полное руководство, примеры запросов/ответов, ошибки и эксплуатация — корневой `RUNTIME.md`.
+Полное руководство, примеры запросов/ответов, ошибки и эксплуатация — `docs/refactoring/RUNTIME.md`.
 
 ## Наблюдаемость
 
@@ -28,7 +28,7 @@ Gateway не импортирует код агентов и сам не изм�
 Опциональный `docker compose --profile logs up -d --build --wait` добавляет Vector + VictoriaLogs UI на
 `http://127.0.0.1:9428/select/vmui/`. Vector собирает Docker stdout/stderr только текущего Compose project;
 structured `runtime_run_id` можно фильтровать через LogsQL. Данные и disk buffer живут в project-scoped volumes.
-Это локальный loopback UI без production authentication/TLS. Примеры запросов — корневой `RUNTIME.md`.
+Это локальный loopback UI без production authentication/TLS. Примеры запросов — `docs/refactoring/RUNTIME.md`.
 
 `runtime_run_id` не заменяет agent-local `case_id`, `research_id` или taxonomy `run_id`; все ссылки
 возвращаются раздельно.
@@ -36,7 +36,7 @@ structured `runtime_run_id` можно фильтровать через LogsQL.
 В `TAXONOMY_TARGET_MODE=mp` успешный authoring дополнительно возвращает durable `mp_artifact`. Точные
 `formula.xp`, `formulas_graph.json`, `validation.json` и ZIP скачиваются через
 `GET /v1/mp-artifacts/{artifact_id}/...`; bytes принадлежат Taxonomy DB, Gateway их только проксирует.
-MP import acceptance не заявляется. Подробный контракт — корневой `RUNTIME.md`.
+MP import acceptance не заявляется. Подробный контракт — `docs/refactoring/RUNTIME.md`.
 
 ## Настройки
 

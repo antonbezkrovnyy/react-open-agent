@@ -265,7 +265,7 @@ text/content_hash. Индекс
   выполняют read-back/download. Без XP в MP target нет successful event. `external_acceptance=not_run`.
   MP-only `/v1/mp-artifacts/latest-formulas` отдаёт без list cap max-taxonomy-release формулу на
   `(parser_id, taxonomy reference)` для независимого Logicore Export; endpoint read-only и не импортирует converter.
-- Подробный сквозной контракт и команды — корневой `RUNTIME.md`.
+- Подробный сквозной контракт и команды — `docs/refactoring/RUNTIME.md`.
 
 ## CLI
 

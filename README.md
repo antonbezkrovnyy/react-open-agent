@@ -45,7 +45,7 @@ Standalone Parser Agent требует явный `target_mode=native|mp` без
 включает formula/task. Coordinated больше не существует как active contour.
 
 Официальный developer reference MP SIEM 28.0 сохранён в `docs/mp_siem_28.0/`;
-границы syntax subset — `docs/RUBACKUP_MP_CAPABILITY.md`.
+границы syntax subset — `docs/refactoring/RUBACKUP_MP_CAPABILITY.md`.
 Official `rcc + normalizer-cli` replay той же MP formula — 6/6 synthetic cases
 (`src/mp_siem_sdk/tmp/official_sdk_report.json`); live tool-invocation smoke —
 `src/mp_siem_sdk/tmp/smoke_agent_tools_live.py`: все три агента вызвали SDK, cases `submitted`,
@@ -100,7 +100,7 @@ storage — персистентность, services — оркестрацию,
 
 **Просто отправить сообщение и получить `normalized`/`event`:** корневой `compose.yaml` поднимает
 PostgreSQL, Parser, Normalization, Taxonomy, Logicore Export и Runtime Gateway. Запуск, входы/выходы каждой стадии,
-примеры `POST /v1/process`, release identity и ошибки подробно описаны в `RUNTIME.md`.
+примеры `POST /v1/process`, release identity и ошибки подробно описаны в `docs/refactoring/RUNTIME.md`.
 
 ```powershell
 Copy-Item .env.example .env

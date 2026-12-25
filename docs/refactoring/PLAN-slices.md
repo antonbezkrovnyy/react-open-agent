@@ -30,7 +30,7 @@
   и Normalization контуры (#6); исключение — Factory локальный reuse-поиск (#4).
 - **D6** отдельная СУБД/registries/volumes на режим (Native ≠ MP).
 - **D7** целевая retention policy (REFACTORING §11).
-- **D9** удалить `rust_log_data_plane`; `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` — отдельный трек.
+- **D9** удалить `rust_log_data_plane`; `docs/refactoring/AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` — отдельный трек.
 - **D10** единый ERROR_CATALOG/обработка ошибок + короткие доки.
 - **D11b** pyright ужесточить (не mypy).
 - **D12** целевая система тестов + явный infra/opt-in.
@@ -134,7 +134,7 @@ read-back; SQLite online backups открыты read-only и сверены. П�
 ### S4. Удаление Rust crate (D9)
 
 - **Спецификация:** заархивировать `src/rust_log_data_plane` (как Web).
-  `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` остаётся как отдельный трек — не удалять,
+  `docs/refactoring/AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` остаётся как отдельный трек — не удалять,
   пометить как план (не реализация). Согласовать env-gated тесты конвертера
   (`EVENTLOG_SET_DIR`, `MPSIEM_RUST_ROOT`): они живут в сохраняемом
   `mpsiem_xp_converter`, выносятся в `infra`/`opt-in` (S1); уточнить, не ссылается

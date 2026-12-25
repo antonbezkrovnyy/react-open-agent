@@ -40,7 +40,7 @@ assert result.ok, result.errors
 
 Отдельный Docker runtime запускается корневым `compose.yaml`: `taxonomy-api` слушает порт 8802 и принимает
 `POST /v1/map` с полным `NormalizationResult` и обеими release identities. Сквозной пользовательский вход —
-Gateway `POST /v1/process`; см. корневой `RUNTIME.md`. `/v1/map` не вызывает LLM и ничего не публикует.
+Gateway `POST /v1/process`; см. `docs/refactoring/RUNTIME.md`. `/v1/map` не вызывает LLM и ничего не публикует.
 Отдельный `/v1/research` исследует отсутствующий mapping через живой агентский loop, gated save/publish
 и обязательный replay; Gateway вызывает его в `authoring="auto"` только при `taxonomy_mapping_not_found`
 или `taxonomy_mp_artifact_not_found`.

@@ -25,7 +25,7 @@
 - Logicore Export — сохранить (вторая по важности фича после Native);
 - СУБД/registries/volumes — отдельные на режим (Native ≠ MP);
 - retention — целевая политика сохранения (REFACTORING §11);
-- Rust — удалить из дерева; план AUTONOMOUS_RUST_DATA_PLANE_PLAN.md — отдельный трек;
+- Rust — удалить из дерева; план `docs/refactoring/AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` — отдельный трек;
 - единый общий ERROR_CATALOG/обработка ошибок + короткие доки;
 - pyright (ужесточить), не mypy;
 - целевая система тестов + явный infra/opt-in для env-gated тестов;
@@ -369,13 +369,13 @@ read-back/replay, consumers и retention.
 Статус: **принято 2026-12-23 — удалить `rust_log_data_plane`; Rust — отдельный трек**.
 
 Решение владельца: удалить `src/rust_log_data_plane` из дерева (заархивировать,
-как Web). При этом Rust имеет **отдельный трек** — `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md`,
+как Web). При этом Rust имеет **отдельный трек** — `docs/refactoring/AUTONOMOUS_RUST_DATA_PLANE_PLAN.md`,
 который остаётся самостоятельным планом развития data plane и **не входит** в
 объём текущего рефакторинга. План и текущая реализация должны оставаться
 различимыми: удаление crate не отменяет и не выдаёт за реализованный сам план.
 
 - роль `rust_log_data_plane` в детерминированном исполнении известных форматов;
-- какие части `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` подтверждаются для развития;
+- какие части `docs/refactoring/AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` подтверждаются для развития;
 - связь Rust с approved Family Bundles и contracts трёх агентов;
 - место Rust в системе хранения, replay/evidence и autonomous runtime;
 - тесты и gates Rust, если он включается в ближайший срез;

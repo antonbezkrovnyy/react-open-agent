@@ -14,7 +14,7 @@
   Корневые `REFACTORING.md`, `FACTORY_LAKEHOUSE_DECISIONS.md`, `AUTONOMOUS_FACTORY_PLAN.md`,
   `MP_SIEM_GENERATION_PLAN.md` и `docs/AUDIT_2026-12-19.md` удалены после переноса действующих инвариантов:
   17 критериев — в `PLAN-slices.md`, Lakehouse — в `DECISIONS.md`, archive/projection — в `DATA_CONTRACTS.md`.
-  Канонические root docs — `AGENTS.md`, `README.md`, `RUNTIME.md`; RuBackup AST — `docs/RUBACKUP_MP_CAPABILITY.md`.
+  Канонические root docs — `AGENTS.md`, `README.md`; Runtime Guide — `docs/refactoring/RUNTIME.md`, RuBackup AST — `docs/refactoring/RUBACKUP_MP_CAPABILITY.md`.
   Их содержимое сохранено в git history. Активных документов стало **5 вместо 17**, после S14 останется 4.
 - `src/coordinated_workflow` и `src/rule_orchestration` перед удалением побайтово сверены с существующими tar.gz
   архивами: расхождений и unarchived файлов не было. Активных consumers нет. `RUNTIME.md` больше не ссылается
@@ -945,7 +945,7 @@
 
 - `src/rust_log_data_plane` заархивирован в `archives/rust_log_data_plane-2026-12-23.tar.gz`
   (исключён `target/`), read-back подтверждён, удалён из дерева.
-- `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` остаётся отдельным треком (уже помечен как
+- `docs/refactoring/AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` остаётся отдельным треком (уже помечен как
   план, не реализация).
 - `MPSIEM_RUST_ROOT` указывает на Saturn mpsiem-библиотеку (не на crate) —
   converter-тесты не затрагиваются; `test_container.py` имеет отрицательный
@@ -1054,7 +1054,7 @@
 - D4 — Logicore Export сохранить (вторая по важности фича);
 - D6 — отдельная СУБД/registries/volumes на режим (Native ≠ MP);
 - D7 — целевая политика сохранения (REFACTORING §11);
-- D9 — удалить `rust_log_data_plane`; `AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` —
+- D9 — удалить `rust_log_data_plane`; `docs/refactoring/AUTONOMOUS_RUST_DATA_PLANE_PLAN.md` —
   отдельный трек;
 - D10 — единый общий ERROR_CATALOG/обработка ошибок + короткие доки;
 - D11b — оставить pyright и ужесточить (не mypy);

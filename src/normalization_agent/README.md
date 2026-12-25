@@ -51,7 +51,7 @@ parser-agent в **normalized**-запись — поля с типами, кан
 ## Быстрый старт
 
 Для готового Parser → Normalization → Taxonomy HTTP-контура используйте корневой `compose.yaml` и
-`RUNTIME.md`. Образ этого пакета запускает `normalization-api` (`POST /v1/normalize`, порт 8801).
+`docs/refactoring/RUNTIME.md`. Образ этого пакета запускает `normalization-api` (`POST /v1/normalize`, порт 8801).
 API детерминированно исполняет active releases и читает parser snapshots заново на каждый запрос,
 поэтому публикация release в другом контейнере не оставляет процесс навсегда на старой версии.
 `POST /v1/research` — отдельный LLM-authoring вход с case, gated save/publish и replay; общий Gateway

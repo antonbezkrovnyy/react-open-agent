@@ -299,7 +299,7 @@ docker run --rm `
 ```
 
 Корневой Compose также содержит `logicore-export` на порту `8803`. Для рабочего источника задайте
-`TAXONOMY_MODE=mp`; полная MP-настройка и команды скачивания приведены в корневом `RUNTIME.md`.
+`TAXONOMY_MODE=mp`; полная MP-настройка и команды скачивания приведены в `docs/refactoring/RUNTIME.md`.
 
 ## Проверки
 

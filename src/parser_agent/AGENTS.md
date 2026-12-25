@@ -159,7 +159,7 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
   persistent authoring `POST /v1/observations`, `GET /v1/observations/{id}`, registry summary,
   readiness и sanitized `/v1/config`. `POST /v1/research` — отдельный явный LLM-authoring вход для
   unknown RAW: обычный bounded loop, case/research/tools, gated save/publish и обязательный replay.
-  Полный трёхагентский runtime + `authoring=auto|never` — корневой `RUNTIME.md`.
+  Полный трёхагентский runtime + `authoring=auto|never` — `docs/refactoring/RUNTIME.md`.
   `RuntimeParser` — stateless runtime-класс с общим инстансом `runtime` для deterministic
   execution/read models; `AuthoringParser` — отдельный research-контроллер с injected
   agent runner/factory и обязательным replay через `RuntimeParser`.

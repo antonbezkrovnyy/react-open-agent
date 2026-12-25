@@ -14,7 +14,7 @@
 | Таксономия (normalized → Native Factory event; MP — opt-in) | `src/taxonomy_agent/AGENTS.md` (+ `AUDIT.md`) |
 | Общее ядро механизмов | `src/agent_core/AGENTS.md` (расширения — обсуждать до кода) |
 | Archived Coordinated/Rule Orchestration | Только git history + `archives/`; активных consumers и instructions больше нет |
-| Синхронный runtime для сообщений | `src/runtime_gateway/AGENTS.md` + корневые `RUNTIME.md`/`compose.yaml` (HTTP-only, без LLM/публикаций) |
+| Синхронный runtime для сообщений | `src/runtime_gateway/AGENTS.md` + `docs/refactoring/RUNTIME.md`/`compose.yaml` (HTTP-only, без LLM/публикаций) |
 | Официальный MP SDK adapter | `src/mp_siem_sdk/AGENTS.md` (rcc/normalizer-cli и reference search; без своего XP) |
 | Logicore normalization export | `src/logicore_export/AGENTS.md` + `src/mpsiem_xp_converter/AGENTS.md` (HTTP-only source; без БД/LLM) |
 | Инфраструктура | `src/parser_agent/compose.yaml` (standalone parser), `src/deploy/compose.yaml` (shared/legacy) |
