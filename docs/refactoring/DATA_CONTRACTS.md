@@ -313,7 +313,9 @@ ORM-модель как tool schema не нужно.
 требует точное type-strict совпадение полного domain. Open/incomplete/wrong domain не даёт candidate или active
 read-back и поэтому не проходит publication/replay gates. Тот же `SemanticCapability[]` передаётся в
 `NormalizationSession`: неполный bundle отклоняется при `validate_draft` и `submit` до `mark_submitted`, поэтому модель
-может исправить его в том же bounded research, а finalizer независимо повторяет proof после loop.
+может исправить его в том же bounded research, а finalizer независимо повторяет proof после loop. `run_suggest` возвращает
+в `result["work"]` полный `session.candidate()` со всеми существующими profiles, а не parser-scoped edit buffer
+`session.work`: candidate hash обязан совпасть с сохранённым draft, исследование одного parser не удаляет profiles остальных.
 
 Parser, Normalization и Taxonomy replay сверяют фактические active releases с researched identities. Golden и event
 comparisons рекурсивно type-strict (`True != 1`, включая nested JSON); `factory_record` входит и в requirement identity,

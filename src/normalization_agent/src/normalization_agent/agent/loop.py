@@ -631,7 +631,8 @@ def run_suggest(
         "model_metrics": metrics,
     }
     if session.changes:
-        result["work"] = session.work
+        # Consumers persist and replay the exact merged candidate, not the parser-scoped edit buffer.
+        result["work"] = session.candidate().model_dump(mode="json")
     if session.draft_result is not None:
         result["draft"] = session.draft_result
     if session.publish_result is not None:

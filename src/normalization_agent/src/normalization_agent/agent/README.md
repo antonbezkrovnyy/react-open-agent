@@ -60,7 +60,9 @@
   return и `trajectory_checkpoint` попадает детерминированный workspace из
   `case_status`; несохранённая `session.candidate()` явно помечается `unsaved`.
   Публичный `case_status` без session остаётся сводкой только persisted
-  active/attached draft. Callback пишет событие и при `invoke`, без custom stream.
+  active/attached draft. `result["work"]` — полный merged `session.candidate()` для точного draft/replay identity;
+  parser-scoped `session.work` остаётся внутренним edit buffer и не может удалить profiles других parser IDs.
+  Callback пишет событие и при `invoke`, без custom stream.
   `suggest(..., checkpoint_interval=...)` меняет N для smoke/acceptance (default 10).
 - **Трасса**: JSONL через `TrajectoryRecorder` (`agent_core.trajectory`, общее
   ядро; раньше — seam в пакет парсера): `trace_start` с

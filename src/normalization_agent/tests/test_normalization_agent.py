@@ -9,6 +9,7 @@ from normalization_agent.agent.limits import agent_limits
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
 from normalization_agent.domain.models.registry import (
+    EvidenceCase,
     FieldDefinition,
     NormalizationDefinitionsEdit,
     NormalizationProfileEdit,
@@ -19,6 +20,9 @@ from normalization_agent.domain.models.transformations import (
     TransformationContract,
 )
 from normalization_agent.services.workbench import normalization_work
+from parser_agent.domain import Composite, Literal, ParserDefinition, make_layer
+from parser_agent.domain.models.contracts import parser_output_contract
+from parser_agent.engine import build_snapshot
 from tests.agent_support import accepted, blocked, fake_model
 from tests.test_normalization import RAW, runtime_snapshot
 
@@ -172,6 +176,51 @@ def test_incomplete_bundle_cannot_submit_and_recovers_without_new_case(monkeypat
 
 def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, postgres_registry):
     parser_snapshot, normalization_snapshot = runtime_snapshot()
+    source_parser = parser_snapshot.parsers[0]
+    other_raw = "Denied 23 host1"
+    other_parser = ParserDefinition(
+        parser_id="test.other",
+        family="test",
+        layers=[make_layer(id="root", composite="OTHER_LINE")],
+        required_fields=source_parser.required_fields,
+        record_schema=source_parser.record_schema,
+        evidence=[{"raw": other_raw, "expected": {"event": "Denied", "port": "23", "host": "host1"}}],
+        negative_evidence=[RAW],
+        description="Independent normalization runtime fixture",
+    )
+    parser_snapshot = build_snapshot(
+        literals=[*parser_snapshot.literals, Literal(
+            name="OTHER_ACTION", values=["Denied"], negative_examples=["Accepted"], description="Other action",
+        )],
+        atoms=parser_snapshot.atoms,
+        composites=[*parser_snapshot.composites, Composite(
+            name="OTHER_LINE",
+            pattern="%{OTHER_ACTION:event}%{SP}%{PORT:port}%{SP}%{HOST:host}",
+            positive_examples=[other_raw],
+            negative_examples=[RAW],
+            description="Other authentication line",
+        )],
+        parsers=[source_parser, other_parser],
+        family_descriptions=parser_snapshot.family_descriptions,
+    )
+    source_profile = normalization_snapshot.normalization_profiles[0]
+    other_profile = source_profile.model_copy(update={
+        "parser_id": "test.other",
+        "parser_schema_version": parser_output_contract(other_parser, parser_snapshot.version).schema_version,
+        "evidence": [EvidenceCase(raw=other_raw, expected={
+            "event": "Denied",
+            "outcome": "failure",
+            "auth_method": "publickey",
+            "source_port": 23,
+            "parser_id": "test.other",
+        })],
+        "negative_evidence": [RAW],
+    })
+    normalization_snapshot = normalization_snapshot.model_copy(update={
+        "lookups": [lookup.model_copy(update={"entries": {**lookup.entries, "Denied": "failure"}})
+                    for lookup in normalization_snapshot.lookups],
+        "normalization_profiles": [source_profile, other_profile],
+    }).identified()
     captured = {}
 
     class FakeAgent:
@@ -206,7 +255,7 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
             preview = tools["preview_normalization"].invoke({"raw": RAW})
             assert preview["ok"] is True
             validation = tools["validate_draft"].invoke({})
-            assert validation["ok"] is True
+            assert validation["ok"] is True, validation
             return {"messages": [accepted(
                 tools,
                 "test.auth",
@@ -227,6 +276,7 @@ def test_agent_is_separate_scoped_and_returns_local_verified_work(monkeypatch, p
     assert result["ok"] is True
     assert result["preview"]["normalized"]["source_port"] == 22
     assert result["work"]["normalization_profiles"][0]["negative_evidence"] == ["Failed 22 host1"]
+    assert {profile["parser_id"] for profile in result["work"]["normalization_profiles"]} == {"test.auth", "test.other"}
     assert result["work"]["normalization_fields"] != work["normalization_fields"]
     assert work["normalization_fields"] == normalization_work(normalization_snapshot, "test.auth")["normalization_fields"]
     assert result["model_metrics"]["model_calls"] == 1
@@ -522,7 +572,9 @@ def test_agent_can_register_field_with_allowed_values_and_enforce_it_in_preview(
         normalization_snapshot=normalization_snapshot,
     )
     assert result["ok"] is True
-    assert result["work"]["normalization_fields"][0]["allowed_values"] == ["Accepted", "Failed"]
+    assert next(
+        field for field in result["work"]["normalization_fields"] if field["name"] == "event"
+    )["allowed_values"] == ["Accepted", "Failed"]
     assert result["preview"]["normalized"]["event"] == "Accepted"
 
 
@@ -559,7 +611,9 @@ def test_agent_upserts_complete_definition_bundle_atomically(monkeypatch, postgr
     assert result["ok"] is True
     assert len(result["changes"]) == 1
     assert result["changes"][0]["operation"] == "upsert_definitions"
-    assert result["work"]["normalization_fields"][0]["allowed_values"] == ["Accepted", "Failed"]
+    assert next(
+        field for field in result["work"]["normalization_fields"] if field["name"] == "event"
+    )["allowed_values"] == ["Accepted", "Failed"]
 
 
 def test_premature_text_response_is_rejected_and_repaired_with_structured_response(monkeypatch, postgres_registry):
