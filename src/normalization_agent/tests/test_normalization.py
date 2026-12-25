@@ -12,6 +12,7 @@ from tests.examples.solaris_normalization import (
 from normalization_agent.engine.normalize import normalize, renormalize
 from normalization_agent.engine.validate import validate_normalization
 from parser_agent.domain.models.contracts import parser_output_contract
+from normalization_agent.domain.models.errors import explain_error
 from normalization_agent.domain.models.registry import (
     ComponentBinding,
     Condition,
@@ -282,6 +283,88 @@ def test_positive_negative_evidence_and_no_not_in_raw_rule():
     assert "normalized_value_mismatch" in kinds
     assert "normalization_negative_evidence" in kinds
     assert "not_in_raw" not in kinds
+
+
+def test_validation_error_codes_resolve_recovery():
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    field = normalization_snapshot.normalization_fields[0]
+    lookup = normalization_snapshot.lookups[0]
+    transform = normalization_snapshot.transforms[0]
+    component = NormalizationComponent(
+        name="duplicate_context",
+        description="Duplicate fixture context",
+        inputs=["event"],
+        rules=[Rule(name="event_value", field="event", source="capture:$.event")],
+    ).identified()
+
+    def assert_recovery(code):
+        spec = explain_error(code)
+        assert spec is not None and spec.recovery
+
+    duplicates = normalization_snapshot.model_copy(update={
+        "normalization_fields": [field, field],
+        "lookups": [lookup, lookup],
+        "transforms": [transform, transform],
+        "normalization_components": [component, component],
+    })
+    issues = validate_normalization(parser_snapshot, duplicates)
+    for code in (
+        "duplicate_normalization_fields",
+        "duplicate_lookups",
+        "duplicate_transforms",
+        "duplicate_normalization_components",
+    ):
+        assert code in {issue["error"] for issue in issues}
+        assert_recovery(code)
+
+    alias = field.model_copy(update={"aliases": ["event"]})
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "normalization_fields": [alias],
+    }))
+    assert any(issue["error"] == "field_alias_conflict" for issue in issues)
+    assert_recovery("field_alias_conflict")
+
+    bad_positive = transform.model_copy(update={
+        "positive_examples": [TransformExample(input="many", expected=22)],
+    })
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "transforms": [bad_positive],
+    }))
+    assert any(issue["error"] == "transform_positive_evidence" for issue in issues)
+    assert_recovery("transform_positive_evidence")
+
+    bad_negative = transform.model_copy(update={
+        "negative_examples": [TransformNegativeExample(input="22", error="invalid_integer")],
+    })
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "transforms": [bad_negative],
+    }))
+    assert any(issue["error"] == "transform_negative_evidence" for issue in issues)
+    assert_recovery("transform_negative_evidence")
+
+    profile = normalization_snapshot.normalization_profiles[0]
+    required = profile.model_copy(update={"required_fields": ["missing"]})
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "normalization_profiles": [required],
+    }))
+    assert any(issue["error"] == "required_field_has_no_mapping" for issue in issues)
+    assert_recovery("required_field_has_no_mapping")
+
+    bad_evidence = profile.model_copy(update={
+        "evidence": [EvidenceCase(raw="not a matching record", expected={})],
+    })
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "normalization_profiles": [bad_evidence],
+    }))
+    assert any(issue["error"] == "normalization_positive_evidence" for issue in issues)
+    assert_recovery("normalization_positive_evidence")
+
+    accepted_negative = profile.model_copy(update={"negative_evidence": [RAW]})
+    issues = validate_normalization(parser_snapshot, normalization_snapshot.model_copy(update={
+        "normalization_profiles": [accepted_negative],
+    }))
+    assert any(issue["error"] == "normalization_negative_evidence" for issue in issues)
+    assert_recovery("normalization_negative_evidence")
 
 
 def test_unregistered_transform_and_invalid_examples_block_validation():
@@ -736,6 +819,7 @@ def test_component_binding_rejects_stale_hash_and_undeclared_input(solaris_snaps
     assert result.errors[0] == "component_hash_mismatch:network_source:network_source"
     issues = validate_normalization(parser_snapshot, candidate)
     assert any(issue["error"] == "component_binding_error" and "component_hash_mismatch" in issue["error_detail"] for issue in issues)
+    assert explain_error("component_binding_error").recovery
     with pytest.raises(ValueError, match="declared input"):
         data = reusable_source_component().model_dump(mode="json")
         data["rules"] = [Rule(name="bad", field="source_ip", source="capture:$.unknown").model_dump(mode="json")]
