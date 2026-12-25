@@ -484,6 +484,10 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("normalization_analysis_run_not_found", "Analysis run с таким analysis_id отсутствует"),
     _spec("normalization_analysis_threshold_positive", "Analysis threshold должен быть положительным"),
     _spec("analysis_finding_evidence_required", "Finding требует хотя бы один существующий trace или feedback ID"),
+    _spec("exchange_request_id_required", "ExchangeResponse.request_id должен связывать ответ с исходным ExchangeRequest",
+          "Укажи signature() исходного ExchangeRequest; пустой request_id не связывает response", llm=True),
+    _spec("exchange_resolution_required", "ExchangeResponse.resolution обязан объяснять исполнение или причину отказа",
+          "Дай непустой отчёт о выполнении или причине отказа; пустой resolution запрещён", llm=True),
 ]}
 
 

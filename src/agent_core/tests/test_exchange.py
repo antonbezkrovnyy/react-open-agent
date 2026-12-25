@@ -75,6 +75,18 @@ def test_response_requires_request_id():
         })
 
 
+def test_response_requires_nonempty_resolution():
+    with pytest.raises(ValidationError, match="exchange_resolution_required"):
+        ExchangeResponse.model_validate({
+            "kind": "response",
+            "sender": "normalization",
+            "recipient": "mapper",
+            "request_id": "request-1",
+            "ok": True,
+            "resolution": " ",
+        })
+
+
 def test_signature_is_idempotent_and_payload_sensitive():
     first = make_request()
     again = make_request(created_at=datetime(2030, 1, 1, tzinfo=timezone.utc))

@@ -54,6 +54,8 @@
   "embedding_provider_returned_zero_vector": {},
   "empty_definitions": {},
   "empty_query": {},
+  "exchange_request_id_required": {},
+  "exchange_resolution_required": {},
   "expected a JSON object": {},
   "explicit_confirmation_required": {},
   "feedback_category_and_summary_required": {},

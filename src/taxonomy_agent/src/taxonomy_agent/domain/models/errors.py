@@ -472,6 +472,10 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Use a positive parser ID threshold"),
     _spec("analysis_finding_evidence_required", "A finding requires at least one existing trace or feedback ID",
           "Attach durable evidence before creating the finding"),
+    _spec("exchange_request_id_required", "ExchangeResponse.request_id must link the response to the original ExchangeRequest",
+          "Use signature() of the original request; an empty request_id does not link the response"),
+    _spec("exchange_resolution_required", "ExchangeResponse.resolution must explain completion or rejection",
+          "Provide a nonempty completion or rejection report; an empty resolution is forbidden"),
 ]}
 
 

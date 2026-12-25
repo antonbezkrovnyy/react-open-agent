@@ -1,5 +1,12 @@
 """Bare-literal pins for durable Dream and ingestion operational failures."""
 
+from normalization_agent.domain.models.errors import explain_error
+
+
+def test_exchange_resolution_codes_have_recovery():
+    assert explain_error("exchange_request_id_required").recovery
+    assert explain_error("exchange_resolution_required").recovery
+
 
 def test_durable_operational_error_literals_are_pinned_for_catalog():
     assert {

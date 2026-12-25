@@ -5,6 +5,7 @@ import pytest
 
 from agent_core.error_coverage import duplicate_catalog_codes, scan_source
 from taxonomy_agent.domain import ERROR_CATALOG
+from taxonomy_agent.domain.models.errors import explain_error
 from taxonomy_agent.services.reference import SUPPORTED_TAXONOMIES, load_taxonomy
 
 
@@ -20,6 +21,8 @@ SOURCE_ROOT = PACKAGE_ROOT / "src" / "taxonomy_agent"
 def test_catalog_has_recovery_and_no_duplicate_specs():
     assert all(spec.recovery.strip() for spec in ERROR_CATALOG.values())
     assert duplicate_catalog_codes(SOURCE_ROOT / "domain" / "models" / "errors.py") == []
+    assert explain_error("exchange_request_id_required").recovery
+    assert explain_error("exchange_resolution_required").recovery
 
 
 def test_source_emitters_are_catalogued_or_explicitly_non_public():

@@ -16,6 +16,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from parser_agent.agent import tools
+from parser_agent.domain.models.errors import explain_error
 from parser_agent.agent.metrics import make_model_metrics
 from parser_agent.domain import (
     CaptureCondition,
@@ -267,3 +268,8 @@ def test_emitter_scan_detects_missing_and_dynamic_codes(tmp_path):
     assert [item.literal for item in missing] == ["uncatalogued_test_code"]
     dynamic = next(item for item in emissions if item.code == "capture_collision")
     assert dynamic.dynamic is True and dynamic.llm is True
+
+
+def test_exchange_resolution_codes_have_recovery():
+    assert explain_error("exchange_request_id_required").recovery
+    assert explain_error("exchange_resolution_required").recovery
