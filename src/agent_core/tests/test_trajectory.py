@@ -1,6 +1,6 @@
 import json
 
-from agent_core.trajectory import TrajectoryRecorder
+from agent_core.trajectory import TrajectoryRecorder, select_trace_bytes
 
 
 def test_trajectory_buffered_writes_are_flushed_on_close(tmp_path):
@@ -50,3 +50,13 @@ def test_trajectory_on_write_publishes_each_event_immediately(tmp_path):
     assert b"second_event" in writes[2][1]
     recorder.close()
     assert b"second_event" in writes[-1][1]
+
+
+def test_select_trace_bytes_preserves_exact_owned_lines():
+    first = b'{"trace_id":"first","event":"one"}\n'
+    second = b'{"trace_id":"second","event":"two"}\n'
+    third = b'{"trace_id":"first","event":"three"}\n'
+
+    selected = select_trace_bytes(first + second + third, "first")
+
+    assert selected == first + third

@@ -15,6 +15,16 @@ from uuid import uuid4
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 
+def select_trace_bytes(raw: bytes, trace_id: str) -> bytes:
+    """Return exact JSONL lines owned by one trace, preserving bytes and append order."""
+    selected = []
+    for line in raw.splitlines(keepends=True):
+        event = json.loads(line)
+        if event.get("trace_id") == trace_id:
+            selected.append(line)
+    return b"".join(selected)
+
+
 class TrajectoryRecorder:
     def __init__(self, path: Path, context: dict[str, Any] | None = None, *, on_write: Callable[[str, bytes], None] | None = None):
         self.path = path

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agent_core.trajectory import TrajectoryRecorder
+from agent_core.trajectory import TrajectoryRecorder, select_trace_bytes
 from parser_agent.config import Settings
 from parser_agent.storage import observation_traces
 from parser_agent.storage.db import Session, engine, session_scope
@@ -94,11 +94,6 @@ def durable_trajectory(path: Path, context: dict[str, Any], metadata: dict[str, 
     """Persist only this recorder's segment immediately, including shared append-only JSONL files."""
 
     def persist(trace_id: str, raw: bytes) -> None:
-        selected = []
-        for line in raw.splitlines(keepends=True):
-            event = json.loads(line)
-            if event.get("trace_id") == trace_id:
-                selected.append(line)
         with session_scope() as session:
             observation_traces.put_trace(
                 session,
@@ -106,7 +101,7 @@ def durable_trajectory(path: Path, context: dict[str, Any], metadata: dict[str, 
                 case_id=metadata["case_id"],
                 status="running",
                 path=str(path),
-                raw=b"".join(selected),
+                raw=select_trace_bytes(raw, trace_id),
                 runtime_run_id=metadata.get("runtime_run_id"),
             )
 

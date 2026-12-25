@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agent_core.trajectory import TrajectoryRecorder
+from agent_core.trajectory import TrajectoryRecorder, select_trace_bytes
 from normalization_agent.storage import traces as trace_repository
 from normalization_agent.storage.db import Session, engine, ensure_schema, session_scope
 
@@ -92,7 +92,7 @@ def durable_trajectory(path: Path, context: dict[str, Any], metadata: dict[str, 
                 status="running",
                 parser_release=metadata["parser_release"],
                 normalization_release=metadata["normalization_release"],
-                raw=raw,
+                raw=select_trace_bytes(raw, trace_id),
             )
 
     return TrajectoryRecorder(path, context, on_write=persist)
