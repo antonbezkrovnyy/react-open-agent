@@ -312,8 +312,6 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("embedding_provider_returned_zero_vector", "Embedding-провайдер вернул нулевой вектор", ""),
     _spec("embedding_provider_invalid_vector", "Embedding-провайдер вернул нечисловой/нефинитный vector", ""),
     _spec("embedding_provider_dimension_mismatch", "Query и document embeddings имеют разную размерность", ""),
-    _spec("typed_requirement_not_found", "Exchange не содержит полного typed extraction requirement", ""),
-    _spec("typed_requirement_invalid", "Typed extraction requirement не прошёл consumer-side валидацию", ""),
     _spec("source_capture_must_be_json_pointer", "source_capture должен быть JSON Pointer вида $.field", ""),
     _spec("grammar_required_for_capture_decomposition", "Декомпозиция capture требует deterministic grammar", ""),
     _spec("raw_capture_must_be_preserved", "Декомпозиция обязана сохранять исходный capture", ""),

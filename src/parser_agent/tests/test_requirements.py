@@ -221,3 +221,51 @@ def test_storage_rejects_success_without_release_or_readback():
     with session_scope() as session:
         stale = requirement_repository.update_requirement(session, with_readback)
         assert stale["error"] == "requirement_release_mismatch"
+
+
+def test_storage_rejects_invalid_initial_transition_and_immutable_updates():
+    with session_scope() as session:
+        with pytest.raises(ValueError, match="^invalid_requirement_transition$"):
+            requirement_repository.save_requirement(session, requirement().model_copy(update={
+                "status": "running",
+                "revision": 1,
+            }))
+
+    created = requirement_service.create_requirement(requirement("guarded_capture"))
+    current = ExtractionRequirement.model_validate(created["requirement"])
+    running_event = ExtractionTransition(
+        from_status="pending",
+        to_status="running",
+        at=utc_datetime().isoformat(),
+        parser_release=0,
+        note="start",
+    )
+    with session_scope() as session:
+        invalid_transition = requirement_repository.update_requirement(session, current.model_copy(update={
+            "status": "succeeded",
+            "revision": 1,
+            "history": [ExtractionTransition(
+                from_status="pending",
+                to_status="succeeded",
+                at=utc_datetime().isoformat(),
+                parser_release=0,
+                note="skip running",
+            )],
+        }))
+        assert invalid_transition["error"] == "invalid_requirement_transition"
+
+        mutated = requirement_repository.update_requirement(session, current.model_copy(update={
+            "field": "mutated_capture",
+            "status": "running",
+            "revision": 1,
+            "history": [running_event],
+        }))
+        assert mutated["error"] == "requirement_payload_mutation_forbidden"
+
+        missing_history = requirement_repository.update_requirement(session, current.model_copy(update={
+            "status": "running",
+            "revision": 1,
+            "history": [],
+        }))
+        assert missing_history["error"] == "requirement_history_mismatch"
+

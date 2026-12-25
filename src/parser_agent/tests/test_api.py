@@ -343,6 +343,11 @@ def test_requirement_api_uses_owned_models_and_revision_guard(monkeypatch):
         executed = client.post("/v1/requirements/abc/execute", json={"expected_revision": 3})
         missing = client.get("/v1/requirements/missing")
         invalid = client.post("/v1/requirements", json={**payload, "status": "succeeded"})
+        conflict = client.post(
+            "/v1/requirements",
+            json={**payload, "runtime_run_id": "a" * 32},
+            headers={"X-Runtime-Run-Id": runtime_run_id},
+        )
     assert created.status_code == 200, created.text
     assert executed.status_code == 200, executed.text
     assert captured["create"].sender == "normalization"
@@ -355,3 +360,5 @@ def test_requirement_api_uses_owned_models_and_revision_guard(monkeypatch):
     assert missing.status_code == 404
     assert missing.json()["detail"]["error"] == "requirement_not_found"
     assert invalid.status_code == 422
+    assert conflict.status_code == 200
+    assert conflict.json()["error"] == "requirement_conflict"
