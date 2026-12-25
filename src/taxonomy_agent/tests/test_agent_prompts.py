@@ -73,7 +73,7 @@ def test_factory_prompt_separates_normalized_conditions_from_parser_scope():
     assert "required by" in FACTORY_SYSTEM_PROMPT
     assert "required=false only for a genuinely optional fact" in FACTORY_SYSTEM_PROMPT
     assert "get_factory_candidate with its default" in FACTORY_SYSTEM_PROMPT
-    assert "request full stored evidence only for a targeted audit" in FACTORY_SYSTEM_PROMPT
+    assert "full mode scopes stored mapping evidence to the current parser" in FACTORY_SYSTEM_PROMPT
     assert "A direct Core event_severity mapping is valid" in FACTORY_SYSTEM_PROMPT
     assert "including domain values absent from the first observation" in FACTORY_SYSTEM_PROMPT
 

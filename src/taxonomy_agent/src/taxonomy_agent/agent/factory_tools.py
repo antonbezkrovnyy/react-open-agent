@@ -191,12 +191,19 @@ def build_factory_tools(session: FactorySession, service: RuntimeNativeTaxonomy)
         exclude = {
             "modules": {"__all__": {"positive_evidence", "negative_evidence"}},
             "mappings": {"__all__": {"evidence"}},
-        } if detail == "compact" else None
+        }
+        payload = candidate.model_dump(mode="json", exclude=exclude)
+        if detail == "full":
+            payload["mappings"] = [
+                mapping.model_dump(mode="json")
+                for mapping in candidate.mappings
+                if mapping.parser_id == session.parser_id
+            ]
         return {
             "ok": True,
-            "candidate": candidate.model_dump(mode="json", exclude=exclude),
+            "candidate": payload,
             "detail": detail,
-            "note": "Compact omits stored evidence; request full only for a targeted audit.",
+            "note": "Compact omits stored evidence; full scopes mapping evidence to the current parser only.",
         }
 
     @registry_tool(mutates=True, recovery_example=FACTORY_TOOL_EXAMPLES["upsert_factory_event_type"])

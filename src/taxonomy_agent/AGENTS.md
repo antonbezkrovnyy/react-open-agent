@@ -216,8 +216,8 @@ text/content_hash. Индекс
   existing modules в `considered`; draft publication проверяет `factory_module_reuse_required`. Account subject
   использует общие `subject_kind/subject_name`, а не vendor/action-specific `operator_*` схемы.
 - `get_factory_candidate` по умолчанию возвращает `detail=compact` без stored positive/negative evidence, но со всеми
-  semantic rules и module definitions. `detail=full` предназначен только для точечного audit: полный registry evidence
-  может многократно превысить model context в history.
+  semantic rules и module definitions. `detail=full` оставляет mapping evidence только текущего scoped parser и никогда
+  не возвращает module observations; чужой parser scope недоступен. Это предотвращает превышение model context в history.
 
 ## Deterministic HTTP runtime и Docker
 

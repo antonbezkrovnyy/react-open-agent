@@ -104,6 +104,16 @@
   после tool history. Generic exception path раньше терял partial messages/metrics; теперь `recover_partial_messages`
   вызывается и для provider exceptions, что закреплено regression. Это не меняет verdict/publication gates, но позволяет
   разобрать фактический последний tool result вместо очередного предположения о context. Fast — **203 passed**, DB — **174 passed**.
+- Corrected requirement `90c6e462…` succeeded revision 7: Normalization release 11 публикует `severity_name=info`, Factory release 36
+  прошёл exact replay. Старые feedback id 4/6/8/9 закрыты как относящиеся к отклонённому `notification` и промежуточным
+  invalid responses. Текущий Factory release 37 содержит 10 mappings и `validate_factory_snapshot=[]`; open feedback — 0.
+  Остались `ipssi.kv`, необходимые rebase и полный replay/persistence.
+- `ipssi.kv` подтвердил второй context path: recovered trace показал full `get_factory_candidate` **546666 chars** и итоговые
+  **237978 input tokens**. Теперь full mode оставляет mapping evidence только текущего scoped parser и никогда не возвращает
+  module observations; на том же registry размер сократился до **37906 chars**, compact — 42540. Regression проверяет scope и
+  обязательное отсутствие module evidence в обоих режимах. Fast — **203 passed**, DB — **174 passed**; следующий шаг — последний resume.
+- `interval.asa_host` также закрыт через typed requirement `8aa371e5…` revision 4: Normalization release 12, Factory release 45,
+  canonical `event_severity=info` и exact replay. Его `validation_loop` feedback id 10 закрыт доказательством; open feedback — 0.
 
 ## 2026-12-24
 

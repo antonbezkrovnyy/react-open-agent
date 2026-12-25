@@ -179,18 +179,25 @@ def test_factory_mapping_edit_binds_scope_and_rejects_mismatch(normalization_ser
 def test_factory_candidate_compact_omits_stored_evidence(normalization_service):
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
-    session = FactorySession("task", record, make_snapshot(), run_id="run-compact", case_id="case-compact")
+    valid_snapshot = make_snapshot()
+    other = valid_snapshot.mappings[0].model_copy(update={"parser_id": "other.parser"})
+    base = valid_snapshot.model_copy(update={"mappings": [*valid_snapshot.mappings, other], "content_hash": ""}).identified()
+    session = FactorySession("task", record, base, run_id="run-compact", case_id="case-compact")
     tools = {tool.name: tool for tool in build_factory_tools(session, factory)}
 
     compact = tools["get_factory_candidate"].invoke({})
     full = tools["get_factory_candidate"].invoke({"detail": "full"})
 
     assert compact["ok"] is True and compact["detail"] == "compact"
+    assert len(compact["candidate"]["mappings"]) == 2
     assert all("positive_evidence" not in module for module in compact["candidate"]["modules"])
     assert all("negative_evidence" not in module for module in compact["candidate"]["modules"])
     assert all("evidence" not in mapping for mapping in compact["candidate"]["mappings"])
     assert full["detail"] == "full"
-    assert full["candidate"]["modules"][0]["positive_evidence"]
+    assert all("positive_evidence" not in module for module in full["candidate"]["modules"])
+    assert all("negative_evidence" not in module for module in full["candidate"]["modules"])
+    assert len(full["candidate"]["mappings"]) == 1
+    assert full["candidate"]["mappings"][0]["parser_id"] == record.observation.parser.parser_id
     assert full["candidate"]["mappings"][0]["evidence"]
 
 

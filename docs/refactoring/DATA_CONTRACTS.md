@@ -192,8 +192,8 @@ candidate и сохраняет mappings остальных parser IDs. Инач
 и не могла пройти publication; exact historical archives от этого не зависят.
 
 `get_factory_candidate(detail=compact)` не возвращает stored positive/negative evidence, сохраняя semantic rules и module
-definitions. `detail=full` нужен только для точечного audit: повторные full candidate responses в model history способны
-превысить provider context даже при коротком task.
+definitions. `detail=full` оставляет mapping evidence только текущего scoped parser и никогда не возвращает module
+observations. Повторные full registry responses в model history способны превысить provider context даже при коротком task.
 
 Normalized coverage вычисляется только по фактически применённым Core/module projections. `module_refs` сам по себе не
 доказывает потребление значения: non-applicable module не скрывает uncovered source от `factory_unused_normalized_reasons_required`.
