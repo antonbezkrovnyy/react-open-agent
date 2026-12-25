@@ -28,7 +28,7 @@ Native evidence (не удалять эти run-specific artifacts, они иг�
 | Срез | Фактическое состояние | Ближайший шаг |
 |---|---|---|
 | S1 — безопасность/retention | Run-specific resources, infra markers и running-trace preservation реализованы. Остались Iceberg snapshot lifecycle/GC и точечная doc-проверка. | Задокументировать и проверить Iceberg lifecycle/GC, не смешивая routine checks с destructive cleanup. |
-| S10 — единый ERROR_CATALOG/error handling | Schema visibility и текущий trace isolation fix реализованы. Общий `agent_core.select_trace_bytes` изолирует interleaved running rows во всех трёх агентах; regressions зелёные. | Завершить root DB/acceptance и закоммитить trace fix. Затем recovery/middleware/retry/feedback, missing codes и behavioral emitter coverage. |
+| S10 — единый ERROR_CATALOG/error handling | Schema visibility и incremental trace isolation реализованы и закоммичены в `1fa8132`. Общий `agent_core.select_trace_bytes` изолирует interleaved running rows во всех трёх агентах; regressions зелёные. | Завершить recovery/middleware/retry/feedback, missing codes и behavioral emitter coverage. |
 | Документация | Активные документы сокращены до этого index, `DECISIONS.md`, `DATA_CONTRACTS.md`, `PROGRESS.md` и временного `PLAN-slices.md`. | Поддерживать index как единственный current-status; завершить S14 и удалить `PLAN-slices.md` из активного дерева. |
 
 ## Не сделано
@@ -75,7 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File checks/check-acceptance.ps1
 uv run pytest -m baseline -q
 ```
 
-Root fast на 2026-12-25 зелёный. Root DB и полный Cisco acceptance выполняются в фоне; их результат добавляется только после фактического завершения.
+Root fast и root DB на 2026-12-25 зелёные; полный Cisco acceptance — **38 passed in 873.62s**.
 
 ## Активные документы
 

@@ -4,6 +4,15 @@
 
 ## 2026-12-25
 
+### S10: incremental trace isolation
+
+- `agent_core.select_trace_bytes` теперь используется всеми incremental `durable_trajectory` callbacks Parser,
+  Normalization и Taxonomy. Он сохраняет точные JSONL-байты и порядок, но выбирает только текущий `trace_id`.
+  Раньше shared recorder JSONL попадал в running row целиком, и interleaved runs могли читать события друг друга.
+- Regression на двух interleaved recorders доказывает отсутствие чужих событий в каждой последней running записи.
+  Проверки: agent_core **78**, Parser **297**, Normalization **332**, Taxonomy **203 fast + 175 DB**, root fast/DB
+  и полный Cisco acceptance **38 passed in 873.62s**. Коммит — `1fa8132`.
+
 ### Консолидация документации рефакторинга
 
 - Активный `docs/refactoring/index.md` стал единственным current-status/roadmap. Его разделы: сделано, в работе,
