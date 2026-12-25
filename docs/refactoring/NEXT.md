@@ -106,6 +106,12 @@
    capture types; `8810660` выравнивает Taxonomy replay/context/record/lifecycle; `50379db` исправляет Gateway RAW hash.
    Все конкретные находки read-only data-contract audit закрыты regressions, owning suites и root fast зелёные. Запущен
    следующий промежуточный Native live; после него финальная проверка выполняется на полном Cisco corpus.
+7. **Normalization corpus завершён, Native Factory ещё нет.** Run `a93d10fe1b0140ff98c0376d7e3d3813` дал 1752/1752
+   deterministic rows; semantic review подтвердил 6994 distinct values и 32658 captures без type/domain/lineage/capture errors.
+   `e4a7aea` закрыл потерю других parser profiles в `run_suggest`, `2363100` — configured embedding batch size, `b7d6f0b`
+   сохраняет Cisco harness с active re-normalization и opt-in archive/Core read-back. Полный Normalization **331** и root fast
+   зелёные, коммиты запушены. Сейчас нужен именно успешный Native Factory full-corpus authoring/replay, затем fresh-process
+   restart+persistence, root DB и финальные метрики; S10–S12 всё ещё заблокированы до этого результата.
 
 ## Правила работы (из корня)
 

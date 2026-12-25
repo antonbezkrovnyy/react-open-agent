@@ -36,6 +36,11 @@
   отвечает HTTP 422; configured batch size покрыт regression. Полный Normalization gate — **331 passed in 321.86s**, ruff,
   import/domain/error contracts и pyright зелёные. Fresh Native Factory full-corpus run перезапущен через реальные FastAPI
   requirement boundaries; до его replay/restart/persistence и semantic review Native acceptance не заявлен.
+- Offline semantic review baseline release 1 проверил **1752 строки, 200 parser-field shapes и 6994 distinct normalized values**:
+  strict JSON types, closed domains, exact normalized/lineage values и RAW evidence не дали ни одной ошибки. Независимый Parser
+  replay дополнительно учёл **32658 captures**: каждый имеет exact source value или присутствует в `unused_captures`, потерянных
+  и неучтённых captures нет. Полный report — `normalization-empty-db-cisco-a93d10fe1b0140ff98c0376d7e3d3813.replay.semantic-review.json`.
+  Root fast gate после remediation зелёный; root DB и финальный Native review остаются обязательными.
 
 ## 2026-12-24
 
