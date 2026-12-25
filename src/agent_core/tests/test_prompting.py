@@ -1,6 +1,15 @@
 import hashlib
+import json
 
-from agent_core.prompting import escape_log_markers, prompt_hash, unwrap_json_fence
+from langchain_core.messages import AIMessage, HumanMessage
+
+from agent_core.prompting import (
+    completion_recovery,
+    escape_log_markers,
+    final_content,
+    prompt_hash,
+    unwrap_json_fence,
+)
 
 
 def test_prompt_hash_is_sha256_of_text():
@@ -29,3 +38,26 @@ def test_unwrap_json_fence_peels_markdown_and_takes_last_block():
 
 def test_unwrap_json_fence_is_identity_for_bare_json():
     assert unwrap_json_fence('{"a": 1}') == '{"a": 1}'
+
+
+def test_final_content_returns_last_nonempty_ai_text():
+    messages = [
+        AIMessage(content="first"),
+        HumanMessage(content="ignored"),
+        AIMessage(content=""),
+        AIMessage(content="second"),
+        HumanMessage(content="later human text"),
+    ]
+    assert final_content(messages) == "second"
+    assert final_content([HumanMessage(content="human"), AIMessage(content="")]) == ""
+
+
+def test_completion_recovery_preserves_shared_json_envelope():
+    content = completion_recovery("state_hash_mismatch", "Return the current hash", expected="abc", actual="def")
+    assert json.loads(content) == {
+        "ok": False,
+        "error": "state_hash_mismatch",
+        "message": "Return the current hash",
+        "expected": "abc",
+        "actual": "def",
+    }

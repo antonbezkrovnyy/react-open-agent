@@ -6,19 +6,7 @@ recoverable-подсказки тулов и пинятся тестами. Ка
 снимает. Потребители: `scripts/check_error_codes.py` (KNOWN_ERROR_CODES
 генерируется отсюда), recovery-тексты agent-слоя, разборы research/feedback.
 """
-from pydantic import Field
-
-from parser_agent.domain.models.primitives import RegistryModel
-
-
-class ErrorSpec(RegistryModel):
-    """Спецификация одного кода ошибки: смысл и восстановление."""
-
-    code: str = Field(min_length=1, description="Стабильный строковый код (публичный контракт)")
-    meaning: str = Field(min_length=1, description="Что код значит простыми словами")
-    recovery: str = Field(default="", description="Минимальное следующее действие; обязательно для llm-кодов")
-    llm: bool = Field(default=False, description="Код доходит до LLM как recoverable-подсказка")
-    dynamic: bool = Field(default=False, description="Код — стабильный префикс с динамическим суффиксом")
+from parser_agent.domain.models.errors import ErrorSpec
 
 
 def _spec(code: str, meaning: str, recovery: str = "", *, llm: bool = False, dynamic: bool = False) -> ErrorSpec:

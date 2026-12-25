@@ -9,7 +9,7 @@ from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from .tools import MUTATING_TOOLS, bind_observation_case
 from agent_core.loop import RunState, handle_tool_result, register_tool_call
-from agent_core.prompting import unwrap_json_fence as unwrap_json_fence  # ре-экспорт для entrypoints/dream
+from agent_core.prompting import completion_recovery, unwrap_json_fence as unwrap_json_fence  # ре-экспорт для entrypoints/dream
 from agent_core.trajectory import TrajectoryRecorder
 
 from .limits import agent_limits, check_agent_limits
@@ -17,12 +17,7 @@ from .metrics import make_model_metrics, record_model_metrics
 
 
 def error_response(code: str, message: str, **details) -> str:
-    return json.dumps({
-        "ok": False,
-        "error": code,
-        "message": message,
-        **details,
-    }, ensure_ascii=False, default=str)
+    return completion_recovery(code, message, **details)
 
 def validation_error_details(error: ValidationError) -> list[dict]:
     """JSON-safe форма ошибок: ctx может содержать ValueError и не сериализуется в JSONB."""

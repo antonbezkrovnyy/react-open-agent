@@ -2,26 +2,15 @@
 
 import json
 
-from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
-from agent_core.prompting import unwrap_json_fence
+from agent_core.prompting import completion_recovery, unwrap_json_fence
+from agent_core.prompting import final_content as final_content
 from taxonomy_agent.domain.models.response import TaxonomyResponse
-
-
-def final_content(messages: list) -> str:
-    for message in reversed(messages):
-        if isinstance(message, AIMessage) and isinstance(message.content, str) and message.content:
-            return message.content
-    return ""
 
 
 def parse_response(content: str) -> TaxonomyResponse:
     return TaxonomyResponse.model_validate_json(unwrap_json_fence(content))
-
-
-def completion_recovery(error: str, message: str, **details) -> str:
-    return json.dumps({"ok": False, "error": error, "message": message, **details}, ensure_ascii=False, default=str)
 
 
 def validation_recovery(error: ValidationError) -> str:
