@@ -195,6 +195,9 @@ candidate и сохраняет mappings остальных parser IDs. Инач
 definitions. `detail=full` нужен только для точечного audit: повторные full candidate responses в model history способны
 превысить provider context даже при коротком task.
 
+Normalized coverage вычисляется только по фактически применённым Core/module projections. `module_refs` сам по себе не
+доказывает потребление значения: non-applicable module не скрывает uncovered source от `factory_unused_normalized_reasons_required`.
+
 ## 4. Semantic Exchange: одна вложенная модель уже переиспользуется
 
 Файл канонических моделей:

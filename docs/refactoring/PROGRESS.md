@@ -76,6 +76,12 @@
   **180904 chars** stored evidence внутрь model history. Теперь default `detail=compact` возвращает **19748 chars** semantic
   rules/module definitions без stored positive/negative evidence; `detail=full` оставлен только для точечного audit.
   Regression проверяет compact/full payloads и OpenAI-facing default. Fast — **201 passed**, DB — **173 passed**.
+- `ports.asa_host` опубликовал release 12 без `event_action`: `traffic_decision_action_v1` был referenced, но не применён,
+  а coverage ошибочно засчитывал его sources. Все 9 replay rows вернули `uncovered_normalized_value:event_action`.
+  Теперь `_normalized_coverage_errors` использует только фактически применённые modules; regression доказывает, что skipped
+  module не закрывает значение. Старый тест, прямо разрешавший потерю non-applicable origin values, переведён на действующий
+  D17 contract: module остаётся неприменённым, но uncovered values возвращают стабильные errors. Fast — **202 passed**,
+  DB — **173 passed**; следующий шаг — точечный `--force-parser cisco.106023.ports.asa_host`.
 
 ## 2026-12-24
 

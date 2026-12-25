@@ -561,16 +561,16 @@ def _normalized_coverage_errors(
     definition: FactoryMappingDefinition,
     snapshot: FactorySnapshot,
     record: FactoryInput,
-    candidate_names: set[str],
+    applied_names: set[str],
 ) -> list[str]:
-    """Reject uncovered distinct values while preserving legitimate non-applicable projections."""
+    """Reject uncovered distinct values only from actually applied Core and module projections."""
     used_sources = {
         rule.source
         for rule in definition.mappings
         if rule.source_kind == "normalized_field" and rule.source is not None
     }
     for module in snapshot.modules:
-        if module.name not in candidate_names:
+        if module.name not in applied_names:
             continue
         used_sources.update(
             rule.source
@@ -665,7 +665,12 @@ def apply_factory_mapping(
             constant=module_names,
         ))
     if not errors:
-        errors.extend(_normalized_coverage_errors(definition, snapshot, record, candidate_names))
+        errors.extend(_normalized_coverage_errors(
+            definition,
+            snapshot,
+            record,
+            {module.name for module in modules},
+        ))
     return _execution_result(snapshot, record, core, modules, lineage, errors)
 
 

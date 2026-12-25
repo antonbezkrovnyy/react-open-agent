@@ -572,6 +572,24 @@ def test_runtime_rejects_uncovered_distinct_value_outside_stored_evidence():
     assert "factory_unused_normalized_reasons_required:unique_fact" in execution.errors
 
 
+def test_referenced_but_inapplicable_module_does_not_cover_normalized_value():
+    skipped = backup_module().model_copy(update={
+        "mappings": [normalized_rule("unique_fact", "job_name"), normalized_rule("backup_bytes", "bytes_written")],
+        "content_hash": "",
+    }).identified()
+    snapshot = make_snapshot([normalized_rule("event_kind", "event_type")], modules=[skipped, process_module()])
+    record = make_record({
+        "event_kind": ("string", "backup_job"),
+        "unique_fact": ("string", "not-covered-by-any-rule"),
+        **origin_fields(),
+    })
+
+    execution = apply_factory(snapshot, record)
+
+    assert execution.ok is False
+    assert execution.errors == ["factory_unused_normalized_reasons_required:unique_fact"]
+
+
 def test_runtime_value_map_domain_and_numeric_severity_gates_apply_to_live_records():
     rules = [
         normalized_rule("event_kind", "event_type"),
@@ -689,7 +707,7 @@ def test_multiple_event_types_union_and_deduplicate_module_refs_through_one_gene
     assert validate_factory_snapshot(snapshot) == []
 
 
-def test_candidate_still_requires_positive_and_negative_applicability_proof():
+def test_non_applicable_module_does_not_apply_but_cannot_hide_values():
     snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
     fields = {
         "event_kind": ("string", "backup"),
@@ -699,7 +717,12 @@ def test_candidate_still_requires_positive_and_negative_applicability_proof():
 
     execution = apply_factory(snapshot, make_record(fields))
 
-    assert execution.ok, execution.errors
+    assert not execution.ok
+    assert execution.errors == [
+        "factory_unused_normalized_reasons_required:observer_ip",
+        "factory_unused_normalized_reasons_required:observer_name",
+        "factory_unused_normalized_reasons_required:record_kind",
+    ]
     assert execution.result.core.event_type == ["backup"]
     assert execution.result.applied_modules == []
     assert not any(item.field.startswith("origin_v1.") for item in execution.result.lineage)

@@ -188,7 +188,9 @@ text/content_hash. Индекс
   Отсутствие готового target/module и сохранность во входном normalized evidence не являются причиной потери: модель
   создаёт/развивает module и `module_refs`. `unused_normalized_reasons` допустим только для exact duplicate:
   другое emitted normalized-поле обязано иметь то же значение и тип. Distinct value нельзя скрыть prose reason,
-  transport-only label или parser identity; deterministic validation отклоняет его до publication. Структурный gate
+  transport-only label или parser identity; deterministic validation отклоняет его до publication. Coverage учитывает
+  sources только фактически применённых Core/module projections: referenced, но non-applicable module не закрывает значение.
+  Структурный gate
   проверяет exact duplicate; semantic live acceptance дополнительно сравнивает фактические output values/lineage
   со всеми distinct inputs и не принимает origin-only публикацию с потерянными event facts. Constant разрешён только
   для parser-invariant факта:
