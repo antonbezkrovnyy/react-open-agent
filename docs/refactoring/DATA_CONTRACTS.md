@@ -183,6 +183,9 @@ content identity. `required=false` разрешает пропустить то�
 source по-прежнему даёт `factory_module_incomplete`. В Core v2 normalized sources, принадлежащие `origin_v1`, нельзя
 переносить в заменяющий module: при emit origin facts фактически применённый `origin_v1` обязателен, а модуль с другим
 origin-подобным именем его не заменяет. Empty technical observation и события без origin facts сохраняют прежнее поведение.
+`FactoryWorkbench.upsert_mapping` заменяет все предыдущие normalization-release mappings scoped parser в новом active
+candidate и сохраняет mappings остальных parser IDs. Иначе новая валидная mapping оставалась бы рядом со stale evidence
+и не могла пройти publication; exact historical archives от этого не зависят.
 
 ## 4. Semantic Exchange: одна вложенная модель уже переиспользуется
 

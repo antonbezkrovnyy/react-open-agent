@@ -49,6 +49,14 @@
   Сохранены совместимость empty/unrelated events, dictionary evolution и `factory_module_incomplete` для required fields.
   Проверки: **Taxonomy 201 fast + 171 DB**, ruff/import-linter/domain/error contracts и pyright зелёные. Следующий run
   обрабатывает `--force-parser cisco.106023.icmp.asa_hostless` первым на том же Factory DB.
+- Повторный hostless run закрыл Normalization `app_name` (release 4), но Factory research 147 calls завершился
+  `research_blocked`. Трасса показала, что upserts текущего release 4 успешны, а stale release 3 остаётся рядом и продолжает
+  fail'ить full snapshot validation; ошибочный `factory_mapping_conflict` относился только к попыткам записать старый release.
+  `FactoryWorkbench.upsert_mapping` теперь заменяет все предыдущие normalization-release mappings scoped parser и сохраняет
+  mappings других parser IDs. Regression доказывает удаление stale только в текущем scope. Harness получил exact durable
+  `--resume-requirement`, поэтому повторный run не создаёт новый upstream request. Проверки: **201 fast + 172 DB**, ruff,
+  contracts и pyright зелёные. Одиночный Windows Parquet `PermissionError` повторён отдельно успешно и полным DB suite;
+  продуктовый код ради transient filesystem issue не менялся.
 
 ## 2026-12-24
 

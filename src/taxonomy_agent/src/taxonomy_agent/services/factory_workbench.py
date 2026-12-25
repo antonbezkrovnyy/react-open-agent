@@ -189,7 +189,7 @@ class FactoryWorkbench:
         return {"ok": True, "state_hash": self.candidate_hash()}
 
     def upsert_mapping(self, definition: FactoryMappingDefinition) -> dict:
-        """Pin one Core mapping to the scoped parser and normalization release with exact positive evidence."""
+        """Pin current Core rules, replacing stale releases only for the scoped parser with exact positive evidence."""
         if self._candidate is None:
             return {"ok": False, "error": "factory_required_module_missing:origin_v1"}
         if (
@@ -213,7 +213,7 @@ class FactoryWorkbench:
             "mappings": [
                 item
                 for item in self._candidate.mappings
-                if not (item.parser_id == definition.parser_id and item.normalization_release == definition.normalization_release)
+                if item.parser_id != definition.parser_id
             ] + [pinned],
         }).identified()
         self.changes.append(f"mapping:{definition.parser_id}")

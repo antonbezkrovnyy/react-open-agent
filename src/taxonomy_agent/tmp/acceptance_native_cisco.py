@@ -330,6 +330,7 @@ def main() -> None:
     parser.add_argument("--replay-only", action="store_true")
     parser.add_argument("--persist", action="store_true", help="Persist and independently read back every replayed event")
     parser.add_argument("--force-parser", action="append", default=[], help="Research this parser again after a reviewed defect")
+    parser.add_argument("--resume-requirement", help="Resume one durable Taxonomy requirement at its exact current revision")
     args = parser.parse_args()
 
     os.environ["PARSER_DATABASE_URL"] = args.upstream_database_url
@@ -418,6 +419,18 @@ def main() -> None:
             }
 
         by_parser = {parser_id: [row for row in rows if row.parser_id == parser_id] for parser_id in expected}
+        if args.resume_requirement:
+            stored = taxonomy_client.get(f"/v1/requirements/{args.resume_requirement}").json()["requirement"]
+            resumed = taxonomy_client.post(
+                f"/v1/requirements/{args.resume_requirement}/execute",
+                json={"expected_revision": stored["revision"]},
+                headers={"X-Runtime-Run-Id": stored["runtime_run_id"]},
+            ).json()
+            research_results.append(resumed)
+            write_json(output / "resume.requirement.json", resumed)
+            current = resumed.get("requirement") or {}
+            if not resumed.get("ok") or current.get("status") != "succeeded":
+                raise RuntimeError(f"requirement_resume_failed:{args.resume_requirement}:{resumed.get('error')}")
         ordered = [
             *[parser_id for parser_id in expected if parser_id in args.force_parser],
             *[parser_id for parser_id in expected if parser_id not in args.force_parser],

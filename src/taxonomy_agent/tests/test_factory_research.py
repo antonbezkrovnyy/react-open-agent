@@ -174,6 +174,24 @@ def test_factory_mapping_edit_binds_scope_and_rejects_mismatch(normalization_ser
     assert accepted["ok"] is True, accepted
 
 
+def test_factory_mapping_edit_replaces_stale_releases_only_for_scoped_parser(normalization_service):
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    valid_snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
+    stale = valid_snapshot.mappings[0].model_copy(update={"normalization_release": 10})
+    other = stale.model_copy(update={"parser_id": "other.parser"})
+    base = valid_snapshot.model_copy(update={"mappings": [stale, other], "content_hash": ""}).identified()
+    session = FactorySession("task", record, base, run_id="run-stale", case_id="case-stale")
+
+    accepted = session.workbench.upsert_mapping(valid_snapshot.mappings[0])
+
+    assert accepted["ok"] is True, accepted
+    mappings = session.candidate().mappings
+    assert [(item.parser_id, item.normalization_release) for item in mappings] == [
+        ("other.parser", 10),
+        (record.observation.parser.parser_id, 11),
+    ]
+
+
 def test_tool_loop_uses_code_derived_submit_instead_of_terminal_model_json(tmp_path, monkeypatch, normalization_service):
     factory = RuntimeNativeTaxonomy(normalization_service)
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})

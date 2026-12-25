@@ -133,7 +133,8 @@ text/content_hash. Индекс
   `origin_v1` обязателен, а другой origin-подобный module не заменяет его. `FactoryModuleField.required=true` — default,
   исключённый из JSON для сохранения legacy identity;
   `required=false` разрешает пропустить только отсутствующее optional value, а required source сохраняет
-  `factory_module_incomplete`.
+  `factory_module_incomplete`. `upsert_mapping` для scoped parser заменяет все его предыдущие normalization-release
+  mappings в новом active candidate, но сохраняет mappings других parser IDs; historical archives используют exact releases.
 - `RuntimeNativeTaxonomy` отделён от MP `RuntimeMpTaxonomy`. Migration 0007 хранит exact Factory releases/drafts;
   empty DB не имеет synthetic snapshot. Genesis и последующие drafts публикуются только после exact evidence/
   regression gates; active metadata и draft rows блокируются в одной транзакции.
