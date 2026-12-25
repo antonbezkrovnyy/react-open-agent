@@ -3,6 +3,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from normalization_agent.entrypoints import ingest
 from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion
 from normalization_agent.storage import ingestion as outbox
@@ -33,6 +35,9 @@ def test_enqueue_identity_includes_release_exact_raw_and_validated_context(postg
     assert first["parser_release"] == service.parser_snapshot.version
     assert first["context"]["timestamp_rollover"] == "past"
     assert get_ingestion(first["ingestion_id"])["raw"] == RAW
+    with pytest.raises(ValueError) as empty_raw:
+        ingest.enqueue_raw("test.auth", "  ", service=service)
+    assert str(empty_raw.value) == "normalization_ingestion_empty_raw"
 
 
 def test_ingestion_controller_persists_one_aware_reference_time_across_replays(postgres_registry):

@@ -353,6 +353,46 @@ def test_already_satisfied_bundle_resolves_each_capability_independently():
     assert seen == ["source.ip", "source.port"]
 
 
+def test_requirement_revision_history_and_replay_error_emitters():
+    created = requirement_service.create_requirement(requirement(capability="guarded.source_ip"))
+    current = TransformationRequirement.model_validate(created["requirement"])
+    with session_scope() as session:
+        missing_history = requirement_repository.update_requirement(session, current.model_copy(update={
+            "status": "running",
+            "revision": 1,
+            "history": [],
+        }))
+    assert missing_history["error"] == "requirement_history_mismatch"
+
+    stale = requirement_service.execute_requirement(
+        current.requirement_id,
+        expected_revision=99,
+        capability_resolver=lambda current: pytest.fail("stale revision must not resolve"),
+        parser_create=lambda payload: pytest.fail("stale revision must not create"),
+        parser_execute=lambda *args: pytest.fail("stale revision must not execute"),
+        research_runner=lambda *args: pytest.fail("stale revision must not research"),
+        replay_runner=lambda *args: pytest.fail("stale revision must not replay"),
+    )
+    assert stale["error"] == "requirement_revision_conflict"
+
+    failed = requirement_service.execute_requirement(
+        current.requirement_id,
+        expected_revision=0,
+        capability_resolver=lambda current: {
+            "satisfied": True,
+            "field": "source_ip",
+            "parser_release": 1,
+            "normalization_release": 1,
+        },
+        parser_create=lambda payload: pytest.fail("satisfied capability must not create parser work"),
+        parser_execute=lambda *args: pytest.fail("satisfied capability must not execute parser work"),
+        research_runner=lambda *args: pytest.fail("satisfied capability must not research"),
+        replay_runner=lambda *args: {"ok": False, "error": "requirement_replay_failed"},
+    )
+    assert failed["requirement"]["status"] == "failed"
+    assert failed["requirement"]["history"][-1]["note"] == "requirement_replay_failed"
+
+
 def test_storage_rejects_secondary_capability_mutation():
     bundle = TransformationRequirement.model_validate({
         **requirement().model_dump(mode="json"),

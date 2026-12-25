@@ -200,7 +200,7 @@ def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, clie
         session.flush()
         return {"ok": True, "mode": "semantic", "model": model_name(), "indexed": len(items)}
     except Exception as error:
-        return {"ok": False, "mode": "lexical_fallback", "error": type(error).__name__, "indexed": 0}
+        return {"ok": False, "mode": "lexical_fallback", "error": type(error).__name__, "detail": str(error), "indexed": 0}
 
 
 INDEX_LOCK = threading.RLock()

@@ -1,3 +1,5 @@
+import pytest
+
 from normalization_agent.agent import batch as normalization_batch
 from normalization_agent.agent.batch import BATCH_NORMALIZATION_TASK, run_normalization_batch
 from normalization_agent.services.batch import normalization_queue
@@ -14,6 +16,23 @@ def test_queue_contains_missing_and_stale_parsers_with_family_scope():
     assert stale[0]["reason"] == "stale"
     assert normalization_queue(parser_snapshot, empty, family="other.family") == []
     assert normalization_queue(parser_snapshot, existing) == []
+
+
+def test_batch_guard_error_emitters():
+    parser_snapshot, _ = runtime_snapshot()
+    with pytest.raises(ValueError) as invalid_limit:
+        run_normalization_batch(parser_snapshot, NormalizationSnapshot(), limit=0)
+    assert str(invalid_limit.value) == "batch limit must be positive"
+
+    parser = parser_snapshot.parsers[0].model_copy(update={"evidence": []})
+    missing = run_normalization_batch(
+        parser_snapshot.model_copy(update={"parsers": [parser]}),
+        NormalizationSnapshot(),
+        limit=1,
+    )
+    assert missing["ok"] is False
+    assert missing["results"][0]["error"] == "ValueError: missing_parser_evidence"
+    assert missing["results"][0]["error"].removeprefix("ValueError: ") == "missing_parser_evidence"
 
 
 def test_batch_uses_fixed_generic_task_and_aggregates_metrics(monkeypatch, postgres_registry):

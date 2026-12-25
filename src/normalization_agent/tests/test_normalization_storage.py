@@ -1,6 +1,7 @@
 import pytest
 
 from normalization_agent.engine.normalize import normalize
+from normalization_agent.domain.models.registry import NormalizationSnapshot
 from tests.test_normalization import RAW, runtime_snapshot
 
 
@@ -93,6 +94,50 @@ def test_missing_rows_raise_catalog_codes_not_attribute_error(postgres_registry)
         session.execute(delete(NormalizationMetadataRecord))
     with pytest.raises(RuntimeError, match="normalization_active_release_metadata_missing"):
         save_draft(normalization_snapshot, parser_release=1)
+
+
+def test_storage_operational_error_emitters(postgres_registry):
+    from normalization_agent.services.authoring import AuthoringNormalization
+    from normalization_agent.services.runtime import RuntimeNormalization
+    from normalization_agent.storage.drafts import save_draft
+    from normalization_agent.storage.feedback import report_feedback, resolve_feedback
+    from normalization_agent.storage.research import finish_research, get_research, start_research
+
+    parser_snapshot, snapshot = runtime_snapshot()
+    service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
+    evidence = service.ingest("test.auth", RAW)["evidence"]
+
+    with pytest.raises(ValueError) as version_error:
+        save_draft(snapshot.model_copy(update={"version": 1}), parser_release=1)
+    assert str(version_error.value) == "normalization draft version must be zero"
+    with pytest.raises(ValueError) as task_error:
+        start_research(evidence, "  ", base_release=0)
+    assert str(task_error.value) == "normalization research task must not be blank"
+
+    started = start_research(evidence, "Complete once", base_release=0)
+    research_id = started["research_id"]
+    assert finish_research(research_id, {"ok": True})["ok"] is True
+    assert finish_research(research_id, {"ok": True})["error"] == "normalization_research_already_finished"
+    failed = start_research(evidence, "Fail validation", base_release=0)
+    finish_research(failed["research_id"], {"ok": False})
+    assert get_research(failed["research_id"])["error"] == "validation_failed"
+
+    with pytest.raises(ValueError) as category_error:
+        report_feedback("  ", "summary")
+    assert str(category_error.value) == "feedback_category_and_summary_required"
+    with pytest.raises(ValueError) as target_error:
+        report_feedback("missing_tool", "summary", target_agent="unknown")
+    assert str(target_error.value) == "invalid_normalization_feedback_target"
+    assert resolve_feedback(999999, "  ")["error"] == "feedback_resolution_required"
+    assert resolve_feedback(999999, "Resolved")["error"] == "feedback_not_found"
+
+    missing = AuthoringNormalization(service).research(
+        "missing-evidence",
+        "Missing evidence",
+        researcher=lambda *args, **kwargs: pytest.fail("missing evidence must not research"),
+    )
+    assert missing["error"] == "normalization_evidence_not_found"
+    assert service.dream(apply=True)["error"] == "dream_runner_required"
 
 
 def test_normalization_storage_uses_distinct_tables(postgres_registry):

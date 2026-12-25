@@ -533,7 +533,7 @@ def run_suggest(
     if validation_result is None:
         validation_result = session.last_full_validation or {
             "ok": False,
-            "issues": [{"kind": "validation", "error": completion_error or "full_validation_required"}],
+            "issues": [{"kind": "validation", "error": completion_error or "normalization_validation_failed"}],
         }
     accepted = response_data is not None and response_data.decision != "blocked"
     valid = accepted and not budget_exceeded and preview_result["ok"] and not normalization_issues and validation_result["ok"]

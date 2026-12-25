@@ -421,6 +421,27 @@ def test_runtime_http_log_is_structured_and_raw_free(caplog):
     assert all("sensitive raw" not in record.message for record in caplog.records)
 
 
+def test_requirement_api_rejects_runtime_run_conflict():
+    payload = {
+        "parser_id": "custom.event",
+        "semantic_capability": "cef.format.version",
+        "expected_contract": {"type": "string"},
+        "evidence": [{"raw": "raw message", "value": "0"}],
+        "base_parser_release": 7,
+        "base_normalization_release": 3,
+        "runtime_run_id": "a" * 32,
+    }
+    with TestClient(create_app(ApiSettings(), normalization_service=FakeNormalizationService())) as client:
+        response = client.post(
+            "/v1/requirements",
+            json=payload,
+            headers={"X-Runtime-Run-Id": "b" * 32},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["error"] == "requirement_conflict"
+
+
 def test_default_requirement_resolver_proves_only_exact_existing_capture(monkeypatch):
     class ExistingCaptureService(FakeNormalizationService):
         def __init__(self):

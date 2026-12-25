@@ -144,6 +144,66 @@ def test_requested_save_without_draft_marks_research_failed(postgres_registry):
     assert get_research(result["research_id"])["status"] == "failed"
 
 
+def test_authoring_save_and_publish_gate_errors(postgres_registry):
+    parser_snapshot, _ = runtime_snapshot()
+    service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
+    evidence = service.ingest("test.auth", RAW)["evidence"]
+
+    missing_save = AuthoringNormalization(service).research(
+        evidence["evidence_id"],
+        "Publish without save",
+        save=False,
+        publish=True,
+        researcher=lambda *args, **kwargs: pytest.fail("publish_requires_save must stop before research"),
+    )
+    assert missing_save["error"] == "publish_requires_save"
+
+    def no_publication(*args, **kwargs):
+        return {
+            "ok": True,
+            "draft": {"ok": True, "draft_id": "draft-1"},
+            "validation": {"ok": True},
+        }
+
+    missing_release = AuthoringNormalization(service).research(
+        evidence["evidence_id"],
+        "Save without publication",
+        save=True,
+        publish=True,
+        researcher=no_publication,
+    )
+    assert missing_release["error"] == "normalization_release_not_published"
+
+
+def test_cli_guard_error_emitters(postgres_registry, monkeypatch, capsys):
+    import argparse
+    from normalization_agent.entrypoints import cli
+
+    with pytest.raises(argparse.ArgumentTypeError) as invalid_json:
+        cli._json_object("[]")
+    assert str(invalid_json.value) == "expected a JSON object"
+
+    parser_snapshot, snapshot = runtime_snapshot()
+    service = RuntimeNormalization(parser_snapshot, snapshot)
+    monkeypatch.setattr(cli, "RuntimeNormalization", lambda: service)
+    assert cli.main(["normalize"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "use_evidence_id_or_parser_id_with_raw"
+    assert cli.main(["normalize", "--parser-id", "test.auth"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "parser_id_and_raw_required"
+    assert cli.main(["dream-show", "missing-run"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "normalization_dream_run_not_found"
+    assert cli.main(["dream-artifact", "missing-run", "analysis"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "normalization_dream_artifact_not_found"
+
+    monkeypatch.setattr(
+        "normalization_agent.agent.batch.run_normalization_batch",
+        lambda *args, **kwargs: {"ok": True, "draft": None},
+    )
+    unpublished = cli.run_batch(service, family="", save=True, publish=True, limit=None)
+    assert unpublished["ok"] is False
+    assert unpublished["error"] == "batch_release_not_published"
+
+
 def test_coverage_reports_every_profile_fields_and_unused_captures(postgres_registry):
     parser_snapshot, snapshot = runtime_snapshot()
     service = RuntimeNormalization(parser_snapshot, snapshot)

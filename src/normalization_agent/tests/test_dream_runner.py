@@ -133,6 +133,24 @@ def test_real_review_persists_manifest_schemas_and_gzip_trace(postgres_registry,
     assert manifest["tool_schema_sha256"]
 
 
+def test_review_rejects_apply_capable_report(postgres_registry, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
+    monkeypatch.setattr(dream_runner, "run_dream", lambda *args, **kwargs: {
+        "release": 1,
+        "read_only": False,
+        "can_apply": True,
+        "summary": {"candidates": 0},
+        "candidates": [],
+    })
+
+    ok, run = dream_runner._run_once("review", "task", "pytest", {"pinned": True})
+
+    assert ok is False
+    assert run["error"] == "normalization_dream_review_invalid"
+    assert run["status"] == "failed"
+
+
 def test_retry_chain_has_stable_task_backoff_and_dead_letter(postgres_registry, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     attempts = []

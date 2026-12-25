@@ -3,7 +3,7 @@ from copy import deepcopy
 import json
 from types import SimpleNamespace
 
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 import pytest
 
@@ -318,3 +318,36 @@ def test_validate_flags_stale_brick_id():
     parser_snapshot, _ = runtime_snapshot()
     issues = validate_normalization(parser_snapshot, NormalizationSnapshot(normalization_fields=[forged]))
     assert [issue["error"] for issue in issues] == ["brick_id_mismatch"]
+
+
+def test_session_tool_and_localization_error_emitters():
+    from agent_core.metrics import make_model_metrics
+    from normalization_agent.agent.localization import _request
+    from tests.test_normalization import RAW, runtime_snapshot
+
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    session = NormalizationSession(
+        "Exercise public guards",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot,
+        normalization_snapshot,
+    )
+    assert session.upsert_definitions({"unexpected_collection": []})["error"] == "unknown_definition_collections"
+    assert session.save(False)["error"] == "explicit_confirmation_required"
+    assert session.publish("draft-1", False)["error"] == "explicit_confirmation_required"
+    assert session.publish("draft-1", True)["error"] == "draft_not_created_by_this_normalization_session"
+
+    tools = {tool.name: tool for tool in build_tools(session)}
+    unknown = tools["explain"].invoke({"error_code": "not.a.real.error"})
+    assert unknown["error"] == "unknown_error_code"
+    assert unknown["recovery"]
+
+    class WrongIdentifiers:
+        def invoke(self, messages):
+            return AIMessage(content=json.dumps({"translations": {"field:other": "Перевод"}}))
+
+    with pytest.raises(ValueError) as mismatch:
+        _request(WrongIdentifiers(), {"field:event": "Event"}, "ru", make_model_metrics())
+    assert str(mismatch.value) == "normalization_localization_identifier_mismatch"

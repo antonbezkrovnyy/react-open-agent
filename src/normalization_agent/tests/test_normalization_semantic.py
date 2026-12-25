@@ -86,6 +86,19 @@ def test_index_uses_configured_embedding_batch_size(postgres_registry, monkeypat
     assert client.batch_sizes == [1] * 8
 
 
+def test_embedding_batch_cardinality_error_is_observable(postgres_registry, monkeypatch):
+    semantic_provider(monkeypatch)
+    monkeypatch.setattr(semantic, "encode_many", lambda *args: [])
+    parser_snapshot, snapshot = runtime_snapshot()
+    saved = save_draft(snapshot, parser_release=parser_snapshot.version)
+
+    result = publish_draft(saved["draft_id"], parser_snapshot)
+
+    assert result["ok"] is False
+    assert result["error"] == "semantic_index_failed"
+    assert result["semantic_index"]["detail"] == "embedding_provider_batch_size_mismatch"
+
+
 def test_search_and_inspect_cover_value_set_lookup_transform_component_and_profile(postgres_registry, monkeypatch):
     semantic_provider(monkeypatch)
     parser_snapshot, snapshot = runtime_snapshot()
@@ -141,6 +154,13 @@ def test_lexical_fallback_is_explicit_without_embeddings(postgres_registry, monk
     assert result["provider_mode"] == "lexical"
     assert result["items"][0]["name"] == "source_port"
     assert semantic.preflight() == {"ok": True, "mode": "lexical"}
+
+
+def test_preflight_reports_missing_embedding_client(monkeypatch):
+    monkeypatch.setenv("NORMALIZATION_SEMANTIC_MODE", "auto")
+    monkeypatch.setattr(semantic, "embedding_client", lambda **kwargs: None)
+
+    assert semantic.preflight() == {"ok": False, "error": "embedding_client_unavailable"}
 
 
 def test_research_uses_same_semantic_index(postgres_registry, monkeypatch):
@@ -253,6 +273,7 @@ def test_query_dimension_mismatch_uses_honest_lexical_fallback(postgres_registry
     _, snapshot = runtime_snapshot()
     result = semantic.search_entities(snapshot, "mismatch", "field", mode="semantic")
     assert result["provider_mode"] == "lexical_fallback:embedding_provider_dimension_mismatch"
+    assert result["provider_mode"].split(":", 1)[1] == "embedding_provider_dimension_mismatch"
     assert all(item["semantic_score"] is None for item in result["items"])
 
 
