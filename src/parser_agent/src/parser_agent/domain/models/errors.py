@@ -148,9 +148,9 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("invalid_source_type", "Тип source слоя недопустим (defense-in-depth)",
           "source: '$raw' или SourceRef", llm=True, dynamic=True),
     _spec("uncovered_probe_remainder", "probe-слой не покрыл остаток входа",
-          "Расширь probe или добавь слой, поглощающий остаток", llm=True),
+          "Расширь probe или добавь слой, поглощающий остаток", llm=True, dynamic=True),
     _spec("ambiguous_remainder_consumers", "Несколько слоёв претендуют на один remainder",
-          "Оставь одного потребителя remainder", llm=True),
+          "Оставь одного потребителя remainder", llm=True, dynamic=True),
     # ── движок: Tree DSL ─────────────────────────────────────────────────────
     _spec("invalid_tree_dsl:empty_sequence", "Пустая последовательность(?:) в Tree DSL",
           "Убери пустую группу из pattern", llm=True),

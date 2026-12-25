@@ -1,5 +1,6 @@
 import pytest
 
+from parser_agent.domain.models.errors import explain_error
 from parser_agent.engine import build_snapshot, dispatch, execute_component, execute_parser, validate_snapshot
 from parser_agent.domain import (
     Atom,
@@ -171,6 +172,9 @@ def test_probe_rejects_missing_suffix_and_uncovered_remainder():
     assert result["error"].startswith("uncovered_probe_remainder")  # код из каталога, суффикс — имя слоя
     assert result["error"] == "uncovered_probe_remainder:json"
     assert result["failed_layer"] == "json"
+    spec = explain_error(result["error"])
+    assert spec is not None and spec.code == "uncovered_probe_remainder"
+    assert spec.recovery
 
 
 def test_probe_rejects_multiple_remainder_consumers():
@@ -180,6 +184,9 @@ def test_probe_rejects_multiple_remainder_consumers():
     assert result["error"].startswith("ambiguous_remainder_consumers")  # код из каталога, суффикс — имя слоя
     assert result["error"] == "ambiguous_remainder_consumers:json"
     assert result["failed_layer"] == "json"
+    spec = explain_error(result["error"])
+    assert spec is not None and spec.code == "ambiguous_remainder_consumers"
+    assert spec.recovery
 
 
 def test_composite_probe_returns_exact_remainder():
