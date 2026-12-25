@@ -1,9 +1,12 @@
 from types import SimpleNamespace
 
+import pytest
+
 from taxonomy_agent.services import authoring
 from test_factory import make_record, origin_fields
 
 
+@pytest.mark.native
 def test_mp_authoring_binds_runtime_and_preserves_default_budget(monkeypatch):
     captured = {}
 
@@ -38,6 +41,7 @@ def test_mp_authoring_binds_runtime_and_preserves_default_budget(monkeypatch):
     assert captured["target_mode"] == "native"
 
 
+@pytest.mark.native
 def test_native_authoring_separates_internal_run_and_external_runtime_ids(monkeypatch):
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
     factory = SimpleNamespace(

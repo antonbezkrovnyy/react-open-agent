@@ -2,6 +2,8 @@ import json
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+
 from taxonomy_agent.entrypoints import cli
 
 
@@ -47,6 +49,7 @@ def test_cli_defaults_to_native_and_selects_mp_explicitly(monkeypatch, capsys):
     assert calls == ["mp_siem_28.0"]
 
 
+@pytest.mark.mp
 def test_mp_cli_requires_reference_before_runtime(monkeypatch, capsys):
     def unexpected(*args, **kwargs):
         raise AssertionError("MP runtime must not be constructed without an explicit reference")
@@ -56,6 +59,7 @@ def test_mp_cli_requires_reference_before_runtime(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["error"] == "taxonomy_reference_required"
 
 
+@pytest.mark.native
 def test_native_cli_requires_record_metadata_before_runtime_or_case(monkeypatch, capsys):
     def unexpected():
         raise AssertionError("runtime must not be constructed")
@@ -69,6 +73,7 @@ def test_native_cli_requires_record_metadata_before_runtime_or_case(monkeypatch,
     assert set(payload["fields"]) == {"record_id", "tenant_id", "received_timestamp", "raw_reference"}
 
 
+@pytest.mark.native
 def test_native_cli_normalizes_and_calls_native_authoring_with_exact_metadata(monkeypatch, capsys):
     captured = {}
     record_id = uuid4()
@@ -131,6 +136,8 @@ def test_native_cli_normalizes_and_calls_native_authoring_with_exact_metadata(mo
     assert captured["allow_publish"] is False
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_mp_cli_preserves_mp_authoring_options(monkeypatch, capsys):
     captured = {}
 
@@ -177,6 +184,8 @@ def test_mp_cli_preserves_mp_authoring_options(monkeypatch, capsys):
     assert captured["allow_save"] is False
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_cli_runtime_and_search_mode_options_do_not_collide(monkeypatch, capsys):
     captured = {}
 

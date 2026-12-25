@@ -5,6 +5,8 @@ from taxonomy_agent.agent.prompts import observation_prompt, prompt_hash, system
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_system_prompt_golden_covers_mapping_and_response_contract():
     prompt = system_prompt()
     assert prompt_hash(prompt) == "ba2e23bb93df430d28a8ebb8c5803c059e1e68f69f7404b29379792d37ae7f44"
@@ -58,6 +60,7 @@ def test_system_prompt_golden_covers_mapping_and_response_contract():
         assert mp_only not in prompt
 
 
+@pytest.mark.native
 def test_factory_prompt_separates_normalized_conditions_from_parser_scope():
     from taxonomy_agent.agent.factory_loop import FACTORY_SYSTEM_PROMPT
 
@@ -78,6 +81,8 @@ def test_factory_prompt_separates_normalized_conditions_from_parser_scope():
     assert "including domain values absent from the first observation" in FACTORY_SYSTEM_PROMPT
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_28_0
 def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():
     mp = system_prompt("mp_siem_28.0", "mp")
     assert "all 923 documents" in mp
@@ -104,6 +109,7 @@ def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():
     assert "datafield1..20" in native_28
 
 
+@pytest.mark.mp
 def test_mp_formula_and_task_require_non_native_controller_mode():
     with pytest.raises(ValueError, match="invalid_tool_arguments"):
         observation_prompt("task", "raw", "test.auth", mp_task="Build formula")

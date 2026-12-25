@@ -64,6 +64,19 @@ POSTGRES_TEST_FILES = {
     "test_storage.py",
     "test_traces.py",
 }
+NATIVE_TEST_FILES = {
+    "test_factory.py",
+    "test_factory_clickhouse.py",
+    "test_factory_control_plane.py",
+    "test_factory_event.py",
+    "test_factory_iceberg.py",
+    "test_factory_materialization.py",
+    "test_factory_persistence.py",
+    "test_factory_projection.py",
+    "test_factory_research.py",
+    "test_factory_research_errors.py",
+    "test_factory_requirements.py",
+}
 TEST_DATABASE_NAME = re.compile(r"^parser_test(_gw\d+)?$")
 
 
@@ -75,6 +88,8 @@ def pytest_collection_modifyitems(items):
             or "postgres_database" in item.fixturenames
         ):
             item.add_marker(pytest.mark.db)
+        if item.path.name in NATIVE_TEST_FILES:
+            item.add_marker(pytest.mark.native)
 
 
 @pytest.fixture

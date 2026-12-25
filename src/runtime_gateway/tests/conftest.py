@@ -11,6 +11,11 @@ from sqlalchemy.engine import make_url
 from runtime_gateway.storage.db import SCHEMA_READY, engine_for
 
 
+def pytest_collection_modifyitems(items):
+    for item in items:
+        item.add_marker(pytest.mark.cross_agent)
+
+
 @pytest.fixture
 def postgres_database_url() -> Iterator[str]:
     """Create and later remove only one uniquely named test database on the authorized test cluster."""

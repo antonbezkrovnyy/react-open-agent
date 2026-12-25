@@ -12,6 +12,9 @@ from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.entrypoints.api import create_app
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_28_0]
+
+
 @pytest.fixture(autouse=True)
 def fake_trace_writes(monkeypatch):
     monkeypatch.setattr(

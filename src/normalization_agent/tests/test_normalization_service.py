@@ -12,6 +12,8 @@ from normalization_agent.services.workbench import normalization_work, publish_w
 from tests.test_normalization import RAW, runtime_snapshot
 
 
+@pytest.mark.native
+@pytest.mark.cross_agent
 @pytest.mark.baseline
 def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypatch, postgres_registry):
     # `research` заводит observation-case и читает active release парсера

@@ -1150,6 +1150,23 @@
   `a91f4c2e`); это не считается product acceptance и не скрывается. Успешный Native Factory run выше
   подтверждает pre-change operational path, full owning suites подтверждают текущие изменения.
 
+### S11: common/Native/MP/reference/cross-agent — 2026-12-25
+
+- `9274cdd` ввёл marker axes и отдельный `check-reference.ps1`: runtime **5 passed mp_siem_8.0** и
+  **2 passed mp_siem_28.0**, без изменения default 8.0 fixture. После расширения классификации те же отдельные
+  процессы дают **96 passed 8.0** и **102 passed 28.0**.
+- `59f30be` выделил `check-mp.ps1` из common+Native fast. Итоговый `check-mp`: **7 Parser + 4 Normalization +
+  19 Taxonomy**; official Linux `rcc`/`normalizer-cli` acceptance отдельно не заявляется. `check-native.ps1`:
+  **3 Parser + 2 Normalization + 129 Taxonomy**. `check-cross-agent.ps1`: **1 Normalization + 1 Native Taxonomy +
+  44 Runtime Gateway + 2 MP Taxonomy**.
+- Factory files отмечены `native`; MP/XP, AST и runtime references — `mp` и/или `reference_mp_siem_*`.
+  Смешанные `api`, `cli`, `agent_prompts`, `ingestion`, `postgres`, `analysis` классифицированы по функциям;
+  cross-mode comparisons оставлены common и выполняются один раз. Parser acceptance автоматически получает
+  `native`, process env сохраняет явно выбранный режим вместо принудительного native.
+- Root common fast: **207 Parser + 153 Normalization + 17 Taxonomy**, другие активные пакеты зелёные.
+  Root common DB: **82 Parser + 191 Normalization + 26 Taxonomy**. Gateway полностью вынесен в
+  `check-cross-agent.ps1`, поэтому пустой common suite/pytest exit 5 устранён без ослабления фильтров.
+
 ### Не выполнено (next)
 
 - Единый механизм requirements в `agent_core` (D5b) — отдельный срез.

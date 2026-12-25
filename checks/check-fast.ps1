@@ -35,7 +35,7 @@ Invoke-Step 'parser_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db and not acceptance and not mp" -n 2'
+    'uv run pytest -q -m "not db and not acceptance and not native and not mp and not cross_agent" -n 2'
 )
 
 Invoke-Step 'normalization_agent' @(
@@ -44,7 +44,7 @@ Invoke-Step 'normalization_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db and not mp" -n 2'
+    'uv run pytest -q -m "not db and not native and not mp and not cross_agent" -n 2'
 )
 
 Invoke-Step 'taxonomy_agent' @(
@@ -53,14 +53,10 @@ Invoke-Step 'taxonomy_agent' @(
     'uv run lint-imports',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
-    'uv run pytest -q -m "not db and not infra and not mp and not reference_mp_siem_8_0 and not reference_mp_siem_28_0"'
+    'uv run pytest -q -m "not db and not infra and not native and not mp and not reference_mp_siem_8_0 and not reference_mp_siem_28_0 and not cross_agent"'
 )
 
-Invoke-Step 'runtime_gateway' @(
-    'uv run ruff check src',
-    'uv run pyright',
-    'uv run pytest -q -m "not db"'
-)
+# runtime_gateway is entirely cross-agent and runs only in check-cross-agent.ps1.
 
 Invoke-Step 'mp_siem_sdk' @(
     'uv run ruff check src',

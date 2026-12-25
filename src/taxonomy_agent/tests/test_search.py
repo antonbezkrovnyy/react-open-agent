@@ -1,7 +1,12 @@
 from types import SimpleNamespace
 
+import pytest
+
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services.search import TaxonomySearchService
+
+
+pytestmark = pytest.mark.reference_mp_siem_8_0
 
 
 class FakeEmbeddings:

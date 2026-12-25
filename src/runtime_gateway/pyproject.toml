@@ -30,6 +30,9 @@ pythonpath = ["src"]
 addopts = "--strict-markers"
 markers = [
     "db: tests using a unique disposable PostgreSQL database on the isolated parser_test cluster",
+    "native: behavior specific to the Native Factory pipeline",
+    "mp: behavior specific to the MP mapping/XP pipeline, independent of official SDK acceptance",
+    "cross_agent: behavior spanning multiple owning agents or the HTTP runtime gateway",
 ]
 
 [tool.ruff]

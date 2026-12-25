@@ -21,7 +21,7 @@ function Invoke-Reference([string]$reference, [string]$marker) {
     $env:TAXONOMY_REFERENCE = $reference
     Push-Location (Join-Path $root 'src/taxonomy_agent')
     try {
-        uv run pytest -q -m "$marker and not infra"
+        uv run pytest -q -m "$marker and not infra and not cross_agent"
         if ($LASTEXITCODE -ne 0) {
             $script:failed += "$reference`: pytest -m $marker"
         }

@@ -86,6 +86,8 @@ def postgres_database(monkeypatch):
     target.dispose()
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_postgres_migration_publication_and_runtime_map_roundtrip(
     postgres_database,
     replay_data,
@@ -140,6 +142,8 @@ def test_postgres_migration_publication_and_runtime_map_roundtrip(
     SCHEMA_READY.discard(os.environ["TAXONOMY_DATABASE_URL"])
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_postgres_concurrent_duplicate_submit_has_one_winner(
     postgres_database,
     normalization_service,
@@ -196,6 +200,8 @@ def test_postgres_concurrent_duplicate_submit_has_one_winner(
     assert stored["form"]["submitted_result"]["state_hash"] == candidate.content_hash
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_postgres_concurrent_duplicate_publish_preserves_committed_report(
     postgres_database,
     normalization_service,
@@ -231,6 +237,8 @@ def test_postgres_concurrent_duplicate_publish_preserves_committed_report(
     assert service.releases()["total"] == 2  # bundled version zero plus one committed release
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_postgres_provider_failure_rolls_back_release_draft_metadata_and_vectors(
     postgres_database,
     normalization_service,
@@ -367,6 +375,8 @@ def test_postgres_outbox_concurrent_claim_has_one_owner(postgres_database, norma
     assert stored is not None and stored["lease_owner"] is None
 
 
+@pytest.mark.native
+@pytest.mark.cross_agent
 @pytest.mark.baseline
 def test_postgres_factory_jsonb_genesis_draft_execution_and_downgrade(
     postgres_database,

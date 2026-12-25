@@ -80,6 +80,7 @@ def real_normalization_service(replay_data: dict, field_metadata: list[FieldDefi
     return RuntimeNormalization(parser_snapshot, snapshot)
 
 
+@pytest.mark.cross_agent
 @pytest.mark.baseline
 def test_real_normalization_observation_and_active_mapping_produce_mp_event(
     replay_data: dict,

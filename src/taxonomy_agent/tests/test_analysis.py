@@ -60,6 +60,8 @@ def put_trace(trace_id, tmp_path, *, status="failed", runtime_run_id="a" * 32):
     path.unlink()
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 @pytest.mark.baseline
 def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch, tmp_path):
     parser_ids = [f"custom.event.{index}" for index in range(5)]
@@ -100,6 +102,8 @@ def test_forced_analysis_stores_typed_findings_and_advances_baseline(monkeypatch
     assert second["new_parser_ids"] == []
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_failed_analysis_does_not_advance_baseline(monkeypatch, tmp_path):
     configure(monkeypatch, tmp_path, ["custom.event.new"])
     put_trace("trace-failure", tmp_path)
@@ -129,6 +133,7 @@ def test_analysis_finding_requires_real_evidence():
         analysis_service.maybe_run(threshold=0)
 
 
+@pytest.mark.native
 def test_factory_analysis_uses_empty_release_and_owning_feedback(monkeypatch, tmp_path):
     configure(monkeypatch, tmp_path, [])
     with session_scope() as session:

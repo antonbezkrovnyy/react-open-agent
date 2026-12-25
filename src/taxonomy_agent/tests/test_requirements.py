@@ -209,6 +209,9 @@ def test_storage_rejects_factory_record_identity_mutation(taxonomy_service):
     assert rejected["error"] == "requirement_payload_mutation_forbidden"
 
 
+@pytest.mark.cross_agent
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 @pytest.mark.baseline
 def test_full_reverse_chain_closes_after_exact_replay(taxonomy_service):
     created = requirement_service.create_requirement(requirement())

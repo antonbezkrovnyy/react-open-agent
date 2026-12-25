@@ -15,6 +15,8 @@ from test_factory_control_plane import empty_genesis
 from test_runtime import real_normalization_service
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_covered_observation_deduplicates_and_never_calls_llm(
     taxonomy_service, candidate, normalization_result, replay_data, field_metadata, monkeypatch,
 ):
@@ -48,6 +50,7 @@ def test_covered_observation_deduplicates_and_never_calls_llm(
     assert ingestion_service.list_ingestion(status="covered", mode="mp")[0]["ingestion_id"] == queued["ingestion_id"]
 
 
+@pytest.mark.native
 def test_native_covered_observation_uses_factory_without_llm(
     tmp_path, monkeypatch, normalization_result, observation, replay_data, field_metadata,
 ):
@@ -70,6 +73,8 @@ def test_native_covered_observation_uses_factory_without_llm(
     assert report["processed"][0]["response"]["mapping"]["ok"] is True
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_admission_validation_backpressure_and_stale_pins(taxonomy_service, normalization_result):
     with pytest.raises(ValueError, match="taxonomy_ingestion_invalid_input"):
         ingestion_service.enqueue_normalized(
@@ -97,6 +102,8 @@ def test_admission_validation_backpressure_and_stale_pins(taxonomy_service, norm
         ingestion_service._check_pins(taxonomy_service, record)
 
 
+@pytest.mark.mp
+@pytest.mark.reference_mp_siem_8_0
 def test_expired_claim_recovers_and_stale_owner_cannot_finish(taxonomy_service, normalization_result):
     queued = ingestion_service.enqueue_normalized(normalization_result, mode="mp", service=taxonomy_service)
     with session_scope() as session:

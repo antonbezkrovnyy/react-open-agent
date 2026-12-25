@@ -297,8 +297,10 @@ fixtures; dynamic literals, requirement/storage/loop guards и shared `completio
 
 ### S11. Классификация тестов common/Native/MP/reference/cross-agent (D12)
 
-**Статус: в работе с 2026-12-25.** S10 закрыт; root fast зелёный. Следующий шаг — независимые маркеры
-и команды без изменения поведения tests или подмены official MP acceptance static suites.
+**Статус: реализовано 2026-12-25.** Независимые `native`/`mp`/`reference_mp_siem_8_0`/`reference_mp_siem_28_0`/`cross_agent`
+маркеры и отдельные процессы/env/resources введены. `check-fast.ps1`/`check-db.ps1` выполняют только common;
+Native, MP, обе references и cross-agent изолированы собственными командами. Gateway целиком относится к
+cross-agent и не даёт пустой common suite. Все suites зелёные; S12 следующий срез.
 
 - **Спецификация:** независимые оси классификации; separate suites и команды;
   cross-agent suite фиксирует режим и reference; доказанно mode/reference-independent

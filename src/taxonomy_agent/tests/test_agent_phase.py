@@ -22,6 +22,9 @@ from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 
 
+pytestmark = [pytest.mark.mp, pytest.mark.reference_mp_siem_8_0]
+
+
 def _inspection(observation: TaxonomyObservation) -> dict:
     return {
         "ok": True,
