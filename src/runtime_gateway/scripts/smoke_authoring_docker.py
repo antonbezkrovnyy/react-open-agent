@@ -7,11 +7,14 @@ Uses real credentials from the Git-ignored root .env.neuraldeep inside agent con
 project and volumes are always used; existing user registries are never seeded or reset.
 """
 
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import uuid
+import zipfile
 
 import httpx
 
@@ -143,8 +146,9 @@ def main() -> None:
             (
                 "from mp_siem_sdk import config_from_env; "
                 "c = config_from_env(); "
-                "required = [c.normalizer_cli, c.rcc, c.taxonomy, c.knowledge_base]; "
+                "required = [c.normalizer_cli, c.rcc, c.taxonomy]; "
                 "missing = [str(path) for path in required if not path.is_file()]; "
+                "missing += [] if c.knowledge_base.is_dir() else [str(c.knowledge_base)]; "
                 "assert not missing, f'official MP SDK files are unavailable: {missing}'"
             ),
         )
@@ -179,9 +183,29 @@ def main() -> None:
         assert authored["event"], authored
         assert all(authored["releases"][name] > 0 for name in ("parser", "normalization", "taxonomy"))
         runtime_run_id = authored["runtime_run_id"]
+        artifact = authored.get("mp_artifact")
+        assert artifact and artifact.get("artifact_id"), authored
+        assert artifact.get("runtime_run_id") == runtime_run_id, artifact
+        artifact_id = artifact["artifact_id"]
         with httpx.Client(timeout=60) as client:
             initial_evidence = client.get(f"{gateway}/v1/runs/{runtime_run_id}/evidence")
+            formula_download = client.get(f"{gateway}/v1/mp-artifacts/{artifact_id}/formula.xp")
+            graph_download = client.get(f"{gateway}/v1/mp-artifacts/{artifact_id}/formulas_graph.json")
+            package_download = client.get(f"{gateway}/v1/mp-artifacts/{artifact_id}/package.zip")
         assert initial_evidence.status_code == 200, initial_evidence.text
+        for downloaded in (formula_download, graph_download, package_download):
+            assert downloaded.status_code == 200, downloaded.text
+        assert hashlib.sha256(formula_download.content).hexdigest() == artifact["formula_sha256"]
+        assert hashlib.sha256(graph_download.content).hexdigest() == artifact["graph_sha256"]
+        with zipfile.ZipFile(io.BytesIO(package_download.content)) as package:
+            assert {"formula.xp", "formulas_graph.json", "validation.json", "manifest.json"} <= set(package.namelist())
+            assert package.read("formula.xp") == formula_download.content
+            assert package.read("formulas_graph.json") == graph_download.content
+            packaged_validation = json.loads(package.read("validation.json"))
+        assert packaged_validation["ok"] is True
+        assert packaged_validation["graph_ok"] is True
+        assert packaged_validation["replay_ok"] is True
+        assert packaged_validation["external_acceptance"] == "not_run"
         before = initial_evidence.json()["evidence"]
         trace_counts = {agent: len(item["traces"]) for agent, item in before.items()}
         assert all(count >= 1 for count in trace_counts.values()), trace_counts
@@ -206,6 +230,7 @@ def main() -> None:
         assert replayed["normalized"] == authored["normalized"]
         assert replayed["event"] == authored["event"]
         assert replayed["authoring"]["stages"] == []
+        assert replayed.get("mp_artifact", {}).get("artifact_id") == artifact_id
 
         compose(environment, "restart")
         compose(environment, "up", "-d", "--wait")
@@ -214,6 +239,9 @@ def main() -> None:
         with httpx.Client(timeout=60) as client:
             stored = client.get(f"{gateway}/v1/runs/{runtime_run_id}")
             final_evidence = client.get(f"{gateway}/v1/runs/{runtime_run_id}/evidence")
+            restarted_package = client.get(f"{gateway}/v1/mp-artifacts/{artifact_id}/package.zip")
+        assert restarted_package.status_code == 200, restarted_package.text
+        assert restarted_package.content == package_download.content
         assert stored.status_code == 200, stored.text
         assert stored.json()["run"]["status"] == "succeeded", stored.text
         assert final_evidence.status_code == 200, final_evidence.text
@@ -239,6 +267,9 @@ def main() -> None:
             "normalized": authored["normalized"],
             "event": authored["event"],
             "releases": authored["releases"],
+            "mp_artifact": artifact,
+            "artifact_download_verified": True,
+            "artifact_download_after_restart_verified": True,
             "replay_without_authoring": True,
             "evidence": "existing_cisco_fixture_live_authoring",
         }
