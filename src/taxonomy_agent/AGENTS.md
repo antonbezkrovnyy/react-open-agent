@@ -286,5 +286,8 @@ just test-fast     # только pytest; БД не нужна
   Durable Taxonomy Dream/ingestion workers реализованы (`DREAM.md`); Dream не делает semantic merge и не закрывает
   feedback автоматически. Factory stale-normalization apply остаётся failed до появления typed exact-evidence rebase.
   Factory research и durable requirement resume используют общий Semantic Exchange в MP и Factory.
+  Model task содержит только requirement ID, capability names и exact releases; durable `history/checkpoint/readback_evidence`
+  и вторая копия normalized lineage не сериализуются в prompt. Фактические values читаются через observation tools,
+  поэтому upstream readback не может превысить provider context до первого вызова.
 
 Фактические результаты аудита и границы доказательства — в `AUDIT.md`.

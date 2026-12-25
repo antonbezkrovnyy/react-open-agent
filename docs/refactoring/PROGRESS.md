@@ -64,6 +64,13 @@
   Normalization release 4, поэтому запросил уже существующие `severity_name/raw_message/app_name` повторно и завершился
   `requirement_readback_required`. Research payload теперь, как replay/persistence, сначала исполняет active Parser+Normalization
   для каждой RAW. Ошибочный duplicate requirement сохранён как failed история и не используется повторно.
+- Active-payload run подтвердил `asa_host` **7/7** и `asa_hostless` **39/39** deterministic rows. Для `pix_host`
+  Normalization успешно опубликовал release 5 с `severity_name=warning`, но Factory resume упал до первого model result:
+  provider сообщил **153058 > 138336 input tokens**. Trace сравнил одинаковый prompt hash и human task 450 chars у initial
+  против 14833 chars у resume. `research_requirement` больше не сериализует durable requirement: task содержит только ID,
+  capabilities и releases, а normalized values/lineage читаются через observation tools. Regression проверяет отсутствие
+  checkpoint/readback markers и сохранение requirement identity. Полный fast — **201 passed**, DB — **172 passed**;
+  фактический failed-requirement task сокращён с 14833 до **364 chars**.
 
 ## 2026-12-24
 

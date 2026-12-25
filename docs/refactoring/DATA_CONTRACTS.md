@@ -73,6 +73,10 @@ Taxonomy tool intent
   → повторный Taxonomy/Factory replay
 ```
 
+В model task передаются только requirement ID, capability names и exact releases. Durable `history/checkpoint/readback_evidence`
+и вторая копия normalized lineage в prompt не включаются: они остаются в owning DB, а фактические values доступны через
+observation tools. Это сохраняет semantic context без превышения provider window на resumed requirements.
+
 ## 3. Канонические runtime-модели
 
 ### 3.1 `NormalizationContext`

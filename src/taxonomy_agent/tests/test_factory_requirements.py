@@ -108,7 +108,10 @@ def test_factory_replay_requires_normalized_lineage_not_only_value_presence():
 def test_factory_research_uses_actual_upstream_release_and_record_metadata():
     snapshot = make_snapshot([normalized_rule("event_kind", "event_type")])
     record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
-    current = requirement_for(record)
+    current = requirement_for(record).model_copy(update={
+        "checkpoint": {"upstream_readback": {"payload": "bulk_checkpoint_marker"}},
+        "readback_evidence": {"payload": "bulk_readback_marker"},
+    })
     calls = {}
 
     def runner(normalization, **kwargs):
@@ -137,6 +140,10 @@ def test_factory_research_uses_actual_upstream_release_and_record_metadata():
     assert calls["record_id"] == record.record_id
     assert calls["parser_release"] == 7 and calls["normalization_release"] == 11
     assert "shared semantic requirement" in calls["task"]
+    assert current.requirement_id in calls["task"]
+    assert current.primary_capability in calls["task"]
+    assert "bulk_checkpoint_marker" not in calls["task"]
+    assert "bulk_readback_marker" not in calls["task"]
 
     stale = current.model_copy(update={"parser_release": 0, "normalization_release": 0})
     rejected = research_requirement(factory, stale, runner=runner)

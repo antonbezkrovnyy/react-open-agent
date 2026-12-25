@@ -143,9 +143,11 @@ def research_requirement(
         parser_release=current.parser_release,
         normalization_release=current.normalization_release,
         task=(
-            "Resolve this shared semantic requirement through the existing Factory research and release gates; "
-            "use the actual normalized field selected by Normalization and never copy varying values into constants: "
-            + current.model_dump_json()
+            "Resolve this shared semantic requirement through the existing Factory research and release gates: "
+            f"{current.requirement_id}; capabilities={','.join(item.semantic_capability for item in current.capabilities)}; "
+            f"parser_release={current.parser_release}; normalization_release={current.normalization_release}; "
+            f"normalization_field={current.normalization_field or 'see current observation'}. "
+            "Inspect actual normalized values and lineage; never copy varying values into constants."
         ),
         runtime_run_id=current.runtime_run_id,
         trajectory=trajectory,
