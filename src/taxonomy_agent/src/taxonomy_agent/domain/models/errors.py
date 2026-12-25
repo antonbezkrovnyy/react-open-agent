@@ -109,6 +109,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
           "Complete the outstanding case-form fields and submit exactly once"),
     _spec("factory_case_draft_changed", "Factory submitted result and current candidate content hash differ",
           "Revalidate the current candidate and submit the new state hash instead of reusing stale work"),
+    _spec("factory_case_verdict_mismatch", "FactoryResponse decision or state hash differs from the code-derived submission",
+          "Return the exact submitted decision and latest state hash; never invent a terminal verdict"),
     _spec("factory_mapping_not_created", "The controller could not save the exact Factory draft",
           "Inspect the draft error and base identity; no release is published"),
     _spec("factory_release_not_published", "The exact Factory candidate failed its publication gate",

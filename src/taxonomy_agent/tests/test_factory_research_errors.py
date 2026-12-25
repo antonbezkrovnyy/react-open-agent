@@ -1,6 +1,12 @@
 """Public Factory research error emitters and publication failure gates."""
 
+import pytest
+from langchain_core.messages import AIMessage
 from taxonomy_agent.agent.factory_session import FactorySession
+from taxonomy_agent.domain.models.errors import explain_error
+from taxonomy_agent.domain.models.factory_research import FactoryResponse
+from taxonomy_agent.agent.factory_loop import run_factory_loop
+from taxonomy_agent.agent.factory_tools import build_factory_tools
 from taxonomy_agent.domain.models.factory import (
     FactoryApplicability,
     FactoryCondition,
@@ -50,6 +56,52 @@ def ready_case(factory, record, *, case_id="case-1", base=None, fill_reason=True
     if fill_reason:
         cases.fill_form(case_id, parser_id=record.observation.parser.parser_id, reason="Exact normalized evidence")
     return session, cases, validation, preview
+
+
+@pytest.mark.parametrize("blocked_response", [False, True])
+def test_response_verdict_mismatch_is_catalogued(normalization_service, blocked_response):
+    factory = RuntimeNativeTaxonomy(normalization_service)
+    record = make_record({"event_kind": ("string", "backup_job"), **origin_fields()})
+    session, cases, validation, preview = ready_case(factory, record)
+    response = FactoryResponse(
+        decision="reuse",
+        parser_id=record.observation.parser.parser_id,
+        reason="Deliberately incorrect verdict",
+        state_hash=validation["state_hash"],
+    )
+
+    class WrongVerdictAgent:
+        def __init__(self):
+            self.submitted = False
+
+        def invoke(self, payload, config):
+            if not self.submitted:
+                tools = {tool.name: tool for tool in build_factory_tools(session, factory)}
+                submitted = tools["submit_factory_case"].invoke({})
+                assert submitted["ok"] is True, submitted
+                self.submitted = True
+            actual_decision = cases.get_case("case-1")["form"]["submitted_result"]["verdict"]
+            wrong_response = response.model_copy(update={
+                "decision": "blocked" if blocked_response else (
+                    "new_mapping" if actual_decision == "extend" else "extend"
+                ),
+            })
+            return {"messages": [*payload["messages"], AIMessage(content=wrong_response.model_dump_json())]}
+
+    result = run_factory_loop(
+        factory,
+        cases,
+        session,
+        research_id=1,
+        runtime_run_id=None,
+        trajectory=None,
+        agent_factory=lambda model, **kwargs: WrongVerdictAgent(),
+        model_factory=lambda: object(),
+    )
+
+    assert result["ok"] is False
+    assert result["error"] == "factory_case_verdict_mismatch"
+    assert explain_error(result["error"]).recovery
 
 
 def test_equals_applicability_also_has_controller_derived_negative_case(tmp_path, monkeypatch, normalization_service):

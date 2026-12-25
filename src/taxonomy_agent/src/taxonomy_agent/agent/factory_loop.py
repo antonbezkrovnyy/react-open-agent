@@ -153,6 +153,14 @@ def _terminal_submission(
     )
 
 
+def _has_structured_response(messages: list) -> bool:
+    try:
+        FactoryResponse.model_validate_json(unwrap_json_fence(final_content(messages)))
+    except (ValidationError, TypeError):
+        return False
+    return True
+
+
 def run_factory_loop(
     service: RuntimeNativeTaxonomy,
     cases: FactoryCaseService,
@@ -255,7 +263,7 @@ def run_factory_loop(
         if requested is not None:
             return requested
         terminal = _terminal_submission(cases, session, research_id)
-        if terminal is not None:
+        if terminal is not None and not _has_structured_response(messages):
             recovered_terminal = True
             resolve_recovered(runner_feedback_ids, "Validated Factory terminal submission recovered from this run.")
             return {
@@ -320,7 +328,8 @@ def run_factory_loop(
         if requested is not None:
             return requested
         terminal = _terminal_submission(cases, session, research_id)
-        if terminal is not None:
+        content = final_content(messages)
+        if terminal is not None and not _has_structured_response(messages):
             resolve_recovered(runner_feedback_ids, "Validated Factory terminal submission recovered immediately after agent stop.")
             return {
                 "ok": True,
@@ -333,7 +342,6 @@ def run_factory_loop(
             messages = [*messages, HumanMessage(content=run_state.pending_correction)]
             run_state.pending_correction = None
             continue
-        content = final_content(messages)
         try:
             response = FactoryResponse.model_validate_json(unwrap_json_fence(content))
         except ValidationError as error:
@@ -353,7 +361,8 @@ def run_factory_loop(
             )
             messages = [*messages, HumanMessage(content=validation_recovery(error))]
             continue
-        if response.decision == "blocked":
+        terminal = _terminal_submission(cases, session, research_id)
+        if response.decision == "blocked" and terminal is None:
             completion_error = "research_blocked"
             break
         if response.parser_id != session.parser_id:
@@ -366,7 +375,6 @@ def run_factory_loop(
                 actual=response.parser_id,
             ))]
             continue
-        terminal = _terminal_submission(cases, session, research_id)
         if terminal is None:
             completion_error = "factory_case_form_incomplete"
             report(completion_error, "Response has no valid current case submission.", "Validate and call submit_factory_case first.")
