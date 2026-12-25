@@ -15,11 +15,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
 import time
 from typing import Any
+from uuid import uuid4
 from agent_core.trajectory import TrajectoryRecorder
 from dotenv import load_dotenv
+from sqlalchemy import create_engine
 from normalization_agent.domain.models.registry import FieldDefinition, NormalizationContext, NormalizationResult
 from normalization_agent.domain.models.registry import NormalizationSnapshot, Provenance
 from normalization_agent.services.runtime import RuntimeNormalization
@@ -382,13 +383,21 @@ def deterministic_replay(bundle: Bundle, active: TaxonomySnapshot, feedback: dic
 @contextmanager
 def temporary_taxonomy_database():
     from taxonomy_agent.storage.db import engine_for
-    with TemporaryDirectory(prefix="taxonomy-cisco-acceptance-db-", dir=TMP) as temporary:
-        url = f"sqlite:///{(Path(temporary) / 'acceptance.sqlite3').as_posix()}"
-        os.environ["TAXONOMY_DATABASE_URL"] = url
-        try:
-            yield
-        finally:
-            engine_for(url).dispose()
+    run_id = uuid4().hex
+    database = f"taxonomy_acceptance_{run_id}"
+    url = f"postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/{database}"
+    admin_url = url.rsplit("/", 1)[0] + "/postgres"
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as connection:
+            connection.exec_driver_sql(f'CREATE DATABASE "{database}"')
+    finally:
+        admin.dispose()
+    os.environ["TAXONOMY_DATABASE_URL"] = url
+    try:
+        yield
+    finally:
+        engine_for(url).dispose()
 def accepted_live_mapping(result: dict[str, Any]) -> MappingDefinition:
     require(result.get("ok") is True, result.get("error") or result.get("message"))
     case = result.get("case") or {}
@@ -413,13 +422,13 @@ def live_result_summary(result: dict[str, Any], trace: dict[str, Any]) -> dict[s
             "preview": result.get("preview"), "model_metrics": result.get("model_metrics") or zero_metrics(), "trace": trace}
 def run_live(bundle: Bundle, initial: dict[str, Any], manifest: dict[str, Any]) -> dict[str, Any]:
     load_dotenv(ROOT.parent / "parser_agent" / ".env")
-    from taxonomy_agent import agent
+    from taxonomy_agent.services.authoring import AuthoringMpTaxonomy
     with temporary_taxonomy_database():
         service = ArtifactTaxonomyService(bundle)
         base = service.load_active()
         require(base.version == 0 and not base.mappings, "Isolated taxonomy must start at the empty seed")
         definitions, coverage = load_definitions(bundle, base, skip=LIVE_PARSER)
-        manifest["database"] = {"kind": "temporary_isolated_sqlite", "persistent_copy_retained": False}
+        manifest["database"] = {"kind": "run_specific_isolated_postgresql", "persistent_copy_retained": True}
         manifest["releases"]["taxonomy"]["base"] = release_summary(base)
         first, trace_path = bundle.by_parser[LIVE_PARSER][0], TRACES / f"{LIVE_PARSER}.trace.jsonl"
         trace_path.unlink(missing_ok=True)  # TrajectoryRecorder is append-only.
@@ -430,8 +439,8 @@ def run_live(bundle: Bundle, initial: dict[str, Any], manifest: dict[str, Any]) 
                 "acceptance": "taxonomy_cisco_one_live", "parser_id": LIVE_PARSER,
                 "replay_line": first.line, "raw_sha256": sha256_text(first.result.raw),
             }) as trajectory:
-                result = agent.suggest(
-                    service, LIVE_PARSER, first.result.raw, context=first.result.context.model_dump(mode="json"),
+                result = AuthoringMpTaxonomy(service).research(
+                    LIVE_PARSER, first.result.raw, context=first.result.context.model_dump(mode="json"),
                     create_case=True, allow_save=False, allow_publish=False, trajectory=trajectory, recursion_limit=140,
                 )
                 trace_summary = trajectory.summary()

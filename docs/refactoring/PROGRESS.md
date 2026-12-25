@@ -21,6 +21,22 @@
   (Gateway RAW hash). Полные owning suites и root fast зелёные; фактические counts — **Normalization 149 fast + 181 DB**,
   **Parser 215 fast + 82 DB**, **Taxonomy 199 fast + 164 DB + 8 skipped**.
 
+### Normalization corpus и multi-parser candidate remediation
+
+- Normalization run `a93d10fe1b0140ff98c0376d7e3d3813` исследовал все 11 Cisco parser IDs и опубликовал Parser/Normalization
+  release 1. Fresh-process replay покрыл **1752/1752** строки с `deterministic_equal=true` за **121.629s**; active hashes и
+  `reference_time=2023-02-23T12:47:35+03:00` сохранены в manifest. Review разобрал validation-loop feedback, текущие open
+  feedback Parser/Normalization — ноль. Semantic index опубликованного release содержит 77 documents.
+- Первый Native Factory research запросил недостающие normalized capabilities через typed Semantic Exchange. Это waiting
+  upstream, а не acceptance failure. Следующий requirement дошёл до Normalization, но выявил multi-parser identity defect:
+  `run_suggest` возвращал parser-scoped `session.work` с одним profile, тогда как сохранённый draft содержал merged candidate
+  со всеми 11 profiles; finalizer честно отклонял его как `case_draft_changed`/`requirement_readback_required`.
+- `e4a7aea` возвращает полный `session.candidate()` и добавляет regression с независимым вторым parser/profile. `2363100`
+  устраняет игнорирование `PARSER_EMBED_BATCH_SIZE`: production reindex больше не отправляет 64 inputs провайдеру, который
+  отвечает HTTP 422; configured batch size покрыт regression. Полный Normalization gate — **331 passed in 321.86s**, ruff,
+  import/domain/error contracts и pyright зелёные. Fresh Native Factory full-corpus run перезапущен через реальные FastAPI
+  requirement boundaries; до его replay/restart/persistence и semantic review Native acceptance не заявлен.
+
 ## 2026-12-24
 
 ### Native live `e6e1cff3`: typed bundle прошёл, Normalization выполнила только одну capability

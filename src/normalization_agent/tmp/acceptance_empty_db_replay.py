@@ -18,16 +18,22 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from uuid import uuid4
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine
+
+from normalization_agent.domain.models.registry import NormalizationContext
 
 HERE = Path(__file__).resolve().parents[1]
 PARSER_ROOT = HERE.parent / "parser_agent"
 sys.path.insert(0, str(HERE / "src"))
 sys.path.insert(0, str(PARSER_ROOT / "src"))
 
-TEST_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+RUN_ID = uuid4().hex
+DEFAULT_RUN_NAME = f"normalization-empty-db-cisco-{RUN_ID}"
+TEST_URL = f"postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/normalization_acceptance_{RUN_ID}"
 os.environ["PARSER_DATABASE_URL"] = TEST_URL
 os.environ["NORMALIZATION_DATABASE_URL"] = TEST_URL
 os.environ.pop("PARSER_SEMANTIC_MODE", None)
@@ -96,6 +102,14 @@ def _reset_empty_database() -> None:
     for variable in ("PARSER_DATABASE_URL", "NORMALIZATION_DATABASE_URL"):
         if os.environ.get(variable) != TEST_URL:
             raise RuntimeError("acceptance refuses to reset a non-test database")
+    database_name = TEST_URL.rsplit("/", 1)[-1]
+    admin_url = TEST_URL.rsplit("/", 1)[0] + "/postgres"
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as connection:
+            connection.exec_driver_sql(f'CREATE DATABASE "{database_name}"')
+    finally:
+        admin.dispose()
     target = parser_runtime.engine()
     assert target.url.render_as_string(hide_password=False) == TEST_URL
     parser_runtime.Base.metadata.drop_all(target)
@@ -326,6 +340,10 @@ def _replay(corpus: Path, output_path: Path, unused_reasons: dict[str, dict[str,
             normalization_snapshot,
             parser_id,
             raw,
+            context=NormalizationContext(
+                reference_time=manifest.get("reference_time", "2023-02-23T12:47:35+03:00"),
+                timezone="Europe/Moscow",
+            ).model_dump(mode="json"),
             captures=parsed["captures"],
             trace=parsed.get("trace", []),
         )
@@ -423,7 +441,7 @@ def _fresh_replay(corpus: Path, run_name: str, compare: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path, default=PARSER_ROOT / "tests" / "data" / "artifact_cisco_firewall.log")
-    parser.add_argument("--run-name", default="normalization-empty-db-cisco")
+    parser.add_argument("--run-name", default=DEFAULT_RUN_NAME)
     parser.add_argument("--reset", action="store_true", help="Reset parser_test and run live initial normalization")
     parser.add_argument("--replay-only", action="store_true", help="Replay the active release in this fresh process")
     parser.add_argument("--compare", type=Path, help="Initial replay JSONL for deterministic comparison")
