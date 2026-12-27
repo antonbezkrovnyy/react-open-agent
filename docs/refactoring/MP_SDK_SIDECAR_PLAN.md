@@ -72,7 +72,7 @@ Taxonomy ─────┘             ├─ official rcc на .NET 10 Linux
 - `parser_agent.agent.tools.validate_mp_formula`;
 - `normalization_agent.agent.tools.validate_mp_formula`;
 - `taxonomy_agent.agent.tools.validate_mp_formula`;
-- `taxonomy_agent.services.mp_artifacts` для независимого publication replay и graph bytes.
+- `taxonomy_agent.services.mp.artifacts` для независимого publication replay и graph bytes.
 
 Поэтому transport подключается в общей factory, без изменения агентских prompts/Registry/domain.
 

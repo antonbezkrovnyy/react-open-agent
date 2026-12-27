@@ -114,6 +114,10 @@ text/content_hash. Индекс
 
 ## Controller target modes и выбор reference
 
+- Модули MP-контура: `services/mp/{runtime,publication,ingestion,artifacts,normalization}.py`
+  и `agent/mp_tools.py`; `services.runtime` — нейтральный фасад с
+  `runtime_class_for_mode` (ленивый MP-импорт: Factory-процесс не грузит MP SDK),
+  shared `services.ingestion` диспатчит по `record["mode"]`.
 - `AuthoringMpTaxonomy.research`/`run_suggest` принимают `target_mode=native|mp` (default `native`).
   Native не получает MP SDK tools, formula/task arguments или XP prompt instructions и
   не запускает SDK; обычный taxonomy search/mapping остаётся. `mp` добавляет SDK tools и обязательную

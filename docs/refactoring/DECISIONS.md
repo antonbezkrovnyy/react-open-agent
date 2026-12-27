@@ -33,6 +33,19 @@
 - P1: closed model-facing tool arguments обязаны иметь видимую LLM typed JSON Schema во всех агентах;
 - Native Factory: все normalized values — event data; отдельной metadata-секции сейчас нет и её не выдумывают.
 
+**Что решили (2026-12-27):**
+- Native/MP — физические границы пакетов: MP-код живёт в `services/mp/`, `agent/mp_tools.py`,
+  `domain/mp/` каждого агента; domain/engine/storage mode-neutral;
+- Native-процесс не загружает MP SDK: композиционные корни выбирают runtime лениво
+  (`runtime_class_for_mode` в фасаде `services.runtime`), режимное исполнение инжектится явно
+  (`formula_executor`, режимный case-сервис), а не ветвится внутри общего кода;
+- режимные runtime — сиблинги над нейтральной базой (`NormalizationRuntimeBase`), а не
+  наследники «нативного» класса; MP-публикация/ingestion taxonomy живут в `services.mp`;
+- границу проверяет `checks/check-mode-boundaries.py` в fast-гейте (MP-импорт вне mp-модуля
+  или явного transitional-allowlist роняет гейт);
+- переработка MP-режима продолжается на этой основе; состояние Cisco MP сознательно не
+  восстанавливалось.
+
 **Актуальная незавершённая работа:** D10 (единый ERROR_CATALOG/error handling),
 D11b (pyright strict + tests), D12 (классификация тестов), S13 legacy cleanup и S14 final acceptance.
 D13 уже разрешил реализацию; актуальные статусы — `index.md`, а не этот исторический список.

@@ -147,6 +147,12 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 
 ## Controller target modes
 
+- Модули MP-контура: `services/mp/{runtime,cases,snapshot,parser_formulas}.py`,
+  `agent/mp_tools.py`; shared-сервисы (`cases`, `workbench`, `publication`,
+  `maintenance`, `dream`) mode-neutral — режимный executor (`formula_executor`)
+  и профиль из env приходят через `services.mp.cases` и runtime-класс, а общий
+  фасад `services.runtime` держит единственный селектор `runtime_class_for_mode`
+  поверх нейтральной базы `services.runtime_base`.
 - `suggest`/`run_suggest` принимают только `target_mode=native|mp` (default `native`).
   Native не получает MP SDK tools, formula/task arguments или MP prompt instructions и не запускает SDK;
   `mp_formula`/`mp_capture_map` отсутствуют также в фактических Native upsert JSON Schemas.
@@ -156,7 +162,7 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
   profile `mp_formula + mp_capture_map`. Official replay на каждом Evidence обязан сохранить исходное
   Parser observation; canonical field/type/Rule/lineage остаются Normalization-owned. Publication и runtime
   используют тот же official executor, поэтому сохранённая formula не заменяется одним preview.
-  `services.mp_snapshot` дополнительно собирает для Taxonomy exact formula bytes, Parser description,
+  `services.mp.snapshot` дополнительно собирает для Taxonomy exact formula bytes, Parser description,
   negative evidence и observations всех active profiles через owning Parser HTTP, без Native Registry.
   Bounded LRU кэширует только immutable formula metadata и exact observations по formula hash + RAW;
   active Normalization/Taxonomy snapshots и release checks кэшем не подменяются.

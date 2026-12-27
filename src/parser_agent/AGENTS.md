@@ -146,6 +146,10 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
 
 ## Standalone target modes
 
+- Модули MP-контура: `services/mp/{runtime,cases,authoring}.py` (replay, reuse,
+  authoring), `agent/mp_tools.py` (XP-тулы), `agent/mp_observation.py`,
+  `domain/mp/response.py`; Native-модули этих имён не импортируют, api/CLI
+  импортируют MP лениво внутри `target_mode == "mp"` веток.
 - Standalone `make_agent`/`run_raw`/`run_observation` принимают только `native|mp`; неявного
   `default=native` нет. CLI и Docker требуют `--target-mode` или `PARSER_TARGET_MODE`.
   Режим валидируется до dispatch, case creation и других side effects.
