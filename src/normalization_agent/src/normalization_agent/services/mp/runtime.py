@@ -6,6 +6,7 @@ from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk
 from parser_agent.domain.models.research import PARSER_OBSERVATION_FIELDS
 
 from normalization_agent.domain.models.registry import NormalizationDefinition
+from normalization_agent.services.native.runtime import RuntimeNormalization
 
 
 def _failure(error: str, *, captures: dict | None = None, trace: list[dict] | None = None, **details) -> dict:
@@ -83,3 +84,9 @@ def execute_mp_formula(
             return _failure("mp_capture_missing", capture=capture, transport=field)
         captures[capture] = actual[field]
     return {"ok": True, "captures": captures, "trace": []}
+
+
+class RuntimeMpNormalization(RuntimeNormalization):
+    """MP runtime; every profile composition is proven through the official SDK."""
+
+    formula_executor = staticmethod(execute_mp_formula)

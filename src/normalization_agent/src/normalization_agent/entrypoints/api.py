@@ -29,6 +29,7 @@ from normalization_agent.domain.models.transformations import (
     TransformationRequirement,
 )
 from normalization_agent.services import transformations as requirement_service
+from normalization_agent.services.mp.runtime import RuntimeMpNormalization
 from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services import analysis as analysis_service
 from normalization_agent.services import traces as trace_service
@@ -147,9 +148,10 @@ def create_app(
         # Releases can be published by a separate authoring process after this API starts.
         if normalization_service is not None:
             return normalization_service
+        runtime_type = RuntimeMpNormalization if settings.mode == "mp" else RuntimeNormalization
         if parser_snapshot is not None:
-            return RuntimeNormalization(parser_snapshot)
-        return RuntimeNormalization()
+            return runtime_type(parser_snapshot)
+        return runtime_type()
 
     def request_service(request, *, allow_rebind: bool = False):
         if settings.mode != "mp":

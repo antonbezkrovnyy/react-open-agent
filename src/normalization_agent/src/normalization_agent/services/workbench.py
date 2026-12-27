@@ -213,7 +213,6 @@ def _candidate_from_work(normalization_snapshot: NormalizationSnapshot, work: di
     if removed:
         candidate = candidate.model_copy(update={
             "normalization_profiles": [item for item in candidate.normalization_profiles if item.parser_id not in removed],
-            "content_hash": "",
         }).identified()
     return candidate
 

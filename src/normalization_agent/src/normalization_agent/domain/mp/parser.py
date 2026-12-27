@@ -4,7 +4,8 @@ from pydantic import Field, model_validator
 
 from parser_agent.domain.models.primitives import PARSER_ID, RegistryModel
 from parser_agent.domain.models.registry import FieldSpec
-from parser_agent.domain.models.research import MP_XP_FAMILY, PARSER_OBSERVATION_FIELDS
+from parser_agent.domain.models.research import PARSER_OBSERVATION_FIELDS
+from parser_agent.domain.mp.response import MP_XP_FAMILY
 
 
 class MpParserDefinition(RegistryModel):
