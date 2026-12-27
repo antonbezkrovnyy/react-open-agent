@@ -1,0 +1,53 @@
+[project]
+name = "pipeline-runner"
+version = "0.1.0"
+description = "Параллельный authoring/replay runner поверх публичных HTTP/CLI интерфейсов трёх агентов"
+requires-python = ">=3.14"
+dependencies = [
+    "agent-core",
+    "httpx>=0.28",
+]
+
+[project.scripts]
+pipeline-runner = "pipeline_runner.cli:main"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.0.2",
+    "pytest-asyncio>=1.0",
+    "ruff>=0.15",
+    "import-linter>=2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-markers"
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B006"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+pythonPlatform = "Windows"
+typeCheckingMode = "strict"
+include = ["src/pipeline_runner"]
+exclude = ["tests", ".venv", "tmp"]
+venvPath = "."
+venv = ".venv"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pipeline_runner"]
+
+[tool.uv.sources]
+agent-core = { path = "../agent_core", editable = true }

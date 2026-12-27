@@ -61,6 +61,12 @@ Invoke-Step 'taxonomy_agent' @(
 
 # runtime_gateway is entirely cross-agent and runs only in check-cross-agent.ps1.
 
+Invoke-Step 'pipeline_runner' @(
+    'uv run ruff check src tests',
+    'uv run pyright',
+    'uv run pytest -q'
+)
+
 Invoke-Step 'mp_siem_sdk' @(
     'uv run ruff check src',
     'uv run pyright',
