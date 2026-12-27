@@ -5,7 +5,7 @@ from typing import NoReturn
 
 from pydantic import ValidationError
 
-from taxonomy_agent.domain.models.mp_siem import (
+from taxonomy_agent.domain.mp.siem import (
     MpAssignment,
     MpCsvIndex,
     MpExpression,

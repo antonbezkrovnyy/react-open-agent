@@ -10,7 +10,7 @@ from normalization_agent.services.runtime import RuntimeNormalization
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.mapping import MappingEvidenceCase, MappingResult
-from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
+from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 from taxonomy_agent.domain.models.taxonomy import TaxonomyCategory, TaxonomyField, TaxonomySnapshot, TaxonomyValue
 from taxonomy_agent.engine.mapping import apply_mapping
 from taxonomy_agent.engine.observation import build_observation

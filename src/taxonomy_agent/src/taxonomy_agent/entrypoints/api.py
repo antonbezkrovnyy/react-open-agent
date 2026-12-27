@@ -21,7 +21,7 @@ from normalization_agent.domain.models.transformations import SemanticCapability
 from taxonomy_agent.services.durable_traces import durable_trajectory as TrajectoryRecorder
 from taxonomy_agent.config import ApiSettings, validate_api_mode
 from taxonomy_agent.domain.models.factory import FactoryRecordMetadata, FactoryResult, NonBlank
-from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
+from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.services import requirements as requirement_service
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy

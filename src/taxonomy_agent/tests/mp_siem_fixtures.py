@@ -1,6 +1,6 @@
 """Minimal, explicitly test-only MP 28.0 taxonomy and RuBackup AST fixtures."""
 
-from taxonomy_agent.domain.models.mp_siem import (
+from taxonomy_agent.domain.mp.siem import (
     MpAssignment,
     MpCsvIndex,
     MpFieldRef,

@@ -12,7 +12,7 @@ import pytest
 from taxonomy_agent.agent.loop import run_suggest
 from taxonomy_agent.config import ApiSettings
 from taxonomy_agent.domain.models.mapping import MappingResult
-from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
+from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 
 
 from taxonomy_agent.entrypoints.api import create_app

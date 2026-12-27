@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from taxonomy_agent.engine.mp_siem import render_mp_rule
+from taxonomy_agent.engine.mp.siem import render_mp_rule
 
 from mp_siem_fixtures import rubackup_rule
 

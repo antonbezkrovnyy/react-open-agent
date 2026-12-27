@@ -3,7 +3,7 @@
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
+from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 from taxonomy_agent.storage.db import insert_for
 from taxonomy_agent.storage.models import TaxonomyMpXpArtifactRecord
 

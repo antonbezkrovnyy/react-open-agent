@@ -1,6 +1,6 @@
 import pytest
 
-from taxonomy_agent.domain.models.mp_siem import (
+from taxonomy_agent.domain.mp.siem import (
     MpSiemRule,
     MpSimpleToken,
     MpStaticCapture,
@@ -8,7 +8,7 @@ from taxonomy_agent.domain.models.mp_siem import (
     MpUntilToken,
 )
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.engine.mp_siem import validate_mp_rule, validate_mp_variant
+from taxonomy_agent.engine.mp.siem import validate_mp_rule, validate_mp_variant
 from taxonomy_agent.services.reference import load_taxonomy
 
 from mp_siem_fixtures import (
