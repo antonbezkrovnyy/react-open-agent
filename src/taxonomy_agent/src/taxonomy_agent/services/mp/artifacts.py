@@ -6,13 +6,12 @@ import io
 import json
 import zipfile
 
-from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 from taxonomy_agent.services.reference import load_taxonomy
-from taxonomy_agent.storage import mp_artifacts as artifact_repository
+from taxonomy_agent.storage.mp import artifacts as artifact_repository
 from taxonomy_agent.storage.db import Session as DbSession
 from taxonomy_agent.storage.db import engine, ensure_schema, session_scope, utcnow
 
@@ -70,6 +69,8 @@ def prepare_mp_artifact(
     parser_observation: dict | None = None,
 ) -> dict:
     """Independently compile/replay the submitted formula and retain exact successful bytes."""
+    from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk
+
     try:
         canonical_expected = _canonical_expected_event(
             taxonomy,

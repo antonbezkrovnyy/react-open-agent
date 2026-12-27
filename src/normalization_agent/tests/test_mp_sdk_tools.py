@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+pytest.importorskip("mp_siem_sdk")
 
 from normalization_agent.agent import mp_tools, tools
 from normalization_agent.domain import ERROR_CATALOG
@@ -101,10 +102,15 @@ def test_parser_formula_read_verifies_identity_and_bytes(monkeypatch):
         def json(self):
             return self.payload_override or payload
 
-    monkeypatch.setattr(parser_formulas, "ApiSettings", lambda: SimpleNamespace(
-        parser_url="http://parser:8800",
-        bearer_token=None,
-    ))
+    class FakeSettings:
+        @staticmethod
+        def from_env(*args, **kwargs):
+            return SimpleNamespace(
+                parser_url="http://parser:8800",
+                bearer_token=None,
+            )
+
+    monkeypatch.setattr(parser_formulas, "Settings", FakeSettings)
     monkeypatch.setattr(parser_formulas.httpx, "Client", Client)
     assert parser_formulas.get_parser_formula("test.auth", formula_hash)["formula"] == formula
 

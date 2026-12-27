@@ -8,7 +8,6 @@ SDK executor. Native mode never imports this module.
 
 import hashlib
 
-from mp_siem_sdk import mp_profile_from_env
 from normalization_agent.domain.models.case import CaseResult
 from normalization_agent.services import cases as native_cases
 from normalization_agent.services import parser_registry
@@ -60,6 +59,8 @@ def _candidate(case: dict, profile: str, parser_id: str, family: str, families: 
 
 def search_mp_cases(parser_id: str = "", family: str = "", limit: int = 3) -> dict:
     """Return compact same-profile candidates without exposing RAW or full formulas."""
+    from mp_siem_sdk import mp_profile_from_env
+
     try:
         profile = mp_profile_from_env()
         families = {item.parser_id: item.family for item in parser_registry.load_active().parsers}
@@ -83,6 +84,8 @@ def search_mp_cases(parser_id: str = "", family: str = "", limit: int = 3) -> di
 
 def get_mp_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
     """Return one exact formula only after repeating profile and parser/family scope checks."""
+    from mp_siem_sdk import mp_profile_from_env
+
     try:
         profile = mp_profile_from_env()
         families = {item.parser_id: item.family for item in parser_registry.load_active().parsers}
@@ -107,6 +110,8 @@ def get_mp_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
 def fill_form(case_id: str, **slots) -> dict:
     """Resolve the MP profile from the process env before storing the formula slot."""
     if slots.get("mp_formula") is not None:
+        from mp_siem_sdk import mp_profile_from_env
+
         try:
             slots["mp_profile"] = mp_profile_from_env()
         except ValueError as error:

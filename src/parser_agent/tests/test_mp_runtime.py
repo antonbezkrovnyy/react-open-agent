@@ -31,8 +31,8 @@ def bind(
     config = SimpleNamespace(max_cases=100)
     validated_candidates = Mock(return_value=candidates)
     monkeypatch.setattr(mp_runtime.mp_cases, "validated_candidates", validated_candidates, raising=False)
-    monkeypatch.setattr(mp_runtime, "config_from_env", lambda: config)
-    monkeypatch.setattr(mp_runtime, "get_mp_siem_sdk", lambda: sdk)
+    monkeypatch.setattr("mp_siem_sdk.config_from_env", lambda: config)
+    monkeypatch.setattr("mp_siem_sdk.get_mp_siem_sdk", lambda: sdk)
     return config, validated_candidates
 
 

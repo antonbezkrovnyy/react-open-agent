@@ -73,6 +73,7 @@ def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monk
         formula_sha256=formula_sha256,
     )
     mp_tools = {tool.name: tool for tool in tools.registry_tools("mp")}
+    from parser_agent.agent import mp_tools as mp_tools_module
 
     class FakeSdk:
         def validate(self, formula, evidence, config):
@@ -84,10 +85,10 @@ def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monk
             )
 
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
-    monkeypatch.setattr(tools, "config_from_env", lambda: object())
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools_module, "config_from_env", lambda: object())
+    monkeypatch.setattr(mp_tools_module, "get_mp_siem_sdk", lambda: FakeSdk())
     monkeypatch.setattr(
-        tools.mp_runtime,
+        mp_tools_module.mp_runtime,
         "execute_observation",
         lambda raw, candidate: {"ok": True, "formula_sha256": candidate["formula_sha256"]},
     )

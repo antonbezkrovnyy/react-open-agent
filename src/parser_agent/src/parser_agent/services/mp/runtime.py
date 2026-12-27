@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 
-from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk
 from parser_agent.domain.models import PARSER_OBSERVATION_FIELDS
 
 from . import cases as mp_cases
@@ -44,6 +43,8 @@ def execute_observations(raws: Sequence[str], candidate: dict | None = None, for
         candidates.append({**candidate, "created_at": candidate.get("created_at", "9999")})
     if not candidates:
         return [_unknown(0) for _raw in raw_list]
+
+    from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk
 
     config = config_from_env()
     sdk = get_mp_siem_sdk()

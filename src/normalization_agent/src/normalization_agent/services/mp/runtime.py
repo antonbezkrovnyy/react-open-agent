@@ -2,7 +2,6 @@
 
 import hashlib
 
-from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk
 from parser_agent.domain.models.research import PARSER_OBSERVATION_FIELDS
 
 from normalization_agent.domain.models.registry import NormalizationDefinition
@@ -35,6 +34,8 @@ def execute_mp_formula(
             fields=sorted(set(profile.mp_capture_map.values()) & PARSER_OBSERVATION_FIELDS),
         )
     try:
+        from mp_siem_sdk import config_from_env, get_mp_siem_sdk
+
         config = config_from_env()
         sdk = get_mp_siem_sdk()
         compiled = sdk.compile_formula(profile.mp_formula, config)
@@ -46,6 +47,8 @@ def execute_mp_formula(
             compiled.errors[0] if compiled.errors else "mp_sdk_rcc_failed",
             trace=[{"stage": "compile", "diagnostics": compiled.diagnostics}],
         )
+    from mp_siem_sdk import MpEvidenceCase
+
     evidence = [MpEvidenceCase(case_id="current", raw=raw)]
     try:
         replayed = sdk.replay(compiled.artifact, evidence, config)

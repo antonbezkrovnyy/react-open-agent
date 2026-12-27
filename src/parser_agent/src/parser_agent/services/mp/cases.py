@@ -1,16 +1,20 @@
 """Bounded XP-only formula reuse from submitted Parser cases, never Native Registry."""
 
+from __future__ import annotations
+
 import hashlib
 
 from sqlalchemy.orm import Session
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from mp_siem_sdk import MpEvidenceCase, mp_profile_from_env
 from parser_agent.domain.models.case import CaseForm
 from parser_agent.storage import cases as case_repository
 
 from parser_agent.services import cases as native_cases
 from parser_agent.services.runtime import runtime
+
+if TYPE_CHECKING:
+    from mp_siem_sdk import MpEvidenceCase
 
 _SCAN_LIMIT = 100
 _ACCEPTED_DECISIONS = {"reuse", "new_formula"}
@@ -58,6 +62,8 @@ def _records() -> list[dict]:
 
 def validated_candidates() -> list[dict]:
     """Return exact formulas whose official proof matches their current bytes."""
+    from mp_siem_sdk import mp_profile_from_env
+
     profile = mp_profile_from_env()
     candidates = []
     for case in _records()[:_SCAN_LIMIT]:
@@ -80,6 +86,8 @@ def validated_formula(formula_sha256: str, parser_id: str) -> dict | None:
 
 def evidence_for_parser(parser_id: str, profile: str, *, exclude_case_id: str) -> list[MpEvidenceCase]:
     """Return prior positive evidence that a revision of the same parser must continue to cover."""
+    from mp_siem_sdk import MpEvidenceCase
+
     candidates = []
     for case in _records()[:_SCAN_LIMIT]:
         if case["case_id"] == exclude_case_id:
@@ -96,6 +104,8 @@ def evidence_for_parser(parser_id: str, profile: str, *, exclude_case_id: str) -
 
 def search_mp_cases(parser_id: str = "", family: str = "", limit: int = 3) -> dict:
     """Return compact same-profile candidates without exposing RAW or full formulas."""
+    from mp_siem_sdk import mp_profile_from_env
+
     try:
         profile = mp_profile_from_env()
         records = _records()
@@ -117,6 +127,8 @@ def search_mp_cases(parser_id: str = "", family: str = "", limit: int = 3) -> di
 
 def get_mp_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
     """Return one exact formula only after repeating profile and parser/family scope checks."""
+    from mp_siem_sdk import mp_profile_from_env
+
     try:
         profile = mp_profile_from_env()
         with Session(runtime.engine()) as session:
@@ -139,6 +151,8 @@ def get_mp_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
 def fill_form(case_id: str, **slots) -> dict:
     """Resolve the MP profile from the process env before storing the formula slot."""
     if slots.get("mp_formula") is not None:
+        from mp_siem_sdk import mp_profile_from_env
+
         try:
             slots["mp_profile"] = mp_profile_from_env()
         except ValueError as error:

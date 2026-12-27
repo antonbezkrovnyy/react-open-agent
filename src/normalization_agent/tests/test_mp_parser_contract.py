@@ -132,7 +132,7 @@ def test_mp_observation_evidence_cannot_be_replaced():
 def test_formula_revision_rebinds_after_replaying_all_evidence(postgres_registry, monkeypatch):
     from types import SimpleNamespace
     from fastapi.testclient import TestClient
-    from normalization_agent.config import ApiSettings
+    from normalization_agent.config import Settings
     from normalization_agent.entrypoints import api
     from normalization_agent.services.publication import publish_draft
     from normalization_agent.storage import drafts
@@ -156,7 +156,7 @@ def test_formula_revision_rebinds_after_replaying_all_evidence(postgres_registry
 
     monkeypatch.setattr(api.httpx, "Client", lambda **kwargs: ParserHttp())
     client = TestClient(api.create_app(
-        ApiSettings(mode="mp"),
+        Settings(mode="mp"),
         research_runner=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("LLM must not be called")),
     ))
     with client:
@@ -266,8 +266,8 @@ def test_official_composition_replay_preserves_parser_observation(monkeypatch):
         def replay(self, artifact, evidence, config):
             return SimpleNamespace(cases=[observed], errors=[], diagnostics=[])
 
-    monkeypatch.setattr(mp_runtime, "config_from_env", lambda: object())
-    monkeypatch.setattr(mp_runtime, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr("mp_siem_sdk.config_from_env", lambda: object())
+    monkeypatch.setattr("mp_siem_sdk.get_mp_siem_sdk", lambda: FakeSdk())
     composed = composition_profile().normalization_profiles[0]
     result = mp_runtime.execute_mp_formula(composed, RAW, OBSERVATION)
     assert result["ok"] is True

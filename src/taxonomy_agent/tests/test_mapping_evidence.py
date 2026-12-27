@@ -1,4 +1,3 @@
-from pathlib import Path
 
 import pytest
 
@@ -7,7 +6,7 @@ from taxonomy_agent.reference import load_taxonomy
 from conftest import cisco_rules, constant_rule, normalized_rule
 
 pytestmark = pytest.mark.mp
-CORPUS = Path(__file__).parents[2] / "parser_agent" / "tests" / "data" / "artifact_cisco_firewall.log"
+RAW_WITH_OUTSIDE_ACL = '<188>Feb 12 2023 13:22:47 tismtlinternetfw1 : %ASA-4-106023: Deny icmp src OUTSIDE:0.33.18.22 dst INSIDE:170.217.223.242 (type 11, code 0) by access-group "OUTSIDE_ACL" [0x0, 0x0]'
 
 
 def mapping_payload(rules, candidate):
@@ -18,7 +17,7 @@ def mapping_payload(rules, candidate):
 
 
 def test_ordinary_mapping_preserves_corpus_observations_and_rejects_changed_constants(observation, candidate):
-    raw_two = next(line for line in CORPUS.read_text(encoding="utf-8").splitlines() if "OUTSIDE_ACL" in line)
+    raw_two = RAW_WITH_OUTSIDE_ACL
     base = load_taxonomy("mp_siem_28.0").model_copy(update={"mappings": []}).identified()
     workbench = TaxonomyWorkbench(base, observation)
     first = workbench.upsert_mapping(mapping_payload(cisco_rules(), candidate))
@@ -49,7 +48,7 @@ def test_ordinary_mapping_preserves_corpus_observations_and_rejects_changed_cons
 
 
 def test_additive_output_is_allowed_but_migration_requires_custom_evidence(observation, candidate):
-    raw_two = next(line for line in CORPUS.read_text(encoding="utf-8").splitlines() if "OUTSIDE_ACL" in line)
+    raw_two = RAW_WITH_OUTSIDE_ACL
     base = load_taxonomy("mp_siem_28.0").model_copy(update={"mappings": []}).identified()
     workbench = TaxonomyWorkbench(base, observation)
     assert workbench.upsert_mapping(mapping_payload(cisco_rules(), candidate))["ok"] is True
@@ -63,7 +62,7 @@ def test_additive_output_is_allowed_but_migration_requires_custom_evidence(obser
 
 
 def test_custom_migration_cannot_replace_history_with_observation_constant(observation, candidate):
-    raw_two = next(line for line in CORPUS.read_text(encoding="utf-8").splitlines() if "OUTSIDE_ACL" in line)
+    raw_two = RAW_WITH_OUTSIDE_ACL
     base = load_taxonomy("mp_siem_28.0").model_copy(update={"mappings": []}).identified()
     workbench = TaxonomyWorkbench(base, observation)
     assert workbench.upsert_mapping(mapping_payload(cisco_rules(), candidate))["ok"] is True

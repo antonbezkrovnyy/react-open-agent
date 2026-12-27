@@ -1,11 +1,14 @@
 """Durable, lease-fenced autonomous maintenance of Native and MP Taxonomy registries."""
 
+from __future__ import annotations
+
 from datetime import datetime, timedelta
 import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from agent_core.dream_trigger import DreamTrigger
@@ -15,7 +18,6 @@ from taxonomy_agent.services.dream import execute_dream
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.leases import LeaseHeartbeat
 from taxonomy_agent.services.research import list_feedback
-from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage import dream_artifacts, dream_runs
 from taxonomy_agent.storage.db import (
     Session,
@@ -29,12 +31,16 @@ from taxonomy_agent.storage.db import (
 from taxonomy_agent.storage.models import TaxonomyDreamRunRecord, TaxonomyMetadataRecord
 from taxonomy_agent.storage.requirements import list_requirements
 
+if TYPE_CHECKING:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
+    TaxonomyRuntime = RuntimeMpTaxonomy | RuntimeNativeTaxonomy
+
 REGISTRY_LOCK = "taxonomy_dream_registry"
 TERMINAL_SUCCESS = "succeeded"
 TERMINAL_FAILURE = "failed"
 TERMINAL_DEAD_LETTER = "dead_letter"
 TERMINAL_INTERRUPTED = "interrupted"
-TaxonomyRuntime = RuntimeMpTaxonomy | RuntimeNativeTaxonomy
 
 
 def _write_json(path: Path, payload: object) -> None:
@@ -186,6 +192,8 @@ def _store_artifacts(run_dir: Path, dream_run_id: str) -> None:
 
 def _run_once(service: TaxonomyRuntime, mode: str, task_key: str, trigger: str, options: dict, *,
               lease_seconds: int = 3600) -> tuple[bool, dict]:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
     dream_run_id = uuid4().hex
     active = service.load_active()
     registry_mode = "mp" if isinstance(service, RuntimeMpTaxonomy) else "factory"
@@ -349,6 +357,8 @@ def recover_interrupted_runs() -> dict:
 def _maybe_run_unlocked(service: TaxonomyRuntime, *, trigger: str, apply: bool = False, threshold: int = 1,
                         max_age_seconds: int = 86400, max_attempts: int = 2, force: bool = False,
                         pinned: bool = False, lease_seconds: int = 3600) -> dict:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
     recover_interrupted_runs()
     now = utc_datetime()
     state = _current_state(service)
@@ -379,6 +389,8 @@ def _maybe_run_unlocked(service: TaxonomyRuntime, *, trigger: str, apply: bool =
 def maybe_run(*, service: TaxonomyRuntime | None = None, registry_mode: str = "native",
               taxonomy: str | None = None, **kwargs) -> dict:
     """Run one scheduler pass under a singleton Native/MP-scoped advisory lock."""
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
     if service is None and registry_mode == "mp" and taxonomy is None:
         raise ValueError("taxonomy_reference_required")
     selected = service or (

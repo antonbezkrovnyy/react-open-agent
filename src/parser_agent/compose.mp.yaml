@@ -1,5 +1,13 @@
 # Opt-in shared MP SDK sidecar for standalone Parser. Use together with compose.yaml.
+x-parser-mp-materials: &parser-mp-materials
+  MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
+
+x-parser-mp-volumes: &parser-mp-volumes
+  - ${MP_SIEM_DOCS_HOST_DIR:-../../docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
+  - ${MP_SIEM_SDK_HOST_ROOT:-./docker/mp-sdk}:/opt/mp-siem/sdk:ro
+
 x-parser-mp-sdk-environment: &parser-mp-sdk-environment
+  <<: *parser-mp-materials
   MP_SIEM_SDK_URL: http://mp-siem-sdk:8870
   MP_SIEM_SDK_PROFILE: ${MP_SIEM_SDK_PROFILE:?Set MP_SIEM_SDK_PROFILE=mp_siem_28.0 for MP}
   MP_SIEM_SDK_API_BEARER_TOKEN: ${PARSER_MP_SDK_BEARER_TOKEN:-}
@@ -39,18 +47,22 @@ services:
 
   api:
     environment: *parser-mp-sdk-environment
+    volumes: *parser-mp-volumes
     depends_on: *parser-mp-sdk-dependency
 
   cli:
     environment: *parser-mp-sdk-environment
+    volumes: *parser-mp-volumes
     depends_on: *parser-mp-sdk-dependency
 
   ingestion:
     environment: *parser-mp-sdk-environment
+    volumes: *parser-mp-volumes
     depends_on: *parser-mp-sdk-dependency
 
   dream:
     environment: *parser-mp-sdk-environment
+    volumes: *parser-mp-volumes
     depends_on: *parser-mp-sdk-dependency
 
 volumes:

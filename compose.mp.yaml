@@ -50,15 +50,30 @@ services:
       start_period: 10s
 
   parser:
-    environment: *mp-sdk-client-environment
+    environment:
+      <<: *mp-sdk-client-environment
+      MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
+    volumes:
+      - ${MP_SIEM_DOCS_HOST_DIR:-./docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
+      - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk:ro
     depends_on: *mp-sdk-dependency
 
   normalization:
-    environment: *mp-sdk-client-environment
+    environment:
+      <<: *mp-sdk-client-environment
+      MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
+    volumes:
+      - ${MP_SIEM_DOCS_HOST_DIR:-./docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
+      - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk:ro
     depends_on: *mp-sdk-dependency
 
   taxonomy:
-    environment: *mp-sdk-client-environment
+    environment:
+      <<: *mp-sdk-client-environment
+      MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
+    volumes:
+      - ${MP_SIEM_DOCS_HOST_DIR:-./docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
+      - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk:ro
     depends_on: *mp-sdk-dependency
 
 volumes:

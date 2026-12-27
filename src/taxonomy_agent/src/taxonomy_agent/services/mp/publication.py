@@ -12,7 +12,7 @@ from taxonomy_agent.services.mp.artifacts import store_mp_artifact
 from taxonomy_agent.services.reference import load_taxonomy
 from taxonomy_agent.services.semantic import index_snapshot, model_name
 from taxonomy_agent.storage import drafts, releases
-from taxonomy_agent.storage import mp_artifacts as artifact_repository
+from taxonomy_agent.storage.mp import artifacts as artifact_repository
 from taxonomy_agent.storage.db import ensure_schema, session_scope, utcnow
 from taxonomy_agent.storage.models import TaxonomyDraftRecord, TaxonomyMetadataRecord, TaxonomyReleaseRecord
 from taxonomy_agent.storage.scope import require_registry_mode

@@ -1,4 +1,5 @@
 import pytest
+pytest.importorskip("mp_siem_sdk")
 
 from parser_agent.agent import mp_tools, tools
 from mp_siem_sdk import MpEvidenceCase, MpValidationReport

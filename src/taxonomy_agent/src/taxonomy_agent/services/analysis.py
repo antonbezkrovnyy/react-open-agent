@@ -1,11 +1,13 @@
 """Deterministic, read-only analysis of durable taxonomy traces and open feedback."""
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
-from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services import traces as trace_service
 from taxonomy_agent.services.research import list_feedback
 from taxonomy_agent.storage import analysis as analysis_repository
@@ -17,9 +19,14 @@ from taxonomy_agent.storage.db import (
     insert_for,
     session_scope,
     try_advisory_lock,
-    utcnow,
-)
+    utcnow,)
 from taxonomy_agent.storage.models import TaxonomyMetadataRecord
+
+if TYPE_CHECKING:
+    from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
+    TaxonomyRuntime = RuntimeMpTaxonomy | RuntimeNativeTaxonomy
 
 
 BASELINE_KEY = "trace_analysis:baseline"
@@ -111,7 +118,7 @@ def maybe_run(
     force: bool = False,
     runtime_run_id: str | None = None,
     taxonomy: str | None = None,
-    taxonomy_service: RuntimeMpTaxonomy | RuntimeNativeTaxonomy | None = None,
+    taxonomy_service: TaxonomyRuntime | None = None,
 ) -> dict:
     """Analyze only durable evidence; advance baseline solely after a successful audit."""
     if threshold < 1:
@@ -125,6 +132,8 @@ def maybe_run(
             if taxonomy_service is None:
                 if taxonomy is None:
                     raise ValueError("taxonomy_reference_required")
+                from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
                 service = RuntimeMpTaxonomy(taxonomy=taxonomy)
             else:
                 service = taxonomy_service
@@ -139,7 +148,12 @@ def maybe_run(
                 *trace_service.list_traces(status="succeeded", limit=RETENTION_PER_STATUS, include_content=True),
                 *trace_service.list_traces(status="failed", limit=RETENTION_PER_STATUS, include_content=True),
             ]
-            feedback = service.feedback("open")["items"] if isinstance(service, RuntimeMpTaxonomy) else list_feedback("open")
+            from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
+            if isinstance(service, RuntimeMpTaxonomy):
+                feedback = service.feedback("open")["items"]
+            else:
+                feedback = list_feedback("open")
             analysis_id = uuid4().hex
             with session_scope() as session:
                 analysis_repository.create_run(

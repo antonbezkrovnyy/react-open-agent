@@ -26,11 +26,6 @@ from taxonomy_agent.agent.validation import completion_recovery, final_content, 
 from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.services.cases import TaxonomyCaseService
-from taxonomy_agent.services.mp.artifacts import (
-    get_mp_artifact_for_release,
-    prepare_mp_artifact,
-    store_unchanged_mp_artifact,
-)
 from taxonomy_agent.services.research import finish_research, resolve_recovered, runner_problem, start_research
 from typing import TYPE_CHECKING
 
@@ -369,6 +364,12 @@ def _execute(
     candidate = session.candidate()
     active = service.load_active()
     active_mp_artifact = None
+    if target_mode == "mp":
+        from taxonomy_agent.services.mp.artifacts import (
+            get_mp_artifact_for_release,
+            prepare_mp_artifact,
+            store_unchanged_mp_artifact,
+        )
     if valid and allow_publish and target_mode == "mp" and candidate.content_hash == active.content_hash:
         active_mp_artifact = get_mp_artifact_for_release(parser_id, active.version)
     if valid and allow_publish and target_mode == "mp":

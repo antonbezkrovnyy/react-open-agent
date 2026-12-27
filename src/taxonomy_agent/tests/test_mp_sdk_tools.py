@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+pytest.importorskip("mp_siem_sdk")
 
 from taxonomy_agent.agent import mp_tools, tools
 from taxonomy_agent.agent.session import TaxonomySession

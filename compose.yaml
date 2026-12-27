@@ -58,11 +58,8 @@ services:
       PARSER_TRACE_PATH: /var/lib/parser-agent/traces/observations.jsonl
       PARSER_INGESTION_TRACE_DIR: /var/lib/parser-agent/ingestion
       SEARXNG_BASE_URL: http://searxng:8080
-      MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
     volumes:
       - parser-data:/var/lib/parser-agent
-      - ${MP_SIEM_DOCS_HOST_DIR:-./docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
-      - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -98,11 +95,8 @@ services:
       PARSER_AI_TIMEOUT_SECONDS: ${PARSER_AI_TIMEOUT_SECONDS:-120}
       NORMALIZATION_TRACE_DIR: /var/lib/normalization-agent/traces
       SEARXNG_BASE_URL: http://searxng:8080
-      MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
     volumes:
       - normalization-data:/var/lib/normalization-agent
-      - ${MP_SIEM_DOCS_HOST_DIR:-./docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
-      - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk:ro
     depends_on:
       parser:
         condition: service_healthy
@@ -284,12 +278,9 @@ services:
       TAXONOMY_FACTORY_S3_REGION: us-east-1
       TAXONOMY_CLICKHOUSE_LAKE_DATABASE: factory_lake
       SEARXNG_BASE_URL: http://searxng:8080
-      MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
     volumes:
       - taxonomy-data:/var/lib/taxonomy-agent
       - factory-archive:/var/lib/taxonomy-agent/factory-archive
-      - ${MP_SIEM_DOCS_HOST_DIR:-./docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
-      - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk:ro
     depends_on:
       normalization:
         condition: service_healthy

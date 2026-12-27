@@ -17,11 +17,8 @@ x-parser-common: &parser-common
     SEARXNG_BASE_URL: http://searxng:8080
     PARSER_TRACE_PATH: /var/lib/parser-agent/traces/observations.jsonl
     PARSER_INGESTION_TRACE_DIR: /var/lib/parser-agent/ingestion
-    MP_SIEM_DOCS_DIR: /opt/mp-siem/docs
   volumes: &parser-volumes
     - parser-agent-data:/var/lib/parser-agent
-    - ${MP_SIEM_DOCS_HOST_DIR:-../../docs/mp_siem_28.0}:/opt/mp-siem/docs:ro
-    - ${MP_SIEM_SDK_HOST_ROOT:-./docker/mp-sdk}:/opt/mp-siem/sdk:ro
   restart: unless-stopped
 
 services:

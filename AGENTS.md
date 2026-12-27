@@ -42,13 +42,14 @@
   `agent_core` — только обкатанный/решённый владельцем; остальное живёт в
   агенте.
 - **Режимы Native/MP — физические границы пакетов.** MP-код живёт в `services/mp/`,
-  `agent/mp_tools.py` и `domain/mp/` каждого агента; domain/engine/storage
+  `agent/mp_tools.py`, `domain/mp/` и `storage/mp/` каждого агента; domain/engine/storage
   mode-neutral. Native-процесс не загружает MP SDK: композиционные корни
   выбирают runtime лениво (`runtime_class_for_mode` в фасаде `services.runtime`),
   режимное исполнение инжектится явно (`formula_executor`, режимный case-сервис),
-  а не ветвится внутри общего кода. Сканер — `checks/check-mode-boundaries.py`
-  (входит в fast-гейт): MP-импорт вне mp-модуля или явного transitional-allowlist
-  роняет гейт.
+  а не ветвится внутри общего кода; независимость проверяется subprocess-тестом
+  `tests/test_native_sdk_independence.py` + сканером `checks/check-mode-boundaries.py`
+  (входит в fast-гейт). MP-маунты и `MP_SIEM_DOCS_DIR` живут в `compose.mp.yaml`,
+  native compose-проект физических MP-материалов не содержит.
 - Новые таблицы/модули/имена — вместе с потребителем; «на всякий случай»
   запрещено (см. AGENTS слоёв).
 

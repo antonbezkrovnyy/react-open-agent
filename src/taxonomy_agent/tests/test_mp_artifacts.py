@@ -4,13 +4,16 @@ import json
 from types import SimpleNamespace
 import zipfile
 
+import pytest
+
+pytest.importorskip("mp_siem_sdk")
+
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from mp_siem_sdk import MpCompileReport, MpGraphArtifact, MpValidationReport
-import pytest
 
 from taxonomy_agent.agent.loop import run_suggest
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.domain.models.mapping import MappingResult
 from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 
@@ -100,8 +103,8 @@ def test_prepare_artifact_uses_independent_official_report(observation, monkeypa
             )
 
     sdk = Sdk()
-    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.get_mp_siem_sdk", lambda: sdk)
-    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.config_from_env", lambda: object())
+    monkeypatch.setattr("mp_siem_sdk.get_mp_siem_sdk", lambda: sdk)
+    monkeypatch.setattr("mp_siem_sdk.config_from_env", lambda: object())
     result = prepare_mp_artifact(
         observation,
         negative_evidence=["negative raw"],
@@ -176,7 +179,7 @@ def test_prepare_artifact_rejects_conflicting_parser_owned_mapping_output(observ
             called = True
             raise AssertionError("conflicting expected event must fail before SDK replay")
 
-    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.get_mp_siem_sdk", lambda: Sdk())
+    monkeypatch.setattr("mp_siem_sdk.get_mp_siem_sdk", lambda: Sdk())
     result = prepare_mp_artifact(
         observation,
         negative_evidence=[],
@@ -195,13 +198,13 @@ def test_prepare_artifact_rejects_conflicting_parser_owned_mapping_output(observ
 
 
 def test_failed_official_validation_creates_no_artifact(observation, monkeypatch):
-    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.config_from_env", lambda: object())
+    monkeypatch.setattr("mp_siem_sdk.config_from_env", lambda: object())
 
     class Sdk:
         def validate(self, formula, evidence, config):
             return MpValidationReport(ok=False, graph_ok=False, replay_ok=False)
 
-    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.get_mp_siem_sdk", lambda: Sdk())
+    monkeypatch.setattr("mp_siem_sdk.get_mp_siem_sdk", lambda: Sdk())
     result = prepare_mp_artifact(
         observation,
         negative_evidence=[],
@@ -243,7 +246,7 @@ def test_mp_controller_publishes_only_with_durable_artifact(
             "validation": make_artifact(observed).validation,
         }
 
-    monkeypatch.setattr("taxonomy_agent.agent.loop.prepare_mp_artifact", prepared)
+    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.prepare_mp_artifact", prepared)
     tools_by_name = {}
 
     class FakeAgent:
@@ -396,7 +399,7 @@ def test_mp_map_requires_artifact_for_active_mapping(taxonomy_service, observati
         "parser_release": 1,
         "normalization_release": 1,
     }
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="mp"), taxonomy_service=Service())) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="mp"), taxonomy_service=Service())) as client:
         missing = client.post("/v1/map", json=request)
         metadata = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=1)
         covered = client.post("/v1/map", json=request)
@@ -441,7 +444,7 @@ def test_latest_formula_source_returns_complete_latest_parser_set(taxonomy_servi
         assert item["formula_sha256"] == hashlib.sha256(FORMULA).hexdigest()
         assert set(item) == {"artifact_id", "parser_id", "taxonomy_release", "taxonomy", "formula_sha256", "formula"}
 
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
         response = client.get("/v1/mp-artifacts/latest-formulas")
     assert response.status_code == 200
     assert response.json() == {"ok": True, "items": items, "total": 3}
@@ -450,7 +453,7 @@ def test_latest_formula_source_returns_complete_latest_parser_set(taxonomy_servi
 def test_artifact_api_downloads_exact_bytes_and_package(taxonomy_service, observation):
     metadata = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=0)
     artifact_id = metadata["artifact_id"]
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="mp"), taxonomy_service=taxonomy_service)) as client:
         listed = client.get(f"/v1/mp-artifacts?runtime_run_id={RUNTIME_RUN_ID}")
         detail = client.get(f"/v1/mp-artifacts/{artifact_id}")
         formula = client.get(f"/v1/mp-artifacts/{artifact_id}/formula.xp")

@@ -31,6 +31,17 @@ function Invoke-Step([string]$project, [string]$filter) {
     }
 }
 
+# MP gate independence: MP suites must not reference native corpora at all.
+Push-Location (Join-Path $root 'src/parser_agent')
+try {
+    uv run python ../../checks/check-mp-no-native-corpus.py
+    if ($LASTEXITCODE -ne 0) {
+        $script:failed += 'check-mp-no-native-corpus'
+    }
+} finally {
+    Pop-Location
+}
+
 Invoke-Step 'parser_agent' 'mp and not acceptance and not native and not cross_agent'
 Invoke-Step 'normalization_agent' 'mp and not native and not cross_agent'
 Invoke-Step 'taxonomy_agent' 'mp and not infra and not native and not reference_mp_siem_8_0 and not reference_mp_siem_28_0 and not cross_agent'

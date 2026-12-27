@@ -1,17 +1,28 @@
 """Deterministic Taxonomy Registry review and narrowly gated maintenance apply."""
 
+from __future__ import annotations
+
 from collections import defaultdict
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from parser_agent.domain.models.primitives import canonical_hash
 from taxonomy_agent.domain.models.dream import TaxonomyDreamCandidate
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.research import list_feedback
-from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage import dream_artifacts, dream_runs
 from taxonomy_agent.storage.db import Session, engine, ensure_schema
 
-TaxonomyRuntime = RuntimeMpTaxonomy | RuntimeNativeTaxonomy
+if TYPE_CHECKING:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
+    TaxonomyRuntime = RuntimeMpTaxonomy | RuntimeNativeTaxonomy
+
+
+def _is_mp_service(service: object) -> bool:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
+    return isinstance(service, RuntimeMpTaxonomy)
 
 
 def review_registry(service: TaxonomyRuntime) -> dict:
@@ -52,7 +63,7 @@ def review_registry(service: TaxonomyRuntime) -> dict:
     return {
         "release": 0 if active is None else active.version,
         "normalization_release": normalization_release,
-        "registry_mode": "mp" if isinstance(service, RuntimeMpTaxonomy) else "factory",
+        "registry_mode": "mp" if _is_mp_service(service) else "factory",
         "read_only": True,
         "can_apply": False,
         "summary": {
@@ -75,7 +86,7 @@ def execute_dream(service: TaxonomyRuntime, *, apply: bool = False,
     stale = [item for item in report["candidates"] if item["kind"] == "stale_normalization_release"]
     if not stale:
         application = {"ok": True, "status": "unchanged", "version": report["release"], "refreshed_parsers": []}
-    elif isinstance(service, RuntimeMpTaxonomy):
+    elif _is_mp_service(service):
         application = service.refresh_normalization_release(lease_fence=lease_fence)
     else:
         application = {

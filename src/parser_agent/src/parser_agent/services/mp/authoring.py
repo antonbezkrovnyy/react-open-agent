@@ -4,9 +4,15 @@ from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
-from mp_siem_sdk import mp_profile_from_env
 from parser_agent.services.mp import runtime as mp_runtime
 from parser_agent.services.runtime import RuntimeParser, runtime
+
+
+def _mp_profile() -> str:
+    """Lazy MP profile resolution: native composition roots never load the SDK."""
+    from mp_siem_sdk import mp_profile_from_env
+
+    return mp_profile_from_env()
 
 
 class AuthoringMpParser:
@@ -76,9 +82,16 @@ class AuthoringMpParser:
             "trace_id": trace_metrics.get("trace_id"),
             "parser": replayed,
             "formula_sha256": response.formula_sha256,
-            "profile": mp_profile_from_env(),
+            "profile": _mp_profile(),
             "open_feedback": len(self.runtime.list_feedback("open", agent="parser")),
         }
+
+
+def _mp_profile() -> str:
+    """Lazy MP profile resolution: native composition roots never load the SDK."""
+    from mp_siem_sdk import mp_profile_from_env
+
+    return mp_profile_from_env()
 
 
 mp_authoring = AuthoringMpParser(runtime)

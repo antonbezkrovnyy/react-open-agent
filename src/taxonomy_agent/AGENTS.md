@@ -114,8 +114,9 @@ text/content_hash. Индекс
 
 ## Controller target modes и выбор reference
 
-- Модули MP-контура: `services/mp/{runtime,publication,ingestion,artifacts,normalization}.py`
-  и `agent/mp_tools.py`; `services.runtime` — нейтральный фасад с
+- Модули MP-контура: `services/mp/{runtime,publication,ingestion,artifacts,normalization}.py`,
+  `agent/mp_tools.py` и `storage/mp/artifacts.py` (MP-only persistence вне mode-neutral
+  storage-корня); `services.runtime` — нейтральный фасад с
   `runtime_class_for_mode` (ленивый MP-импорт: Factory-процесс не грузит MP SDK),
   shared `services.ingestion` диспатчит по `record["mode"]`.
 - `AuthoringMpTaxonomy.research`/`run_suggest` принимают `target_mode=native|mp` (default `native`).
@@ -238,7 +239,7 @@ text/content_hash. Индекс
   loopback. MP `compose.mp.yaml` добавляет один shared SDK sidecar для всех агентов без изменения
   агентского image; canonical formula/graph bytes сохраняет только Taxonomy. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE`, `TAXONOMY_TARGET_MODE=native|mp`
   и `TAXONOMY_TRACE_DIR` (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы
-  в `config.ApiSettings`. Factory при пустом target выбирает Native и очищает irrelevant MP reference;
+  в `config.Settings`. Factory при пустом target выбирает Native и очищает irrelevant MP reference;
   MP требует явные target и `TAXONOMY_REFERENCE`.
   Явный `native` в MP — только standalone mapping-only diagnostic; полный runtime и Gateway требуют
   `target_mode=mp` и downloadable XP.
