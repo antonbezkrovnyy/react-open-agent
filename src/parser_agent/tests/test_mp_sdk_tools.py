@@ -1,6 +1,6 @@
 import pytest
 
-from parser_agent.agent import tools
+from parser_agent.agent import mp_tools, tools
 from mp_siem_sdk import MpEvidenceCase, MpValidationReport
 
 
@@ -15,9 +15,9 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
             assert config == {"sdk": "test"}
             return MpValidationReport(ok=True, graph_ok=True, replay_ok=True)
 
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
-    report = tools.validate_mp_formula.func(
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
+    report = mp_tools.validate_mp_formula.func(
         "TEXT = 'example'",
         [MpEvidenceCase(case_id="one", raw="raw-one")],
     )
@@ -25,7 +25,7 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
     assert report["external_acceptance"] == "not_run"
 
     monkeypatch.setenv("MP_SIEM_DOCS_DIR", r"C:\Users\aa.bezkrovnyy\Downloads\test_agent\docs\mp_siem_28.0")
-    found = tools.search_mp_siem_reference.func("csv", limit=10)
+    found = mp_tools.search_mp_siem_reference.func("csv", limit=10)
     assert found["ok"] and any(item["title"] == "csv" for item in found["items"])
 
 
@@ -51,13 +51,13 @@ def test_successful_validation_attaches_exact_formula_proof(monkeypatch):
             )
 
     attached = {}
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
     monkeypatch.setattr(tools.runtime, "get_case", lambda case_id: None)
     monkeypatch.setattr(tools.runtime, "fill_case", lambda case_id, **slots: attached.update(slots) or {"ok": True})
     formula = "TEXT = 'example'"
     with tools.bind_observation_case("case-mp"):
-        report = tools.validate_mp_formula.func(formula, [
+        report = mp_tools.validate_mp_formula.func(formula, [
             MpEvidenceCase(case_id="one", raw="raw-one"),
             MpEvidenceCase(case_id="negative", raw="rejected-raw", expect="rejected"),
         ])
@@ -88,8 +88,8 @@ def test_validation_appends_prior_positive_evidence_for_same_parser(monkeypatch)
                 ) for case in evidence],
             )
 
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
     monkeypatch.setattr(tools.runtime, "get_case", lambda case_id: {
         "case_id": case_id,
@@ -97,13 +97,13 @@ def test_validation_appends_prior_positive_evidence_for_same_parser(monkeypatch)
     })
     monkeypatch.setattr(tools.runtime, "fill_case", lambda case_id, **slots: {"ok": True})
     monkeypatch.setattr(
-        tools.mp_cases,
+        mp_tools.mp_cases,
         "evidence_for_parser",
         lambda parser_id, profile, exclude_case_id: [MpEvidenceCase(case_id="prior", raw="raw-old")],
     )
 
     with tools.bind_observation_case("case-mp"):
-        report = tools.validate_mp_formula.func("TEXT = 'example'", [MpEvidenceCase(case_id="new", raw="raw-new")])
+        report = mp_tools.validate_mp_formula.func("TEXT = 'example'", [MpEvidenceCase(case_id="new", raw="raw-new")])
 
     assert seen == ["raw-new", "raw-old"]
     assert report["ok"] is True
@@ -121,9 +121,9 @@ def test_validation_rejects_normalization_or_taxonomy_assignments(monkeypatch):
                 cases=[MpCaseResult(case_id="one", ok=True, status="normalized", actual_event={"action": "deny"})],
             )
 
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
-    report = tools.validate_mp_formula.func("TEXT = 'example'", [MpEvidenceCase(case_id="one", raw="raw-one")])
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
+    report = mp_tools.validate_mp_formula.func("TEXT = 'example'", [MpEvidenceCase(case_id="one", raw="raw-one")])
     assert report["error"] == "mp_parser_scope_violation"
     assert report["violations"] == {"one": ["action"]}
 
@@ -152,13 +152,13 @@ def test_xp_only_submit_assembles_response_from_validated_case(monkeypatch):
     monkeypatch.setattr(tools.runtime, "mp_decision", lambda case_id, formula, profile: "new_formula")
     monkeypatch.setattr(tools.runtime, "mark_case_submitted", lambda case_id, response: {"ok": True})
     monkeypatch.setattr(tools.runtime, "list_feedback", lambda *args, **kwargs: [{"blocking": True, "evidence": ["raw"]}])
-    monkeypatch.setattr(tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
+    monkeypatch.setattr(mp_tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
         "ok": True,
         "status": "covered",
         "formula_sha256": formula_hash,
     })
 
-    selected = tools._submit_for_mode("mp")
+    selected = mp_tools._mp_submit_tool()
     accepted = selected.invoke({"case_id": "case-mp"})
     assert accepted["submitted"] is True
     assert accepted["decision"] == "new_formula"
@@ -176,7 +176,7 @@ def test_xp_only_submit_assembles_response_from_validated_case(monkeypatch):
     assert unknown["response"]["parser_id"] is None
 
     monkeypatch.setattr(tools.runtime, "mp_case_status", lambda case_id: {"outstanding": [], "next_action": "submit"})
-    monkeypatch.setattr(tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
+    monkeypatch.setattr(mp_tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
         "ok": False,
         "status": "ambiguous",
         "matches": [{"parser_id": "other.parser"}],

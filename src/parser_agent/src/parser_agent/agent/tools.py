@@ -1,7 +1,6 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 import functools
-import hashlib
 import json
 import re
 from typing import Annotated, get_args, get_origin, Literal
@@ -17,7 +16,6 @@ from parser_agent.domain import (
     ResearchReport,
     explain_error,
 )
-from parser_agent.services.mp import cases as mp_cases, runtime as mp_runtime
 from parser_agent.services.runtime import runtime
 from parser_agent.engine import (
     authoring_issues,
@@ -30,12 +28,11 @@ from parser_agent.engine import (
     validate_components,
     validate_snapshot,
 )
-from parser_agent.domain.models import Atom, Composite, FieldSpec, MpParserResponse, PARSER_OBSERVATION_FIELDS, ParserDefinition
+from parser_agent.domain.models import Atom, Composite, FieldSpec, ParserDefinition
 from parser_agent.domain.models import Literal as LiteralComponent
 from parser_agent.domain.models.tool_results import ToolResult
-from parser_agent.services.semantic import embedding_client, model_name, search as semantic_search
+from parser_agent.services.semantic import search as semantic_search
 from parser_agent.services.websearch import searxng_search
-from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search, mp_profile_from_env
 
 from .modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
 from .validation import check_response
@@ -806,116 +803,9 @@ def submit(case_id: str) -> dict:
     }
 
 
-@registry_tool()
-def search_mp_siem_reference(query: str, limit: int = 8, snippet_chars: int = 500) -> dict:
-    """Searches official MP docs: exact AND terms first, then a ranked OR fallback."""
-    return get_reference_search(
-        embedding_client=embedding_client(),
-        embedding_model=model_name(),
-    ).search(query, limit=limit, snippet_chars=snippet_chars)
-
-
-@registry_tool()
-def get_mp_siem_reference_page(page: str, offset: int = 0, limit_chars: int = 6000) -> dict:
-    """Reads one official reference page with exact offsets and pagination metadata."""
-    return get_reference_search().get_page(page, offset=offset, limit_chars=limit_chars)
-
-
-@registry_tool()
-def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
-    """Builds any XP formula with rcc and replays evidence through normalizer-cli.
-
-    Environment supplies SDK paths owned by the controller. Prior positive evidence for the
-    same parser is appended automatically, so a revision cannot drop existing coverage.
-    The result separates graph compilation, per-case replay and external acceptance;
-    no custom XP interpreter is used. On failure, read exact diagnostics instead of blind bisection.
-    """
-    case_id = _OBSERVATION_CASE_ID.get()
-    if case_id:
-        case = runtime.get_case(case_id)
-        if case is not None:
-            form = case["form"]
-            parser_id = form.get("mp_parser_id")
-            profile = form.get("mp_profile") or mp_profile_from_env()
-            if parser_id:
-                previous = mp_cases.evidence_for_parser(parser_id, profile, exclude_case_id=case_id)
-                known_raws = {case.raw for case in evidence}
-                evidence = [*evidence, *(item for item in previous if item.raw not in known_raws)]
-    report = get_mp_siem_sdk().validate(formula, evidence, config_from_env())
-    payload = report.model_dump(mode="json")
-    if report.ok and report.graph_ok and report.replay_ok:
-        violations = {
-            case.case_id: sorted((case.actual_event or {}).keys())
-            for case in report.cases
-            if case.status == "normalized" and set((case.actual_event or {}).keys()) != PARSER_OBSERVATION_FIELDS
-        }
-        if violations:
-            return {
-                "ok": False,
-                "error": "mp_parser_scope_violation",
-                "message": "Parser replay must produce only msgid and time; all other assignments are forbidden.",
-                "violations": violations,
-                "validation": payload,
-            }
-    case_id = _OBSERVATION_CASE_ID.get()
-    if case_id and report.ok and report.graph_ok and report.replay_ok:
-        attached = runtime.fill_case(
-            case_id,
-            mp_formula=formula,
-            mp_validated_formula_sha256=hashlib.sha256(formula.encode("utf-8")).hexdigest(),
-            mp_negative_evidence=sorted({case.raw for case in evidence if case.expect == "rejected"}),
-        )
-        if not attached.get("ok"):
-            return {**attached, "validation": payload}
-        payload["case_attached"] = True
-    return payload
-
-
-@registry_tool()
-def search_mp_formula_cases(parser_id: str = "", family: str = "", limit: int = 3) -> dict:
-    """Find bounded same-profile submitted formula candidates before designing a new one."""
-    return mp_cases.search_mp_cases(parser_id=parser_id, family=family, limit=limit)
-
-
-@registry_tool()
-def get_mp_formula_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
-    """Read one scoped formula candidate; every reuse still needs fresh official replay."""
-    return mp_cases.get_mp_case(case_id, parser_id=parser_id, family=family)
-
 
 def _case_tool_for_mode(target_mode: TargetMode):
-    """Bind controller target to set_case without exposing a model-controlled mode argument."""
-    if target_mode == "mp":
-        def checked_xp_case(
-            case_id: str,
-            log_description: str | None = None,
-            reason: str | None = None,
-            parser_id: str | None = None,
-            family: str | None = None,
-            mp_formula: str | None = None,
-        ):
-            scope_error = _case_scope_error(case_id)
-            if scope_error is not None:
-                return ToolResult.model_validate(scope_error).model_dump(mode="json")
-            filled = runtime.fill_case(
-                case_id,
-                log_description=log_description,
-                reason=reason,
-                mp_parser_id=parser_id,
-                mp_family=family,
-                mp_formula=mp_formula,
-            )
-            if not filled.get("ok"):
-                return filled
-            return runtime.mp_case_status(case_id)
-
-        return RegistryTool.from_function(
-            checked_xp_case,
-            name="set_case",
-            description="Fill XP-only case metadata and formula.xp; Native fields are not accepted.",
-            mutates=True,
-        )
-
+    """Bind Native controller target to set_case without exposing a mode argument."""
     def checked_set_case(**arguments):
         rejected = case_argument_error(target_mode, arguments)
         if rejected is not None:
@@ -933,114 +823,6 @@ def _case_tool_for_mode(target_mode: TargetMode):
     )
 
 
-def _mp_case_status(case_id: str) -> dict:
-    scope_error = _case_scope_error(case_id)
-    if scope_error is not None:
-        return scope_error
-    return runtime.mp_case_status(case_id)
-
-
-def _submit_for_mode(target_mode: TargetMode):
-    if target_mode == "native":
-        return submit
-
-    def checked_submit(case_id: str, unknown: bool = False):
-        scope_error = _case_scope_error(case_id)
-        if scope_error is not None:
-            return ToolResult.model_validate(scope_error).model_dump(mode="json")
-        case = runtime.get_case(case_id)
-        if case is None:
-            return {"ok": False, "error": "case_not_found", "case_id": case_id}
-        form = case["form"]
-        if not (form.get("log_description") or "").strip():
-            return {"ok": False, "error": "missing_log_description"}
-        if not (form.get("reason") or "").strip():
-            return {"ok": False, "error": "case_form_incomplete", "outstanding": ["reason"]}
-        if unknown:
-            open_feedback = runtime.list_feedback("open", agent="parser")
-            if not any(item["blocking"] and case["raw"] in item["evidence"] for item in open_feedback):
-                return {
-                    "ok": False,
-                    "error": "missing_unknown_feedback",
-                    "recovery": "Report the precise blocking limitation with this RAW before unknown submit.",
-                }
-            response = MpParserResponse(
-                decision="unknown",
-                log_description=form["log_description"],
-                reason=form["reason"],
-            )
-        else:
-            status = runtime.mp_case_status(case_id)
-            if status["outstanding"]:
-                code = (
-                    "mp_formula_validation_required"
-                    if {"mp_formula", "official_validation"}.intersection(status["outstanding"])
-                    else "case_form_incomplete"
-                )
-                return {
-                    "ok": False,
-                    "error": code,
-                    "outstanding": status["outstanding"],
-                    "next_action": status["next_action"],
-                }
-            formula = form["mp_formula"]
-            try:
-                profile = mp_profile_from_env()
-            except ValueError as error:
-                return {"ok": False, "error": str(error)}
-            if form.get("mp_profile") != profile:
-                return {"ok": False, "error": "mp_formula_validation_required"}
-            response = MpParserResponse(
-                decision=runtime.mp_decision(case_id, formula, profile),
-                parser_id=form["mp_parser_id"],
-                family=form["mp_family"],
-                log_description=form["log_description"],
-                reason=form["reason"],
-                formula_sha256=hashlib.sha256(formula.encode("utf-8")).hexdigest(),
-            )
-        if response.decision != "unknown":
-            replayed = mp_runtime.execute_observation(
-                case["raw"],
-                candidate={
-                    "case_id": case_id,
-                    "parser_id": response.parser_id,
-                    "family": response.family,
-                    "profile": profile,
-                    "formula": formula,
-                    "formula_sha256": response.formula_sha256,
-                },
-            )
-            if not replayed.get("ok"):
-                return {
-                    "ok": False,
-                    "error": replayed.get("error") or (
-                        "ambiguous_parser_selection" if replayed.get("status") == "ambiguous" else "authoring_replay_failed"
-                    ),
-                    "matches": replayed.get("matches", []),
-                }
-            if replayed.get("formula_sha256") != response.formula_sha256:
-                return {"ok": False, "error": "authoring_replay_failed", "matches": [replayed]}
-        marked = runtime.mark_case_submitted(case_id, response)
-        if not marked.get("ok"):
-            return marked
-        return {
-            "ok": True,
-            "submitted": True,
-            "case_id": case_id,
-            "decision": response.decision,
-            "parser_id": response.parser_id,
-            "response": response.model_dump(mode="json"),
-        }
-
-    return RegistryTool.from_function(
-        checked_submit,
-        name=submit.name,
-        description="Submit an XP-only case; accepted outcomes require exact official formula proof.",
-        mutates=True,
-        return_direct=True,
-    )
-
-
 def registry_tools(target_mode: TargetMode = "native") -> list:
     """Return disjoint Native ParserDefinition or XP-only authoring operations."""
     validate_target_mode(target_mode)
@@ -1049,23 +831,10 @@ def registry_tools(target_mode: TargetMode = "native") -> list:
             inspect, web_search, execute, save_draft, preview_draft, remove_components,
             validate_draft, publish_draft, feedback, explain, _case_tool_for_mode(target_mode), case_status, submit,
         ]
-    return [
-        web_search,
-        feedback,
-        explain,
-        _case_tool_for_mode(target_mode),
-        RegistryTool.from_function(
-            _mp_case_status,
-            name="case_status",
-            description="Show XP-only case metadata and official-validation readiness.",
-        ),
-        _submit_for_mode(target_mode),
-        search_mp_siem_reference,
-        get_mp_siem_reference_page,
-        search_mp_formula_cases,
-        get_mp_formula_case,
-        validate_mp_formula,
-    ]
+    from .mp_tools import registry_mp_tools
+
+    return registry_mp_tools()
+
 
 
 # Compatibility name for callers that iterate the default controller tool surface.
