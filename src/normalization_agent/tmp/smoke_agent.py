@@ -21,10 +21,11 @@ os.environ.pop("PARSER_SEMANTIC_MODE", None)  # боевой smoke не откл
 
 from dotenv import load_dotenv  # noqa: E402
 
-load_dotenv(HERE.parents[1] / ".env.neuraldeep")
-# Settings читает dotenv по PARSER_ENV_FILE и отдаёт его значения как init-kwargs,
-# которые старше env-переменных: без явного указания cwd-.env пакета (stale jet.su)
-# перекрыл бы боевой Neuraldeep-конфиг.
+# Единый приоритет D-P3: process env важнее env-файла, поэтому боевые значения
+# из .env.neuraldeep загружаются в os.environ с override=True — так протухший
+# shell-экспорт не побеждает neuraldeep-конфиг, а PARSER_ENV_FILE остаётся пином
+# для дочерних процессов и остальных агентов.
+load_dotenv(HERE.parents[1] / ".env.neuraldeep", override=True)
 os.environ["PARSER_ENV_FILE"] = str(HERE.parents[1] / ".env.neuraldeep")
 
 from parser_agent.services.runtime import runtime as parser_runtime  # noqa: E402

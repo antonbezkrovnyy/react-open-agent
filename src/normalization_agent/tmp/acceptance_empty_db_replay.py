@@ -440,7 +440,7 @@ def _fresh_replay(corpus: Path, run_name: str, compare: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--corpus", type=Path, default=PARSER_ROOT / "tests" / "data" / "artifact_cisco_firewall.log")
+    parser.add_argument("--corpus", type=Path, default=HERE.parents[2] / "test_data" / "artifact_cisco_firewall.log")
     parser.add_argument("--run-name", default=DEFAULT_RUN_NAME)
     parser.add_argument("--reset", action="store_true", help="Reset parser_test and run live initial normalization")
     parser.add_argument("--replay-only", action="store_true", help="Replay the active release in this fresh process")
