@@ -33,6 +33,7 @@ Invoke-Step 'parser_agent' @(
     'uv run ruff check src',
     'uv run pyright',
     'uv run lint-imports',
+    'uv run python ../../checks/check-mode-boundaries.py parser_agent',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
     'uv run pytest -q -m "not db and not acceptance and not native and not mp and not cross_agent" -n 2'
@@ -42,6 +43,7 @@ Invoke-Step 'normalization_agent' @(
     'uv run ruff check src',
     'uv run pyright',
     'uv run lint-imports',
+    'uv run python ../../checks/check-mode-boundaries.py normalization_agent',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
     'uv run pytest -q -m "not db and not native and not mp and not cross_agent" -n 2'
@@ -51,6 +53,7 @@ Invoke-Step 'taxonomy_agent' @(
     'uv run ruff check src',
     'uv run pyright',
     'uv run lint-imports',
+    'uv run python ../../checks/check-mode-boundaries.py taxonomy_agent',
     'uv run python scripts/check_domain_docs.py',
     'uv run python scripts/check_error_codes.py',
     'uv run pytest -q -m "not db and not infra and not native and not mp and not reference_mp_siem_8_0 and not reference_mp_siem_28_0 and not cross_agent"'
