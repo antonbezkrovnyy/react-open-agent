@@ -166,6 +166,23 @@
   refresh-parser-pins, затем re-parse/re-prove captures на текущем release; research
   профиля — не более одного на строку, family retry остаётся последним рубежом.
 
+### Четвёртый живой прогон cisco (run №4) — найден триггер taxonomy-авторинга
+
+- Прогон дошёл до taxonomy-стадии у всех семейств, но ВСЕ 12 упали на
+  `taxonomy:factory_mapping_not_found:<parser>:<norm_release>:<line>`, при этом
+  research taxonomy запустился только один раз (1 factory release — маппинг
+  `cisco.asa.acl_106100_denied`), один архитектурный отказ
+  `normalization_research:normalization_maintenance_failed`.
+- **Причина:** factory map возвращает отказы в `FactoryExecutionResult.errors` в формате
+  `code:detail` (`factory_mapping_not_found:<parser>:<release>`, `engine/factory.py:712`),
+  а триггер авторинга в runner сверял голый код точным вхождением в `MAPPING_ERRORS` —
+  taxonomy research не запускался ни для кого. **Фикс:** prefix-матчинг кодов (коммит выше).
+- **`normalization_maintenance_failed`** — native research при наличии stale-пинов
+  запускает dream-maintenance (refresh+publish); публикация под конкурирующими
+  research'ами может проигрывать гонку. Тот же P3-класс шва; пока поглощается
+  family retry, при систематике — сериализация `RUNNER_NORMALIZATION_WORKERS=1`
+  (parser research остаётся параллельным — это самый длинный полюс).
+
 ## 2026-12-25
 
 ### S10: incremental trace isolation
