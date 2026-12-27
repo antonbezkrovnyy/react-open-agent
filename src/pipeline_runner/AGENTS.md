@@ -30,8 +30,10 @@
 uv run ruff check src tests
 uv run pyright
 uv run pytest -q
-uv run lint-imports
 ```
+
+(import-linter к пакету не применяется — запрещённые импорты внешние; границу держит
+AST-тест `tests/test_boundaries.py`.)
 
 Пакет входит в `checks/check-fast.ps1`. Живые прогоны запускаются против
 compose-проектов из `src/pipeline_runner/tmp/` (gitignored) — evidence в `PROGRESS.md`.

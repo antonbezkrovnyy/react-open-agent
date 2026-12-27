@@ -427,5 +427,6 @@ def _first_error(payload: dict[str, Any]) -> str:
 
 
 def _normalization_payload(normalized: dict[str, Any]) -> dict[str, Any]:
-    """Full NormalizationResult for the taxonomy typed contract."""
-    return normalized
+    """NormalizationResult without the API-added release/run wrappers (extra=forbid contract)."""
+    wrappers = {"parser_release", "normalization_release", "runtime_run_id"}
+    return {key: value for key, value in normalized.items() if key not in wrappers}
