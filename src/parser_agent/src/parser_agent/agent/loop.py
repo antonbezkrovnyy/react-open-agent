@@ -1,13 +1,15 @@
 from dataclasses import dataclass, field
 import json
 import time
+from typing import Any, cast
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from pydantic import ValidationError
 
-from parser_agent.domain.models import ParserResponse
+from parser_agent.domain.models import MpParserResponse, ParserResponse
 from parser_agent.services import feedback
 from .tools import MUTATING_TOOLS, bind_observation_case
+from agent_core.limits import AgentLimits, AgentMetrics
 from agent_core.loop import RunState, handle_tool_result, register_tool_call
 from agent_core.prompting import completion_recovery, unwrap_json_fence as unwrap_json_fence  # ре-экспорт для entrypoints/dream
 from agent_core.trajectory import TrajectoryRecorder
@@ -29,25 +31,41 @@ def validation_error_response(
     code: str = "invalid_response",
     message: str = "Исправь только ParserResponse по схеме; не повторяй исследование.",
 ) -> str:
-    details = [{
-        "parameter": ".".join(str(part) for part in item["loc"]) or "arguments",
-        "problem": item["msg"],
-        "received": repr(item.get("input"))[:500],
-    } for item in validation_error_details(error)]
+    details = []
+    for item in validation_error_details(error):
+        detail = {
+            "parameter": ".".join(str(part) for part in item["loc"]) or "arguments",
+            "problem": item["msg"],
+            "received": repr(item.get("input"))[:500],
+        }
+        if "parser_id_family_mismatch" in item["msg"]:
+            detail["valid_example"] = {
+                "parser_id": "vendor.product.message.variant",
+                "family": "vendor.product.message",
+            }
+        details.append(detail)
     return error_response(code, message, invalid_parameters=details)
 
 
 @dataclass
 class _RunState(RunState):
-    limits: dict = field(default_factory=dict)
+    limits: dict[str, Any] = field(default_factory=dict)
     started: float = 0.0
-    budget: dict = field(default_factory=dict)
+    budget: dict[str, Any] = field(default_factory=dict)
     case_id: str = ""
     submitted_response: dict | None = None
+    failed_validation: tuple[str, str] | None = None
+    failed_validation_count: int = 0
+    model_feedback_ids: list[int] = field(default_factory=list)
 
 
 def _check_limits(state: _RunState) -> None:
-    check_agent_limits(state.budget, state.tool_calls, state.started, state.limits)
+    check_agent_limits(
+        cast(AgentMetrics, state.budget),
+        state.tool_calls,
+        state.started,
+        cast(AgentLimits, state.limits),
+    )
 
 
 def _handle_tool_result(
@@ -66,6 +84,39 @@ def _handle_tool_result(
         ),
     )
     payload = outcome.payload
+    if not outcome.failed and outcome.operation_name in {"save_draft", "remove_components"}:
+        draft_id = payload.get("draft_id")
+        if draft_id and (state.failed_validation is None or draft_id != state.failed_validation[0]):
+            state.failed_validation = None
+            state.failed_validation_count = 0
+    if outcome.operation_name == "validate_draft":
+        if payload.get("ok") is True:
+            state.failed_validation = None
+            state.failed_validation_count = 0
+        elif payload.get("draft_id"):
+            arguments = json.loads(outcome.operation[1])["args"] if outcome.operation is not None else {}
+            signature = (payload["draft_id"], arguments.get("scope", "release"))
+            if signature == state.failed_validation:
+                state.failed_validation_count += 1
+            else:
+                state.failed_validation = signature
+                state.failed_validation_count = 1
+            if state.failed_validation_count >= 2:
+                state.pending_correction = error_response(
+                    "draft_validation_no_progress",
+                    "Этот draft и scope уже дали failed validation. Не повторяй validate_draft или no-op save_draft: "
+                    "сначала измени failing component по issues и получи новый draft_id.",
+                    draft_id=payload["draft_id"],
+                    scope=signature[1],
+                    issues=[{
+                        key: issue.get(key)
+                        for key in ("kind", "name", "parser_id", "error")
+                    } for issue in payload.get("issues", [])[:10]],
+                )
+    if not outcome.failed and outcome.operation_name == "feedback" and payload.get("id") is not None:
+        arguments = json.loads(outcome.operation[1])["args"] if outcome.operation is not None else {}
+        if arguments.get("action") == "report":
+            state.model_feedback_ids.append(payload["id"])
     if payload.get("submitted") is True and payload.get("response") is not None:
         if outcome.operation_name == "submit" and payload.get("case_id") == state.case_id:
             # Только submit текущего case может завершить наблюдение.
@@ -185,6 +236,15 @@ def _issue_recovery(
     return messages
 
 
+def _resolve_model_feedback(response: ParserResponse | MpParserResponse, state: _RunState) -> None:
+    """Close only feedback reported by this case after a proven non-unknown submit."""
+    if response.decision != "unknown":
+        feedback.resolve_recovered(
+            state.model_feedback_ids,
+            "Submit текущего case прошёл все Registry checks.",
+        )
+
+
 def run_step(
     agent,
     history: list[BaseMessage],
@@ -195,7 +255,8 @@ def run_step(
     compact_tools: bool = False,
     model_metrics: dict | None = None,
     trajectory: TrajectoryRecorder | None = None,
-) -> ParserResponse:
+    response_type: type[ParserResponse] | type[MpParserResponse] = ParserResponse,
+) -> Any:
     if trajectory is not None:
         trajectory.record("step_start", raw=raw, case_id=case_id)
     messages = history
@@ -216,7 +277,7 @@ def run_step(
             )
             if state.submitted_response is not None:
                 # Форма собрана submit-ом: ответ уже прошёл гейт в инструменте.
-                response = ParserResponse.model_validate(state.submitted_response)
+                response = response_type.model_validate(state.submitted_response)
             else:
                 if final_state is None:
                     raise RuntimeError("Агент не вернул финальное состояние")
@@ -234,6 +295,7 @@ def run_step(
                 messages = _issue_recovery(issue, final_state, raw, trajectory, runner_feedback_ids)
                 continue
             feedback.resolve_recovered(runner_feedback_ids, "Submit текущего case прошёл все Registry checks.")
+            _resolve_model_feedback(response, state)
             if trajectory is not None:
                 trajectory.record("response_accepted", case_id=case_id, response=response.model_dump(mode="json"))
             history.append(AIMessage(content=response.model_dump_json()))

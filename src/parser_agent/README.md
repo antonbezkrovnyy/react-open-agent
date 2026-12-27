@@ -34,10 +34,13 @@ pydantic-моделями домена (`domain/models/`: registry.py — рее
 агента), а исполняются движком (`engine/`, regex + собственный tree-matcher).
 
 Standalone controller требует явный `target_mode=native|mp` через `--target-mode` или
-`PARSER_TARGET_MODE`; неявного `native` нет. В режиме `mp` агент дополнительно работает с
-`formula.xp` через независимый `mp_siem_sdk`: компиляция и replay выполняются только
-официальными `rcc` и `normalizer-cli`. Собственного XP интерпретатора у parser_agent нет;
-MP formula не заменяет Native Registry. Границы описаны в `AGENTS.md` и `REFERENCE.md`.
+`PARSER_TARGET_MODE`; неявного `native` нет. Режимы разделены: Native использует встроенную grammar
+и Registry releases, а MP работает только с parsing-only `formula.xp` и validated XP case history через
+независимый `mp_siem_sdk`. Parser владеет только `TEXT`, captures, `msgid` и проекцию `time` из захваченного
+timestamp без timezone conversion; остальные assignments принадлежат Normalization/Taxonomy.
+Компиляция и replay выполняются официальными `rcc` и `normalizer-cli`;
+собственного XP интерпретатора у parser_agent нет. В MP не создаются Native ParserDefinition, drafts или releases.
+Границы описаны в `AGENTS.md` и `REFERENCE.md`.
 
 ## Что требуется для работы
 

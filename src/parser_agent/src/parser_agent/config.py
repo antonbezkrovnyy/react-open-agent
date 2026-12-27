@@ -20,6 +20,9 @@ from agent_core.llm import DEFAULT_BASE_URL, DEFAULT_MODEL
 
 EXTERNAL_ADAPTER_ENV = (
     "MP_SIEM_DOCS_DIR",
+    "MP_SIEM_SDK_URL",
+    "MP_SIEM_SDK_PROFILE",
+    "MP_SIEM_SDK_API_BEARER_TOKEN",
     "MP_SIEM_SDK_NORMALIZER_CLI",
     "MP_SIEM_SDK_RCC",
     "MP_SIEM_SDK_TAXONOMY",
@@ -30,6 +33,8 @@ EXTERNAL_ADAPTER_ENV = (
     "MP_SIEM_SDK_DOTNET_ROOT",
     "MP_SIEM_SDK_TIMEOUT_SECONDS",
     "MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS",
+    "MP_SIEM_SDK_PROCESS_RETRIES",
+    "MP_SIEM_SDK_RETRY_BACKOFF_SECONDS",
     "MP_SIEM_SDK_MAX_CASES",
     "MP_SIEM_SDK_MAX_FORMULA_BYTES",
     "MP_SIEM_SDK_MAX_RAW_BYTES",
@@ -62,7 +67,7 @@ class Settings(BaseSettings):
     embedding_api_key: str | None = Field(default=None, validation_alias="EMBED_API_KEY")
     embedding_timeout_seconds: float = Field(default=30, gt=0, validation_alias="EMBED_TIMEOUT_SECONDS")
     embedding_max_retries: int = Field(default=2, ge=0, validation_alias="EMBED_MAX_RETRIES")
-    embedding_batch_size: int = Field(default=64, gt=0, validation_alias="PARSER_EMBED_BATCH_SIZE")
+    embedding_batch_size: int = Field(default=32, gt=0, validation_alias="PARSER_EMBED_BATCH_SIZE")
     embedding_search_timeout_seconds: float = Field(
         default=8, gt=0, validation_alias="PARSER_EMBED_SEARCH_TIMEOUT_SECONDS",
     )

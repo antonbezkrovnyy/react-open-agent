@@ -110,6 +110,15 @@ parser-corpus <file> --target-mode native|mp --run-name NAME [--start-line N] [-
 Progress: `tmp/NAME.progress.jsonl`. Summaries: `NAME.initial.summary.json` или
 `NAME.replay.summary.json`. `PARSER_TRACE_PATH` задаёт append-only JSONL всех
 observations. `parser_ok` и `maintenance_ok` независимы; общий `ok` — их конъюнкция.
+В `--target-mode mp` используется отдельный `entrypoints/mp_corpus.py`: RAW проходит только через
+validated XP formulas и official `rcc/normalizer-cli`; Native Registry/releases/Dream не вызываются.
+Unknown строки идут в XP-only research, затем повторный полный official replay. Replay исполняется
+порциями до 100 RAW: каждая formula компилируется один раз на порцию, official streaming batch возвращает
+независимый verdict для каждой RAW; после новой formula повторяются только unknown текущей порции.
+Финальный проход заново проверяет весь выбранный corpus всеми formulas. Parser владеет только `TEXT`,
+captures, `msgid` и проекцию `time` из захваченного timestamp без timezone conversion; остальные assignments
+относятся к Normalization/Taxonomy. Revisions проверяются newest-first с fallback к старой рабочей revision;
+несколько разных parser IDs, нормализовавших RAW, — `ambiguous`.
 
 ## Dream runbook
 

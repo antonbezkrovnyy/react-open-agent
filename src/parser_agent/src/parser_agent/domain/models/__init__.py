@@ -39,6 +39,9 @@ from .requirements import ExtractionContract, ExtractionGolden, ExtractionRequir
 from .errors import ERROR_CATALOG, ErrorSpec, explain_error
 from .research import (
     FormatFeature,
+    MP_XP_FAMILY,
+    MpParserResponse,
+    PARSER_OBSERVATION_FIELDS,
     ParserResponse,
     Pitfall,
     ResearchReport,
@@ -83,6 +86,9 @@ __all__ = [
     "Uncertainty",
     "ResearchReport",
     "ParserResponse",
+    "MpParserResponse",
+    "MP_XP_FAMILY",
+    "PARSER_OBSERVATION_FIELDS",
     # каталог кодов ошибок
     "ErrorSpec",
     "ERROR_CATALOG",

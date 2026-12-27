@@ -38,7 +38,7 @@
 | `EMBED_API_KEY` | `None` | Embedding credential; fallback — `PARSER_AI_API_KEY` |
 | `EMBED_TIMEOUT_SECONDS` | `30` | `> 0`, embedding request timeout |
 | `EMBED_MAX_RETRIES` | `2` | `>= 0` |
-| `PARSER_EMBED_BATCH_SIZE` | `64` | `> 0`, документов на indexing batch |
+| `PARSER_EMBED_BATCH_SIZE` | `32` | `> 0`, документов на indexing batch |
 | `PARSER_EMBED_SEARCH_TIMEOUT_SECONDS` | `8` | `> 0`, query embedding timeout |
 
 ## SearXNG / документация
@@ -167,7 +167,9 @@ Dream locks, baselines и dead-letter backoff разделены по `native|mp
 | `PARSER_API_PUBLISH_PORT` | `8800` | Loopback host port API |
 | `PARSER_DOCKER_DATABASE_URL` | внутренний `postgres:5432/parser` | Опциональный external DB DSN для контейнеров |
 | `MP_SIEM_DOCS_HOST_DIR` | `../../docs/mp_siem_28.0` | Read-only host docs mount |
-| `MP_SIEM_SDK_HOST_ROOT` | `./docker/mp-sdk` | Read-only official SDK mount |
+| `MP_SIEM_SDK_HOST_ROOT` | `./docker/mp-sdk` | Read-only sidecar supporting-files mount |
+| `MP_SIEM_SDK_DIST_HOST_DIR` | `./docker/mp-sdk` | Каталог с official SDK tar.gz только для сборки sidecar |
+| `PARSER_MP_SDK_BEARER_TOKEN` | пусто | Optional bearer standalone Parser ↔ sidecar |
 
 ## Официальный MP SIEM SDK
 
@@ -178,6 +180,9 @@ Dream locks, baselines и dead-letter backoff разделены по `native|mp
 
 | Env | Default |
 |---|---|
+| `MP_SIEM_SDK_URL` | `None`; явный remote sidecar URL, без fallback на local execution |
+| `MP_SIEM_SDK_PROFILE` | **обязателен в remote mode**: `mp_siem_8.0` или `mp_siem_28.0` |
+| `MP_SIEM_SDK_API_BEARER_TOKEN` | `None`; optional bearer для sidecar, не входит в request/fingerprints |
 | `MP_SIEM_SDK_NORMALIZER_CLI` | **обязателен для official runtime** |
 | `MP_SIEM_SDK_RCC` | **обязателен для official compile** |
 | `MP_SIEM_SDK_TAXONOMY` | **обязателен** |
@@ -188,6 +193,8 @@ Dream locks, baselines и dead-letter backoff разделены по `native|mp
 | `MP_SIEM_SDK_DOTNET_ROOT` | `None` |
 | `MP_SIEM_SDK_TIMEOUT_SECONDS` | `30` |
 | `MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS` | `120` |
+| `MP_SIEM_SDK_PROCESS_RETRIES` | `2` |
+| `MP_SIEM_SDK_RETRY_BACKOFF_SECONDS` | `0.2` |
 | `MP_SIEM_SDK_MAX_CASES` | `100` |
 | `MP_SIEM_SDK_MAX_FORMULA_BYTES` | `1000000` |
 | `MP_SIEM_SDK_MAX_RAW_BYTES` | `1000000` |

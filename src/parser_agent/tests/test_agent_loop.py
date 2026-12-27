@@ -33,6 +33,25 @@ def test_validation_error_details_are_json_safe():
     assert "value is not acceptable" in response["invalid_parameters"][0]["problem"]
 
 
+@pytest.mark.mp
+def test_parser_id_family_error_includes_valid_example():
+    from parser_agent.domain import MpParserResponse
+
+    with pytest.raises(ValidationError) as captured:
+        MpParserResponse(
+            decision="new_formula",
+            parser_id="cisco_asa.syslog",
+            family="other",
+            reason="test",
+            formula_sha256="a" * 64,
+        )
+    response = json.loads(validation_error_response(captured.value, code="invalid_tool_arguments"))
+    assert response["invalid_parameters"][0]["valid_example"] == {
+        "parser_id": "vendor.product.message.variant",
+        "family": "vendor.product.message",
+    }
+
+
 def run_state() -> _RunState:
     return _RunState(
         limits={"max_model_calls": 40, "max_tool_calls": 80, "deadline_seconds": 600},
@@ -66,6 +85,35 @@ def test_repeated_mutation_failure_stops_run():
     assert state.pending_correction is not None
     with pytest.raises(RuntimeError, match="repeated_failed_tool_operation"):
         exchange(state, "save_draft", "d1", '{"ok": false, "error": "invalid_draft"}')
+
+
+def test_repeated_validation_of_unchanged_draft_requires_a_content_change():
+    state = run_state()
+    failed = json.dumps({
+        "ok": False,
+        "draft_id": "draft-stalled",
+        "issues": [{"kind": "positive_evidence", "error": "missing_required_fields:hit_cnt"}],
+    })
+    exchange(state, "validate_draft", "v1", failed, case_id="c1", scope="release")
+    assert state.failed_validation_count == 1
+    exchange(state, "validate_draft", "v2", failed, case_id="c1", scope="release")
+    correction = json.loads(state.pending_correction)
+    assert correction["error"] == "draft_validation_no_progress"
+    assert correction["draft_id"] == "draft-stalled"
+
+    state.pending_correction = None
+    exchange(state, "save_draft", "s1", '{"ok": true, "draft_id": "draft-stalled"}', case_id="c1")
+    exchange(state, "validate_draft", "v3", failed, case_id="c1", scope="release")
+    assert state.failed_validation_count == 3
+    assert json.loads(state.pending_correction)["error"] == "draft_validation_no_progress"
+
+    state.pending_correction = None
+    exchange(state, "save_draft", "s2", '{"ok": true, "draft_id": "draft-changed"}', case_id="c1")
+    changed_failed = json.dumps({**json.loads(failed), "draft_id": "draft-changed"})
+    exchange(state, "validate_draft", "v4", changed_failed, case_id="c1", scope="release")
+    assert state.failed_validation == ("draft-changed", "release")
+    assert state.failed_validation_count == 1
+    assert state.pending_correction is None
 
 
 def test_parallel_tool_results_are_all_processed():
@@ -122,6 +170,34 @@ def test_successful_submit_stops_before_another_model_call():
     assert state.submitted_response is not None
     assert state.budget["model_calls"] == 1
     assert state.tool_calls == 1
+
+
+def test_case_feedback_resolves_only_after_non_unknown_submit(monkeypatch):
+    from parser_agent.agent.loop import _resolve_model_feedback
+    from parser_agent.domain.models import ParserResponse
+    from parser_agent.services import feedback
+
+    state = run_state()
+    exchange(
+        state,
+        "feedback",
+        "f1",
+        '{"ok": true, "id": 7, "blocking": true}',
+        action="report",
+        category="contract_sync",
+        summary="temporary",
+        blocking=True,
+    )
+    assert state.model_feedback_ids == [7]
+    resolved = []
+    monkeypatch.setattr(feedback, "resolve_recovered", lambda ids, resolution: resolved.append((ids, resolution)))
+    response = ParserResponse(decision="reuse", parser_id="test.auth", log_description="x", reason="done")
+    _resolve_model_feedback(response, state)
+    assert resolved == [([7], "Submit текущего case прошёл все Registry checks.")]
+
+    unknown = ParserResponse(decision="unknown", parser_id=None, log_description="x", reason="uncertain")
+    _resolve_model_feedback(unknown, state)
+    assert len(resolved) == 1
 
 
 def test_submit_from_another_case_is_not_accepted():

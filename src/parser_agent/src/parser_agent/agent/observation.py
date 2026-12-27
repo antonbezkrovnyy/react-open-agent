@@ -5,7 +5,6 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 
 from parser_agent.config import Settings
-from parser_agent.domain.models import ParserResponse
 from parser_agent.services import feedback
 from parser_agent.services.runtime import runtime
 from parser_agent.services.observation_traces import durable_trajectory as TrajectoryRecorder
@@ -31,9 +30,29 @@ def run_observation(
     mp_formula: str | None = None,
     mp_task: str | None = None,
     target_mode: StandaloneTargetMode | None = None,
-) -> tuple[ParserResponse, int]:
+) -> tuple:
     selected_mode = standalone_target_mode(target_mode)
     validate_mp_arguments(selected_mode, mp_formula=mp_formula, mp_task=mp_task)
+    if selected_mode == "mp":
+        if diagnosis is not None:
+            raise ValueError("invalid_tool_arguments")
+        from .mp_observation import run_mp_observation
+
+        return run_mp_observation(
+            agent,
+            raw,
+            show_response=show_response,
+            show_tools=show_tools,
+            compact_tools=compact_tools,
+            model_metrics=model_metrics,
+            trace_path=trace_path,
+            trace_context=trace_context,
+            trace_metrics=trace_metrics,
+            guidance=guidance,
+            case_started=case_started,
+            mp_formula=mp_formula,
+            mp_task=mp_task,
+        )
     if trace_path is None:
         trace_path = Path(Settings.from_env(require_database=False).trace_path)
     case = runtime.start_case(raw)

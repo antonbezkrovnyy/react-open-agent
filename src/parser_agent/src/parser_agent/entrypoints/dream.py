@@ -11,6 +11,7 @@ from parser_agent.agent.cli import make_agent
 from parser_agent.agent.loop import unwrap_json_fence
 from parser_agent.agent.metrics import make_model_metrics, record_model_metrics
 from parser_agent.agent.modes import StandaloneTargetMode, add_target_mode_argument, standalone_target_mode
+
 from parser_agent.agent.model import make_model as make_localization_model
 from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
@@ -31,6 +32,11 @@ from parser_agent.services.dream import (
     research_localization_targets,
     research_needs_localization,
 )
+
+
+def _require_native_dream(target_mode: StandaloneTargetMode | None) -> None:
+    if standalone_target_mode(target_mode) == "mp":
+        raise ValueError("native_only_operation")
 
 
 RECOVERED_FEEDBACK_CATEGORIES = {
@@ -134,6 +140,7 @@ def recover_observations(
     trace_dir: Path | None = None,
     target_mode: StandaloneTargetMode | None = None,
 ) -> dict:
+    _require_native_dream(target_mode)
     selected_mode = standalone_target_mode(target_mode)
     snapshot = runtime.load_active()
     metrics = make_model_metrics()
@@ -273,6 +280,7 @@ def process_extraction_requirements(
     legacy Exchange mailbox; closing enforces the exact replay/read-back gates via
     `requirement_service.complete_requirement`.
     """
+    _require_native_dream(target_mode)
     selected_mode = standalone_target_mode(target_mode)
     metrics = make_model_metrics()
     items = []
@@ -526,6 +534,7 @@ def apply_dream(
     trace_dir: Path | None = None,
     target_mode: StandaloneTargetMode | None = None,
 ) -> dict:
+    _require_native_dream(target_mode)
     selected_mode = standalone_target_mode(target_mode)
     analysis = runtime.run_dream(request)
     exchange_inbox = exchange_service.list_messages(status="open", recipient="parser")
@@ -635,6 +644,7 @@ def main() -> None:
     parser.add_argument("--stale-after-seconds", type=int, default=settings.dream_stale_after_seconds)
     add_target_mode_argument(parser)
     args = parser.parse_args()
+    _require_native_dream(args.target_mode)
     selected_mode = standalone_target_mode(args.target_mode)
 
     if args.watch:

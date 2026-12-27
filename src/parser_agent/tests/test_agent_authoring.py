@@ -47,6 +47,37 @@ def test_schema_errors_return_compact_typed_tool_message():
     assert "with kwargs" not in message.content
 
 
+def test_json_encoded_containers_are_decoded_before_typed_validation(monkeypatch):
+    import json
+    from parser_agent.agent import tools
+
+    snapshot = characterization_snapshot()
+    captured = {}
+    monkeypatch.setattr(tools.runtime, "load_active", lambda: snapshot)
+
+    def save(candidate, base_release=None):
+        captured["snapshot"] = candidate
+        return {"ok": True, "draft_id": "json-containers", "status": "draft", "base_release": base_release}
+
+    monkeypatch.setattr(tools.runtime, "save_draft", save)
+    literal = Literal(
+        name="JSON_CONTAINER_LITERAL",
+        values=["json-container"],
+        negative_examples=["other"],
+        description="Provider compatibility test",
+    )
+    result = tools.save_draft.invoke({"literals": json.dumps([literal.model_dump(mode="json")])})
+
+    assert result["ok"] is True
+    assert any(item.name == literal.name for item in captured["snapshot"].literals)
+    normalized = tools._decode_json_containers(tools.save_draft, {
+        "family_descriptions": '{"custom.family": "Description"}',
+        "composites": "not-json",
+    })
+    assert normalized["family_descriptions"] == {"custom.family": "Description"}
+    assert normalized["composites"] == "not-json"
+
+
 def test_validation_summary_is_small_and_full_is_explicit(monkeypatch):
     from parser_agent.agent import tools
 

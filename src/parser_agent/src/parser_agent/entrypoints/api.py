@@ -16,8 +16,9 @@ from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
 from parser_agent.domain.models.requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement
 from parser_agent.entrypoints import ingest, trace_analysis
-from parser_agent.services import requirements as requirement_service
+from parser_agent.services import mp_cases, mp_runtime, requirements as requirement_service
 from parser_agent.services.authoring import authoring
+from parser_agent.services.mp_authoring import mp_authoring
 from parser_agent.services.runtime import runtime
 
 
@@ -37,6 +38,19 @@ class ParseRequest(ObservationRequest):
         min_length=1,
         description="Optional exact parser; without it global dispatch selects exactly one match",
     )
+    formula_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Optional exact MP formula revision; without it newest working revisions are replayed",
+    )
+
+
+class BatchParseRequest(BaseModel):
+    """Up to 100 RAW observations replayed through the official MP batch runtime."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    raws: list[str] = Field(min_length=1, max_length=100, description="Ordered RAW inputs; results preserve their order")
 
 
 class ResearchRequest(ObservationRequest):
@@ -204,7 +218,11 @@ def create_app(
     @app.get("/health/ready")
     def ready() -> dict:
         try:
-            registry = runtime.counts()
+            registry = (
+                {"validated_formulas": len(mp_cases.validated_candidates())}
+                if target_mode == "mp"
+                else runtime.counts()
+            )
         except Exception as error:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -228,7 +246,53 @@ def create_app(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
             )
+        if target_mode == "mp":
+            executed = mp_runtime.execute_observation(request.raw, formula_sha256=request.formula_sha256)
+            if request.parser_id is not None and (
+                not executed.get("ok") or executed.get("parser_id") != request.parser_id
+            ):
+                return _with_run_id({
+                    "ok": False,
+                    "error": "parser_not_found",
+                    "parser_id": request.parser_id,
+                    "dispatch": executed,
+                }, http_request)
+            return _with_run_id(executed, http_request)
         return _with_run_id(runtime.parse(request.raw, request.parser_id), http_request)
+
+    @app.post("/v1/parse/batch", dependencies=[Depends(authorize)])
+    def parse_batch(request: BatchParseRequest, http_request: HttpRequest) -> dict:
+        if target_mode != "mp":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"error": "native_only_operation", "operation": "batch_parse"},
+            )
+        too_long = next((len(raw) for raw in request.raws if len(raw) > settings.max_raw_chars), None)
+        if too_long is not None:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
+            )
+        return _with_run_id({
+            "ok": True,
+            "target_mode": "mp",
+            "items": mp_runtime.execute_observations(request.raws),
+        }, http_request)
+
+    @app.get("/v1/formulas/{formula_sha256}", dependencies=[Depends(authorize)])
+    def get_formula(formula_sha256: str, parser_id: str) -> dict:
+        if target_mode != "mp":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"error": "mp_only_operation", "operation": "parser_formula_read"},
+            )
+        candidate = mp_cases.validated_formula(formula_sha256, parser_id)
+        if candidate is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error": "case_not_found", "parser_id": parser_id, "formula_sha256": formula_sha256},
+            )
+        return {"ok": True, **candidate}
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
     def research_observation(request: ResearchRequest, http_request: HttpRequest) -> dict:
@@ -237,15 +301,25 @@ def create_app(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
             )
-        result = authoring.research(
-            raw=request.raw,
-            target_mode=target_mode,
-            trace_dir=settings.ingestion_trace_dir,
-            runner=research_runner or run_observation,
-            agent_factory=agent_factory or make_agent,
-            diagnosis=request.diagnosis,
-            runtime_run_id=_runtime_run_id(http_request),
-        )
+        if target_mode == "mp":
+            result = mp_authoring.research(
+                raw=request.raw,
+                target_mode=target_mode,
+                trace_dir=settings.ingestion_trace_dir,
+                runner=research_runner or run_observation,
+                agent_factory=agent_factory or make_agent,
+                runtime_run_id=_runtime_run_id(http_request),
+            )
+        else:
+            result = authoring.research(
+                raw=request.raw,
+                target_mode=target_mode,
+                trace_dir=settings.ingestion_trace_dir,
+                runner=research_runner or run_observation,
+                agent_factory=agent_factory or make_agent,
+                diagnosis=request.diagnosis,
+                runtime_run_id=_runtime_run_id(http_request),
+            )
         return _with_run_id(result, http_request) if result.get("ok") else result
 
     def default_extraction_research(current: ExtractionRequirement, checkpoint: Callable[[dict], None]) -> dict:
@@ -261,8 +335,16 @@ def create_app(
     def default_extraction_replay(current: ExtractionRequirement, parser_release: int) -> dict:
         return runtime.replay_extraction_requirement(current, parser_release)
 
+    def require_native_requirements() -> None:
+        if target_mode == "mp":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"error": "native_only_operation", "operation": "extraction_requirements"},
+            )
+
     @app.post("/v1/requirements", dependencies=[Depends(authorize)])
     def create_requirement(request: ExtractionRequirementCreate, http_request: HttpRequest) -> dict:
+        require_native_requirements()
         runtime_run_id = _runtime_run_id(http_request)
         if runtime_run_id is not None and request.runtime_run_id not in {None, runtime_run_id}:
             return {"ok": False, "error": "requirement_conflict"}
@@ -279,6 +361,7 @@ def create_app(
         parent_requirement_id: str | None = None,
         limit: int = 100,
     ) -> dict:
+        require_native_requirements()
         items = requirement_service.list_requirements(
             status=status,
             runtime_run_id=runtime_run_id,
@@ -289,6 +372,7 @@ def create_app(
 
     @app.get("/v1/requirements/{requirement_id}", dependencies=[Depends(authorize)])
     def get_requirement(requirement_id: str) -> dict:
+        require_native_requirements()
         item = requirement_service.get_requirement(requirement_id)
         if item is None:
             raise HTTPException(
@@ -299,6 +383,7 @@ def create_app(
 
     @app.post("/v1/requirements/{requirement_id}/execute", dependencies=[Depends(authorize)])
     def execute_requirement(requirement_id: str, request: RequirementExecuteRequest) -> dict:
+        require_native_requirements()
         return requirement_service.execute_requirement(
             requirement_id,
             expected_revision=request.expected_revision,
@@ -396,6 +481,13 @@ def create_app(
 
     @app.get("/v1/registry/summary", dependencies=[Depends(authorize)])
     def registry_summary() -> dict:
+        if target_mode == "mp":
+            return {
+                "ok": True,
+                "target_mode": target_mode,
+                "validated_formulas": len(mp_cases.validated_candidates()),
+                "open_feedback": len(runtime.list_feedback("open", agent="parser")),
+            }
         return {"ok": True, "target_mode": target_mode, **runtime.counts()}
 
     @app.get("/v1/config", dependencies=[Depends(authorize)])

@@ -1,10 +1,11 @@
+import hashlib
 import json
 
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.examples.cisco_registry import publish_cisco
-from parser_agent.domain import ParserResponse
+from parser_agent.domain import MpParserResponse, ParserResponse
 
 
 @pytest.mark.native
@@ -53,25 +54,66 @@ def test_response_uses_parser_id_and_unknown_needs_raw_feedback(postgres_registr
 @pytest.mark.acceptance
 @pytest.mark.mp
 def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monkeypatch):
+    from mp_siem_sdk import MpCaseResult, MpValidationReport
     from parser_agent.agent import tools
     from parser_agent.agent.metrics import make_model_metrics
     from parser_agent.agent.observation import run_observation
-    publish_cisco()
-    snapshot = postgres_registry.load_active()
-    raw = snapshot.parsers[0].evidence[0].raw
-    expected = ParserResponse(decision="reuse", parser_id=snapshot.parsers[0].parser_id, log_description="Observed test log", reason="matched")
+
+    raw = "<132>Feb 12 2023 13:00:30 host : %ASA-4-106100: denied"
+    observation = {"msgid": "106100", "time": "2023-02-12T13:00:30.000Z"}
+    formula = "TEXT = 'raw'\nmsgid = \"106100\"\ntime = $ts\n"
+    formula_sha256 = hashlib.sha256(formula.encode("utf-8")).hexdigest()
+    expected = MpParserResponse(
+        decision="new_formula",
+        parser_id="cisco_asa.syslog",
+        family="cisco",
+        log_description="Observed test log",
+        reason="official replay matched",
+        formula_sha256=formula_sha256,
+    )
+    mp_tools = {tool.name: tool for tool in tools.registry_tools("mp")}
+
+    class FakeSdk:
+        def validate(self, formula, evidence, config):
+            return MpValidationReport(
+                ok=True,
+                graph_ok=True,
+                replay_ok=True,
+                cases=[MpCaseResult(case_id="positive", ok=True, status="normalized", actual_event=observation)],
+            )
+
+    monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
+    monkeypatch.setattr(tools, "config_from_env", lambda: object())
+    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(
+        tools.mp_runtime,
+        "execute_observation",
+        lambda raw, candidate: {"ok": True, "formula_sha256": candidate["formula_sha256"]},
+    )
 
     class FakeAgent:
         def stream(self, state, **kwargs):
             prompt = state["messages"][0].content
             case_id = prompt.split("\ncase_id=", 1)[1].splitlines()[0]
-            filled = tools.set_case.invoke({
+            filled = mp_tools["set_case"].invoke({
                 "case_id": case_id,
+                "parser_id": expected.parser_id,
+                "family": expected.family,
                 "log_description": expected.log_description,
                 "reason": expected.reason,
             })
             assert filled["ok"] is True
-            submitted = tools.submit.invoke({"case_id": case_id})
+            validated = mp_tools["validate_mp_formula"].invoke({
+                "formula": formula,
+                "evidence": [{
+                    "case_id": "positive",
+                    "raw": raw,
+                    "expect": "normalized",
+                    "expected_event": observation,
+                }],
+            })
+            assert validated["ok"] is True and validated["case_attached"] is True
+            submitted = mp_tools["submit"].invoke({"case_id": case_id})
             assert submitted["ok"] is True and submitted["case_id"] == case_id
             message = AIMessage(
                 content="",
@@ -88,26 +130,29 @@ def test_react_response_is_submitted_and_saved(postgres_registry, tmp_path, monk
 
     monkeypatch.setenv("PARSER_TRACE_PATH", str(tmp_path / "trace.jsonl"))
     metrics = make_model_metrics()
-    actual, research_id = run_observation(
+    actual, case_id = run_observation(
         FakeAgent(), raw, show_response=False, show_tools=False, model_metrics=metrics,
-        guidance="Typed extraction requirement",
+        guidance="Typed MP parsing task",
         mp_task="Build MP formula without Native changes",
         target_mode="mp",
     )
     assert actual == expected
-    assert research_id == 1
     assert metrics["total_tokens"] == 15
-    assert postgres_registry.research_count() == 1
+    assert postgres_registry.research_count() == 0
+    assert postgres_registry.load_active().version == 0
+    stored_case = postgres_registry.get_case(case_id)
+    assert stored_case["status"] == "submitted"
+    assert stored_case["form"]["mp_validated_formula_sha256"] == formula_sha256
     events = [json.loads(line) for line in (tmp_path / "trace.jsonl").read_text().splitlines()]
     started = next(event for event in events if event["event"] == "observation_start")
-    assert started["guidance"] == "Typed extraction requirement"
-    assert "Typed extraction requirement" in started["prompt"]
+    assert started["guidance"] == "Typed MP parsing task"
+    assert "Typed MP parsing task" in started["prompt"]
     assert "Build MP formula without Native changes" in started["prompt"]
-    assert events[-1]["event"] == "research_saved"
+    assert events[-1]["event"] == "case_submitted"
     stored_trace = postgres_registry.get_observation_trace(events[0]["trace_id"])
     assert stored_trace["status"] == "succeeded"
     assert stored_trace["case_id"] == events[0]["case_id"]
-    assert '"event": "research_saved"' in stored_trace["content"]
+    assert '"event": "case_submitted"' in stored_trace["content"]
 
 
 def test_model_uses_bounded_sdk_retries(monkeypatch):

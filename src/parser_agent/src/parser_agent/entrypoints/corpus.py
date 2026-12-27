@@ -43,6 +43,10 @@ def main() -> None:
     add_target_mode_argument(parser)
     args = parser.parse_args()
     selected_mode = standalone_target_mode(args.target_mode)
+    if selected_mode == "mp":
+        from parser_agent.entrypoints import mp_corpus
+
+        return mp_corpus.main()
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.run_name):
         parser.error("run-name может содержать только буквы, цифры, _ и -")
     progress_path = Path("tmp") / f"{args.run_name}.progress.jsonl"

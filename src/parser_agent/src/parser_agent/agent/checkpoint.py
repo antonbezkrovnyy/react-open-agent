@@ -74,17 +74,26 @@ def checkpoint_for_messages(messages: list, interval: int | None = None, status_
         ledger = json.dumps(attempts, ensure_ascii=False)
         prompt = (
             f"{marker}\n"
-            "Контрольная точка исследования. Сначала выведи короткий блок MEMORY (не более 8 строк): "
-            "Family/parser, failed layer, что уже испробовано и отклонено, новая информация и одно "
-            "минимально необходимое следующее действие. Не пересказывай history. "
-            "Сверь путь с inspect → research/execute → plan/preview → minimal save → execute draft → "
-            "validate release → publish → execute active → set_case → submit. "
+            "Контрольная точка исследования и read-only ledger, а не запрос текстового ответа. "
+            "Не останавливайся и не выводи текстовый ответ/final: продолжай работу через tools. "
+            "Сверь путь с inspect → set_case(log_description) → research/execute → plan/preview → minimal save → "
+            "execute draft → validate release → publish → execute active → set_case(reason/report) → submit. "
             "Если путь неверен, измени его; не повторяй attempts без новой информации.\n"
         )
         if workspace is not None:
             prompt += "Детерминированный workspace (актуальнее compacted history): " + json.dumps(
                 workspace, ensure_ascii=False,
             ) + "\n"
+            if workspace.get("outstanding"):
+                prompt += (
+                    "В workspace есть незаполненные case fields. Следующим tool call выполни указанное next_action "
+                    "через соответствующий tool; не продолжай grammar/probe loop, игнорируя case workflow.\n"
+                )
+            elif str(workspace.get("next_action", "")).startswith("submit("):
+                prompt += (
+                    "Workspace готов к submit. Следующим tool call вызови submit для текущего case; "
+                    "не редактируй published draft и не запускай новые grammar/probe циклы.\n"
+                )
         prompt += f"Attempt ledger: {ledger}"
         return {
             "tool_calls": tool_calls,

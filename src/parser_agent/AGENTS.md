@@ -148,21 +148,33 @@ f-string prefix) есть в `ERROR_CATALOG`. Отчёт — `tmp/error_coverage
 
 - Standalone `make_agent`/`run_raw`/`run_observation` принимают только `native|mp`; неявного
   `default=native` нет. CLI и Docker требуют `--target-mode` или `PARSER_TARGET_MODE`.
-  Режим валидируется до dispatch, case creation и других side effects. Native не получает MP SDK
-  tools/formula/task и не запускает SDK; `mp` добавляет official reference/validation tools.
-  `mp_task` передаёт target-specific MP-задачу без Dream guidance и без требования менять Native grammar.
+  Режим валидируется до dispatch, case creation и других side effects.
+- `native` использует существующие ParserDefinition/Registry releases и не получает MP SDK
+  tools/formula/task. `mp` — отдельный XP-only контур: parsing-only `formula.xp`, XP case metadata и official
+  `rcc/normalizer-cli`, без Native literals/atoms/composites, ParserDefinition drafts/releases и
+  Native research/replay. Parser владеет только `TEXT`, captures, `msgid` и проекцию `time` из захваченного
+  timestamp без timezone conversion; остальные assignments принадлежат Normalization/Taxonomy.
+  Успешный non-unknown submit требует exact validated formula SHA-256.
+- `mp_runtime.execute_observation` использует только validated formulas из submitted XP cases и
+  newest accepted revision для каждого parser_id; разные parser IDs, нормализовавшие одну RAW,
+  дают `ambiguous`. `mp_cases` — authoring history, а не Native Registry.
+- `AuthoringParser` обслуживает только Native. MP использует отдельный `AuthoringMpParser` и
+  `mp_runtime` для replay. `mp_task` передаёт target-specific XP задачу без Native Dream guidance.
   Coordinated/controller integration удалён вместе с archived packages; compatibility mode не поддерживается.
 
 ## Standalone HTTP и конфигурация
 
-- `parser-api` — FastAPI: synchronous `POST /v1/parse` поверх active release без case/LLM/outbox;
-  persistent authoring `POST /v1/observations`, `GET /v1/observations/{id}`, registry summary,
-  readiness и sanitized `/v1/config`. `POST /v1/research` — отдельный явный LLM-authoring вход для
-  unknown RAW: обычный bounded loop, case/research/tools, gated save/publish и обязательный replay.
-  Полный трёхагентский runtime + `authoring=auto|never` — `docs/refactoring/RUNTIME.md`.
-  `RuntimeParser` — stateless runtime-класс с общим инстансом `runtime` для deterministic
-  execution/read models; `AuthoringParser` — отдельный research-контроллер с injected
-  agent runner/factory и обязательным replay через `RuntimeParser`.
+- `parser-api` — FastAPI: synchronous `POST /v1/parse` без case/LLM/outbox — Native через active release,
+  MP через validated XP formulas и `mp_runtime`. Persistent authoring `POST /v1/observations`,
+  `GET /v1/observations/{id}`, registry summary, readiness и sanitized `/v1/config`.
+  `GET /v1/formulas/{formula_sha256}?parser_id=...` — MP-only read-only exact validated formula и
+  Parser-owned description/negative evidence для downstream Normalization/Taxonomy composition;
+  Native Registry и неподтверждённые case candidates не выдаются.
+  `POST /v1/research` — отдельный явный LLM-authoring вход для unknown RAW: bounded loop, case/tools,
+  gated submit и обязательный replay. Полный трёхагентский runtime + `authoring=auto|never` —
+  `docs/refactoring/RUNTIME.md`.
+  `RuntimeParser` — stateless Native runtime с общим инстансом `runtime`; `AuthoringParser` — Native
+  research-контроллер. MP использует `AuthoringMpParser`, а extraction requirements остаются Native-only.
 - `X-Runtime-Run-Id` коррелирует Gateway run с observation traces и Code Evolution runs. Migration 0010
   добавляет `runtime_run_id` в `parser_observation_traces` и `parser_analysis_runs`; read APIs возвращают
   traces/feedback/analysis без host paths, фильтруются по точному external ID.

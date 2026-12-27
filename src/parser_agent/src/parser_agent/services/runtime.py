@@ -419,10 +419,10 @@ class RuntimeParser:
         with Session(self.engine()) as session:
             return ingestion.list_records(session, status=status, limit=limit)
 
-    def start_case(self, raw: str) -> dict:
+    def start_case(self, raw: str, base_release: int | None = None) -> dict:
         from parser_agent.services import cases
 
-        return cases.start_case(raw)
+        return cases.start_case(raw, base_release=base_release)
 
     def get_case(self, case_id: str) -> dict | None:
         from parser_agent.services import cases
@@ -475,10 +475,25 @@ class RuntimeParser:
 
         return cases.case_status(case_id)
 
+    def mp_case_status(self, case_id: str) -> dict:
+        from parser_agent.services import cases
+
+        return cases.mp_case_status(case_id)
+
+    def mp_decision(self, case_id: str, formula: str, profile: str) -> Literal["reuse", "new_formula"]:
+        from parser_agent.services import cases
+
+        return cases.mp_decision(case_id, formula, profile)
+
     def mark_case_submitted(self, case_id: str, response) -> dict:
         from parser_agent.services import cases
 
         return cases.mark_submitted(case_id, response)
+
+    def retire_case(self, case_id: str, *, reason: str = "") -> dict:
+        from parser_agent.services import cases
+
+        return cases.retire_case(case_id, reason=reason)
 
     def attach_case_research(self, case_id: str, research_id: int) -> dict:
         from parser_agent.services import cases

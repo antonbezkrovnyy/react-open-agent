@@ -75,6 +75,9 @@ def test_selected_env_file_binds_mp_sdk_without_default_dotenv(monkeypatch, tmp_
     alternate = tmp_path / "alternate.env"
     alternate.write_text(
         "MP_SIEM_DOCS_DIR=selected-docs\n"
+        "MP_SIEM_SDK_URL=http://selected-sidecar:8870\n"
+        "MP_SIEM_SDK_PROFILE=mp_siem_28.0\n"
+        "MP_SIEM_SDK_API_BEARER_TOKEN=selected-token\n"
         "MP_SIEM_SDK_NORMALIZER_CLI=selected-normalizer\n",
         encoding="utf-8",
     )
@@ -85,6 +88,9 @@ def test_selected_env_file_binds_mp_sdk_without_default_dotenv(monkeypatch, tmp_
     Settings.bind_external_adapters()
     assert Path(os.environ["MP_SIEM_DOCS_DIR"]).name == "selected-docs"
     assert os.environ["MP_SIEM_SDK_NORMALIZER_CLI"] == "selected-normalizer"
+    assert os.environ["MP_SIEM_SDK_URL"] == "http://selected-sidecar:8870"
+    assert os.environ["MP_SIEM_SDK_PROFILE"] == "mp_siem_28.0"
+    assert os.environ["MP_SIEM_SDK_API_BEARER_TOKEN"] == "selected-token"
 
 
 def test_ingestion_help_needs_no_database(monkeypatch, tmp_path):

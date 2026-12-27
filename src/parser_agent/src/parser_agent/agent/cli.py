@@ -58,8 +58,18 @@ def make_agent(target_mode: StandaloneTargetMode | None = None):
 
 
 def run_raw(agent, raw: str, target_mode: StandaloneTargetMode | None = None):
-    """Покрытая RAW не создаёт case и не вызывает LLM; остальные идут в research."""
+    """Execute the selected runtime without LLM when covered; otherwise research it."""
     selected_mode = standalone_target_mode(target_mode)
+    if selected_mode == "mp":
+        from parser_agent.services import mp_runtime
+
+        direct = mp_runtime.execute_observation(raw)
+        if direct["ok"]:
+            print(json.dumps(direct, ensure_ascii=False, indent=2))
+            return direct
+        if direct["status"] != "unknown":
+            raise RuntimeError(direct["status"])
+        return run_observation(agent, raw, target_mode=selected_mode)
     direct = execute_observation(runtime.load_active(), raw)
     if direct["ok"]:
         result = {

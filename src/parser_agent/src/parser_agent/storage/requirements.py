@@ -1,10 +1,12 @@
 """Durable parser extraction requirements with CAS, immutable contracts and closing gates."""
 
+from typing import cast
+
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from agent_core.requirements import validate_requirement_update
+from agent_core.requirements import RequirementEnvelope, validate_requirement_update
 from parser_agent.domain.models.requirements import ExtractionRequirement
 from parser_agent.storage.db import utc_datetime
 from parser_agent.storage.models import ExtractionRequirementRecord
@@ -81,8 +83,8 @@ def update_requirement(session: Session, requirement: ExtractionRequirement) -> 
         return {"ok": False, "error": "requirement_not_found"}
     previous = ExtractionRequirement.model_validate(record.payload)
     error = validate_requirement_update(
-        previous,
-        requirement,
+        cast(RequirementEnvelope, previous),
+        cast(RequirementEnvelope, requirement),
         transitions=TRANSITIONS,
         immutable_fields=IMMUTABLE_FIELDS,
         release_fields=("parser_release",),

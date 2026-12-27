@@ -29,15 +29,187 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
     assert found["ok"] and any(item["title"] == "csv" for item in found["items"])
 
 
+def test_successful_validation_attaches_exact_formula_proof(monkeypatch):
+    import hashlib
+    from mp_siem_sdk import MpCaseResult
+
+    class FakeSdk:
+        def validate(self, formula, evidence, config):
+            return MpValidationReport(
+                ok=True,
+                graph_ok=True,
+                replay_ok=True,
+                cases=[
+                    MpCaseResult(
+                        case_id="one",
+                        ok=True,
+                        status="normalized",
+                        actual_event={"msgid": "106100", "time": "2023-01-01T00:00:00Z"},
+                    ),
+                    MpCaseResult(case_id="negative", ok=True, status="rejected"),
+                ],
+            )
+
+    attached = {}
+    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    monkeypatch.setattr(tools.runtime, "get_case", lambda case_id: None)
+    monkeypatch.setattr(tools.runtime, "fill_case", lambda case_id, **slots: attached.update(slots) or {"ok": True})
+    formula = "TEXT = 'example'"
+    with tools.bind_observation_case("case-mp"):
+        report = tools.validate_mp_formula.func(formula, [
+            MpEvidenceCase(case_id="one", raw="raw-one"),
+            MpEvidenceCase(case_id="negative", raw="rejected-raw", expect="rejected"),
+        ])
+
+    assert report["case_attached"] is True
+    assert attached["mp_formula"] == formula
+    assert attached["mp_validated_formula_sha256"] == hashlib.sha256(formula.encode("utf-8")).hexdigest()
+    assert attached["mp_negative_evidence"] == ["rejected-raw"]
+
+
+def test_validation_appends_prior_positive_evidence_for_same_parser(monkeypatch):
+    from mp_siem_sdk import MpCaseResult
+
+    seen = []
+
+    class FakeSdk:
+        def validate(self, formula, evidence, config):
+            seen.extend(case.raw for case in evidence)
+            return MpValidationReport(
+                ok=True,
+                graph_ok=True,
+                replay_ok=True,
+                cases=[MpCaseResult(
+                    case_id=case.case_id,
+                    ok=True,
+                    status="normalized",
+                    actual_event={"msgid": "106100", "time": "2023-01-01T00:00:00Z"},
+                ) for case in evidence],
+            )
+
+    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
+    monkeypatch.setattr(tools.runtime, "get_case", lambda case_id: {
+        "case_id": case_id,
+        "form": {"mp_parser_id": "cisco.asa"},
+    })
+    monkeypatch.setattr(tools.runtime, "fill_case", lambda case_id, **slots: {"ok": True})
+    monkeypatch.setattr(
+        tools.mp_cases,
+        "evidence_for_parser",
+        lambda parser_id, profile, exclude_case_id: [MpEvidenceCase(case_id="prior", raw="raw-old")],
+    )
+
+    with tools.bind_observation_case("case-mp"):
+        report = tools.validate_mp_formula.func("TEXT = 'example'", [MpEvidenceCase(case_id="new", raw="raw-new")])
+
+    assert seen == ["raw-new", "raw-old"]
+    assert report["ok"] is True
+
+
+def test_validation_rejects_normalization_or_taxonomy_assignments(monkeypatch):
+    from mp_siem_sdk import MpCaseResult
+
+    class FakeSdk:
+        def validate(self, formula, evidence, config):
+            return MpValidationReport(
+                ok=True,
+                graph_ok=True,
+                replay_ok=True,
+                cases=[MpCaseResult(case_id="one", ok=True, status="normalized", actual_event={"action": "deny"})],
+            )
+
+    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    report = tools.validate_mp_formula.func("TEXT = 'example'", [MpEvidenceCase(case_id="one", raw="raw-one")])
+    assert report["error"] == "mp_parser_scope_violation"
+    assert report["violations"] == {"one": ["action"]}
+
+
+def test_xp_only_submit_assembles_response_from_validated_case(monkeypatch):
+    import hashlib
+
+    formula = "TEXT = 'raw'"
+    formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest()
+    case = {
+        "case_id": "case-mp",
+        "raw": "raw",
+        "form": {
+            "log_description": "Example",
+            "reason": "Official replay passed",
+            "mp_formula": formula,
+            "mp_profile": "mp_siem_28.0",
+            "mp_parser_id": "example.raw",
+            "mp_family": "example",
+            "mp_validated_formula_sha256": formula_hash,
+        },
+    }
+    monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
+    monkeypatch.setattr(tools.runtime, "get_case", lambda case_id: case)
+    monkeypatch.setattr(tools.runtime, "mp_case_status", lambda case_id: {"outstanding": [], "next_action": "submit"})
+    monkeypatch.setattr(tools.runtime, "mp_decision", lambda case_id, formula, profile: "new_formula")
+    monkeypatch.setattr(tools.runtime, "mark_case_submitted", lambda case_id, response: {"ok": True})
+    monkeypatch.setattr(tools.runtime, "list_feedback", lambda *args, **kwargs: [{"blocking": True, "evidence": ["raw"]}])
+    monkeypatch.setattr(tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
+        "ok": True,
+        "status": "covered",
+        "formula_sha256": formula_hash,
+    })
+
+    selected = tools._submit_for_mode("mp")
+    accepted = selected.invoke({"case_id": "case-mp"})
+    assert accepted["submitted"] is True
+    assert accepted["decision"] == "new_formula"
+    assert accepted["response"]["formula_sha256"] == formula_hash
+
+    monkeypatch.setattr(tools.runtime, "mp_case_status", lambda case_id: {
+        "outstanding": ["official_validation"],
+        "next_action": "validate_mp_formula",
+    })
+    rejected = selected.invoke({"case_id": "case-mp"})
+    assert rejected["error"] == "mp_formula_validation_required"
+
+    unknown = selected.invoke({"case_id": "case-mp", "unknown": True})
+    assert unknown["decision"] == "unknown"
+    assert unknown["response"]["parser_id"] is None
+
+    monkeypatch.setattr(tools.runtime, "mp_case_status", lambda case_id: {"outstanding": [], "next_action": "submit"})
+    monkeypatch.setattr(tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
+        "ok": False,
+        "status": "ambiguous",
+        "matches": [{"parser_id": "other.parser"}],
+    })
+    ambiguous = selected.invoke({"case_id": "case-mp"})
+    assert ambiguous["error"] == "ambiguous_parser_selection"
+    assert ambiguous["matches"] == [{"parser_id": "other.parser"}]
+
+
+def test_mp_response_decision_invariants_use_catalogued_errors():
+    from parser_agent.domain import MpParserResponse
+
+    with pytest.raises(ValueError, match="accepted_mp_response_incomplete"):
+        MpParserResponse(decision="new_formula", reason="missing proof")
+    with pytest.raises(ValueError, match="unknown_mp_response_with_formula"):
+        MpParserResponse(decision="unknown", parser_id="example.raw", reason="not proven")
+    accepted = MpParserResponse(
+        decision="new_formula",
+        parser_id="cisco_asa.syslog",
+        family="cisco_asa",
+        reason="official replay",
+        formula_sha256="a" * 64,
+    )
+    assert accepted.family == "cisco_asa"
+
+
 def test_mp_tools_are_opt_in_public_registry():
     assert {"search_mp_siem_reference", "get_mp_siem_reference_page", "validate_mp_formula"}.isdisjoint(
         item.name for item in tools.REGISTRY_TOOLS
     )
-    for mode in ("mp",):
-        names = {item.name for item in tools.registry_tools(mode)}
-        assert "search_mp_siem_reference" in names
-        assert "get_mp_siem_reference_page" in names
-        assert "validate_mp_formula" in names
+    names = {item.name for item in tools.registry_tools("mp")}
+    assert {"search_mp_siem_reference", "get_mp_siem_reference_page", "validate_mp_formula"} <= names
+    assert {"inspect", "execute", "save_draft", "preview_draft", "remove_components", "validate_draft", "publish_draft"}.isdisjoint(names)
 
 
 def test_reference_error_codes_are_public_contract():

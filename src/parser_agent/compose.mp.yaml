@@ -1,0 +1,57 @@
+# Opt-in shared MP SDK sidecar for standalone Parser. Use together with compose.yaml.
+x-parser-mp-sdk-environment: &parser-mp-sdk-environment
+  MP_SIEM_SDK_URL: http://mp-siem-sdk:8870
+  MP_SIEM_SDK_PROFILE: ${MP_SIEM_SDK_PROFILE:?Set MP_SIEM_SDK_PROFILE=mp_siem_28.0 for MP}
+  MP_SIEM_SDK_API_BEARER_TOKEN: ${PARSER_MP_SDK_BEARER_TOKEN:-}
+
+x-parser-mp-sdk-dependency: &parser-mp-sdk-dependency
+  mp-siem-sdk:
+    condition: service_healthy
+
+services:
+  mp-siem-sdk:
+    image: ${MP_SIEM_SDK_IMAGE:-mp-siem-sdk:local}
+    build:
+      context: ..
+      dockerfile: mp_siem_sdk/Dockerfile
+      additional_contexts:
+        sdk-dist: ${MP_SIEM_SDK_DIST_HOST_DIR:-./docker/mp-sdk}
+    restart: unless-stopped
+    environment:
+      MP_SIEM_SDK_PROFILE: ${MP_SIEM_SDK_PROFILE:?Set MP_SIEM_SDK_PROFILE=mp_siem_28.0 for MP}
+      MP_SIEM_SDK_API_HOST: 0.0.0.0
+      MP_SIEM_SDK_API_PORT: 8870
+      MP_SIEM_SDK_API_BEARER_TOKEN: ${PARSER_MP_SDK_BEARER_TOKEN:-}
+      MP_SIEM_SDK_NORMALIZER_CLI: /opt/mp-siem/sdk-baked/bin/normalizer-cli
+      MP_SIEM_SDK_RCC: /opt/mp-siem/sdk-baked/bin/rcc
+      MP_SIEM_SDK_TAXONOMY: /opt/mp-siem/sdk-baked/taxonomy/taxonomy.json
+      MP_SIEM_SDK_KB: /opt/mp-siem/sdk-baked/taxonomy
+      MP_SIEM_SDK_MANIFEST: /opt/mp-siem/sdk-baked/manifest.json
+    volumes:
+      - mp-sdk-data:/var/lib/mp-siem-sdk
+      - ${MP_SIEM_SDK_HOST_ROOT:-./docker/mp-sdk}:/opt/mp-siem/sdk-external:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8870/health/ready', timeout=2)\""]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+
+  api:
+    environment: *parser-mp-sdk-environment
+    depends_on: *parser-mp-sdk-dependency
+
+  cli:
+    environment: *parser-mp-sdk-environment
+    depends_on: *parser-mp-sdk-dependency
+
+  ingestion:
+    environment: *parser-mp-sdk-environment
+    depends_on: *parser-mp-sdk-dependency
+
+  dream:
+    environment: *parser-mp-sdk-environment
+    depends_on: *parser-mp-sdk-dependency
+
+volumes:
+  mp-sdk-data:

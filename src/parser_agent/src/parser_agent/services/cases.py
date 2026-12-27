@@ -4,10 +4,13 @@
 diff черновика относительно base_release). Форма хранит только то, что знает
 только модель: log_description, reason, research_report (DESIGN_case-form §1.3).
 """
+import hashlib
+from typing import Literal
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
+from mp_siem_sdk import mp_profile_from_env
 from parser_agent.domain import CaseForm, FieldSpec, ResearchReport
 from parser_agent.engine import dispatch
 from parser_agent.storage import cases as case_repository
@@ -18,10 +21,11 @@ REQUIRED_SLOTS = ("log_description", "reason")
 REPORT_DECISIONS = ("extend", "new_branch")
 
 
-def start_case(raw: str) -> dict:
-    snapshot = runtime.load_active()
+def start_case(raw: str, base_release: int | None = None) -> dict:
+    if base_release is None:
+        base_release = runtime.load_active().version
     with runtime.session_scope() as session:
-        return case_repository.create_case(session, uuid4().hex, raw, snapshot.version)
+        return case_repository.create_case(session, uuid4().hex, raw, base_release)
 
 
 def get_case(case_id: str) -> dict | None:
@@ -40,6 +44,10 @@ def fill_form(
     report=None,
     report_record_schema: list | None = None,
     mp_formula: str | None = None,
+    mp_validated_formula_sha256: str | None = None,
+    mp_negative_evidence: list[str] | None = None,
+    mp_parser_id: str | None = None,
+    mp_family: str | None = None,
     expected_draft_id: str | None = None,
     check_draft_unchanged: bool = False,
 ) -> dict:
@@ -73,6 +81,10 @@ def fill_form(
                 **base.model_dump(),
                 "record_schema": [item.model_dump() for item in schema],
             })
+        try:
+            mp_profile = mp_profile_from_env() if mp_formula is not None else None
+        except ValueError as error:
+            return {"ok": False, "error": str(error), "case_id": case_id}
         updates = {
             key: value
             for key, value in {
@@ -83,10 +95,18 @@ def fill_form(
                 "reason": reason,
                 "report": report,
                 "mp_formula": mp_formula,
+                "mp_profile": mp_profile,
+                "mp_validated_formula_sha256": mp_validated_formula_sha256,
+                "mp_negative_evidence": mp_negative_evidence,
+                "mp_parser_id": mp_parser_id,
+                "mp_family": mp_family,
             }.items()
             if value is not None
         }
-        form = CaseForm.model_validate({**form.model_dump(), **updates})
+        form_data = form.model_dump()
+        if mp_formula is not None and mp_formula != form.mp_formula and mp_validated_formula_sha256 is None:
+            form_data["mp_validated_formula_sha256"] = None
+        form = CaseForm.model_validate({**form_data, **updates})
         updated = case_repository.update_form(session, case_id, form)
     if updated is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
@@ -205,6 +225,70 @@ def case_status(case_id: str) -> dict:
     }
 
 
+def mp_case_status(case_id: str) -> dict:
+    """Return XP-only case readiness without reading Native Registry or dispatch."""
+    case = get_case(case_id)
+    if case is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    form = CaseForm.model_validate(case["form"])
+    required = {
+        "log_description": bool((form.log_description or "").strip()),
+        "reason": bool((form.reason or "").strip()),
+        "parser_id": bool(form.mp_parser_id),
+        "family": bool(form.mp_family),
+        "mp_formula": bool(form.mp_formula),
+    }
+    outstanding = [name for name, present in required.items() if not present]
+    formula = form.mp_formula or ""
+    formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest() if formula else None
+    validated = bool(formula_hash and form.mp_validated_formula_sha256 == formula_hash)
+    if not outstanding and not validated:
+        outstanding.append("official_validation")
+    if outstanding:
+        first = outstanding[0]
+        next_action = (
+            "validate_mp_formula(formula=..., evidence=...)"
+            if first == "official_validation"
+            else f"set_case(case_id='{case_id}', {first}=...)"
+        )
+    else:
+        next_action = f"submit(case_id='{case_id}')"
+    return {
+        "ok": True,
+        "case_id": case_id,
+        "status": case["status"],
+        "verdict_preview": {"decision": "new_formula" if validated else "unknown"},
+        "filled": {**required, "official_validation": validated},
+        "outstanding": outstanding,
+        "next_action": next_action,
+        "workspace": {
+            "mp_parser_id": form.mp_parser_id,
+            "mp_family": form.mp_family,
+            "mp_profile": form.mp_profile,
+            "formula_sha256": formula_hash,
+            "validated_formula_sha256": form.mp_validated_formula_sha256,
+        },
+    }
+
+
+def mp_decision(case_id: str, formula: str, profile: str) -> Literal["reuse", "new_formula"]:
+    """Derive reuse from another submitted case with the exact same validated formula."""
+    formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest()
+    with Session(runtime.engine()) as session:
+        records = case_repository.list_submitted_cases(session, limit=101)
+    for other in records[:100]:
+        if other["case_id"] == case_id:
+            continue
+        form = other["form"]
+        if form.get("mp_profile") != profile or not form.get("mp_formula"):
+            continue
+        other_formula = form["mp_formula"]
+        other_hash = hashlib.sha256(other_formula.encode("utf-8")).hexdigest()
+        if form.get("mp_validated_formula_sha256") == other_hash and other_hash == formula_hash:
+            return "reuse"
+    return "new_formula"
+
+
 def mark_submitted(case_id: str, response) -> dict:
     with runtime.session_scope() as session:
         case = case_repository.get_case(session, case_id, for_update=True)
@@ -217,6 +301,24 @@ def mark_submitted(case_id: str, response) -> dict:
     if updated is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
     return {"ok": True, "case": updated}
+
+
+def retire_case(case_id: str, *, reason: str = "") -> dict:
+    """Withdraw a submitted MP formula revision from validated candidates.
+
+    A withdrawn revision stops matching RAW and stops being served by
+    `GET /v1/formulas/{sha}`; authoring history stays readable.
+    """
+    with runtime.session_scope() as session:
+        case = case_repository.get_case(session, case_id, for_update=True)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        if case["status"] != "submitted":
+            return {"ok": False, "error": "case_not_retirable", "case_id": case_id, "status": case["status"]}
+        updated = case_repository.retire(session, case_id)
+    if updated is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    return {"ok": True, "case": updated, "reason": reason}
 
 
 def attach_research(case_id: str, research_id: int) -> dict:

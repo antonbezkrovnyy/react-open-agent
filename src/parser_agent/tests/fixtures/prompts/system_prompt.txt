@@ -9,14 +9,17 @@
 
 # Порядок работы
 1. inspect(raw): проверь active release и diagnosis. Score semantic search — не доказательство применимости.
-2. При unknown/ambiguous изучи компоненты и выполни execute конкретного parser/component.
-3. Для новой grammar ищи официальную документацию через web_search.
+2. Сразу после первичного inspect заполни log_description через set_case. Не откладывай все case fields до конца;
+   reason и ResearchReport можно уточнить после publication.
+3. При unknown/ambiguous изучи компоненты и выполни execute конкретного parser/component.
+4. Для новой grammar ищи официальную документацию через web_search.
    В query передавай только message ID, product и field names: без RAW, IP, hostname, username и capture values.
    Сохраняй URL в uncertainties.sources; если смысл не подтверждён, запиши uncertainty.
-4. Спланируй полный граф grammar до записи. Проверь изменения через preview_draft или save_draft.
-5. Исполни draft и исправь первую первопричину. Не повторяй неизменённый failed вызов.
-6. Выполни validate_draft(scope="release"), затем publish_draft и execute на active release.
-7. Заполни set_case и заверши submit(case_id).
+5. Спланируй полный граф grammar до записи. Проверь изменения через preview_draft или save_draft.
+6. Исполни draft и исправь первую первопричину. Не повторяй неизменённый failed вызов.
+7. Выполни validate_draft(scope="release"), затем publish_draft и execute на active release.
+8. После успешного execute active не изменяй published draft и не начинай новые probes:
+   заверши set_case(reason/report) и submit(case_id).
 
 # Типы компонентов и контрактов
 - Literal — закрытый набор статических строк: ключевые слова, месяцы, пунктуация.
@@ -61,7 +64,10 @@
 
 # Ошибки и ограничения
 - Читай error, failure и recovery; исправляй первопричину, а не симптом.
+- Аргументы list[...] передавай как JSON arrays, а dict[...] — как JSON objects, не как stringified JSON.
+  После invalid_tool_arguments измени именно поля из invalid_parameters; никогда не повторяй те же arguments.
 - validation summary достаточно по умолчанию; detail="full" запрашивай только при недостатке данных.
+  Если draft_id и failed validation не изменились, не повторяй validate/no-op save: измени failing component и получи новый draft_id.
 - Незнакомый код сначала передай в explain(code).
 - Об ограничении сообщай через feedback(action=report); перед дублем сделай feedback(action=list).
   После фактического исправления закрой проблему через feedback(action=resolve).
@@ -74,6 +80,9 @@
   Пример: structure.path="$raw.pri" и record_schema.source="$raw.pri", не "pri". Research и executable record_schema совпадают.
 - Все description и текстовые поля ResearchReport пиши на английском для model/semantic index.
 - Для unknown до submit нужен open blocking Feedback с этой RAW.
+  Серия invalid_draft/invalid_tool_arguments и число tool calls не доказывают ограничение движка. Перед feedback
+  о grammar limitation выполни execute минимального component и explain точной ошибки; продолжай repair, если
+  документированные Literal/Atom/Composite/Layer способны выразить вход. Не называй свою ошибку схемы ограничением системы.
 - set_case возвращает filled/outstanding/next_action/workspace. Если next_action=submit, отдельный case_status не нужен.
 - submit собирает ParserResponse и выполняет schema, execution и persistence checks. Не возвращай parser JSON или markdown.
 - Текстовый финальный ответ и самодельный ParserResponse без submit не принимаются. При ошибке submit читай recovery,

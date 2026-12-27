@@ -1,9 +1,10 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 import functools
+import hashlib
 import json
 import re
-from typing import Annotated, Literal
+from typing import Annotated, get_args, get_origin, Literal
 
 from langchain_core.tools import StructuredTool
 from pydantic import Field, ValidationError
@@ -16,6 +17,7 @@ from parser_agent.domain import (
     ResearchReport,
     explain_error,
 )
+from parser_agent.services import mp_cases, mp_runtime
 from parser_agent.services.runtime import runtime
 from parser_agent.engine import (
     authoring_issues,
@@ -28,12 +30,12 @@ from parser_agent.engine import (
     validate_components,
     validate_snapshot,
 )
-from parser_agent.domain.models import Atom, Composite, FieldSpec, ParserDefinition
+from parser_agent.domain.models import Atom, Composite, FieldSpec, MpParserResponse, PARSER_OBSERVATION_FIELDS, ParserDefinition
 from parser_agent.domain.models import Literal as LiteralComponent
 from parser_agent.domain.models.tool_results import ToolResult
 from parser_agent.services.semantic import embedding_client, model_name, search as semantic_search
 from parser_agent.services.websearch import searxng_search
-from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
+from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search, mp_profile_from_env
 
 from .modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
 from .validation import check_response
@@ -81,6 +83,38 @@ def engine_error_code(message: str) -> str | None:
     return spec.code if spec is not None else None
 
 
+def _json_container_kind(annotation) -> type | None:
+    """Return the list/dict expected by an Optional or Annotated schema field."""
+    origin = get_origin(annotation)
+    if origin in (list, dict):
+        return origin
+    for argument in get_args(annotation):
+        nested = _json_container_kind(argument)
+        if nested is not None:
+            return nested
+    return None
+
+
+def _decode_json_containers(tool, input):
+    """Decode provider-double-encoded containers before strict schema validation."""
+    fields = getattr(tool.args_schema, "model_fields", None)
+    if not fields or not isinstance(input, dict):
+        return input
+    normalized = dict(input)
+    for name, field in fields.items():
+        value = normalized.get(name)
+        expected = _json_container_kind(field.annotation)
+        if expected is None or not isinstance(value, str):
+            continue
+        try:
+            decoded = json.loads(value)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(decoded, expected):
+            normalized[name] = decoded
+    return normalized
+
+
 class RegistryTool(StructuredTool):
     """Инструмент агента: мутируемость — поле инструмента, а не множество имён в цикле."""
 
@@ -94,7 +128,7 @@ class RegistryTool(StructuredTool):
         доходит до модели как компактный invalid_tool_arguments.
         """
         try:
-            return super().invoke(input, config, **kwargs)
+            return super().invoke(_decode_json_containers(self, input), config, **kwargs)
         except ValidationError as error:
             from langchain_core.messages import ToolMessage
             from .loop import validation_error_response
@@ -377,6 +411,8 @@ def save_draft(
     прогоном. Evidence на той же RAW и negative_evidence заменяют старые assertions;
     негативы передавай полным желаемым набором. Одним вызовом меняй минимальную
     связку (кирпичи либо один parser), parser — отдельным вызовом после его кирпичей.
+    Аргументы list[...] — JSON arrays объектов, не stringified JSON; после schema error
+    измени указанное поле, а не повторяй тот же вызов.
 
     Args:
         atoms: атомы для добавления/замены.
@@ -789,16 +825,97 @@ def get_mp_siem_reference_page(page: str, offset: int = 0, limit_chars: int = 60
 def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
     """Builds any XP formula with rcc and replays evidence through normalizer-cli.
 
-    Environment supplies SDK paths owned by the controller. The result separates graph
-    compilation, per-case replay and external acceptance; no custom XP interpreter is used.
-    On failure, read diagnostics for the exact rcc file/line/message instead of blind bisection.
+    Environment supplies SDK paths owned by the controller. Prior positive evidence for the
+    same parser is appended automatically, so a revision cannot drop existing coverage.
+    The result separates graph compilation, per-case replay and external acceptance;
+    no custom XP interpreter is used. On failure, read exact diagnostics instead of blind bisection.
     """
+    case_id = _OBSERVATION_CASE_ID.get()
+    if case_id:
+        case = runtime.get_case(case_id)
+        if case is not None:
+            form = case["form"]
+            parser_id = form.get("mp_parser_id")
+            profile = form.get("mp_profile") or mp_profile_from_env()
+            if parser_id:
+                previous = mp_cases.evidence_for_parser(parser_id, profile, exclude_case_id=case_id)
+                known_raws = {case.raw for case in evidence}
+                evidence = [*evidence, *(item for item in previous if item.raw not in known_raws)]
     report = get_mp_siem_sdk().validate(formula, evidence, config_from_env())
-    return report.model_dump(mode="json")
+    payload = report.model_dump(mode="json")
+    if report.ok and report.graph_ok and report.replay_ok:
+        violations = {
+            case.case_id: sorted((case.actual_event or {}).keys())
+            for case in report.cases
+            if case.status == "normalized" and set((case.actual_event or {}).keys()) != PARSER_OBSERVATION_FIELDS
+        }
+        if violations:
+            return {
+                "ok": False,
+                "error": "mp_parser_scope_violation",
+                "message": "Parser replay must produce only msgid and time; all other assignments are forbidden.",
+                "violations": violations,
+                "validation": payload,
+            }
+    case_id = _OBSERVATION_CASE_ID.get()
+    if case_id and report.ok and report.graph_ok and report.replay_ok:
+        attached = runtime.fill_case(
+            case_id,
+            mp_formula=formula,
+            mp_validated_formula_sha256=hashlib.sha256(formula.encode("utf-8")).hexdigest(),
+            mp_negative_evidence=sorted({case.raw for case in evidence if case.expect == "rejected"}),
+        )
+        if not attached.get("ok"):
+            return {**attached, "validation": payload}
+        payload["case_attached"] = True
+    return payload
+
+
+@registry_tool()
+def search_mp_formula_cases(parser_id: str = "", family: str = "", limit: int = 3) -> dict:
+    """Find bounded same-profile submitted formula candidates before designing a new one."""
+    return mp_cases.search_mp_cases(parser_id=parser_id, family=family, limit=limit)
+
+
+@registry_tool()
+def get_mp_formula_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
+    """Read one scoped formula candidate; every reuse still needs fresh official replay."""
+    return mp_cases.get_mp_case(case_id, parser_id=parser_id, family=family)
 
 
 def _case_tool_for_mode(target_mode: TargetMode):
     """Bind controller target to set_case without exposing a model-controlled mode argument."""
+    if target_mode == "mp":
+        def checked_xp_case(
+            case_id: str,
+            log_description: str | None = None,
+            reason: str | None = None,
+            parser_id: str | None = None,
+            family: str | None = None,
+            mp_formula: str | None = None,
+        ):
+            scope_error = _case_scope_error(case_id)
+            if scope_error is not None:
+                return ToolResult.model_validate(scope_error).model_dump(mode="json")
+            filled = runtime.fill_case(
+                case_id,
+                log_description=log_description,
+                reason=reason,
+                mp_parser_id=parser_id,
+                mp_family=family,
+                mp_formula=mp_formula,
+            )
+            if not filled.get("ok"):
+                return filled
+            return runtime.mp_case_status(case_id)
+
+        return RegistryTool.from_function(
+            checked_xp_case,
+            name="set_case",
+            description="Fill XP-only case metadata and formula.xp; Native fields are not accepted.",
+            mutates=True,
+        )
+
     def checked_set_case(**arguments):
         rejected = case_argument_error(target_mode, arguments)
         if rejected is not None:
@@ -807,30 +924,148 @@ def _case_tool_for_mode(target_mode: TargetMode):
         assert function is not None
         return function(**arguments)
 
-    description = set_case.description
-    if target_mode == "native":
-        description = "Заполняет слоты Native case: описание, reason и ResearchReport; затем вызови submit."
-    elif target_mode == "mp":
-        description = "Заполняет Native case и optional MP formula.xp; затем вызови submit."
     return RegistryTool.from_function(
         checked_set_case,
         name=set_case.name,
-        description=description,
+        description="Заполняет слоты Native case: описание, reason и ResearchReport; затем вызови submit.",
         args_schema=case_tool_schema(set_case.args_schema, target_mode),
         mutates=True,
     )
 
 
+def _mp_case_status(case_id: str) -> dict:
+    scope_error = _case_scope_error(case_id)
+    if scope_error is not None:
+        return scope_error
+    return runtime.mp_case_status(case_id)
+
+
+def _submit_for_mode(target_mode: TargetMode):
+    if target_mode == "native":
+        return submit
+
+    def checked_submit(case_id: str, unknown: bool = False):
+        scope_error = _case_scope_error(case_id)
+        if scope_error is not None:
+            return ToolResult.model_validate(scope_error).model_dump(mode="json")
+        case = runtime.get_case(case_id)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        form = case["form"]
+        if not (form.get("log_description") or "").strip():
+            return {"ok": False, "error": "missing_log_description"}
+        if not (form.get("reason") or "").strip():
+            return {"ok": False, "error": "case_form_incomplete", "outstanding": ["reason"]}
+        if unknown:
+            open_feedback = runtime.list_feedback("open", agent="parser")
+            if not any(item["blocking"] and case["raw"] in item["evidence"] for item in open_feedback):
+                return {
+                    "ok": False,
+                    "error": "missing_unknown_feedback",
+                    "recovery": "Report the precise blocking limitation with this RAW before unknown submit.",
+                }
+            response = MpParserResponse(
+                decision="unknown",
+                log_description=form["log_description"],
+                reason=form["reason"],
+            )
+        else:
+            status = runtime.mp_case_status(case_id)
+            if status["outstanding"]:
+                code = (
+                    "mp_formula_validation_required"
+                    if {"mp_formula", "official_validation"}.intersection(status["outstanding"])
+                    else "case_form_incomplete"
+                )
+                return {
+                    "ok": False,
+                    "error": code,
+                    "outstanding": status["outstanding"],
+                    "next_action": status["next_action"],
+                }
+            formula = form["mp_formula"]
+            try:
+                profile = mp_profile_from_env()
+            except ValueError as error:
+                return {"ok": False, "error": str(error)}
+            if form.get("mp_profile") != profile:
+                return {"ok": False, "error": "mp_formula_validation_required"}
+            response = MpParserResponse(
+                decision=runtime.mp_decision(case_id, formula, profile),
+                parser_id=form["mp_parser_id"],
+                family=form["mp_family"],
+                log_description=form["log_description"],
+                reason=form["reason"],
+                formula_sha256=hashlib.sha256(formula.encode("utf-8")).hexdigest(),
+            )
+        if response.decision != "unknown":
+            replayed = mp_runtime.execute_observation(
+                case["raw"],
+                candidate={
+                    "case_id": case_id,
+                    "parser_id": response.parser_id,
+                    "family": response.family,
+                    "profile": profile,
+                    "formula": formula,
+                    "formula_sha256": response.formula_sha256,
+                },
+            )
+            if not replayed.get("ok"):
+                return {
+                    "ok": False,
+                    "error": replayed.get("error") or (
+                        "ambiguous_parser_selection" if replayed.get("status") == "ambiguous" else "authoring_replay_failed"
+                    ),
+                    "matches": replayed.get("matches", []),
+                }
+            if replayed.get("formula_sha256") != response.formula_sha256:
+                return {"ok": False, "error": "authoring_replay_failed", "matches": [replayed]}
+        marked = runtime.mark_case_submitted(case_id, response)
+        if not marked.get("ok"):
+            return marked
+        return {
+            "ok": True,
+            "submitted": True,
+            "case_id": case_id,
+            "decision": response.decision,
+            "parser_id": response.parser_id,
+            "response": response.model_dump(mode="json"),
+        }
+
+    return RegistryTool.from_function(
+        checked_submit,
+        name=submit.name,
+        description="Submit an XP-only case; accepted outcomes require exact official formula proof.",
+        mutates=True,
+        return_direct=True,
+    )
+
+
 def registry_tools(target_mode: TargetMode = "native") -> list:
-    """Return exactly the operations allowed by the controller-selected target."""
+    """Return disjoint Native ParserDefinition or XP-only authoring operations."""
     validate_target_mode(target_mode)
-    tools = [
-        inspect, web_search, execute, save_draft, preview_draft, remove_components,
-        validate_draft, publish_draft, feedback, explain, _case_tool_for_mode(target_mode), case_status, submit,
+    if target_mode == "native":
+        return [
+            inspect, web_search, execute, save_draft, preview_draft, remove_components,
+            validate_draft, publish_draft, feedback, explain, _case_tool_for_mode(target_mode), case_status, submit,
+        ]
+    return [
+        web_search,
+        feedback,
+        explain,
+        _case_tool_for_mode(target_mode),
+        RegistryTool.from_function(
+            _mp_case_status,
+            name="case_status",
+            description="Show XP-only case metadata and official-validation readiness.",
+        ),
+        _submit_for_mode(target_mode),
+        search_mp_siem_reference,
+        get_mp_siem_reference_page,
+        search_mp_formula_cases,
+        get_mp_formula_case,
+        validate_mp_formula,
     ]
-    if target_mode in {"mp", "coordinated"}:
-        tools.extend([search_mp_siem_reference, get_mp_siem_reference_page, validate_mp_formula])
-    return tools
 
 
 # Compatibility name for callers that iterate the default controller tool surface.
@@ -868,6 +1103,8 @@ TOOL_ERROR_CODES = {
     "case_form_incomplete",
     "case_scope_mismatch",
     "case_draft_changed",
+    "mp_formula_validation_required",
+    "mp_parser_scope_violation",
     "feedback_category_and_summary_required",
     "feedback_not_found",
     "report_section_without_report",

@@ -213,8 +213,17 @@ def index_snapshot(session, snapshot: RegistrySnapshot, client=None) -> dict:
             or record.content_hash != document["content_hash"]
         ]
         batch_size = Settings.from_env(require_database=False).embedding_batch_size
-        for start in range(0, len(pending), batch_size):
-            batch = pending[start:start + batch_size]
+        index = 0
+        while index < len(pending):
+            batch = []
+            batch_chars = 0
+            while index < len(pending) and len(batch) < batch_size:
+                document = pending[index]
+                if batch and batch_chars + len(document["text"]) > 100_000:
+                    break
+                batch.append(document)
+                batch_chars += len(document["text"])
+                index += 1
             vectors = encode_batch(client, batch)
             for document, vector in zip(batch, vectors, strict=True):
                 registry_storage.upsert_embedding(session, document, model_name(), vector)

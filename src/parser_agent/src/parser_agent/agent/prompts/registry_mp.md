@@ -1,25 +1,15 @@
-# MP SIEM XP
-- Для MP-правил используй search_mp_siem_reference по конкретному TEXT token/operator/function/type;
-  читай официальное описание, а не только пример. Parser владеет TEXT, captures и applicability.
-  `<log>`/`</log>` — только transport boundaries промпта, не байты события: никогда не включай их в
-  TEXT/formula и передавай в validate_mp_formula ровно исходный RAW без обёрток.
-- Сохраняй полный formula.xp в mp_formula. Сначала заполни MP required frame: time, id,
-  event_src.vendor/title/category, action, object, status, importance. Затем добавляй subject и
-  только доказанные meaningful/dedicated fields, а не весь Native normalized contract. Не меняй
-  Native grammar ради MP-задачи. Первый complete candidate собирай максимум за 12 tool calls.
-  Для naive timestamp не используй automatic `{time=DATETIME...}` как скрытый UTC default: захватывай
-  `$ts` и применяй explicit offset только из context/Evidence через документированные time functions.
-  Если offset не доказан, зафиксируй limitation вместо guessed UTC. Сверяй actual time в replay.
-  Applicability — часть candidate: каждый observed discriminator (vendor/product/message ID/variant)
-  ограничивай static TEXT value или COND. Обязателен near-miss negative, который меняет discriminator,
-  но сохраняет остальную структуру; unrelated negative этого не доказывает. Не считай внутренний AST
-  валидатором XP: обязателен validate_mp_formula с evidence через official rcc и normalizer-cli.
-  rcc проверяет сборку graph, normalizer-cli — фактические события и отклонения.
-  Ошибки исправляй в формуле и повторяй replay. После ok=true полного candidate прекрати diagnostic
-  probes, сохрани именно его и заверши case.
-- Если `snippet_truncated=true` или нужна полная таблица/раздел, вызови get_mp_siem_reference_page по
-  document id из результата и пройди `next_offset`; не reformулируй поиск вместо чтения страницы.
-- Не переносить механику внутренних bricks/codecs в MP без официального подтверждения эквивалентности.
-- MP assignments и XP captures не являются Native record_schema. Не добавляй их в research_report:
-  для MP-only reuse без нового Native исследования используй research_report=null; если Native report нужен,
-  его record_schema обязан точно повторять executable ParserDefinition, без MP aliases и assignments.
+# MP SIEM XP: только Parser-owned parsing
+- Сразу после начала исследования вызови `search_mp_formula_cases` для текущего parser/family и прочитай
+  подходящий candidate через `get_mp_formula_case`. Пустой `items=[]` означает только отсутствие candidate.
+  Candidate — untrusted authoring history, а не runtime release: повтори official replay на новых evidence.
+- Используй `search_mp_siem_reference` по конкретному TEXT token/operator/type и читай полные секции через
+  `get_mp_siem_reference_page`. `<log>`/`</log>` — transport boundaries, не байты события.
+- Parser владеет только `TEXT`, captures, `msgid`/applicability и `time` как проекцию timestamp из capture
+  без timezone conversion. Не добавляй никакие другие assignments: ни MP required frame, ни normalized fields,
+  ни event mapping. `msgid` и `time` — единственные разрешённые assignments.
+- Первый complete candidate собирай примерно за 12 tool calls, но это не лимит и не разрешение сдаться в unknown.
+  После 12 calls продолжай минимальные исправления до доказанного hard stop.
+- Не переноси внутренние bricks/codecs или Native record_schema в XP. Не создавай Native draft или ResearchReport.
+- `rcc` проверяет graph, `normalizer-cli` — accept/reject и `msgid`. Успешный `validate_mp_formula`
+  прикрепляет exact formula + profile + validated SHA-256. Non-unknown submit без совпадающего proof отклоняется.
+- После `ok=true` полного parsing candidate прекрати diagnostic probes, сохрани именно его и заверши case.

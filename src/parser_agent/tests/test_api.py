@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from parser_agent.config import Settings
-from parser_agent.domain import ParserResponse
+from parser_agent.domain import MpParserResponse, ParserResponse
 from parser_agent.entrypoints import api
 
 
@@ -210,6 +210,98 @@ def test_research_exception_is_a_typed_failure(monkeypatch):
     assert response.json()["error"] == "authoring_failed"
     assert response.json()["exception_type"] == "RuntimeError"
     assert "provider secret" not in response.text
+
+
+@pytest.mark.mp
+def test_mp_parse_and_research_use_only_xp_runtime(monkeypatch):
+    replay = {
+        "ok": True,
+        "status": "covered",
+        "dispatch_status": "covered",
+        "parser_id": "example.raw",
+        "family": "example",
+        "case_id": "case-xp",
+        "observation": {"msgid": "106100", "time": "2023-01-01T00:00:00Z"},
+        "formula_sha256": "a" * 64,
+    }
+    calls = []
+
+    def runner(agent, raw, **kwargs):
+        calls.append((raw, kwargs))
+        kwargs["case_started"]({"case_id": "case-xp"})
+        return MpParserResponse(
+            decision="new_formula",
+            parser_id="example.raw",
+            family="example",
+            reason="Official replay passed",
+            formula_sha256="a" * 64,
+        ), "case-xp"
+
+    monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
+    monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
+    monkeypatch.setattr(api.mp_runtime, "execute_observation", lambda raw, formula_sha256=None: replay)
+    monkeypatch.setattr(api.mp_runtime, "execute_observations", lambda raws: [replay for _raw in raws])
+    monkeypatch.setattr(api.mp_cases, "validated_candidates", lambda: [replay])
+    monkeypatch.setattr(api.runtime, "list_feedback", lambda *args, **kwargs: [])
+    monkeypatch.setattr(
+        api.runtime,
+        "load_active",
+        lambda: (_ for _ in ()).throw(AssertionError("Native Registry must not be read")),
+    )
+    client = TestClient(api.create_app(
+        settings(target_mode="mp"),
+        worker_enabled=False,
+        research_runner=runner,
+        agent_factory=lambda mode: object(),
+    ))
+    with client:
+        parsed = client.post("/v1/parse", json={"raw": "raw"})
+        batched = client.post("/v1/parse/batch", json={"raws": ["raw", "raw-two"]})
+        researched = client.post("/v1/research", json={"raw": "raw"})
+        ready = client.get("/health/ready")
+    assert parsed.json()["observation"] == {"msgid": "106100", "time": "2023-01-01T00:00:00Z"}
+    assert batched.json()["ok"] is True and len(batched.json()["items"]) == 2
+    assert researched.json()["ok"] is True
+    assert researched.json()["formula_sha256"] == "a" * 64
+    assert researched.json()["case_id"] == "case-xp"
+    assert calls[0][1]["target_mode"] == "mp"
+    assert "diagnosis" not in calls[0][1]
+    assert ready.json()["registry"]["validated_formulas"] == 1
+
+
+@pytest.mark.mp
+def test_mp_formula_read_returns_exact_scoped_revision(monkeypatch):
+    formula = "TEXT = 'example'\nmsgid = 'example.raw.1'\n"
+    candidate = {
+        "parser_id": "example.raw",
+        "family": "example",
+        "case_id": "case-xp",
+        "formula_sha256": "a" * 64,
+        "formula": formula,
+    }
+    monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
+    monkeypatch.setattr(
+        api.mp_cases,
+        "validated_formula",
+        lambda formula_sha256, parser_id: candidate if (formula_sha256, parser_id) == ("a" * 64, "example.raw") else None,
+    )
+    client = TestClient(api.create_app(settings(target_mode="mp"), worker_enabled=False))
+    with client:
+        found = client.get(f"/v1/formulas/{'a' * 64}", params={"parser_id": "example.raw"})
+        missing = client.get(f"/v1/formulas/{'b' * 64}", params={"parser_id": "example.raw"})
+    assert found.status_code == 200
+    assert found.json()["formula"] == formula
+    assert found.json()["parser_id"] == "example.raw"
+    assert missing.status_code == 404
+    assert missing.json()["detail"]["error"] == "case_not_found"
+
+
+def test_formula_read_is_rejected_for_native_target(monkeypatch):
+    client = client_for(monkeypatch, settings())
+    with client:
+        response = client.get(f"/v1/formulas/{'a' * 64}", params={"parser_id": "example.raw"})
+    assert response.status_code == 409
+    assert response.json()["detail"]["error"] == "mp_only_operation"
 
 
 def test_trace_and_feedback_read_models_hide_host_paths(monkeypatch):

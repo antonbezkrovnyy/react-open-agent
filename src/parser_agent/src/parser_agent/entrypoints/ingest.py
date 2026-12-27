@@ -75,8 +75,15 @@ def process_pending(
                 try:
                     with runtime.session_scope() as session:
                         outbox.mark_running(session, ingestion_id)
-                    selected = execute_observation(runtime.load_active(), raw)
-                    if selected["dispatch_status"] == "covered":
+                    if selected_mode == "mp":
+                        from parser_agent.services import mp_runtime
+
+                        selected = mp_runtime.execute_observation(raw)
+                        if selected["status"] != "unknown" and not selected["ok"]:
+                            raise RuntimeError(selected["status"])
+                    else:
+                        selected = execute_observation(runtime.load_active(), raw)
+                    if selected["ok"]:
                         with runtime.session_scope() as session:
                             result = outbox.mark_finished(
                                 session,

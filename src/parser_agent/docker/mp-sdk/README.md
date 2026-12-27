@@ -1,10 +1,20 @@
-# Optional MP SIEM SDK mount
+# Optional MP SIEM SDK supporting-file mount
 
-Set `MP_SIEM_SDK_HOST_ROOT` to a directory containing the official Linux-compatible
-`rcc`, `normalizer-cli`, taxonomy, knowledge base and support libraries. Compose mounts
-it read-only at `/opt/mp-siem/sdk`.
+The shared `compose.mp.yaml` starts one `mp-siem-sdk` sidecar for Parser, Normalization and Taxonomy.
+Agent images do not contain Wine, .NET or the SDK archive. Set `MP_SIEM_SDK_DIST_HOST_DIR` to the
+directory containing `PTSIEMSDK_GUI.5.2.4.1483-28.0.tar.gz`; it is used only while building the sidecar.
 
-Set the corresponding `MP_SIEM_SDK_*` paths in `.env` to files below that mount. Empty
-or unavailable SDK configuration is not replaced by emulation: official compile/replay
-tools return their typed configuration error. Reference documentation is mounted
-separately through `MP_SIEM_DOCS_HOST_DIR`.
+The sidecar owns its executable, taxonomy and KB paths. `MP_SIEM_SDK_HOST_ROOT` mounts optional external
+supporting files read-only at `/opt/mp-siem/sdk-external`; point sidecar `MP_SIEM_SDK_SCHEMA`,
+`MP_SIEM_SDK_APPENDIX` or `MP_SIEM_SDK_LIB_PATH` there only when the selected rules require them.
+Agents receive only `MP_SIEM_SDK_URL`, the explicit `mp_siem_8.0|mp_siem_28.0` profile and optional bearer.
+
+For standalone Parser, use both files:
+
+```powershell
+docker compose -f compose.yaml -f compose.mp.yaml up -d --build --wait
+```
+
+Native mode does not start the sidecar. Local SDK execution remains available for development/tests
+without `MP_SIEM_SDK_URL`; there is no automatic local/remote fallback. Final XP artifacts remain in
+Taxonomy PostgreSQL, not in the sidecar or this mount. Wine compatibility is not MP import acceptance.

@@ -70,6 +70,29 @@ def mark_submitted(session: Session, case_id: str, form: CaseForm) -> dict | Non
     return _to_dict(record)
 
 
+def retire(session: Session, case_id: str) -> dict | None:
+    """Withdraw a submitted MP revision so it stops being a validated candidate."""
+    record = session.get(CaseRecord, case_id)
+    if record is None:
+        return None
+    record.status = "retired"
+    record.updated_at = utc_datetime()
+    session.flush()
+    return _to_dict(record)
+
+
+def list_submitted_cases(session: Session, limit: int = 100) -> list[dict]:
+    """Return newest submitted cases for the bounded owning-service MP reuse search."""
+    records = (
+        session.query(CaseRecord)
+        .filter(CaseRecord.status == "submitted")
+        .order_by(CaseRecord.created_at.desc(), CaseRecord.case_id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [_to_dict(record) for record in records]
+
+
 def attach_research(session: Session, case_id: str, research_id: int) -> dict | None:
     record = session.get(CaseRecord, case_id, with_for_update=True)
     if record is None:
