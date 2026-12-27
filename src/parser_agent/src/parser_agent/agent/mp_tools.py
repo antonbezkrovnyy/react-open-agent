@@ -96,7 +96,7 @@ def _mp_case_status(case_id: str) -> dict:
     scope_error = _case_scope_error(case_id)
     if scope_error is not None:
         return scope_error
-    return registry_runtime.mp_case_status(case_id)
+    return mp_cases.case_status(case_id)
 
 
 def _mp_case_tool():
@@ -121,7 +121,7 @@ def _mp_case_tool():
         )
         if not filled.get("ok"):
             return filled
-        return registry_runtime.mp_case_status(case_id)
+        return mp_cases.case_status(case_id)
 
     return RegistryTool.from_function(
         checked_xp_case,
@@ -158,7 +158,7 @@ def _submit_mp(case_id: str, unknown: bool = False):
         )
         profile = None
     else:
-        status = registry_runtime.mp_case_status(case_id)
+        status = mp_cases.case_status(case_id)
         if status["outstanding"]:
             code = (
                 "mp_formula_validation_required"
@@ -179,7 +179,7 @@ def _submit_mp(case_id: str, unknown: bool = False):
         if form.get("mp_profile") != profile:
             return {"ok": False, "error": "mp_formula_validation_required"}
         response = MpParserResponse(
-            decision=registry_runtime.mp_decision(case_id, formula, profile),
+            decision=mp_cases.decision(case_id, formula, profile),
             parser_id=form["mp_parser_id"],
             family=form["mp_family"],
             log_description=form["log_description"],

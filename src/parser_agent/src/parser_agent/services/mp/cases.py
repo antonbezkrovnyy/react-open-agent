@@ -3,10 +3,13 @@
 import hashlib
 
 from sqlalchemy.orm import Session
+from typing import Literal
 
 from mp_siem_sdk import MpEvidenceCase, mp_profile_from_env
+from parser_agent.domain.models.case import CaseForm
 from parser_agent.storage import cases as case_repository
 
+from parser_agent.services import cases as native_cases
 from parser_agent.services.runtime import runtime
 
 _SCAN_LIMIT = 100
@@ -131,3 +134,81 @@ def get_mp_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
         }
     except ValueError as error:
         return {"ok": False, "error": str(error), "case_id": case_id}
+
+
+def case_status(case_id: str) -> dict:
+    """Return XP-only case readiness without reading Native Registry or dispatch."""
+    case = native_cases.get_case(case_id)
+    if case is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    form = CaseForm.model_validate(case["form"])
+    required = {
+        "log_description": bool((form.log_description or "").strip()),
+        "reason": bool((form.reason or "").strip()),
+        "parser_id": bool(form.mp_parser_id),
+        "family": bool(form.mp_family),
+        "mp_formula": bool(form.mp_formula),
+    }
+    outstanding = [name for name, present in required.items() if not present]
+    formula = form.mp_formula or ""
+    formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest() if formula else None
+    validated = bool(formula_hash and form.mp_validated_formula_sha256 == formula_hash)
+    if not outstanding and not validated:
+        outstanding.append("official_validation")
+    if outstanding:
+        first = outstanding[0]
+        next_action = (
+            "validate_mp_formula(formula=..., evidence=...)"
+            if first == "official_validation"
+            else f"set_case(case_id='{case_id}', {first}=...)"
+        )
+    else:
+        next_action = f"submit(case_id='{case_id}')"
+    return {
+        "ok": True,
+        "case_id": case_id,
+        "status": case["status"],
+        "verdict_preview": {"decision": "new_formula" if validated else "unknown"},
+        "filled": {**required, "official_validation": validated},
+        "outstanding": outstanding,
+        "next_action": next_action,
+        "workspace": {
+            "mp_parser_id": form.mp_parser_id,
+            "mp_family": form.mp_family,
+            "mp_profile": form.mp_profile,
+            "formula_sha256": formula_hash,
+            "validated_formula_sha256": form.mp_validated_formula_sha256,
+        },
+    }
+
+
+def decision(case_id: str, formula: str, profile: str) -> Literal["reuse", "new_formula"]:
+    """Derive reuse from another submitted case with the exact same validated formula."""
+    formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest()
+    with Session(runtime.engine()) as session:
+        records = case_repository.list_submitted_cases(session, limit=101)
+    for other in records[:100]:
+        if other["case_id"] == case_id:
+            continue
+        form = other["form"]
+        if form.get("mp_profile") != profile or not form.get("mp_formula"):
+            continue
+        other_formula = form["mp_formula"]
+        other_hash = hashlib.sha256(other_formula.encode("utf-8")).hexdigest()
+        if form.get("mp_validated_formula_sha256") == other_hash and other_hash == formula_hash:
+            return "reuse"
+    return "new_formula"
+
+
+def retire_case(case_id: str, *, reason: str = "") -> dict:
+    """Withdraw a submitted MP formula revision from validated candidates."""
+    with runtime.session_scope() as session:
+        case = case_repository.get_case(session, case_id, for_update=True)
+        if case is None:
+            return {"ok": False, "error": "case_not_found", "case_id": case_id}
+        if case["status"] != "submitted":
+            return {"ok": False, "error": "case_not_retirable", "case_id": case_id, "status": case["status"]}
+        updated = case_repository.retire(session, case_id)
+    if updated is None:
+        return {"ok": False, "error": "case_not_found", "case_id": case_id}
+    return {"ok": True, "case": updated, "reason": reason}

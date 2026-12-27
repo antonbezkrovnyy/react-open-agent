@@ -148,8 +148,8 @@ def test_xp_only_submit_assembles_response_from_validated_case(monkeypatch):
     }
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
     monkeypatch.setattr(tools.runtime, "get_case", lambda case_id: case)
-    monkeypatch.setattr(tools.runtime, "mp_case_status", lambda case_id: {"outstanding": [], "next_action": "submit"})
-    monkeypatch.setattr(tools.runtime, "mp_decision", lambda case_id, formula, profile: "new_formula")
+    monkeypatch.setattr(mp_tools.mp_cases, "case_status", lambda case_id: {"outstanding": [], "next_action": "submit"})
+    monkeypatch.setattr(mp_tools.mp_cases, "decision", lambda case_id, formula, profile: "new_formula")
     monkeypatch.setattr(tools.runtime, "mark_case_submitted", lambda case_id, response: {"ok": True})
     monkeypatch.setattr(tools.runtime, "list_feedback", lambda *args, **kwargs: [{"blocking": True, "evidence": ["raw"]}])
     monkeypatch.setattr(mp_tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
@@ -164,7 +164,7 @@ def test_xp_only_submit_assembles_response_from_validated_case(monkeypatch):
     assert accepted["decision"] == "new_formula"
     assert accepted["response"]["formula_sha256"] == formula_hash
 
-    monkeypatch.setattr(tools.runtime, "mp_case_status", lambda case_id: {
+    monkeypatch.setattr(mp_tools.mp_cases, "case_status", lambda case_id: {
         "outstanding": ["official_validation"],
         "next_action": "validate_mp_formula",
     })
@@ -175,7 +175,7 @@ def test_xp_only_submit_assembles_response_from_validated_case(monkeypatch):
     assert unknown["decision"] == "unknown"
     assert unknown["response"]["parser_id"] is None
 
-    monkeypatch.setattr(tools.runtime, "mp_case_status", lambda case_id: {"outstanding": [], "next_action": "submit"})
+    monkeypatch.setattr(mp_tools.mp_cases, "case_status", lambda case_id: {"outstanding": [], "next_action": "submit"})
     monkeypatch.setattr(mp_tools.mp_runtime, "execute_observation", lambda raw, candidate=None: {
         "ok": False,
         "status": "ambiguous",

@@ -106,12 +106,12 @@ def test_retire_withdraws_submitted_revision_from_candidates(postgres_registry, 
     assert submitted["ok"]
     assert any(item["case_id"] == started["case_id"] for item in mp_cases.validated_candidates())
 
-    retired = postgres_registry.retire_case(started["case_id"], reason="replaced by shape formulas")
+    retired = mp_cases.retire_case(started["case_id"], reason="replaced by shape formulas")
     assert retired["ok"]
     assert retired["case"]["status"] == "retired"
     assert not any(item["case_id"] == started["case_id"] for item in mp_cases.validated_candidates())
 
-    again = postgres_registry.retire_case(started["case_id"])
+    again = mp_cases.retire_case(started["case_id"])
     assert again["error"] == "case_not_retirable"
 
 
