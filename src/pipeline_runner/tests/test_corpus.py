@@ -32,11 +32,12 @@ def test_unknown_line_gets_its_own_family():
 
 def test_load_corpus_groups_and_batches(tmp_path: Path):
     file = tmp_path / "sample.log"
-    lines = [f"<13>Jan  1 00:00:0{i} host app: type=A x={i}" for i in range(5)]
-    lines += ["<13>Jan  1 00:00:09 host app: type=B y=1"]
+    lines = [f"<13>Jan  1 00:00:0{i} host appA: type=A x={i}" for i in range(5)]
+    lines += ["<13>Jan  1 00:00:09 host appB: type=B y=1"]
     file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     corpus = load_corpus(file)
     assert len(corpus.lines) == 6
+    # Малые файлы (< SMALL_FILE_LINES) группируются coarse — по конверту (host, tag).
     assert len(corpus.families) == 2
     family_lines = corpus.family_lines(corpus.families[0])
     assert len(family_lines) == 5

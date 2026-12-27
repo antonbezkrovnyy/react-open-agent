@@ -16,7 +16,8 @@ from pathlib import Path
 PRI_RE = re.compile(r"^<(\d{1,3})>")
 ENVELOPE_RE = re.compile(
     r"^(?:(?P<ts>\w{3}\s+\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}"
-    r"|\w{3}\s+\d{1,2}\s+\d{4}|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\s+)?"
+    r"|\w{3}\s+\d{1,2}\s+\d{4}\s+\d{2}:\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{4}"
+    r"|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)(?:\s+|:))?"
     r"(?P<rest>.*)$",
 )
 KV_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_.\-]*)=")
@@ -59,12 +60,16 @@ def _payload_shape(payload: str) -> str:
     return f"text:{head or 'empty'}"
 
 
-def line_signature(raw: str) -> str:
-    """Deterministic structural signature; unknown lines degrade to their own family."""
+MAX_FAMILIES_PER_FILE = 64
+SMALL_FILE_LINES = 200
+
+
+def _signature_parts(raw: str) -> tuple[str, str, str, str]:
+    """(host, tag, shape, coarse) for a line; coarse ignores the payload shape."""
 
     stripped = raw.strip()
     if not stripped:
-        return "empty"
+        return "", "", "empty", "empty"
     without_pri = PRI_RE.sub("", stripped, count=1)
     match = ENVELOPE_RE.match(without_pri)
     rest = (match.group("rest") if match else without_pri).strip()
@@ -84,20 +89,42 @@ def line_signature(raw: str) -> str:
     else:
         host, tag, payload = "", "", rest
     shape = _payload_shape(payload)
-    digest = hashlib.sha1(f"{host}|{tag}|{shape}".encode("utf-8")).hexdigest()[:12]
-    return digest
+    return host, tag, shape, "coarse"
+
+
+def line_signature(raw: str) -> str:
+    """Deterministic structural signature; unknown lines degrade to their own family."""
+
+    if not raw.strip():
+        return "empty"
+    host, tag, shape, _coarse = _signature_parts(raw)
+    return hashlib.sha1(f"{host}|{tag}|{shape}".encode("utf-8")).hexdigest()[:12]
 
 
 def load_corpus(path: Path) -> Corpus:
-    """Read a corpus file and group lines into structural families (deterministic)."""
+    """Read a corpus file and group lines into structural families (deterministic).
+
+    Fine signatures split lines by payload key-set, which loads the LLM budget on
+    variant-heavy files; if a file explodes beyond ``MAX_FAMILIES_PER_FILE`` the
+    groups fall back to the coarse (host, tag) envelope identity so authoring
+    stays one LLM cycle per envelope family.
+    """
 
     text = path.read_text(encoding="utf-8")
-    lines: list[CorpusLine] = []
-    families: dict[str, None] = {}
+    entries: list[tuple[int, str, str, str, str]] = []
     for number, raw in enumerate(text.splitlines(), start=1):
         if not raw.strip():
             continue
-        family_id = line_signature(raw)
+        host, tag, shape, _coarse = _signature_parts(raw)
+        fine = hashlib.sha1(f"{host}|{tag}|{shape}".encode("utf-8")).hexdigest()[:12]
+        coarse = hashlib.sha1(f"{host}|{tag}".encode("utf-8")).hexdigest()[:12]
+        entries.append((number, raw, fine, coarse, shape))
+    fine_families = {entry[2] for entry in entries}
+    use_coarse = len(fine_families) > MAX_FAMILIES_PER_FILE or len(entries) < SMALL_FILE_LINES
+    lines: list[CorpusLine] = []
+    families: dict[str, None] = {}
+    for number, raw, fine, coarse, _shape in entries:
+        family_id = coarse if use_coarse else fine
         lines.append(CorpusLine(number=number, raw=raw, family_id=family_id))
         families.setdefault(family_id, None)
     return Corpus(path=path, lines=tuple(lines), families=tuple(families))
