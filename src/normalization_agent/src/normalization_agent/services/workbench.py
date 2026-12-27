@@ -13,7 +13,7 @@ from normalization_agent.domain.models.registry import (
     NormalizationSnapshot,
     TransformDefinition,
 )
-from normalization_agent.domain.models.mp_parser import MpParserDefinition
+from normalization_agent.domain.mp.parser import MpParserDefinition
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.services.workbench import component_items
 

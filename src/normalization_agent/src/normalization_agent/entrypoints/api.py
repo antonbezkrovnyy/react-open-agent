@@ -19,7 +19,7 @@ from normalization_agent.services.traces import durable_trajectory as Trajectory
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent import dream as dream_agent
 from normalization_agent.config import ApiSettings
-from normalization_agent.domain.models.mp_parser import MpParserDefinition, MpParserSnapshot
+from normalization_agent.domain.mp.parser import MpParserDefinition, MpParserSnapshot
 from normalization_agent.services.mp.snapshot import parse_observation
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult, NormalizationSnapshot
 from normalization_agent.domain.models.transformations import (

@@ -2,7 +2,7 @@ import hashlib
 
 import pytest
 
-from normalization_agent.domain.models.mp_parser import MpParserDefinition, MpParserSnapshot
+from normalization_agent.domain.mp.parser import MpParserDefinition, MpParserSnapshot
 from normalization_agent.domain.models.registry import (
     EvidenceCase,
     FieldDefinition,

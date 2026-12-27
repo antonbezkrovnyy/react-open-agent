@@ -2,7 +2,7 @@
 
 import copy
 
-from normalization_agent.domain.models.mp_parser import MpParserDefinition, MpParserSnapshot
+from normalization_agent.domain.mp.parser import MpParserDefinition, MpParserSnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser, validate_snapshot
 

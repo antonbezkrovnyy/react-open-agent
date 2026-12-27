@@ -2,7 +2,7 @@ from typing import cast
 
 from sqlalchemy import select
 
-from normalization_agent.domain.models.mp_parser import MpParserSnapshot
+from normalization_agent.domain.mp.parser import MpParserSnapshot
 from normalization_agent.engine.parser_contract import snapshot_kwargs
 from normalization_agent.services import cases as case_service
 from normalization_agent.services import parser_registry

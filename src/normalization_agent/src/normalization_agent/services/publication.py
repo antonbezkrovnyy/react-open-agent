@@ -5,7 +5,7 @@
 """
 from sqlalchemy import select
 
-from normalization_agent.domain.models.mp_parser import MpParserSnapshot
+from normalization_agent.domain.mp.parser import MpParserSnapshot
 from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services import parser_registry
