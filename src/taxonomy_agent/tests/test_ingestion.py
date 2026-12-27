@@ -7,6 +7,7 @@ import pytest
 
 from taxonomy_agent.services import ingestion as ingestion_service
 from taxonomy_agent.services.ingestion import PermanentIngestionError
+from taxonomy_agent.services.mp import ingestion as mp_ingestion_service
 from taxonomy_agent.storage import ingestion as outbox
 from taxonomy_agent.storage.db import session_scope, utc_datetime
 from taxonomy_agent.storage.models import TaxonomyIngestionRecord
@@ -35,7 +36,7 @@ def test_covered_observation_deduplicates_and_never_calls_llm(
     assert [item.parser_id for item in active.mappings] == [normalization_result.parser_id]
     direct = taxonomy_service.map_normalized(normalization_result, parser_release=1, normalization_release=1)
     assert direct.ok, direct.errors
-    monkeypatch.setattr(ingestion_service.AuthoringMpTaxonomy, "research", unexpected_research)
+    monkeypatch.setattr(mp_ingestion_service.AuthoringMpTaxonomy, "research", unexpected_research)
     queued = ingestion_service.enqueue_normalized(normalization_result, mode="mp", service=taxonomy_service)
     duplicate = ingestion_service.enqueue_normalized(normalization_result, mode="mp", service=taxonomy_service)
     assert duplicate["ingestion_id"] == queued["ingestion_id"]
@@ -127,7 +128,7 @@ def test_expired_claim_recovers_and_stale_owner_cannot_finish(taxonomy_service, 
 
 def test_incomplete_research_and_failed_native_replay_are_not_success(taxonomy_service, normalization_result, monkeypatch):
     with pytest.raises(RuntimeError, match="taxonomy_ingestion_research_incomplete"):
-        ingestion_service._publish_mp_candidate(
+        mp_ingestion_service.publish_mp_candidate(
             taxonomy_service, {}, normalization_result, {"case": {}}, SimpleNamespace(fence=lambda: None),
         )
 
