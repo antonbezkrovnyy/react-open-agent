@@ -1,1 +1,1 @@
-﻿"""MP-specific Normalization domain models."""
+"""MP-specific Normalization domain models."""
