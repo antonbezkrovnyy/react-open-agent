@@ -124,7 +124,7 @@ $env:PARSER_TRACE_PATH='tmp/cisco_full.traces.jsonl'
 $env:PARSER_DREAM_AUTO='1'
 $env:PARSER_DREAM_APPLY_AUTO='1'
 $env:PARSER_DREAM_REVIEW_PARSERS='3'
-parser-corpus tests/data/artifact_cisco_firewall.log --run-name cisco-full
+parser-corpus ../../test_data/artifact_cisco_firewall.log --run-name cisco-full
 ```
 
 После каждого material research scheduler проверяет threshold. В конце corpus

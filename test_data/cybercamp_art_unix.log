@@ -1,0 +1,143 @@
+<86>Sep  9 15:15:43 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:16:50 demo-case-receiver sshd[2021]: Accepted publickey for deckhouse from 10.31.211.12 port 36562 ssh2: ED25519 SHA256:8eB6qdY7oC/Vi54yrIcoahY8wlhYhLgHq/VfrbYFqJk
+<86>Sep  9 15:16:50 demo-case-receiver sshd[2021]: pam_unix(sshd:session): session opened for user deckhouse(uid=1000) by (uid=0)
+<86>Sep  9 15:16:50 demo-case-receiver systemd-logind[555]: New session 8 of user deckhouse.
+<86>Sep  9 15:16:50 demo-case-receiver sshd[2021]: pam_env(sshd:session): deprecated reading of user environment enabled
+<86>Sep  9 15:17:01 demo-case-receiver CRON[2050]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+<86>Sep  9 15:17:01 demo-case-receiver CRON[2050]: pam_unix(cron:session): session closed for user root
+<86>Sep  9 15:17:55 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-ejmehdhjsbvairuobxmqkkeowlcxijjm ; /usr/bin/python3.11'
+<86>Sep  9 15:17:55 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:11 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:15 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/bash /tmp/AtomicRedTeam/../ExternalPayloads/mimipenguin/mimipenguin.sh
+<86>Sep  9 15:18:15 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:15 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:16 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+<86>Sep  9 15:18:16 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:16 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:16 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/cat /etc/master.passwd
+<86>Sep  9 15:18:16 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:16 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:23 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-fgewuqwpifjpznithcowxwtkyputvsga ; /usr/bin/python3.11'
+<86>Sep  9 15:18:23 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:28 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:31 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/sbin/insmod /tmp/AtomicRedTeam/T1014/bin/T1014.ko
+<86>Sep  9 15:18:31 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:31 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:32 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/sbin/modprobe T1014
+<86>Sep  9 15:18:32 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:32 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:35 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/sbin/modprobe diamorphine
+<86>Sep  9 15:18:35 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:35 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:39 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-hikztbylvkurxakxrqbmjtqxpqfkqsxw ; /usr/bin/python3.11'
+<86>Sep  9 15:18:39 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:42 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:18:54 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-gdimfmgadblylsjjrjukmwvqhniivqhj ; /usr/bin/python3.11'
+<86>Sep  9 15:18:54 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:18:56 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:08 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-jzvittgcyutvwewnlfyxiifvzfxwbdsw ; /usr/bin/python3.11'
+<86>Sep  9 15:19:08 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:09 demo-case-receiver sudo: root : PWD=/home/deckhouse ; USER=root ; COMMAND=/usr/bin/bash -c 'echo mir_probe'
+<86>Sep  9 15:19:09 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=0)
+<86>Sep  9 15:19:09 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:12 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:25 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-ezjyitnfzmioyydnpcpsqdzufudlmxge ; /usr/bin/python3.11'
+<86>Sep  9 15:19:25 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:26 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:39 demo-case-receiver sshd[2382]: Accepted publickey for deckhouse from 10.31.211.12 port 38728 ssh2: ED25519 SHA256:8eB6qdY7oC/Vi54yrIcoahY8wlhYhLgHq/VfrbYFqJk
+<86>Sep  9 15:19:39 demo-case-receiver sshd[2382]: pam_unix(sshd:session): session opened for user deckhouse(uid=1000) by (uid=0)
+<86>Sep  9 15:19:39 demo-case-receiver systemd-logind[555]: New session 10 of user deckhouse.
+<86>Sep  9 15:19:39 demo-case-receiver sshd[2382]: pam_env(sshd:session): deprecated reading of user environment enabled
+<86>Sep  9 15:19:42 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/bash /tmp/AtomicRedTeam/../ExternalPayloads/mimipenguin/mimipenguin.sh
+<86>Sep  9 15:19:42 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:42 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:42 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+<86>Sep  9 15:19:42 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:42 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:42 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/cat /etc/master.passwd
+<86>Sep  9 15:19:42 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:42 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:44 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/sbin/insmod /tmp/AtomicRedTeam/T1014/bin/T1014.ko
+<86>Sep  9 15:19:44 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:44 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:44 demo-case-receiver sshd[2027]: Received disconnect from 10.31.211.12 port 36562:11: disconnected by user
+<86>Sep  9 15:19:44 demo-case-receiver sshd[2027]: Disconnected from user deckhouse 10.31.211.12 port 36562
+<86>Sep  9 15:19:44 demo-case-receiver sshd[2021]: pam_unix(sshd:session): session closed for user deckhouse
+<86>Sep  9 15:19:44 demo-case-receiver systemd-logind[555]: Session 8 logged out. Waiting for processes to exit.
+<86>Sep  9 15:19:44 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/sbin/modprobe T1014
+<86>Sep  9 15:19:44 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:44 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:19:44 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/sbin/modprobe diamorphine
+<86>Sep  9 15:19:44 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:19:44 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:58 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/mount -B /proc/5 /proc/2795
+<86>Sep  9 15:20:58 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:58 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/touch /etc/rc.common
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/tee /etc/rc.common
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/tee -a /etc/rc.common
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/tee -a /etc/rc.common
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/chmod +x /etc/rc.common
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/cp /etc/rc.local /etc/rc.local.original
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/tee /etc/rc.local
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/tee -a /etc/rc.local
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/tee -a /etc/rc.local
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:20:59 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/chmod +x /etc/rc.local
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:20:59 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:21:45 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-spxzkblvmsebmbmvppozwhbbwwwhkgzf ; /usr/bin/python3.11'
+<86>Sep  9 15:21:45 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:21:46 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:22:05 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-pqograybdvwqerryvysutsznozcfutzi ; /usr/bin/python3.11'
+<86>Sep  9 15:22:05 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:22:08 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:23:14 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/test -f /etc/pam.d/password-auth
+<86>Sep  9 15:23:14 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:23:14 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:23:14 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/test -f /etc/pam.d/system-auth
+<86>Sep  9 15:23:14 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:23:14 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:23:14 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/touch /tmp/password-auth.bk
+<86>Sep  9 15:23:14 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:23:14 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:23:14 demo-case-receiver sshd[3143]: Connection closed by ::1 port 40990 [preauth]
+<86>Sep  9 15:23:14 demo-case-receiver sudo: deckhouse : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/su
+<86>Sep  9 15:23:14 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:23:14 demo-case-receiver su[3147]: (to root) root on none
+<86>Sep  9 15:23:14 demo-case-receiver su[3147]: pam_unix(su:session): session opened for user root(uid=0) by (uid=0)
+<86>Sep  9 15:24:01 demo-case-receiver CRON[3204]: pam_unix(cron:session): session opened for user deckhouse(uid=1000) by (uid=0)
+<86>Sep  9 15:24:01 demo-case-receiver CRON[3204]: pam_unix(cron:session): session closed for user deckhouse
+<86>Sep  9 15:24:14 demo-case-receiver su[3147]: pam_unix(su:session): session closed for user root
+<86>Sep  9 15:24:45 demo-case-receiver systemd-logind[555]: Removed session 8.
+<86>Sep  9 15:25:01 demo-case-receiver CRON[3279]: pam_unix(cron:session): session opened for user deckhouse(uid=1000) by (uid=0)
+<86>Sep  9 15:25:01 demo-case-receiver CRON[3279]: pam_unix(cron:session): session closed for user deckhouse
+<86>Sep  9 15:25:28 demo-case-receiver sshd[2388]: Received disconnect from 10.31.211.12 port 38728:11: disconnected by user
+<86>Sep  9 15:25:28 demo-case-receiver sshd[2388]: Disconnected from user deckhouse 10.31.211.12 port 38728
+<86>Sep  9 15:25:28 demo-case-receiver sshd[2382]: pam_unix(sshd:session): session closed for user deckhouse
+<86>Sep  9 15:25:28 demo-case-receiver systemd-logind[555]: Session 10 logged out. Waiting for processes to exit.
+<86>Sep  9 15:25:31 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-fpzvmvjscinwqrgjkhcvjnvugjefozmk ; /usr/bin/python3.11'
+<86>Sep  9 15:25:31 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:25:31 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:25:44 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-rzxogfghaefoaxyeonscbwglbtodjvge ; /usr/bin/python3.11'
+<86>Sep  9 15:25:44 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+<86>Sep  9 15:25:45 demo-case-receiver sudo: pam_unix(sudo:session): session closed for user root
+<86>Sep  9 15:25:46 demo-case-receiver sudo: deckhouse : PWD=/home/deckhouse ; USER=root ; COMMAND=/bin/sh -c 'echo BECOME-SUCCESS-jkkpihxapeieaqbgdedwvpfmugxovkve ; /usr/bin/python3.11'
+<86>Sep  9 15:25:46 demo-case-receiver sudo: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)

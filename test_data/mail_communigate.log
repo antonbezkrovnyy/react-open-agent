@@ -1,0 +1,24 @@
+<22>Jul 24 16:12:59 maincraft.wtf.dota2 16:12:59.461 4 ACCOUNT(r.petya@joker.batman) login(IMAP) from [10.10.73.138]:54288(TLS)
+<22>Jul 24 16:12:58 maincraft.wtf.dota2 16:12:58.421 4 ACCOUNT(r.petya@joker.batman) login(AirSync) from [83.22.23.204]:43765(TLS)
+<19>Jul 24 16:53:33 maincraft.wtf.dota2 16:53:33.871 1 ACCOUNT(hook@rbc.road) login(LDAP) from [10.11.11.23]:53005 failed. Error Code=incorrect password
+<19>Dec  6 19:03:08 main.abc.ru 19:03:08.944 1 ACCOUNT(m.ivanov@abc.ru) login(IMAP) from [10.100.10.116]:57761(TLS) failed. Error Code=incorrect password
+<19>Jul 24 16:57:28 maincraft.wtf.dota2 16:57:28.413 1 ACCOUNT(a.diman@mal.joker) login(AirSync) from [10.11.13.15]:49445(TLS) rejected: too many failed logins
+<21>Jul 24 16:56:08 maincraft.wtf.dota2 16:56:08.479 2 ACCOUNT(n.diman@rb.hunt) [1076465] delivered
+<21>Jul 24 16:56:16 wtf.dota.com 16:56:16.915 2 LOCALRULES(i.ivanov@dota.com) [1076678] rule(ВР) message stored in MAILBOX(INBOX/folderbox)
+<19>Jul 24 16:50:36 wtf.dota.com 16:50:36.798 1 LOCALRULES(i.ivanov@dota.com) [1076484] rule(rule123): failed to store in MAILBOX(rule123). Error Code=account is full (quota exceeded)
+<21>Dec  6 19:03:06 main.abc.ru 19:03:06.035 2 ENQUEUER-000001([12358057]) [12358057] rule(calendar5) message stored in MAILBOX(~calendar_backup@test.abc.ru/INBOX)
+<21>Jul 24 16:13:08 main.dota2.wtf 16:13:08.750 2 AIRSYNC-352510(i.shost@dota2.wtf/GUFCS0Q1K92QB4HM1PBLUGTMG0) [21.87.15.24]:35687 iPhone(GUFCS0Q1K92QB4HM1PBLUGTMG0): Ping request(v14.1)
+<21>Jul 24 16:13:29 main.dota2.wtf 16:13:29.154 2 AIRSYNC-352604(i.shost@dota2.wtf/7BTMD65K052PT6M73AT9NT706G) [10.13.13.11]:50901 iPhone(7BTMD65K052PT6M73AT9NT706G): Sync request(v14.1)
+<22>Jul 24 16:13:37 maincraft.wtf.dota2 16:13:37.471 4 ACCOUNT(i.nikon@rb.hunt) added size=658711, total=13631402688
+<20>Jul 24 16:12:58 maincraft.wtf.dota2 16:12:58.885 3 IMAP-198081([10.10.10.10]:52881) failed to accept a secure connection for DOMAIN(maincraft.wtf.dota2). Error Code=read time-out
+<20>Dec  6 19:03:15 main.abc.ru 19:03:15.377 3 HTTPU-821444([10.30.65.237]:41410) failed to accept a secure connection for DOMAIN(main.abc.ru). Error Code=connection closed by peer
+<21>Jul 24 16:31:17 maincraft.wtf.dota2 16:31:17.827 2 POP-018595([10.10.10.10]:50570) ACCOUNT(i.ivanov@wtf.dota2) connected(CLRTXT) [10.10.10.10]:50570->[20.20.20.20]:110
+<21>Aug  7 16:00:01 maincraft.wtf.dota2 16:00:01.29 2 IMAP-070362([10.10.10.10]:53590) ACCOUNT(i.ivanov@dota.com) connected(CLRTXT) [10.10.10.10]:53590->[20.20.20.20]:143
+<21>Aug  7 16:02:49 maincraft.wtf.dota2 16:02:49.54 2 IMAP-070861([10.10.10.17]:65190) ACCOUNT(i.ivanov@dota.com) connected(CRAM-MD5) [10.10.10.17]:65190->[20.20.20.20]:993(tls)
+<21>Aug  7 16:00:36 maincraft.wtf.dota2 16:00:36.38 2 HTTPU-246059([10.10.10.10]:51307) ACCOUNT(i.ivanov@wtf.dota2) disconnected ([10.10.10.10]:51307)
+<21>Dec  6 19:30:20 main.abc.ru 19:30:20.838 2 SMTPI-191183([40.15.112.9]) ACCOUNT(s.sidorov@abc.ru) disconnected ([40.15.112.9]:60147)
+<19>Jul 24 16:13:42 main.dota2.wtf 16:13:42.122 1 AIRSYNC-352775(a.pan@vrtech.dota2.wtf/androidc2117380381) MAILBOX(INBOX) sync data reading failed. Error Code=unknown mailbox sync ID
+<19>Dec  6 19:05:55 main.abc.ru 19:05:55.213 1 AIRSYNC-821858(a.petrov@abc.ru/V0C7TES4G5617D9DTTP3I1FLJS) MAILBOX(~it_ldap/$1491310$) sync data reading failed. Error Code=unknown mailbox sync ID
+<21>Jul 24 16:13:32 maincraft.wtf.dota2 16:13:32.511 2 TLS-754481 created(TLSv1.2,ECDHE_AES128_SHA) for HTTPU-352706
+<21>Dec  6 19:02:15 main.abc.ru 19:02:15.343 2 TLS-997272 created(TLSv1.2,ECDHE_AES256_SHA384) for IMAP-583631
+<22>Jul 24 16:13:31 maincraft.wtf.dota2 16:13:31.925 4 IMAP-197229([10.10.10.10]:51858) TLS connection is closing

@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from tests.examples.cisco_registry import publish_cisco
+from tests.examples.cisco_registry import CORPUS, publish_cisco
 
 
 @pytest.mark.acceptance
@@ -23,7 +23,7 @@ def test_fresh_process_full_cisco_replay(postgres_registry):
     environment["PARSER_AI_API_KEY"] = "offline-test"
     try:
         completed = subprocess.run(
-            [sys.executable, "-m", "parser_agent.entrypoints.corpus", str(Path(__file__).resolve().parent / "data" / "artifact_cisco_firewall.log"), "--run-name", run_name],
+            [sys.executable, "-m", "parser_agent.entrypoints.corpus", str(CORPUS), "--run-name", run_name],
             # 1763 RAW replayed twice with per-line JSONL flush. The original 120 s
             # was an arbitrary smoke budget and is flaky on a loaded Windows host.
             cwd=Path.cwd(), env=environment, capture_output=True, text=True, timeout=600, check=False,
