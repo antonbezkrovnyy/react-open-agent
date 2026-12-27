@@ -1,7 +1,9 @@
 from collections import Counter
 
 from normalization_agent.engine.normalize import expand_profile_rules, normalize
+from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
+from normalization_agent.services.mp_runtime import execute_mp_formula
 from normalization_agent.domain.models.registry import (
     FieldDefinition,
     LookupDefinition,
@@ -11,7 +13,7 @@ from normalization_agent.domain.models.registry import (
     NormalizationSnapshot,
     TransformDefinition,
 )
-from parser_agent.engine import validate_snapshot
+from normalization_agent.domain.models.mp_parser import MpParserDefinition
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.services.workbench import component_items
 
@@ -93,11 +95,16 @@ def inspect_parser(parser_snapshot: RegistrySnapshot, normalization_snapshot: No
         or (key in {"allowed_when", "required_when"} and value not in (None, "", [], {}))
     } for field in parser.record_schema]
     from parser_agent.domain.models.contracts import parser_output_contract
+    output_contract = (
+        parser.output_contract()
+        if isinstance(parser, MpParserDefinition)
+        else parser_output_contract(parser, parser_snapshot.version).model_dump(mode="json")
+    )
     return {
         "ok": True,
         "parser": parser_data,
         "parser_release": parser_snapshot.version,
-        "output_contract": parser_output_contract(parser, parser_snapshot.version).model_dump(mode="json"),
+        "output_contract": output_contract,
         "components": items,
         "normalization_profile": profile.model_dump(mode="json") if profile else None,
     }
@@ -160,7 +167,7 @@ def preview(
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
         normalization_profiles=[NormalizationDefinition.model_validate(item) for item in work.get("normalization_profiles", [])],
     )
-    result = normalize(parser_snapshot, candidate, parser_id, raw, context=context)
+    result = normalize(parser_snapshot, candidate, parser_id, raw, context=context, formula_executor=execute_mp_formula)
     return {
         "state_hash": candidate.content_hash(),
         "parser_id": parser_id,
@@ -193,7 +200,7 @@ def preview(
     }
 
 
-def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot, work: dict) -> dict:
+def _candidate_from_work(normalization_snapshot: NormalizationSnapshot, work: dict) -> NormalizationSnapshot:
     candidate = build_normalization_snapshot(
         normalization_snapshot,
         normalization_fields=[FieldDefinition.model_validate(item) for item in work.get("normalization_fields", [])],
@@ -202,8 +209,19 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
         normalization_profiles=[NormalizationDefinition.model_validate(item) for item in work.get("normalization_profiles", [])],
     )
-    parser_report = validate_snapshot(parser_snapshot)
-    normalization_issues = validate_normalization(parser_snapshot, candidate)
+    removed = set(work.get("removed_profiles") or [])
+    if removed:
+        candidate = candidate.model_copy(update={
+            "normalization_profiles": [item for item in candidate.normalization_profiles if item.parser_id not in removed],
+            "content_hash": "",
+        }).identified()
+    return candidate
+
+
+def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot, work: dict) -> dict:
+    candidate = _candidate_from_work(normalization_snapshot, work)
+    parser_report = parser_validation_report(parser_snapshot)
+    normalization_issues = validate_normalization(parser_snapshot, candidate, formula_executor=execute_mp_formula)
     return {
         "ok": parser_report["ok"] and not normalization_issues,
         "state_hash": candidate.content_hash(),
@@ -226,14 +244,7 @@ def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Normali
     validation = validate_work(parser_snapshot, normalization_snapshot, work)
     if not validation["ok"]:
         return {"ok": False, "error": "normalization_validation_failed", **validation}
-    candidate = build_normalization_snapshot(
-        normalization_snapshot,
-        normalization_fields=[FieldDefinition.model_validate(item) for item in work.get("normalization_fields", [])],
-        lookups=[LookupDefinition.model_validate(item) for item in work.get("lookups", [])],
-        transforms=[TransformDefinition.model_validate(item) for item in work.get("transforms", [])],
-        normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
-        normalization_profiles=[NormalizationDefinition.model_validate(item) for item in work.get("normalization_profiles", [])],
-    )
+    candidate = _candidate_from_work(normalization_snapshot, work)
     return save_draft(candidate, parser_release=parser_snapshot.version)
 
 

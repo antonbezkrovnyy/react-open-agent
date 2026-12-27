@@ -148,8 +148,18 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 ## Controller target modes
 
 - `suggest`/`run_suggest` принимают только `target_mode=native|mp` (default `native`).
-  Native не получает MP SDK tools, formula/task arguments или MP prompt instructions и не запускает SDK.
+  Native не получает MP SDK tools, formula/task arguments или MP prompt instructions и не запускает SDK;
+  `mp_formula`/`mp_capture_map` отсутствуют также в фактических Native upsert JSON Schemas.
   `mp` добавляет reference/validation tools и разрешает `mp_formula`/`mp_task`; coordinated mode удалён.
+  Для дополнительного capture Normalization читает exact Parser formula через `get_mp_parser_formula`,
+  сохраняет Parser-owned TEXT/msgid/time, добавляет только свои transport assignments и объявляет их в
+  profile `mp_formula + mp_capture_map`. Official replay на каждом Evidence обязан сохранить исходное
+  Parser observation; canonical field/type/Rule/lineage остаются Normalization-owned. Publication и runtime
+  используют тот же official executor, поэтому сохранённая formula не заменяется одним preview.
+  `services.mp_snapshot` дополнительно собирает для Taxonomy exact formula bytes, Parser description,
+  negative evidence и observations всех active profiles через owning Parser HTTP, без Native Registry.
+  Bounded LRU кэширует только immutable formula metadata и exact observations по formula hash + RAW;
+  active Normalization/Taxonomy snapshots и release checks кэшем не подменяются.
   `submit` выводит verdict/normalized из фактического session candidate даже при `allow_save=False`;
   отсутствие разрешения на Native draft не подменяет candidate пустым active release.
 

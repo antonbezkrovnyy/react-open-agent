@@ -11,6 +11,7 @@ from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
 from normalization_agent.services import parser_registry
 from normalization_agent.services.authoring import AuthoringNormalization
+from normalization_agent.services.mp_runtime import execute_mp_formula
 from normalization_agent.services.publication import publish_draft as publish_controller
 from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion, list_ingestion
 from normalization_agent.storage import ingestion as outbox
@@ -159,7 +160,7 @@ def _validated_research_candidate(service: RuntimeNormalization, record: dict, e
         base_release = stored["base_release"]
     if active.version != base_release:
         raise RuntimeError("stale_normalization_draft")
-    issues = validate_normalization(service.parser_snapshot, candidate)
+    issues = validate_normalization(service.parser_snapshot, candidate, formula_executor=execute_mp_formula)
     if issues:
         raise RuntimeError("normalization_validation_failed")
     replay = _replay(service, evidence, candidate)

@@ -24,7 +24,7 @@ if __name__ == "__main__":
     # MP SDK and its provider cardinality guard are external emitters. Their
     # behavioral tests, not the catalog mirror fixture, prove this coverage.
     external_codes = {
-        code for code in ERROR_CATALOG if code.startswith("mp_")
+        code for code in ERROR_CATALOG if code.startswith(("mp_sdk_", "mp_reference_"))
     } | {"embedding_provider_count_mismatch"}
     local_catalog = {code: spec for code, spec in ERROR_CATALOG.items() if code not in external_codes}
     external_catalog = {code: ERROR_CATALOG[code] for code in external_codes}

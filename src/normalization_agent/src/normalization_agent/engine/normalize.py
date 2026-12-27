@@ -13,8 +13,8 @@ from normalization_agent.domain.models.registry import (
     Rule,
     TransformDefinition,
 )
+from normalization_agent.engine.parser_contract import execute_parser_contract, schema_version
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS, TRANSFORM_METADATA, TransformError
-from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.engine import execute_parser, pointer_value
 from parser_agent.domain import RegistrySnapshot
 
@@ -308,12 +308,13 @@ def normalize(
     context: NormalizationContext | dict | None = None,
     captures: dict | None = None,
     trace: list[dict] | None = None,
+    formula_executor=None,
 ) -> NormalizationResult:
     context = NormalizationContext.model_validate(context or {})
     parser = next((item for item in parser_snapshot.parsers if item.parser_id == parser_id), None)
     if parser is None:
         return _result(parser_id, raw, context, captures or {}, errors=["parser_not_found"])
-    parsed = execute_parser(parser_snapshot, parser, raw)
+    parsed = execute_parser_contract(parser_snapshot, parser, raw, native_executor=execute_parser)
     if not parsed["ok"]:
         return _result(
             parser_id,
@@ -356,7 +357,7 @@ def normalize(
             errors=[f"parser_release_mismatch:expected={profile.parser_release}:actual={parser_snapshot.version}"],
             parser_trace=parsed["trace"],
         )
-    schema_version = parser_output_contract(parser, parser_snapshot.version).schema_version
+    parser_schema_version = schema_version(parser_snapshot, parser)
     if not profile.parser_schema_version:
         return _result(
             parser_id,
@@ -366,15 +367,35 @@ def normalize(
             errors=["parser_schema_version_required"],
             parser_trace=parsed["trace"],
         )
-    if profile.parser_schema_version != schema_version:
+    if profile.parser_schema_version != parser_schema_version:
         return _result(
             parser_id,
             raw,
             context,
             parsed["captures"],
-            errors=[f"parser_schema_version_mismatch:expected={profile.parser_schema_version}:actual={schema_version}"],
+            errors=[f"parser_schema_version_mismatch:expected={profile.parser_schema_version}:actual={parser_schema_version}"],
             parser_trace=parsed["trace"],
         )
+    if profile.mp_formula is not None:
+        if formula_executor is None:
+            return _result(
+                parser_id,
+                raw,
+                context,
+                parsed["captures"],
+                errors=["mp_formula_executor_required"],
+                parser_trace=parsed["trace"],
+            )
+        parsed = formula_executor(profile, raw, parsed["captures"])
+        if not parsed["ok"]:
+            return _result(
+                parser_id,
+                raw,
+                context,
+                parsed["captures"],
+                errors=[f"parser_context_not_proven:{parsed['error']}"],
+                parser_trace=parsed["trace"],
+            )
     fields = {item.name: item for item in normalization_snapshot.normalization_fields}
     lookups = {item.name: item for item in normalization_snapshot.lookups}
     transforms = {item.name: item for item in normalization_snapshot.transforms}

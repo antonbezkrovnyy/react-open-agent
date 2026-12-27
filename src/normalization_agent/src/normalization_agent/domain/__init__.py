@@ -3,6 +3,8 @@ from normalization_agent.domain.models import (
     AnalysisEvidence,
     AnalysisFinding,
     ErrorSpec,
+    MpParserDefinition,
+    MpParserSnapshot,
     explain_error,
 )
 
@@ -11,5 +13,7 @@ __all__ = [
     "AnalysisEvidence",
     "AnalysisFinding",
     "ErrorSpec",
+    "MpParserDefinition",
+    "MpParserSnapshot",
     "explain_error",
 ]

@@ -189,8 +189,17 @@ def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, clie
             if existing is None or existing.content_hash != document["content_hash"]:
                 pending.append(document)
         batch_size = Settings.from_env(require_database=False).embedding_batch_size
-        for start in range(0, len(pending), batch_size):
-            batch = pending[start:start + batch_size]
+        index = 0
+        while index < len(pending):
+            batch = []
+            batch_chars = 0
+            while index < len(pending) and len(batch) < batch_size:
+                document = pending[index]
+                if batch and batch_chars + len(document["text"]) > 100_000:
+                    break
+                batch.append(document)
+                batch_chars += len(document["text"])
+                index += 1
             vectors = encode_many(client, [document["text"] for document in batch])
             if len(vectors) != len(batch):
                 raise ValueError("embedding_provider_batch_size_mismatch")

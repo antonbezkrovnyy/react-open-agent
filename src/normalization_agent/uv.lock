@@ -27,6 +27,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "ruff", specifier = ">=0.15" },
 ]
@@ -902,13 +903,21 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pydantic", specifier = ">=2.12,<3" }]
+requires-dist = [
+    { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.168.3" },
+    { name = "pydantic", specifier = ">=2.12,<3" },
+    { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.58.0" },
+]
+provides-extras = ["api"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "fastapi", specifier = ">=0.168.3" },
+    { name = "httpx2", specifier = ">=2.16.2,<3" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "ruff", specifier = ">=0.15" },
+    { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 
 [[package]]

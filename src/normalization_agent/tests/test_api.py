@@ -277,6 +277,9 @@ def test_process_mode_is_propagated_to_research(monkeypatch):
             "raw": "known",
             "parser_id": "custom.event",
             "parser_release": 7,
+            "parser_family": "custom",
+            "parser_formula_sha256": "a" * 64,
+            "captures": {"msgid": "custom.event.1", "time": "2023-01-01T00:00:00.000Z"},
         })
     assert response.status_code == 200
     assert calls[0]["target_mode"] == "mp"

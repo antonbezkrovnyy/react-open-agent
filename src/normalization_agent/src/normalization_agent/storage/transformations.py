@@ -1,9 +1,11 @@
 """Durable semantic transformation requirements with CAS and protected closing."""
 
+from typing import cast
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agent_core.requirements import validate_requirement_update
+from agent_core.requirements import RequirementEnvelope, validate_requirement_update
 from normalization_agent.domain.models.transformations import TransformationRequirement
 from normalization_agent.storage.db import insert_for, utcnow
 from normalization_agent.storage.models import TransformationRequirementRecord
@@ -87,8 +89,8 @@ def update_requirement(session: Session, requirement: TransformationRequirement)
         return {"ok": False, "error": "requirement_not_found"}
     previous = TransformationRequirement.model_validate(record.payload)
     error = validate_requirement_update(
-        previous,
-        requirement,
+        cast(RequirementEnvelope, previous),
+        cast(RequirementEnvelope, requirement),
         transitions=TRANSITIONS,
         immutable_fields=IMMUTABLE_FIELDS,
         release_fields=("parser_release", "normalization_release"),

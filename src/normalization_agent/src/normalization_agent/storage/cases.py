@@ -90,6 +90,18 @@ def close_stale(session: Session, base_release: int, parser_release: int) -> int
     return closed
 
 
+def list_submitted_cases(session: Session, limit: int = 100) -> list[dict]:
+    """Return newest submitted cases for the bounded profile-aware MP reuse search."""
+    records = (
+        session.query(NormalizationCaseRecord)
+        .filter(NormalizationCaseRecord.status == "submitted")
+        .order_by(NormalizationCaseRecord.created_at.desc(), NormalizationCaseRecord.case_id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [_to_dict(record) for record in records]
+
+
 def list_cases(session: Session, parser_id: str = "", status: str = "", limit: int = 100) -> list[dict]:
     query = session.query(NormalizationCaseRecord)
     if parser_id:

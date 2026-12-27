@@ -5,8 +5,11 @@
 """
 from sqlalchemy import select
 
+from normalization_agent.domain.models.mp_parser import MpParserSnapshot
+from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services import parser_registry
+from normalization_agent.services.mp_runtime import execute_mp_formula
 from normalization_agent.storage import drafts, releases
 from normalization_agent.storage.db import session_scope, utcnow
 from normalization_agent.storage.models import (
@@ -15,7 +18,6 @@ from normalization_agent.storage.models import (
     NormalizationReleaseRecord,
 )
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.engine import validate_snapshot
 
 
 def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None) -> dict:
@@ -39,8 +41,12 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
             "expected_parser_release": candidate["parser_release"],
             "actual_parser_release": parser_snapshot.version,
         })
-    parser_report = validate_snapshot(parser_snapshot)
-    normalization_issues = validate_normalization(parser_snapshot, candidate["snapshot"])
+    parser_report = parser_validation_report(parser_snapshot)
+    normalization_issues = validate_normalization(
+        parser_snapshot,
+        candidate["snapshot"],
+        formula_executor=execute_mp_formula,
+    )
     if not parser_report["ok"] or normalization_issues:
         report = {
             "ok": False,
@@ -62,7 +68,7 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
             return {"ok": False, "error": "stale_normalization_draft", "draft_id": draft_id}
         # Close the researcher→publication gap as far as the registry seam allows:
         # a parser release advanced before this transaction can never publish the draft.
-        fresh_parser = parser_registry.load_active()
+        fresh_parser = parser_snapshot if isinstance(parser_snapshot, MpParserSnapshot) else parser_registry.load_active()
         if draft.parser_release != fresh_parser.version:
             return {
                 "ok": False,

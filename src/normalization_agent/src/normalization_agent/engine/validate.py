@@ -12,12 +12,12 @@ from normalization_agent.engine.normalize import (
     run_transform,
     same_value,
 )
+from normalization_agent.engine.parser_contract import schema_version
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS, TransformError
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.domain.models.contracts import parser_output_contract
 
 
-def validate_normalization(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot) -> list[dict]:
+def validate_normalization(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot, formula_executor=None) -> list[dict]:
     issues = []
 
     def add(error: str, **details):
@@ -100,16 +100,16 @@ def validate_normalization(parser_snapshot: RegistrySnapshot, normalization_snap
                 actual=parser_snapshot.version,
             )
             continue
-        schema_version = parser_output_contract(parsers[profile.parser_id], parser_snapshot.version).schema_version
+        parser_schema_version = schema_version(parser_snapshot, parsers[profile.parser_id])
         if not profile.parser_schema_version:
             add("parser_schema_version_required", parser_id=profile.parser_id)
             continue
-        if profile.parser_schema_version != schema_version:
+        if profile.parser_schema_version != parser_schema_version:
             add(
                 "parser_schema_version_mismatch",
                 parser_id=profile.parser_id,
                 expected=profile.parser_schema_version,
-                actual=schema_version,
+                actual=parser_schema_version,
             )
             continue
         rules, expansion_errors = expand_profile_rules(normalization_snapshot, profile)
@@ -146,7 +146,7 @@ def validate_normalization(parser_snapshot: RegistrySnapshot, normalization_snap
         for field in sorted(mapped_fields - evidenced_fields):
             add("missing_normalized_evidence", parser_id=profile.parser_id, field=field)
         for case in profile.evidence:
-            result = normalize(parser_snapshot, normalization_snapshot, profile.parser_id, case.raw, case.context)
+            result = normalize(parser_snapshot, normalization_snapshot, profile.parser_id, case.raw, case.context, formula_executor=formula_executor)
             if not result.ok:
                 add("normalization_positive_evidence", parser_id=profile.parser_id, raw=case.raw, errors=result.errors)
                 continue
@@ -169,7 +169,7 @@ def validate_normalization(parser_snapshot: RegistrySnapshot, normalization_snap
                     if name not in lineage_fields:
                         add("missing_lineage", parser_id=profile.parser_id, raw=case.raw, field=name)
         for raw in profile.negative_evidence:
-            result = normalize(parser_snapshot, normalization_snapshot, profile.parser_id, raw)
+            result = normalize(parser_snapshot, normalization_snapshot, profile.parser_id, raw, formula_executor=formula_executor)
             if result.ok:
                 add("normalization_negative_evidence", parser_id=profile.parser_id, raw=raw)
     return issues

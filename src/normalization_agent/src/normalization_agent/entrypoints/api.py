@@ -11,7 +11,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request as HttpRequest, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 import uvicorn
 
 from normalization_agent.services.authoring import AuthoringNormalization
@@ -19,6 +19,8 @@ from normalization_agent.services.traces import durable_trajectory as Trajectory
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent import dream as dream_agent
 from normalization_agent.config import ApiSettings
+from normalization_agent.domain.models.mp_parser import MpParserDefinition, MpParserSnapshot
+from normalization_agent.services.mp_snapshot import parse_observation
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult, NormalizationSnapshot
 from normalization_agent.domain.models.transformations import (
     SemanticCapability,
@@ -42,6 +44,12 @@ class NormalizeRequest(BaseModel):
     parser_id: str = Field(min_length=1, description="Parser selected by global dispatch or by the caller")
     context: dict = Field(default_factory=dict, description="Timezone, reference time and rollover context")
     parser_release: int | None = Field(default=None, ge=0, description="Parser release returned by /v1/parse")
+    parser_family: str | None = Field(default=None, description="MP Parser family returned by /v1/parse")
+    parser_formula_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Exact MP formula revision returned by /v1/parse",
+    )
     captures: dict | None = Field(default=None, description="Optional parser captures to verify against a fresh execution")
     trace: list[dict] | None = Field(default=None, description="Optional parser trace to verify against a fresh execution")
 
@@ -54,7 +62,14 @@ class ResearchRequest(BaseModel):
     raw: str = Field(min_length=1, description="Exact RAW proven by the parser")
     parser_id: str = Field(min_length=1, description="Parser selected for this observation")
     context: dict = Field(default_factory=dict, description="Observation context preserved through authoring and replay")
-    parser_release: int = Field(ge=0, description="Parser release that proved the captures")
+    parser_release: int | None = Field(default=None, ge=0, description="Native Parser release that proved the captures")
+    parser_family: str | None = Field(default=None, description="MP Parser family returned by /v1/parse")
+    parser_formula_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Exact MP formula revision that proved the captures",
+    )
+    captures: dict | None = Field(default=None, description="MP Parser-owned captures from official replay")
 
 
 class TransformationRequirementCreate(BaseModel):
@@ -128,9 +143,114 @@ def create_app(
     settings = settings or ApiSettings()
     bearer = HTTPBearer(auto_error=False)
 
-    def runtime_service() -> RuntimeNormalization:
+    def runtime_service(parser_snapshot=None) -> RuntimeNormalization:
         # Releases can be published by a separate authoring process after this API starts.
-        return normalization_service or RuntimeNormalization()
+        if normalization_service is not None:
+            return normalization_service
+        if parser_snapshot is not None:
+            return RuntimeNormalization(parser_snapshot)
+        return RuntimeNormalization()
+
+    def request_service(request):
+        if settings.mode != "mp":
+            return runtime_service(), None
+        try:
+            snapshot = MpParserSnapshot.from_observation(
+                parser_id=request.parser_id,
+                family=request.parser_family or "",
+                formula_sha256=request.parser_formula_sha256 or "",
+                raw=request.raw,
+                observation=request.captures or {},
+            )
+        except ValidationError as error:
+            return None, {
+                "ok": False,
+                "error": "invalid_tool_arguments",
+                "details": json.loads(error.json()),
+            }
+        completed, contract_error = complete_mp_snapshot(request, snapshot)
+        if contract_error is not None:
+            return None, contract_error
+        return runtime_service(completed), None
+
+    def complete_mp_snapshot(request, snapshot: MpParserSnapshot):
+        service = runtime_service()
+        parsers = {parser.parser_id: parser for parser in snapshot.parsers}
+        for profile in service.snapshot.normalization_profiles:
+            current = profile.parser_id == request.parser_id
+            formula_sha256 = request.parser_formula_sha256 if current else profile.parser_schema_version
+            existing = parsers.get(profile.parser_id)
+            observations = {}
+            family = existing.family if existing is not None else ""
+            evidence_raws = sorted({case.raw for case in profile.evidence} | ({request.raw} if current else set()))
+            for raw in evidence_raws:
+                if (
+                    existing is not None
+                    and existing.formula_sha256 == formula_sha256
+                    and raw in existing.observations
+                ):
+                    observations[raw] = existing.observations[raw]
+                    continue
+                observation, observation_error = parse_observation(
+                    parser_url=settings.parser_url,
+                    parser_id=profile.parser_id,
+                    raw=raw,
+                    formula_sha256=formula_sha256,
+                    client=parser_client,
+                )
+                if observation_error is not None:
+                    return None, observation_error
+                assert observation is not None
+                family = observation.get("family") or family
+                observations[raw] = observation["observation"]
+            if not observations or not formula_sha256:
+                return None, {"ok": False, "error": "normalization_maintenance_failed", "parser_id": profile.parser_id}
+            raw = request.raw if current else profile.evidence[0].raw
+            parsers[profile.parser_id] = MpParserDefinition.from_observation(
+                parser_id=profile.parser_id,
+                family=family,
+                formula_sha256=formula_sha256,
+                raw=raw,
+                observation=observations[raw],
+                observations=observations,
+            )
+        return snapshot.model_copy(update={"parsers": list(parsers.values())}), None
+
+    def refresh_mp_parser_schema(request: ResearchRequest) -> dict | None:
+        if settings.mode != "mp":
+            return None
+        service, contract_error = request_service(request)
+        if contract_error is not None:
+            return contract_error
+        assert service is not None
+        current_hash = request.parser_formula_sha256
+        profiles = [profile for profile in service.snapshot.normalization_profiles if profile.parser_id == request.parser_id]
+        if not profiles or all(profile.parser_schema_version == current_hash for profile in profiles):
+            return None
+        refreshed = runtime_service(service.parser_snapshot)
+        candidate = service.snapshot.model_copy(update={
+            "normalization_profiles": [
+                profile.model_copy(update={"parser_schema_version": current_hash})
+                if profile.parser_id == request.parser_id else profile
+                for profile in service.snapshot.normalization_profiles
+            ],
+        })
+        saved = refreshed.save_draft(candidate.model_dump(mode="json"))
+        if not saved.get("ok"):
+            return {"ok": False, "error": "normalization_maintenance_failed", "save": saved}
+        published = refreshed.publish_draft(saved["draft_id"])
+        if not published.get("ok"):
+            return {"ok": False, "error": "normalization_maintenance_failed", "publish": published}
+        normalized = refreshed.normalize(request.parser_id, request.raw, request.context)
+        if not normalized.get("ok"):
+            return {"ok": False, "error": "normalization_maintenance_failed", "normalization": normalized}
+        return {
+            "ok": True,
+            "service": refreshed,
+            "draft": saved,
+            "publish": published,
+            "normalization": normalized,
+        }
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -196,7 +316,10 @@ def create_app(
 
     @app.post("/v1/normalize", dependencies=[Depends(authorize)])
     def normalize(request: NormalizeRequest, http_request: HttpRequest) -> dict:
-        service = runtime_service()
+        service, contract_error = request_service(request)
+        if contract_error is not None:
+            return _with_run_id(contract_error, http_request)
+        assert service is not None
         parser_release = service.parser_snapshot.version
         normalization_release = service.snapshot.version
         if request.parser_release is not None and request.parser_release != parser_release:
@@ -232,9 +355,36 @@ def create_app(
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
     def research(request: ResearchRequest, http_request: HttpRequest) -> dict:
-        service = runtime_service()
+        service, contract_error = request_service(request)
+        if contract_error is not None:
+            return _with_run_id(contract_error, http_request)
+        refreshed = refresh_mp_parser_schema(request)
+        if refreshed is not None:
+            if not refreshed.get("ok"):
+                return _with_run_id(refreshed, http_request)
+            normalized = refreshed["normalization"]
+            return _with_run_id({
+                "ok": True,
+                "case_id": None,
+                "research_id": None,
+                "trace_id": None,
+                "decision": "rebind",
+                "draft": refreshed["draft"],
+                "publish": refreshed["publish"],
+                "normalization": {
+                    **normalized,
+                    "parser_release": 0,
+                    "normalization_release": refreshed["service"].snapshot.version,
+                },
+                "active_release": refreshed["service"].snapshot.version,
+                "open_feedback": refreshed["service"].feedback("open")["total"],
+            }, http_request)
+        assert service is not None
         parser_release = service.parser_snapshot.version
-        if request.parser_release != parser_release:
+        if settings.mode != "mp" and request.parser_release is None:
+            return {"ok": False, "error": "invalid_tool_arguments", "details": ["parser_release is required in native mode"]
+            }
+        if request.parser_release is not None and request.parser_release != parser_release:
             return {
                 "ok": False,
                 "error": "parser_release_mismatch",
@@ -255,9 +405,12 @@ def create_app(
                     "stale_profiles": stale_profiles,
                     "maintenance": maintenance,
                 }
-            service = runtime_service()
+            service, contract_error = request_service(request)
+            if contract_error is not None:
+                return _with_run_id(contract_error, http_request)
+            assert service is not None
             parser_release = service.parser_snapshot.version
-            if request.parser_release != parser_release:
+            if request.parser_release is not None and request.parser_release != parser_release:
                 return {
                     "ok": False,
                     "error": "parser_release_mismatch",
@@ -351,7 +504,10 @@ def create_app(
                 "trace_id": trajectory.trace_id,
                 "research": result,
             }
-        fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
+        fresh, contract_error = request_service(request)
+        if contract_error is not None:
+            return _with_run_id(contract_error, http_request)
+        assert fresh is not None
         normalized = fresh.normalize(request.parser_id, request.raw, request.context)
         normalization_release = fresh.snapshot.version
         persist_trace(

@@ -12,6 +12,7 @@ from agent_core.trajectory import TrajectoryRecorder
 from normalization_agent.agent.discovery import discover_semantic_issues, merge_candidates
 from normalization_agent.agent.localization import apply_localization
 from normalization_agent.domain.models.registry import NormalizationSnapshot
+from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services.batch import normalization_queue
 from normalization_agent.services.dream import (
@@ -26,11 +27,11 @@ from normalization_agent.services.maintenance import (
     extract_shared_components,
     semantic_replay_equivalence,
 )
+from normalization_agent.services.mp_runtime import execute_mp_formula
 from normalization_agent.services.publication import publish_draft
 from normalization_agent.storage.drafts import save_draft
 from normalization_agent.storage.releases import load_active
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.engine import validate_snapshot
 
 
 def run_dream(
@@ -134,8 +135,8 @@ def run_dream(
         ),
         canonical_fields={item["field"] for item in selected_semantic if item["kind"] == "semantic_value_drift"},
     )
-    parser_report = validate_snapshot(parser_snapshot)
-    issues = validate_normalization(parser_snapshot, candidate)
+    parser_report = parser_validation_report(parser_snapshot)
+    issues = validate_normalization(parser_snapshot, candidate, formula_executor=execute_mp_formula)
     publication = {"ok": True, "status": "unchanged", "version": snapshot.version}
     if semantic["ok"] and localization["ok"] and equivalence["ok"] and parser_report["ok"] and not issues and candidate.content_hash() != snapshot.content_hash():
         if lease_fence is not None:

@@ -74,6 +74,8 @@ def test_system_prompt_target_modes_expose_only_selected_mp_instructions():
     assert "coordinated_payload" not in native
     assert "search_mp_siem_reference" in mp
     assert "validate_mp_formula" in mp
+    assert "get_mp_parser_formula" in mp
+    assert "profile.mp_capture_map" in mp
     assert "diagnostic probes" in mp
     assert "supplied candidate read-only" in mp
     assert "coordinated_payload" not in mp
@@ -137,11 +139,13 @@ def test_target_mode_filters_mp_tools_and_validates_case_arguments():
 
     session = SimpleNamespace(parser_id="test.auth", message="", raw="")
     native = {tool.name: tool for tool in build_tools(session)}
-    assert {"search_mp_siem_reference", "validate_mp_formula"}.isdisjoint(native)
+    assert {"search_mp_siem_reference", "validate_mp_formula", "get_mp_parser_formula"}.isdisjoint(native)
     assert {"mp_formula", "coordinated", "coordinated_payload"}.isdisjoint(native["set_case"].args)
     assert "mp_formula" not in native["set_case"].description
     assert "unused_capture_reasons" in native["set_case"].description
     assert "standalone kwargs" in native["set_case"].description
+    assert "mp_formula" not in json.dumps(native["upsert_profile"].args_schema)
+    assert "mp_capture_map" not in json.dumps(native["upsert_definitions"].args_schema)
     assert native["submit"].return_direct is True
     contracts = native["list_transform_implementations"].invoke({})["implementations"]
     assert contracts["split_slash_first_v1"]["positive_examples"]
@@ -155,6 +159,13 @@ def test_target_mode_filters_mp_tools_and_validates_case_arguments():
     assert "coordinated_payload" not in selected["set_case"].args
     rejected = native["set_case"].invoke({"case_id": "unused", "mp_formula": "TEXT = 'x'"})
     assert rejected["error"] == "invalid_tool_arguments"
+    native_profile = native["upsert_profile"].invoke({"profile": {
+        "mp_formula": "TEXT = 'x'",
+        "mp_capture_map": {"severity": "numfield1"},
+        "rules": [{"name": "severity", "field": "severity", "source": "capture:$.severity"}],
+        "evidence": [{"raw": "raw", "expected": {}}],
+    }})
+    assert native_profile["error"] == "invalid_tool_arguments"
 
 
 @pytest.mark.mp

@@ -49,6 +49,10 @@ class CaseForm(RegistryModel):
         default=None,
         description="Optional formula.xp for official SDK validation; ordinary cases may also store it",
     )
+    mp_profile: Literal["mp_siem_8.0", "mp_siem_28.0"] | None = Field(
+        default=None,
+        description="Controller-attached official taxonomy profile; legacy unscoped cases are not reusable",
+    )
     submitted_result: CaseResult | None = Field(default=None, description="Собранный submit-ом итог; None до submission")
 
 

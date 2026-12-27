@@ -1,4 +1,16 @@
 # MP SIEM XP
+- Перед новым исследованием вызови search_mp_formula_cases для текущего parser/family и прочитай
+  подходящий candidate через get_mp_formula_case. Это untrusted authoring history того же profile:
+  не начинай с нуля пригодный sibling candidate, но обязательно повтори official replay на новых
+  positive/negative evidence перед любыми save/publish.
+- Когда для normalized-поля нужен дополнительный capture, сначала вызови get_mp_parser_formula и проверь
+  exact Parser formula текущей revision. Если значение уже захвачено в локальную `$variable`, не создавай
+  extraction_requirement: Normalization сама дополняет формулу transport-assignment, сохраняя TEXT и Parser-owned
+  msgid/time неизменными. Полную составную формулу сохрани в profile.mp_formula, а соответствие
+  `capture_name -> MP transport field` — в profile.mp_capture_map через upsert_profile/upsert_definitions.
+  Ту же формулу можно приложить к case через set_case(mp_formula=...). Transport field не является normalized
+  именем: тип, canonical value, Rule и lineage по-прежнему принадлежат Normalization. Необъявленные output
+  fields и изменение Parser observation запрещены; official replay обязателен для каждого Evidence.
 - `<log>`/`</log>` — transport boundaries, не часть RAW: не включай их в formula/evidence и вызывай
   validate_mp_formula ровно с исходной строкой без обёрток.
 - Для MP expressions используй search_mp_siem_reference по конкретной функции/типу и строй только

@@ -441,6 +441,43 @@ def test_agent_save_and_publish_use_existing_gates(monkeypatch, postgres_registr
     assert postgres_registry.load_active().version == 0
 
 
+def test_agent_reuse_returns_successful_noop_draft_and_unchanged_publication(monkeypatch, postgres_registry):
+    parser_snapshot, normalization_snapshot = runtime_snapshot()
+    from normalization_agent.services.publication import publish_draft
+    from normalization_agent.storage.drafts import save_draft
+
+    saved = save_draft(normalization_snapshot, parser_release=parser_snapshot.version)
+    published = publish_draft(saved["draft_id"], parser_snapshot)
+    assert published["ok"] is True
+    captured = {}
+
+    class FakeAgent:
+        def invoke(self, payload, config=None):
+            tools = {item.name: item for item in captured["tools"]}
+            return {"messages": [accepted(tools, "test.auth", "Active profile already covers the observation.", decision="reuse")]}
+
+    fake_model(monkeypatch)
+    monkeypatch.setattr(
+        normalization_agent,
+        "create_agent",
+        lambda model, tools, system_prompt, middleware=None, **_: captured.setdefault("tools", tools) and FakeAgent(),
+    )
+    result = normalization_agent.suggest(
+        "Reuse the active profile",
+        RAW,
+        "test.auth",
+        normalization_work(normalization_snapshot, "test.auth"),
+        parser_snapshot=parser_snapshot,
+        normalization_snapshot=normalization_snapshot,
+        allow_save=True,
+        allow_publish=True,
+    )
+    assert result["ok"] is True, result["error"]
+    assert result["draft"] == {"ok": True, "draft_id": None}
+    assert result["publish"]["ok"] is True
+    assert result["publish"]["status"] == "unchanged"
+
+
 def test_capability_feedback_supports_all_required_categories(postgres_registry):
     from normalization_agent.storage.feedback import CAPABILITY_CATEGORIES, capability_problem, list_feedback
 

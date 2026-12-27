@@ -17,6 +17,7 @@ from normalization_agent.domain.models.registry import (
     TransformNegativeExample,
 )
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
+from normalization_agent.services.mp_runtime import execute_mp_formula
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.primitives import canonical_hash
@@ -29,7 +30,14 @@ def cached_normalize(parser_snapshot, snapshot, profile, case, cache: dict):
         json.dumps(case.context.model_dump(mode="json"), sort_keys=True),
     )
     if key not in cache:
-        cache[key] = normalize(parser_snapshot, snapshot, profile.parser_id, case.raw, case.context)
+        cache[key] = normalize(
+            parser_snapshot,
+            snapshot,
+            profile.parser_id,
+            case.raw,
+            case.context,
+            formula_executor=execute_mp_formula,
+        )
     return cache[key]
 
 
@@ -192,7 +200,14 @@ def compact_semantic_structures(
             )
             evidence = []
             for case in profile.evidence:
-                before = normalize(parser_snapshot, snapshot, parser_id, case.raw, case.context)
+                before = normalize(
+                    parser_snapshot,
+                    snapshot,
+                    parser_id,
+                    case.raw,
+                    case.context,
+                    formula_executor=execute_mp_formula,
+                )
                 values = {name: before.captures.get(pointer[2:]) for name, pointer in sources.items()}
                 expected = {
                     **case.expected,
@@ -366,8 +381,22 @@ def semantic_replay_equivalence(
     excluded = canonical_fields | ({"event_timestamp"} if require_timestamps else set())
     baseline = _replay_baseline(parser_snapshot, before)
     for parser_id, case in _cases(before):
-        previous = normalize(parser_snapshot, baseline, parser_id, case.raw, case.context)
-        current = normalize(parser_snapshot, after, parser_id, case.raw, case.context)
+        previous = normalize(
+            parser_snapshot,
+            baseline,
+            parser_id,
+            case.raw,
+            case.context,
+            formula_executor=execute_mp_formula,
+        )
+        current = normalize(
+            parser_snapshot,
+            after,
+            parser_id,
+            case.raw,
+            case.context,
+            formula_executor=execute_mp_formula,
+        )
         checks += 1
         if not previous.ok or not current.ok:
             if previous.ok != current.ok or previous.errors != current.errors or previous.normalized != current.normalized:

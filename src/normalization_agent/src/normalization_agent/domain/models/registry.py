@@ -312,6 +312,14 @@ class NormalizationProfileEdit(RegistryModel):
         default=None,
         description="Optional parser schema identity assertion; the controller rejects any mismatch before binding",
     )
+    mp_formula: str | None = Field(
+        default=None,
+        description="Optional Normalization-owned XP composition based on the exact Parser formula",
+    )
+    mp_capture_map: dict[str, str] = Field(
+        default_factory=dict,
+        description="Map from Normalization capture names to declared MP transport fields",
+    )
     rules: list[Rule] = Field(default_factory=list, description="Direct capture-to-normalized mapping rules")
     components: list[ComponentBinding] = Field(default_factory=list, description="Bindings of reusable components")
     required_fields: list[str] = Field(default_factory=list, description="Required normalized output fields")
@@ -330,6 +338,14 @@ class NormalizationDefinition(RegistryModel):
     parser_id: str = Field(pattern=PARSER_ID.pattern, description="Scoped parser_id")
     parser_release: int = Field(ge=0, description="Версия parser release")
     parser_schema_version: str = Field(default="", description="Схема captures парсера на момент сборки профиля")
+    mp_formula: str | None = Field(
+        default=None,
+        description="Optional Normalization-owned XP composition based on the exact Parser formula",
+    )
+    mp_capture_map: dict[str, str] = Field(
+        default_factory=dict,
+        description="Map from Normalization capture names to declared MP transport fields",
+    )
     rules: list[Rule] = Field(default_factory=list, description="Прямые Rule профиля")
     components: list[ComponentBinding] = Field(default_factory=list, description="Связки reusable компонентов")
     required_fields: list[str] = Field(default_factory=list, description="Обязательные поля normalized")
@@ -352,6 +368,16 @@ class NormalizationDefinition(RegistryModel):
             raise ValueError("required fields must be unique")
         if len(set(self.allowed_fields)) != len(self.allowed_fields):
             raise ValueError("allowed fields must be unique")
+        if self.mp_formula is not None and not self.mp_formula.strip():
+            raise ValueError("mp_formula_empty")
+        if self.mp_formula is not None and not self.mp_capture_map:
+            raise ValueError("mp_capture_map_required")
+        if self.mp_capture_map and self.mp_formula is None:
+            raise ValueError("mp_formula_required")
+        if any(not name.strip() or not transport.strip() for name, transport in self.mp_capture_map.items()):
+            raise ValueError("mp_capture_map_invalid")
+        if len(set(self.mp_capture_map.values())) != len(self.mp_capture_map):
+            raise ValueError("mp_capture_map_invalid")
         return self
 
 

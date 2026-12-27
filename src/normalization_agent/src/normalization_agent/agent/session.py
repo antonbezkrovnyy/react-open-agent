@@ -18,12 +18,12 @@ from normalization_agent.domain.models.registry import (
     TransformDefinition,
 )
 from normalization_agent.domain.models.transformations import ExtractionRequest, SemanticCapability
+from normalization_agent.engine.parser_contract import schema_version
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
 from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services.transformations import prove_capability
 from normalization_agent.services.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_agent.domain import RegistrySnapshot
-from parser_agent.domain.models.contracts import parser_output_contract
 
 
 class NormalizationSession:
@@ -104,7 +104,7 @@ class NormalizationSession:
         return reused
 
     def _profile_data(self, profile: dict, work: dict | None = None) -> dict:
-        expected_schema = parser_output_contract(self.target_parser, self.parser_snapshot.version).schema_version
+        expected_schema = schema_version(self.parser_snapshot, self.target_parser)
         for field, expected in (
             ("parser_id", self.parser_id),
             ("parser_release", self.parser_snapshot.version),
@@ -284,7 +284,7 @@ class NormalizationSession:
             profile_data = copy.deepcopy(profiles[profile_index]) if profile_index is not None else {
                 "parser_id": self.parser_id,
                 "parser_release": self.parser_snapshot.version,
-                "parser_schema_version": parser_output_contract(self.target_parser, self.parser_snapshot.version).schema_version,
+                "parser_schema_version": schema_version(self.parser_snapshot, self.target_parser),
                 "rules": [],
                 "required_fields": [],
                 "allowed_fields": [],

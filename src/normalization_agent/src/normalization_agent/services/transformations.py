@@ -3,8 +3,9 @@
 from collections.abc import Callable
 import json
 import logging
+from typing import cast
 
-from agent_core.requirements import expected_revision_error, merge_checkpoint
+from agent_core.requirements import RequirementEnvelope, expected_revision_error, merge_checkpoint
 from normalization_agent.domain.models.registry import NormalizationContext
 from normalization_agent.domain.models.transformations import (
     SemanticCapability,
@@ -352,7 +353,7 @@ def execute_requirement(
         current = requirement_repository.get_requirement(session, requirement_id)
     if current is None:
         return {"ok": False, "error": "requirement_not_found"}
-    revision_error = expected_revision_error(current, expected_revision)
+    revision_error = expected_revision_error(cast(RequirementEnvelope, current), expected_revision)
     if revision_error is not None:
         return revision_error
     _log_event(

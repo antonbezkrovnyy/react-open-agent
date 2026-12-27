@@ -1,7 +1,12 @@
+from typing import cast
+
 from sqlalchemy import select
 
+from normalization_agent.domain.models.mp_parser import MpParserSnapshot
+from normalization_agent.engine.parser_contract import snapshot_kwargs
 from normalization_agent.services import cases as case_service
 from normalization_agent.services import parser_registry
+from normalization_agent.services.mp_runtime import execute_mp_formula
 from normalization_agent.services import research as research_service
 from normalization_agent.services import transformations as requirement_service
 from normalization_agent.storage import dream_artifacts, dream_runs, ingestion, research as research_storage
@@ -55,7 +60,7 @@ def list_ingestion(status: str | None = None, limit: int = 100) -> list[dict]:
 class RuntimeNormalization:
     def __init__(
         self,
-        parser_snapshot: RegistrySnapshot | None = None,
+        parser_snapshot: RegistrySnapshot | MpParserSnapshot | None = None,
         snapshot: NormalizationSnapshot | None = None,
     ):
         self._parser_snapshot = parser_snapshot
@@ -66,7 +71,7 @@ class RuntimeNormalization:
     def parser_snapshot(self) -> RegistrySnapshot:
         if self._parser_snapshot is None:
             self._parser_snapshot = parser_registry.load_active()
-        return self._parser_snapshot
+        return cast(RegistrySnapshot, self._parser_snapshot)
 
     @property
     def snapshot(self) -> NormalizationSnapshot:
@@ -142,6 +147,7 @@ class RuntimeNormalization:
                     profile.parser_id,
                     case.raw,
                     case.context,
+                    formula_executor=execute_mp_formula,
                 )
                 normalized_fields.update(result.normalized)
                 unused_captures.update(result.unused_captures)
@@ -188,6 +194,7 @@ class RuntimeNormalization:
             context,
             captures=captures,
             trace=trace,
+            formula_executor=execute_mp_formula,
         )
         return result.model_dump(mode="json")
 
@@ -203,6 +210,7 @@ class RuntimeNormalization:
             context=evidence["context"],
             captures=evidence["captures"],
             trace=evidence["parser_trace"],
+            formula_executor=execute_mp_formula,
         )
         return {**result.model_dump(mode="json"), "evidence_id": evidence_id}
 
@@ -225,7 +233,7 @@ class RuntimeNormalization:
         return case_service.attach_draft(case_id, draft_id)
 
     def case_status(self, case_id: str) -> dict:
-        return case_service.case_status(case_id)
+        return case_service.case_status(case_id, **snapshot_kwargs(self.parser_snapshot))
 
     def mark_case_submitted(self, case_id: str, result) -> dict:
         return case_service.mark_submitted(case_id, result)

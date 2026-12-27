@@ -7,7 +7,13 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
-from normalization_agent.agent.modes import TargetMode, case_argument_error, case_tool_schema, validate_target_mode
+from normalization_agent.agent.modes import (
+    TargetMode,
+    case_argument_error,
+    case_tool_schema,
+    native_profile_tool_schema,
+    validate_target_mode,
+)
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.validation import completion_recovery, validation_error_response
 from normalization_agent.domain import explain_error
@@ -24,7 +30,10 @@ from normalization_agent.domain.models.registry import (
 )
 from normalization_agent.domain.models.transformations import ExtractionRequest
 from normalization_agent.domain.models.tool_results import ToolResult
+from normalization_agent.engine.parser_contract import execute_parser_contract, snapshot_kwargs
 from normalization_agent.services import cases as case_service
+from normalization_agent.services import mp_cases
+from normalization_agent.services.parser_formulas import get_parser_formula
 from normalization_agent.storage.feedback import capability_problem
 from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
 from normalization_agent.services.semantic import embedding_client, model_name, search_research as search_research_records
@@ -85,6 +94,9 @@ TOOL_ERROR_CODES = {
     "mp_sdk_event_mismatch",
     "mp_sdk_invalid_output",
     "mp_sdk_timeout",
+    "mp_parser_formula_not_found",
+    "mp_parser_formula_unavailable",
+    "mp_parser_formula_mismatch",
     "mp_reference_query_empty",
     "mp_reference_unavailable",
     "case_stale",
@@ -261,6 +273,19 @@ def build_tools(
     target_mode: TargetMode = "native",
 ) -> list:
     validate_target_mode(target_mode)
+
+    def native_profile_guard(profile) -> dict | None:
+        if target_mode == "mp":
+            return None
+        mp_formula = profile.get("mp_formula") if isinstance(profile, dict) else profile.mp_formula
+        mp_capture_map = profile.get("mp_capture_map") if isinstance(profile, dict) else profile.mp_capture_map
+        if mp_formula is not None or mp_capture_map:
+            return _with_recovery(
+                "invalid_tool_arguments",
+                message="Native target forbids mp_formula and mp_capture_map on Normalization profiles",
+            )
+        return None
+
     @registry_tool()
     def inspect_parser(parser_id: str) -> dict:
         """Показывает parser.description, record_schema[].description, output contract, Layers, компоненты, Evidence и normalization profile ровно одного parser."""
@@ -277,7 +302,7 @@ def build_tools(
         if parser is None:
             return _with_recovery("parser_not_found", parser_id=parser_id)
         # ExecutionResult — TypedDict общего ядра; наружу plain dict (как у парсера)
-        return {**run_parser(session.parser_snapshot, parser, raw)}
+        return execute_parser_contract(session.parser_snapshot, parser, raw, native_executor=run_parser)
 
     @registry_tool()
     def search_fields(query: str, mode: SearchMode = "hybrid") -> dict:
@@ -332,6 +357,15 @@ def build_tools(
     @registry_tool(mutates=True)
     def upsert_definitions(definitions: NormalizationDefinitionsEdit) -> dict:
         """Атомарно добавляет полный набор definitions и profile текущего parser в локальную work."""
+        profiles = (
+            definitions.get("normalization_profiles", [])
+            if isinstance(definitions, dict)
+            else definitions.normalization_profiles
+        )
+        for profile in profiles:
+            rejected = native_profile_guard(profile)
+            if rejected is not None:
+                return rejected
         return _ensure_recovery(session.upsert_definitions(definitions))
 
     @registry_tool(mutates=True)
@@ -357,6 +391,9 @@ def build_tools(
     @registry_tool(mutates=True)
     def upsert_profile(profile: NormalizationProfileEdit) -> dict:
         """Атомарно создаёт или заменяет весь NormalizationDefinition текущего parser в локальной work, включая positive/negative Evidence."""
+        rejected = native_profile_guard(profile)
+        if rejected is not None:
+            return rejected
         return _ensure_recovery(session.upsert_profile(profile))
 
     @registry_tool(mutates=True)
@@ -463,7 +500,7 @@ def build_tools(
         _, scope_error = _scoped_case(session, case_id)
         if scope_error is not None:
             return scope_error
-        return _ensure_recovery(case_service.case_status(case_id))
+        return _ensure_recovery(case_service.case_status(case_id, **snapshot_kwargs(getattr(session, "parser_snapshot", None))))
 
     @registry_tool(mutates=True, return_direct=True)
     def submit(case_id: str) -> dict:
@@ -472,7 +509,7 @@ def build_tools(
         if scope_error is not None:
             return scope_error
         assert case is not None
-        status = case_service.case_status(case_id)
+        status = case_service.case_status(case_id, **snapshot_kwargs(getattr(session, "parser_snapshot", None)))
         if not status["ok"]:
             return _ensure_recovery(status)
 
@@ -523,7 +560,7 @@ def build_tools(
                 )
                 if not attached_result["ok"]:
                     return _ensure_recovery(attached_result)
-                status = case_service.case_status(case_id)
+                status = case_service.case_status(case_id, **snapshot_kwargs(getattr(session, "parser_snapshot", None)))
         if status["outstanding"]:
             return _with_recovery(
                 "case_form_incomplete",
@@ -579,7 +616,7 @@ def build_tools(
                 return rejected
         submitted = case_service.mark_submitted(
             case_id,
-            case_service.build_result(final_case, candidate=candidate),
+            case_service.build_result(final_case, candidate=candidate, **snapshot_kwargs(getattr(session, "parser_snapshot", None))),
             expected_draft_id=final_case["form"].get("draft_id"),
             check_draft_unchanged=True,
         )
@@ -628,6 +665,40 @@ def build_tools(
         report = get_mp_siem_sdk().validate(formula, evidence, config_from_env())
         return report.model_dump(mode="json")
 
+    @registry_tool()
+    def get_mp_parser_formula() -> dict:
+        """Read the exact Parser-owned formula revision for Normalization-owned composition."""
+        formula_sha256 = getattr(getattr(session, "target_parser", None), "formula_sha256", "")
+        if not formula_sha256:
+            return _with_recovery("mp_parser_formula_mismatch", parser_id=session.parser_id)
+        return _ensure_recovery(get_parser_formula(session.parser_id, formula_sha256))
+
+    @registry_tool()
+    def search_mp_formula_cases(parser_id: str = "", family: str = "", limit: int = 3) -> dict:
+        """Find bounded same-profile submitted formula candidates before designing a new one."""
+        return mp_cases.search_mp_cases(parser_id=parser_id, family=family, limit=limit)
+
+    @registry_tool()
+    def get_mp_formula_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
+        """Read one scoped formula candidate; every reuse still needs fresh official replay."""
+        return mp_cases.get_mp_case(case_id, parser_id=parser_id, family=family)
+
+    if target_mode == "native":
+        upsert_definitions = RegistryTool.from_function(
+            upsert_definitions.func,
+            name="upsert_definitions",
+            description=upsert_definitions.description,
+            args_schema=native_profile_tool_schema(upsert_definitions.args_schema),
+            mutates=True,
+        )
+        upsert_profile = RegistryTool.from_function(
+            upsert_profile.func,
+            name="upsert_profile",
+            description=upsert_profile.description,
+            args_schema=native_profile_tool_schema(upsert_profile.args_schema),
+            mutates=True,
+        )
+
     tools = [
         inspect_parser,
         execute_parser,
@@ -654,7 +725,14 @@ def build_tools(
         report_capability_feedback,
     ]
     if target_mode == "mp":
-        tools.extend([search_mp_siem_reference, get_mp_siem_reference_page, validate_mp_formula])
+        tools.extend([
+            search_mp_siem_reference,
+            get_mp_siem_reference_page,
+            search_mp_formula_cases,
+            get_mp_formula_case,
+            get_mp_parser_formula,
+            validate_mp_formula,
+        ])
     if include_case_tools:
         tools.extend([set_case, case_status, submit])
     return tools

@@ -1,5 +1,6 @@
 """Controller-owned target selection and target-specific argument guards."""
 
+import copy
 from typing import Literal
 
 
@@ -58,6 +59,29 @@ def case_tool_schema(source, target_mode: TargetMode) -> dict:
             visit(definitions[name])
     if definitions:
         schema["$defs"] = {name: value for name, value in definitions.items() if name in reachable}
+    return schema
+
+
+def native_profile_tool_schema(source) -> dict:
+    """Derive Native tool JSON Schema from typed models without exposing MP composition fields."""
+    schema = source if isinstance(source, dict) else source.model_json_schema()
+    schema = copy.deepcopy(schema)
+
+    def strip_mp_fields(value) -> None:
+        if isinstance(value, dict):
+            properties = value.get("properties")
+            if isinstance(properties, dict):
+                for name in ("mp_formula", "mp_capture_map"):
+                    properties.pop(name, None)
+                if "required" in value:
+                    value["required"] = [name for name in value["required"] if name in properties]
+            for nested in value.values():
+                strip_mp_fields(nested)
+        elif isinstance(value, list):
+            for nested in value:
+                strip_mp_fields(nested)
+
+    strip_mp_fields(schema)
     return schema
 
 

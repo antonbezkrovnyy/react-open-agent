@@ -1,7 +1,7 @@
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -9,7 +9,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
 from agent_core.compaction import compaction_middleware
-from agent_core.limits import limits_stop
+from agent_core.limits import AgentLimits, AgentMetrics, limits_stop
 from agent_core.loop import RunState, recover_partial_messages, scan_tool_messages
 from normalization_agent.agent.checkpoint import checkpoint_middleware
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
@@ -19,11 +19,13 @@ from normalization_agent.agent.prompts import observation_prompt, system_prompt 
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
 from normalization_agent.agent.validation import completion_recovery, final_content, parse_response, validation_recovery
+from normalization_agent.engine.parser_contract import snapshot_kwargs
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationSnapshot
 from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.domain.models.transformations import SemanticCapability
 from normalization_agent.agent.text import text_content
+from normalization_agent.services.mp_runtime import execute_mp_formula
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
 from agent_core.metrics import make_model_metrics, record_model_metrics
@@ -132,7 +134,7 @@ def run_suggest(
     def _checkpoint_status(observed_case_id: str) -> dict:
         from normalization_agent.services import cases as case_service
 
-        status = case_service.case_status(observed_case_id)
+        status = case_service.case_status(observed_case_id, **snapshot_kwargs(parser_snapshot))
         workspace = status.get("workspace")
         if not status.get("ok") or workspace is None:
             return status
@@ -243,12 +245,12 @@ def run_suggest(
     run_state = _RunState()
     runner_feedback_ids: list[int] = []
     scanned = len(messages)
-    limits = agent_limits()
+    limits = cast(AgentLimits, agent_limits())
     started = time.monotonic()
 
     for attempt in range(1, MAX_COMPLETION_ATTEMPTS + 1):
         completion_attempts = attempt
-        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(cast(AgentMetrics, metrics), run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             completion_error = exceeded
@@ -305,7 +307,7 @@ def run_suggest(
             )
             break
         scanned = len(messages)
-        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(cast(AgentMetrics, metrics), run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             completion_error = exceeded
@@ -529,7 +531,7 @@ def run_suggest(
     if preview_result is None:
         preview_result = preview(parser_snapshot, normalization_snapshot, session.work, parser_id, raw, context)
     candidate = session.candidate()
-    normalization_issues = validate_normalization(parser_snapshot, candidate)
+    normalization_issues = validate_normalization(parser_snapshot, candidate, formula_executor=execute_mp_formula)
     if validation_result is None:
         validation_result = session.last_full_validation or {
             "ok": False,
@@ -568,6 +570,8 @@ def run_suggest(
                     "version": load_active().version,
                     "issues": [],
                 }
+        if allow_publish or draft_result.get("draft_id") is not None:
+            session.draft_result = draft_result
 
     observation = None
     if case_id is not None:
@@ -600,10 +604,10 @@ def run_suggest(
                 if valid:
                     # Вердикт собирается только из заполненной формы; submit перепроверяет draft под lock.
                     submitted_case = case_service.get_case(case_id)
-                    if submitted_case is not None and not case_service.case_status(case_id)["outstanding"]:
+                    if submitted_case is not None and not case_service.case_status(case_id, **snapshot_kwargs(parser_snapshot))["outstanding"]:
                         submitted = case_service.mark_submitted(
                             case_id,
-                            case_service.build_result(submitted_case),
+                            case_service.build_result(submitted_case, **snapshot_kwargs(parser_snapshot)),
                             expected_draft_id=submitted_case["form"].get("draft_id"),
                             check_draft_unchanged=True,
                         )

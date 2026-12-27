@@ -13,6 +13,23 @@ from tests.test_normalization import RAW, runtime_snapshot
 
 
 @pytest.mark.native
+def test_removed_profiles_drop_profile_before_publish(postgres_registry):
+    from normalization_agent.services.runtime import RuntimeNormalization
+
+    parser_snapshot, normalized = runtime_snapshot()
+    service = RuntimeNormalization(parser_snapshot, NormalizationSnapshot())
+    assert service.snapshot.normalization_profiles == []
+    work = normalization_work(normalized, normalized.normalization_profiles[0].parser_id)
+    work["removed_profiles"] = [normalized.normalization_profiles[0].parser_id]
+    saved = save_work(parser_snapshot, normalized, work)
+    assert saved["ok"] is True
+    published = publish_work(parser_snapshot, saved["draft_id"])
+    assert published["ok"] is True
+    reloaded = RuntimeNormalization(parser_snapshot)
+    assert reloaded.snapshot.normalization_profiles == []
+
+
+@pytest.mark.native
 @pytest.mark.cross_agent
 @pytest.mark.baseline
 def test_capture_research_publish_and_reload_through_service(tmp_path, monkeypatch, postgres_registry):
