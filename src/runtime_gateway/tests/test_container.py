@@ -51,6 +51,22 @@ def test_root_compose_contains_only_deterministic_runtime_services():
         assert f"{port}" in compose
 
 
+def test_mp_override_uses_one_shared_sidecar_without_agent_runtime_changes():
+    override = (ROOT / "compose.mp.yaml").read_text(encoding="utf-8")
+    assert override.count("\n  mp-siem-sdk:\n    image:") == 1
+    assert override.count("environment: *mp-sdk-client-environment") == 3
+    assert override.count("depends_on: *mp-sdk-dependency") == 3
+    assert "MP_SIEM_SDK_PROFILE: ${TAXONOMY_REFERENCE:?" in override
+    assert "PARSER_AGENT_MAX_MODEL_CALLS: ${PARSER_AGENT_MAX_MODEL_CALLS:-" in override
+    assert "PARSER_AGENT_MAX_TOOL_CALLS: ${PARSER_AGENT_MAX_TOOL_CALLS:-" in override
+    assert "sdk-dist: ${MP_SIEM_SDK_DIST_HOST_DIR:-" in override
+    assert "docker.sock" not in override
+    for package in ("parser_agent", "normalization_agent", "taxonomy_agent"):
+        dockerfile = (ROOT / "src" / package / "Dockerfile").read_text(encoding="utf-8")
+        for forbidden in ("wine64", "sdk-dist", "PTSIEMSDK", "DOTNET_ReadyToRun"):
+            assert forbidden not in dockerfile
+
+
 def test_agent_images_expose_their_runtime_entrypoints():
     expectations = {
         "normalization_agent": ("normalization-api", "8801"),

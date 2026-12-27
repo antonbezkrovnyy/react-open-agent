@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 import uuid
 import zipfile
 
@@ -29,14 +30,28 @@ FAILURE_EVIDENCE = ROOT / "src" / "runtime_gateway" / "tmp" / f"authoring_docker
 
 
 def compose(environment: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["docker", "compose", "-p", PROJECT, *args],
+    command = [
+        "docker", "compose", "--profile", "logs", "-p", PROJECT,
+        "-f", "compose.yaml", "-f", "compose.mp.yaml", *args,
+    ]
+    print(f"[compose] {' '.join(command)}", flush=True)
+    with subprocess.Popen(
+        command,
         cwd=ROOT,
         env=environment,
         text=True,
-        capture_output=True,
-        check=True,
-    )
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    ) as process:
+        lines = []
+        assert process.stdout is not None
+        for line in process.stdout:
+            print(line, end="", flush=True)
+            lines.append(line)
+        returncode = process.wait()
+    if returncode:
+        raise subprocess.CalledProcessError(returncode, command, output="".join(lines))
+    return subprocess.CompletedProcess(command, returncode, stdout="".join(lines), stderr="")
 
 
 def address(environment: dict[str, str], service: str, port: int) -> str:
@@ -47,6 +62,46 @@ def address(environment: dict[str, str], service: str, port: int) -> str:
     if not separator:
         raise RuntimeError(f"Invalid published address for {service}: {value}")
     return f"http://{host}:{published}"
+
+
+def verify_log_ingestion(environment: dict[str, str]) -> dict:
+    """Prove that Vector exposes every MP service through this project's VictoriaLogs UI."""
+    base_url = address(environment, "victorialogs", 9428)
+    expected = ("parser", "normalization", "taxonomy", "gateway", "mp-siem-sdk", "logicore-export")
+    matched: dict[str, dict] = {}
+    deadline = time.monotonic() + 45
+    with httpx.Client(timeout=10) as client:
+        while time.monotonic() < deadline and len(matched) < len(expected):
+            for service in expected:
+                if service in matched:
+                    continue
+                response = client.post(
+                    f"{base_url}/select/logsql/query",
+                    data={
+                        "query": f'{{compose_project="{PROJECT}"}} AND service:={service}',
+                        "limit": "1",
+                    },
+                )
+                response.raise_for_status()
+                rows = [json.loads(line) for line in response.text.splitlines() if line.strip()]
+                if rows and all(
+                    row.get("compose_project") == PROJECT and row.get("service") == service for row in rows
+                ):
+                    matched[service] = rows[0]
+            if len(matched) < len(expected):
+                time.sleep(1)
+        ui = client.get(f"{base_url}/select/vmui/")
+    missing = sorted(set(expected).difference(matched))
+    report = {
+        "ok": not missing and ui.status_code == 200,
+        "compose_project": PROJECT,
+        "matched_services": sorted(matched),
+        "missing_services": missing,
+        "project_isolated": all(row.get("compose_project") == PROJECT for row in matched.values()),
+        "ui_status": ui.status_code,
+    }
+    assert report["ok"] and report["project_isolated"], report
+    return report
 
 
 def collect_failure_evidence(agent_urls: dict[str, str], runtime_run_id: str | None) -> dict:
@@ -102,13 +157,18 @@ def main() -> None:
         "POLARIS_API_PUBLISH_PORT": "0",
         "POLARIS_MANAGEMENT_PUBLISH_PORT": "0",
         "LOGICORE_EXPORT_API_PUBLISH_PORT": "0",
+        "VICTORIALOGS_PUBLISH_PORT": "0",
+        "VECTOR_LOG": "info",
         "RUNTIME_DATABASE_URL": "",
         "RUNTIME_API_BEARER_TOKEN": "",
         "RUNTIME_UPSTREAM_BEARER_TOKEN": "",
         "PARSER_AGENT_DEADLINE_SECONDS": "3600",
+        "PARSER_AGENT_MAX_MODEL_CALLS": "160",
+        "PARSER_AGENT_MAX_TOOL_CALLS": "400",
         "NORMALIZATION_AGENT_DEADLINE_SECONDS": "3600",
         "TAXONOMY_AGENT_DEADLINE_SECONDS": "3600",
-        "PARSER_AI_TIMEOUT_SECONDS": "900",
+        "PARSER_AI_TIMEOUT_SECONDS": "300",
+        "PARSER_AI_MAX_RETRIES": "1",
         "RUNTIME_AUTHORING_TIMEOUT_SECONDS": "7200",
     })
     fixture = json.loads(
@@ -144,12 +204,10 @@ def main() -> None:
             "python",
             "-c",
             (
-                "from mp_siem_sdk import config_from_env; "
+                "from mp_siem_sdk import MpRemoteConfig, config_from_env; "
                 "c = config_from_env(); "
-                "required = [c.normalizer_cli, c.rcc, c.taxonomy]; "
-                "missing = [str(path) for path in required if not path.is_file()]; "
-                "missing += [] if c.knowledge_base.is_dir() else [str(c.knowledge_base)]; "
-                "assert not missing, f'official MP SDK files are unavailable: {missing}'"
+                "assert isinstance(c, MpRemoteConfig), type(c).__name__; "
+                "assert c.profile == 'mp_siem_28.0', c.profile"
             ),
         )
         parser = address(environment, "parser", 8800)
@@ -157,6 +215,7 @@ def main() -> None:
         taxonomy = address(environment, "taxonomy", 8802)
         gateway = address(environment, "gateway", 8880)
         agent_urls = {"parser": parser, "normalization": normalization, "taxonomy": taxonomy}
+        observability = verify_log_ingestion(environment)
         with httpx.Client(timeout=30) as client:
             parser_empty = client.get(f"{parser}/v1/registry/summary").json()
             normalization_empty = client.get(f"{normalization}/v1/registry/summary").json()
@@ -236,6 +295,7 @@ def main() -> None:
         compose(environment, "up", "-d", "--wait")
         # Windows publishes port 0 to a new host port after restart.
         gateway = address(environment, "gateway", 8880)
+        observability_after_restart = verify_log_ingestion(environment)
         with httpx.Client(timeout=60) as client:
             stored = client.get(f"{gateway}/v1/runs/{runtime_run_id}")
             final_evidence = client.get(f"{gateway}/v1/runs/{runtime_run_id}/evidence")
@@ -271,6 +331,8 @@ def main() -> None:
             "artifact_download_verified": True,
             "artifact_download_after_restart_verified": True,
             "replay_without_authoring": True,
+            "observability": observability,
+            "observability_after_restart": observability_after_restart,
             "evidence": "existing_cisco_fixture_live_authoring",
         }
         REPORT.parent.mkdir(parents=True, exist_ok=True)
@@ -283,7 +345,10 @@ def main() -> None:
         failure_evidence = collect_failure_evidence(agent_urls, authored.get("runtime_run_id"))
         FAILURE_EVIDENCE.write_text(json.dumps(failure_evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         logs = subprocess.run(
-            ["docker", "compose", "-p", PROJECT, "logs", "--no-color"],
+            [
+                "docker", "compose", "--profile", "logs", "-p", PROJECT,
+                "-f", "compose.yaml", "-f", "compose.mp.yaml", "logs", "--no-color",
+            ],
             cwd=ROOT,
             env=environment,
             text=True,
