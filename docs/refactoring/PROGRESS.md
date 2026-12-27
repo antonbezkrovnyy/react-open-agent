@@ -152,6 +152,20 @@
   неизвестный формат и отложила грамматику; семья получит повторные research в следующем
   прогоне.
 
+### Третий живой прогон cisco (run №3, оборван) — найден пин профиля normalization
+
+- Свежие образы сняли 4xx: parser research прошёл, normalization research запустился.
+  Но семьи падали на `parser_release_mismatch:expected=1:actual=3` / `expected=3:actual=4`.
+- **Механика:** профиль normalization пинится к `parser_release` в момент создания
+  (`engine/normalize.py:351`); любой параллельный publish другого семейства двигает active
+  release — и все последующие normalize этого parser_id отвечают mismatch навсегда.
+  Спека ошибки (`errors.py:119`) предписывает recovery через
+  `POST /v1/maintenance/refresh-parser-pins` — штатная maintenance-операция перепинивания
+  всех stale-профилей.
+- **Фикс runner (коммит выше):** mismatch-ветка теперь single-flight вызывает
+  refresh-parser-pins, затем re-parse/re-prove captures на текущем release; research
+  профиля — не более одного на строку, family retry остаётся последним рубежом.
+
 ## 2026-12-25
 
 ### S10: incremental trace isolation
