@@ -88,6 +88,7 @@ def _is_mp_file(relative: str) -> bool:
     return "mp" in parts or relative in {
         "agent/mp_tools.py",
         "agent/mp_observation.py",
+        "entrypoints/mp_corpus.py",
     }
 
 

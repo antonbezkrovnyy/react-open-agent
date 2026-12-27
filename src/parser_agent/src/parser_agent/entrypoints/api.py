@@ -16,10 +16,8 @@ from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
 from parser_agent.domain.models.requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement
 from parser_agent.entrypoints import ingest, trace_analysis
-from parser_agent.services.mp import cases as mp_cases, runtime as mp_runtime
 from parser_agent.services import requirements as requirement_service
 from parser_agent.services.authoring import authoring
-from parser_agent.services.mp.authoring import mp_authoring
 from parser_agent.services.runtime import runtime
 
 
@@ -219,11 +217,12 @@ def create_app(
     @app.get("/health/ready")
     def ready() -> dict:
         try:
-            registry = (
-                {"validated_formulas": len(mp_cases.validated_candidates())}
-                if target_mode == "mp"
-                else runtime.counts()
-            )
+            if target_mode == "mp":
+                from parser_agent.services.mp import cases as mp_cases
+
+                registry = {"validated_formulas": len(mp_cases.validated_candidates())}
+            else:
+                registry = runtime.counts()
         except Exception as error:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -248,6 +247,8 @@ def create_app(
                 detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
             )
         if target_mode == "mp":
+            from parser_agent.services.mp import runtime as mp_runtime
+
             executed = mp_runtime.execute_observation(request.raw, formula_sha256=request.formula_sha256)
             if request.parser_id is not None and (
                 not executed.get("ok") or executed.get("parser_id") != request.parser_id
@@ -274,12 +275,13 @@ def create_app(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
             )
+        from parser_agent.services.mp import runtime as mp_runtime
+
         return _with_run_id({
             "ok": True,
             "target_mode": "mp",
             "items": mp_runtime.execute_observations(request.raws),
         }, http_request)
-
     @app.get("/v1/formulas/{formula_sha256}", dependencies=[Depends(authorize)])
     def get_formula(formula_sha256: str, parser_id: str) -> dict:
         if target_mode != "mp":
@@ -287,6 +289,8 @@ def create_app(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={"error": "mp_only_operation", "operation": "parser_formula_read"},
             )
+        from parser_agent.services.mp import cases as mp_cases
+
         candidate = mp_cases.validated_formula(formula_sha256, parser_id)
         if candidate is None:
             raise HTTPException(
@@ -303,6 +307,8 @@ def create_app(
                 detail={"error": "resource_limit:max_raw_chars", "max_raw_chars": settings.max_raw_chars},
             )
         if target_mode == "mp":
+            from parser_agent.services.mp.authoring import mp_authoring
+
             result = mp_authoring.research(
                 raw=request.raw,
                 target_mode=target_mode,
@@ -483,6 +489,8 @@ def create_app(
     @app.get("/v1/registry/summary", dependencies=[Depends(authorize)])
     def registry_summary() -> dict:
         if target_mode == "mp":
+            from parser_agent.services.mp import cases as mp_cases
+
             return {
                 "ok": True,
                 "target_mode": target_mode,

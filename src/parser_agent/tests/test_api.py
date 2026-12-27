@@ -9,6 +9,8 @@ from parser_agent.config import Settings
 from parser_agent.domain.models import ParserResponse
 from parser_agent.domain.mp.response import MpParserResponse
 from parser_agent.entrypoints import api
+from parser_agent.services.mp import cases as mp_cases
+from parser_agent.services.mp import runtime as mp_runtime
 
 
 def settings(**overrides) -> Settings:
@@ -240,9 +242,9 @@ def test_mp_parse_and_research_use_only_xp_runtime(monkeypatch):
 
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
     monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
-    monkeypatch.setattr(api.mp_runtime, "execute_observation", lambda raw, formula_sha256=None: replay)
-    monkeypatch.setattr(api.mp_runtime, "execute_observations", lambda raws: [replay for _raw in raws])
-    monkeypatch.setattr(api.mp_cases, "validated_candidates", lambda: [replay])
+    monkeypatch.setattr(mp_runtime, "execute_observation", lambda raw, formula_sha256=None: replay)
+    monkeypatch.setattr(mp_runtime, "execute_observations", lambda raws: [replay for _raw in raws])
+    monkeypatch.setattr(mp_cases, "validated_candidates", lambda: [replay])
     monkeypatch.setattr(api.runtime, "list_feedback", lambda *args, **kwargs: [])
     monkeypatch.setattr(
         api.runtime,
@@ -282,7 +284,7 @@ def test_mp_formula_read_returns_exact_scoped_revision(monkeypatch):
     }
     monkeypatch.setattr(api.runtime, "ensure_schema", lambda: None)
     monkeypatch.setattr(
-        api.mp_cases,
+        mp_cases,
         "validated_formula",
         lambda formula_sha256, parser_id: candidate if (formula_sha256, parser_id) == ("a" * 64, "example.raw") else None,
     )
