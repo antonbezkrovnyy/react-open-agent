@@ -187,3 +187,47 @@ def test_replay_report_detects_mismatch(tmp_path: Path, baseline_present: bool):
     results = {1: {"parse_hash": "a", "normalized_hash": "b", "event_hash": "c" if baseline_present else "CHANGED"}}
     report = replay_report(journal, baseline, results)
     assert report["deterministic"] is baseline_present
+
+
+async def test_native_errors_list_and_release_retry(tmp_path: Path):
+    """Native agents answer with NormalizationResult.errors; the runner reads them and re-reads releases."""
+    settings = make_settings(tmp_path, max_family_retries=0)
+    parser, normalization, taxonomy = make_clients()
+    state = {"norm": False}
+    normalize_calls: list[int] = []
+    parse_calls = {"n": 0}
+
+    async def parser_post(path, payload, *, research=False):
+        if path == "/v1/research":
+            return {"ok": True}
+        parse_calls["n"] += 1
+        release = 2 if parse_calls["n"] <= 2 else 7  # representative parse, first line parse, then a re-read
+        return {"ok": True, "dispatch_status": "covered", "parser_id": "p.a", "parser_release": release, "captures": {}}
+
+    async def norm_post(path, payload, *, research=False):
+        if path == "/v1/research":
+            state["norm"] = True
+            return {"ok": True}
+        normalize_calls.append(int(payload["parser_release"]))
+        if not state["norm"]:
+            return {"ok": False, "errors": ["normalization_profile_not_found"], "parser_release": 2}
+        if payload["parser_release"] != 7:
+            return {"ok": False, "errors": ["parser_release_mismatch:expected=7"], "parser_release": 7}
+        return {"ok": True, "parser_release": 7, "normalization_release": 1}
+
+    async def tax_post(path, payload, *, research=False):
+        if path == "/v1/research":
+            return {"ok": True}
+        return {"ok": True}
+
+    parser.post = parser_post  # type: ignore[method-assign]
+    normalization.post = norm_post  # type: ignore[method-assign]
+    taxonomy.post = tax_post  # type: ignore[method-assign]
+
+    file = write_corpus(tmp_path, families=1, lines_per_family=1)
+    corpus = load_corpus(file)
+    orchestrator = Orchestrator(settings, parser, normalization, taxonomy, Journal(tmp_path / "e.jsonl"), "run4")
+    summary = await orchestrator.run_corpus(corpus)
+    assert summary["families_ok"] == 1
+    assert normalize_calls == [2, 2, 7]  # profile research fired on the errors list, then release was re-read
+    assert summary["normalized"] == 1 and summary["mapped"] == 1

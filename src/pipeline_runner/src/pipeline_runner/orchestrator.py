@@ -13,7 +13,7 @@ import hashlib
 import json
 import uuid
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, cast
 
 from pipeline_runner.client import AgentClient
 from pipeline_runner.config import Settings
@@ -205,7 +205,6 @@ class Orchestrator:
                     return outcome
                 except StageError as error:
                     outcome.error = f"{error.stage}:{error.detail}"
-                    outcome.llm_calls = 0
                     if attempt >= self.settings.max_family_retries:
                         self.journal.append({"event": "family_failed", "family_id": family_id, **outcome.summary()})
                         self.progress.line(f"family {family_id[:8]} FAILED: {outcome.error}")
@@ -234,18 +233,16 @@ class Orchestrator:
             if parsed.get("dispatch_status") != "covered":
                 raise StageError("parser_replay", f"representative_not_covered:{parsed.get('dispatch_status')}")
         parser_id = str(parsed.get("parser_id"))
-        parser_release = int(parsed.get("parser_release", 0))
 
         for batch in batches:
             for line in batch:
-                await self._process_line(corpus, line, parser_id, parser_release, outcome, authoring=authoring)
+                await self._process_line(corpus, line, parser_id, outcome, authoring=authoring)
 
     async def _process_line(
         self,
         corpus: Corpus,
         line: CorpusLine,
         parser_id: str,
-        parser_release: int,
         outcome: FamilyOutcome,
         *,
         authoring: bool,
@@ -265,25 +262,38 @@ class Orchestrator:
             return
         outcome.covered += 1
         captures: dict[str, Any] = parsed.get("captures") or {}
+        parser_release = int(parsed.get("parser_release", 0))
 
-        normalized = await self._normalize(line.raw, parser_id, parser_release, captures)
-        if not normalized.get("ok") and normalized.get("error") == "normalization_profile_not_found":
-            if not authoring:
-                raise StageError("normalization", f"profile_missing:{parser_id}")
-            await self._authoring_normalization(line.raw, parser_id, parser_release, captures, outcome)
+        normalized: dict[str, Any] = {}
+        researched = False
+        for _ in range(3):
             normalized = await self._normalize(line.raw, parser_id, parser_release, captures)
+            first = _first_error(normalized)
+            if first == "normalization_profile_not_found":
+                if not authoring or researched:
+                    raise StageError("normalization", f"profile_missing:{parser_id}")
+                researched = True
+                await self._authoring_normalization(line.raw, parser_id, parser_release, captures, outcome)
+                continue
+            if not normalized.get("ok") and first.startswith("parser_release_mismatch"):
+                # A concurrent family publish moved the parser release; re-read and retry.
+                parsed = await self._parse(line.raw)
+                captures = parsed.get("captures") or {}
+                parser_release = int(parsed.get("parser_release", 0))
+                continue
+            break
         if not normalized.get("ok"):
-            raise StageError("normalization", f"{normalized.get('error')}:{line.number}")
+            raise StageError("normalization", f"{_first_error(normalized)}:{line.number}")
         outcome.normalized += 1
 
         event = await self._map(corpus, line, parser_id, parsed, normalized)
-        if not event.get("ok") and event.get("error") in MAPPING_ERRORS:
+        if not event.get("ok") and _first_error(event) in MAPPING_ERRORS:
             if not authoring:
                 raise StageError("taxonomy", f"mapping_missing:{parser_id}")
             await self._authoring_taxonomy(line, parser_id, parsed, normalized, outcome)
             event = await self._map(corpus, line, parser_id, parsed, normalized)
         if not event.get("ok"):
-            raise StageError("taxonomy", f"{event.get('error')}:{line.number}")
+            raise StageError("taxonomy", f"{_first_error(event)}:{line.number}")
         outcome.mapped += 1
 
         self.journal.append({
@@ -401,6 +411,19 @@ def summary_uncovered(outcomes: list[FamilyOutcome]) -> bool:
 
 def _strip_volatile(payload: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in payload.items() if key not in {"runtime_run_id", "trace", "parser_trace"}}
+
+
+def _first_error(payload: dict[str, Any]) -> str:
+    """Agent failure payloads carry either ``error`` or an ``errors`` list (NormalizationResult)."""
+
+    error = payload.get("error")
+    if error:
+        return str(error)
+    errors: Any = payload.get("errors")
+    if isinstance(errors, list) and errors:
+        first = cast("Any", errors[0])
+        return str(first)
+    return "unknown"
 
 
 def _normalization_payload(normalized: dict[str, Any]) -> dict[str, Any]:
