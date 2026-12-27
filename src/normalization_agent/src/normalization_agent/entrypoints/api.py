@@ -29,7 +29,7 @@ from normalization_agent.domain.models.transformations import (
     TransformationRequirement,
 )
 from normalization_agent.services import transformations as requirement_service
-from normalization_agent.services.runtime import RuntimeNormalization, runtime_class_for_mode
+from normalization_agent.services.runtime import NormalizationRuntimeBase, runtime_class_for_mode
 from normalization_agent.services import analysis as analysis_service
 from normalization_agent.services import traces as trace_service
 from normalization_agent.services.workbench import normalization_work  # noqa: F401  # public test seam
@@ -132,7 +132,7 @@ def _log_http_request(request: HttpRequest, runtime_run_id: str, **fields: objec
 def create_app(
     settings: ApiSettings | None = None,
     *,
-    normalization_service: RuntimeNormalization | None = None,
+    normalization_service: NormalizationRuntimeBase | None = None,
     research_runner: Callable | None = None,
     capability_resolver: Callable | None = None,
     parser_requirement_create: Callable | None = None,
@@ -143,7 +143,7 @@ def create_app(
     settings = settings or ApiSettings()
     bearer = HTTPBearer(auto_error=False)
 
-    def runtime_service(parser_snapshot=None) -> RuntimeNormalization:
+    def runtime_service(parser_snapshot=None) -> NormalizationRuntimeBase:
         # Releases can be published by a separate authoring process after this API starts.
         if normalization_service is not None:
             return normalization_service
@@ -660,7 +660,7 @@ def create_app(
             + json.dumps(current.model_dump(mode="json"), ensure_ascii=False)
         )
 
-        def actual_fields_for(service: RuntimeNormalization) -> dict[str, str | None]:
+        def actual_fields_for(service: NormalizationRuntimeBase) -> dict[str, str | None]:
             return {
                 capability.semantic_capability: requirement_service.prove_capability(
                     service,

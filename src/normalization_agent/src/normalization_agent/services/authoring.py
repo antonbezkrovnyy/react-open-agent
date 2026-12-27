@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from normalization_agent.services import cases as case_service
-from normalization_agent.services.runtime import RuntimeNormalization
+from normalization_agent.services.runtime import NormalizationRuntimeBase
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.storage import research as research_storage
 
@@ -11,7 +11,7 @@ from normalization_agent.storage import research as research_storage
 class AuthoringNormalization:
     """Own observation research, durable research records and publication gates."""
 
-    def __init__(self, runtime: RuntimeNormalization) -> None:
+    def __init__(self, runtime: NormalizationRuntimeBase) -> None:
         self.runtime = runtime
 
     @property

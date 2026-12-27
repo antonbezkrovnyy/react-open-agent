@@ -5,7 +5,7 @@ from pathlib import Path
 
 from normalization_agent.storage.db import ensure_schema
 from normalization_agent.services.authoring import AuthoringNormalization
-from normalization_agent.services.runtime import RuntimeNormalization, runtime_class_for_mode
+from normalization_agent.services.runtime import NormalizationRuntimeBase, runtime_class_for_mode
 
 
 def _json_object(value: str) -> dict:
@@ -118,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_batch(service: RuntimeNormalization, family: str, save: bool, publish: bool, limit: int | None) -> dict:
+def run_batch(service: NormalizationRuntimeBase, family: str, save: bool, publish: bool, limit: int | None) -> dict:
     """LLM batch — агентский слой; публикация собранного draft — библиотечный гейт."""
     from normalization_agent.agent.batch import run_normalization_batch
 

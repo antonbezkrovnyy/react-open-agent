@@ -12,6 +12,14 @@ from normalization_agent.services.workbench import normalization_work, publish_w
 from tests.test_normalization import RAW, runtime_snapshot
 
 
+def test_base_runtime_case_service_is_not_bound():
+    from normalization_agent.services.runtime_base import NormalizationRuntimeBase
+
+    runtime = NormalizationRuntimeBase()
+    with pytest.raises(NotImplementedError, match="normalization_case_service_not_bound"):
+        runtime.get_case("case-1")
+
+
 @pytest.mark.native
 def test_removed_profiles_drop_profile_before_publish(postgres_registry):
     from normalization_agent.services.runtime import RuntimeNormalization

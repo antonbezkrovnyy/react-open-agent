@@ -2,6 +2,7 @@
 
 from normalization_agent.services.native.runtime import (
     RuntimeNormalization,
+    NormalizationRuntimeBase,
     get_dream_artifact,
     get_dream_run,
     list_dream_artifacts,
@@ -11,7 +12,7 @@ from normalization_agent.services.native.runtime import (
 )
 
 
-def runtime_class_for_mode(mode: str | None = None) -> type[RuntimeNormalization]:
+def runtime_class_for_mode(mode: str | None = None) -> type[NormalizationRuntimeBase]:
     """One process runs one mode; resolve the runtime class from NORMALIZATION_MODE.
 
     The MP import is lazy: a Native process must not load the MP SDK through
@@ -28,6 +29,7 @@ def runtime_class_for_mode(mode: str | None = None) -> type[RuntimeNormalization
 
 __all__ = [
     "RuntimeNormalization",
+    "NormalizationRuntimeBase",
     "runtime_class_for_mode",
     "get_dream_artifact",
     "get_dream_run",

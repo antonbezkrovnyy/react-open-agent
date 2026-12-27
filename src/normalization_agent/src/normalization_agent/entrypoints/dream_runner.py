@@ -14,7 +14,7 @@ from normalization_agent.agent.prompts import REGISTRY_RESEARCH_PROMPT, prompt_h
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
-from normalization_agent.services.runtime import RuntimeNormalization, runtime_class_for_mode
+from normalization_agent.services.runtime import NormalizationRuntimeBase, runtime_class_for_mode
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.storage import dream_artifacts, dream_runs
 from normalization_agent.storage.db import (
@@ -90,7 +90,7 @@ def _source_provenance() -> dict:
     }
 
 
-def _tool_schemas(service: RuntimeNormalization) -> dict:
+def _tool_schemas(service: NormalizationRuntimeBase) -> dict:
     parser_snapshot = service.parser_snapshot
     snapshot = service.snapshot
     if not parser_snapshot.parsers:
@@ -136,7 +136,7 @@ def _save_baseline(mode: str, state: dict, at: datetime) -> None:
         ).on_conflict_do_update(index_elements=[NormalizationMetadataRecord.key], set_={"value": value}))
 
 
-def _behavioral_material(service: RuntimeNormalization) -> dict[str, str]:
+def _behavioral_material(service: NormalizationRuntimeBase) -> dict[str, str]:
     snapshot = service.snapshot
     material: dict[str, str] = {}
     for field in snapshot.normalization_fields:
@@ -172,7 +172,7 @@ def _behavioral_material(service: RuntimeNormalization) -> dict[str, str]:
     return material
 
 
-def _current_state(service: RuntimeNormalization) -> dict:
+def _current_state(service: NormalizationRuntimeBase) -> dict:
     with session_scope() as session:
         requirements = list_requirements(session, status=None, limit=100000)
     return {

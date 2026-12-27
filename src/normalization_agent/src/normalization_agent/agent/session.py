@@ -20,7 +20,7 @@ from normalization_agent.domain.models.registry import (
 from normalization_agent.domain.models.transformations import ExtractionRequest, SemanticCapability
 from normalization_agent.engine.parser_contract import schema_version
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
-from normalization_agent.services.runtime import RuntimeNormalization
+from normalization_agent.services.runtime_base import NormalizationRuntimeBase
 from normalization_agent.services.transformations import prove_capability
 from normalization_agent.services.workbench import build_normalization_snapshot, preview, save_work, validate_work
 from parser_agent.domain import RegistrySnapshot
@@ -347,9 +347,9 @@ class NormalizationSession:
     def validate(self) -> dict:
         result = validate_work(self.parser_snapshot, self.normalization_snapshot, self.work, formula_executor=self.formula_executor)
         if result["ok"] and self.required_capabilities:
-            # Proof runtime carries the session's mode executor: an MP session
-            # must replay MP compositions through the official SDK here too.
-            candidate = RuntimeNormalization(self.parser_snapshot, self.candidate(), formula_executor=self.formula_executor)
+            # Proof runtime is the neutral machinery bound to the session's mode
+            # executor: an MP session replays MP compositions through the official SDK.
+            candidate = NormalizationRuntimeBase(self.parser_snapshot, self.candidate(), formula_executor=self.formula_executor)
             missing = [
                 capability.semantic_capability
                 for capability in self.required_capabilities

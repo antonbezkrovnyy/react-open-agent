@@ -259,6 +259,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("normalization_draft_not_found", "draft нормализации отсутствует",
           "Пересоздай draft через save_work", llm=True),
     _spec("normalization_active_release_metadata_missing", "Сломан инвариант хранилища: нет metadata active_release", ""),
+    _spec("normalization_case_service_not_bound", "Базовый runtime не связан с режимным case-сервисом",
+          "Используй режимный RuntimeNormalization/RuntimeMpNormalization, а не базовый класс для case-операций", llm=False),
     _spec("stale_normalization_draft", "base_release draft устарел — active release ушёл вперёд",
           "Пересоздай draft от текущего active release", llm=True),
     _spec("stale_parser_release", "draft припинен к устаревшему parser release",
