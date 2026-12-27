@@ -129,6 +129,7 @@ class Orchestrator:
         self.budget = asyncio.Semaphore(settings.concurrency)
         self._normalization_pool = asyncio.Semaphore(settings.normalization_workers)
         self._taxonomy_pool = asyncio.Semaphore(settings.taxonomy_workers)
+        self._pins_lock = asyncio.Lock()
         self.tracker = ConcurrencyTracker()
         self._family_locks: dict[str, asyncio.Lock] = {}
         self._normalization_locks: dict[str, asyncio.Lock] = {}
@@ -276,7 +277,9 @@ class Orchestrator:
                 await self._authoring_normalization(line.raw, parser_id, parser_release, captures, outcome)
                 continue
             if not normalized.get("ok") and first.startswith("parser_release_mismatch"):
-                # A concurrent family publish moved the parser release; re-read and retry.
+                # Concurrent parser publishes stale profile pins; re-pin via the maintenance
+                # endpoint, then re-prove captures at the current release.
+                await self._refresh_parser_pins()
                 parsed = await self._parse(line.raw)
                 captures = parsed.get("captures") or {}
                 parser_release = int(parsed.get("parser_release", 0))
@@ -306,6 +309,13 @@ class Orchestrator:
             "normalized_hash": canonical_hash(_strip_volatile(normalized)),
             "event_hash": canonical_hash(_strip_volatile(event)),
         })
+
+    async def _refresh_parser_pins(self) -> None:
+        """Single-flight re-pin of normalization profiles after concurrent parser publishes."""
+        async with self._pins_lock:
+            response = await self.normalization.post("/v1/maintenance/refresh-parser-pins", {})
+            if not response.get("ok"):
+                raise StageError("normalization_pins", _first_error(response))
 
     async def _parse(self, raw: str) -> dict[str, Any]:
         return await self.parser.post("/v1/parse", {"raw": raw})

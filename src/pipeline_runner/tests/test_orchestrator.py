@@ -205,13 +205,16 @@ async def test_native_errors_list_and_release_retry(tmp_path: Path):
         return {"ok": True, "dispatch_status": "covered", "parser_id": "p.a", "parser_release": release, "captures": {}}
 
     async def norm_post(path, payload, *, research=False):
+        if path == "/v1/maintenance/refresh-parser-pins":
+            state["refreshed"] = True
+            return {"ok": True, "status": "refreshed"}
         if path == "/v1/research":
             state["norm"] = True
             return {"ok": True}
         normalize_calls.append(int(payload["parser_release"]))
         if not state["norm"]:
             return {"ok": False, "errors": ["normalization_profile_not_found"], "parser_release": 2}
-        if payload["parser_release"] != 7:
+        if payload["parser_release"] != 7 and not state.get("refreshed"):
             return {"ok": False, "errors": ["parser_release_mismatch:expected=7"], "parser_release": 7}
         return {"ok": True, "parser_release": 7, "normalization_release": 1}
 
