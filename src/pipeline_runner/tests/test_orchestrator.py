@@ -220,7 +220,11 @@ async def test_native_errors_list_and_release_retry(tmp_path: Path):
 
     async def tax_post(path, payload, *, research=False):
         if path == "/v1/research":
+            state["tax"] = True
             return {"ok": True}
+        if not state.get("tax"):
+            # Factory map failures carry code:detail strings in the errors list.
+            return {"ok": False, "errors": ["factory_mapping_not_found:p.a:12"]}
         return {"ok": True}
 
     parser.post = parser_post  # type: ignore[method-assign]
@@ -234,3 +238,4 @@ async def test_native_errors_list_and_release_retry(tmp_path: Path):
     assert summary["families_ok"] == 1
     assert normalize_calls == [2, 2, 7]  # profile research fired on the errors list, then release was re-read
     assert summary["normalized"] == 1 and summary["mapped"] == 1
+    assert state.get("tax"), "code:detail map error must trigger taxonomy research"

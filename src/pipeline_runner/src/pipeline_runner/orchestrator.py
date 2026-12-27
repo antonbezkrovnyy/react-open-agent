@@ -290,7 +290,8 @@ class Orchestrator:
         outcome.normalized += 1
 
         event = await self._map(corpus, line, parser_id, parsed, normalized)
-        if not event.get("ok") and _first_error(event) in MAPPING_ERRORS:
+        first_map_error = _first_error(event)
+        if not event.get("ok") and any(first_map_error.startswith(code) for code in MAPPING_ERRORS):
             if not authoring:
                 raise StageError("taxonomy", f"mapping_missing:{parser_id}")
             await self._authoring_taxonomy(line, parser_id, parsed, normalized, outcome)
