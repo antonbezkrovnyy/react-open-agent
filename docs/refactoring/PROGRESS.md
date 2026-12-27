@@ -115,6 +115,43 @@
   ≤12 (бюджет-семафор per-process; сквозная утилизация меряется по агентским трассам в
   T4.4). 429 → экспоненциальный backoff в `AgentClient` (не дожим).
 
+### Первый живой прогон cisco (runner-cisco, 2026-12-27 21:39–22:17 UTC) — провал, разобран
+
+- **Числа:** 29 research-вызовов за 2271s, concurrency avg 4.77 / max 6 при бюджете 12
+  (утилизация 39.8% — провайдер фактически держит ~6 inflight, как и предсказывал D14);
+  0/12 семейств ok, 12 строк covered, 0 normalized/mapped; 10 blocking-фидбеков parser.
+- **Контрактные баги runner (исправлены, коммит выше):** native `/v1/normalize` отвечает
+  `errors`-списком (NormalizationResult), а не `error` — авторинг normalization не
+  запускался, ошибка писалась как `None`; `parser_release`, снятый один раз на семейство,
+  устаревал при параллельных publish'ах (release 1→7) — каждая строка падала с
+  `parser_release_mismatch`.
+- **Провайдер/лимиты:** 5 семейств потеряны на parser research (`OpenAIConnectionError`,
+  `OpenAITimeoutError`, `agent_model_call_limit` при дефолтных 40 model-call,
+  `case_submit_required` ×3, `repeated_failed_tool_operation`). Стек перезапускается с
+  боевыми бюджетами закрытого acceptance (parser/normalization 120 model / 240 tool,
+  `PARSER_AI_MAX_RETRIES=5`); БД сбрасывается (7 опубликованных парсеров + 2 дефектных
+  компонента из этого прогона не должны наследоваться).
+
+### Второй живой прогон cisco (run №2) — найдена причина «4xx normalization_research»
+
+- **Прогресс после фиксов runner:** parser research прошёл у 11/12 семейств (47 LLM-вызовов,
+  concurrency avg 4.33 / max 6, 1711s); единственный отказ parser — `agent_deadline_exceeded`
+  (feedback id 18). Но все 12 семейств упали на `normalization_research:http_client_error`.
+- **Причина — устаревшие docker-образы, не контракт:** образы агентов были собраны 25–26.12
+  (до правок T1/T2); в образе normalization `ResearchRequest` без поля `captures`
+  (`extra="forbid"` → 422 на каждый research). Образы пересобираются из рабочего дерева;
+  локальные прогоны (`uv run pytest`) этой проблемы не имели — только compose-стек.
+- **`stale_draft_publish` (feedback id 13) — подтверждённый P3-шов из
+  `parser_agent/agent/AUDIT.md`:** draft привязан к `base_release` кейса; при параллельных
+  publish'ах других семейств active уходит вперёд (2→5), rebase требует полного re-research —
+  это и делает retry семейства в runner (max 2 повторных исследования по GOAL). Митигация —
+  оставить конкурентность, полагаться на retry; шов документируется в
+  `PARALLEL_PIPELINE_DESIGN.md` (T4.5). При систематических отказах (>2 на семейство) —
+  деградация `RUNNER_PARSER_WORKERS`.
+- **`unmatched_format` (feedback id 17, ipssi-строки):** модель честно зафиксировала
+  неизвестный формат и отложила грамматику; семья получит повторные research в следующем
+  прогоне.
+
 ## 2026-12-25
 
 ### S10: incremental trace isolation
