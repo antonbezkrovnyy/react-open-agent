@@ -68,7 +68,7 @@ def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
                 "validation": payload,
             }
     if bound_case_id and report.ok and report.graph_ok and report.replay_ok:
-        attached = registry_runtime.fill_case(
+        attached = mp_cases.fill_form(
             bound_case_id,
             mp_formula=formula,
             mp_validated_formula_sha256=hashlib.sha256(formula.encode("utf-8")).hexdigest(),
@@ -111,7 +111,7 @@ def _mp_case_tool():
         scope_error = _case_scope_error(case_id)
         if scope_error is not None:
             return scope_error
-        filled = registry_runtime.fill_case(
+        filled = mp_cases.fill_form(
             case_id,
             log_description=log_description,
             reason=reason,

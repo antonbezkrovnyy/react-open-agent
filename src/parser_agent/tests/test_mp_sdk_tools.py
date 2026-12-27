@@ -54,7 +54,7 @@ def test_successful_validation_attaches_exact_formula_proof(monkeypatch):
     monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
     monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
     monkeypatch.setattr(tools.runtime, "get_case", lambda case_id: None)
-    monkeypatch.setattr(tools.runtime, "fill_case", lambda case_id, **slots: attached.update(slots) or {"ok": True})
+    monkeypatch.setattr(mp_tools.mp_cases, "fill_form", lambda case_id, **slots: attached.update(slots) or {"ok": True})
     formula = "TEXT = 'example'"
     with tools.bind_observation_case("case-mp"):
         report = mp_tools.validate_mp_formula.func(formula, [
@@ -95,7 +95,7 @@ def test_validation_appends_prior_positive_evidence_for_same_parser(monkeypatch)
         "case_id": case_id,
         "form": {"mp_parser_id": "cisco.asa"},
     })
-    monkeypatch.setattr(tools.runtime, "fill_case", lambda case_id, **slots: {"ok": True})
+    monkeypatch.setattr(mp_tools.mp_cases, "fill_form", lambda case_id, **slots: {"ok": True})
     monkeypatch.setattr(
         mp_tools.mp_cases,
         "evidence_for_parser",

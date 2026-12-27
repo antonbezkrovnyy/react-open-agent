@@ -56,9 +56,6 @@ def run_observation(
     if trace_path is None:
         trace_path = Path(Settings.from_env(require_database=False).trace_path)
     case = runtime.start_case(raw)
-    if mp_formula is not None:
-        attached = runtime.fill_case(case["case_id"], mp_formula=mp_formula)
-        assert attached["ok"], attached
     if case_started is not None:
         case_started(case)
     trajectory_context = {"case_id": case["case_id"], **(trace_context or {})}

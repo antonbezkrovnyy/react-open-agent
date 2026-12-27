@@ -85,7 +85,7 @@ def test_retire_withdraws_submitted_revision_from_candidates(postgres_registry, 
     started = postgres_registry.start_case("raw")
     formula = "TEXT = 'raw'"
     proof = hashlib.sha256(formula.encode("utf-8")).hexdigest()
-    accepted = postgres_registry.fill_case(
+    accepted = mp_cases.fill_form(
         started["case_id"],
         log_description="description",
         reason="reason",
@@ -119,11 +119,11 @@ def test_retire_withdraws_submitted_revision_from_candidates(postgres_registry, 
 def test_profile_is_required_for_new_formula_write(postgres_registry, monkeypatch: pytest.MonkeyPatch) -> None:
     started = postgres_registry.start_case("raw")
     monkeypatch.delenv("MP_SIEM_SDK_PROFILE", raising=False)
-    rejected = postgres_registry.fill_case(started["case_id"], mp_formula="TEXT = 'raw'")
+    rejected = mp_cases.fill_form(started["case_id"], mp_formula="TEXT = 'raw'")
     assert rejected["error"] == "mp_sdk_config_invalid:MP_SIEM_SDK_PROFILE"
 
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
-    accepted = postgres_registry.fill_case(started["case_id"], mp_formula="TEXT = 'raw'")
+    accepted = mp_cases.fill_form(started["case_id"], mp_formula="TEXT = 'raw'")
     assert accepted["ok"]
     stored = postgres_registry.get_case(started["case_id"])
     assert stored["form"]["mp_profile"] == "mp_siem_28.0"
@@ -133,7 +133,7 @@ def test_profile_is_required_for_new_formula_write(postgres_registry, monkeypatc
 def test_formula_change_invalidates_previous_official_proof(postgres_registry, monkeypatch: pytest.MonkeyPatch) -> None:
     started = postgres_registry.start_case("raw")
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
-    accepted = postgres_registry.fill_case(
+    accepted = mp_cases.fill_form(
         started["case_id"],
         mp_formula="TEXT = 'one'",
         mp_validated_formula_sha256="proof-one",
@@ -142,12 +142,12 @@ def test_formula_change_invalidates_previous_official_proof(postgres_registry, m
     stored = postgres_registry.get_case(started["case_id"])
     assert stored["form"]["mp_validated_formula_sha256"] == "proof-one"
 
-    changed = postgres_registry.fill_case(started["case_id"], mp_formula="TEXT = 'two'")
+    changed = mp_cases.fill_form(started["case_id"], mp_formula="TEXT = 'two'")
     assert changed["ok"]
     stored = postgres_registry.get_case(started["case_id"])
     assert stored["form"]["mp_validated_formula_sha256"] is None
 
-    reproved = postgres_registry.fill_case(
+    reproved = mp_cases.fill_form(
         started["case_id"],
         mp_formula="TEXT = 'two'",
         mp_validated_formula_sha256="proof-two",

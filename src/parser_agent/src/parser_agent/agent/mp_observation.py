@@ -8,6 +8,7 @@ from langchain_core.messages import HumanMessage
 from parser_agent.config import Settings
 from parser_agent.domain.mp.response import MpParserResponse
 from parser_agent.services import feedback
+from parser_agent.services.mp import cases as mp_cases
 from parser_agent.services.runtime import runtime
 from parser_agent.services.observation_traces import durable_trajectory as TrajectoryRecorder
 
@@ -33,7 +34,7 @@ def run_mp_observation(
 ) -> tuple[MpParserResponse, str]:
     case = runtime.start_case(raw, base_release=0)
     if mp_formula is not None:
-        attached = runtime.fill_case(case["case_id"], mp_formula=mp_formula)
+        attached = mp_cases.fill_form(case["case_id"], mp_formula=mp_formula)
         assert attached["ok"], attached
     if case_started is not None:
         case_started(case)

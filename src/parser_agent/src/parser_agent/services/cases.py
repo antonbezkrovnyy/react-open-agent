@@ -8,7 +8,6 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from mp_siem_sdk import mp_profile_from_env
 from parser_agent.domain import CaseForm, FieldSpec, ResearchReport
 from parser_agent.engine import dispatch
 from parser_agent.storage import cases as case_repository
@@ -42,6 +41,7 @@ def fill_form(
     report=None,
     report_record_schema: list | None = None,
     mp_formula: str | None = None,
+    mp_profile: str | None = None,
     mp_validated_formula_sha256: str | None = None,
     mp_negative_evidence: list[str] | None = None,
     mp_parser_id: str | None = None,
@@ -79,10 +79,6 @@ def fill_form(
                 **base.model_dump(),
                 "record_schema": [item.model_dump() for item in schema],
             })
-        try:
-            mp_profile = mp_profile_from_env() if mp_formula is not None else None
-        except ValueError as error:
-            return {"ok": False, "error": str(error), "case_id": case_id}
         updates = {
             key: value
             for key, value in {

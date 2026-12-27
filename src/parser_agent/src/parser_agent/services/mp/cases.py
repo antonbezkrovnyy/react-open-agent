@@ -136,6 +136,16 @@ def get_mp_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
         return {"ok": False, "error": str(error), "case_id": case_id}
 
 
+def fill_form(case_id: str, **slots) -> dict:
+    """Resolve the MP profile from the process env before storing the formula slot."""
+    if slots.get("mp_formula") is not None:
+        try:
+            slots["mp_profile"] = mp_profile_from_env()
+        except ValueError as error:
+            return {"ok": False, "error": str(error), "case_id": case_id}
+    return native_cases.fill_form(case_id, **slots)
+
+
 def case_status(case_id: str) -> dict:
     """Return XP-only case readiness without reading Native Registry or dispatch."""
     case = native_cases.get_case(case_id)
