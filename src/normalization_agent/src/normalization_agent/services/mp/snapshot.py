@@ -101,9 +101,15 @@ def parse_observation(
         parsed = response.json()
     except (httpx.HTTPError, ValueError) as error:
         return _failure("normalization_maintenance_failed", exception_type=type(error).__name__)
+    if not parsed.get("ok"):
+        return _failure(
+            "mp_parser_formula_not_found",
+            parser_id=parser_id,
+            formula_sha256=formula_sha256,
+            parser=parsed,
+        )
     if (
-        not parsed.get("ok")
-        or parsed.get("parser_id") != parser_id
+        parsed.get("parser_id") != parser_id
         or parsed.get("formula_sha256") != formula_sha256
     ):
         return _failure("normalization_maintenance_failed", parser_id=parser_id, parser=parsed)

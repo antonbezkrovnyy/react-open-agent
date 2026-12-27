@@ -485,6 +485,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("api_unauthorized", "Normalization API требует действительный Bearer token"),
     _spec("database_not_ready", "Normalization Registry database не готова"),
     _spec("normalization_maintenance_failed", "Dream apply не смог обновить stale parser pins и пройти regression/publication gates"),
+    _spec("normalization_mp_profile_stale", "MP профиль закреплён за недоступной ревизией формулы Parser",
+          "Опубликуй новый MP профиль по точной паре parser_id + formula_sha256 через research", llm=True),
     _spec("normalization_authoring_failed", "Normalization research завершился без принятого candidate"),
     _spec("normalization_authoring_replay_failed", "Опубликованный normalization candidate не прошёл replay исходной RAW"),
     _spec("normalization_trace_invalid", "Trace JSONL повреждён и не может быть сохранён"),

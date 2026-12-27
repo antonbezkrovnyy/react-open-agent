@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from normalization_agent.config import ApiSettings
 from normalization_agent.domain.models.registry import FieldDefinition, NormalizationDefinition, NormalizationSnapshot, Rule
+from normalization_agent.entrypoints import api
 from normalization_agent.entrypoints.api import create_app
 from normalization_agent.storage import research as research_storage
 
@@ -261,6 +262,56 @@ def test_refresh_parser_pins_maintenance_is_explicit():
     assert unchanged.json()["ok"] is True
     assert unchanged.json()["status"] == "unchanged"
     assert unchanged.json()["refreshed_profiles"] == []
+
+
+@pytest.mark.mp
+def test_mp_normalize_requires_matching_profile_before_snapshot_completion():
+    service = FakeNormalizationService()
+    with TestClient(create_app(ApiSettings(mode="mp"), normalization_service=service)) as client:
+        response = client.post("/v1/normalize", json={
+            "raw": "<132>Feb 12 2023 13:00:30 host : %ASA-4-106100: denied",
+            "parser_id": "cisco.asa.106100",
+            "parser_family": "cisco.asa",
+            "parser_formula_sha256": "a" * 64,
+            "captures": {"msgid": "cisco.asa.106100", "time": "2023-02-12T13:00:30.000Z"},
+        })
+    assert response.status_code == 200
+    assert response.json()["error"] == "normalization_profile_not_found"
+    assert response.json()["parser_id"] == "cisco.asa.106100"
+    assert service.calls == []
+
+
+@pytest.mark.mp
+def test_mp_normalize_reports_stale_formula_profile_explicitly(monkeypatch):
+    service = FakeNormalizationService()
+    service.snapshot = NormalizationSnapshot(
+        version=3,
+        normalization_profiles=[NormalizationDefinition(
+            parser_id="custom.event",
+            parser_release=0,
+            parser_schema_version="b" * 64,
+            rules=[Rule(name="direct", field="event_message", source="capture:$.msgid")],
+            evidence=[{"raw": "old raw", "expected": {"event_message": "custom"}}],
+        )],
+    )
+    monkeypatch.setattr(api, "parse_observation", lambda **kwargs: (
+        None,
+        {"ok": False, "error": "mp_parser_formula_not_found", "parser_id": kwargs["parser_id"]},
+    ))
+    with TestClient(create_app(ApiSettings(mode="mp"), normalization_service=service)) as client:
+        response = client.post("/v1/normalize", json={
+            "raw": "known",
+            "parser_id": "custom.event",
+            "parser_family": "custom",
+            "parser_formula_sha256": "a" * 64,
+            "captures": {"msgid": "custom.event", "time": "2023-01-01T00:00:00.000Z"},
+        })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["error"] == "normalization_mp_profile_stale"
+    assert body["parser_id"] == "custom.event"
+    assert body["formula_sha256"] == "b" * 64
+    assert service.calls == []
 
 
 @pytest.mark.mp

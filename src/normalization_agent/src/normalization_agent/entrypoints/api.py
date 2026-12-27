@@ -151,7 +151,7 @@ def create_app(
             return RuntimeNormalization(parser_snapshot)
         return RuntimeNormalization()
 
-    def request_service(request):
+    def request_service(request, *, allow_rebind: bool = False):
         if settings.mode != "mp":
             return runtime_service(), None
         try:
@@ -168,17 +168,24 @@ def create_app(
                 "error": "invalid_tool_arguments",
                 "details": json.loads(error.json()),
             }
-        completed, contract_error = complete_mp_snapshot(request, snapshot)
+        completed, contract_error = complete_mp_snapshot(request, snapshot, allow_rebind=allow_rebind)
         if contract_error is not None:
             return None, contract_error
         return runtime_service(completed), None
 
-    def complete_mp_snapshot(request, snapshot: MpParserSnapshot):
+    def complete_mp_snapshot(request, snapshot: MpParserSnapshot, *, allow_rebind: bool = False):
         service = runtime_service()
         parsers = {parser.parser_id: parser for parser in snapshot.parsers}
         for profile in service.snapshot.normalization_profiles:
             current = profile.parser_id == request.parser_id
             formula_sha256 = request.parser_formula_sha256 if current else profile.parser_schema_version
+            if current and not allow_rebind and formula_sha256 != profile.parser_schema_version:
+                return None, {
+                    "ok": False,
+                    "error": "normalization_mp_profile_stale",
+                    "parser_id": profile.parser_id,
+                    "formula_sha256": profile.parser_schema_version,
+                }
             existing = parsers.get(profile.parser_id)
             observations = {}
             family = existing.family if existing is not None else ""
@@ -199,6 +206,13 @@ def create_app(
                     client=parser_client,
                 )
                 if observation_error is not None:
+                    if observation_error.get("error") == "mp_parser_formula_not_found":
+                        return None, {
+                            "ok": False,
+                            "error": "normalization_mp_profile_stale",
+                            "parser_id": profile.parser_id,
+                            "formula_sha256": formula_sha256,
+                        }
                     return None, observation_error
                 assert observation is not None
                 family = observation.get("family") or family
@@ -219,7 +233,7 @@ def create_app(
     def refresh_mp_parser_schema(request: ResearchRequest) -> dict | None:
         if settings.mode != "mp":
             return None
-        service, contract_error = request_service(request)
+        service, contract_error = request_service(request, allow_rebind=True)
         if contract_error is not None:
             return contract_error
         assert service is not None
@@ -316,6 +330,14 @@ def create_app(
 
     @app.post("/v1/normalize", dependencies=[Depends(authorize)])
     def normalize(request: NormalizeRequest, http_request: HttpRequest) -> dict:
+        if settings.mode == "mp":
+            active_profiles = getattr(runtime_service().snapshot, "normalization_profiles", [])
+            if not any(profile.parser_id == request.parser_id for profile in active_profiles):
+                return _with_run_id({
+                    "ok": False,
+                    "error": "normalization_profile_not_found",
+                    "parser_id": request.parser_id,
+                }, http_request)
         service, contract_error = request_service(request)
         if contract_error is not None:
             return _with_run_id(contract_error, http_request)
@@ -355,7 +377,7 @@ def create_app(
 
     @app.post("/v1/research", dependencies=[Depends(authorize)])
     def research(request: ResearchRequest, http_request: HttpRequest) -> dict:
-        service, contract_error = request_service(request)
+        service, contract_error = request_service(request, allow_rebind=True)
         if contract_error is not None:
             return _with_run_id(contract_error, http_request)
         refreshed = refresh_mp_parser_schema(request)
@@ -405,7 +427,7 @@ def create_app(
                     "stale_profiles": stale_profiles,
                     "maintenance": maintenance,
                 }
-            service, contract_error = request_service(request)
+            service, contract_error = request_service(request, allow_rebind=True)
             if contract_error is not None:
                 return _with_run_id(contract_error, http_request)
             assert service is not None
@@ -504,7 +526,7 @@ def create_app(
                 "trace_id": trajectory.trace_id,
                 "research": result,
             }
-        fresh, contract_error = request_service(request)
+        fresh, contract_error = request_service(request, allow_rebind=True)
         if contract_error is not None:
             return _with_run_id(contract_error, http_request)
         assert fresh is not None
