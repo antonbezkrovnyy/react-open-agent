@@ -44,7 +44,7 @@ parser-agent в **normalized**-запись — поля с типами, кан
 - **LLM-провайдер** (DeepSeek/OpenAI-совместимый) — `PARSER_AI_API_KEY`/
   `EMBED_API_KEY` в `src/parser_agent/.env` (пакет общий с парсером);
 - **PostgreSQL** — схема нормализатора в той же БД, свой `alembic_version`
-  (`docker compose -f src/deploy/compose.yaml up -d`);
+  (`docker compose -f src/parser_agent/compose.yaml up -d`);
 - **SearXNG** (опционально) — web_search тул с гардами обезличивания;
 - **Python 3.14+** и **uv**.
 
@@ -59,7 +59,7 @@ API детерминированно исполняет active releases и чи�
 
 ```powershell
 # 1. Инфраструктура + ключи (как у парсера)
-docker compose -f src/deploy/compose.yaml up -d
+docker compose -f src/parser_agent/compose.yaml up -d
 
 # 2. Окружение
 cd src/normalization_agent
@@ -99,7 +99,7 @@ just up / down / status / logs   # compose-стек (Postgres + SearXNG)
 Ручные команды эквивалентны рецептам; тестовое окружение, если нужно явное:
 
 ```powershell
-$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"
 $env:PARSER_SEMANTIC_MODE="lexical"
 ```
 

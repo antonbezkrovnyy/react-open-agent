@@ -63,38 +63,39 @@ types:
 # Полная проверка: всё сразу
 all: test characterization
 
-# Docker: поднять инфраструктуру (Postgres + SearXNG)
+# Docker: поднять инфраструктуру (Postgres + SearXNG) — standalone parser compose,
+# общий проект parser-agent (дефолтная тестовая БД 55433, как в check-db.ps1 и conftest).
 up:
-    docker compose -f ../deploy/compose.yaml up -d
+    docker compose --env-file ../parser_agent/.env -f ../parser_agent/compose.yaml up -d postgres searxng
 
-# Docker: остановить инфраструктуру
+# Docker: остановить инфраструктуру (общий проект parser-agent — остановит и parser-api, если поднят)
 down:
-    docker compose -f ../deploy/compose.yaml down
+    docker compose --env-file ../parser_agent/.env -f ../parser_agent/compose.yaml down
 
 # Docker: перезапустить инфраструктуру
 restart: down up
 
 # Docker: статус контейнеров
 status:
-    docker compose -f ../deploy/compose.yaml ps
+    docker compose --env-file ../parser_agent/.env -f ../parser_agent/compose.yaml ps
 
 # Docker: логи (последние 100 строк)
 logs:
-    docker compose -f ../deploy/compose.yaml logs --tail=100
+    docker compose --env-file ../parser_agent/.env -f ../parser_agent/compose.yaml logs --tail=100
 
 # Docker: полный цикл — поднять, подождать, проверить БД
 up-check:
-    docker compose -f ../deploy/compose.yaml up -d
+    docker compose --env-file ../parser_agent/.env -f ../parser_agent/compose.yaml up -d postgres searxng
     @powershell -Command "Write-Host 'Ожидание готовности Postgres...'; Start-Sleep -Seconds 10"
-    @powershell -Command "docker exec dag-v1-postgres pg_isready -U parser -d parser"
+    docker compose --env-file ../parser_agent/.env -f ../parser_agent/compose.yaml exec -T postgres pg_isready -U parser -d parser
 
 # Подготовить тестовую БД: создать parser_test (схемы наводят conftest и ensure_schema
 # обоих пакетов; своя alembic-версия нормализатора — normalization_alembic_version)
 db-setup:
-    @powershell -Command "docker exec dag-v1-postgres psql -U parser -d postgres -c 'CREATE DATABASE parser_test;' 2>&1 | Out-Null; Write-Host 'БД parser_test готова'"
-    $env:NORMALIZATION_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"; uv run alembic -c alembic.ini upgrade head
+    @powershell -Command "docker compose --env-file ../parser_agent/.env -f ../parser_agent/compose.yaml exec -T postgres psql -U parser -d postgres -c 'CREATE DATABASE parser_test;' 2>&1 | Out-Null; Write-Host 'БД parser_test готова'"
+    $env:NORMALIZATION_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"; uv run alembic -c alembic.ini upgrade head
     @powershell -Command "Write-Host 'Миграции нормализатора накатаны'"
 
 # Полный цикл для тестов: поднять инфраструктуру + подготовить БД + прогнать тесты
 test-full: up-check db-setup
-    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"; uv run pytest -x
+    $env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"; uv run pytest -x

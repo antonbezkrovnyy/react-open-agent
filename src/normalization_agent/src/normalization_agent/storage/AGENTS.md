@@ -31,6 +31,6 @@
 ```powershell
 uv run ruff check .
 uv run lint-imports
-$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"
 uv run pytest tests\test_normalization_storage.py tests\test_transformations.py -q
 ```

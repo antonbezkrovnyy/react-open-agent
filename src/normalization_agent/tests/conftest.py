@@ -17,8 +17,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 
-# Дефолтный URL тестовой БД (если не задан через окружение)
-DEFAULT_TEST_DB_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+# Дефолтный URL тестовой БД (если не задан через окружение): standalone Postgres
+# из src/parser_agent (55433); shared deploy-стек 55432 — только явным database URL.
+DEFAULT_TEST_DB_URL = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"
 
 # Тестовая БД: parser_test или её xdist-клон parser_test_gwN (каждый воркер
 # сбрасывает данные на каждом тесте — клоны нужны, чтобы не толкаться лоб в лоб)

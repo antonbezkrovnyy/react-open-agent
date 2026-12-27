@@ -414,7 +414,7 @@ CLI-команды (`normalization-agent <команда>`):
 
 Для практической работы:
 
-1. Поднимите инфраструктуру: `docker compose -f src/deploy/compose.yaml up -d`.
+1. Поднимите инфраструктуру: `docker compose -f src/parser_agent/compose.yaml up -d`.
 2. Инициализируйте схему: `uv run normalization-agent init`.
 3. Изучите активный релиз: `uv run normalization-agent status`.
 4. Запустите боевой smoke: `uv run python tmp/smoke_agent.py`.

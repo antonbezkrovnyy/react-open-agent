@@ -8,7 +8,8 @@
 - **Python 3.14+**, менеджер — **uv** (зависимости только через pyproject.toml);
 - **pydantic v2** — доменные модели, валидаторы `@model_validator(mode="after")`;
 - **SQLAlchemy 2.0** + **Alembic** (собственная схема и `alembic_version`),
-  **PostgreSQL 16** (`src/deploy/compose.yaml`, 127.0.0.1:55432);
+  **PostgreSQL 16** (standalone `src/parser_agent/compose.yaml`, 127.0.0.1:55433;
+  shared/legacy `src/deploy/compose.yaml` на 55432 — только через явный database URL);
 - **LangChain / LangGraph + langchain-deepseek** — LLM-цикл (сборка модели,
   метрики, JSON-фенс, SearXNG-гарды и эмбеддинги — общее ядро `agent_core`;
   у пакета только тонкая env-обвязка `agent/model.py`);
@@ -54,7 +55,7 @@ just db / just db-fast  # -m db одним прогоном / -m db -n 2 (вор
 Полный прогон требует Postgres (`just up`); env-дефолт тестовой БД наводит
 `tests/conftest.py` (схемы обоих контуров создаются на сессию воркера, между
 тестами — TRUNCATE со сбросом alembic-версий). Явный env, если нужен:
-`$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"`
+`$env:PARSER_DATABASE_URL="postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"`
 (миграции CLI: `uv run alembic -c alembic.ini upgrade head`).
 
 Правки цикла/промптов — **обязателен боевой smoke на живой LLM**:
