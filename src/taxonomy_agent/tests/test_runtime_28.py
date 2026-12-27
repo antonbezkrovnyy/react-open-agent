@@ -58,7 +58,7 @@ def test_selected_28_runtime_searches_publishes_and_maps_full_reference(
 
 
 def test_mp_inspection_exposes_exact_parser_formula_metadata():
-    from normalization_agent.domain.models.mp_parser import MpParserSnapshot
+    from normalization_agent.domain.mp.parser import MpParserSnapshot
     from normalization_agent.domain.models.registry import (
         FieldDefinition,
         NormalizationDefinition,

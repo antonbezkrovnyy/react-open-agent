@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from taxonomy_agent.agent import tools
+from taxonomy_agent.agent import mp_tools, tools
 from taxonomy_agent.agent.session import TaxonomySession
 from mp_siem_sdk import MpEvidenceCase, MpReferenceSearch, MpSiemSdk, MpSiemSdkConfig, MpValidationReport
 
@@ -40,8 +40,8 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch, ta
             assert config == {"sdk": "test"}
             return MpValidationReport(ok=True, graph_ok=True, replay_ok=True)
 
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
     session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy, run_id="test", case_id="case")
     native_registry = {item.name: item for item in tools.build_tools(session, taxonomy_service)}
     assert {"search_mp_siem_reference", "get_mp_siem_reference_page", "validate_mp_formula"}.isdisjoint(native_registry)
@@ -94,8 +94,8 @@ def test_failed_formula_cannot_be_replayed_with_unchanged_evidence(monkeypatch, 
             calls.append((formula, evidence))
             return MpValidationReport(ok=False, graph_ok=True, replay_ok=False, errors=["mp_sdk_expected_normalized"])
 
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
     session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy, run_id="test", case_id="case")
     registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="mp")}
     arguments = {
@@ -125,7 +125,7 @@ def test_reference_document_errors_reach_taxonomy_tool_from_real_sdk(
 ):
     _write_reference_page(tmp_path, content)
     reference = MpReferenceSearch(tmp_path, max_document_bytes=3)
-    monkeypatch.setattr(tools, "get_reference_search", lambda: reference)
+    monkeypatch.setattr(mp_tools, "get_reference_search", lambda: reference)
     session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy, run_id="test", case_id="case")
     registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="mp")}
 
@@ -147,7 +147,7 @@ def test_reference_path_escape_reaches_taxonomy_tool_from_real_sdk(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["documents"][0]["markdown"] = "../outside.md"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    monkeypatch.setattr(tools, "get_reference_search", lambda: MpReferenceSearch(tmp_path))
+    monkeypatch.setattr(mp_tools, "get_reference_search", lambda: MpReferenceSearch(tmp_path))
     session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy, run_id="test", case_id="case")
     registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="mp")}
 
@@ -179,7 +179,7 @@ def test_reference_provider_count_mismatch_comes_from_real_sdk_guard(
         embedding_client=IncompleteClient(),
         embedding_model="fake",
     )
-    monkeypatch.setattr(tools, "get_reference_search", lambda **kwargs: reference)
+    monkeypatch.setattr(mp_tools, "get_reference_search", lambda **kwargs: reference)
     session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy, run_id="test", case_id="case")
     registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="mp")}
 
@@ -208,8 +208,8 @@ def test_sdk_filesystem_error_reaches_taxonomy_tool_from_real_sdk(
         taxonomy=taxonomy_path,
         knowledge_base=tmp_path,
     )
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: MpSiemSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: config)
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: MpSiemSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: config)
     session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy, run_id="test", case_id="case")
     registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="mp")}
     original_open = Path.open
