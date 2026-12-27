@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session
 
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.domain.models.factory import (
     FACTORY_CORE_SCHEMA_VERSION,
     FactoryApplicability,
@@ -484,7 +484,7 @@ def test_factory_http_map_builds_typed_input_and_research_never_starts_mp_work(
 ):
     normalization = real_normalization_service(replay_data, field_metadata)
     service = RuntimeNativeTaxonomy(normalization)
-    settings = ApiSettings(trace_dir=str(tmp_path / "traces"))
+    settings = Settings(trace_dir=str(tmp_path / "traces"))
     request = {
         "record_id": str(RECORD_ID),
         "tenant_id": "tenant-a",
@@ -577,7 +577,7 @@ def test_factory_rejects_mp_only_artifact_routes_before_store_writes(
         ("GET", "/v1/mp-artifacts/missing/package.zip", None),
     ]
 
-    with TestClient(create_app(ApiSettings(), taxonomy_service=service)) as client:
+    with TestClient(create_app(Settings.from_env(), taxonomy_service=service)) as client:
         for method, path, payload in requests:
             response = client.request(method, path, json=payload)
             assert response.status_code == 409, (method, path, response.text)
@@ -617,26 +617,26 @@ def test_factory_rejects_mp_only_artifact_routes_before_store_writes(
 
 
 def test_api_mode_defaults_to_factory_and_rejects_mp_controller_before_runtime():
-    settings = ApiSettings()
+    settings = Settings.from_env()
     assert settings.mode == "factory"
     assert settings.target_mode == "native"
-    mapping_only = ApiSettings(mode="mp", target_mode="native")
+    mapping_only = Settings(mode="mp", target_mode="native")
     assert mapping_only.mode == "mp"
     assert mapping_only.target_mode == "native"
     with pytest.raises(ValidationError) as missing_target:
-        ApiSettings(mode="mp")
+        Settings(mode="mp")
     assert "config_mode_mismatch:mode=mp:target_mode=required" in str(missing_target.value)
 
     with pytest.raises(ValidationError) as raised:
-        ApiSettings(mode="factory", target_mode="mp")
+        Settings(mode="factory", target_mode="mp")
     assert "config_mode_mismatch" in str(raised.value)
     assert "config_mode_mismatch:mode=factory:target_mode=mp" in str(raised.value)
 
-    invalid = ApiSettings(mode="factory").model_copy(update={"target_mode": "mp"})
+    invalid = Settings(mode="factory").model_copy(update={"target_mode": "mp"})
     with pytest.raises(ValueError, match="config_mode_mismatch:mode=factory:target_mode=mp"):
         create_app(invalid)
 
-    missing = ApiSettings(mode="mp", target_mode="native").model_copy(update={"target_mode": None})
+    missing = Settings(mode="mp", target_mode="native").model_copy(update={"target_mode": None})
     with pytest.raises(ValueError, match="config_mode_mismatch:mode=mp:target_mode=required"):
         create_app(missing)
 
@@ -644,15 +644,15 @@ def test_api_mode_defaults_to_factory_and_rejects_mp_controller_before_runtime()
 def test_mp_api_requires_explicit_reference_while_factory_does_not(monkeypatch):
     monkeypatch.delenv("TAXONOMY_REFERENCE", raising=False)
     with pytest.raises(ValidationError) as raised:
-        ApiSettings(mode="mp", target_mode="mp")
+        Settings(mode="mp", target_mode="mp")
     assert "taxonomy_reference_required" in str(raised.value)
-    native = ApiSettings()
+    native = Settings.from_env()
     assert native.mode == "factory" and native.taxonomy is None
     assert "taxonomy" not in native.public_dict()
-    assert ApiSettings(mode="mp", target_mode="mp", taxonomy="mp_siem_28.0").selected_taxonomy == "mp_siem_28.0"
+    assert Settings(mode="mp", target_mode="mp", taxonomy="mp_siem_28.0").selected_taxonomy == "mp_siem_28.0"
 
 
 def test_iceberg_backend_requires_complete_service_owned_configuration():
     with pytest.raises(ValidationError) as raised:
-        ApiSettings(factory_projection_backend="iceberg", factory_iceberg_credential="")
+        Settings(factory_projection_backend="iceberg", factory_iceberg_credential="")
     assert "factory_iceberg_config_invalid" in str(raised.value)

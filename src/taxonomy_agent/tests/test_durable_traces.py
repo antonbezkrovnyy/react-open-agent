@@ -4,7 +4,7 @@ from contextlib import nullcontext
 
 from factory_projection_fixtures import normalization_for
 from fastapi.testclient import TestClient
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services.durable_traces import durable_trajectory
 from taxonomy_agent.services import durable_traces as durable_trace_service
@@ -78,7 +78,7 @@ def test_factory_api_trace_is_visible_during_research(tmp_path, monkeypatch):
         "normalization_release": record.observation.parser.normalization_release,
     }
     with TestClient(create_app(
-        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        Settings(mode="factory", trace_dir=str(tmp_path)),
         taxonomy_service=Factory(),
         factory_research_runner=runner,
     )) as client:

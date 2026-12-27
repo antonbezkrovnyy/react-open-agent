@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 
 from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
 from taxonomy_agent.entrypoints.api import create_app
@@ -33,7 +33,7 @@ def configure(monkeypatch, tmp_path, parser_ids):
                 items = list_feedback(session, status=status)
             return {"ok": True, "items": items, "total": len(items)}
 
-    monkeypatch.setattr(analysis_service, "RuntimeMpTaxonomy", Service)
+    monkeypatch.setattr("taxonomy_agent.services.mp.runtime.RuntimeMpTaxonomy", Service)
 
 
 def put_trace(trace_id, tmp_path, *, status="failed", runtime_run_id="a" * 32):
@@ -154,7 +154,7 @@ def test_factory_analysis_uses_empty_release_and_owning_feedback(monkeypatch, tm
         def load_active(self):
             return None
 
-    with TestClient(create_app(ApiSettings(mode="factory"), taxonomy_service=Factory())) as client:
+    with TestClient(create_app(Settings(mode="factory"), taxonomy_service=Factory())) as client:
         response = client.post("/v1/analysis/run?force=true")
         assert response.status_code == 200, response.text
         body = response.json()

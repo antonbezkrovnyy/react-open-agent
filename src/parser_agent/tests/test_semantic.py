@@ -116,7 +116,7 @@ def test_replay_does_not_construct_embedding_client(postgres_registry, tmp_path,
         progress_path.unlink(missing_ok=True)
 
 
-def test_embedding_settings_prefer_dotenv_over_stale_shell(monkeypatch, tmp_path):
+def test_embedding_settings_prefer_process_env_over_env_file(monkeypatch, tmp_path):
     import parser_agent.services.semantic as registry_semantic
 
     monkeypatch.chdir(tmp_path)
@@ -127,9 +127,10 @@ def test_embedding_settings_prefer_dotenv_over_stale_shell(monkeypatch, tmp_path
         encoding="utf-8",
     )
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "auto")
-    monkeypatch.setenv("EMBED_API_MODEL", "stale-model")
-    monkeypatch.setenv("EMBED_API_BASE_URL", "http://stale.local")
-    monkeypatch.setenv("EMBED_API_KEY", "stale-key")
+    # Единый приоритет экосистемы: process env важнее выбранного env-файла.
+    monkeypatch.setenv("EMBED_API_MODEL", "live-model")
+    monkeypatch.setenv("EMBED_API_BASE_URL", "http://live.local")
+    monkeypatch.setenv("EMBED_API_KEY", "live-key")
     captured = {}
 
     class FakeOpenAI:
@@ -140,12 +141,12 @@ def test_embedding_settings_prefer_dotenv_over_stale_shell(monkeypatch, tmp_path
     client = registry_semantic.embedding_client()
     assert isinstance(client, FakeOpenAI)
     assert captured == {
-        "base_url": "http://file.local",
-        "api_key": "file-key",
+        "base_url": "http://live.local",
+        "api_key": "live-key",
         "timeout": 30.0,
         "max_retries": 2,
     }
-    assert registry_semantic.model_name() == "file-model"
+    assert registry_semantic.model_name() == "live-model"
 
 
 @pytest.mark.acceptance

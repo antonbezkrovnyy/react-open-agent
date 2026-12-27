@@ -4,7 +4,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
-import os
 import threading
 
 from sqlalchemy import create_engine, text
@@ -12,6 +11,8 @@ from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.types import JSON
+
+from taxonomy_agent.config import Settings
 
 
 JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
@@ -43,10 +44,7 @@ def insert_for(session: Session, model: type):
 
 def database_url() -> str:
     """Resolve only an explicit taxonomy store; no implicit local SQLite fallback."""
-    url = os.getenv("TAXONOMY_DATABASE_URL", DEFAULT_DATABASE_URL)
-    if not url:
-        raise RuntimeError("TAXONOMY_DATABASE_URL is required")
-    return url
+    return Settings.from_env(require_database=True).database_url
 
 
 @lru_cache(maxsize=8)

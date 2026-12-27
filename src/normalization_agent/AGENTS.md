@@ -107,7 +107,7 @@ JSONL-трасса в `tmp/`). Golden-промпты после правки с�
 - `Dockerfile` собирает `normalization-api` с `--extra api`; root `compose.yaml` публикует порт 8801
   на loopback и разделяет PostgreSQL с Parser. `NORMALIZATION_API_HOST/PORT/BEARER_TOKEN` и
   `NORMALIZATION_TRACE_DIR` (default `tmp/normalization-api`; Docker `/var/lib/normalization-agent/traces`)
-  типизированы в `config.ApiSettings`; database URLs остаются у storage.
+  типизированы в `config.Settings`; database URLs остаются у storage.
 - `POST /v1/normalize` принимает RAW, parser_id/context, parser release и опциональные captures/trace.
   Engine независимо повторяет parser и сверяет переданные доказательства; LLM/case/outbox не создаются.
 - `POST /v1/maintenance/refresh-parser-pins` — owning HTTP seam для обязательного Dream refresh перед

@@ -18,9 +18,9 @@ def runtime_class_for_mode(mode: str | None = None) -> type[NormalizationRuntime
     The MP import is lazy: a Native process must not load the MP SDK through
     this selector.
     """
-    from normalization_agent.config import ApiSettings
+    from normalization_agent.config import Settings
 
-    selected = mode or ApiSettings().mode
+    selected = mode or Settings.from_env().mode
     if selected == "mp":
         from normalization_agent.services.mp.runtime import RuntimeMpNormalization
         return RuntimeMpNormalization

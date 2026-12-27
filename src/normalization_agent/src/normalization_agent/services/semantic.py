@@ -5,12 +5,12 @@
 никогда не ломает поиск: честный lexical fallback с указанием причины.
 """
 import json
-import os
 import threading
 
 from openai import OpenAI
 from sqlalchemy.orm import Session
 
+from normalization_agent.config import Settings
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.engine.normalize import expand_profile_rules
 from normalization_agent.storage import semantic_index
@@ -20,13 +20,13 @@ from agent_core.embedding import (
     encode_many as _core_encode_many,
     lexical_score,
 )
-from parser_agent.config import Settings
+from parser_agent.config import Settings as ParserSettings
 from parser_agent.domain.models.primitives import canonical_hash
 
 
 def model_name() -> str:
     # Ключ тот же, что у парсера (общий сетап эмбеддингов), разрешение — то же.
-    return Settings.config_value("EMBED_API_MODEL") or "lexical"
+    return ParserSettings.from_env(require_database=False).embedding_model or "lexical"
 
 
 def encode(client, text: str) -> list[float]:
@@ -144,18 +144,28 @@ def documents(snapshot: NormalizationSnapshot, research_records=None) -> list[di
 
 
 def _semantic_mode() -> str:
-    return os.getenv("NORMALIZATION_SEMANTIC_MODE", os.getenv("PARSER_SEMANTIC_MODE", "auto"))
+    """Явный NORMALIZATION_SEMANTIC_MODE важнее parser; без него — fallback PARSER_SEMANTIC_MODE."""
+    own = Settings.from_env(require_database=False).semantic_mode
+    if own is not None:
+        return own
+    return ParserSettings.from_env(require_database=False).semantic_mode
 
 
-def embedding_client(timeout=30.0, max_retries=2):
+def embedding_client(timeout=None, max_retries=None):
     if _semantic_mode() == "lexical":
         return None
-    model = Settings.config_value("EMBED_API_MODEL")
-    base_url = Settings.config_value("EMBED_API_BASE_URL") or Settings.config_value("PARSER_AI_BASE_URL")
-    api_key = Settings.config_value("EMBED_API_KEY") or Settings.config_value("PARSER_AI_API_KEY")
+    provider = ParserSettings.from_env(require_database=False)
+    model = provider.embedding_model
+    base_url = provider.embedding_base_url
+    api_key = provider.embedding_api_key or provider.ai_api_key
     if not model or not base_url or not api_key:
         return None
-    return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=max_retries)
+    return OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        timeout=provider.embedding_timeout_seconds if timeout is None else timeout,
+        max_retries=provider.embedding_max_retries if max_retries is None else max_retries,
+    )
 
 
 def preflight() -> dict:
@@ -188,7 +198,7 @@ def _index_snapshot_impl(session: Session, snapshot: NormalizationSnapshot, clie
             existing = semantic_index.find_embedding(session, document["kind"], document["id"], model_name())
             if existing is None or existing.content_hash != document["content_hash"]:
                 pending.append(document)
-        batch_size = Settings.from_env(require_database=False).embedding_batch_size
+        batch_size = ParserSettings.from_env(require_database=False).embedding_batch_size
         index = 0
         while index < len(pending):
             batch = []

@@ -1,14 +1,14 @@
 """Embedding configuration and atomic persistent indexing for all taxonomy documents."""
 
-import os
 import threading
 
 from openai import OpenAI
 from sqlalchemy.orm import Session
 
 from agent_core.embedding import encode_many
-from parser_agent.config import Settings
+from parser_agent.config import Settings as ParserSettings
 from parser_agent.domain.models.primitives import canonical_hash
+from taxonomy_agent.config import Settings
 from taxonomy_agent.domain import explain_error
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.taxonomy import build_taxonomy_documents
@@ -25,25 +25,34 @@ def provider_error_diagnosis(error: Exception) -> str:
 
 
 def semantic_mode() -> str:
-    """Resolve taxonomy-local mode without globally disabling a configured provider."""
-    return os.getenv("TAXONOMY_SEMANTIC_MODE", os.getenv("PARSER_SEMANTIC_MODE", "auto"))
+    """Явный TAXONOMY_SEMANTIC_MODE важнее parser; без него — fallback PARSER_SEMANTIC_MODE."""
+    own = Settings.from_env(require_database=False).semantic_mode
+    if own is not None:
+        return own
+    return ParserSettings.from_env(require_database=False).semantic_mode
 
 
 def model_name() -> str:
     """Resolve the shared embedding model name, or lexical when unconfigured."""
-    return Settings.config_value("EMBED_API_MODEL") or "lexical"
+    return ParserSettings.from_env(require_database=False).embedding_model or "lexical"
 
 
-def embedding_client(timeout: float = 30.0, max_retries: int = 2):
+def embedding_client(timeout: float | None = None, max_retries: int | None = None):
     """Build the real configured OpenAI-compatible provider when available."""
     if semantic_mode() == "lexical":
         return None
-    model = Settings.config_value("EMBED_API_MODEL")
-    base_url = Settings.config_value("EMBED_API_BASE_URL") or Settings.config_value("PARSER_AI_BASE_URL")
-    api_key = Settings.config_value("EMBED_API_KEY") or Settings.config_value("PARSER_AI_API_KEY")
+    provider = ParserSettings.from_env(require_database=False)
+    model = provider.embedding_model
+    base_url = provider.embedding_base_url
+    api_key = provider.embedding_api_key or provider.ai_api_key
     if not model or not base_url or not api_key:
         return None
-    return OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=max_retries)
+    return OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        timeout=provider.embedding_timeout_seconds if timeout is None else timeout,
+        max_retries=provider.embedding_max_retries if max_retries is None else max_retries,
+    )
 
 
 def documents_state_hash(snapshot: TaxonomySnapshot) -> str:

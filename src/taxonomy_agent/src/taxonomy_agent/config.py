@@ -1,9 +1,17 @@
-"""Typed settings for the optional Taxonomy HTTP runtime."""
+"""Typed process settings for Taxonomy Agent; loading mechanism is shared agent_core.
+
+Единый приоритет всей экосистемы: явный аргумент вызова → process env →
+выбранный env-файл → code default. Env-файл выбирает ``TAXONOMY_ENV_FILE``
+(default ``.env``); альтернативный файл не подмешивает дефолтный ``.env``.
+AI-провайдер (``PARSER_AI_*``) и блок embeddings (``EMBED_*``) читаются через
+parser Settings из того же env-файла — документированная библиотечная поверхность.
+"""
 
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from agent_core.settings import AgentSettingsBase, load_settings, require_postgres_url
 
 
 def validate_api_mode(mode: Literal["mp", "factory"], target_mode: Literal["native", "mp"] | None) -> None:
@@ -14,10 +22,10 @@ def validate_api_mode(mode: Literal["mp", "factory"], target_mode: Literal["nati
         raise ValueError(f"config_mode_mismatch:mode=factory:target_mode={target_mode}")
 
 
-class ApiSettings(BaseSettings):
-    """Process-local HTTP and taxonomy-reference selection."""
+class Settings(AgentSettingsBase):
+    """Process settings; aliases are the public environment-variable contract."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True, frozen=True)
+    database_url: str = Field(default="", validation_alias="TAXONOMY_DATABASE_URL")
 
     host: str = Field(default="127.0.0.1", validation_alias="TAXONOMY_API_HOST")
     port: int = Field(default=8802, ge=1, le=65535, validation_alias="TAXONOMY_API_PORT")
@@ -76,13 +84,24 @@ class ApiSettings(BaseSettings):
         validation_alias="TAXONOMY_REFERENCE",
     )
 
+    # None (env не задан) — fallback на PARSER_SEMANTIC_MODE; явное значение — свой выбор.
+    semantic_mode: Literal["auto", "lexical", "semantic"] | None = Field(
+        default=None, validation_alias="TAXONOMY_SEMANTIC_MODE",
+    )
+
+    agent_max_model_calls: int = Field(default=160, gt=0, validation_alias="TAXONOMY_AGENT_MAX_MODEL_CALLS")
+    agent_max_tool_calls: int = Field(default=400, gt=0, validation_alias="TAXONOMY_AGENT_MAX_TOOL_CALLS")
+    agent_deadline_seconds: int = Field(default=3600, gt=0, validation_alias="TAXONOMY_AGENT_DEADLINE_SECONDS")
+    agent_compact_keep_rounds: int = Field(default=6, gt=0, validation_alias="TAXONOMY_AGENT_COMPACT_KEEP_ROUNDS")
+    agent_compact_preview_chars: int = Field(default=160, gt=0, validation_alias="TAXONOMY_AGENT_COMPACT_PREVIEW")
+
     @field_validator("target_mode", mode="before")
     @classmethod
     def empty_target_mode_is_not_selected(cls, value):
         return None if value == "" else value
 
     @model_validator(mode="after")
-    def check_mode(self) -> "ApiSettings":
+    def check_mode(self) -> "Settings":
         if self.mode == "factory" and self.target_mode is None:
             object.__setattr__(self, "target_mode", "native")
         validate_api_mode(self.mode, self.target_mode)
@@ -103,6 +122,12 @@ class ApiSettings(BaseSettings):
         ):
             raise ValueError("factory_iceberg_config_invalid")
         return self
+
+    @classmethod
+    def from_env(cls, *, require_database: bool = False) -> "Settings":
+        settings = load_settings(cls, env_file_var="TAXONOMY_ENV_FILE")
+        require_postgres_url(settings, "TAXONOMY_DATABASE_URL", required=require_database)
+        return settings
 
     @property
     def selected_target_mode(self) -> Literal["native", "mp"]:

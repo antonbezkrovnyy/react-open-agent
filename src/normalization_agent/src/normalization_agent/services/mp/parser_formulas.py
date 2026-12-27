@@ -4,12 +4,12 @@ import hashlib
 
 import httpx
 
-from normalization_agent.config import ApiSettings
+from normalization_agent.config import Settings
 
 
 def get_parser_formula(parser_id: str, formula_sha256: str) -> dict:
     """Fetch and authenticate one exact formula revision without trusting caller-provided formula bytes."""
-    settings = ApiSettings()
+    settings = Settings.from_env()
     try:
         with httpx.Client(
             timeout=30,

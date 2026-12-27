@@ -14,7 +14,7 @@ from pyiceberg.expressions import AlwaysTrue
 from pyiceberg.io.pyarrow import _dataframe_to_data_files  # type: ignore[reportPrivateImportUsage]
 from pyiceberg.transforms import BucketTransform, DayTransform
 
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.services.factory_projection_schema import ProjectionSchema
 from taxonomy_agent.services.factory_projection_store import PhysicalProjection, ProjectionIdentity
 
@@ -40,7 +40,7 @@ class FactoryIcebergConfig:
     namespace: str = "factory"
 
     @classmethod
-    def from_api_settings(cls, settings: ApiSettings) -> "FactoryIcebergConfig":
+    def from_api_settings(cls, settings: Settings) -> "FactoryIcebergConfig":
         """Build the single REST/S3 configuration shared by runtime, bootstrap and acceptance."""
         return cls(
             rest_uri=settings.factory_iceberg_rest_uri,

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from normalization_agent.domain.models.registry import NormalizationResult
 
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.domain.models.factory import (
     FACTORY_ARCHIVE_SCHEMA_VERSION,
     FactoryArchiveEnvelope,
@@ -31,7 +31,7 @@ class FactoryPersistenceService:
         self._core = core
 
     @classmethod
-    def from_settings(cls, factory: RuntimeNativeTaxonomy, settings: ApiSettings) -> "FactoryPersistenceService":
+    def from_settings(cls, factory: RuntimeNativeTaxonomy, settings: Settings) -> "FactoryPersistenceService":
         return cls(
             factory,
             FactoryArchiveStore(settings.factory_archive_dir),

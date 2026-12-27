@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 import pytest
 
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.domain.models.mapping import MappingResult
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.entrypoints.api import create_app
@@ -68,7 +68,7 @@ def normalization():
 
 def test_map_accepts_existing_normalization_result():
     service = FakeTaxonomyService()
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
     with TestClient(create_app(settings, taxonomy_service=service)) as client:
         response = client.post("/v1/map", json={
             "normalization": normalization(),
@@ -97,7 +97,7 @@ def test_mp_map_requires_formula_revision_and_builds_mp_runtime(monkeypatch):
         "taxonomy_agent.entrypoints.api.mp_artifact_service.list_mp_artifacts",
         lambda **kwargs: [{"taxonomy_release": 4}],
     )
-    settings = ApiSettings(mode="mp", target_mode="mp", taxonomy="mp_siem_28.0")
+    settings = Settings(mode="mp", target_mode="mp", taxonomy="mp_siem_28.0")
     with TestClient(create_app(settings)) as client:
         missing = client.post("/v1/map", json={
             "normalization": normalization(),
@@ -119,7 +119,7 @@ def test_mp_map_requires_formula_revision_and_builds_mp_runtime(monkeypatch):
 
 def test_ready_reports_mode_and_explicit_controller_target():
     with TestClient(create_app(
-        ApiSettings(mode="mp", target_mode="native"),
+        Settings(mode="mp", target_mode="native"),
         taxonomy_service=FakeTaxonomyService(),
     )) as client:
         response = client.get("/health/ready")
@@ -141,7 +141,7 @@ def test_semantic_discovery_endpoint_is_read_only_and_correlated():
 
     service = DiscoveryService()
     runtime_run_id = "a" * 32
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="native"), taxonomy_service=service)) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="native"), taxonomy_service=service)) as client:
         response = client.post(
             "/v1/requirements/discover",
             json={
@@ -172,7 +172,7 @@ def test_research_uses_gated_save_publish_and_replays_mapping(tmp_path):
             "publish": {"ok": True, "version": 4},
         }
 
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
     runtime_run_id = "c" * 32
     with TestClient(create_app(settings, taxonomy_service=service, research_runner=runner)) as client:
         response = client.post(
@@ -201,7 +201,7 @@ def test_research_uses_gated_save_publish_and_replays_mapping(tmp_path):
 
 def test_research_rejects_conflicting_normalization_context(tmp_path):
     with TestClient(create_app(
-        ApiSettings(mode="mp", target_mode="native", trace_dir=str(tmp_path)),
+        Settings(mode="mp", target_mode="native", trace_dir=str(tmp_path)),
         taxonomy_service=FakeTaxonomyService(),
         research_runner=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("research must not run")),
     )) as client:
@@ -226,7 +226,7 @@ def test_stale_mapping_requires_successful_maintenance_before_research(tmp_path)
         def refresh_normalization_release(self):
             return {"ok": False, "error": "taxonomy_maintenance_failed"}
 
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
     with TestClient(create_app(
         settings,
         taxonomy_service=StaleService(),
@@ -241,7 +241,7 @@ def test_stale_mapping_requires_successful_maintenance_before_research(tmp_path)
 
 
 def test_research_failure_and_replay_failure_are_explicit(tmp_path):
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
     with TestClient(create_app(
         settings,
         taxonomy_service=FakeTaxonomyService(),
@@ -281,7 +281,7 @@ def test_research_exception_is_a_typed_failure(tmp_path):
     def failed(*args, **kwargs):
         raise RuntimeError("provider secret")
 
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", trace_dir=str(tmp_path))
     with TestClient(create_app(
         settings,
         taxonomy_service=FakeTaxonomyService(),
@@ -298,7 +298,7 @@ def test_research_exception_is_a_typed_failure(tmp_path):
 
 def test_missing_trace_is_a_typed_404(monkeypatch, tmp_path):
     service = FakeTaxonomyService()
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
     with TestClient(create_app(settings, taxonomy_service=service)) as client:
         response = client.get("/v1/traces/missing")
     assert response.status_code == 404
@@ -312,7 +312,7 @@ def test_analysis_uses_selected_taxonomy_reference(monkeypatch):
         "taxonomy_agent.entrypoints.api.analysis_service.maybe_run",
         lambda **kwargs: captured.update(kwargs) or {"ok": True},
     )
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
     runtime_run_id = "d" * 32
     with TestClient(create_app(settings, taxonomy_service=service)) as client:
         response = client.post("/v1/analysis/run?force=true", headers={"X-Runtime-Run-Id": runtime_run_id})
@@ -325,7 +325,7 @@ def test_analysis_uses_selected_taxonomy_reference(monkeypatch):
 def test_missing_analysis_run_is_a_typed_404(monkeypatch):
     service = FakeTaxonomyService()
     monkeypatch.setattr("taxonomy_agent.entrypoints.api.analysis_service.get_analysis_run", lambda _: None)
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
     with TestClient(create_app(settings, taxonomy_service=service)) as client:
         response = client.get("/v1/analysis/runs/missing")
     assert response.status_code == 404
@@ -341,7 +341,7 @@ def test_ready_reports_database_failure():
             return super().status()
 
     service = FailAfterStartup()
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0")
     with TestClient(create_app(settings, taxonomy_service=service)) as client:
         response = client.get("/health/ready")
     assert response.status_code == 503
@@ -350,7 +350,7 @@ def test_ready_reports_database_failure():
 
 def test_api_requires_configured_bearer_token():
     service = FakeTaxonomyService()
-    settings = ApiSettings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", bearer_token="expected")
+    settings = Settings(mode="mp", target_mode="native", taxonomy="mp_siem_28.0", bearer_token="expected")
     with TestClient(create_app(settings, taxonomy_service=service)) as client:
         denied = client.post("/v1/map", json={
             "normalization": normalization(),
@@ -389,7 +389,7 @@ def test_semantic_requirement_api_uses_owned_models_and_revision_guard(monkeypat
         "base_taxonomy_release": 0,
     }
     runtime_run_id = "e" * 32
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="native"), taxonomy_service=FakeTaxonomyService())) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="native"), taxonomy_service=FakeTaxonomyService())) as client:
         created = client.post("/v1/requirements", json=payload, headers={"X-Runtime-Run-Id": runtime_run_id})
         executed = client.post("/v1/requirements/abc/execute", json={"expected_revision": 5})
         missing = client.get("/v1/requirements/missing")
@@ -431,7 +431,7 @@ def test_semantic_research_requires_normalization_maintenance(monkeypatch, tmp_p
         return {"ok": False, "error": "normalization_maintenance_failed"}
 
     with TestClient(create_app(
-        ApiSettings(mode="mp", target_mode="native", trace_dir=str(tmp_path)),
+        Settings(mode="mp", target_mode="native", trace_dir=str(tmp_path)),
         taxonomy_service=FakeTaxonomyService(),
         normalization_maintenance_runner=maintenance,
         research_runner=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("research must not run")),
@@ -498,7 +498,7 @@ def test_semantic_research_runs_after_normalization_maintenance(monkeypatch, tmp
         return {"ok": True, "research_id": 8, "draft": {"draft_id": "draft-1"}}
 
     with TestClient(create_app(
-        ApiSettings(mode="mp", target_mode="native", trace_dir=str(tmp_path)),
+        Settings(mode="mp", target_mode="native", trace_dir=str(tmp_path)),
         taxonomy_service=Service(),
         normalization_maintenance_runner=maintenance,
         research_runner=research,
@@ -568,7 +568,7 @@ def test_semantic_replay_uses_each_upstream_capability_field(monkeypatch):
         return kwargs["replay_runner"](current, 4)
 
     monkeypatch.setattr("taxonomy_agent.entrypoints.api.requirement_service.execute_requirement", execute)
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="native"), taxonomy_service=Service())) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="native"), taxonomy_service=Service())) as client:
         response = client.post("/v1/requirements/abc/execute", json={})
     assert response.json()["ok"] is True, response.text
     assert [item["field"] for item in response.json()["readback"]["cases"]] == ["source_ip", "timestamp"]
@@ -577,7 +577,7 @@ def test_semantic_replay_uses_each_upstream_capability_field(monkeypatch):
         def load_active(self):
             return SimpleNamespace(version=5)
 
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="native"), taxonomy_service=StaleService())) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="native"), taxonomy_service=StaleService())) as client:
         stale = client.post("/v1/requirements/abc/execute", json={})
     assert stale.json()["ok"] is False
     assert stale.json()["error"] == "requirement_release_mismatch"
@@ -605,7 +605,7 @@ def test_semantic_replay_uses_each_upstream_capability_field(monkeypatch):
         "taxonomy_agent.entrypoints.api.requirement_service.execute_requirement",
         lambda requirement_id, **kwargs: kwargs["replay_runner"](bool_current, 4),
     )
-    with TestClient(create_app(ApiSettings(mode="mp", target_mode="native"), taxonomy_service=BoolService())) as client:
+    with TestClient(create_app(Settings(mode="mp", target_mode="native"), taxonomy_service=BoolService())) as client:
         rejected = client.post("/v1/requirements/abc/execute", json={})
     assert rejected.json()["ok"] is False
     assert rejected.json()["error"] == "requirement_replay_failed"

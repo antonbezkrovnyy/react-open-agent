@@ -2,14 +2,14 @@
 
 import json
 
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.services.factory_iceberg_bootstrap import FactoryLakeBootstrap
 from taxonomy_agent.services.factory_iceberg_store import FactoryIcebergConfig
 
 
 def main() -> None:
     """Create or verify the configured local lake without exposing credentials or internal endpoints."""
-    settings = ApiSettings()
+    settings = Settings.from_env()
     config = FactoryIcebergConfig.from_api_settings(settings)
     bootstrap = FactoryLakeBootstrap(config)
     try:

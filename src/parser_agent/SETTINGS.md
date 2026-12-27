@@ -5,10 +5,12 @@
 
 ## Правила чтения
 
-- Типизированный источник — `parser_agent.config.Settings`. При заданном `PARSER_ENV_FILE`
-  читается только выбранный dotenv + process env; дефолтный `.env` не подмешивается.
-- Для значений из `.env` действует исторический parser priority: **файл проекта важнее
-  устаревшей shell-переменной**, далее code default. `PARSER_ENV_FILE` задаёт другой файл.
+- Типизированный источник — `parser_agent.config.Settings`, механизм загрузки — общий
+  `agent_core.settings`. Единый приоритет всей экосистемы: **явный аргумент вызова →
+  process env → выбранный env-файл → code default** (исторический parser-приоритет
+  «файл важнее shell» снят программой унификации конфигурации).
+- `PARSER_ENV_FILE` задаёт env-файл (default `.env`); при заданном альтернативном файле
+  дефолтный `.env` не подмешивается. Пустое значение файла не переопределяет default.
 - Settings immutable и кэшируются по полному env fingerprint + absolute env path + `st_mtime_ns`;
   изменения env/file получают новый объект, поэтому test isolation и runtime reconfiguration сохраняются.
 - Parser schema readiness кэшируется per database URL в процессе; намеренные test schema/revision
@@ -17,6 +19,9 @@
 - `PARSER_DATABASE_URL` обязателен для runtime/storage. `PARSER_TARGET_MODE` обязателен для
   любого agent run/factory, API, corpus, ingestion и Dream; неявного `native` больше нет.
 - Coordinated Workflow не входит в standalone image и не является третьим parser mode.
+- `EMBED_*` — общий провайдер embeddings трёх агентов (parser/normalization/taxonomy);
+  AI-провайдер остаётся под `PARSER_AI_*` — этот блок потребляют normalization/taxonomy
+  как документированный allowlist-шов.
 
 ## Процесс, LLM и embeddings
 
@@ -38,8 +43,8 @@
 | `EMBED_API_KEY` | `None` | Embedding credential; fallback — `PARSER_AI_API_KEY` |
 | `EMBED_TIMEOUT_SECONDS` | `30` | `> 0`, embedding request timeout |
 | `EMBED_MAX_RETRIES` | `2` | `>= 0` |
-| `PARSER_EMBED_BATCH_SIZE` | `32` | `> 0`, документов на indexing batch |
-| `PARSER_EMBED_SEARCH_TIMEOUT_SECONDS` | `8` | `> 0`, query embedding timeout |
+| `EMBED_BATCH_SIZE` | `32` | `> 0`, документов на indexing batch |
+| `EMBED_SEARCH_TIMEOUT_SECONDS` | `8` | `> 0`, query embedding timeout |
 
 ## SearXNG / документация
 
@@ -171,6 +176,11 @@ Dream locks, baselines и dead-letter backoff разделены по `native|mp
 | `MP_SIEM_SDK_DIST_HOST_DIR` | `./docker/mp-sdk` | Каталог с official SDK tar.gz только для сборки sidecar |
 | `PARSER_MP_SDK_BEARER_TOKEN` | пусто | Optional bearer standalone Parser ↔ sidecar |
 
+MP-оверлей (`compose.mp.yaml`) задаёт deployment-дефолты, отличные от кодовых:
+`PARSER_AGENT_MAX_TOOL_CALLS=400` (кодовый default 80 — MP authoring длиннее) и
+`MP_SIEM_SDK_PROFILE` из собственной переменной; root-оверлей берёт профиль из
+`TAXONOMY_REFERENCE` (D-P5, один селектор reference на весь MP-контур).
+
 ## Официальный MP SIEM SDK
 
 Эти значения читает независимый `mp_siem_sdk`, а не `agent_core`. При сборке parser agent они
@@ -202,6 +212,9 @@ Dream locks, baselines и dead-letter backoff разделены по `native|mp
 | `MP_SIEM_SDK_MAX_SUPPORT_FILE_BYTES` | `16000000` |
 | `MP_SIEM_SDK_MAX_OUTPUT_BYTES` | `16000000` |
 | `MP_SIEM_SDK_TRACE_REJECTED_ONLY` | `true` |
+| `MP_SIEM_SDK_MANIFEST` | `None`; sidecar-only path к manifest сборки |
+| `MP_SIEM_SDK_API_HOST` / `MP_SIEM_SDK_API_PORT` | sidecar-only bind адрес/порт |
+| `MP_SIEM_EMBEDDINGS_PATH` | путь к локальным embeddings MP reference; compose.local задаёт для Qwen |
 
 ## Caller-controlled defaults (не process env)
 

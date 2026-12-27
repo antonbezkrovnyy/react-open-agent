@@ -12,7 +12,7 @@ from factory_projection_fixtures import normalization_for
 from taxonomy_agent.agent.factory_loop import run_factory_loop
 from taxonomy_agent.agent.factory_session import FactorySession
 from taxonomy_agent.agent.factory_tools import build_factory_tools
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.domain.models.factory import FactoryReuseReview
 from taxonomy_agent.domain.models.mapping import UnusedCapture
@@ -443,7 +443,7 @@ def test_factory_research_http_replays_mapping_and_requires_record_metadata(tmp_
         "normalization_release": record.observation.parser.normalization_release,
     }
     with TestClient(create_app(
-        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        Settings(mode="factory", trace_dir=str(tmp_path)),
         taxonomy_service=ReplayFactory(),
         factory_research_runner=runner,
     )) as client:
@@ -535,7 +535,7 @@ def test_factory_semantic_request_uses_shared_requirement_orchestration(tmp_path
         "normalization_release": 11,
     }
     with TestClient(create_app(
-        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        Settings(mode="factory", trace_dir=str(tmp_path)),
         taxonomy_service=RequirementFactory(),
         factory_research_runner=runner,
     )) as client:
@@ -568,7 +568,7 @@ def test_factory_semantic_request_uses_shared_requirement_orchestration(tmp_path
         },
     )
     with TestClient(create_app(
-        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        Settings(mode="factory", trace_dir=str(tmp_path)),
         taxonomy_service=RequirementFactory(),
         factory_research_runner=runner,
     )) as client:
@@ -590,7 +590,7 @@ def test_factory_semantic_request_uses_shared_requirement_orchestration(tmp_path
         },
     )
     with TestClient(create_app(
-        ApiSettings(mode="factory", trace_dir=str(tmp_path)),
+        Settings(mode="factory", trace_dir=str(tmp_path)),
         taxonomy_service=RequirementFactory(),
         factory_research_runner=runner,
     )) as client:

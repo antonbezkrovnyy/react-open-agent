@@ -6,7 +6,6 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
-import os
 import threading
 
 from sqlalchemy import create_engine, text
@@ -14,6 +13,8 @@ from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session
 from sqlalchemy.types import JSON
+
+from normalization_agent.config import Settings
 
 
 JSON_VALUE = JSON().with_variant(JSONB, "postgresql")
@@ -43,10 +44,7 @@ def insert_for(session: Session, model):
 
 def database_url() -> str:
     """Require an explicit store; never create a local SQLite file implicitly."""
-    url = os.getenv("NORMALIZATION_DATABASE_URL", DEFAULT_DATABASE_URL)
-    if not url:
-        raise RuntimeError("NORMALIZATION_DATABASE_URL is required")
-    return url
+    return Settings.from_env(require_database=True).database_url
 
 
 @lru_cache(maxsize=4)

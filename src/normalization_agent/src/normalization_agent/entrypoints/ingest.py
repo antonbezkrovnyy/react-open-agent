@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 
 from agent_core.trajectory import TrajectoryRecorder
-from normalization_agent.config import ApiSettings
+from normalization_agent.config import Settings
 from normalization_agent.engine.normalize import normalize as normalize_record, same_value
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
@@ -77,7 +77,7 @@ def _default_researcher(record: dict):
             "lease_owner": record["lease_owner"],
         }
         # The worker process runs one mode; its research loop must match it.
-        kwargs["target_mode"] = ApiSettings().mode
+        kwargs["target_mode"] = Settings.from_env().mode
         return normalization_agent.suggest(*args, **kwargs)
 
     return research

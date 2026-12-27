@@ -13,9 +13,9 @@ def runtime_class_for_mode(target_mode: str | None = None) -> type:
 
     The MP import is lazy on purpose.
     """
-    from taxonomy_agent.config import ApiSettings
+    from taxonomy_agent.config import Settings
 
-    selected = target_mode or ApiSettings().selected_target_mode
+    selected = target_mode or Settings.from_env().selected_target_mode
     if selected == "mp":
         from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
         return RuntimeMpTaxonomy

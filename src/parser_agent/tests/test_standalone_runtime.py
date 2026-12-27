@@ -22,7 +22,7 @@ def test_run_raw_validates_mode_before_covered_dispatch(monkeypatch):
         cli.run_raw(object(), "already-covered", target_mode="coordinated")
 
 
-def test_typed_settings_env_file_precedence_and_secret_masking(monkeypatch, tmp_path):
+def test_typed_settings_precedence_and_secret_masking(monkeypatch, tmp_path):
     env_file = tmp_path / "parser.env"
     env_file.write_text(
         "PARSER_DATABASE_URL=postgresql+psycopg://file_user:file_secret@db:5432/parser\n"
@@ -32,12 +32,14 @@ def test_typed_settings_env_file_precedence_and_secret_masking(monkeypatch, tmp_
         encoding="utf-8",
     )
     monkeypatch.setenv("PARSER_ENV_FILE", str(env_file))
-    monkeypatch.setenv("PARSER_DATABASE_URL", "postgresql+psycopg://stale:stale@localhost/parser")
+    # Единый приоритет: process env важнее env-файла, env-файл важнее code default.
     monkeypatch.setenv("PARSER_TARGET_MODE", "native")
-    monkeypatch.setenv("PARSER_AGENT_MAX_MODEL_CALLS", "40")
+    monkeypatch.delenv("PARSER_DATABASE_URL", raising=False)
+    monkeypatch.delenv("PARSER_AGENT_MAX_MODEL_CALLS", raising=False)
+    monkeypatch.delenv("PARSER_API_WORKER_ENABLED", raising=False)
 
     configured = Settings.from_env()
-    assert configured.require_target_mode() == "mp"
+    assert configured.require_target_mode() == "native"
     assert configured.agent_max_model_calls == 17
     assert configured.api_worker_enabled is False
     assert configured.public_dict()["database_url"] == "<redacted>"
@@ -133,12 +135,6 @@ def test_settings_cache_resolves_relative_env_path_before_keying(monkeypatch, tm
     assert first.agent_max_model_calls == 11
     assert second.agent_max_model_calls == 22
     assert first is not second
-
-
-def test_positive_int_compatibility_seam_for_normalization(monkeypatch, tmp_path):
-    monkeypatch.setenv("PARSER_ENV_FILE", str(tmp_path / "missing.env"))
-    monkeypatch.setenv("NORMALIZATION_AGENT_MAX_MODEL_CALLS", "23")
-    assert Settings.positive_int("NORMALIZATION_AGENT_MAX_MODEL_CALLS", 40) == 23
 
 
 def test_execution_fingerprint_contains_all_shared_budgets():

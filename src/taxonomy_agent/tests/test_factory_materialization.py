@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from factory_projection_fixtures import all_types_envelope, origin_envelope, prefixed_path
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services.factory_archive import FactoryArchiveStore
 from taxonomy_agent.services.factory_materialization import FactoryMaterializationService
@@ -174,7 +174,7 @@ def test_module_search_http_contract_and_error_response(tmp_path, monkeypatch):
         "limit": 10,
     }
     with TestClient(create_app(
-        ApiSettings(mode="factory"),
+        Settings(mode="factory"),
         taxonomy_service=StubFactory(snapshot),
         factory_module_search_service=service,
     )) as client:

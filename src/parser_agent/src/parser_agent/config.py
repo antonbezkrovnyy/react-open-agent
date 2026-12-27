@@ -1,21 +1,28 @@
 """Typed runtime configuration for standalone Parser Agent processes.
 
 Only operational configuration lives here. Parser grammar, domain invariants and
-cross-agent contracts remain in their owning packages. `.env` intentionally has
-priority over a stale shell value, matching the historical parser behaviour.
+cross-agent contracts remain in their owning packages. Loading uses the shared
+agent_core mechanism with the ecosystem-wide priority: explicit call argument →
+process env → selected env file → code default.
 """
 
-from functools import lru_cache
 import os
-from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
-from dotenv import dotenv_values
 from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from agent_core.embedding import DEFAULT_EMBEDDING_MODEL
 from agent_core.llm import DEFAULT_BASE_URL, DEFAULT_MODEL
+from agent_core.settings import (
+    AgentSettingsBase,
+    dotenv_values_cached,
+    file_state,
+    load_settings,
+    public_settings_dict,
+    require_postgres_url,
+    resolve_env_file,
+    settings_aliases,
+)
 
 
 EXTERNAL_ADAPTER_ENV = (
@@ -45,10 +52,8 @@ EXTERNAL_ADAPTER_ENV = (
 )
 
 
-class Settings(BaseSettings):
+class Settings(AgentSettingsBase):
     """Process settings; aliases are the public environment-variable contract."""
-
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True, frozen=True)
 
     database_url: str = Field(default="", validation_alias="PARSER_DATABASE_URL")
     target_mode: Literal["native", "mp"] | None = Field(default=None, validation_alias="PARSER_TARGET_MODE")
@@ -67,9 +72,9 @@ class Settings(BaseSettings):
     embedding_api_key: str | None = Field(default=None, validation_alias="EMBED_API_KEY")
     embedding_timeout_seconds: float = Field(default=30, gt=0, validation_alias="EMBED_TIMEOUT_SECONDS")
     embedding_max_retries: int = Field(default=2, ge=0, validation_alias="EMBED_MAX_RETRIES")
-    embedding_batch_size: int = Field(default=32, gt=0, validation_alias="PARSER_EMBED_BATCH_SIZE")
+    embedding_batch_size: int = Field(default=32, gt=0, validation_alias="EMBED_BATCH_SIZE")
     embedding_search_timeout_seconds: float = Field(
-        default=8, gt=0, validation_alias="PARSER_EMBED_SEARCH_TIMEOUT_SECONDS",
+        default=8, gt=0, validation_alias="EMBED_SEARCH_TIMEOUT_SECONDS",
     )
 
     searxng_base_url: str = Field(default="http://127.0.0.1:58081", validation_alias="SEARXNG_BASE_URL")
@@ -142,43 +147,12 @@ class Settings(BaseSettings):
 
     @classmethod
     def _aliases(cls) -> dict[str, str]:
-        return {
-            str(field.validation_alias): name
-            for name, field in cls.model_fields.items()
-            if isinstance(field.validation_alias, str)
-        }
+        return settings_aliases(cls)
 
     @classmethod
     def from_env(cls, *, require_database: bool = True) -> "Settings":
-        path = str(Path(os.getenv("PARSER_ENV_FILE", ".env")).resolve())
-        try:
-            modified_ns = Path(path).stat().st_mtime_ns
-        except OSError:
-            modified_ns = 0
-        environment = tuple(sorted(os.environ.items()))
-        return cls._from_env_cached(path, modified_ns, environment, require_database)
-
-    @staticmethod
-    @lru_cache(maxsize=64)
-    def _from_env_cached(
-        path: str,
-        modified_ns: int,
-        environment: tuple[tuple[str, str], ...],
-        require_database: bool,
-    ) -> "Settings":
-        """Build once per exact env/file state; changes must invalidate test isolation."""
-        del environment  # The fingerprint participates in the key; BaseSettings reads os.environ itself.
-        values = Settings._dotenv_values(path, modified_ns)
-        aliases = Settings._aliases()
-        overrides: dict[str, Any] = {
-            key: value for key, value in values.items() if value and key in aliases
-        }
-        init_values: dict[str, Any] = {"_env_file": path, **overrides}
-        settings = Settings(**init_values)
-        if require_database and not settings.database_url:
-            raise RuntimeError("PARSER_DATABASE_URL is required")
-        if settings.database_url and not settings.database_url.startswith("postgresql+psycopg://"):
-            raise ValueError("PARSER_DATABASE_URL must use postgresql+psycopg")
+        settings = load_settings(cls, env_file_var="PARSER_ENV_FILE")
+        require_postgres_url(settings, "PARSER_DATABASE_URL", required=require_database)
         if settings.dream_backoff_min_seconds > settings.dream_backoff_max_seconds:
             raise ValueError("PARSER_DREAM_BACKOFF_MIN_SECONDS must not exceed PARSER_DREAM_BACKOFF_MAX_SECONDS")
         return settings
@@ -189,22 +163,16 @@ class Settings(BaseSettings):
         return self.target_mode
 
     @staticmethod
-    @lru_cache(maxsize=8)
-    def _dotenv_values(path: str, modified_ns: int) -> dict[str, str | None]:
-        return dotenv_values(path)
-
-    @staticmethod
     def config_value(name: str) -> str | None:
-        """Compatibility seam for shared core adapters; new code uses typed fields."""
+        """Seam for non-alias external adapters; new code uses typed fields."""
         settings = Settings.from_env(require_database=False)
         field_name = Settings._aliases().get(name)
         if field_name is None:
-            path = str(Path(os.getenv("PARSER_ENV_FILE", ".env")).resolve())
-            try:
-                modified_ns = Path(path).stat().st_mtime_ns
-            except OSError:
-                modified_ns = 0
-            return Settings._dotenv_values(path, modified_ns).get(name) or os.getenv(name)
+            path = resolve_env_file(None, "PARSER_ENV_FILE")
+            value = os.getenv(name)
+            if not value:
+                value = dotenv_values_cached(path, file_state(path)).get(name)
+            return value or None
         value = getattr(settings, field_name)
         if value is None:
             return None
@@ -232,24 +200,10 @@ class Settings(BaseSettings):
             if value is not None:
                 os.environ[name] = value
 
-    @staticmethod
-    def positive_int(name: str, default: int) -> int:
-        """Shared positive env integer used by normalization's historical limits seam."""
-        value = int(Settings.config_value(name) or default)
-        if value < 1:
-            raise ValueError(f"{name} must be positive")
-        return value
-
     def public_dict(self) -> dict[str, object]:
         """Return diagnostics without credentials, DSNs or credential-bearing URLs."""
-        result: dict[str, object] = {}
-        url_fields = {"database_url", "ai_base_url", "embedding_base_url", "searxng_base_url"}
-        for name in type(self).model_fields:
-            value = getattr(self, name)
-            if name in {"ai_api_key", "embedding_api_key", "searxng_api_key", "api_bearer_token"}:
-                result[name] = bool(value)
-            elif name in url_fields:
-                result[name] = "<redacted>" if value else None
-            else:
-                result[name] = value
-        return result
+        return public_settings_dict(
+            self,
+            secret_fields=frozenset({"ai_api_key", "embedding_api_key", "searxng_api_key", "api_bearer_token"}),
+            url_fields=frozenset({"database_url", "ai_base_url", "embedding_base_url", "searxng_base_url"}),
+        )

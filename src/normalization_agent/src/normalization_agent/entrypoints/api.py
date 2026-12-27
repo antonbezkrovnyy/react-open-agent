@@ -18,7 +18,7 @@ from normalization_agent.services.authoring import AuthoringNormalization
 from normalization_agent.services.traces import durable_trajectory as TrajectoryRecorder
 from normalization_agent import agent as normalization_agent
 from normalization_agent.agent import dream as dream_agent
-from normalization_agent.config import ApiSettings
+from normalization_agent.config import Settings
 from normalization_agent.domain.mp.parser import MpParserDefinition, MpParserSnapshot
 from normalization_agent.services.mp.snapshot import parse_observation
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult, NormalizationSnapshot
@@ -130,7 +130,7 @@ def _log_http_request(request: HttpRequest, runtime_run_id: str, **fields: objec
 
 
 def create_app(
-    settings: ApiSettings | None = None,
+    settings: Settings | None = None,
     *,
     normalization_service: NormalizationRuntimeBase | None = None,
     research_runner: Callable | None = None,
@@ -140,7 +140,7 @@ def create_app(
     transformation_research_runner: Callable | None = None,
     transformation_replay_runner: Callable | None = None,
 ) -> FastAPI:
-    settings = settings or ApiSettings()
+    settings = settings or Settings.from_env()
     bearer = HTTPBearer(auto_error=False)
 
     def runtime_service(parser_snapshot=None) -> NormalizationRuntimeBase:
@@ -1002,7 +1002,7 @@ def create_app(
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    settings = ApiSettings()
+    settings = Settings.from_env()
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
 
 

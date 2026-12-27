@@ -74,7 +74,7 @@ def test_index_uses_configured_embedding_batch_size(postgres_registry, monkeypat
 
     client = BatchClient()
     monkeypatch.setenv("NORMALIZATION_SEMANTIC_MODE", "semantic")
-    monkeypatch.setenv("PARSER_EMBED_BATCH_SIZE", "1")
+    monkeypatch.setenv("EMBED_BATCH_SIZE", "1")
     monkeypatch.setattr(semantic, "embedding_client", lambda **kwargs: client)
     monkeypatch.setattr(semantic, "model_name", lambda: "fake-embeddings")
     parser_snapshot, snapshot = runtime_snapshot()
@@ -233,12 +233,9 @@ def test_embedding_client_config_error_is_lexical_fallback_not_tool_failure(post
 def test_normalization_semantic_mode_is_independent_from_parser_lexical_mode(monkeypatch):
     monkeypatch.setenv("PARSER_SEMANTIC_MODE", "lexical")
     monkeypatch.setenv("NORMALIZATION_SEMANTIC_MODE", "auto")
-    values = {
-        "EMBED_API_MODEL": "embedding",
-        "EMBED_API_BASE_URL": "https://embeddings.example/v1",
-        "EMBED_API_KEY": "test-key",
-    }
-    monkeypatch.setattr(semantic.Settings, "config_value", staticmethod(lambda name: values.get(name)))
+    monkeypatch.setenv("EMBED_API_MODEL", "embedding")
+    monkeypatch.setenv("EMBED_API_BASE_URL", "https://embeddings.example/v1")
+    monkeypatch.setenv("EMBED_API_KEY", "test-key")
     monkeypatch.setattr(semantic, "OpenAI", lambda **kwargs: kwargs)
     client = semantic.embedding_client()
     assert client["base_url"] == "https://embeddings.example/v1"

@@ -19,7 +19,7 @@ import uvicorn
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationResult
 from normalization_agent.domain.models.transformations import SemanticCapability, SemanticExample, TransformationContract
 from taxonomy_agent.services.durable_traces import durable_trajectory as TrajectoryRecorder
-from taxonomy_agent.config import ApiSettings, validate_api_mode
+from taxonomy_agent.config import Settings, validate_api_mode
 from taxonomy_agent.domain.models.factory import FactoryRecordMetadata, FactoryResult, NonBlank
 from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
@@ -190,7 +190,7 @@ def _with_run_id(payload: dict, request: HttpRequest) -> dict:
 
 
 def create_app(
-    settings: ApiSettings | None = None,
+    settings: Settings | None = None,
     *,
     taxonomy_service: RuntimeMpTaxonomy | RuntimeNativeTaxonomy | None = None,
     research_runner: Callable | None = None,
@@ -204,7 +204,7 @@ def create_app(
     factory_module_search_service: FactoryModuleSearchService | None = None,
     factory_event_service: FactoryEventService | None = None,
 ) -> FastAPI:
-    settings = settings or ApiSettings()
+    settings = settings or Settings.from_env()
     validate_api_mode(settings.mode, settings.target_mode)
     bearer = HTTPBearer(auto_error=False)
 
@@ -1263,7 +1263,7 @@ def create_app(
 
 
 def main() -> None:
-    settings = ApiSettings()
+    settings = Settings.from_env()
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
 
 

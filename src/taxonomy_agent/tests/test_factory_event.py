@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from factory_projection_fixtures import origin_envelope
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services.factory_event import FactoryEventService
 
@@ -166,7 +166,7 @@ def test_event_http_contract_and_range_error(tmp_path, monkeypatch):
         "offset": 0,
     }
     with TestClient(create_app(
-        ApiSettings(mode="factory"),
+        Settings(mode="factory"),
         taxonomy_service=StubFactory(snapshot),
         factory_event_service=service,
     )) as client:

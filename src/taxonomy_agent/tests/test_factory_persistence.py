@@ -8,7 +8,7 @@ from normalization_agent.domain.models.registry import NormalizationResult
 import pytest
 from sqlalchemy.orm import Session
 
-from taxonomy_agent.config import ApiSettings
+from taxonomy_agent.config import Settings
 from taxonomy_agent.domain.models.factory import (
     FACTORY_ARCHIVE_SCHEMA_VERSION,
     FactoryArchiveEnvelope,
@@ -504,7 +504,7 @@ def test_persistence_endpoint_uses_typed_expected_result(
             )
 
     with TestClient(create_app(
-        ApiSettings(factory_archive_dir=str(tmp_path / "archive")),
+        Settings(factory_archive_dir=str(tmp_path / "archive")),
         taxonomy_service=factory,
         factory_persistence_service=Persistence(),
     )) as client:
