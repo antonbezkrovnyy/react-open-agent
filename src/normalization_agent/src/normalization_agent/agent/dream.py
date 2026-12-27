@@ -27,7 +27,6 @@ from normalization_agent.services.maintenance import (
     extract_shared_components,
     semantic_replay_equivalence,
 )
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.services.publication import publish_draft
 from normalization_agent.storage.drafts import save_draft
 from normalization_agent.storage.releases import load_active
@@ -46,8 +45,9 @@ def run_dream(
     trace_dir: Path | None = None,
     trajectory: TrajectoryRecorder | None = None,
     lease_fence: Callable[[], None] | None = None,
+    formula_executor=None,
 ) -> dict:
-    analysis = dream_report(parser_snapshot, snapshot)
+    analysis = dream_report(parser_snapshot, snapshot, formula_executor=formula_executor)
     if trajectory is not None:
         trajectory.record("analysis_completed", candidates=analysis["summary"]["candidates"])
     if not apply:
@@ -61,6 +61,7 @@ def run_dream(
             snapshot,
             discovery_model or localization_model,
             trajectory=trajectory,
+            formula_executor=formula_executor,
         )
     else:
         discovery = {
@@ -93,6 +94,7 @@ def run_dream(
         parser_snapshot,
         candidate,
         selected_semantic,
+        formula_executor=formula_executor,
     )
     candidate, semantic["components"] = extract_shared_components(candidate)
     candidate = candidate.identified()
@@ -134,9 +136,10 @@ def run_dream(
             for item in selected_semantic
         ),
         canonical_fields={item["field"] for item in selected_semantic if item["kind"] == "semantic_value_drift"},
+        formula_executor=formula_executor,
     )
     parser_report = parser_validation_report(parser_snapshot)
-    issues = validate_normalization(parser_snapshot, candidate, formula_executor=execute_mp_formula)
+    issues = validate_normalization(parser_snapshot, candidate, formula_executor=formula_executor)
     publication = {"ok": True, "status": "unchanged", "version": snapshot.version}
     if semantic["ok"] and localization["ok"] and equivalence["ok"] and parser_report["ok"] and not issues and candidate.content_hash() != snapshot.content_hash():
         if lease_fence is not None:
@@ -144,7 +147,7 @@ def run_dream(
         saved = save_draft(candidate.model_copy(update={"version": 0}), base_release=snapshot.version, parser_release=parser_snapshot.version)
         if lease_fence is not None:
             lease_fence()
-        publication = publish_draft(saved["draft_id"], parser_snapshot) if saved.get("ok") else saved
+        publication = publish_draft(saved["draft_id"], parser_snapshot, formula_executor=formula_executor) if saved.get("ok") else saved
     elif issues or not parser_report["ok"]:
         publication = {"ok": False, "error": "normalization_validation_failed", "issues": [*parser_report["issues"], *issues]}
     normalization_verified = all([

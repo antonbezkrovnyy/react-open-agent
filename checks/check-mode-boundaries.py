@@ -20,10 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Transitional seams that still carry MP branches or import MP services.
 # Every entry needs an owner and must disappear as native/ and mp/ packages are
 # completed.  New files are not allowed to be added here casually.
-MP_SDK_ALLOWLIST = {
-    ("parser_agent", "services/cases.py"),
-    ("normalization_agent", "services/cases.py"),
-}
+MP_SDK_ALLOWLIST: set[tuple[str, str]] = set()
 MP_SERVICE_IMPORT_ALLOWLIST = {
     ("parser_agent", "agent/cli.py"),
     ("parser_agent", "entrypoints/api.py"),
@@ -35,6 +32,7 @@ MP_SERVICE_IMPORT_ALLOWLIST = {
     ("normalization_agent", "agent/modes.py"),
     ("normalization_agent", "agent/tools.py"),
     ("normalization_agent", "entrypoints/api.py"),
+    ("normalization_agent", "entrypoints/dream_runner.py"),
     ("normalization_agent", "entrypoints/ingest.py"),
     ("normalization_agent", "services/cases.py"),
     ("normalization_agent", "services/maintenance.py"),

@@ -107,7 +107,7 @@ def test_research_requires_submission_publication_and_independent_replay(postgre
         "replay": {"ok": True, "normalized": {"event": "Accepted"}},
         "expected": {"ok": True, "errors": []},
     })
-    monkeypatch.setattr(ingest, "_publish_exact_candidate", lambda *args: {
+    monkeypatch.setattr(ingest, "_publish_exact_candidate", lambda *args, **kwargs: {
         "ok": True,
         "version": 2,
         "independent_replay": {"ok": True, "normalized": {"event": "Accepted"}},

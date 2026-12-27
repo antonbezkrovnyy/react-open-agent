@@ -261,14 +261,14 @@ class RuntimeNormalization:
         return research_storage.get_research(research_id)
 
     def save_draft(self, work: dict) -> dict:
-        return _workbench_service().save_work(self.parser_snapshot, self.snapshot, work)
+        return _workbench_service().save_work(self.parser_snapshot, self.snapshot, work, formula_executor=self.formula_executor)
 
     def get_draft(self, draft_id: str) -> dict | None:
         from normalization_agent.storage.drafts import get_draft
         return get_draft(draft_id)
 
     def publish_draft(self, draft_id: str) -> dict:
-        result = _workbench_service().publish_work(self.parser_snapshot, draft_id)
+        result = _workbench_service().publish_work(self.parser_snapshot, draft_id, formula_executor=self.formula_executor)
         if result.get("ok"):
             self.refresh()
         return result
@@ -358,11 +358,17 @@ class RuntimeNormalization:
         # runner внедряется сверху (entrypoints -> agent.dream.run_dream): services не знает про LLM-слой.
         if not apply:
             from normalization_agent.services.dream import dream_report
-            return dream_report(self.parser_snapshot, self.snapshot)
+            return dream_report(self.parser_snapshot, self.snapshot, formula_executor=self.formula_executor)
         if runner is None:
             return {"ok": False, "error": "dream_runner_required"}
         previous = self.snapshot.version
-        result = runner(self.parser_snapshot, self.snapshot, apply=True, force_discovery=force_discovery)
+        result = runner(
+            self.parser_snapshot,
+            self.snapshot,
+            apply=True,
+            force_discovery=force_discovery,
+            formula_executor=self.formula_executor,
+        )
         published_version = result.get("application", {}).get("publication", {}).get("version", previous)
         if published_version != previous:
             self.refresh()

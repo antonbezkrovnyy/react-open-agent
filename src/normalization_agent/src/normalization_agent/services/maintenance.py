@@ -17,13 +17,12 @@ from normalization_agent.domain.models.registry import (
     TransformNegativeExample,
 )
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.primitives import canonical_hash
 
 
-def cached_normalize(parser_snapshot, snapshot, profile, case, cache: dict):
+def cached_normalize(parser_snapshot, snapshot, profile, case, cache: dict, formula_executor=None):
     key = (
         profile.parser_id,
         case.raw,
@@ -36,12 +35,17 @@ def cached_normalize(parser_snapshot, snapshot, profile, case, cache: dict):
             profile.parser_id,
             case.raw,
             case.context,
-            formula_executor=execute_mp_formula,
+            formula_executor=formula_executor,
         )
     return cache[key]
 
 
-def semantic_candidates(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot, evidence_results: dict | None = None) -> list[dict]:
+def semantic_candidates(
+    parser_snapshot: RegistrySnapshot,
+    snapshot: NormalizationSnapshot,
+    evidence_results: dict | None = None,
+    formula_executor=None,
+) -> list[dict]:
     candidates = []
     evidence_results = evidence_results if evidence_results is not None else {}
     values = defaultdict(set)
@@ -54,7 +58,7 @@ def semantic_candidates(parser_snapshot: RegistrySnapshot, snapshot: Normalizati
         )
         temporal_sources = None
         for case in profile.evidence:
-            result = cached_normalize(parser_snapshot, snapshot, profile, case, evidence_results)
+            result = cached_normalize(parser_snapshot, snapshot, profile, case, evidence_results, formula_executor=formula_executor)
             if not result.ok:
                 continue
             for field, value in result.normalized.items():
@@ -106,6 +110,7 @@ def compact_semantic_structures(
     parser_snapshot: RegistrySnapshot,
     snapshot: NormalizationSnapshot,
     candidates: list[dict],
+    formula_executor=None,
 ) -> tuple[NormalizationSnapshot, dict]:
     fields = list(snapshot.normalization_fields)
     transforms = list(snapshot.transforms)
@@ -206,7 +211,7 @@ def compact_semantic_structures(
                     parser_id,
                     case.raw,
                     case.context,
-                    formula_executor=execute_mp_formula,
+                    formula_executor=formula_executor,
                 )
                 values = {name: before.captures.get(pointer[2:]) for name, pointer in sources.items()}
                 expected = {
@@ -374,6 +379,7 @@ def semantic_replay_equivalence(
     after: NormalizationSnapshot,
     require_timestamps: bool = False,
     canonical_fields: set[str] | None = None,
+    formula_executor=None,
 ) -> dict:
     checks = 0
     issues = []
@@ -387,7 +393,7 @@ def semantic_replay_equivalence(
             parser_id,
             case.raw,
             case.context,
-            formula_executor=execute_mp_formula,
+            formula_executor=formula_executor,
         )
         current = normalize(
             parser_snapshot,
@@ -395,7 +401,7 @@ def semantic_replay_equivalence(
             parser_id,
             case.raw,
             case.context,
-            formula_executor=execute_mp_formula,
+            formula_executor=formula_executor,
         )
         checks += 1
         if not previous.ok or not current.ok:

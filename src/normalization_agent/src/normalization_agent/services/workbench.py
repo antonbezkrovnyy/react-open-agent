@@ -3,7 +3,6 @@ from collections import Counter
 from normalization_agent.engine.normalize import expand_profile_rules, normalize
 from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.domain.models.registry import (
     FieldDefinition,
     LookupDefinition,
@@ -158,6 +157,7 @@ def preview(
     parser_id: str,
     raw: str,
     context: NormalizationContext | dict | None = None,
+    formula_executor=None,
 ) -> dict:
     candidate = build_normalization_snapshot(
         normalization_snapshot,
@@ -167,7 +167,7 @@ def preview(
         normalization_components=[NormalizationComponent.model_validate(item) for item in work.get("normalization_components", [])],
         normalization_profiles=[NormalizationDefinition.model_validate(item) for item in work.get("normalization_profiles", [])],
     )
-    result = normalize(parser_snapshot, candidate, parser_id, raw, context=context, formula_executor=execute_mp_formula)
+    result = normalize(parser_snapshot, candidate, parser_id, raw, context=context, formula_executor=formula_executor)
     return {
         "state_hash": candidate.content_hash(),
         "parser_id": parser_id,
@@ -217,10 +217,15 @@ def _candidate_from_work(normalization_snapshot: NormalizationSnapshot, work: di
     return candidate
 
 
-def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot, work: dict) -> dict:
+def validate_work(
+    parser_snapshot: RegistrySnapshot,
+    normalization_snapshot: NormalizationSnapshot,
+    work: dict,
+    formula_executor=None,
+) -> dict:
     candidate = _candidate_from_work(normalization_snapshot, work)
     parser_report = parser_validation_report(parser_snapshot)
-    normalization_issues = validate_normalization(parser_snapshot, candidate, formula_executor=execute_mp_formula)
+    normalization_issues = validate_normalization(parser_snapshot, candidate, formula_executor=formula_executor)
     return {
         "ok": parser_report["ok"] and not normalization_issues,
         "state_hash": candidate.content_hash(),
@@ -237,19 +242,24 @@ def validate_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: Nor
     }
 
 
-def save_work(parser_snapshot: RegistrySnapshot, normalization_snapshot: NormalizationSnapshot, work: dict) -> dict:
+def save_work(
+    parser_snapshot: RegistrySnapshot,
+    normalization_snapshot: NormalizationSnapshot,
+    work: dict,
+    formula_executor=None,
+) -> dict:
     from normalization_agent.storage.drafts import save_draft
 
-    validation = validate_work(parser_snapshot, normalization_snapshot, work)
+    validation = validate_work(parser_snapshot, normalization_snapshot, work, formula_executor=formula_executor)
     if not validation["ok"]:
         return {"ok": False, "error": "normalization_validation_failed", **validation}
     candidate = _candidate_from_work(normalization_snapshot, work)
     return save_draft(candidate, parser_release=parser_snapshot.version)
 
 
-def publish_work(parser_snapshot: RegistrySnapshot, draft_id: str) -> dict:
+def publish_work(parser_snapshot: RegistrySnapshot, draft_id: str, formula_executor=None) -> dict:
     from normalization_agent.services.publication import publish_draft
-    return publish_draft(draft_id, parser_snapshot=parser_snapshot)
+    return publish_draft(draft_id, parser_snapshot=parser_snapshot, formula_executor=formula_executor)
 
 
 def diff_snapshots(active: NormalizationSnapshot, candidate: NormalizationSnapshot, identifier: str) -> dict:

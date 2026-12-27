@@ -275,7 +275,7 @@ def test_validate_draft_summary_preserves_full_session_validation(monkeypatch):
         "trace": [{"path": ["ROOT"], "offset": 2, "name": "EXPECTED", "failed_input": "x" * 1000}],
     } for index in range(11)]
     report = {"ok": False, "state_hash": "hash", "issues": issues, "evidence": 1}
-    monkeypatch.setattr(session_module, "validate_work", lambda *_args: deepcopy(report))
+    monkeypatch.setattr(session_module, "validate_work", lambda *_args, **_kwargs: deepcopy(report))
     monkeypatch.setattr(session, "failed", lambda *_args: False)
     validate = next(item for item in build_tools(session) if item.name == "validate_draft")
 

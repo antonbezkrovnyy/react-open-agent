@@ -27,7 +27,11 @@ def _raw_literal(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot) -> dict:
+def consolidation_report(
+    parser_snapshot: RegistrySnapshot,
+    snapshot: NormalizationSnapshot,
+    formula_executor=None,
+) -> dict:
     candidates = []
 
     def add(kind: str, title: str, entities: list[str], reason: str, action: str, parser_ids: list[str] | None = None):
@@ -253,7 +257,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
             source_field = path[2:].split("/", 1)[0]
             cases = []
             for case in profile.evidence:
-                result = cached_normalize(parser_snapshot, snapshot, profile, case, replay_results)
+                result = cached_normalize(parser_snapshot, snapshot, profile, case, replay_results, formula_executor=formula_executor)
                 pointer = "/" + path[2:]
                 marker = f"{rule.name}:missing_source_path:{pointer}"
                 if marker not in result.errors or rule.field not in case.expected:
@@ -334,7 +338,7 @@ def consolidation_report(parser_snapshot: RegistrySnapshot, snapshot: Normalizat
             "Предложить русские описания через normalization draft; технические имена и правила не менять.",
         )
 
-    candidates.extend(semantic_candidates(parser_snapshot, snapshot, replay_results))
+    candidates.extend(semantic_candidates(parser_snapshot, snapshot, replay_results, formula_executor=formula_executor))
     candidates.sort(key=lambda item: (item["kind"], item["entities"], item["title"]))
     candidates = [{"candidate_id": f"NDREAM-{index:03d}", **item} for index, item in enumerate(candidates, 1)]
     counts = Counter(item["kind"] for item in candidates)
@@ -530,12 +534,12 @@ def process_feedback(parser_snapshot: RegistrySnapshot, normalization_snapshot: 
 
 
 
-def dream_report(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot) -> dict:
+def dream_report(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot, formula_executor=None) -> dict:
     """Read-only сводка dream: compact-отчёт + фактические объёмы хранилища и очереди."""
     from normalization_agent.services.batch import normalization_queue
     from normalization_agent.storage.research import list_evidence, list_research
 
-    analysis = consolidation_report(parser_snapshot, snapshot)
+    analysis = consolidation_report(parser_snapshot, snapshot, formula_executor=formula_executor)
     analysis["summary"]["stored_evidence"] = len(list_evidence(limit=100000))
     analysis["summary"]["research_records"] = len(list_research(limit=100000))
     analysis["summary"]["research_queue"] = len(normalization_queue(parser_snapshot, snapshot))

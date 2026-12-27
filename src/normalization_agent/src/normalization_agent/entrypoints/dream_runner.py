@@ -13,6 +13,7 @@ from normalization_agent.agent.dream import run_dream
 from normalization_agent.agent.prompts import REGISTRY_RESEARCH_PROMPT, prompt_hash, system_prompt
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
+from normalization_agent.config import ApiSettings
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
 from normalization_agent.services.runtime import RuntimeNormalization
 from normalization_agent.services.workbench import normalization_work
@@ -88,6 +89,14 @@ def _source_provenance() -> dict:
         "system_prompt_sha256": prompt_hash(system_prompt()),
         "observation_template_sha256": prompt_hash(REGISTRY_RESEARCH_PROMPT),
     }
+
+
+def _runtime_type() -> type[RuntimeNormalization]:
+    """One process runs one mode: the durable Dream worker picks its runtime class at startup."""
+    if ApiSettings().mode == "mp":
+        from normalization_agent.services.mp.runtime import RuntimeMpNormalization
+        return RuntimeMpNormalization
+    return RuntimeNormalization
 
 
 def _tool_schemas(service: RuntimeNormalization) -> dict:
@@ -311,7 +320,7 @@ def _run_once(
     lease_seconds: int = 3600,
 ) -> tuple[bool, dict]:
     dream_run_id = str(uuid4())
-    service = RuntimeNormalization()
+    service = _runtime_type()()
     parser_snapshot = service.parser_snapshot
     snapshot = service.snapshot
     run_dir = Path("tmp") / "normalization_dream_runs" / dream_run_id
@@ -375,6 +384,7 @@ def _run_once(
             parser_snapshot, snapshot, apply=mode == "apply",
             force_discovery=bool(options.get("force_discovery")), dream_run_id=dream_run_id,
             trace_dir=run_dir, trajectory=recorder, lease_fence=heartbeat.fence,
+            formula_executor=service.formula_executor,
         )
         heartbeat.fence()
         if mode == "review":

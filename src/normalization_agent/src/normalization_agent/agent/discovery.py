@@ -14,7 +14,6 @@ from normalization_agent.domain.models.dream import DreamDiscoveryResponse
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.services.maintenance import semantic_candidates
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.prompting import unwrap_json_fence
 from agent_core.trajectory import TrajectoryRecorder
@@ -26,7 +25,11 @@ Inspect the supplied normalized observations and identify only evidence-backed s
 Use semantic_value_drift for inconsistent values, missing_event_timestamp only when temporal captures exist without an absolute timestamp, and contract_issue for other problems. Return only a valid DreamDiscoveryResponse JSON object with concise English findings and concrete evidence."""
 
 
-def semantic_observations(parser_snapshot: RegistrySnapshot, snapshot: NormalizationSnapshot) -> dict:
+def semantic_observations(
+    parser_snapshot: RegistrySnapshot,
+    snapshot: NormalizationSnapshot,
+    formula_executor=None,
+) -> dict:
     field_types = {field.name: field.type for field in snapshot.normalization_fields}
     profiles = []
     for profile in snapshot.normalization_profiles:
@@ -39,7 +42,7 @@ def semantic_observations(parser_snapshot: RegistrySnapshot, snapshot: Normaliza
                 profile.parser_id,
                 case.raw,
                 case.context,
-                formula_executor=execute_mp_formula,
+                formula_executor=formula_executor,
             )
             if not result.ok:
                 continue
@@ -102,9 +105,10 @@ def discover_semantic_issues(
     model=None,
     *,
     trajectory: TrajectoryRecorder | None = None,
+    formula_executor=None,
 ) -> dict:
     metrics = make_model_metrics()
-    observations = semantic_observations(parser_snapshot, snapshot)
+    observations = semantic_observations(parser_snapshot, snapshot, formula_executor=formula_executor)
     if model is None:
         from normalization_agent.agent.model import make_model
         model = make_model()
@@ -113,7 +117,7 @@ def discover_semantic_issues(
         candidates = []
         temporal_defaults = {
             candidate["parser_ids"][0]: candidate
-            for candidate in semantic_candidates(parser_snapshot, snapshot)
+            for candidate in semantic_candidates(parser_snapshot, snapshot, formula_executor=formula_executor)
             if candidate["kind"] == "missing_event_timestamp"
         }
         for finding in response.findings:

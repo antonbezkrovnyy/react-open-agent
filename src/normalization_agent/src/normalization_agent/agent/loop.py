@@ -123,6 +123,7 @@ def run_suggest(
     session = NormalizationSession(
         message, raw, parser_id, work, parser_snapshot, normalization_snapshot,
         allow_save=allow_save, case_id=case_id, required_capabilities=required_capabilities,
+        formula_executor=formula_executor,
     )
     tools = build_tools(session, include_case_tools=case_id is not None, target_mode=target_mode)
     mutating_tools = {tool.name for tool in tools if getattr(tool, "mutates", False)}
@@ -530,7 +531,15 @@ def run_suggest(
             if isinstance(item, AIMessage):
                 record_model_metrics(metrics, item)
     if preview_result is None:
-        preview_result = preview(parser_snapshot, normalization_snapshot, session.work, parser_id, raw, context)
+        preview_result = preview(
+        parser_snapshot,
+        normalization_snapshot,
+        session.work,
+        parser_id,
+        raw,
+        context,
+        formula_executor=formula_executor,
+    )
     candidate = session.candidate()
     normalization_issues = validate_normalization(parser_snapshot, candidate, formula_executor=formula_executor)
     if validation_result is None:

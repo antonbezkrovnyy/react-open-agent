@@ -6,12 +6,12 @@ from pathlib import Path
 import time
 
 from agent_core.trajectory import TrajectoryRecorder
+from normalization_agent.config import ApiSettings
 from normalization_agent.engine.normalize import normalize as normalize_record, same_value
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
 from normalization_agent.services import parser_registry
 from normalization_agent.services.authoring import AuthoringNormalization
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.services.publication import publish_draft as publish_controller
 from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion, list_ingestion
 from normalization_agent.storage import ingestion as outbox
@@ -37,6 +37,14 @@ class PermanentIngestionError(RuntimeError):
     """An input pinned to an old parser release can never succeed by retrying."""
 
 
+def _default_service_factory() -> type[RuntimeNormalization]:
+    """One process runs one mode: the ingestion worker picks its runtime class at startup."""
+    if ApiSettings().mode == "mp":
+        from normalization_agent.services.mp.runtime import RuntimeMpNormalization
+        return RuntimeMpNormalization
+    return RuntimeNormalization
+
+
 def _json_object(value: str) -> dict:
     parsed = json.loads(value)
     if not isinstance(parsed, dict):
@@ -53,7 +61,7 @@ def enqueue_raw(
     task: str = "",
     service: RuntimeNormalization | None = None,
 ) -> dict:
-    service = service or RuntimeNormalization()
+    service = service or _default_service_factory()()
     parser_release = service.parser_snapshot.version
     identifier = outbox.identity(parser_id, parser_release, raw, context)
     with session_scope() as session:
@@ -111,6 +119,7 @@ def _replay(service: RuntimeNormalization, evidence: dict, snapshot) -> dict:
         context=evidence["context"],
         captures=evidence["captures"],
         trace=evidence["parser_trace"],
+        formula_executor=service.formula_executor,
     )
     return result.model_dump(mode="json")
 
@@ -160,7 +169,7 @@ def _validated_research_candidate(service: RuntimeNormalization, record: dict, e
         base_release = stored["base_release"]
     if active.version != base_release:
         raise RuntimeError("stale_normalization_draft")
-    issues = validate_normalization(service.parser_snapshot, candidate, formula_executor=execute_mp_formula)
+    issues = validate_normalization(service.parser_snapshot, candidate, formula_executor=service.formula_executor)
     if issues:
         raise RuntimeError("normalization_validation_failed")
     replay = _replay(service, evidence, candidate)
@@ -176,7 +185,7 @@ def _validated_research_candidate(service: RuntimeNormalization, record: dict, e
     }
 
 
-def _publish_exact_candidate(record: dict, validated: dict, heartbeat: LeaseHeartbeat) -> dict:
+def _publish_exact_candidate(record: dict, validated: dict, heartbeat: LeaseHeartbeat, formula_executor=None) -> dict:
     # Reload parser release immediately before the external publication mutation.
     heartbeat.fence()
     fresh_parser = parser_registry.load_active()
@@ -187,7 +196,7 @@ def _publish_exact_candidate(record: dict, validated: dict, heartbeat: LeaseHear
     heartbeat.fence()
     draft_id = validated["draft_id"]
     if draft_id is not None:
-        publication = publish_controller(draft_id, fresh_parser)
+        publication = publish_controller(draft_id, fresh_parser, formula_executor=formula_executor)
         if not publication.get("ok"):
             raise RuntimeError(str(publication.get("error") or "normalization_release_not_published"))
     else:
@@ -243,7 +252,7 @@ def process_pending(
     *,
     ingestion_id: str | None = None,
     researcher=None,
-    service_factory=RuntimeNormalization,
+    service_factory=_default_service_factory,
     lease_seconds: int = 3600,
     max_attempts: int = 2,
 ) -> dict:
@@ -318,7 +327,7 @@ def process_pending(
                         )
                         validated = _validated_research_candidate(service, record, evidence, research)
                         trajectory.record("ingestion_prepublication_replay", ok=True)
-                        publication = _publish_exact_candidate(record, validated, heartbeat)
+                        publication = _publish_exact_candidate(record, validated, heartbeat, formula_executor=service.formula_executor)
                         result = _finish(record, "researched", response={
                             "evidence_id": evidence["evidence_id"],
                             "research_id": research["research_id"],

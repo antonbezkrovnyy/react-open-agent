@@ -29,6 +29,7 @@ def run_normalization_batch(
     limit: int | None = None,
     trajectory_dir: str | Path | None = None,
     checkpoint_interval: int = 10,
+    formula_executor=None,
 ) -> dict:
     from normalization_agent.services.workbench import build_normalization_snapshot, normalization_work, save_work
 
@@ -115,7 +116,7 @@ def run_normalization_batch(
         print(f"{len(results)}/{len(queue)} {parser_id}: {'ok' if record['ok'] else 'failed'}; calls={record['model_calls']}; tokens={record['total_tokens']}", flush=True)
     draft = None
     if save_draft and any(item["ok"] for item in results):
-        draft = save_work(parser_snapshot, normalization_snapshot, current.model_dump(mode="json"))
+        draft = save_work(parser_snapshot, normalization_snapshot, current.model_dump(mode="json"), formula_executor=formula_executor)
         if not draft.get("ok"):
             raise RuntimeError(draft)
     return {

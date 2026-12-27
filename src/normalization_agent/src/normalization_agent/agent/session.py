@@ -38,6 +38,7 @@ class NormalizationSession:
         allow_save: bool = False,
         case_id: str | None = None,
         required_capabilities: Sequence[SemanticCapability] | None = None,
+        formula_executor=None,
     ):
         self.message = message
         self.raw = raw
@@ -46,6 +47,7 @@ class NormalizationSession:
         self.allow_save = allow_save
         self.parser_snapshot = parser_snapshot
         self.normalization_snapshot = normalization_snapshot
+        self.formula_executor = formula_executor
         self.target_parser = next(item for item in parser_snapshot.parsers if item.parser_id == parser_id)
         self.work = copy.deepcopy(work)
         self.changes = []
@@ -320,7 +322,15 @@ class NormalizationSession:
 
     def preview(self, raw: str, context: dict | None = None) -> dict:
         try:
-            result = preview(self.parser_snapshot, self.normalization_snapshot, self.work, self.parser_id, raw, context)
+            result = preview(
+                self.parser_snapshot,
+                self.normalization_snapshot,
+                self.work,
+                self.parser_id,
+                raw,
+                context,
+                formula_executor=self.formula_executor,
+            )
         except Exception as error:
             repeated = self.failed(
                 json.dumps({"raw": raw, "context": context}, sort_keys=True, default=str),
@@ -335,7 +345,7 @@ class NormalizationSession:
         return result
 
     def validate(self) -> dict:
-        result = validate_work(self.parser_snapshot, self.normalization_snapshot, self.work)
+        result = validate_work(self.parser_snapshot, self.normalization_snapshot, self.work, formula_executor=self.formula_executor)
         if result["ok"] and self.required_capabilities:
             candidate = RuntimeNormalization(self.parser_snapshot, self.candidate())
             missing = [
@@ -423,7 +433,7 @@ class NormalizationSession:
     def save(self, confirm: bool) -> dict:
         if confirm is not True:
             return {"ok": False, "error": "explicit_confirmation_required"}
-        result = save_work(self.parser_snapshot, self.normalization_snapshot, self.work)
+        result = save_work(self.parser_snapshot, self.normalization_snapshot, self.work, formula_executor=self.formula_executor)
         if result.get("ok"):
             self.draft_result = result
             self.saved_drafts.add(result["draft_id"])
@@ -436,5 +446,5 @@ class NormalizationSession:
         if draft_id not in self.saved_drafts:
             return {"ok": False, "error": "draft_not_created_by_this_normalization_session"}
         from normalization_agent.services.workbench import publish_work
-        self.publish_result = publish_work(self.parser_snapshot, draft_id)
+        self.publish_result = publish_work(self.parser_snapshot, draft_id, formula_executor=self.formula_executor)
         return self.publish_result

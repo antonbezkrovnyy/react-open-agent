@@ -9,7 +9,6 @@ from normalization_agent.domain.mp.parser import MpParserSnapshot
 from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services import parser_registry
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.storage import drafts, releases
 from normalization_agent.storage.db import session_scope, utcnow
 from normalization_agent.storage.models import (
@@ -20,7 +19,11 @@ from normalization_agent.storage.models import (
 from parser_agent.domain import RegistrySnapshot
 
 
-def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None) -> dict:
+def publish_draft(
+    draft_id: str,
+    parser_snapshot: RegistrySnapshot | None = None,
+    formula_executor=None,
+) -> dict:
     if parser_snapshot is None:
         parser_snapshot = parser_registry.load_active()
     candidate = drafts.get_draft(draft_id)
@@ -45,7 +48,7 @@ def publish_draft(draft_id: str, parser_snapshot: RegistrySnapshot | None = None
     normalization_issues = validate_normalization(
         parser_snapshot,
         candidate["snapshot"],
-        formula_executor=execute_mp_formula,
+        formula_executor=formula_executor,
     )
     if not parser_report["ok"] or normalization_issues:
         report = {
