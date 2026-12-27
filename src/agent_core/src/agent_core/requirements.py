@@ -4,6 +4,13 @@ from collections.abc import Iterable, Sequence
 from typing import Protocol
 
 
+class RequirementEvent(Protocol):
+    """Minimal transition shape shared by all durable requirement envelopes."""
+
+    from_status: str
+    to_status: str
+
+
 class RequirementEnvelope(Protocol):
     """Structural typed boundary implemented by each agent's independent domain model."""
 
@@ -17,15 +24,15 @@ class RequirementEnvelope(Protocol):
     def status(self) -> str: ...
 
     @property
-    def history(self) -> Sequence: ...
+    def history(self) -> Sequence[RequirementEvent]: ...
 
     @property
-    def checkpoint(self) -> dict: ...
+    def checkpoint(self) -> dict[str, object]: ...
 
-    def model_dump(self, *, mode: str) -> dict: ...
+    def model_dump(self, *, mode: str) -> dict[str, object]: ...
 
 
-def expected_revision_error(current: RequirementEnvelope, expected_revision: int | None) -> dict | None:
+def expected_revision_error(current: RequirementEnvelope, expected_revision: int | None) -> dict[str, object] | None:
     """Return the stable optimistic-concurrency failure expected by every controller."""
     if expected_revision is None or current.revision == expected_revision:
         return None
@@ -37,7 +44,12 @@ def expected_revision_error(current: RequirementEnvelope, expected_revision: int
     }
 
 
-def merge_checkpoint(current: dict, update: dict | None, *, nested_keys: Iterable[str] = ()) -> dict:
+def merge_checkpoint(
+    current: dict[str, object],
+    update: dict[str, object] | None,
+    *,
+    nested_keys: Iterable[str] = (),
+) -> dict[str, object]:
     """Merge durable checkpoints, optionally merging named per-capability maps recursively."""
     merged = dict(current)
     nested = set(nested_keys)
@@ -60,7 +72,7 @@ def validate_requirement_update(
     immutable_fields: Iterable[str],
     release_fields: Iterable[str],
     protected_links: Iterable[str] = (),
-) -> dict | None:
+) -> dict[str, object] | None:
     """Validate the shared CAS/transition/payload/history contract before persistence.
 
     Domain-specific closing gates remain in the owning repository after this check.

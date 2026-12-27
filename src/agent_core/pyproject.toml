@@ -14,6 +14,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pyright>=1.1.414",
     "pytest>=9.0.2",
     "ruff>=0.15",
 ]
@@ -33,8 +34,8 @@ select = ["E4", "E7", "E9", "F", "B006"]
 [tool.pyright]
 pythonVersion = "3.14"
 pythonPlatform = "Windows"
-typeCheckingMode = "basic"
-include = ["src/agent_core"]
+typeCheckingMode = "strict"
+include = ["src/agent_core", "tests"]
 exclude = [".venv"]
 venvPath = "."
 venv = ".venv"

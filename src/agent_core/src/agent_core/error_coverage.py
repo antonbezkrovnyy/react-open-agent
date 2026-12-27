@@ -11,6 +11,16 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import sys
+from typing import Protocol
+
+
+class CatalogSpec(Protocol):
+    """Error metadata required by the shared AST coverage scanner."""
+
+    code: str
+    dynamic: bool
+    llm: bool
+    recovery: str
 
 
 @dataclass(frozen=True)
@@ -23,7 +33,7 @@ class Emission:
     dynamic: bool
     llm: bool | None
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, object]:
         return {
             "path": self.path,
             "line": self.line,
@@ -49,7 +59,7 @@ def _literal(node: ast.AST) -> str | None:
     return None
 
 
-def _lookup(literal: str, catalog: dict) -> object | None:
+def _lookup(literal: str, catalog: dict[str, CatalogSpec]) -> CatalogSpec | None:
     exact = catalog.get(literal)
     if exact is not None:
         return exact
@@ -69,8 +79,8 @@ def _function_names(tree: ast.AST) -> dict[int, str]:
     return names
 
 
-def scan_source(root: Path, catalog: dict) -> list[Emission]:
-    emissions = []
+def scan_source(root: Path, catalog: dict[str, CatalogSpec]) -> list[Emission]:
+    emissions: list[Emission] = []
     for path in sorted(root.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         functions = _function_names(tree)
@@ -84,7 +94,7 @@ def scan_source(root: Path, catalog: dict) -> list[Emission]:
             spec = _lookup(literal, catalog)
             emissions.append(Emission(
                 path=relative,
-                line=node.lineno,
+                line=getattr(node, "lineno", 0),
                 kind=kind,
                 literal=literal,
                 code=spec.code if spec is not None else None,
@@ -117,7 +127,7 @@ def duplicate_catalog_codes(errors_path: Path) -> list[str]:
     if not errors_path.exists():
         return []
     tree = ast.parse(errors_path.read_text(encoding="utf-8"), filename=str(errors_path))
-    codes = []
+    codes: list[str] = []
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.Call)
@@ -136,7 +146,7 @@ def write_coverage(emissions: list[Emission], tests_root: Path, output: Path) ->
         path.read_text(encoding="utf-8")
         for path in sorted(tests_root.rglob("*.py"))
     )
-    rows = []
+    rows: list[dict[str, object]] = []
     for emission in emissions:
         row = emission.as_dict()
         row["test_literal_present"] = emission.code in tests_text if emission.code else False
@@ -149,7 +159,7 @@ def write_coverage(emissions: list[Emission], tests_root: Path, output: Path) ->
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def main_error_coverage(source_root: Path, tests_root: Path, output: Path, catalog: dict) -> int:
+def main_error_coverage(source_root: Path, tests_root: Path, output: Path, catalog: dict[str, CatalogSpec]) -> int:
     errors_path = source_root / "domain" / "models" / "errors.py"
     emissions = scan_source(source_root, catalog)
     write_coverage(emissions, tests_root, output)

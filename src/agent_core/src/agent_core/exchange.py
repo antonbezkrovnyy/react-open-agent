@@ -19,7 +19,7 @@ import json
 from datetime import datetime, timezone
 from typing import Annotated, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationInfo, field_validator, model_validator
 
 _SNAKE = r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
 
@@ -101,7 +101,7 @@ class ExchangeResponse(_ExchangeEnvelope):
 
     @field_validator("request_id", "resolution")
     @classmethod
-    def _check_not_blank(cls, value: str, info) -> str:
+    def _check_not_blank(cls, value: str, info: ValidationInfo) -> str:
         if not value.strip():
             raise ValueError("exchange_request_id_required" if info.field_name == "request_id" else "exchange_resolution_required")
         return value.strip()

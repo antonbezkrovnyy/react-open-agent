@@ -8,7 +8,7 @@ import hashlib
 import json
 import re
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, BaseMessage
 
 LOG_MARKER = re.compile(r"</?log>")
 
@@ -17,7 +17,7 @@ def prompt_hash(prompt: str) -> str:
     return hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 
 
-def final_content(messages: list) -> str:
+def final_content(messages: list[BaseMessage]) -> str:
     """Return the last nonempty text emitted by an AI message, or an empty string."""
     for message in reversed(messages):
         if isinstance(message, AIMessage) and isinstance(message.content, str) and message.content:
@@ -25,7 +25,7 @@ def final_content(messages: list) -> str:
     return ""
 
 
-def completion_recovery(error: str, message: str, **details) -> str:
+def completion_recovery(error: str, message: str, **details: object) -> str:
     """Serialize the shared model-facing failure envelope without agent-specific semantics."""
     return json.dumps({
         "ok": False,

@@ -10,8 +10,18 @@ dream_trigger_clock_must_be_aware (все времена — только timezo
 """
 
 from datetime import datetime
+from typing import TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class DreamVerdict(TypedDict):
+    """Stable scheduler outcome with no hidden fallback state."""
+
+    due: bool
+    reason: str
+    age_seconds: int | None
+    inputs_since_last_run: int
 
 
 def _check_aware(value: datetime) -> datetime:
@@ -36,12 +46,12 @@ class DreamTrigger(BaseModel):
             raise ValueError("dream_trigger_config_positive")
         return value
 
-    def due(self, *, last_run_at: datetime | None, inputs_since_last_run: int, now: datetime) -> dict:
+    def due(self, *, last_run_at: datetime | None, inputs_since_last_run: int, now: datetime) -> DreamVerdict:
         """Честный вердикт {due, reason}: never_run | age | volume | '' (не созрел)."""
         _check_aware(now)
         if last_run_at is not None:
             _check_aware(last_run_at)
-        base: dict = {"due": False, "reason": "", "age_seconds": None, "inputs_since_last_run": inputs_since_last_run}
+        base: DreamVerdict = {"due": False, "reason": "", "age_seconds": None, "inputs_since_last_run": inputs_since_last_run}
         if last_run_at is None:
             return {**base, "due": True, "reason": "never_run"}
         age_seconds = max(0, int((now - last_run_at).total_seconds()))
