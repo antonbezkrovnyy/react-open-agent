@@ -16,7 +16,7 @@ from taxonomy_agent.domain.mp.artifact import MpXpArtifact
 
 
 from taxonomy_agent.entrypoints.api import create_app
-from taxonomy_agent.services import publication
+from taxonomy_agent.services.mp import publication
 from taxonomy_agent.services.mp.artifacts import (
     _canonical_expected_event,
     artifact_package,

@@ -27,7 +27,7 @@ from taxonomy_agent.domain.models.mapping import (
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.reference import load_taxonomy
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 
 
 PARSER_ID = "cisco.106100.first_hit.asa_host"

@@ -6,7 +6,7 @@ from normalization_agent.services.runtime import RuntimeNormalization
 from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.semantic_index import count_embeddings, index_state
 
@@ -128,8 +128,8 @@ def test_prewarm_bulk_loads_index_and_warm_searches_reuse_service_and_vectors(
     def unexpected_reload(*args, **kwargs):
         raise AssertionError("warm search must not reload or rebuild the semantic index")
 
-    monkeypatch.setattr("taxonomy_agent.services.runtime.index_snapshot", unexpected_reload)
-    monkeypatch.setattr("taxonomy_agent.services.runtime.semantic_index.all_embeddings", unexpected_reload)
+    monkeypatch.setattr("taxonomy_agent.services.mp.runtime.index_snapshot", unexpected_reload)
+    monkeypatch.setattr("taxonomy_agent.services.mp.runtime.semantic_index.all_embeddings", unexpected_reload)
     monkeypatch.setattr("taxonomy_agent.services.search.build_taxonomy_documents", unexpected_reload)
     first = service.search_semantic("peer endpoint", kind="field")
     second = service.search_hybrid("src.port", kind="field", limit=1000)

@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from taxonomy_agent.domain.models.analysis import AnalysisEvidence, AnalysisFinding
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services import traces as trace_service
 from taxonomy_agent.services.research import list_feedback
 from taxonomy_agent.storage import analysis as analysis_repository

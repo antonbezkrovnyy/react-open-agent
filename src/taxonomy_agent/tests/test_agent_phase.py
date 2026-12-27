@@ -18,7 +18,7 @@ from taxonomy_agent.domain.models.mapping import MappingDefinition, TaxonomyObse
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.research import get_research
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 
 

@@ -14,7 +14,10 @@ from taxonomy_agent.domain import ERROR_CATALOG, explain_error
 from taxonomy_agent.domain.models.mapping import MappingEdit
 from taxonomy_agent.domain.models.tool_results import ToolResult
 from taxonomy_agent.services.cases import TaxonomyCaseService
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 
 
 SearchMode = Literal["exact", "semantic", "hybrid"]
@@ -99,7 +102,7 @@ def _validation_for_model(report: dict, detail: str) -> dict:
 
 def build_tools(
     session: TaxonomySession,
-    service: RuntimeMpTaxonomy,
+    service: "RuntimeMpTaxonomy",
     *,
     include_case_tools: bool = True,
     target_mode: TargetMode = "native",

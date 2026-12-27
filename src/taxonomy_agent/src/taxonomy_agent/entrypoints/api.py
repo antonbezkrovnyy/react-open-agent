@@ -40,7 +40,7 @@ from taxonomy_agent.services.factory_projection_store import FactoryProjectionSt
 from taxonomy_agent.services.authoring import AuthoringMpTaxonomy, AuthoringNativeTaxonomy
 from taxonomy_agent.services import factory_requirements as factory_requirement_service
 from taxonomy_agent.services.research import list_feedback
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.mp.normalization import MpNormalizationError, build_mp_taxonomy_service
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services.mp import artifacts as mp_artifact_service

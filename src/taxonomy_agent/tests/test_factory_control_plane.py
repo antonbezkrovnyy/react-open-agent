@@ -31,7 +31,7 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.factory import apply_factory, publish_factory_genesis, validate_factory_genesis
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import SCHEMA_READY, engine, engine_for
 from taxonomy_agent.storage.migrations import migrate
 from taxonomy_agent.storage.models import (

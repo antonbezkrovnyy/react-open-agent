@@ -10,7 +10,7 @@ from taxonomy_agent.services.ingestion import PermanentIngestionError
 from taxonomy_agent.storage import ingestion as outbox
 from taxonomy_agent.storage.db import session_scope, utc_datetime
 from taxonomy_agent.storage.models import TaxonomyIngestionRecord
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from test_factory_control_plane import empty_genesis
 from test_runtime import real_normalization_service
 

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from taxonomy_agent.domain.models.factory import FactoryRegistryDraft
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services import publication
+from taxonomy_agent.services.mp import publication
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.mp.artifacts import (
@@ -20,7 +20,7 @@ from taxonomy_agent.services.mp.artifacts import (
     list_latest_mp_formulas,
     store_unchanged_mp_artifact,
 )
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.services.workbench import TaxonomyWorkbench
 from taxonomy_agent.storage import cases as case_repository
 from taxonomy_agent.storage import ingestion as ingestion_repository

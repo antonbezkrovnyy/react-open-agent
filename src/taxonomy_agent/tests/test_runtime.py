@@ -15,7 +15,7 @@ from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.registry import Composite, FieldSpec, Literal, ParserDefinition, make_layer
 from parser_agent.engine import build_snapshot
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 
 from conftest import PARSER_DESCRIPTION, PARSER_ID, expected_cisco_event
 

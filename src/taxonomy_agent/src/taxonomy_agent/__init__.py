@@ -1,5 +1,8 @@
-"""Normalized-event mapping to the MaxPatrol SIEM taxonomy."""
+"""Normalized-event mapping to the MaxPatrol SIEM taxonomy.
 
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+Runtime classes are mode-scoped: `taxonomy_agent.services.factory.RuntimeNativeTaxonomy`
+(Factory) and `taxonomy_agent.services.mp.runtime.RuntimeMpTaxonomy` (MP). The package
+root intentionally exports neither, so importing `taxonomy_agent` never loads the MP SDK.
+"""
 
-__all__ = ["RuntimeMpTaxonomy"]
+__all__: list[str] = []

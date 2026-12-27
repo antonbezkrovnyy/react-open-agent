@@ -15,7 +15,7 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services import research as research_service
 from taxonomy_agent.services.authoring import AuthoringMpTaxonomy, AuthoringNativeTaxonomy
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage.db import ensure_schema
 
 

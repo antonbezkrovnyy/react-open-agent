@@ -3,7 +3,7 @@
 import pytest
 
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from test_runtime import real_normalization_service
 from conftest import PARSER_ID, expected_cisco_event
 

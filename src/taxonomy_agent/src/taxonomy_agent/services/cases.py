@@ -6,7 +6,10 @@ from normalization_agent.domain.models.registry import NormalizationContext
 from taxonomy_agent.domain.models.case import CaseForm, CaseResult, ObservationCase
 from taxonomy_agent.domain.models.mapping import MappingResult, TaxonomyObservation
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage import cases as case_repository
 from taxonomy_agent.storage.db import Session, engine, session_scope
 
@@ -17,7 +20,7 @@ DRAFT_VERDICTS = {"extend", "new_mapping"}
 class TaxonomyCaseService:
     """Coordinate cases without giving the model a persistence or verdict tool."""
 
-    def __init__(self, service: RuntimeMpTaxonomy, *, target_mode: str = "native") -> None:
+    def __init__(self, service: "RuntimeMpTaxonomy", *, target_mode: str = "native") -> None:
         if target_mode not in {"native", "mp"}:
             raise ValueError("invalid_tool_arguments")
         self.service = service

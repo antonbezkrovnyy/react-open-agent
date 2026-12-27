@@ -5,7 +5,7 @@ import httpx
 from normalization_agent.services.mp.snapshot import build_mp_parser_snapshot
 from normalization_agent.services.runtime import RuntimeNormalization
 
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 
 
 class MpNormalizationError(Exception):

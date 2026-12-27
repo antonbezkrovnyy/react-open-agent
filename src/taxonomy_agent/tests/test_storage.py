@@ -4,7 +4,7 @@ from sqlalchemy import inspect
 from taxonomy_agent.domain.models.mapping import MappingDefinition
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services.research import finish_research, resolve_feedback, start_research
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage import releases as release_repository
 from taxonomy_agent.storage.db import engine
 from taxonomy_agent.storage.migrations import migrate

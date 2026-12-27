@@ -32,14 +32,17 @@ from taxonomy_agent.services.mp.artifacts import (
     store_unchanged_mp_artifact,
 )
 from taxonomy_agent.services.research import finish_research, resolve_recovered, runner_problem, start_research
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 
 
 MAX_COMPLETION_ATTEMPTS = 3
 
 
 def _execute(
-    service: RuntimeMpTaxonomy,
+    service: "RuntimeMpTaxonomy",
     session: TaxonomySession,
     inspection: dict,
     *,
@@ -511,7 +514,7 @@ def _execute(
 
 
 def run_suggest(
-    service: RuntimeMpTaxonomy,
+    service: "RuntimeMpTaxonomy",
     parser_id: str,
     raw: str,
     task: str = "Create or validate the MP SIEM mapping for this normalized event.",

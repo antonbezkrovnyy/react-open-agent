@@ -7,7 +7,7 @@ from parser_agent.domain.models.primitives import canonical_hash
 from taxonomy_agent.domain.models.dream import TaxonomyDreamCandidate
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.research import list_feedback
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage import dream_artifacts, dream_runs
 from taxonomy_agent.storage.db import Session, engine, ensure_schema
 

@@ -19,7 +19,10 @@ from taxonomy_agent.engine.factory import apply_factory
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.factory_cases import FactoryCaseService
 from taxonomy_agent.services.research import finish_research, start_research
-from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 
 
 class AuthoringNativeTaxonomy:
@@ -201,7 +204,7 @@ def _make_agent(model, **kwargs):
 class AuthoringMpTaxonomy:
     """Run bounded MP mapping research for one RuntimeMpTaxonomy instance."""
 
-    def __init__(self, service: RuntimeMpTaxonomy) -> None:
+    def __init__(self, service: "RuntimeMpTaxonomy") -> None:
         self.service = service
 
     def research(
