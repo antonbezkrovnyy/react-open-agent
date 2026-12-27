@@ -6,6 +6,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent_core.checks import main_domain_docs  # noqa: E402
+from taxonomy_agent.domain.mp import artifact as mp_artifact  # noqa: E402
+from taxonomy_agent.domain.mp import siem as mp_siem  # noqa: E402
 from taxonomy_agent.domain.models import (  # noqa: E402
     analysis,
     case,
@@ -16,8 +18,6 @@ from taxonomy_agent.domain.models import (  # noqa: E402
     factory_projection,
     factory_research,
     mapping,
-    mp_artifact,
-    mp_siem,
     requirements,
     response,
     search,
