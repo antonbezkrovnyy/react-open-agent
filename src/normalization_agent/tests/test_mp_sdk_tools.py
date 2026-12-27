@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from normalization_agent.agent import tools
+from normalization_agent.agent import mp_tools, tools
 from normalization_agent.domain import ERROR_CATALOG
 from mp_siem_sdk import MpEvidenceCase, MpValidationReport
 
@@ -18,8 +18,8 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
             assert config == {"sdk": "test"}
             return MpValidationReport(ok=True, graph_ok=True, replay_ok=True)
 
-    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
-    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    monkeypatch.setattr(mp_tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(mp_tools, "config_from_env", lambda: {"sdk": "test"})
     session = SimpleNamespace(
         parser_id="test.auth",
         target_parser=SimpleNamespace(formula_sha256="a" * 64),
@@ -42,7 +42,7 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
     assert "validate_mp_formula" in names
     assert "get_mp_parser_formula" in names
     monkeypatch.setattr(
-        tools,
+        mp_tools,
         "get_parser_formula",
         lambda parser_id, formula_sha256: {
             "ok": True,
