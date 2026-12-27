@@ -13,7 +13,7 @@ from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
 from normalization_agent.services import parser_registry
 from normalization_agent.services.authoring import AuthoringNormalization
 from normalization_agent.services.publication import publish_draft as publish_controller
-from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion, list_ingestion
+from normalization_agent.services.runtime import RuntimeNormalization, runtime_class_for_mode, get_ingestion, list_ingestion
 from normalization_agent.storage import ingestion as outbox
 from normalization_agent.storage.db import (
     Session,
@@ -37,14 +37,6 @@ class PermanentIngestionError(RuntimeError):
     """An input pinned to an old parser release can never succeed by retrying."""
 
 
-def _default_service_factory() -> type[RuntimeNormalization]:
-    """One process runs one mode: the ingestion worker picks its runtime class at startup."""
-    if ApiSettings().mode == "mp":
-        from normalization_agent.services.mp.runtime import RuntimeMpNormalization
-        return RuntimeMpNormalization
-    return RuntimeNormalization
-
-
 def _json_object(value: str) -> dict:
     parsed = json.loads(value)
     if not isinstance(parsed, dict):
@@ -61,7 +53,7 @@ def enqueue_raw(
     task: str = "",
     service: RuntimeNormalization | None = None,
 ) -> dict:
-    service = service or _default_service_factory()()
+    service = service or runtime_class_for_mode()()
     parser_release = service.parser_snapshot.version
     identifier = outbox.identity(parser_id, parser_release, raw, context)
     with session_scope() as session:
@@ -84,6 +76,8 @@ def _default_researcher(record: dict):
             "attempt": record["attempts"],
             "lease_owner": record["lease_owner"],
         }
+        # The worker process runs one mode; its research loop must match it.
+        kwargs["target_mode"] = ApiSettings().mode
         return normalization_agent.suggest(*args, **kwargs)
 
     return research
@@ -252,7 +246,7 @@ def process_pending(
     *,
     ingestion_id: str | None = None,
     researcher=None,
-    service_factory=_default_service_factory,
+    service_factory=lambda: runtime_class_for_mode()(),
     lease_seconds: int = 3600,
     max_attempts: int = 2,
 ) -> dict:

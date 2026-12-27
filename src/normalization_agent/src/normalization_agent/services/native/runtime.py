@@ -69,10 +69,15 @@ class RuntimeNormalization:
         self,
         parser_snapshot: RegistrySnapshot | MpParserSnapshot | None = None,
         snapshot: NormalizationSnapshot | None = None,
+        formula_executor=None,
     ):
         self._parser_snapshot = parser_snapshot
         self._snapshot = snapshot
         self._fixed_parser_snapshot = parser_snapshot is not None
+        if formula_executor is not None:
+            # Transient mode binding for proofs built on top of this runtime
+            # (e.g. capability proof in a session); the class default stays mode-neutral.
+            self.formula_executor = formula_executor
 
     @property
     def parser_snapshot(self) -> RegistrySnapshot:

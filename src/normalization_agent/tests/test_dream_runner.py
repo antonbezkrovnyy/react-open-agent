@@ -55,8 +55,8 @@ def test_review_baseline_tracks_behavior_not_localization(postgres_registry, mon
     current = {"snapshot": runtime_snapshot()[1]}
     monkeypatch.setattr(
         dream_runner,
-        "RuntimeNormalization",
-        lambda: _service(current["snapshot"]),
+        "runtime_class_for_mode",
+        lambda *a, **k: lambda: _service(current["snapshot"]),
     )
     monkeypatch.setattr(dream_runner, "_run_once", _fake_terminal_run("succeeded"))
 
@@ -86,7 +86,7 @@ def test_review_baseline_tracks_behavior_not_localization(postgres_registry, mon
 
 
 def test_failed_run_does_not_advance_apply_baseline(postgres_registry, monkeypatch):
-    monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
+    monkeypatch.setattr(dream_runner, "runtime_class_for_mode", lambda *a, **k: lambda: _service())
     monkeypatch.setattr(dream_runner, "_run_once", _fake_terminal_run("failed"))
     before = dream_runner._read_baseline("apply")
     result = dream_runner.maybe_run(trigger="pytest", apply=True, max_attempts=1, force=True)
@@ -97,7 +97,7 @@ def test_failed_run_does_not_advance_apply_baseline(postgres_registry, monkeypat
 
 def test_real_review_persists_manifest_schemas_and_gzip_trace(postgres_registry, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
+    monkeypatch.setattr(dream_runner, "runtime_class_for_mode", lambda *a, **k: lambda: _service())
     monkeypatch.setattr(dream_runner, "_commit_sha", lambda: "test-commit")
     monkeypatch.setattr(dream_runner, "_source_provenance", lambda: {
         "worktree_dirty": True,
@@ -135,7 +135,7 @@ def test_real_review_persists_manifest_schemas_and_gzip_trace(postgres_registry,
 
 def test_review_rejects_apply_capable_report(postgres_registry, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
+    monkeypatch.setattr(dream_runner, "runtime_class_for_mode", lambda *a, **k: lambda: _service())
     monkeypatch.setattr(dream_runner, "run_dream", lambda *args, **kwargs: {
         "release": 1,
         "read_only": False,

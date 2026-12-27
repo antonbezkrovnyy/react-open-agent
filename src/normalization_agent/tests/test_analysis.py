@@ -24,7 +24,7 @@ def configure(monkeypatch, tmp_path, parser_ids):
             items = list_feedback(status=status)
             return {"ok": True, "items": items, "total": len(items)}
 
-    monkeypatch.setattr(analysis_service, "RuntimeNormalization", Service)
+    monkeypatch.setattr(analysis_service, "runtime_class_for_mode", lambda *a, **k: Service)
 
 
 def put_trace(trace_id, tmp_path, *, status="failed", runtime_run_id="a" * 32):

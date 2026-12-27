@@ -13,9 +13,8 @@ from normalization_agent.agent.dream import run_dream
 from normalization_agent.agent.prompts import REGISTRY_RESEARCH_PROMPT, prompt_hash, system_prompt
 from normalization_agent.agent.session import NormalizationSession
 from normalization_agent.agent.tools import build_tools
-from normalization_agent.config import ApiSettings
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
-from normalization_agent.services.runtime import RuntimeNormalization
+from normalization_agent.services.runtime import RuntimeNormalization, runtime_class_for_mode
 from normalization_agent.services.workbench import normalization_work
 from normalization_agent.storage import dream_artifacts, dream_runs
 from normalization_agent.storage.db import (
@@ -91,14 +90,6 @@ def _source_provenance() -> dict:
     }
 
 
-def _runtime_type() -> type[RuntimeNormalization]:
-    """One process runs one mode: the durable Dream worker picks its runtime class at startup."""
-    if ApiSettings().mode == "mp":
-        from normalization_agent.services.mp.runtime import RuntimeMpNormalization
-        return RuntimeMpNormalization
-    return RuntimeNormalization
-
-
 def _tool_schemas(service: RuntimeNormalization) -> dict:
     parser_snapshot = service.parser_snapshot
     snapshot = service.snapshot
@@ -109,7 +100,9 @@ def _tool_schemas(service: RuntimeNormalization) -> dict:
         "Dream tool schema capture", "", parser_id,
         normalization_work(snapshot, parser_id), parser_snapshot, snapshot,
     )
-    tools = [{"name": tool.name, "description": tool.description, "args": tool.args} for tool in build_tools(session)]
+    from normalization_agent.services.mp.runtime import RuntimeMpNormalization
+    target_mode = "mp" if isinstance(service, RuntimeMpNormalization) else "native"
+    tools = [{"name": tool.name, "description": tool.description, "args": tool.args} for tool in build_tools(session, target_mode=target_mode)]
     return {"available": True, "reason": "", "tools": tools}
 
 
@@ -320,7 +313,7 @@ def _run_once(
     lease_seconds: int = 3600,
 ) -> tuple[bool, dict]:
     dream_run_id = str(uuid4())
-    service = _runtime_type()()
+    service = runtime_class_for_mode()()
     parser_snapshot = service.parser_snapshot
     snapshot = service.snapshot
     run_dir = Path("tmp") / "normalization_dream_runs" / dream_run_id
@@ -516,7 +509,7 @@ def _maybe_run_unlocked(
 ) -> dict:
     recover_interrupted_runs(legacy_grace_seconds=lease_seconds)
     now = utc_datetime()
-    state = _current_state(RuntimeNormalization())
+    state = _current_state(runtime_class_for_mode()())
     results = []
     evaluations = []
     for mode in ("review", "apply") if apply else ("review",):

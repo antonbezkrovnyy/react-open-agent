@@ -21,27 +21,26 @@ ROOT = Path(__file__).resolve().parents[1]
 # Every entry needs an owner and must disappear as native/ and mp/ packages are
 # completed.  New files are not allowed to be added here casually.
 MP_SDK_ALLOWLIST: set[tuple[str, str]] = set()
+# services/runtime.py hosts the single lazy mode selector (runtime_class_for_mode):
+# it is the only non-MP module allowed to reach the MP runtime class.
 MP_SERVICE_IMPORT_ALLOWLIST = {
     ("parser_agent", "agent/cli.py"),
     ("parser_agent", "entrypoints/api.py"),
     ("parser_agent", "entrypoints/ingest.py"),
     ("parser_agent", "entrypoints/mp_corpus.py"),
-    ("normalization_agent", "agent/discovery.py"),
-    ("normalization_agent", "agent/dream.py"),
     ("normalization_agent", "agent/loop.py"),
     ("normalization_agent", "agent/modes.py"),
-    ("normalization_agent", "agent/tools.py"),
     ("normalization_agent", "entrypoints/api.py"),
     ("normalization_agent", "entrypoints/dream_runner.py"),
-    ("normalization_agent", "entrypoints/ingest.py"),
-    ("normalization_agent", "services/cases.py"),
-    ("normalization_agent", "services/maintenance.py"),
-    ("normalization_agent", "services/publication.py"),
-    ("normalization_agent", "services/workbench.py"),
+    ("normalization_agent", "services/runtime.py"),
     ("taxonomy_agent", "agent/loop.py"),
     ("taxonomy_agent", "entrypoints/api.py"),
+    ("taxonomy_agent", "entrypoints/cli.py"),
+    ("taxonomy_agent", "entrypoints/dream_runner.py"),
+    ("taxonomy_agent", "services/analysis.py"),
+    ("taxonomy_agent", "services/dream.py"),
     ("taxonomy_agent", "services/ingestion.py"),
-    ("taxonomy_agent", "services/publication.py"),
+    ("taxonomy_agent", "services/runtime.py"),
 }
 
 PACKAGES = ("parser_agent", "normalization_agent", "taxonomy_agent")
@@ -60,13 +59,23 @@ def _module_name(package: str, relative: str) -> str:
     return ".".join([package, *parts])
 
 
+def _is_type_checking(test: ast.expr) -> bool:
+    if isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING":
+        return True
+    return isinstance(test, ast.Name) and test.id == "TYPE_CHECKING"
+
+
 def _imported_modules(node: ast.AST) -> list[str]:
+    """Collect runtime imports; `if TYPE_CHECKING:` blocks never load modules."""
     modules: list[str] = []
-    for child in ast.walk(node):
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.If) and _is_type_checking(child.test):
+            continue
         if isinstance(child, ast.Import):
             modules.extend(alias.name for alias in child.names)
         elif isinstance(child, ast.ImportFrom) and child.module:
             modules.append(child.module)
+        modules.extend(_imported_modules(child))
     return modules
 
 

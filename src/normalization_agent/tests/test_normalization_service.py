@@ -204,7 +204,7 @@ def test_cli_guard_error_emitters(postgres_registry, monkeypatch, capsys):
 
     parser_snapshot, snapshot = runtime_snapshot()
     service = RuntimeNormalization(parser_snapshot, snapshot)
-    monkeypatch.setattr(cli, "RuntimeNormalization", lambda: service)
+    monkeypatch.setattr(cli, "runtime_class_for_mode", lambda *a, **k: lambda: service)
     assert cli.main(["normalize"]) == 1
     assert json.loads(capsys.readouterr().out)["error"] == "use_evidence_id_or_parser_id_with_raw"
     assert cli.main(["normalize", "--parser-id", "test.auth"]) == 1

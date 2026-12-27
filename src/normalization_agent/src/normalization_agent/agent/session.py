@@ -347,7 +347,9 @@ class NormalizationSession:
     def validate(self) -> dict:
         result = validate_work(self.parser_snapshot, self.normalization_snapshot, self.work, formula_executor=self.formula_executor)
         if result["ok"] and self.required_capabilities:
-            candidate = RuntimeNormalization(self.parser_snapshot, self.candidate())
+            # Proof runtime carries the session's mode executor: an MP session
+            # must replay MP compositions through the official SDK here too.
+            candidate = RuntimeNormalization(self.parser_snapshot, self.candidate(), formula_executor=self.formula_executor)
             missing = [
                 capability.semantic_capability
                 for capability in self.required_capabilities

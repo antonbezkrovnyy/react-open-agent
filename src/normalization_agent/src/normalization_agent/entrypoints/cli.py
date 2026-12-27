@@ -5,7 +5,7 @@ from pathlib import Path
 
 from normalization_agent.storage.db import ensure_schema
 from normalization_agent.services.authoring import AuthoringNormalization
-from normalization_agent.services.runtime import RuntimeNormalization
+from normalization_agent.services.runtime import RuntimeNormalization, runtime_class_for_mode
 
 
 def _json_object(value: str) -> dict:
@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         ensure_schema()
         result = {"ok": True, "status": "migrated"}
     else:
-        service = RuntimeNormalization()
+        service = runtime_class_for_mode()()
         if args.command == "status":
             result = service.status()
         elif args.command == "coverage":

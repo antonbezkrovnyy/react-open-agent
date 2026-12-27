@@ -94,7 +94,7 @@ def test_expired_owner_cannot_finish_and_interrupted_artifacts_are_finalized(tmp
 def test_setup_exception_is_terminal_and_artifact_persisted(tmp_path, monkeypatch):
     with postgres_registry(tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
+        monkeypatch.setattr(dream_runner, "runtime_class_for_mode", lambda *a, **k: lambda: _service())
         monkeypatch.setattr(dream_runner, "_source_provenance", lambda: {
             "code_commit": "commit", "worktree_dirty": None, "source_snapshot_sha256": "source",
             "system_prompt_sha256": "system", "observation_template_sha256": "observation",
@@ -110,7 +110,7 @@ def test_setup_exception_is_terminal_and_artifact_persisted(tmp_path, monkeypatc
 
 def test_success_baseline_excludes_inputs_arriving_during_run(tmp_path, monkeypatch):
     with postgres_registry(tmp_path, monkeypatch):
-        monkeypatch.setattr(dream_runner, "RuntimeNormalization", lambda: _service())
+        monkeypatch.setattr(dream_runner, "runtime_class_for_mode", lambda *a, **k: lambda: _service())
 
         def succeed_with_concurrent_feedback(*args, **kwargs):
             report_feedback("unsupported_transform", "arrived during dream")

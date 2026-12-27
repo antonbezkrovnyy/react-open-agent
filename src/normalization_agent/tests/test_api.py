@@ -762,7 +762,7 @@ def test_finalizer_rejects_non_winning_result_and_draft_work_mismatch(monkeypatc
                 "draft": {"ok": True, "draft_id": "draft-guard"},
             }
 
-        monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", runtime_factory)
+        monkeypatch.setattr("normalization_agent.entrypoints.api.runtime_class_for_mode", lambda *a, **k: runtime_factory)
         with TestClient(create_app(ApiSettings(), normalization_service=active, research_runner=runner)) as client:
             created = client.post("/v1/requirements", json=payload)
             requirement_id = created.json()["requirement"]["requirement_id"]
@@ -828,7 +828,7 @@ def test_finalizer_accepts_exact_active_reuse_without_draft(monkeypatch):
         "base_parser_release": 7,
         "base_normalization_release": 3,
     }
-    monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", lambda *args: service)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.runtime_class_for_mode", lambda *a, **k: lambda *args: service)
     with TestClient(create_app(ApiSettings(), normalization_service=service, research_runner=runner)) as client:
         created = client.post("/v1/requirements", json=payload)
         requirement_id = created.json()["requirement"]["requirement_id"]
@@ -889,7 +889,7 @@ def test_requirement_replay_rejects_missing_capability_before_publication(monkey
         "base_parser_release": 7,
         "base_normalization_release": 3,
     }
-    monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", lambda *args: service)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.runtime_class_for_mode", lambda *a, **k: lambda *args: service)
     with TestClient(create_app(ApiSettings(), normalization_service=service, research_runner=runner)) as client:
         created = client.post("/v1/requirements", json=payload)
         requirement_id = created.json()["requirement"]["requirement_id"]
@@ -999,7 +999,7 @@ def test_transformation_publish_preserves_result_and_disambiguates_duplicate_val
         "base_parser_release": 7,
         "base_normalization_release": 3,
     }
-    monkeypatch.setattr("normalization_agent.entrypoints.api.RuntimeNormalization", runtime_factory)
+    monkeypatch.setattr("normalization_agent.entrypoints.api.runtime_class_for_mode", lambda *a, **k: runtime_factory)
     with TestClient(create_app(ApiSettings(), normalization_service=active, research_runner=runner)) as client:
         created = client.post("/v1/requirements", json=payload)
         requirement_id = created.json()["requirement"]["requirement_id"]

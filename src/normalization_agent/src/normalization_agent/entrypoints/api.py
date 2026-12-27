@@ -29,8 +29,7 @@ from normalization_agent.domain.models.transformations import (
     TransformationRequirement,
 )
 from normalization_agent.services import transformations as requirement_service
-from normalization_agent.services.mp.runtime import RuntimeMpNormalization
-from normalization_agent.services.runtime import RuntimeNormalization
+from normalization_agent.services.runtime import RuntimeNormalization, runtime_class_for_mode
 from normalization_agent.services import analysis as analysis_service
 from normalization_agent.services import traces as trace_service
 from normalization_agent.services.workbench import normalization_work  # noqa: F401  # public test seam
@@ -148,7 +147,7 @@ def create_app(
         # Releases can be published by a separate authoring process after this API starts.
         if normalization_service is not None:
             return normalization_service
-        runtime_type = RuntimeMpNormalization if settings.mode == "mp" else RuntimeNormalization
+        runtime_type = runtime_class_for_mode(settings.mode)
         if parser_snapshot is not None:
             return runtime_type(parser_snapshot)
         return runtime_type()
@@ -684,7 +683,7 @@ def create_app(
             if not isinstance(work, dict):
                 return outcome(ok=False, error="requirement_readback_required")
             candidate_snapshot = NormalizationSnapshot.model_validate(work).identified()
-            candidate = RuntimeNormalization(service.parser_snapshot, candidate_snapshot)
+            candidate = runtime_class_for_mode(settings.mode)(service.parser_snapshot, candidate_snapshot)
             candidate_fields = actual_fields_for(candidate)
             if not all(candidate_fields.values()):
                 return outcome(
@@ -696,7 +695,7 @@ def create_app(
                 )
             draft_id = (candidate_result.get("draft") or {}).get("draft_id")
             if not isinstance(draft_id, str) or not draft_id:
-                fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
+                fresh = runtime_service()
                 if fresh.snapshot.content_hash() != candidate_snapshot.content_hash():
                     return outcome(ok=False, error="normalization_draft_not_created")
                 actual_fields = actual_fields_for(fresh)
@@ -729,7 +728,7 @@ def create_app(
                     draft_id=draft_id,
                     publish=publish,
                 )
-            fresh = RuntimeNormalization() if normalization_service is None else runtime_service()
+            fresh = runtime_service()
             if fresh.snapshot.version != publish.get("version"):
                 return outcome(
                     ok=False,
