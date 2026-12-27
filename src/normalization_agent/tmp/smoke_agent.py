@@ -15,13 +15,17 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "src"))
 sys.path.insert(0, str(HERE))  # tests.examples
 
-os.environ["PARSER_DATABASE_URL"] = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
-os.environ["NORMALIZATION_DATABASE_URL"] = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55432/parser_test"
+os.environ["PARSER_DATABASE_URL"] = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"
+os.environ["NORMALIZATION_DATABASE_URL"] = "postgresql+psycopg://parser:parser-local-only@127.0.0.1:55433/parser_test"
 os.environ.pop("PARSER_SEMANTIC_MODE", None)  # боевой smoke не отключает настроенные embeddings
 
 from dotenv import load_dotenv  # noqa: E402
 
-load_dotenv(HERE.parent / "parser_agent" / ".env")
+load_dotenv(HERE.parents[1] / ".env.neuraldeep")
+# Settings читает dotenv по PARSER_ENV_FILE и отдаёт его значения как init-kwargs,
+# которые старше env-переменных: без явного указания cwd-.env пакета (stale jet.su)
+# перекрыл бы боевой Neuraldeep-конфиг.
+os.environ["PARSER_ENV_FILE"] = str(HERE.parents[1] / ".env.neuraldeep")
 
 from parser_agent.services.runtime import runtime as parser_runtime  # noqa: E402
 from normalization_agent.storage import db as norm_db  # noqa: E402
