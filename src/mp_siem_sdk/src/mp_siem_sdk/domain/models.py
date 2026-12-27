@@ -12,7 +12,33 @@ class SdkModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class MpSiemSdkConfig(SdkModel):
+class MpResourceLimits(SdkModel):
+    """Caller-controlled resource budgets shared by local and remote official execution."""
+
+    timeout_seconds: float = Field(default=30, gt=0, allow_inf_nan=False, description="Timeout per official process")
+    overall_timeout_seconds: float = Field(
+        default=120, gt=0, allow_inf_nan=False, description="Shared finite deadline for the complete operation"
+    )
+    process_retries: int = Field(
+        default=2, ge=0, le=5, description="Additional attempts for transient process/transport failures"
+    )
+    retry_backoff_seconds: float = Field(
+        default=0.2, ge=0, le=10, allow_inf_nan=False, description="Initial exponential backoff between retries"
+    )
+    max_cases: int = Field(default=100, ge=1, le=10_000, description="Maximum evidence cases per request")
+    max_formula_bytes: int = Field(default=1_000_000, ge=1, description="Maximum UTF-8 formula bytes")
+    max_raw_bytes: int = Field(default=1_000_000, ge=1, description="Maximum UTF-8 bytes in one RAW line")
+    max_graph_bytes: int = Field(default=64_000_000, ge=1, description="Maximum graph bytes retained or transported")
+    max_support_file_bytes: int = Field(
+        default=16_000_000, ge=1, description="Maximum bytes in a server-owned supporting file"
+    )
+    max_output_bytes: int = Field(default=16_000_000, ge=1, description="Maximum normalized output bytes per case")
+    trace_rejected_only: bool = Field(
+        default=True, description="Run detailed trace only for rejected or error outcomes"
+    )
+
+
+class MpSiemSdkConfig(MpResourceLimits):
     """Official executable and supporting-file locations plus resource limits."""
 
     normalizer_cli: Path = Field(description="Path to official normalizer-cli executable")
@@ -23,28 +49,6 @@ class MpSiemSdkConfig(SdkModel):
     appendix: Path | None = Field(default=None, description="Optional appendix.xp for automatic host fields")
     lib_path: Path | None = Field(default=None, description="Optional macro directory")
     dotnet_root: Path | None = Field(default=None, description="Optional local .NET runtime root for rcc")
-    timeout_seconds: float = Field(
-        default=30,
-        gt=0,
-        allow_inf_nan=False,
-        description="Maximum duration of each external process",
-    )
-    overall_timeout_seconds: float = Field(
-        default=120,
-        gt=0,
-        allow_inf_nan=False,
-        description="Finite deadline shared by configuration, compilation, replay and comparison",
-    )
-    max_cases: int = Field(default=100, ge=1, le=10_000, description="Maximum evidence cases per validation")
-    max_formula_bytes: int = Field(default=1_000_000, ge=1, description="Maximum UTF-8 formula.xp size")
-    max_raw_bytes: int = Field(default=1_000_000, ge=1, description="Maximum UTF-8 bytes in one physical RAW line")
-    max_graph_bytes: int = Field(default=64_000_000, ge=1, description="Maximum graph artifact size retained in memory")
-    max_support_file_bytes: int = Field(default=16_000_000, ge=1, description="Maximum taxonomy/schema/appendix or fingerprinted KB/lib file size")
-    max_output_bytes: int = Field(default=16_000_000, ge=1, description="Maximum normalized JSON output size per case")
-    trace_rejected_only: bool = Field(
-        default=True,
-        description="Run the extra --trace process only for rejected/error outcomes, not every normalized event",
-    )
 
 
 class MpEvidenceCase(SdkModel):
@@ -132,6 +136,7 @@ class MpCompileReport(SdkModel):
     environment_fingerprint: str = ""
     timings_ms: dict[str, float] = Field(default_factory=dict)
     cache_hit: bool = False
+    attempts: int = Field(default=1, ge=1, exclude_if=lambda value: value == 1)
 
 
 class MpReplayReport(SdkModel):
@@ -148,6 +153,7 @@ class MpReplayReport(SdkModel):
     warnings: list[str] = Field(default_factory=list)
     timings_ms: dict[str, float] = Field(default_factory=dict)
     cache_hit: bool = False
+    attempts: int = Field(default=1, ge=1, exclude_if=lambda value: value == 1)
 
 
 class MpValidationReport(SdkModel):
@@ -169,6 +175,11 @@ class MpValidationReport(SdkModel):
     environment_fingerprint: str = Field(default="", description="Fingerprint of runtime-relevant environment values")
     timings_ms: dict[str, float] = Field(default_factory=dict, description="Per-stage and overall wall timings")
     cache_hits: list[str] = Field(default_factory=list, description="Compile/replay stages served by the bounded cache")
+    attempts: dict[str, int] = Field(
+        default_factory=dict,
+        exclude_if=lambda value: not value,
+        description="Official process/transport attempts only when a retry was required",
+    )
     external_acceptance: Literal["not_run"] = Field(default="not_run", description="MP import is never claimed by this report")
 
 

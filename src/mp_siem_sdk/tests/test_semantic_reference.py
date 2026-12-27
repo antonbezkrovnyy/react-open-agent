@@ -68,6 +68,51 @@ def test_semantic_index_rejects_provider_cardinality_mismatch() -> None:
         SemanticIndex(client, "fake").ensure_complete({"doc": "text"})
 
 
+def test_semantic_index_batches_no_more_than_provider_limit() -> None:
+    client = _Client()
+    SemanticIndex(client, "fake").ensure_complete({str(index): f"document {index}" for index in range(65)})
+    assert [len(texts) for _model, texts in client.embeddings.calls] == [32, 32, 1]
+
+
+def test_semantic_index_also_bounds_total_batch_characters() -> None:
+    client = _Client()
+    SemanticIndex(client, "fake").ensure_complete({
+        "first": "x" * 60_000,
+        "second": "y" * 60_000,
+        "third": "z",
+    })
+    assert [len(texts) for _model, texts in client.embeddings.calls] == [1, 2]
+    assert all(sum(len(text) for text in texts) <= 100_000 for _model, texts in client.embeddings.calls)
+
+
+def test_semantic_index_persists_vectors_and_reloads_without_document_calls(tmp_path: Path) -> None:
+    cache = tmp_path / "embeddings.json"
+    documents = {"one": "first document", "two": "second document"}
+    SemanticIndex(_Client(), "fake", cache).ensure_complete(documents)
+    assert cache.is_file()
+
+    reloaded_client = _Client()
+    reloaded = SemanticIndex(reloaded_client, "fake", cache)
+    reloaded.ensure_complete(documents)
+    assert reloaded_client.embeddings.calls == []
+    reloaded.query("query")
+    assert len(reloaded_client.embeddings.calls) == 1
+
+
+def test_semantic_index_reembeds_only_changed_documents(tmp_path: Path) -> None:
+    cache = tmp_path / "embeddings.json"
+    original = {"one": "first document", "two": "second document"}
+    SemanticIndex(_Client(), "fake", cache).ensure_complete(original)
+    previous_hash = json.loads(cache.read_text(encoding="utf-8"))["documents"]["two"]["content_hash"]
+    changed_client = _Client()
+    changed = SemanticIndex(changed_client, "fake", cache)
+    changed.ensure_complete({"one": "first document", "two": "changed document"})
+    assert [texts for _model, texts in changed_client.embeddings.calls] == [["changed document"]]
+    reloaded = SemanticIndex(_Client(), "fake", cache)
+    reloaded.ensure_complete({"one": "first document", "two": "changed document"})
+    assert reloaded._content_hashes["two"] != previous_hash
+
+
 def test_semantic_fallback_retrieves_concepts_and_reuses_index(tmp_path: Path) -> None:
     _corpus(tmp_path)
     client = _Client()

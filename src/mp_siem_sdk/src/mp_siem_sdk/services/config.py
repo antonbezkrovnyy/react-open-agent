@@ -7,11 +7,20 @@ from typing import TypeVar
 from pydantic import ValidationError
 
 from mp_siem_sdk.domain.models import MpSiemSdkConfig
+from mp_siem_sdk.domain.remote import ExecutionConfig, MpProfile, MpRemoteConfig
 
 Number = TypeVar("Number", int, float)
 
 
-def config_from_env() -> MpSiemSdkConfig:
+def mp_profile_from_env() -> MpProfile:
+    """Return the explicit controller-owned taxonomy profile for durable MP case lineage."""
+    profile = os.getenv("MP_SIEM_SDK_PROFILE", "")
+    if profile not in ("mp_siem_8.0", "mp_siem_28.0"):
+        raise ValueError("mp_sdk_config_invalid:MP_SIEM_SDK_PROFILE")
+    return profile
+
+
+def config_from_env() -> ExecutionConfig:
     """Build SDK config without exposing host paths to the model."""
 
     def required(name: str) -> Path:
@@ -38,6 +47,22 @@ def config_from_env() -> MpSiemSdkConfig:
         return raw.strip().casefold() not in {"0", "false", "no", "off"}
 
     try:
+        if os.getenv("MP_SIEM_SDK_URL"):
+            profile = mp_profile_from_env()
+            return MpRemoteConfig(
+                profile=profile,
+                timeout_seconds=number("MP_SIEM_SDK_TIMEOUT_SECONDS", "30", float),
+                overall_timeout_seconds=number("MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS", "120", float),
+                process_retries=number("MP_SIEM_SDK_PROCESS_RETRIES", "2", int),
+                retry_backoff_seconds=number("MP_SIEM_SDK_RETRY_BACKOFF_SECONDS", "0.2", float),
+                max_cases=number("MP_SIEM_SDK_MAX_CASES", "100", int),
+                max_formula_bytes=number("MP_SIEM_SDK_MAX_FORMULA_BYTES", "1000000", int),
+                max_raw_bytes=number("MP_SIEM_SDK_MAX_RAW_BYTES", "1000000", int),
+                max_graph_bytes=number("MP_SIEM_SDK_MAX_GRAPH_BYTES", "64000000", int),
+                max_support_file_bytes=number("MP_SIEM_SDK_MAX_SUPPORT_FILE_BYTES", "16000000", int),
+                max_output_bytes=number("MP_SIEM_SDK_MAX_OUTPUT_BYTES", "16000000", int),
+                trace_rejected_only=boolean("MP_SIEM_SDK_TRACE_REJECTED_ONLY", True),
+            )
         return MpSiemSdkConfig(
             normalizer_cli=required("MP_SIEM_SDK_NORMALIZER_CLI"),
             rcc=required("MP_SIEM_SDK_RCC"),
@@ -49,6 +74,8 @@ def config_from_env() -> MpSiemSdkConfig:
             dotnet_root=optional("MP_SIEM_SDK_DOTNET_ROOT"),
             timeout_seconds=number("MP_SIEM_SDK_TIMEOUT_SECONDS", "30", float),
             overall_timeout_seconds=number("MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS", "120", float),
+            process_retries=number("MP_SIEM_SDK_PROCESS_RETRIES", "2", int),
+            retry_backoff_seconds=number("MP_SIEM_SDK_RETRY_BACKOFF_SECONDS", "0.2", float),
             max_cases=number("MP_SIEM_SDK_MAX_CASES", "100", int),
             max_formula_bytes=number("MP_SIEM_SDK_MAX_FORMULA_BYTES", "1000000", int),
             max_raw_bytes=number("MP_SIEM_SDK_MAX_RAW_BYTES", "1000000", int),

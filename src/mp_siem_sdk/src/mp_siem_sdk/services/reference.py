@@ -76,7 +76,11 @@ class MpReferenceSearch:
         self._document_cache_entries = document_cache_entries
         self._max_document_bytes = max_document_bytes
         self._semantic = (
-            SemanticIndex(embedding_client, embedding_model)
+            SemanticIndex(
+                embedding_client,
+                embedding_model,
+                persistence_path=os.getenv("MP_SIEM_EMBEDDINGS_PATH") or None,
+            )
             if embedding_client is not None and embedding_model
             else None
         )

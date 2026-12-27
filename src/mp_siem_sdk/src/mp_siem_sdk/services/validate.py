@@ -33,6 +33,7 @@ _STATS = {
     "total": re.compile(r"^Total:\s+([0-9]+)\r?$", re.MULTILINE),
 }
 _ZERO_WARNINGS = re.compile(r"\b(?:total\s+)?warnings\s*:\s*0\b", re.IGNORECASE)
+_TRACE_SECTION = re.compile(r"^-+#([0-9]+)-+\r?$", re.MULTILINE)
 _MAX_STDERR_CHARS = 20_000
 _MAX_PROCESS_OUTPUT_BYTES = 80_000
 _MAX_DIFFS = 100
@@ -158,7 +159,7 @@ def _statistics(stderr: bytes | None) -> dict[str, int]:
         if len(matches) != 1:
             raise ValueError("statistics")
         values[name] = int(matches[0])
-    if values["total"] != 1 or values["normalized"] + values["not_normalized"] != 1:
+    if values["total"] < 1 or values["normalized"] + values["not_normalized"] != values["total"]:
         raise ValueError("statistics_total")
     return values
 
@@ -304,6 +305,7 @@ class MpSiemSdk:
                 environment_fingerprint=compiled.environment_fingerprint,
                 timings_ms=self._stage_timings(started, config_ms, compiled, None, None),
                 cache_hits=["compile"] if compiled.cache_hit else [],
+                attempts={"compile": compiled.attempts} if compiled.attempts > 1 else {},
             )
 
         replayed = self.replay(compiled.artifact, evidence, config, _deadline=deadline)
@@ -316,6 +318,8 @@ class MpSiemSdk:
             for stage, hit in (("compile", compiled.cache_hit), ("replay", replayed.cache_hit))
             if hit
         ]
+        if compiled.attempts > 1 or replayed.attempts > 1:
+            report.attempts = {"compile": compiled.attempts, "replay": replayed.attempts}
         return report
 
     def compile_formula(
@@ -324,6 +328,29 @@ class MpSiemSdk:
         config: MpSiemSdkConfig,
         *,
         _deadline: _Deadline | None = None,
+    ) -> MpCompileReport:
+        """Compile with bounded retries for transient rcc process failures within one deadline."""
+        from mp_siem_sdk.services.retry import is_retryable_report, retry_delay
+
+        deadline = _deadline or _Deadline(config.overall_timeout_seconds)
+        attempts = 0
+        while True:
+            attempts += 1
+            report = self._compile_formula_once(formula, config, _deadline=deadline)
+            report = report.model_copy(update={"attempts": attempts})
+            if report.ok or attempts > config.process_retries or not is_retryable_report(report):
+                return report
+            remaining = deadline.remaining()
+            if remaining <= 0:
+                return report
+            time.sleep(min(retry_delay(attempts, config.retry_backoff_seconds), remaining))
+
+    def _compile_formula_once(
+        self,
+        formula: str,
+        config: MpSiemSdkConfig,
+        *,
+        _deadline: _Deadline,
     ) -> MpCompileReport:
         """Compile formula.xp with rcc and return controller-owned immutable graph bytes."""
         started = time.monotonic()
@@ -488,6 +515,30 @@ class MpSiemSdk:
         *,
         _deadline: _Deadline | None = None,
     ) -> MpReplayReport:
+        """Replay with bounded retries for transient normalizer failures within one deadline."""
+        from mp_siem_sdk.services.retry import is_retryable_report, retry_delay
+
+        deadline = _deadline or _Deadline(config.overall_timeout_seconds)
+        attempts = 0
+        while True:
+            attempts += 1
+            report = self._replay_once(artifact, evidence, config, _deadline=deadline)
+            report = report.model_copy(update={"attempts": attempts})
+            if report.ok or attempts > config.process_retries or not is_retryable_report(report):
+                return report
+            remaining = deadline.remaining()
+            if remaining <= 0:
+                return report
+            time.sleep(min(retry_delay(attempts, config.retry_backoff_seconds), remaining))
+
+    def _replay_once(
+        self,
+        artifact: MpGraphArtifact,
+        evidence: Sequence[MpEvidenceCase],
+        config: MpSiemSdkConfig,
+        *,
+        _deadline: _Deadline,
+    ) -> MpReplayReport:
         """Replay RAW cases using normalizer-cli --trace, without applying expectations."""
         started = time.monotonic()
         deadline = _deadline or _Deadline(config.overall_timeout_seconds)
@@ -539,22 +590,14 @@ class MpSiemSdk:
                 graph_path.write_bytes(artifact.graph_bytes)
                 case_root = root / "cases"
                 case_root.mkdir()
-                for index, evidence_case in enumerate(evidence):
-                    if deadline.remaining() <= 0:
-                        cases.append(
-                            MpObservedCase(case_id=evidence_case.case_id, status="error", error="mp_sdk_timeout:overall")
-                        )
-                        continue
-                    cases.append(
-                        self._observe_case(
-                            evidence_case,
-                            config,
-                            graph_path,
-                            case_root / f"{index:06d}",
-                            artifact.automatic_fields,
-                            deadline,
-                        )
-                    )
+                cases.extend(self._observe_cases(
+                    evidence,
+                    config,
+                    graph_path,
+                    case_root,
+                    artifact.automatic_fields,
+                    deadline,
+                ))
         except OSError as error:
             return MpReplayReport(
                 ok=False,
@@ -667,6 +710,207 @@ class MpSiemSdk:
                 field_diffs=_event_diffs(expected.expected_event, observed.actual_event),
             )
         return MpCaseResult(**values, ok=True)
+
+    def _observe_cases(
+        self,
+        evidence: Sequence[MpEvidenceCase],
+        config: MpSiemSdkConfig,
+        graph: Path,
+        case_root: Path,
+        automatic: frozenset[str],
+        deadline: _Deadline,
+    ) -> list[MpObservedCase]:
+        """Use the official streaming mode, falling back to isolated cases on any inconsistency."""
+        if len(evidence) == 1:
+            return [self._observe_case(evidence[0], config, graph, case_root / "000000", automatic, deadline)]
+        try:
+            return self._observe_batch(evidence, config, graph, case_root / "batch", automatic, deadline)
+        except (OSError, ValueError, UnicodeDecodeError, json.JSONDecodeError, subprocess.TimeoutExpired):
+            return [
+                self._observe_case(case, config, graph, case_root / f"{index:06d}", automatic, deadline)
+                for index, case in enumerate(evidence)
+            ]
+
+    @staticmethod
+    def _read_jsonl(path: Path, limit: int) -> list[dict]:
+        """Read bounded official JSONL without accepting truncated or non-object events."""
+        if not path.is_file():
+            return []
+        events = []
+        with path.open("rb") as stream:
+            while line := stream.readline(limit + 1):
+                if len(line) > limit:
+                    raise ValueError(f"mp_sdk_invalid_output:file_too_large:{path.name}")
+                if not line.strip():
+                    continue
+                event = json.loads(
+                    line.decode("utf-8"),
+                    object_pairs_hook=_strict_pairs,
+                    parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"json_constant:{value}")),
+                )
+                if not isinstance(event, dict):
+                    raise ValueError("mp_sdk_invalid_output:event_shape")
+                events.append(event)
+        return events
+
+    def _observe_batch(
+        self,
+        evidence: Sequence[MpEvidenceCase],
+        config: MpSiemSdkConfig,
+        graph: Path,
+        batch_dir: Path,
+        automatic: frozenset[str],
+        deadline: _Deadline,
+    ) -> list[MpObservedCase]:
+        """Replay a complete batch through one official process and map exact RAW bodies back to cases."""
+        started = time.monotonic()
+        batch_dir.mkdir()
+        raw_path = batch_dir / "raw.txt"
+        normalized_path = batch_dir / "normalized.json"
+        not_normalized_path = batch_dir / "not-normalized.json"
+        raw_path.write_bytes(b"".join(case.raw.encode("utf-8") + b"\n" for case in evidence))
+        command = [
+            os.fspath(config.normalizer_cli),
+            "--raw",
+            "--mime=text/plain",
+            "--stat",
+            f"--not-norm={not_normalized_path}",
+            os.fspath(graph),
+        ]
+        timeout = deadline.process_timeout(config.timeout_seconds)
+        if timeout is None:
+            raise ValueError("mp_sdk_timeout:overall")
+        with raw_path.open("rb") as stdin, normalized_path.open("xb") as stdout:
+            completed = self._runner(
+                command,
+                stdin=stdin,
+                stdout=stdout,
+                stderr=subprocess.PIPE,
+                timeout=timeout,
+                check=False,
+                shell=False,
+                text=False,
+            )
+        if completed.returncode != 0:
+            raise ValueError("mp_sdk_process_failed:returncode")
+        stderr_bytes = _captured_output(completed, "stderr")
+        statistics = _statistics(stderr_bytes)
+        normalized_events = self._read_jsonl(normalized_path, config.max_output_bytes)
+        rejected_events = self._read_jsonl(not_normalized_path, config.max_output_bytes)
+        if (
+            statistics["normalized"] != len(normalized_events)
+            or statistics["not_normalized"] != len(rejected_events)
+            or statistics["total"] != len(evidence)
+        ):
+            raise ValueError("mp_sdk_invalid_output:event_count")
+
+        expected_raws = {case.raw for case in evidence}
+        outcomes: dict[str, list[tuple[str, dict]]] = {case.raw: [] for case in evidence}
+        for status, events in (("normalized", normalized_events), ("rejected", rejected_events)):
+            for event in events:
+                raw = event.get("body")
+                if not isinstance(raw, str) or raw not in expected_raws:
+                    raise ValueError("mp_sdk_invalid_output:event_body")
+                outcomes[raw].append((status, event))
+        assigned = []
+        for case in evidence:
+            if not outcomes[case.raw]:
+                raise ValueError("mp_sdk_invalid_output:event_count")
+            assigned.append(outcomes[case.raw].pop(0))
+        if any(outcomes.values()):
+            raise ValueError("mp_sdk_invalid_output:event_count")
+
+        traced = [
+            index
+            for index, (status, _event) in enumerate(assigned)
+            if not config.trace_rejected_only or status != "normalized"
+        ]
+        trace_exit_code, traces = self._trace_batch(
+            evidence,
+            config,
+            graph,
+            raw_path,
+            batch_dir,
+            deadline,
+            traced,
+        ) if traced else (None, {})
+
+        results = []
+        stderr = _bounded_stderr(stderr_bytes)
+        for index, (case, (status, event)) in enumerate(zip(evidence, assigned, strict=True)):
+            trace = traces.get(index, "")
+            common = {
+                "case_id": case.case_id,
+                "raw_sha256": _sha256_bytes(case.raw.encode("utf-8")),
+                "exit_code": completed.returncode,
+                "stderr": stderr,
+                "trace_exit_code": trace_exit_code if index in traced else None,
+                "trace": trace,
+                "diagnostics": _diagnostic_lines(stderr + "\n" + trace),
+                "warnings": _warning_lines(stderr + "\n" + trace),
+                "duration_ms": self._elapsed(started),
+            }
+            if status == "rejected":
+                results.append(MpObservedCase(**common, status="rejected"))
+                continue
+            actual = {key: value for key, value in event.items() if key not in automatic}
+            results.append(MpObservedCase(**common, status="normalized", actual_event=actual))
+        return results
+
+    def _trace_batch(
+        self,
+        evidence: Sequence[MpEvidenceCase],
+        config: MpSiemSdkConfig,
+        graph: Path,
+        raw_path: Path,
+        batch_dir: Path,
+        deadline: _Deadline,
+        traced: list[int],
+    ) -> tuple[int, dict[int, str]]:
+        """Read official per-input trace sections from one streaming trace process."""
+        command = [
+            os.fspath(config.normalizer_cli),
+            "--raw",
+            "--mime=text/plain",
+            "--trace",
+            f"--not-norm={batch_dir / 'trace-not-normalized.json'}",
+            os.fspath(graph),
+        ]
+        timeout = deadline.process_timeout(config.timeout_seconds)
+        if timeout is None:
+            raise ValueError("mp_sdk_timeout:overall")
+        with raw_path.open("rb") as stdin:
+            completed = self._runner(
+                command,
+                stdin=stdin,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=timeout,
+                check=False,
+                shell=False,
+                text=False,
+            )
+        if completed.returncode != 0:
+            raise ValueError("mp_sdk_process_failed:trace_returncode")
+        text = _decode(_captured_output(completed, "stdout"))
+        matches = list(_TRACE_SECTION.finditer(text))
+        wanted = set(traced)
+        traces = {}
+        for position, match in enumerate(matches):
+            index = int(match.group(1)) - 1
+            if index not in wanted or index in traces:
+                continue
+            end = matches[position + 1].start() if position + 1 < len(matches) else len(text)
+            section = text[match.start():end]
+            traces[index] = (
+                "[normalizer --trace stdout]\n"
+                + _bounded_stderr(section.encode("utf-8"))
+                + "\n[normalizer --trace stderr]\n"
+                + _bounded_stderr(_captured_output(completed, "stderr"))
+            )
+        if set(traces) != wanted or not 0 <= min(wanted, default=0) < len(evidence):
+            raise ValueError("mp_sdk_invalid_output:trace_case_map")
+        return completed.returncode, traces
 
     def _observe_case(
         self,

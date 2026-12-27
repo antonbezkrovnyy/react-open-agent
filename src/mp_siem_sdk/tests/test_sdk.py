@@ -31,15 +31,35 @@ class FakeRunner:
                 )
             return subprocess.CompletedProcess(command, self.rcc_returncode, stdout=b"Build success\nTotal warnings: 0\nTotal errors: 0\n")
         if "--trace" in command:
+            raws = kwargs["stdin"].read().decode("utf-8").splitlines()
+            if len(raws) > 1:
+                trace = "".join(f"---#{index}---\nSUCCESS\n" for index in range(1, len(raws) + 1))
+                return subprocess.CompletedProcess(command, 0, stdout=trace.encode(), stderr=b"")
             return subprocess.CompletedProcess(command, 0, stdout=b"trace: formula path\n", stderr=b"")
-        raw = kwargs["stdin"].read().decode("utf-8").removesuffix("\n")
+        raws = kwargs["stdin"].read().decode("utf-8").splitlines()
         not_normalized = next(Path(item.split("=", 1)[1]) for item in command if item.startswith("--not-norm="))
-        if raw in self.rejected:
-            not_normalized.write_text('{"raw":"rejected"}', encoding="utf-8")
-            return subprocess.CompletedProcess(command, 0, stderr=b"Normalized: 0 (0.00%)\nNot normalized: 1 (100.00%)\nTotal: 1\n")
-        event = self.expected_by_raw[raw]
-        kwargs["stdout"].write(json.dumps(event).encode("utf-8"))
-        return subprocess.CompletedProcess(command, 0, stderr=b"Normalized: 1 (100.00%)\nNot normalized: 0 (0.00%)\nTotal: 1\n")
+        if len(raws) == 1:
+            raw = raws[0]
+            if raw in self.rejected:
+                not_normalized.write_text('{"raw":"rejected"}', encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0, stderr=b"Normalized: 0 (0.00%)\nNot normalized: 1 (100.00%)\nTotal: 1\n")
+            event = self.expected_by_raw[raw]
+            kwargs["stdout"].write(json.dumps(event).encode("utf-8"))
+            return subprocess.CompletedProcess(command, 0, stderr=b"Normalized: 1 (100.00%)\nNot normalized: 0 (0.00%)\nTotal: 1\n")
+        rejected_count = 0
+        for raw in raws:
+            if raw in self.rejected:
+                rejected_count += 1
+                with not_normalized.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps({"body": raw}) + "\n")
+                continue
+            kwargs["stdout"].write(json.dumps({**self.expected_by_raw[raw], "body": raw}).encode() + b"\n")
+        normalized_count = len(raws) - rejected_count
+        stats = (
+            f"Normalized: {normalized_count} (0.00%)\n"
+            f"Not normalized: {rejected_count} (0.00%)\nTotal: {len(raws)}\n"
+        ).encode()
+        return subprocess.CompletedProcess(command, 0, stderr=stats)
 
 
 def config(tmp_path: Path) -> MpSiemSdkConfig:
@@ -48,7 +68,7 @@ def config(tmp_path: Path) -> MpSiemSdkConfig:
     normalizer.write_bytes(b"")
     rcc.write_bytes(b"")
     taxonomy = tmp_path / "taxonomy.json"
-    taxonomy.write_text('{"time":{"auto":false},"uuid":{"auto":true}}', encoding="utf-8")
+    taxonomy.write_text('{"time":{"auto":false},"uuid":{"auto":true},"body":{"auto":true}}', encoding="utf-8")
     return MpSiemSdkConfig(normalizer_cli=normalizer, rcc=rcc, taxonomy=taxonomy, knowledge_base=tmp_path)
 
 

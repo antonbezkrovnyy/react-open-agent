@@ -5,8 +5,24 @@ description = "Official MP SIEM SDK orchestration and documentation search for a
 requires-python = ">=3.14"
 dependencies = ["pydantic>=2.12,<3"]
 
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+mp-siem-sdk-api = "mp_siem_sdk.entrypoints.api:main"
+
 [dependency-groups]
-dev = ["pytest>=9.0.2", "ruff>=0.15", "pyright>=1.1.400"]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.15",
+    "pyright>=1.1.400",
+    "fastapi>=0.168.3",
+    "uvicorn>=0.58.0",
+    "httpx2>=2.16.2,<3",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

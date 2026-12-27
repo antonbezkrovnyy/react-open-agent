@@ -5,12 +5,14 @@ import os
 from pathlib import Path
 import threading
 
+from mp_siem_sdk.services.client import LocalMpSiemSdk, MpSdkClient
 from mp_siem_sdk.services.reference import MpReferenceSearch
+from mp_siem_sdk.services.remote import RemoteMpSiemSdk
 from mp_siem_sdk.services.semantic import EmbeddingClient
 from mp_siem_sdk.services.validate import MpSiemSdk
 
 _lock = threading.RLock()
-_sdk: MpSiemSdk | None = None
+_sdk: MpSdkClient | None = None
 _reference_searches: dict[tuple[Path, str, str], MpReferenceSearch] = {}
 
 
@@ -27,12 +29,12 @@ def _provider_identity(client: EmbeddingClient | None) -> str:
     return f"{client_type}:{base_url}:{key_hash}"
 
 
-def get_mp_siem_sdk() -> MpSiemSdk:
-    """Reuse compilation/replay caches across parser, normalization and taxonomy calls."""
+def get_mp_siem_sdk() -> MpSdkClient:
+    """Reuse one explicit local or remote SDK client across all agent wrappers."""
     global _sdk
     with _lock:
         if _sdk is None:
-            _sdk = MpSiemSdk()
+            _sdk = RemoteMpSiemSdk.from_env() if os.getenv("MP_SIEM_SDK_URL") else LocalMpSiemSdk(MpSiemSdk())
         return _sdk
 
 

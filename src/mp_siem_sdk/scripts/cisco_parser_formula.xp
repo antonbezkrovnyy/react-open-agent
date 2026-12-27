@@ -1,0 +1,3 @@
+TEXT = '{"<" $pri = NUMBER ">" $ts = DATETIME_SYSLOG $devip = IPV4 ":" "%ASA-" $sev = NUMBER "-106100" ":" "access-list" $acl = WORD "denied" $proto = WORD $srcif = WORD "/" $srcip = IPV4 "(" $srcport = NUMBER ")" "->" $dstif = WORD "/" $dstip = IPV4 "(" $dstport = NUMBER ")" "hit-cnt" $hitcnt = NUMBER "first" "hit" "[" $h1 = WORD "," $h2 = WORD "]"}'
+msgid = "106100"
+time = $ts

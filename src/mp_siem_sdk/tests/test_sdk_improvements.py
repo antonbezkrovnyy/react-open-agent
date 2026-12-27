@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -47,21 +48,41 @@ class Runner:
         if "--trace" in command:
             if self.timeout_stage == "trace":
                 raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            raws = kwargs["stdin"].read().decode("utf-8").splitlines()
+            if len(raws) > 1:
+                trace = "".join(f"---#{index}---\nSUCCESS\n" for index in range(1, len(raws) + 1))
+                return subprocess.CompletedProcess(command, 0, stdout=trace.encode(), stderr=b"")
             return subprocess.CompletedProcess(command, 0, stdout=b"trace: normalization path\n", stderr=b"")
         self.replay_calls += 1
         if self.timeout_stage == "replay":
             raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-        raw = kwargs["stdin"].read().decode("utf-8").removesuffix("\n")
+        raws = kwargs["stdin"].read().decode("utf-8").splitlines()
         not_normalized = next(Path(item.split("=", 1)[1]) for item in command if item.startswith("--not-norm="))
-        if raw in self.rejected:
-            not_normalized.write_text('{"raw":"rejected"}', encoding="utf-8")
-            return subprocess.CompletedProcess(command, 0, stderr=self.normalizer_stderr or REJECTED_STATS)
-        kwargs["stdout"].write(json.dumps(self.events[raw]).encode("utf-8"))
-        return subprocess.CompletedProcess(
-            command,
-            self.normalizer_returncode,
-            stderr=self.normalizer_stderr or NORMALIZED_STATS,
-        )
+        if len(raws) == 1:
+            raw = raws[0]
+            if raw in self.rejected:
+                not_normalized.write_text('{"raw":"rejected"}', encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0, stderr=self.normalizer_stderr or REJECTED_STATS)
+            kwargs["stdout"].write(json.dumps(self.events[raw]).encode("utf-8"))
+            return subprocess.CompletedProcess(
+                command,
+                self.normalizer_returncode,
+                stderr=self.normalizer_stderr or NORMALIZED_STATS,
+            )
+        rejected_count = 0
+        for raw in raws:
+            if raw in self.rejected:
+                rejected_count += 1
+                with not_normalized.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps({"body": raw}) + "\n")
+                continue
+            kwargs["stdout"].write(json.dumps({**self.events[raw], "body": raw}).encode() + b"\n")
+        normalized_count = len(raws) - rejected_count
+        stats = self.normalizer_stderr or (
+            f"Normalized: {normalized_count} (0.00%)\n"
+            f"Not normalized: {rejected_count} (0.00%)\nTotal: {len(raws)}\n"
+        ).encode()
+        return subprocess.CompletedProcess(command, self.normalizer_returncode, stderr=stats)
 
 
 def make_config(tmp_path: Path, **changes) -> MpSiemSdkConfig:
@@ -70,12 +91,14 @@ def make_config(tmp_path: Path, **changes) -> MpSiemSdkConfig:
     normalizer.write_bytes(b"")
     rcc.write_bytes(b"")
     taxonomy = tmp_path / "taxonomy.json"
-    taxonomy.write_text('{"time":{"auto":false},"uuid":{"auto":true}}', encoding="utf-8")
+    taxonomy.write_text('{"time":{"auto":false},"uuid":{"auto":true},"body":{"auto":true}}', encoding="utf-8")
     values = {
         "normalizer_cli": normalizer,
         "rcc": rcc,
         "taxonomy": taxonomy,
         "knowledge_base": tmp_path,
+        "process_retries": 0,
+        "retry_backoff_seconds": 0,
     }
     values.update(changes)
     return MpSiemSdkConfig(**values)
@@ -85,18 +108,18 @@ def case(case_id="safe", raw="raw", **changes):
     return MpEvidenceCase(case_id=case_id, raw=raw, **changes)
 
 
-def test_case_directories_are_indexed_and_duplicate_ids_are_rejected(tmp_path: Path) -> None:
+def test_batch_uses_one_safe_process_and_duplicate_ids_are_rejected(tmp_path: Path) -> None:
     runner = Runner(events={"one": {"v": 1}, "two": {"v": 2}})
     sdk = MpSiemSdk(runner=runner)
     evidence = [case("../outside", "one"), case("folder/child", "two")]
     report = sdk.validate("formula", evidence, make_config(tmp_path))
     assert report.ok
     runtime_commands = [command for command in runner.commands[1:] if "--trace" not in command]
-    case_directories = [
-        Path(next(item.split("=", 1)[1] for item in command if item.startswith("--not-norm="))).parent.name
-        for command in runtime_commands
-    ]
-    assert case_directories == ["000000", "000001"]
+    assert len(runtime_commands) == 1
+    batch_directory = Path(next(
+        item.split("=", 1)[1] for item in runtime_commands[0] if item.startswith("--not-norm=")
+    )).parent
+    assert batch_directory.name == "batch"
     assert not (tmp_path / "outside").exists()
 
     duplicate = sdk.validate("formula", [case("same"), case("same")], make_config(tmp_path))
@@ -152,6 +175,74 @@ def test_compile_and_replay_timeouts_are_specific_and_bounded(tmp_path: Path) ->
     assert traced.cases[0].status == "error"
 
 
+def test_transient_rcc_failure_retries_within_deadline(tmp_path: Path) -> None:
+    class FlakyRcc(Runner):
+        def __init__(self):
+            super().__init__()
+            self.failures = 1
+
+        def __call__(self, command, **kwargs):
+            if command[0].endswith("rcc") and self.failures:
+                self.failures -= 1
+                self.rcc_calls += 1
+                self.commands.append(command)
+                self.kwargs.append(kwargs)
+                raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            return super().__call__(command, **kwargs)
+
+    runner = FlakyRcc()
+    config = make_config(tmp_path, process_retries=2, retry_backoff_seconds=0)
+    compiled = MpSiemSdk(runner=runner).compile_formula("formula", config)
+    assert compiled.ok is True
+    assert compiled.attempts == 2
+    assert runner.rcc_calls == 2
+
+
+def test_transient_normalizer_returncode_retries_official_replay(tmp_path: Path) -> None:
+    class FlakyNormalizer(Runner):
+        def __call__(self, command, **kwargs):
+            result = super().__call__(command, **kwargs)
+            if not command[0].endswith("rcc") and "--trace" not in command:
+                self.normalizer_returncode = 0
+            return result
+
+    runner = FlakyNormalizer()
+    runner.normalizer_returncode = 7
+    sdk = MpSiemSdk(runner=runner)
+    config = make_config(tmp_path, process_retries=2, retry_backoff_seconds=0)
+    compiled = sdk.compile_formula("formula", config)
+    assert compiled.artifact is not None
+    replayed = sdk.replay(compiled.artifact, [case()], config)
+    assert replayed.ok is True
+    assert replayed.attempts == 2
+    assert replayed.cases[0].status == "normalized"
+    assert runner.replay_calls == 2
+
+
+def test_formula_and_semantic_failures_are_not_retried(tmp_path: Path) -> None:
+    class RejectedRcc(Runner):
+        def __call__(self, command, **kwargs):
+            if command[0].endswith("rcc"):
+                self.rcc_calls += 1
+                return subprocess.CompletedProcess(command, 3, stdout=b"invalid formula", stderr=b"")
+            return super().__call__(command, **kwargs)
+
+    runner = RejectedRcc()
+    config = make_config(tmp_path, process_retries=2, retry_backoff_seconds=0)
+    compiled = MpSiemSdk(runner=runner).compile_formula("formula", config)
+    assert compiled.ok is False
+    assert compiled.errors == ["mp_sdk_rcc_failed:3"]
+    assert compiled.attempts == 1
+    assert runner.rcc_calls == 1
+
+    runner = Runner(rejected={"raw"})
+    report = MpSiemSdk(runner=runner).validate("formula", [case()], config)
+    assert report.ok is False
+    assert report.errors == ["mp_sdk_expected_normalized"]
+    assert report.attempts == {}
+    assert runner.replay_calls == 1
+
+
 def test_default_runner_bounds_live_output_and_preserves_trailing_statistics() -> None:
     script = (
         "import sys; sys.stderr.write('x' * 100000 + "
@@ -176,6 +267,58 @@ def test_normalized_success_skips_extra_trace_process(tmp_path: Path) -> None:
     assert report.ok
     assert all("--trace" not in command for command in runner.commands[1:])
     assert runner.replay_calls == 1
+
+
+def test_batch_replay_preserves_case_order_and_uses_single_process(tmp_path: Path) -> None:
+    runner = Runner(
+        events={"one": {"v": 1}, "two": {"v": 2}, "three": {"v": 3}},
+        rejected={"two"},
+    )
+    sdk = MpSiemSdk(runner=runner)
+    config = make_config(tmp_path)
+    compiled = sdk.compile_formula("formula", config)
+    assert compiled.artifact is not None
+    evidence = [case("first", "one"), case("second", "two"), case("third", "three")]
+
+    replayed = sdk.replay(compiled.artifact, evidence, config)
+
+    assert replayed.ok
+    assert runner.replay_calls == 1
+    assert [item.case_id for item in replayed.cases] == ["first", "second", "third"]
+    assert [item.status for item in replayed.cases] == ["normalized", "rejected", "normalized"]
+    assert [item.actual_event for item in replayed.cases] == [{"v": 1}, None, {"v": 3}]
+    assert len([command for command in runner.commands if "--trace" in command]) == 1
+
+
+def test_inconsistent_batch_output_falls_back_to_isolated_cases(tmp_path: Path) -> None:
+    class BrokenBatchRunner(Runner):
+        def __call__(self, command, **kwargs):
+            if not command[0].endswith("rcc") and "--trace" not in command:
+                raws = kwargs["stdin"].read().decode("utf-8").splitlines()
+                if len(raws) > 1:
+                    self.replay_calls += 1
+                    kwargs["stdout"].write(b'{"body":"one","v":1}\n')
+                    return subprocess.CompletedProcess(
+                        command,
+                        0,
+                        stderr=b"Normalized: 3 (100.00%)\nNot normalized: 0 (0.00%)\nTotal: 3\n",
+                    )
+                kwargs["stdin"] = io.BytesIO(("\n".join(raws) + "\n").encode())
+            return super().__call__(command, **kwargs)
+
+    runner = BrokenBatchRunner(events={"one": {"v": 1}, "two": {"v": 2}, "three": {"v": 3}})
+    sdk = MpSiemSdk(runner=runner)
+    config = make_config(tmp_path)
+    compiled = sdk.compile_formula("formula", config)
+    assert compiled.artifact is not None
+    evidence = [case("first", "one"), case("second", "two"), case("third", "three")]
+
+    replayed = sdk.replay(compiled.artifact, evidence, config)
+
+    assert replayed.ok
+    assert runner.replay_calls == 4
+    assert [item.status for item in replayed.cases] == ["normalized"] * 3
+    assert [item.actual_event for item in replayed.cases] == [{"v": 1}, {"v": 2}, {"v": 3}]
 
 
 def test_runtime_trace_exit_stderr_and_warning_filtering(tmp_path: Path) -> None:

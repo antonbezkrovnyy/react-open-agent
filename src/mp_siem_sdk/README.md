@@ -7,9 +7,11 @@ taxonomy. Пакет не реализует XP и не заменяет офи�
 
 - `MpSiemSdk.validate(formula, evidence, config)` сохраняет прежний one-call контракт:
   - записывает formula во временную изолированную папку и вызывает `rcc --lang=normalization`;
-  - запускает normalization для каждого RAW в безопасной indexed case directory; дополнительный
-    `normalizer-cli --trace` pass по умолчанию нужен только rejected/error outcomes (trace stdout не
-    подменяет normalized JSON, для normalized events второй процесс не создаётся);
+  - для нескольких RAW использует official streaming batch: один normalization process на evidence-batch,
+    точное сопоставление normalized/rejected JSONL по исходному `body`, сверка статистики и один batch trace
+    с секциями `#N`; при неполном/несогласованном output выполняется fallback к изолированным indexed cases.
+    Trace по умолчанию нужен только rejected/error outcomes (trace stdout не подменяет normalized JSON,
+    для normalized events второй процесс не создаётся);
   - ограничивает formula/RAW/graph/output bytes, число cases, каждый процесс и общий deadline;
   - возвращает typed `MpValidationReport` с per-stage timings, config/environment fingerprints,
     graph/replay результатами, per-case events, exit code/stderr, exact `field_diffs` и bounded
@@ -25,7 +27,9 @@ taxonomy. Пакет не реализует XP и не заменяет офи�
   с `next_offset`/`previous_offset`/`truncated`; immutable manifest/document snapshots кешируются.
   Опциональный injected embedding provider добавляет hybrid ranking с Euclidean/finite vector checks,
   обновлением changed documents и model+endpoint+credential-hash cache identity; `provider_mode` честно
-  сообщает `lexical`, `hybrid` или `lexical_fallback:<диагноз>`.
+  сообщает `lexical`, `hybrid` или `lexical_fallback:<диагноз>`. Index batches ограничены 32 documents и
+  100k символов. `MP_SIEM_EMBEDDINGS_PATH` включает атомарный persistent dump с model/content hashes/vectors:
+  неизменённые documents не отправляются в embedding API повторно, changed documents переиндексируются точечно.
 - `config_from_env()` — конфигурация SDK путей и resource limits контроллера, без передачи host paths модели.
 - Process-wide `get_mp_siem_sdk()` и `get_reference_search()` переиспользуют caches между всеми тремя
   агентами; `reset_shared_instances()` предназначен только для изолированных тестов.
@@ -69,6 +73,8 @@ MP_SIEM_SDK_LIB_PATH      = /path/to/macros
 MP_SIEM_SDK_DOTNET_ROOT   = /path/to/dotnet
 MP_SIEM_SDK_TIMEOUT_SECONDS = 30
 MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS = 120
+MP_SIEM_SDK_PROCESS_RETRIES = 2
+MP_SIEM_SDK_RETRY_BACKOFF_SECONDS = 0.2
 MP_SIEM_SDK_MAX_CASES = 100
 MP_SIEM_SDK_MAX_FORMULA_BYTES = 1000000
 MP_SIEM_SDK_MAX_RAW_BYTES = 1000000
@@ -77,6 +83,41 @@ MP_SIEM_SDK_MAX_SUPPORT_FILE_BYTES = 16000000
 MP_SIEM_SDK_MAX_OUTPUT_BYTES = 16000000
 MP_SIEM_SDK_TRACE_REJECTED_ONLY = true
 ```
+
+Transient `mp_sdk_process_failed:*` и `mp_sdk_timeout:*` получают до `process_retries` дополнительных
+попыток с exponential backoff внутри общего deadline. Формульные `mp_sdk_rcc_failed`, evidence rejection,
+semantic mismatch и malformed output не повторяются. Compile/replay reports содержат `attempts` только
+когда потребовался retry; у validation attempts разделены по стадиям, у remote transport — отдельно.
+
+### Remote sidecar
+
+Для shared MP Compose все три агента используют один sidecar. В remote mode `config_from_env()`
+принимает только profile и resource limits; локальные executable/KB paths не требуются:
+
+```text
+MP_SIEM_SDK_URL = http://mp-siem-sdk:8870
+MP_SIEM_SDK_PROFILE = mp_siem_28.0  # либо mp_siem_8.0 после official 8.0 artifacts
+MP_SIEM_SDK_API_BEARER_TOKEN = optional
+```
+
+Sidecar предоставляет `GET /health/ready` и `POST /v1/validate|compile|replay|compare`. Один instance
+имеет один active profile; server-side executable/taxonomy/KB paths не принимаются от caller. Graph bytes
+передаются Base64 только в transport и восстанавливаются как `MpGraphArtifact`. Canonical XP по-прежнему
+сохраняет Taxonomy в `taxonomy_mp_xp_artifacts`; sidecar БД и formula store не имеет.
+
+`Dockerfile` — единственный образ с .NET 10 Linux, Wine и официальным SDK. Entrypoint выполняет
+`rcc --version` и `normalizer-cli --version` до readiness, чтобы инициализация Wine prefix не расходовала
+timeout первого replay. `compose.mp.yaml` подключает sidecar ко всем трём агентам; Native Compose его не использует. Для сборки задайте
+`MP_SIEM_SDK_DIST_HOST_DIR` на каталог с `PTSIEMSDK_GUI.5.2.4.1483-28.0.tar.gz` и запустите:
+
+```powershell
+docker compose -f compose.yaml -f compose.mp.yaml up -d --build --wait
+```
+
+Подтверждённый sidecar smoke `tmp/sidecar-smoke-19cc1e2b/summary.json`: direct official replay,
+отдельные agent-facing replay Parser/Normalization/Taxonomy, 3 concurrent clients и повтор после
+restart — все `ok=true` с exact positive и двумя rejected cases. Это не MP import acceptance и не
+полный live/corpus acceptance.
 
 Если `schema`/`appendix` не заданы, используются `{}` и пустой файл соответственно. Это подходит
 для текущего closed subset без табличных списков и automatic host assignment, но не должно молча

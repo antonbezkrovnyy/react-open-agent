@@ -1,0 +1,38 @@
+TEXT = '{"<" $pri = NUMBER ">" $ts = DATETIME_SYSLOG $devip = IPV4 ":" "%ASA-" $sev = NUMBER "-106100" ":" "access-list" $acl = WORD "denied" $proto = WORD $srcif = WORD "/" $srcip = IPV4 "(" $srcport = NUMBER ")" "->" $dstif = WORD "/" $dstip = IPV4 "(" $dstport = NUMBER ")" "hit-cnt" $hitcnt = NUMBER "first" "hit" "[" $h1 = WORD "," $h2 = WORD "]"}'
+$imp = switch $sev
+     case 0 "high"
+     case 1 "high"
+     case 2 "high"
+     case 3 "high"
+     case 4 "medium"
+     case 5 "low"
+     case 6 "info"
+     case 7 "info"
+endswitch
+id = "PT_Cisco_ASA_syslog_ACCESS_LIST_DENIED_FIRST_HIT"
+time = $ts + (-10800)
+msgid = "106100"
+event_src.vendor = "cisco"
+event_src.title = "asa"
+event_src.category = "Firewall"
+event_src.ip = $devip
+action = "deny"
+object = "connection"
+status = "success"
+importance = $imp
+category.generic = "Access"
+category.high = "Authorization"
+category.low = "Network"
+subject = "rule"
+subject.name = $acl
+protocol = $proto
+src.ip = $srcip
+src.port = $srcport
+dst.ip = $dstip
+dst.port = $dstport
+interface = $srcif
+count.packets = $hitcnt
+datafield1 = $h1
+datafield2 = $h2
+datafield3 = "first_hit"
+datafield4 = $dstif
