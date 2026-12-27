@@ -262,6 +262,8 @@ docker compose -f compose.yaml -f compose.mp.yaml up -d --build --wait
 ```
 
 `compose.mp.yaml` поднимает один `mp-siem-sdk` sidecar с одним active profile для всех трёх агентов.
+Сам оверлей режимы не выбирает: `PARSER_TARGET_MODE`/`NORMALIZATION_MODE`/`TAXONOMY_MODE`/`TAXONOMY_TARGET_MODE`
+задаются до `up` (или через `AGENT_ENV_FILE`); с оверлеем можно поднимать и native-процессы для local dev.
 Официальный managed `rcc` работает на .NET 10 Linux с отключённым Windows ReadyToRun, официальный native
 `normalizer-cli.exe` — под Wine. Caller передаёт только profile и limits; SDK/taxonomy/KB paths принадлежат
 sidecar. Archive/component hashes доступны в его manifest, канонический XP сохраняется только Taxonomy.
