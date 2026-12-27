@@ -383,6 +383,8 @@ class RuntimeMpTaxonomy:
                 "parser_id": parser.parser_id,
                 "family": parser.family,
                 "description": parser.description,
+                "formula": getattr(parser, "formula", ""),
+                "formula_sha256": getattr(parser, "formula_sha256", ""),
                 "parser_release": self.normalization_service.parser_snapshot.version,
                 "normalization_release": self.normalization_service.snapshot.version,
             },

@@ -168,6 +168,11 @@ def _publish_mp_candidate(service: RuntimeMpTaxonomy, record: dict, normalized: 
         taxonomy=service.taxonomy,
         formula=formula,
         expected_event=preview["event"],
+        parser_observation=(
+            getattr(parser, "observation", None)
+            if getattr(parser, "raw", None) == observation.raw_evidence
+            else None
+        ),
     )
     if not prepared.get("ok"):
         raise RuntimeError(str(prepared.get("error") or "taxonomy_mp_validation_failed"))

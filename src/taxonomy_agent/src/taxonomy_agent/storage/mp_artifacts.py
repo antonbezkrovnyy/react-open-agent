@@ -81,6 +81,20 @@ def get_artifact(session: Session, artifact_id: str) -> MpXpArtifact | None:
     return None if record is None else _serialize(record)
 
 
+def get_artifact_for_release(session: Session, parser_id: str, taxonomy_release: int) -> MpXpArtifact | None:
+    """Return the single active artifact owned by one parser and taxonomy release."""
+    record = session.scalar(
+        select(TaxonomyMpXpArtifactRecord)
+        .where(
+            TaxonomyMpXpArtifactRecord.parser_id == parser_id,
+            TaxonomyMpXpArtifactRecord.taxonomy_release == taxonomy_release,
+        )
+        .order_by(TaxonomyMpXpArtifactRecord.created_at.desc())
+        .limit(1)
+    )
+    return None if record is None else _serialize(record)
+
+
 def list_artifacts(
     session: Session,
     *,

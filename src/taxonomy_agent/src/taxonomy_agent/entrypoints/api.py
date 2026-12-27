@@ -41,6 +41,7 @@ from taxonomy_agent.services.authoring import AuthoringMpTaxonomy, AuthoringNati
 from taxonomy_agent.services import factory_requirements as factory_requirement_service
 from taxonomy_agent.services.research import list_feedback
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
+from taxonomy_agent.services.mp_normalization import MpNormalizationError, build_mp_taxonomy_service
 from taxonomy_agent.services import analysis as analysis_service
 from taxonomy_agent.services import mp_artifacts as mp_artifact_service
 from taxonomy_agent.services import traces as trace_service
@@ -54,6 +55,11 @@ class MapRequest(BaseModel):
     normalization: NormalizationResult = Field(description="Complete typed result returned by the normalization API")
     parser_release: int = Field(ge=0, description="Parser release that produced the captures")
     normalization_release: int = Field(ge=0, description="Normalization release that produced the normalized fields")
+    parser_formula_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Exact MP Parser formula revision returned by /v1/parse; required for MP map and research",
+    )
 
 
 class FactoryMapRequest(MapRequest):
@@ -202,10 +208,30 @@ def create_app(
     validate_api_mode(settings.mode, settings.target_mode)
     bearer = HTTPBearer(auto_error=False)
 
-    def runtime_service() -> RuntimeMpTaxonomy:
+    def runtime_service(request: MapRequest | None = None) -> RuntimeMpTaxonomy:
         # Upstream parser/normalization releases may change while this process stays alive.
         if taxonomy_service is not None:
             return cast(RuntimeMpTaxonomy, taxonomy_service)
+        if request is not None and settings.selected_target_mode == "mp":
+            if request.parser_formula_sha256 is None:
+                raise MpNormalizationError({
+                    "ok": False,
+                    "error": "invalid_tool_arguments",
+                    "details": ["parser_formula_sha256 is required for MP map and research"],
+                })
+            service, error = build_mp_taxonomy_service(
+                parser_url=settings.parser_url,
+                parser_id=request.normalization.parser_id,
+                raw=request.normalization.raw,
+                formula_sha256=request.parser_formula_sha256,
+                taxonomy=settings.selected_taxonomy,
+                client=parser_client,
+                current_observation=None,
+            )
+            if error is not None:
+                raise MpNormalizationError(error)
+            assert service is not None
+            return service
         return RuntimeMpTaxonomy(taxonomy=settings.selected_taxonomy)
 
     def factory_runtime_service() -> RuntimeNativeTaxonomy:
@@ -272,6 +298,7 @@ def create_app(
             yield
         finally:
             normalization_client.close()
+            parser_client.close()
 
     app = FastAPI(
         title="Taxonomy Agent Runtime API",
@@ -401,7 +428,10 @@ def create_app(
     else:
         @app.post("/v1/map", dependencies=[Depends(authorize), Depends(require_mp_mode)])
         def map_normalized(request: MapRequest, http_request: HttpRequest) -> dict:
-            service = runtime_service()
+            try:
+                service = runtime_service(request)
+            except MpNormalizationError as error:
+                return _with_run_id(error.payload, http_request)
             result = service.map_normalized(
                 request.normalization,
                 parser_release=request.parser_release,
@@ -622,7 +652,10 @@ def create_app(
                 "research": result,
                 "trace_id": trajectory.trace_id,
             }, http_request)
-        service = runtime_service()
+        try:
+            service = runtime_service(request)
+        except MpNormalizationError as error:
+            return _with_run_id(error.payload, http_request)
         stale_mappings = [
             item.parser_id
             for item in getattr(service.load_active(), "mappings", [])
@@ -637,7 +670,7 @@ def create_app(
                     "stale_mappings": stale_mappings,
                     "maintenance": maintenance,
                 }
-            service = runtime_service()
+            service = runtime_service(request)
         runner = research_runner or AuthoringMpTaxonomy(service).research
         trace_path = Path(settings.trace_dir) / f"{uuid4().hex}.jsonl"
         trajectory = None
@@ -968,6 +1001,10 @@ def create_app(
 
     normalization_client = httpx.Client(
         timeout=3600,
+        headers={"Authorization": f"Bearer {settings.bearer_token}"} if settings.bearer_token else {},
+    )
+    parser_client = httpx.Client(
+        timeout=120,
         headers={"Authorization": f"Bearer {settings.bearer_token}"} if settings.bearer_token else {},
     )
 

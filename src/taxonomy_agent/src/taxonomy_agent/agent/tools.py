@@ -1,6 +1,8 @@
 """Public taxonomy agent tools with typed results and explicit mutation metadata."""
 
 import functools
+import hashlib
+import json
 from typing import Literal
 
 from langchain_core.messages import ToolMessage
@@ -108,6 +110,7 @@ def build_tools(
 ) -> list:
     validate_target_mode(target_mode)
     cases = TaxonomyCaseService(service, target_mode=target_mode)
+    failed_validations: set[str] = set()
 
     @registry_tool()
     def inspect_normalization(
@@ -370,7 +373,15 @@ def build_tools(
     @registry_tool()
     def validate_mp_formula(formula: str, evidence: list[MpEvidenceCase]) -> dict:
         """Builds/replays XP; on failure use exact rcc diagnostics, never blind formula bisection."""
+        signature = hashlib.sha256(json.dumps({
+            "formula": formula,
+            "evidence": [case.model_dump(mode="json") for case in evidence],
+        }, sort_keys=True).encode("utf-8")).hexdigest()
+        if signature in failed_validations:
+            return _with_recovery("taxonomy_mp_repeated_validation", stop_required=True)
         report = get_mp_siem_sdk().validate(formula, evidence, config_from_env())
+        if not report.ok:
+            failed_validations.add(signature)
         return report.model_dump(mode="json")
 
     tools = [

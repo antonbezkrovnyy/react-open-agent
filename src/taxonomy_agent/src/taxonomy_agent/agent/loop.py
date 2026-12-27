@@ -2,7 +2,7 @@
 
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -10,7 +10,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
 from agent_core.compaction import compaction_middleware
-from agent_core.limits import limits_stop
+from agent_core.limits import AgentLimits, AgentMetrics, limits_stop
 from agent_core.loop import RunState, recover_partial_messages, scan_tool_messages
 from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.trajectory import TrajectoryRecorder
@@ -26,7 +26,11 @@ from taxonomy_agent.agent.validation import completion_recovery, final_content, 
 from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.services.cases import TaxonomyCaseService
-from taxonomy_agent.services.mp_artifacts import prepare_mp_artifact, store_unchanged_mp_artifact
+from taxonomy_agent.services.mp_artifacts import (
+    get_mp_artifact_for_release,
+    prepare_mp_artifact,
+    store_unchanged_mp_artifact,
+)
 from taxonomy_agent.services.research import finish_research, resolve_recovered, runner_problem, start_research
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 
@@ -172,7 +176,7 @@ def _execute(
     run_state = RunState()
     recovered_terminal_submission = False
     scanned = len(messages)
-    limits = agent_limits()
+    limits = cast(AgentLimits, agent_limits())
     started = time.monotonic()
 
     for attempt in range(1, MAX_COMPLETION_ATTEMPTS + 1):
@@ -183,7 +187,7 @@ def _execute(
             completion_error = None
             resolve_recovered(runner_feedback_ids, "Validated terminal submit recovered from the current run.")
             break
-        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(cast(AgentMetrics, metrics), run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             completion_error = exceeded
@@ -234,7 +238,7 @@ def _execute(
             completion_error = None
             resolve_recovered(runner_feedback_ids, "Validated terminal submit accepted without another model call.")
             break
-        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(cast(AgentMetrics, metrics), run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             response_data = terminal_submission()
@@ -360,9 +364,17 @@ def _execute(
     mp_artifact = None
     mp_artifact_report = None
     candidate = session.candidate()
+    active = service.load_active()
+    active_mp_artifact = None
+    if valid and allow_publish and target_mode == "mp" and candidate.content_hash == active.content_hash:
+        active_mp_artifact = get_mp_artifact_for_release(parser_id, active.version)
     if valid and allow_publish and target_mode == "mp":
         submitted_case = case_service.get_case(case_id) if case_id is not None else None
-        formula = None if submitted_case is None else submitted_case["form"].get("mp_formula")
+        formula = (
+            active_mp_artifact.formula.decode("utf-8")
+            if active_mp_artifact is not None
+            else None if submitted_case is None else submitted_case["form"].get("mp_formula")
+        )
         if not formula:
             if target_mode == "mp":
                 valid = False
@@ -385,14 +397,18 @@ def _execute(
                 taxonomy=service.taxonomy,
                 formula=formula,
                 expected_event=preview_result["event"],
+                parser_observation=(
+                    getattr(parser, "observation", None)
+                    if parser is not None and getattr(parser, "raw", None) == session.observation.raw_evidence
+                    else None
+                ),
             )
             if not mp_artifact_report.get("ok"):
                 valid = False
                 completion_error = mp_artifact_report.get("error", "taxonomy_mp_validation_failed")
             else:
-                mp_artifact = mp_artifact_report["artifact"]
+                mp_artifact = active_mp_artifact or mp_artifact_report["artifact"]
     if valid and allow_save:
-        active = service.load_active()
         if active.content_hash != session.base.content_hash:
             valid = False
             completion_error = "stale_taxonomy_draft"
@@ -430,6 +446,13 @@ def _execute(
             if not publish_result.get("ok"):
                 valid = False
                 completion_error = "taxonomy_release_not_published"
+        elif valid and allow_publish and active_mp_artifact is not None:
+            publish_result = {
+                "ok": True,
+                "status": "unchanged",
+                "version": active.version,
+                "mp_artifact": active_mp_artifact.public_dict(),
+            }
         elif valid and allow_publish and mp_artifact is not None:
             try:
                 publish_result = {

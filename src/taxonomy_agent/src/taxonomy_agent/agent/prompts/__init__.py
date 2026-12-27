@@ -9,7 +9,7 @@ from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.agent.modes import TargetMode, validate_mp_arguments, validate_target_mode
 
 
-PROMPT_VERSION = "taxonomy-v24"
+PROMPT_VERSION = "taxonomy-v26"
 
 
 def load_prompt(filename: str) -> str:

@@ -123,6 +123,15 @@ text/content_hash. Индекс
   HTTP/CLI/Dream/Outbox соблюдают тот же контракт. Одна БД не используется как два одновременных active
   taxonomy registry: cross-reference active release отклоняется typed scope error.
 - MP static validation не является runtime replay или external acceptance.
+- Для MP `/v1/map` и `/v1/research` обязателен exact `parser_formula_sha256`: Taxonomy через owning Parser
+  получает formula metadata/description/negative evidence и строит отдельный MP ParserSnapshot со всеми
+  active Normalization evidence; caller-provided описания не являются trusted input. Native metadata path не меняется.
+- Ordinary mapping upsert сохраняет предыдущие полные observations и их event descriptions. Без полного custom
+  migration разрешены только additive output fields: изменение/удаление уже доказанного output даёт
+  `taxonomy_mapping_regression`. Строковая константа, найденная только в части RAW evidence, отклоняется как
+  `taxonomy_constant_not_invariant`; optional поле лучше удалить, чем подставить значение следующей RAW.
+- При неизменном mapping active XP artifact остаётся authoritative и replay-ится на новой RAW; второй artifact
+  для того же `(taxonomy_release, parser_id)` не создаётся. Новый mapping получает новый release/artifact.
 
 ## Native Factory control plane
 
@@ -222,7 +231,8 @@ text/content_hash. Индекс
 ## Deterministic HTTP runtime и Docker
 
 - `Dockerfile` собирает `taxonomy-api` с `--extra api`; root `compose.yaml` публикует порт 8802 на
-  loopback. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE`, `TAXONOMY_TARGET_MODE=native|mp`
+  loopback. MP `compose.mp.yaml` добавляет один shared SDK sidecar для всех агентов без изменения
+  агентского image; canonical formula/graph bytes сохраняет только Taxonomy. `TAXONOMY_API_HOST/PORT/BEARER_TOKEN`, `TAXONOMY_REFERENCE`, `TAXONOMY_TARGET_MODE=native|mp`
   и `TAXONOMY_TRACE_DIR` (default `tmp/taxonomy-api`; Docker `/var/lib/taxonomy-agent/traces`) типизированы
   в `config.ApiSettings`. Factory при пустом target выбирает Native и очищает irrelevant MP reference;
   MP требует явные target и `TAXONOMY_REFERENCE`.

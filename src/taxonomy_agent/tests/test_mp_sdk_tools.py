@@ -86,6 +86,30 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch, ta
     assert found["ok"] and any(item["title"] == "csv" for item in found["items"])
 
 
+def test_failed_formula_cannot_be_replayed_with_unchanged_evidence(monkeypatch, taxonomy, observation, taxonomy_service):
+    calls = []
+
+    class FakeSdk:
+        def validate(self, formula, evidence, config):
+            calls.append((formula, evidence))
+            return MpValidationReport(ok=False, graph_ok=True, replay_ok=False, errors=["mp_sdk_expected_normalized"])
+
+    monkeypatch.setattr(tools, "get_mp_siem_sdk", lambda: FakeSdk())
+    monkeypatch.setattr(tools, "config_from_env", lambda: {"sdk": "test"})
+    session = TaxonomySession("task", observation.raw_evidence, observation, taxonomy, run_id="test", case_id="case")
+    registry = {item.name: item for item in tools.build_tools(session, taxonomy_service, target_mode="mp")}
+    arguments = {
+        "formula": "TEXT = 'broken'",
+        "evidence": [MpEvidenceCase(case_id="one", raw="raw-one")],
+    }
+    first = registry["validate_mp_formula"].invoke(arguments)
+    repeated = registry["validate_mp_formula"].invoke(arguments)
+    assert first["errors"] == ["mp_sdk_expected_normalized"]
+    assert repeated["error"] == "taxonomy_mp_repeated_validation"
+    assert repeated["stop_required"] is True
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize(("content", "code"), [
     (b"oversized", "mp_reference_document_too_large"),
     (b"\xff", "mp_reference_document_invalid"),

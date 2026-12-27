@@ -23,6 +23,7 @@ class ApiSettings(BaseSettings):
     port: int = Field(default=8802, ge=1, le=65535, validation_alias="TAXONOMY_API_PORT")
     bearer_token: str | None = Field(default=None, validation_alias="TAXONOMY_API_BEARER_TOKEN")
     normalization_url: str = Field(default="http://127.0.0.1:8801", validation_alias="TAXONOMY_NORMALIZATION_URL")
+    parser_url: str = Field(default="http://127.0.0.1:8800", validation_alias="TAXONOMY_PARSER_URL")
     trace_dir: str = Field(default="tmp/taxonomy-api", validation_alias="TAXONOMY_TRACE_DIR")
     trace_retention: int = Field(default=5, gt=0, validation_alias="TAXONOMY_TRACE_RETENTION")
     factory_archive_dir: str = Field(

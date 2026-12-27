@@ -15,7 +15,6 @@ from taxonomy_agent.domain.models.mapping import MappingResult
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 
 
-pytestmark = pytest.mark.mp
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services import publication
 from taxonomy_agent.services.mp_artifacts import (
@@ -31,6 +30,7 @@ from taxonomy_agent.services.mp_artifacts import (
 from conftest import expected_cisco_event
 
 
+pytestmark = pytest.mark.mp
 FORMULA = b"TEXT = '<{$message=STRING}>'\n"
 GRAPH = b'{"formulas_graph": "official"}\n'
 RUNTIME_RUN_ID = "a" * 32
@@ -135,6 +135,63 @@ def test_expected_mp_datetimes_use_official_utc_milliseconds():
         "original_time": "2023-02-12T10:00:30.000Z",
         "msgid": "106100",
     }
+
+
+def test_canonical_expected_event_merges_exact_parser_owned_outputs():
+    event = _canonical_expected_event(
+        "mp_siem_28.0",
+        {
+            "id": "mp_siem_cisco_firepower_ips_syslog_ips",
+            "time": "1970-02-23T12:47:35Z",
+            "action": "deny",
+        },
+        parser_observation={
+            "msgid": "cisco.firepower.ips",
+            "time": "1970-02-23T12:47:35.000Z",
+        },
+    )
+    assert event == {
+        "id": "mp_siem_cisco_firepower_ips_syslog_ips",
+        "time": "1970-02-23T12:47:35.000Z",
+        "action": "deny",
+        "msgid": "cisco.firepower.ips",
+    }
+    with pytest.raises(ValueError, match="taxonomy_mp_parser_owned_output_conflict:msgid"):
+        _canonical_expected_event(
+            "mp_siem_28.0",
+            {"msgid": "other.message", "time": "1970-02-23T12:47:35Z"},
+            parser_observation={
+                "msgid": "cisco.firepower.ips",
+                "time": "1970-02-23T12:47:35.000Z",
+            },
+        )
+
+
+def test_prepare_artifact_rejects_conflicting_parser_owned_mapping_output(observation, monkeypatch):
+    called = False
+
+    class Sdk:
+        def validate(self, formula, evidence, config):
+            nonlocal called
+            called = True
+            raise AssertionError("conflicting expected event must fail before SDK replay")
+
+    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.get_mp_siem_sdk", lambda: Sdk())
+    result = prepare_mp_artifact(
+        observation,
+        negative_evidence=[],
+        case_id="case-1",
+        research_id=1,
+        runtime_run_id=RUNTIME_RUN_ID,
+        taxonomy="mp_siem_28.0",
+        formula=FORMULA.decode(),
+        expected_event={"msgid": "different", "time": "2023-02-12T10:00:30Z"},
+        parser_observation={"msgid": "cisco.asa.106100", "time": "2023-02-12T10:00:30.000Z"},
+    )
+    assert result["ok"] is False
+    assert result["error"] == "taxonomy_mp_validation_failed"
+    assert result["errors"] == ["taxonomy_mp_parser_owned_output_conflict:msgid"]
+    assert called is False
 
 
 def test_failed_official_validation_creates_no_artifact(observation, monkeypatch):
@@ -261,6 +318,53 @@ def test_publication_stores_exact_artifact_idempotently(taxonomy_service, candid
     assert stored.public_dict() == metadata
     assert taxonomy_service.publish_draft(saved["draft_id"], mp_artifact=artifact)["mp_artifact"] == metadata
     assert list_mp_artifacts(runtime_run_id=RUNTIME_RUN_ID) == [metadata]
+
+
+def test_unchanged_mapping_reuses_active_artifact(taxonomy_service, candidate, observation):
+    artifact = make_artifact(observation)
+    saved = taxonomy_service.save_draft(candidate, normalization_release=1)
+    published = taxonomy_service.publish_draft(saved["draft_id"], mp_artifact=artifact)
+    assert published["ok"] is True
+    active_artifact = published["mp_artifact"]
+    conflicting = make_artifact(observation).model_copy(update={"case_id": "another-case"})
+    reused = taxonomy_service.publish_draft(saved["draft_id"], mp_artifact=conflicting)
+    assert reused["ok"] is True, reused
+    assert reused["mp_artifact"] == active_artifact
+
+
+def test_rebind_keeps_unchanged_parser_artifact_authoritative(taxonomy, definition, observation):
+    from taxonomy_agent.storage.db import session_scope
+    from taxonomy_agent.services.mp_artifacts import get_mp_artifact_for_release
+
+    original = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=1)
+    changed_artifact = store_unchanged_mp_artifact(
+        make_artifact(observation).model_copy(update={"parser_id": "aaa.changed", "case_id": "case-changed"}),
+        taxonomy_release=1,
+    )
+    owned_artifact = store_unchanged_mp_artifact(
+        make_artifact(observation).model_copy(update={"parser_id": "aaa.owned", "case_id": "case-owned"}),
+        taxonomy_release=2,
+    )
+    other = definition.model_copy(update={"parser_id": "aaa.other"})
+    changed_old = definition.model_copy(update={"parser_id": "aaa.changed"})
+    changed_new = changed_old.model_copy(update={"unused_normalized_reasons": {"event_message": "changed semantics"}})
+    owned_old = definition.model_copy(update={"parser_id": "aaa.owned"})
+    previous = taxonomy.model_copy(
+        update={"version": 1, "mappings": [definition, changed_old, owned_old], "content_hash": ""}
+    ).identified()
+    published = taxonomy.model_copy(
+        update={"version": 2, "mappings": [definition, other, changed_new, owned_old], "content_hash": ""}
+    ).identified()
+    with session_scope() as session:
+        publication._rebind_unchanged_parser_artifacts(session, previous, published, version=2)
+    rebound = get_mp_artifact_for_release(definition.parser_id, 2)
+    assert rebound is not None
+    assert rebound.formula_sha256 == original["formula_sha256"]
+    assert get_mp_artifact_for_release(definition.parser_id, 1).artifact_id == original["artifact_id"]
+    assert get_mp_artifact_for_release("aaa.other", 2) is None
+    assert get_mp_artifact_for_release("aaa.changed", 2) is None
+    assert get_mp_artifact_for_release("aaa.changed", 1).artifact_id == changed_artifact["artifact_id"]
+    assert get_mp_artifact_for_release("aaa.owned", 2).artifact_id == owned_artifact["artifact_id"]
 
 
 def test_artifact_failure_rolls_back_mapping_release(taxonomy_service, candidate, observation, monkeypatch):

@@ -1,9 +1,11 @@
 """Durable Taxonomy semantic requirements with CAS and protected closing."""
 
+from typing import cast
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agent_core.requirements import validate_requirement_update
+from agent_core.requirements import RequirementEnvelope, validate_requirement_update
 from taxonomy_agent.domain.models.requirements import SemanticRequirement
 from taxonomy_agent.storage.db import insert_for, utcnow
 from taxonomy_agent.storage.models import TaxonomySemanticRequirementRecord
@@ -87,8 +89,8 @@ def update_requirement(session: Session, requirement: SemanticRequirement) -> di
         return {"ok": False, "error": "requirement_not_found"}
     previous = SemanticRequirement.model_validate(record.payload)
     error = validate_requirement_update(
-        previous,
-        requirement,
+        cast(RequirementEnvelope, previous),
+        cast(RequirementEnvelope, requirement),
         transitions=TRANSITIONS,
         immutable_fields=IMMUTABLE_FIELDS,
         release_fields=("parser_release", "normalization_release", "taxonomy_release"),

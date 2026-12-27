@@ -72,7 +72,7 @@ def test_semantic_index_persists_all_666_documents_and_is_reused(
         "model": "persistent-fake",
         "indexed": 666,
     }
-    assert client.batch_calls == 11
+    assert client.batch_calls == 21  # 666 documents / 32 per provider batch
     with Session(engine()) as session:
         assert count_embeddings(session, "persistent-fake") == 666
         assert index_state(session, "persistent-fake")
@@ -81,7 +81,7 @@ def test_semantic_index_persists_all_666_documents_and_is_reused(
     assert found["provider_mode"] == "semantic"
     assert found["indexed"] == 666
     assert found["items"][0]["id"] == "field:src.port"
-    assert client.batch_calls == 11
+    assert client.batch_calls == 21  # 666 documents / 32 per provider batch
     assert client.query_calls == 1
 
     reloaded = RuntimeMpTaxonomy(
@@ -94,7 +94,7 @@ def test_semantic_index_persists_all_666_documents_and_is_reused(
     hybrid = reloaded.search_hybrid("src.port", kind="field", limit=1000)
     assert hybrid["provider_mode"] == "semantic"
     assert next(item for item in hybrid["items"] if item["id"] == "field:src.port")["exact_score"] == 1.0
-    assert client.batch_calls == 11
+    assert client.batch_calls == 21  # 666 documents / 32 per provider batch
     assert reloaded.status()["semantic_embeddings"] == 666
     assert reloaded.status()["semantic_indexed"] is True
 
@@ -122,7 +122,7 @@ def test_prewarm_bulk_loads_index_and_warm_searches_reuse_service_and_vectors(
         "indexed": 666,
         "provider_mode": "semantic",
     }
-    assert client.batch_calls == 11
+    assert client.batch_calls == 21  # 666 documents / 32 per provider batch
     assert client.query_calls == 0
 
     def unexpected_reload(*args, **kwargs):
@@ -137,7 +137,7 @@ def test_prewarm_bulk_loads_index_and_warm_searches_reuse_service_and_vectors(
     assert first["items"][0]["id"] == "field:src.port"
     assert second["provider_mode"] == "semantic"
     assert next(item for item in second["items"] if item["id"] == "field:src.port")["exact_score"] == 1.0
-    assert client.batch_calls == 11
+    assert client.batch_calls == 21  # 666 documents / 32 per provider batch
     assert client.query_calls == 2
 
 

@@ -57,6 +57,64 @@ def test_selected_28_runtime_searches_publishes_and_maps_full_reference(
         legacy.load_active()
 
 
+def test_mp_inspection_exposes_exact_parser_formula_metadata():
+    from normalization_agent.domain.models.mp_parser import MpParserSnapshot
+    from normalization_agent.domain.models.registry import (
+        FieldDefinition,
+        NormalizationDefinition,
+        NormalizationSnapshot,
+        Rule,
+    )
+    from normalization_agent.services.runtime import RuntimeNormalization
+
+    raw = "exact MP raw"
+    formula_sha256 = "a" * 64
+    parser = MpParserSnapshot.from_observation(
+        parser_id="cisco.asa",
+        family="cisco.asa",
+        formula_sha256=formula_sha256,
+        raw=raw,
+        observation={"msgid": "cisco.asa.106100", "time": "2023-02-12T13:00:30.000Z"},
+        description="Parser-owned ASA description",
+        negative_evidence=["parser-owned negative"],
+        formula="TEXT = 'ASA'",
+    )
+    normalization = NormalizationSnapshot(
+        normalization_fields=[
+            FieldDefinition(name="event_code", type="string", description="Vendor message code"),
+            FieldDefinition(name="event_time", type="timestamp", description="Event timestamp"),
+        ],
+        normalization_profiles=[NormalizationDefinition(
+            parser_id="cisco.asa",
+            parser_release=0,
+            parser_schema_version=formula_sha256,
+            rules=[
+                Rule(name="event_code", field="event_code", source="capture:$.msgid"),
+                Rule(name="event_time", field="event_time", source="capture:$.time"),
+            ],
+            required_fields=["event_code", "event_time"],
+            evidence=[{
+                "raw": raw,
+                "expected": {
+                    "event_code": "cisco.asa.106100",
+                    "event_time": "2023-02-12T13:00:30.000Z",
+                },
+            }],
+        )],
+    ).identified()
+    service = RuntimeMpTaxonomy(
+        RuntimeNormalization(parser, normalization),
+        taxonomy="mp_siem_28.0",
+        semantic_mode="lexical",
+    )
+    inspection = service.inspect_normalization("cisco.asa", raw)
+    assert inspection["ok"] is True, inspection["errors"]
+    assert inspection["parser"]["description"] == "Parser-owned ASA description"
+    assert inspection["parser"]["formula"] == "TEXT = 'ASA'"
+    assert inspection["parser"]["formula_sha256"] == formula_sha256
+    assert inspection["negative_evidence"] == ["parser-owned negative"]
+
+
 def test_explicit_legacy_reference_and_required_mp_selection(tmp_path, monkeypatch, normalization_service):
     with pytest.raises(TypeError):
         RuntimeMpTaxonomy(normalization_service, semantic_mode="lexical")

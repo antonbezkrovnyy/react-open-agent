@@ -4,9 +4,9 @@ import copy
 
 from typing import Literal
 
-from taxonomy_agent.domain.models.mapping import MappingDefinition, MappingRule, TaxonomyObservation
+from taxonomy_agent.domain.models.mapping import MappingDefinition, MappingEvidenceCase, MappingRule, TaxonomyObservation
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
-from taxonomy_agent.engine.mapping import apply_mapping, validate_mapping
+from taxonomy_agent.engine.mapping import apply_mapping, same_value, validate_mapping
 
 
 class TaxonomyWorkbench:
@@ -35,6 +35,71 @@ class TaxonomyWorkbench:
             and item.normalization_release == self.observation.parser.normalization_release
         ), None)
 
+    def _ordinary_evidence(
+        self,
+        provisional: MappingDefinition,
+        previous: MappingDefinition | None,
+    ) -> tuple[list[MappingEvidenceCase] | None, dict | None]:
+        """Preserve prior observations and allow only additive output changes without a custom migration."""
+        current = apply_mapping(provisional, self.base, self.observation)
+        current_case = MappingEvidenceCase(input=self.observation, expected_event=current.event)
+        if previous is None:
+            return [current_case], None
+        merged = []
+        for index, case in enumerate(previous.evidence):
+            actual = apply_mapping(provisional, self.base, case.input)
+            if actual.errors:
+                return None, {
+                    "ok": False,
+                    "error": "taxonomy_mapping_regression",
+                    "case_index": index,
+                    "errors": actual.errors,
+                }
+            changed = {
+                name: {
+                    "expected": value,
+                    "actual": actual.event.get(name),
+                    "present": name in actual.event,
+                }
+                for name, value in case.expected_event.items()
+                if name not in actual.event or not same_value(actual.event[name], value)
+            }
+            if changed:
+                return None, {
+                    "ok": False,
+                    "error": "taxonomy_mapping_regression",
+                    "case_index": index,
+                    "changed_fields": changed,
+                    "recovery": "Preserve every existing output or provide complete custom evidence for an intentional migration.",
+                }
+            if case.input != self.observation:
+                merged.append(MappingEvidenceCase(input=case.input, expected_event=actual.event))
+        merged.append(current_case)
+        return merged, None
+
+    def _constant_invariance_error(
+        self,
+        validated: MappingDefinition,
+        previous: MappingDefinition | None,
+    ) -> dict | None:
+        """Reject a constant that is present only in a subset of the preserved RAW evidence."""
+        evidence = [
+            *(previous.evidence if previous is not None else []),
+            *validated.evidence,
+        ]
+        for rule in validated.mappings:
+            if rule.source_kind != "constant" or not isinstance(rule.constant, str) or len(rule.constant) < 4:
+                continue
+            present = [rule.constant in case.input.raw_evidence for case in evidence]
+            if any(present) and not all(present):
+                return {
+                    "ok": False,
+                    "error": "taxonomy_constant_not_invariant",
+                    "target": rule.target,
+                    "recovery": "Use a normalized source, remove the optional constant, or prove invariance on all evidence.",
+                }
+        return None
+
     def upsert_mapping(self, mapping: dict) -> dict:
         """Add or replace one mapping, deriving ordinary evidence from the session observation."""
         payload = copy.deepcopy(mapping)
@@ -53,11 +118,16 @@ class TaxonomyWorkbench:
                     evidence=[],
                     unused_normalized_reasons=payload.get("unused_normalized_reasons", {}),
                 )
-                actual = apply_mapping(provisional, self.base, self.observation)
-                payload["evidence"] = [{
-                    "input": self.observation.model_dump(mode="json"),
-                    "expected_event": actual.event,
-                }]
+                previous = next((
+                    MappingDefinition.model_validate(item)
+                    for item in self.work.get("mappings", [])
+                    if item.get("parser_id") == self.parser_id
+                    and item.get("normalization_release") == self.observation.parser.normalization_release
+                ), None)
+                evidence, regression = self._ordinary_evidence(provisional, previous)
+                if regression is not None:
+                    return regression
+                payload["evidence"] = [case.model_dump(mode="json") for case in evidence or []]
             validated = MappingDefinition.model_validate(payload)
         except Exception as error:
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
@@ -85,6 +155,15 @@ class TaxonomyWorkbench:
                 "error": "taxonomy_observation_mismatch",
                 "recovery": "Use the default evidence or provide a complete custom case with the full exact observation.",
             }
+        previous = next((
+            MappingDefinition.model_validate(item)
+            for item in self.work.get("mappings", [])
+            if item.get("parser_id") == self.parser_id
+            and item.get("normalization_release") == self.observation.parser.normalization_release
+        ), None)
+        constant_error = self._constant_invariance_error(validated, previous)
+        if constant_error is not None:
+            return constant_error
         updated = copy.deepcopy(self.work)
         mappings = updated.setdefault("mappings", [])
         index = next((

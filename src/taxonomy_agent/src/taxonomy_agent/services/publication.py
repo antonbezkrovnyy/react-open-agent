@@ -12,6 +12,7 @@ from taxonomy_agent.services.mp_artifacts import store_mp_artifact
 from taxonomy_agent.services.reference import load_taxonomy
 from taxonomy_agent.services.semantic import index_snapshot, model_name
 from taxonomy_agent.storage import drafts, releases
+from taxonomy_agent.storage import mp_artifacts as artifact_repository
 from taxonomy_agent.storage.db import ensure_schema, session_scope, utcnow
 from taxonomy_agent.storage.models import TaxonomyDraftRecord, TaxonomyMetadataRecord, TaxonomyReleaseRecord
 from taxonomy_agent.storage.scope import require_registry_mode
@@ -54,6 +55,42 @@ def _report(snapshot: TaxonomySnapshot, version: int, status: str, semantic_inde
     }
 
 
+def _store_or_reuse_artifact(session: Session, artifact: MpXpArtifact, *, taxonomy_release: int) -> dict:
+    """Keep the active artifact authoritative when mapping content is unchanged."""
+    existing = artifact_repository.get_artifact_for_release(session, artifact.parser_id, taxonomy_release)
+    if existing is not None:
+        return existing.public_dict()
+    return store_mp_artifact(session, artifact, taxonomy_release=taxonomy_release)
+
+
+def _rebind_unchanged_parser_artifacts(
+    session: Session,
+    previous: TaxonomySnapshot,
+    published: TaxonomySnapshot,
+    *,
+    version: int,
+) -> None:
+    """Keep carried-over parser mappings resolvable at the new active release.
+
+    A publication writes the full snapshot; mappings of other parsers carry over
+    byte-identical. Their validated XP artifacts must stay authoritative at the
+    active release instead of going stale at the release where they were first
+    published, exactly like the unchanged-artifact reuse of `ingestion`.
+    """
+    previous_by_parser = {item.parser_id: item for item in previous.mappings}
+    for definition in published.mappings:
+        if previous_by_parser.get(definition.parser_id) != definition:
+            continue
+        if artifact_repository.get_artifact_for_release(session, definition.parser_id, version) is not None:
+            continue
+        for artifact in artifact_repository.list_artifacts(session, parser_id=definition.parser_id, limit=100):
+            if artifact.taxonomy != published.taxonomy or artifact.taxonomy_release >= version:
+                continue
+            rebound = artifact.identified(taxonomy_release=version, created_at=utcnow())
+            store_mp_artifact(session, rebound, taxonomy_release=version)
+            break
+
+
 def publish_draft(
     draft_id: str,
     *,
@@ -85,7 +122,7 @@ def publish_draft(
             if candidate["status"] == "published":
                 report = {"ok": True, "draft_id": draft_id, **candidate["report"]}
                 if mp_artifact is not None:
-                    report["mp_artifact"] = store_mp_artifact(
+                    report["mp_artifact"] = _store_or_reuse_artifact(
                         session,
                         mp_artifact,
                         taxonomy_release=int(candidate["report"]["version"]),
@@ -137,7 +174,7 @@ def publish_draft(
             if draft.status == "published":
                 report = {"ok": True, "draft_id": draft_id, **draft.report}
                 if mp_artifact is not None:
-                    report["mp_artifact"] = store_mp_artifact(
+                    report["mp_artifact"] = _store_or_reuse_artifact(
                         session,
                         mp_artifact,
                         taxonomy_release=int(draft.report["version"]),
@@ -193,7 +230,7 @@ def publish_draft(
                     }
                 report = _report(active, active.version, "unchanged", semantic_index)
                 if mp_artifact is not None:
-                    report["mp_artifact"] = store_mp_artifact(
+                    report["mp_artifact"] = _store_or_reuse_artifact(
                         session,
                         mp_artifact,
                         taxonomy_release=active.version,
@@ -231,6 +268,7 @@ def publish_draft(
             report = _report(published, version, "published", semantic_index)
             if mp_artifact is not None:
                 report["mp_artifact"] = store_mp_artifact(session, mp_artifact, taxonomy_release=version)
+            _rebind_unchanged_parser_artifacts(session, active, published, version=version)
             draft.status = "published"
             draft.report = report
             draft.updated_at = utcnow()

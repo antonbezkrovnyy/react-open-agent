@@ -83,6 +83,40 @@ def test_map_accepts_existing_normalization_result():
     assert service.calls[0][1:] == (2, 3)
 
 
+def test_mp_map_requires_formula_revision_and_builds_mp_runtime(monkeypatch):
+    service = FakeTaxonomyService()
+    calls = []
+    monkeypatch.setattr("taxonomy_agent.entrypoints.api.RuntimeMpTaxonomy", lambda **kwargs: service)
+
+    def build(**kwargs):
+        calls.append(kwargs)
+        return service, None
+
+    monkeypatch.setattr("taxonomy_agent.entrypoints.api.build_mp_taxonomy_service", build)
+    monkeypatch.setattr(
+        "taxonomy_agent.entrypoints.api.mp_artifact_service.list_mp_artifacts",
+        lambda **kwargs: [{"taxonomy_release": 4}],
+    )
+    settings = ApiSettings(mode="mp", target_mode="mp", taxonomy="mp_siem_28.0")
+    with TestClient(create_app(settings)) as client:
+        missing = client.post("/v1/map", json={
+            "normalization": normalization(),
+            "parser_release": 2,
+            "normalization_release": 3,
+        })
+        mapped = client.post("/v1/map", json={
+            "normalization": normalization(),
+            "parser_release": 2,
+            "normalization_release": 3,
+            "parser_formula_sha256": "a" * 64,
+        })
+    assert missing.json()["error"] == "invalid_tool_arguments"
+    assert mapped.status_code == 200
+    assert mapped.json()["ok"] is True
+    assert calls[0]["formula_sha256"] == "a" * 64
+    assert calls[0]["current_observation"] is None
+
+
 def test_ready_reports_mode_and_explicit_controller_target():
     with TestClient(create_app(
         ApiSettings(mode="mp", target_mode="native"),

@@ -83,8 +83,17 @@ def _index_snapshot_impl(
             for document in documents
             if (record := existing.get(document.id)) is None or record.content_hash != document.content_hash
         ]
-        for start in range(0, len(pending), 64):
-            batch = pending[start:start + 64]
+        index = 0
+        while index < len(pending):
+            batch = []
+            batch_chars = 0
+            while index < len(pending) and len(batch) < 32:
+                document = pending[index]
+                if batch and batch_chars + len(document.text) > 100_000:
+                    break
+                batch.append(document)
+                batch_chars += len(document.text)
+                index += 1
             vectors = encode_many(client, [document.text for document in batch], model)
             if len(vectors) != len(batch):
                 raise ValueError("embedding_provider_batch_size_mismatch")

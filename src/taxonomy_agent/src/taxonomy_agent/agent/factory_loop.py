@@ -3,7 +3,7 @@
 import json
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from langchain_core.messages import HumanMessage
@@ -13,7 +13,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ValidationError
 
 from agent_core.compaction import compaction_middleware
-from agent_core.limits import limits_stop
+from agent_core.limits import AgentLimits, AgentMetrics, limits_stop
 from agent_core.loop import RunState, recover_partial_messages, scan_tool_messages
 from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.prompting import unwrap_json_fence
@@ -249,7 +249,7 @@ def run_factory_loop(
 
     messages = [human]
     run_state = RunState()
-    limits = agent_limits()
+    limits = cast(AgentLimits, agent_limits())
     started = time.monotonic()
     scanned = 1
     completion_error = "factory_case_form_incomplete"
@@ -273,7 +273,7 @@ def run_factory_loop(
                 "model_metrics": metrics,
                 "recovered_terminal": recovered_terminal,
             }
-        exceeded = limits_stop(metrics, run_state.tool_calls, started, limits)
+        exceeded = limits_stop(cast(AgentMetrics, metrics), run_state.tool_calls, started, limits)
         if exceeded is not None:
             budget_exceeded = True
             completion_error = exceeded

@@ -34,16 +34,27 @@ def _mp_utc_milliseconds(value: object) -> object:
     return utc.strftime("%Y-%m-%dT%H:%M:%S") + f".{utc.microsecond // 1000:03d}Z"
 
 
-def _canonical_expected_event(taxonomy: str, expected_event: dict) -> dict:
+def _canonical_expected_event(
+    taxonomy: str,
+    expected_event: dict,
+    *,
+    parser_observation: dict | None = None,
+) -> dict:
     datetime_fields = {
         field.name
         for field in load_taxonomy(taxonomy).fields
         if field.field_type == "DateTime"
     }
-    return {
+    merged = {
         key: _mp_utc_milliseconds(value) if key in datetime_fields else value
         for key, value in expected_event.items()
     }
+    for key, value in (parser_observation or {}).items():
+        canonical = _mp_utc_milliseconds(value) if key in datetime_fields else value
+        if key in merged and merged[key] != canonical:
+            raise ValueError(f"taxonomy_mp_parser_owned_output_conflict:{key}")
+        merged[key] = canonical
+    return merged
 
 
 def prepare_mp_artifact(
@@ -56,13 +67,26 @@ def prepare_mp_artifact(
     taxonomy: str,
     formula: str,
     expected_event: dict,
+    parser_observation: dict | None = None,
 ) -> dict:
     """Independently compile/replay the submitted formula and retain exact successful bytes."""
+    try:
+        canonical_expected = _canonical_expected_event(
+            taxonomy,
+            expected_event,
+            parser_observation=parser_observation,
+        )
+    except ValueError as error:
+        return {
+            "ok": False,
+            "error": "taxonomy_mp_validation_failed",
+            "errors": [str(error)],
+        }
     evidence = [MpEvidenceCase(
         case_id=f"taxonomy_{research_id}_positive",
         raw=observation.raw_evidence,
         expect="normalized",
-        expected_event=_canonical_expected_event(taxonomy, expected_event),
+        expected_event=canonical_expected,
     )]
     evidence.extend(
         MpEvidenceCase(
@@ -128,6 +152,13 @@ def get_mp_artifact(artifact_id: str) -> MpXpArtifact | None:
     ensure_schema()
     with DbSession(engine()) as session:
         return artifact_repository.get_artifact(session, artifact_id)
+
+
+def get_mp_artifact_for_release(parser_id: str, taxonomy_release: int) -> MpXpArtifact | None:
+    """Read the active artifact reused when mapping content is unchanged."""
+    ensure_schema()
+    with DbSession(engine()) as session:
+        return artifact_repository.get_artifact_for_release(session, parser_id, taxonomy_release)
 
 
 def list_mp_artifacts(*, runtime_run_id: str | None = None, parser_id: str | None = None, limit: int = 50) -> list[dict]:
