@@ -1,6 +1,6 @@
 # План: единый MP SIEM SDK sidecar для Parser, Normalization и Taxonomy
 
-Статус: **draft на ревью; реализация не начата**.
+Статус: **implementation in progress; transport и sidecar smoke зелёные, live/corpus не завершены**.
 
 Согласованные решения владельца:
 
@@ -31,7 +31,17 @@
   не vendor certification и не acceptance трёх агентов.
 
 Временные probe-образы удалены. Незавершённая сборка отдельного MP taxonomy image остановлена.
-Агентские Dockerfiles возвращены к исходному виду. Sidecar implementation ещё не написан.
+Агентские Dockerfiles возвращены к исходному виду. Remote transport, single-profile sidecar и
+profile-safe reuse реализованы. `tmp/sidecar-smoke-19cc1e2b/summary.json` подтверждает direct replay,
+все три agent-facing `validate_mp_formula`, 3 concurrent clients и restart с `ok=true`; полный live
+Compose и 11/1752 corpus acceptance ещё впереди.
+
+Ревью подтвердило: готового accepted набора из 11 MP formulas нет. Есть 11 reviewed Native
+MappingDefinition и отдельные Cisco formula candidates с разными bytes; они не являются canonical XP.
+Для first-hit candidate можно выполнить untrusted reuse после profile binding и full fresh replay,
+остальные формулы создаются через обычные owning controllers. Перед authoring дополнительно нужен
+inventory фактической `taxonomy_mp_xp_artifacts` БД: наличие artifacts в файлах репозитория не является
+полным inventory и не заменяет read-back owning storage.
 
 ## 2. Целевая архитектура
 
@@ -153,8 +163,11 @@ Sidecar не является владельцем итоговых формул
   существующий registry/semantic search используется до создания новых definitions.
 - `parser_cases` уже сохраняет `CaseForm.mp_formula`, RAW, base release, submitted response и
   research linkage. Это authoring history, а не executable runtime rule.
-- Для новых MP cases добавляется обязательный `mp_profile=mp_siem_8.0|mp_siem_28.0` вместе с
-  `mp_formula`; legacy formula без profile не участвует в automatic reuse.
+- Для новых MP cases controller прикрепляет `mp_profile=mp_siem_8.0|mp_siem_28.0` из выбранной SDK
+  config вместе с `mp_formula`; model-facing `set_case` не получает profile argument и не может его
+  подменить. Legacy formula без profile остаётся читаемой, но не участвует в automatic reuse.
+  Обязательность profile проверяется на новых write/submit/reuse paths, а не глобальным валидатором,
+  который сломал бы чтение старых payload.
 - Bounded search/read поверх существующих cases возвращает compact candidates по exact profile и
   parser/family scope, case/research/release lineage и formula hash. Полная formula выдаётся только
   для выбранного case, а не неограниченным списком.
@@ -175,7 +188,8 @@ Sidecar не является владельцем итоговых формул
 
 - база `log_runtime_mp`, таблица `taxonomy_mp_xp_artifacts`;
 - exact bytes `formula.xp` и `formulas_graph.json`;
-- successful official `validation.json`, SHA-256 и case/research/runtime/release lineage;
+- exact typed official validation report, SHA-256 и case/research/runtime/release lineage;
+  Taxonomy сама сериализует `validation.json` и ZIP, не обещая byte-identical HTTP response sidecar;
 - атомарная запись mapping release и XP artifact в одной publication transaction;
 - read-back и скачивание через Taxonomy/Gateway `/v1/mp-artifacts/{artifact_id}/formula.xp`,
   `/formulas_graph.json`, `/validation.json` и `/package.zip`.
@@ -191,10 +205,12 @@ Sidecar не является владельцем итоговых формул
   bytes/hash/lineage и не использует sidecar cache или случайную case history как источник.
 - Export использует только публичный `mpsiem_xp_converter` normalization facade, без LLM repair,
   custom AST, post-processing VRL или второго XP source.
-- Полный acceptance проверяет 11/11 latest formulas → 11 converted rules с `failed=0`, одинаковый
-  `source_set_sha256` у `normalization.yml` и `results.json` и детерминированный повтор. Per-rule
-  failure делает conversion readiness незавершённой, даже если HTTP export сам по контракту вернул 200.
-  Saturn replay/Logicore import/runtime acceptance в этот scope не входит.
+- Полный acceptance проверяет exact expected parser/artifact set и 11/11 latest formulas →
+  11 converted rules с `failed=0`. `source_set_sha256` должен совпадать в YAML response header,
+  results response header и results body; не добавляется в YAML постфактум. Paired repeat сравнивает
+  YAML bytes, canonical results JSON и `converter_version`. Per-rule failure делает conversion
+  readiness незавершённой, даже если HTTP export сам по контракту вернул 200. Saturn replay/Logicore
+  import/runtime acceptance в этот scope не входит.
 
 ### Правила reuse
 
@@ -325,22 +341,42 @@ Gate: graph/replay green, exact event, ожидаемые rejected cases, нов
 
 После успешного E2E, а не вместо него:
 
-- все 11 Cisco parser IDs получают актуальные mapping + MP formula + durable XP artifacts;
-  перед новым authoring используются подходящие sibling cases того же profile, а fresh replay
-  подтверждает каждый reuse вместо повторного проектирования с нуля;
-- весь подтверждённый Native corpus из 1752 rows проходит через official rcc/normalizer replay;
-- каждый normalized event сравнивается с exact expected event; positive/negative applicability и
-  semantic assertions соответствуют зафиксированной Native policy;
-- второй проход даёт идентичные event/errors/hashes без LLM и controller repairs;
+- сначала inventory owning БД и gated authoring всех недостающих formulas; готовых accepted 11 XP
+  заранее не предполагается. Все 11 Cisco parser IDs получают актуальные mapping + formula + durable
+  artifacts; sibling reuse того же profile проходит fresh replay;
+- до replay замораживаются exact expected parser IDs, parser/normalization/taxonomy releases и один
+  durable artifact на parser ID с formula/graph/config/environment identities. На время corpus и
+  paired Logicore export новый authoring/publication запрещён;
+- каждый artifact проходит single-rule Logicore conversion preflight, затем 11/11 preflight до
+  дорогого replay. Изменение formula создаёт новый artifact identity и обнуляет прежний coverage;
+- expected events строятся независимо от official actual через существующий Native observation/
+  mapping path и canonical DateTime conversion. Actual official event никогда не подставляется в
+  expected;
+- каждый artifact компилируется один раз через remote `compile_formula`. Все его RAW делятся на
+  bounded chunks с учётом `max_cases`, aggregate bytes и HTTP limits; каждый chunk проходит отдельные
+  `replay` и `compare`. Один гигантский `validate()` и агрегированный `ok` не засчитываются;
+- для каждой из 1752 rows сохраняются parser/replay line/RAW SHA, artifact/formula/graph IDs,
+  case ID, status, expected/actual non-automatic event, field diffs и stable errors. Необходимы
+  `compiled_artifacts=11`, `requested=observed=compared=exact=1752`, `failed=0`, exact case ID set,
+  отсутствие duplicates и per-parser counts из bundle;
+- Pass A выполняется на fresh sidecar/cold caches: все official process outcomes получены заново.
+  Pass B повторяет `compare` и требует идентичный canonical row hash; warm cache допустим только при
+  полном per-row read-back и никогда не заменяет coverage. Timings, durations, cache flags и
+  временные paths в canonical hash не входят;
+- parser-owned negative evidence, near-miss message ID и truncated RAW проверяются отдельным
+  negative counter через `compare`; 1752 относится только к positive corpus;
+- bounded append-only checkpoint пишется после каждого chunk с corpus/artifact/graph/config identity
+  и chunk range. Неполный checkpoint не засчитывается как coverage;
 - corpus/release/artifact hashes и open feedback фиксируются в append-only report;
-- `/v1/mp-artifacts/latest-formulas` отдаёт все 11 актуальные полные XP; Logicore Export выдаёт
-  `normalization.yml` и `results.json` с `total=11`, `succeeded=11`, `failed=0`, одинаковым
-  `source_set_sha256` и идентичным результатом повторного read-only export;
-- если для части parser IDs нет актуальных formulas, сначала выполняется gated authoring через
-  обычные owning controllers; static mapping без XP не засчитывается как MP coverage.
+- `/v1/mp-artifacts/latest-formulas` отдаёт exact expected set из 11 актуальных полных XP только
+  `mp_siem_28.0`. Logicore Export выдаёт `total=11`, `succeeded=11`, `failed=0`, 11 distinct artifact
+  UUID, одинаковый `converter_version` и `source_set_sha256` в YAML header + results header/body;
+  paired repeat даёт идентичные YAML bytes и canonical results JSON;
+- static mapping без XP не засчитывается как MP coverage.
 
-До 1752/1752 exact official replay и повторного детерминированного прохода задача не считается
-завершённой на уровне подтверждённого Native corpus.
+До 1752/1752 exact non-automatic official replay и повторного детерминированного прохода задача не
+считается завершённой на уровне подтверждённого Native corpus. Automatic official metadata сравнивается
+отдельно и не смешивается с заявлением exact non-automatic event equality.
 
 ### Этап 7 — регрессия и документация
 
@@ -357,7 +393,7 @@ Gate: graph/replay green, exact event, ожидаемые rejected cases, нов
 - Успешный official replay не является MP import acceptance или vendor-confirmed coverage.
 - Wine compatibility не является vendor-supported certification.
 - Один Cisco end-to-end не эквивалентен полному Native corpus acceptance 1752/1752; полный corpus
-  является обязательным этапом 5 данной задачи, а не опциональным продолжением.
+  является обязательным этапом 6 данной задачи, а не опциональным продолжением.
 - MP import в реальный SIEM не входит в согласованный scope.
 - До прохождения этапов 3–6 статус остаётся `implementation/probe`, а не `MP verified`.
 

@@ -1,0 +1,65 @@
+# Opt-in MP 28.0 SDK sidecar shared by all three agents. Use together with compose.yaml.
+x-mp-sdk-client-environment: &mp-sdk-client-environment
+  PARSER_AGENT_MAX_MODEL_CALLS: ${PARSER_AGENT_MAX_MODEL_CALLS:-40}
+  PARSER_AGENT_MAX_TOOL_CALLS: ${PARSER_AGENT_MAX_TOOL_CALLS:-400}
+  MP_SIEM_SDK_URL: http://mp-siem-sdk:8870
+  MP_SIEM_SDK_PROFILE: ${TAXONOMY_REFERENCE:?Set TAXONOMY_REFERENCE=mp_siem_28.0 for MP}
+  MP_SIEM_SDK_API_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
+  MP_SIEM_SDK_PROCESS_RETRIES: ${MP_SIEM_SDK_PROCESS_RETRIES:-2}
+  MP_SIEM_SDK_RETRY_BACKOFF_SECONDS: ${MP_SIEM_SDK_RETRY_BACKOFF_SECONDS:-0.2}
+
+x-mp-sdk-dependency: &mp-sdk-dependency
+  mp-siem-sdk:
+    condition: service_healthy
+
+services:
+  mp-siem-sdk:
+    image: ${MP_SIEM_SDK_IMAGE:-mp-siem-sdk:local}
+    build:
+      context: ./src
+      dockerfile: mp_siem_sdk/Dockerfile
+      additional_contexts:
+        sdk-dist: ${MP_SIEM_SDK_DIST_HOST_DIR:-./src/parser_agent/docker/mp-sdk}
+    restart: unless-stopped
+    environment:
+      MP_SIEM_SDK_PROFILE: ${TAXONOMY_REFERENCE:?Set TAXONOMY_REFERENCE=mp_siem_28.0 for MP}
+      MP_SIEM_SDK_API_HOST: 0.0.0.0
+      MP_SIEM_SDK_API_PORT: 8870
+      MP_SIEM_SDK_API_BEARER_TOKEN: ${RUNTIME_UPSTREAM_BEARER_TOKEN:-}
+      MP_SIEM_SDK_PROCESS_RETRIES: ${MP_SIEM_SDK_PROCESS_RETRIES:-2}
+      MP_SIEM_SDK_RETRY_BACKOFF_SECONDS: ${MP_SIEM_SDK_RETRY_BACKOFF_SECONDS:-0.2}
+      MP_SIEM_SDK_NORMALIZER_CLI: /opt/mp-siem/sdk-baked/bin/normalizer-cli
+      MP_SIEM_SDK_RCC: /opt/mp-siem/sdk-baked/bin/rcc
+      MP_SIEM_SDK_TAXONOMY: /opt/mp-siem/sdk-baked/taxonomy/taxonomy.json
+      MP_SIEM_SDK_KB: /opt/mp-siem/sdk-baked/taxonomy
+      MP_SIEM_SDK_SCHEMA: ${MP_SIEM_SDK_SCHEMA:-}
+      MP_SIEM_SDK_APPENDIX: ${MP_SIEM_SDK_APPENDIX:-}
+      MP_SIEM_SDK_LIB_PATH: ${MP_SIEM_SDK_LIB_PATH:-}
+      MP_SIEM_SDK_MANIFEST: /opt/mp-siem/sdk-baked/manifest.json
+      MP_SIEM_SDK_TIMEOUT_SECONDS: ${MP_SIEM_SDK_TIMEOUT_SECONDS:-30}
+      MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS: ${MP_SIEM_SDK_OVERALL_TIMEOUT_SECONDS:-120}
+      MP_SIEM_SDK_TRACE_REJECTED_ONLY: ${MP_SIEM_SDK_TRACE_REJECTED_ONLY:-true}
+    volumes:
+      - mp-sdk-data:/var/lib/mp-siem-sdk
+      - ${MP_SIEM_SDK_HOST_ROOT:-./src/parser_agent/docker/mp-sdk}:/opt/mp-siem/sdk-external:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8870/health/ready', timeout=2)\""]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+
+  parser:
+    environment: *mp-sdk-client-environment
+    depends_on: *mp-sdk-dependency
+
+  normalization:
+    environment: *mp-sdk-client-environment
+    depends_on: *mp-sdk-dependency
+
+  taxonomy:
+    environment: *mp-sdk-client-environment
+    depends_on: *mp-sdk-dependency
+
+volumes:
+  mp-sdk-data:

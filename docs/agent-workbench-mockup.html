@@ -1,0 +1,1308 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Agent Workbench — интерактивный концепт</title>
+  <style>
+    :root {
+      --bg: #091016;
+      --sidebar: #0b131a;
+      --surface: #101a22;
+      --surface-2: #14212b;
+      --surface-3: #182732;
+      --line: rgba(158, 184, 194, .12);
+      --line-strong: rgba(158, 184, 194, .21);
+      --text: #edf5f4;
+      --muted: #98a9b0;
+      --muted-2: #74868f;
+      --accent: #77e1b6;
+      --accent-strong: #40c995;
+      --accent-dim: rgba(119, 225, 182, .11);
+      --blue: #86adff;
+      --blue-dim: rgba(134, 173, 255, .11);
+      --amber: #f0bd72;
+      --amber-dim: rgba(240, 189, 114, .11);
+      --red: #ff8d96;
+      --red-dim: rgba(255, 141, 150, .10);
+      --violet: #c4a8ff;
+      --shadow: 0 18px 50px rgba(0, 0, 0, .22);
+      --radius: 16px;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+    body {
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      overflow: hidden;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    button, [role="button"] { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    ::selection { background: rgba(119, 225, 182, .25); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #263640; border-radius: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+    .icon-sm { width: 15px; height: 15px; }
+    .icon-lg { width: 22px; height: 22px; }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    .app { display: grid; grid-template-columns: 246px minmax(0, 1fr); height: 100vh; }
+
+    /* Zero state: only a prompt and an ambient background */
+    .welcome-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: #071016;
+      opacity: 1;
+      transition: opacity .55s ease, transform .55s cubic-bezier(.2,.7,.2,1);
+    }
+    .welcome-screen.leaving { opacity: 0; transform: scale(1.025); pointer-events: none; }
+    #ambientCanvas, .welcome-grid, .aurora { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #ambientCanvas { opacity: .8; }
+    .welcome-grid {
+      background-image: linear-gradient(rgba(140,190,183,.028) 1px, transparent 1px), linear-gradient(90deg, rgba(140,190,183,.028) 1px, transparent 1px);
+      background-size: 54px 54px;
+      mask-image: radial-gradient(circle at center, black, transparent 72%);
+    }
+    .aurora { inset: auto; border-radius: 50%; filter: blur(90px); opacity: .22; }
+    .aurora-a { width: 52vw; height: 52vw; left: -12vw; top: -24vw; background: #2fbd91; animation: auroraA 19s ease-in-out infinite alternate; }
+    .aurora-b { width: 45vw; height: 45vw; right: -10vw; bottom: -20vw; background: #3769ad; animation: auroraB 23s ease-in-out infinite alternate; }
+    .aurora-c { width: 30vw; height: 30vw; left: 56%; top: 52%; background: #7155a5; opacity: .1; animation: auroraC 26s ease-in-out infinite alternate; }
+    .welcome-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at center, transparent 10%, rgba(7,16,22,.2) 48%, rgba(7,16,22,.88) 110%); }
+    .welcome-content { position: relative; width: min(760px, calc(100vw - 32px)); margin: auto; }
+    .welcome-prompt {
+      position: relative;
+      width: 100%;
+      padding: 1px;
+      border-radius: 21px;
+      background: linear-gradient(115deg, rgba(119,225,182,.52), rgba(134,173,255,.17) 48%, rgba(196,168,255,.32));
+      box-shadow: 0 25px 100px rgba(0,0,0,.42), 0 0 70px rgba(74,190,153,.08);
+      animation: welcomeIn 1s cubic-bezier(.2,.75,.2,1) both;
+    }
+    .welcome-prompt::before {
+      content: "";
+      position: absolute;
+      inset: -22px;
+      z-index: -1;
+      border: 1px solid rgba(119,225,182,.06);
+      border-radius: 34px;
+      animation: welcomeHalo 4.5s ease-in-out infinite;
+    }
+    .welcome-input-wrap { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 13px 0 21px; border: 1px solid rgba(255,255,255,.045); border-radius: 20px; background: rgba(12,24,31,.94); backdrop-filter: blur(24px); }
+    .welcome-spark { color: var(--accent); filter: drop-shadow(0 0 9px rgba(119,225,182,.35)); }
+    .welcome-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0 !important; background: transparent; color: var(--text); font-size: 16px; letter-spacing: -.01em; box-shadow: none !important; }
+    .welcome-input::placeholder { color: #7f949d; opacity: 1; }
+    .welcome-send { display: grid; place-items: center; width: 45px; height: 45px; border: 0; border-radius: 14px; background: var(--accent); color: #08251b; cursor: pointer; transition: .18s ease; }
+    .welcome-send:hover { transform: translateX(2px); background: #a0efce; box-shadow: 0 6px 25px rgba(119,225,182,.18); }
+    .welcome-prompt.shake { animation: shake .3s ease; }
+    .welcome-library { margin-top: 31px; animation: welcomeIn .8s .18s cubic-bezier(.2,.75,.2,1) both; }
+    .welcome-library-label { margin: 0 0 11px 4px; color: rgba(177,199,204,.52); font-size: 9px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
+    .welcome-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .welcome-shortcut {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      min-height: 76px;
+      padding: 13px;
+      border: 1px solid rgba(158,184,194,.14);
+      border-radius: 14px;
+      background: rgba(15,28,35,.72);
+      color: #bdccd1;
+      text-align: left;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      transition: .2s ease;
+    }
+    .welcome-shortcut:hover { transform: translateY(-3px); border-color: rgba(119,225,182,.25); background: rgba(20,37,44,.82); box-shadow: 0 14px 35px rgba(0,0,0,.2); }
+    .welcome-shortcut-icon { display: grid; place-items: center; width: 33px; height: 33px; flex: 0 0 auto; border-radius: 10px; background: rgba(119,225,182,.08); color: var(--accent); }
+    .welcome-shortcut:nth-child(2) .welcome-shortcut-icon { color: var(--blue); background: var(--blue-dim); }
+    .welcome-shortcut:nth-child(3) .welcome-shortcut-icon { color: var(--violet); background: rgba(196,168,255,.09); }
+    .welcome-shortcut-text { min-width: 0; flex: 1; }
+    .welcome-shortcut-text strong { display: block; overflow: hidden; color: #d4e0e3; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .welcome-shortcut-text small { display: block; overflow: hidden; margin-top: 5px; color: rgba(177,199,204,.66); font: 9px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+    .welcome-shortcut > .icon { width: 13px; color: rgba(177,199,204,.35); }
+    .welcome-shortcut:hover > .icon { color: var(--accent); }
+    @keyframes auroraA { to { transform: translate(24vw, 17vh) scale(1.15); } }
+    @keyframes auroraB { to { transform: translate(-20vw, -14vh) scale(.86); } }
+    @keyframes auroraC { to { transform: translate(-28vw, -30vh) scale(1.2); } }
+    @keyframes welcomeIn { from { opacity: 0; transform: translateY(13px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes welcomeHalo { 50% { inset: -28px; opacity: .25; } }
+    @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+    /* Sidebar */
+    .sidebar {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 23px 15px 16px;
+      background:
+        radial-gradient(circle at 0 0, rgba(119, 225, 182, .055), transparent 32%),
+        var(--sidebar);
+      border-right: 1px solid var(--line);
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 9px 23px; }
+    .brand-mark {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      color: #08251b;
+      background: linear-gradient(145deg, #a0f0cf, #54d5a3);
+      border-radius: 11px;
+      box-shadow: 0 8px 25px rgba(64, 201, 149, .16);
+    }
+    .brand-mark::after { content: ""; position: absolute; inset: 1px; border: 1px solid rgba(255,255,255,.38); border-radius: 10px; }
+    .brand-name { font-size: 13px; font-weight: 720; letter-spacing: -.025em; white-space: nowrap; }
+    .brand-sub { margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    .concept-tag { margin-left: auto; padding: 3px 5px; color: var(--accent); border: 1px solid rgba(119,225,182,.2); border-radius: 5px; font: 8px var(--mono); }
+
+    .new-request {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      min-height: 43px;
+      padding: 0 11px;
+      border: 1px solid rgba(119,225,182,.22);
+      border-radius: 11px;
+      background: var(--accent-dim);
+      color: #c9f7e4;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+    .new-request:hover { background: rgba(119,225,182,.17); border-color: rgba(119,225,182,.36); }
+    .new-request span { font-size: 12px; font-weight: 650; }
+    .new-request kbd { margin-left: auto; color: var(--muted); font: 10px var(--mono); }
+
+    .nav-scroll { min-height: 0; overflow-y: auto; margin: 15px -4px 0; padding: 0 4px; }
+    .nav-section { margin: 18px 0 6px; }
+    .nav-section:first-child { margin-top: 4px; }
+    .nav-label { padding: 0 10px 7px; color: var(--muted-2); font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 39px;
+      margin: 2px 0;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: #91a3ab;
+      cursor: pointer;
+      text-align: left;
+      transition: .15s ease;
+    }
+    .nav-item:hover { color: var(--text); background: rgba(255,255,255,.035); }
+    .nav-item.active { color: #e9faf3; background: var(--accent-dim); }
+    .nav-item.active::before { content: ""; position: absolute; left: 0; width: 2px; height: 18px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 12px rgba(119,225,182,.45); }
+    .nav-item.active .icon { color: var(--accent); }
+    .nav-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 520; }
+    .nav-count { margin-left: auto; min-width: 20px; padding: 2px 5px; border-radius: 6px; background: rgba(255,255,255,.055); color: var(--muted); font: 9px var(--mono); text-align: center; }
+    .nav-item.active .nav-count { color: var(--accent); background: rgba(119,225,182,.09); }
+    .live-dot { display: inline-block; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(119,225,182,.08); }
+    .live-dot.pulse { animation: pulse 2s infinite; }
+
+    .sidebar-bottom { margin-top: auto; padding-top: 14px; }
+    .agent-status { display: flex; align-items: center; gap: 9px; margin: 0 4px 12px; padding: 11px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.018); }
+    .agent-orb { display: grid; place-items: center; width: 29px; height: 29px; color: var(--accent); background: var(--accent-dim); border-radius: 9px; }
+    .agent-status strong { display: block; font-size: 11px; font-weight: 650; }
+    .agent-status small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .owner { display: flex; align-items: center; gap: 9px; padding: 11px 8px 0; border-top: 1px solid var(--line); }
+    .avatar { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: #22323c; color: #c3d0d5; font: 10px var(--mono); }
+    .owner-text { font-size: 11px; }
+    .owner-text small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; }
+    .demo-label { margin-left: auto; color: var(--muted-2); font: 8px var(--mono); letter-spacing: .08em; }
+
+    /* Workspace and command bar */
+    .workspace { display: grid; grid-template-rows: 78px minmax(0, 1fr); min-width: 0; min-height: 0; }
+    .command-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 15px 28px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(9,16,22,.88);
+      backdrop-filter: blur(18px);
+      z-index: 8;
+    }
+    .mobile-brand { display: none; }
+    .prompt-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+      max-width: 850px;
+      height: 47px;
+      border: 1px solid var(--line-strong);
+      border-radius: 13px;
+      background: #101a21;
+      transition: .18s ease;
+    }
+    .prompt-wrap:focus-within { border-color: rgba(119,225,182,.48); box-shadow: 0 0 0 3px rgba(119,225,182,.06), 0 10px 30px rgba(0,0,0,.15); }
+    .prompt-spark { margin-left: 14px; color: var(--accent); }
+    .prompt-input { flex: 1; min-width: 0; height: 100%; padding: 0 12px; border: 0; outline: 0 !important; background: transparent; color: var(--text); font-size: 12px; box-shadow: none !important; }
+    .prompt-input::placeholder { color: #687b84; }
+    .prompt-context { flex: 0 0 auto; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 7px; border-radius: 6px; background: rgba(255,255,255,.035); color: var(--muted); font-size: 9px; }
+    .prompt-send { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 7px 0 4px; border: 0; border-radius: 9px; background: var(--accent); color: #09241a; cursor: pointer; transition: .15s ease; }
+    .prompt-send:hover { background: #9aefcb; transform: translateY(-1px); }
+    .environment { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.018); white-space: nowrap; }
+    .environment .env-mode { color: #dbe7e9; font: 10px var(--mono); }
+    .environment small { color: var(--muted); font-size: 9px; }
+    .health-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(119,225,182,.07); }
+
+    .main { position: relative; min-width: 0; min-height: 0; overflow-y: auto; padding: 27px 30px 48px; background: radial-gradient(circle at 78% -20%, rgba(85,130,144,.055), transparent 35%); }
+    .main-inner { max-width: 1510px; margin: 0 auto; animation: enter .28s ease both; }
+
+    /* Shared content */
+    .view-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--accent); font-size: 9px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(25px, 2.5vw, 33px); font-weight: 690; letter-spacing: -.045em; line-height: 1.12; }
+    .view-description { max-width: 720px; margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .view-actions { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: #bdcbd0; font-size: 11px; font-weight: 580; cursor: pointer; transition: .15s ease; white-space: nowrap; }
+    .btn:hover { color: var(--text); background: var(--surface-2); border-color: #354650; }
+    .btn-primary { color: #09251a; background: var(--accent); border-color: var(--accent); }
+    .btn-primary:hover { color: #071c14; background: #96edca; border-color: #96edca; }
+    .btn-danger { color: var(--red); background: var(--red-dim); border-color: rgba(255,141,150,.18); }
+    .btn-ghost { background: transparent; border-color: transparent; }
+    .btn-icon { width: 36px; padding: 0; }
+    .btn-sm { min-height: 30px; padding: 0 9px; font-size: 10px; }
+    .meta-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; color: var(--muted-2); font-size: 9px; }
+    .meta-sep { width: 3px; height: 3px; border-radius: 50%; background: #40515a; }
+
+    .panel { min-width: 0; background: linear-gradient(150deg, rgba(255,255,255,.009), transparent 50%), var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 0 rgba(255,255,255,.012) inset; }
+    .panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 19px 13px; }
+    .panel-title { margin: 0; font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
+    .panel-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .panel-link { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border: 0; background: none; color: var(--muted); font-size: 10px; cursor: pointer; }
+    .panel-link:hover { color: var(--accent); }
+    .panel-body { padding: 0 19px 18px; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 15px; }
+    .metric { position: relative; min-height: 129px; padding: 17px 18px; overflow: hidden; cursor: default; transition: .18s ease; }
+    .metric:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow); }
+    .metric-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 10px; }
+    .metric-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,.035); }
+    .metric-value { margin-top: 5px; font-size: 29px; font-weight: 680; letter-spacing: -.045em; }
+    .metric-foot { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--muted); font-size: 9px; }
+    .trend-down { color: var(--accent); }
+    .trend-up { color: var(--red); }
+    .spark { position: absolute; right: 9px; bottom: 10px; width: 82px; height: 30px; opacity: .65; }
+
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(290px, .85fr); gap: 15px; margin-bottom: 15px; }
+    .chart-wrap { position: relative; height: 210px; padding: 4px 2px 0; }
+    .chart-svg { width: 100%; height: 172px; overflow: visible; }
+    .chart-grid { stroke: rgba(148,171,181,.09); stroke-width: 1; }
+    .chart-label { fill: #63757f; font: 8px var(--mono); }
+    .chart-legend { display: flex; align-items: center; gap: 16px; padding: 0 8px; color: var(--muted); font-size: 9px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 2px; }
+    .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0,0,0,.12); }
+    .segment { min-height: 24px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 9px; cursor: pointer; }
+    .segment.active { background: var(--surface-3); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+
+    .task-focus { margin: 0 15px 10px; padding: 13px; border: 1px solid rgba(119,225,182,.12); border-radius: 12px; background: linear-gradient(130deg, rgba(119,225,182,.06), rgba(119,225,182,.015)); }
+    .task-focus:last-child { margin-bottom: 15px; }
+    .task-top { display: flex; align-items: center; gap: 8px; }
+    .agent-letter { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: var(--accent-dim); color: var(--accent); font: 10px var(--mono); }
+    .agent-letter.blue { color: var(--blue); background: var(--blue-dim); }
+    .agent-letter.violet { color: var(--violet); background: rgba(196,168,255,.1); }
+    .task-name { min-width: 0; flex: 1; }
+    .task-name strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 620; }
+    .task-name small { display: block; margin-top: 3px; color: var(--muted); font: 8px var(--mono); }
+    .status { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 4px 7px; border-radius: 6px; font-size: 8px; font-weight: 650; white-space: nowrap; }
+    .status::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .status-success { color: var(--accent); background: var(--accent-dim); }
+    .status-failed { color: var(--red); background: var(--red-dim); }
+    .status-running { color: var(--blue); background: var(--blue-dim); }
+    .status-pending { color: var(--amber); background: var(--amber-dim); }
+    .status-neutral { color: var(--muted); background: rgba(255,255,255,.045); }
+    .task-steps { display: flex; align-items: center; gap: 5px; margin: 13px 0 9px; }
+    .task-step { height: 3px; flex: 1; border-radius: 4px; background: #273640; }
+    .task-step.done { background: var(--accent-strong); }
+    .task-step.current { background: var(--blue); box-shadow: 0 0 8px rgba(134,173,255,.35); }
+    .task-foot { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 9px; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 10px 13px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(255,255,255,.012); color: var(--muted-2); font-size: 9px; font-weight: 700; letter-spacing: .07em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+    td { padding: 12px 13px; border-bottom: 1px solid rgba(158,184,194,.075); color: #b8c6cb; font-size: 11px; vertical-align: middle; }
+    tbody tr { cursor: pointer; transition: .13s ease; }
+    tbody tr:hover { background: rgba(119,225,182,.026); }
+    tbody tr:last-child td { border-bottom: 0; }
+    .cell-main { display: block; color: #dce7e9; font-size: 11px; font-weight: 580; }
+    .cell-sub { display: block; margin-top: 4px; color: var(--muted-2); font-size: 9px; }
+    .cell-code { color: #a9bbc2; font: 10px var(--mono); }
+    .error-code { color: #e3a1a7; font: 10px var(--mono); }
+    .stage { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .stage-dot { width: 6px; height: 6px; border-radius: 2px; background: var(--muted); }
+    .stage-dot.parser { background: var(--accent); }
+    .stage-dot.normalization { background: var(--blue); }
+    .stage-dot.taxonomy { background: var(--violet); }
+    .panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; }
+
+    .feedback-list { padding: 0 16px 12px; }
+    .feedback-item { display: flex; gap: 10px; padding: 12px 2px; border-bottom: 1px solid rgba(158,184,194,.075); cursor: pointer; }
+    .feedback-item:last-child { border: 0; }
+    .feedback-item:hover .feedback-title { color: var(--accent); }
+    .feedback-mark { width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px rgba(240,189,114,.06); flex: 0 0 auto; }
+    .feedback-title { color: #c7d4d8; font-size: 10px; line-height: 1.45; transition: .13s; }
+    .feedback-meta { margin-top: 5px; color: var(--muted-2); font: 8px var(--mono); }
+
+    /* Parser and system views */
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 15px; padding: 10px; }
+    .search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 230px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0,0,0,.11); color: var(--muted); }
+    .search input { width: 100%; border: 0; outline: 0 !important; background: transparent; color: var(--text); font-size: 11px; box-shadow: none !important; }
+    .filter-chip { min-height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; }
+    .filter-chip.active, .filter-chip:hover { color: var(--text); background: var(--surface-3); border-color: var(--line-strong); }
+    .release-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; padding: 0 16px 16px; }
+    .release-card { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.015); }
+    .release-card small { color: var(--muted); font-size: 8px; }
+    .release-value { margin-top: 6px; font: 17px var(--mono); color: var(--text); }
+    .release-card p { margin: 6px 0 0; color: var(--muted); font-size: 8px; }
+    .coverage { padding: 0 18px 18px; }
+    .coverage-row { margin: 13px 0; }
+    .coverage-label { display: flex; justify-content: space-between; margin-bottom: 7px; color: var(--muted); font-size: 9px; }
+    .coverage-label strong { color: #cbd8dc; font-weight: 580; }
+    .track { height: 5px; overflow: hidden; border-radius: 5px; background: #23323b; }
+    .fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-strong), var(--accent)); }
+    .fill.blue { background: linear-gradient(90deg, #5e8ee8, var(--blue)); }
+    .fill.violet { background: linear-gradient(90deg, #9174d5, var(--violet)); }
+
+    /* Process view */
+    .process-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, .7fr); gap: 15px; }
+    .form-body { padding: 19px; }
+    .field { margin-bottom: 17px; }
+    .field-label { display: flex; justify-content: space-between; margin-bottom: 8px; color: #b9c8cd; font-size: 10px; font-weight: 580; }
+    .field-label small { color: var(--muted); font-size: 9px; font-weight: 400; }
+    .raw-input { width: 100%; min-height: 170px; resize: vertical; padding: 14px; border: 1px solid var(--line-strong); border-radius: 11px; outline: 0; background: #0b141b; color: #c6d6da; font: 10px/1.75 var(--mono); }
+    .raw-input:focus { border-color: rgba(119,225,182,.4); }
+    .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .choice { position: relative; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.012); cursor: pointer; }
+    .choice.selected { border-color: rgba(119,225,182,.34); background: var(--accent-dim); }
+    .choice strong { display: block; font-size: 10px; }
+    .choice small { display: block; margin-top: 5px; color: var(--muted); font-size: 8px; line-height: 1.45; }
+    .choice-check { position: absolute; top: 11px; right: 11px; width: 7px; height: 7px; border-radius: 50%; background: #34464f; }
+    .choice.selected .choice-check { background: var(--accent); box-shadow: 0 0 0 4px rgba(119,225,182,.07); }
+    .select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: #0d171e; color: #c5d2d7; font-size: 10px; }
+    .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 20px; }
+    .form-note { max-width: 320px; color: var(--muted-2); font-size: 8px; line-height: 1.5; }
+    .pipeline-preview { padding: 8px 18px 18px; }
+    .pipe-step { position: relative; display: flex; gap: 11px; padding: 11px 0; }
+    .pipe-step:not(:last-child)::after { content: ""; position: absolute; left: 13px; top: 39px; width: 1px; height: 18px; background: var(--line-strong); }
+    .pipe-icon { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent); background: var(--accent-dim); }
+    .pipe-step:nth-child(2) .pipe-icon { color: var(--blue); background: var(--blue-dim); }
+    .pipe-step:nth-child(3) .pipe-icon { color: var(--violet); background: rgba(196,168,255,.1); }
+    .pipe-step strong { display: block; font-size: 10px; }
+    .pipe-step small { display: block; margin-top: 4px; color: var(--muted); font-size: 8px; line-height: 1.4; }
+
+    /* System */
+    .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .service-card { display: flex; align-items: center; gap: 12px; padding: 15px; }
+    .service-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 10px; background: var(--accent-dim); color: var(--accent); }
+    .service-info { flex: 1; }
+    .service-info strong { display: block; font-size: 11px; }
+    .service-info small { display: block; margin-top: 4px; color: var(--muted); font: 8px var(--mono); }
+    .config-list { padding: 0 18px 15px; }
+    .config-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid rgba(158,184,194,.075); font-size: 10px; }
+    .config-row:last-child { border: 0; }
+    .config-row span { color: var(--muted); }
+    .config-row code { color: #becdd2; font: 9px var(--mono); text-align: right; }
+
+    /* Generation, empty and custom view */
+    .generation { display: grid; place-items: center; min-height: 65vh; text-align: center; }
+    .generation-orb { position: relative; display: grid; place-items: center; width: 66px; height: 66px; margin-bottom: 20px; border: 1px solid rgba(119,225,182,.25); border-radius: 20px; color: var(--accent); background: var(--accent-dim); }
+    .generation-orb::before, .generation-orb::after { content: ""; position: absolute; inset: -9px; border: 1px solid rgba(119,225,182,.1); border-radius: 26px; animation: orbit 2.2s infinite; }
+    .generation-orb::after { inset: -19px; border-radius: 32px; animation-delay: .4s; }
+    .generation h2 { margin: 0; font-size: 19px; letter-spacing: -.025em; }
+    .generation p { margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+    .generation-query { max-width: 560px; margin-top: 18px !important; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; color: #b8c8cd !important; background: var(--surface); font: 10px var(--mono); }
+    .notice { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 15px; padding: 12px 14px; border: 1px solid rgba(134,173,255,.16); border-radius: 11px; background: var(--blue-dim); color: #b8caf1; font-size: 10px; line-height: 1.55; }
+    .notice .icon { margin-top: 1px; color: var(--blue); }
+    .query-plan { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .query-card { padding: 17px; }
+    .query-number { display: grid; place-items: center; width: 25px; height: 25px; margin-bottom: 13px; border-radius: 8px; background: var(--accent-dim); color: var(--accent); font: 9px var(--mono); }
+    .query-card strong { display: block; font-size: 11px; }
+    .query-card code { display: block; margin-top: 8px; color: var(--accent); font: 9px var(--mono); }
+    .query-card p { margin: 8px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+
+    /* Drawer and modal */
+    .backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(2,7,10,.68); backdrop-filter: blur(5px); animation: fade .18s ease; }
+    .drawer { position: fixed; z-index: 41; top: 0; right: 0; width: min(610px, 96vw); height: 100vh; overflow-y: auto; background: #0c151c; border-left: 1px solid var(--line-strong); box-shadow: -25px 0 70px rgba(0,0,0,.35); animation: slide .23s ease; }
+    .drawer-header { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 22px 23px 18px; border-bottom: 1px solid var(--line); background: rgba(12,21,28,.94); backdrop-filter: blur(15px); }
+    .drawer-header h2 { margin: 7px 0 0; font-size: 20px; letter-spacing: -.03em; }
+    .drawer-body { padding: 19px 23px 100px; }
+    .drawer-section { margin-bottom: 20px; }
+    .drawer-section h3 { margin: 0 0 10px; color: #cbd8dc; font-size: 11px; font-weight: 650; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .detail { padding: 11px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.015); }
+    .detail small { display: block; color: var(--muted); font-size: 8px; }
+    .detail strong { display: block; margin-top: 5px; color: #d4e0e3; font: 10px var(--mono); }
+    .code-block { max-height: 190px; overflow: auto; margin: 0; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: #091118; color: #a9bdc5; font: 9px/1.65 var(--mono); white-space: pre-wrap; word-break: break-word; }
+    .error-panel { padding: 13px; border: 1px solid rgba(255,141,150,.18); border-radius: 10px; background: var(--red-dim); }
+    .error-panel strong { display: block; color: var(--red); font: 10px var(--mono); }
+    .error-panel p { margin: 7px 0 0; color: #d6afb3; font-size: 10px; line-height: 1.55; }
+    .run-pipeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .run-stage { position: relative; padding: 12px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.015); }
+    .run-stage strong { display: block; margin-top: 9px; font-size: 9px; }
+    .run-stage small { display: block; margin-top: 4px; color: var(--muted); font-size: 8px; }
+    .drawer-actions { position: fixed; right: 0; bottom: 0; display: flex; gap: 9px; width: min(610px, 96vw); padding: 15px 23px; border-top: 1px solid var(--line); background: rgba(12,21,28,.96); backdrop-filter: blur(15px); }
+    .drawer-actions .btn-primary { flex: 1; }
+    .lineage-row { display: grid; grid-template-columns: 1fr 18px 1fr 18px 1fr; align-items: center; gap: 5px; padding: 10px 0; border-bottom: 1px solid rgba(158,184,194,.075); }
+    .lineage-cell { min-width: 0; }
+    .lineage-cell small { display: block; color: var(--muted-2); font-size: 7px; }
+    .lineage-cell code { display: block; overflow: hidden; margin-top: 4px; color: #b8c9ce; font: 8px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+    .lineage-arrow { color: var(--muted-2); text-align: center; }
+    .modal { position: fixed; z-index: 51; top: 50%; left: 50%; width: min(460px, calc(100vw - 30px)); transform: translate(-50%, -50%); padding: 23px; border: 1px solid var(--line-strong); border-radius: 17px; background: #111c24; box-shadow: 0 30px 100px rgba(0,0,0,.5); animation: fade .18s ease; }
+    .modal-icon { display: grid; place-items: center; width: 39px; height: 39px; margin-bottom: 15px; border-radius: 11px; background: var(--amber-dim); color: var(--amber); }
+    .modal h2 { margin: 0; font-size: 18px; letter-spacing: -.025em; }
+    .modal p { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .modal-warning { margin-top: 15px; padding: 11px; border: 1px solid rgba(240,189,114,.15); border-radius: 9px; background: var(--amber-dim); color: #d9bc91; font-size: 9px; line-height: 1.55; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+
+    .toasts { position: fixed; right: 22px; bottom: 22px; z-index: 70; display: grid; gap: 9px; width: min(350px, calc(100vw - 30px)); }
+    .toast { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; border: 1px solid rgba(119,225,182,.2); border-radius: 11px; background: #13231f; box-shadow: var(--shadow); animation: toastIn .22s ease; }
+    .toast .icon { color: var(--accent); }
+    .toast strong { display: block; font-size: 10px; }
+    .toast small { display: block; margin-top: 4px; color: #91afa4; font-size: 9px; line-height: 1.4; }
+    .spin { animation: spin .8s linear infinite; }
+
+    @keyframes enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slide { from { transform: translateX(25px); opacity: .5; } to { transform: none; opacity: 1; } }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(119,225,182,0); } }
+    @keyframes orbit { 50% { transform: scale(1.06); opacity: .25; } }
+
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 79px minmax(0, 1fr); }
+      .sidebar { padding-inline: 11px; }
+      .brand { justify-content: center; padding-inline: 0; }
+      .brand > div:not(.brand-mark), .concept-tag, .new-request span, .new-request kbd, .nav-text, .nav-count, .nav-label, .agent-status > div:not(.agent-orb), .owner-text, .demo-label { display: none; }
+      .new-request { justify-content: center; padding: 0; }
+      .nav-item { justify-content: center; padding: 0; }
+      .live-dot { position: absolute; top: 8px; right: 9px; margin: 0; }
+      .agent-status { justify-content: center; padding: 8px; border: 0; background: transparent; }
+      .owner { justify-content: center; padding-inline: 0; }
+      .dashboard-grid { grid-template-columns: minmax(0, 1.35fr) minmax(260px, .8fr); }
+      .main { padding-inline: 22px; }
+      .command-bar { padding-inline: 22px; }
+      .prompt-context { display: none; }
+    }
+    @media (max-width: 880px) {
+      body { overflow: auto; }
+      .app { display: block; height: auto; }
+      .sidebar { display: none; }
+      .workspace { display: block; min-height: 100vh; }
+      .command-bar { position: sticky; top: 0; height: auto; padding: 12px 15px; }
+      .mobile-brand { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #08251b; }
+      .environment { display: none; }
+      .main { overflow: visible; padding: 21px 15px 40px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .dashboard-grid, .process-layout { grid-template-columns: 1fr; }
+      .view-header { display: block; }
+      .view-actions { margin-top: 15px; flex-wrap: wrap; }
+      .query-plan { grid-template-columns: 1fr; }
+      .service-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .welcome-screen { overflow-y: auto; padding: 40px 0; }
+      .welcome-input-wrap { height: 64px; padding-left: 15px; }
+      .welcome-input { font-size: 14px; }
+      .welcome-shortcuts { grid-template-columns: 1fr; }
+      .welcome-shortcut { min-height: 62px; }
+      .metrics { gap: 9px; }
+      .metric { min-height: 115px; padding: 14px; }
+      .metric-value { font-size: 25px; }
+      .spark { display: none; }
+      .choice-grid, .detail-grid { grid-template-columns: 1fr; }
+      .release-grid { grid-template-columns: 1fr; }
+      .run-pipeline { grid-template-columns: 1fr; }
+      .drawer-body { padding-inline: 16px; }
+      .drawer-header { padding-inline: 16px; }
+      .drawer-actions { padding-inline: 16px; }
+      .prompt-spark { margin-left: 10px; }
+      .prompt-input { font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3-1.5 4.5L6 9l4.5 1.5L12 15l1.5-4.5L18 9l-4.5-1.5L12 3Z"/><path d="m19 15-.8 2.2L16 18l2.2.8L19 21l.8-2.2L22 18l-2.2-.8L19 15Z"/><path d="m5 3-.7 2.3L2 6l2.3.7L5 9l.7-2.3L8 6l-2.3-.7L5 3Z"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2-8 4 16 2-8h6"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+      <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8 12h.01M16 12h.01M8 16h8"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.7 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.7-1L20 12M4 12l2.2 5a7 7 0 0 0 11.7-1"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H4V3h1Z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/></symbol>
+      <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M8 10c5 0 3-4 8-4"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+      <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"/><path d="M8 9h8M8 13h5"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="m12 17-5 5M5 3l6 6M14 3l7 7-4 1-5 5-3-3 5-5 0-5Z"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand" id="homeButton" role="button" tabindex="0" title="Новый запрос" style="cursor:pointer">
+        <div class="brand-mark"><svg class="icon icon-lg"><use href="#i-spark"/></svg></div>
+        <div>
+          <div class="brand-name">Agent Workbench</div>
+          <div class="brand-sub">Generative operator UI</div>
+        </div>
+        <span class="concept-tag">V0.1</span>
+      </div>
+
+      <button class="new-request" id="newRequest">
+        <svg class="icon"><use href="#i-plus"/></svg><span>Новый запрос</span><kbd>Ctrl K</kbd>
+      </button>
+
+      <div class="nav-scroll">
+        <div class="nav-section">
+          <div class="nav-label">Рабочая среда</div>
+          <button class="nav-item active" data-view="errors"><svg class="icon"><use href="#i-activity"/></svg><span class="nav-text">Ошибки runtime</span><span class="nav-count">18</span></button>
+          <button class="nav-item" data-view="parsers"><svg class="icon"><use href="#i-layers"/></svg><span class="nav-text">Parsers & components</span></button>
+          <button class="nav-item" data-view="runs"><svg class="icon"><use href="#i-clock"/></svg><span class="nav-text">Runtime runs</span></button>
+          <button class="nav-item" data-view="process"><svg class="icon"><use href="#i-play"/></svg><span class="nav-text">Process RAW</span></button>
+        </div>
+        <div class="nav-section">
+          <div class="nav-label">Автоматизация</div>
+          <button class="nav-item" data-view="tasks"><svg class="icon"><use href="#i-bot"/></svg><span class="nav-text">Agent tasks</span><span class="live-dot pulse"></span></button>
+          <button class="nav-item" data-view="system"><svg class="icon"><use href="#i-settings"/></svg><span class="nav-text">System</span></button>
+        </div>
+        <div class="nav-section" id="savedSection">
+          <div class="nav-label">Закреплённые представления</div>
+          <button class="nav-item" data-view="quality"><svg class="icon"><use href="#i-grid"/></svg><span class="nav-text">Качество parsers</span></button>
+          <button class="nav-item" data-view="artifacts"><svg class="icon"><use href="#i-download"/></svg><span class="nav-text">MP artifacts</span></button>
+        </div>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="agent-status">
+          <div class="agent-orb"><svg class="icon icon-sm"><use href="#i-spark"/></svg></div>
+          <div><strong>UI Agent готов</strong><small>ViewSpec renderer · v1</small></div>
+        </div>
+        <div class="owner">
+          <div class="avatar">LO</div>
+          <div class="owner-text">Local owner<small>Все capabilities</small></div>
+          <span class="demo-label">DEMO</span>
+        </div>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <header class="command-bar">
+        <div class="mobile-brand"><svg class="icon"><use href="#i-spark"/></svg></div>
+        <div class="prompt-wrap">
+          <svg class="icon prompt-spark"><use href="#i-spark"/></svg>
+          <input class="prompt-input" id="prompt" autocomplete="off" placeholder="Покажи, измени или попроси агента сделать…" aria-label="Запрос агенту">
+          <span class="prompt-context" id="promptContext">в: Ошибки runtime</span>
+          <button class="prompt-send" id="sendPrompt" aria-label="Выполнить запрос"><svg class="icon icon-sm"><use href="#i-arrow"/></svg></button>
+        </div>
+        <div class="environment" title="Демонстрационное окружение">
+          <span class="health-dot"></span><span class="env-mode">MP</span><small>local · 5 сервисов</small>
+        </div>
+      </header>
+      <main class="main" id="main"><div class="main-inner" id="view"></div></main>
+    </section>
+  </div>
+
+  <section class="welcome-screen" id="welcomeScreen" aria-label="Новый запрос">
+    <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+    <div class="aurora aurora-a"></div><div class="aurora aurora-b"></div><div class="aurora aurora-c"></div>
+    <div class="welcome-grid"></div><div class="welcome-vignette"></div>
+    <div class="welcome-content">
+      <div class="welcome-prompt" id="welcomePrompt">
+        <div class="welcome-input-wrap">
+          <svg class="icon icon-lg welcome-spark" aria-hidden="true"><use href="#i-spark"/></svg>
+          <input class="welcome-input" id="welcomeInput" autocomplete="off" autofocus placeholder="Что показать или сделать?" aria-label="Запрос Agent Workbench">
+          <button class="welcome-send" id="welcomeSend" aria-label="Выполнить запрос"><svg class="icon"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="welcome-library">
+        <div class="welcome-library-label">Сохранённые представления</div>
+        <div class="welcome-shortcuts" id="welcomeShortcuts">
+          <button class="welcome-shortcut" data-welcome-view="errors"><span class="welcome-shortcut-icon"><svg class="icon"><use href="#i-activity"/></svg></span><span class="welcome-shortcut-text"><strong>Ошибки runtime</strong><small>18 failed · revision 7</small></span><svg class="icon"><use href="#i-chevron"/></svg></button>
+          <button class="welcome-shortcut" data-welcome-view="quality"><span class="welcome-shortcut-icon"><svg class="icon"><use href="#i-grid"/></svg></span><span class="welcome-shortcut-text"><strong>Качество parsers</strong><small>98,7% evidence · revision 3</small></span><svg class="icon"><use href="#i-chevron"/></svg></button>
+          <button class="welcome-shortcut" data-welcome-view="artifacts"><span class="welcome-shortcut-icon"><svg class="icon"><use href="#i-download"/></svg></span><span class="welcome-shortcut-text"><strong>MP artifacts</strong><small>3 validated packages</small></span><svg class="icon"><use href="#i-chevron"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="overlayRoot"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[ch]));
+    const state = { view: "errors", title: "Ошибки runtime", revision: 7, customSaved: false, range: "24ч", parserFilter: "", runFilter: "all" };
+
+    const runs = [
+      { id: "9fc2a18e", parser: "cisco.asa.106100", family: "cisco.asa", stage: "taxonomy", status: "failed", error: "taxonomy_semantic_input_not_proven", time: "2 мин назад", release: "P42 · N18 · T9", raw: "%ASA-6-106100: access-list outside_in denied tcp outside/203.0.113.24(443) -> inside/10.20.0.15(51522) hit-cnt 1 first hit" },
+      { id: "41bd77c0", parser: "rubackup.job.status", family: "rubackup", stage: "normalization", status: "failed", error: "normalization_profile_not_found", time: "11 мин назад", release: "P42 · N18", raw: "2026-12-22T14:31:08Z job=weekly-archive status=failed duration=3821 exit_code=17" },
+      { id: "6a90ee12", parser: "cisco.asa.302013", family: "cisco.asa", stage: "parser", status: "failed", error: "ambiguous_remainder_consumers", time: "19 мин назад", release: "P41", raw: "%ASA-6-302013: Built inbound TCP connection 91822 for outside:198.51.100.8/443" },
+      { id: "c82f10ad", parser: "rubackup.job.status", family: "rubackup", stage: "taxonomy", status: "failed", error: "taxonomy_mp_validation_failed", time: "34 мин назад", release: "P42 · N18 · T8", raw: "2026-12-22T14:08:44Z job=daily-status status=success duration=812 exit_code=0" },
+      { id: "f13b809a", parser: "nginx.access.combined", family: "nginx", stage: "normalization", status: "failed", error: "transformation_requirement_pending", time: "48 мин назад", release: "P42 · N17", raw: "192.0.2.44 - - [22/Dec/2026:13:58:01 +0000] \"GET /health HTTP/1.1\" 200 15" },
+      { id: "1dc940b7", parser: "cisco.asa.106100", family: "cisco.asa", stage: "parser", status: "failed", error: "authoring_replay_failed", time: "1 ч назад", release: "P41", raw: "%ASA-6-106100: access-list inside_in permitted tcp inside/10.20.0.15(51522)" }
+    ];
+
+    const parsers = [
+      { id: "cisco.asa.106100", family: "cisco.asa", atoms: 18, composites: 7, evidence: 1752, status: "validated", release: 42 },
+      { id: "cisco.asa.302013", family: "cisco.asa", atoms: 16, composites: 6, evidence: 420, status: "validated", release: 42 },
+      { id: "rubackup.job.status", family: "rubackup", atoms: 11, composites: 5, evidence: 96, status: "validated", release: 42 },
+      { id: "rubackup.job.progress", family: "rubackup", atoms: 9, composites: 4, evidence: 64, status: "review", release: 41 },
+      { id: "nginx.access.combined", family: "nginx", atoms: 21, composites: 8, evidence: 310, status: "validated", release: 40 },
+      { id: "nginx.error", family: "nginx", atoms: 14, composites: 4, evidence: 128, status: "validated", release: 40 },
+      { id: "syslog.rfc5424", family: "syslog", atoms: 12, composites: 6, evidence: 84, status: "validated", release: 39 }
+    ];
+
+    const viewEl = document.getElementById("view");
+    const mainEl = document.getElementById("main");
+    const promptEl = document.getElementById("prompt");
+
+    function statusBadge(status, text) {
+      const labels = { failed: "failed", running: "running", succeeded: "succeeded", pending: "pending", validated: "validated", review: "review", neutral: "neutral" };
+      const tone = status === "validated" || status === "succeeded" ? "success" : status === "review" ? "pending" : status;
+      return `<span class="status status-${tone}">${esc(text || labels[status] || status)}</span>`;
+    }
+
+    function stageName(stage) {
+      const cls = stage === "parser" ? "parser" : stage === "normalization" ? "normalization" : "taxonomy";
+      return `<span class="stage"><span class="stage-dot ${cls}"></span>${esc(stage)}</span>`;
+    }
+
+    function sparkline(color = "#77e1b6", values = [4, 9, 6, 13, 8, 15, 11]) {
+      const max = Math.max(...values);
+      const points = values.map((v, i) => `${i * 13},${28 - v / max * 23}`).join(" ");
+      return `<svg class="spark" viewBox="0 0 80 32" preserveAspectRatio="none"><polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.5"/><polyline points="0,31 ${points} 78,31" fill="${color}" opacity=".06" stroke="none"/></svg>`;
+    }
+
+    function metric(label, value, foot, iconName, tone, sparkValues) {
+      const color = tone === "red" ? "#ff8d96" : tone === "blue" ? "#86adff" : tone === "amber" ? "#f0bd72" : "#77e1b6";
+      return `<article class="panel metric">
+        <div class="metric-top"><span>${label}</span><span class="metric-icon" style="color:${color}">${icon(iconName, "icon-sm")}</span></div>
+        <div class="metric-value">${value}</div><div class="metric-foot">${foot}</div>${sparkline(color, sparkValues)}
+      </article>`;
+    }
+
+    function header({ eyebrow, title, description, saved = false, actions = true, revision }) {
+      return `<div class="view-header">
+        <div>
+          <div class="eyebrow">${icon(saved ? "pin" : "spark", "icon-sm")} ${esc(eyebrow)}</div>
+          <h1>${esc(title)}</h1>
+          <p class="view-description">${esc(description)}</p>
+          <div class="meta-line"><span>${saved ? `Revision ${revision || 1}` : state.view === "custom" ? "Generated ViewSpec · revision 1" : "System ViewSpec"}</span><span class="meta-sep"></span><span id="refreshMeta">Обновлено только что</span><span class="meta-sep"></span><span>Демонстрационные данные</span></div>
+        </div>
+        ${actions ? `<div class="view-actions">
+          <button class="btn" data-action="refresh">${icon("refresh", "icon-sm")} Обновить</button>
+          <button class="btn" data-action="edit">${icon("spark", "icon-sm")} Изменить через агента</button>
+          <button class="btn btn-icon" data-action="save" title="Сохранить представление">${icon("save", "icon-sm")}</button>
+          <button class="btn btn-icon" title="Ещё" data-action="more">${icon("more", "icon-sm")}</button>
+        </div>` : ""}
+      </div>`;
+    }
+
+    function chart() {
+      const datasets = {
+        "24ч": { p: [2,1,3,2,4,1,2,3,1,2,4,2], n: [1,2,1,1,2,0,1,2,2,1,0,1], t: [0,1,2,1,1,2,0,1,2,3,1,2] },
+        "7д": { p: [5,7,3,8,4,6,2,5,7,4,6,8], n: [3,2,4,1,3,2,4,3,1,2,3,2], t: [4,5,2,6,3,4,5,2,6,3,5,4] },
+        "30д": { p: [8,5,9,4,7,6,3,8,5,7,4,6], n: [4,3,5,2,1,4,3,2,5,3,2,4], t: [5,7,4,6,8,3,5,7,4,6,5,3] }
+      };
+      const d = datasets[state.range];
+      const maxValue = Math.max(...d.p, ...d.n, ...d.t);
+      const yMax = Math.max(4, Math.ceil(maxValue / 4) * 4);
+      let bars = "";
+      for (let i = 0; i < 12; i++) {
+        const x = 46 + i * 52;
+        [["p","#77e1b6",0],["n","#86adff",1],["t","#c4a8ff",2]].forEach(([key,color,idx]) => {
+          const h = d[key][i] / yMax * 120;
+          bars += `<rect x="${x + idx * 9}" y="${139 - h}" width="6" height="${h}" rx="3" fill="${color}" opacity="${idx === 0 ? ".9" : ".75"}"/>`;
+        });
+      }
+      const labels = ["00","02","04","06","08","10","12","14","16","18","20","22"].map((v,i) => `<text x="${64 + i * 52}" y="157" text-anchor="middle" class="chart-label">${v}:00</text>`).join("");
+      return `<div class="chart-wrap"><svg class="chart-svg" viewBox="0 0 690 166" preserveAspectRatio="none">
+        ${[19,59,99,139].map((y,i) => `<line x1="34" x2="664" y1="${y}" y2="${y}" class="chart-grid"/><text x="22" y="${y+3}" text-anchor="end" class="chart-label">${Math.round(yMax * (3-i) / 3)}</text>`).join("")}
+        ${bars}${labels}
+      </svg><div class="chart-legend"><span class="legend-item"><span class="legend-dot" style="background:#77e1b6"></span>Parser</span><span class="legend-item"><span class="legend-dot" style="background:#86adff"></span>Normalization</span><span class="legend-item"><span class="legend-dot" style="background:#c4a8ff"></span>Taxonomy</span></div></div>`;
+    }
+
+    function runsTable(items = runs.slice(0, 5), showStatus = false) {
+      return `<div class="table-wrap"><table><thead><tr><th>Run / parser</th><th>Стадия</th>${showStatus ? "<th>Статус</th>" : ""}<th>Ошибка</th><th>Release</th><th>Время</th><th></th></tr></thead><tbody>
+        ${items.map(run => `<tr data-run="${run.id}"><td><span class="cell-main mono">${run.id}</span><span class="cell-sub mono">${run.parser}</span></td><td>${stageName(run.stage)}</td>${showStatus ? `<td>${statusBadge(run.status)}</td>` : ""}<td><span class="error-code">${run.error}</span></td><td><span class="cell-code">${run.release}</span></td><td><span class="muted">${run.time}</span></td><td>${icon("chevron", "icon-sm")}</td></tr>`).join("")}
+      </tbody></table></div>`;
+    }
+
+    function agentTasks() {
+      return `<section class="panel">
+        <div class="panel-header"><div><h2 class="panel-title">Агенты сейчас</h2><p class="panel-subtitle">2 активные задачи · без выдуманного прогресса</p></div><button class="panel-link" data-go="tasks">Все задачи ${icon("arrow", "icon-sm")}</button></div>
+        <div class="task-focus" data-task="parser">
+          <div class="task-top"><span class="agent-letter">P</span><div class="task-name"><strong>Исправление cisco.asa.106100</strong><small>case_83f1 · research 184</small></div>${statusBadge("running")}</div>
+          <div class="task-steps"><span class="task-step done"></span><span class="task-step done"></span><span class="task-step current"></span><span class="task-step"></span></div>
+          <div class="task-foot"><span>Validate candidate · official SDK</span><span class="mono">04:18</span></div>
+        </div>
+        <div class="task-focus" data-task="normalization">
+          <div class="task-top"><span class="agent-letter blue">N</span><div class="task-name"><strong>Requirement: backup.latency_ms</strong><small>req_4bd9 · revision 3</small></div>${statusBadge("pending", "waiting parser")}</div>
+          <div class="task-steps"><span class="task-step done"></span><span class="task-step current"></span><span class="task-step"></span><span class="task-step"></span></div>
+          <div class="task-foot"><span>Ожидается exact golden replay</span><span class="mono">11:02</span></div>
+        </div>
+      </section>`;
+    }
+
+    function feedbackPanel() {
+      const items = [
+        ["P", "Draft evidence теряет negative assertion", "parser · research_failed · 8 мин"],
+        ["T", "Нужен normalized source для semantic capability", "taxonomy · missing_required_field · 21 мин"],
+        ["N", "Parser pin изменился после publication", "normalization · stale_release · 43 мин"],
+        ["P", "Component dependency cycle в draft", "parser · validation_failed · 1 ч"]
+      ];
+      return `<section class="panel"><div class="panel-header"><div><h2 class="panel-title">Открытые feedback</h2><p class="panel-subtitle">Сигналы, требующие разбора</p></div><span class="nav-count">7</span></div><div class="feedback-list">
+        ${items.map(([letter,title,meta]) => `<div class="feedback-item"><span class="feedback-mark"></span><div><div class="feedback-title">${title}</div><div class="feedback-meta">${meta}</div></div></div>`).join("")}
+      </div></section>`;
+    }
+
+    function renderErrors() {
+      state.title = "Ошибки runtime";
+      viewEl.innerHTML = `${header({ eyebrow: "Закреплённый ViewSpec", title: state.title, description: "Failed runs, узкие места трёх агентов и сигналы, требующие разбора.", saved: true, revision: state.revision })}
+        <div class="metrics">
+          ${metric("Failed runs · 24ч", "18", '<span class="trend-down">↓ 12%</span><span>к прошлым суткам</span>', "alert", "red", [12,9,13,8,7,10,6])}
+          ${metric("Открытые feedback", "7", '<span class="trend-up">+3</span><span>за последний час</span>', "message", "amber", [2,3,3,4,5,4,7])}
+          ${metric("Pending requirements", "3", '<span>2 waiting upstream · 1 running</span>', "clock", "blue", [1,2,1,3,2,4,3])}
+          ${metric("Deterministic replay", "96,4%", '<span class="trend-down">↑ 1,8%</span><span>после release R42</span>', "check", "green", [8,9,9,11,12,13,14])}
+        </div>
+        <div class="dashboard-grid">
+          <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Ошибки по стадиям</h2><p class="panel-subtitle">Только operational runs · не содержимое обработанных логов</p></div><div class="segmented">${["24ч","7д","30д"].map(r => `<button class="segment ${state.range === r ? "active" : ""}" data-range="${r}">${r}</button>`).join("")}</div></div><div class="panel-body">${chart()}</div></section>
+          ${agentTasks()}
+        </div>
+        <div class="dashboard-grid">
+          <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Последние failed runs</h2><p class="panel-subtitle">Нажмите на строку для сквозного разбора</p></div><button class="panel-link" data-go="runs">Все запуски ${icon("arrow", "icon-sm")}</button></div>${runsTable()}<div class="panel-footer"><span>6 из 18 failed runs</span><span>limit 50 · actual data</span></div></section>
+          ${feedbackPanel()}
+        </div>`;
+      finishRender();
+    }
+
+    function renderParsers() {
+      state.title = "Parsers & Components";
+      viewEl.innerHTML = `${header({ eyebrow: "System ViewSpec", title: state.title, description: "Грамматики, переиспользуемые компоненты и доказательная база активного Parser Registry." })}
+        <div class="metrics">
+          ${metric("Parsers", "24", '<span>8 семейств · active release R42</span>', "layers", "green", [8,9,11,12,15,19,24])}
+          ${metric("Atoms", "186", '<span>142 переиспользуются</span>', "code", "blue", [10,11,12,12,14,16,18])}
+          ${metric("Composites", "74", '<span>6 изменены в R42</span>', "grid", "green", [5,6,6,7,8,8,9])}
+          ${metric("Evidence", "2 854", '<span class="trend-down">98,7% validation</span>', "check", "green", [9,10,12,13,13,15,16])}
+        </div>
+        <div class="dashboard-grid">
+          <section class="panel">
+            <div class="panel-header"><div><h2 class="panel-title">Active parsers</h2><p class="panel-subtitle">Snapshot release 42 · content identity проверен</p></div><button class="btn btn-sm" data-action="agent-parser">${icon("spark", "icon-sm")} Новая задача Parser Agent</button></div>
+            <div class="toolbar" style="margin:0 12px 10px"><div class="search">${icon("search", "icon-sm")}<input id="parserSearch" placeholder="parser_id или family…" value="${esc(state.parserFilter)}" aria-label="Поиск parsers"></div><button class="filter-chip active">Все</button><button class="filter-chip">cisco.asa</button><button class="filter-chip">rubackup</button></div>
+            <div class="table-wrap"><table><thead><tr><th>Parser</th><th>Family</th><th>Atoms</th><th>Composites</th><th>Evidence</th><th>Статус</th><th>Release</th></tr></thead><tbody id="parserRows">${parserRows(parsers)}</tbody></table></div>
+          </section>
+          <div>
+            <section class="panel" style="margin-bottom:15px"><div class="panel-header"><div><h2 class="panel-title">Registry releases</h2><p class="panel-subtitle">Независимые активные снимки</p></div>${icon("branch")}</div><div class="release-grid"><div class="release-card"><small>PARSER</small><div class="release-value">R42</div><p>+2 parsers · 6 components</p></div><div class="release-card"><small>NORMALIZATION</small><div class="release-value">R18</div><p>pin: Parser R42</p></div><div class="release-card"><small>TAXONOMY</small><div class="release-value">R9</div><p>MP SIEM 28.0</p></div></div></section>
+            <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Evidence coverage</h2><p class="panel-subtitle">Проверка опубликованного snapshot</p></div></div><div class="coverage">
+              ${coverageRow("Positive evidence", "98,7%", 98.7, "")}${coverageRow("Negative assertions", "91,2%", 91.2, "blue")}${coverageRow("Downstream replay", "96,4%", 96.4, "violet")}
+            </div></section>
+          </div>
+        </div>`;
+      finishRender();
+      const search = document.getElementById("parserSearch");
+      if (search) search.addEventListener("input", e => {
+        state.parserFilter = e.target.value;
+        const q = e.target.value.toLowerCase();
+        const filtered = parsers.filter(p => `${p.id} ${p.family}`.toLowerCase().includes(q));
+        document.getElementById("parserRows").innerHTML = parserRows(filtered);
+      });
+    }
+
+    function parserRows(items) {
+      if (!items.length) return `<tr><td colspan="7" style="text-align:center;padding:35px">Ничего не найдено</td></tr>`;
+      return items.map(p => `<tr data-parser="${p.id}"><td><span class="cell-main mono">${p.id}</span></td><td><span class="cell-code">${p.family}</span></td><td>${p.atoms}</td><td>${p.composites}</td><td>${p.evidence.toLocaleString("ru-RU")}</td><td>${statusBadge(p.status)}</td><td><span class="cell-code">R${p.release}</span></td></tr>`).join("");
+    }
+
+    function coverageRow(label, value, width, cls) {
+      return `<div class="coverage-row"><div class="coverage-label"><strong>${label}</strong><span>${value}</span></div><div class="track"><div class="fill ${cls}" style="width:${width}%"></div></div></div>`;
+    }
+
+    function renderRuns() {
+      state.title = "Runtime Runs";
+      const items = state.runFilter === "all" ? runs : runs.filter(r => r.status === state.runFilter);
+      viewEl.innerHTML = `${header({ eyebrow: "System ViewSpec", title: state.title, description: "Durable история Runtime Gateway: стадии, releases, errors и связанные evidence." })}
+        <div class="metrics">
+          ${metric("Runs · 24ч", "146", '<span>128 deterministic · 18 authoring</span>', "activity", "blue", [5,7,9,8,12,11,14])}
+          ${metric("Succeeded", "128", '<span class="trend-down">87,7% всех запусков</span>', "check", "green", [7,8,8,10,11,12,13])}
+          ${metric("Failed", "18", '<span class="trend-up">6 на стадии Taxonomy</span>', "alert", "red", [4,7,5,8,6,9,7])}
+          ${metric("Running", "2", '<span>Оба associated with research</span>', "clock", "blue", [1,2,1,3,2,2,2])}
+        </div>
+        <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Operational history</h2><p class="panel-subtitle">raw_sha256 вместо копирования RAW в список</p></div><button class="btn btn-sm" data-go="process">${icon("play", "icon-sm")} Новый запуск</button></div>
+          <div class="toolbar" style="margin:0 12px 10px"><div class="search">${icon("search", "icon-sm")}<input placeholder="runtime_run_id или parser_id…" aria-label="Поиск runs"></div>${["all","failed","running","succeeded"].map(f => `<button class="filter-chip ${state.runFilter === f ? "active" : ""}" data-run-filter="${f}">${({all:"Все",failed:"Failed",running:"Running",succeeded:"Succeeded"})[f]}</button>`).join("")}</div>
+          ${runsTable(items, true)}<div class="panel-footer"><span>${items.length} загружено · limit 50</span><span>cursor: следующая страница →</span></div></section>`;
+      finishRender();
+    }
+
+    function renderProcess() {
+      state.title = "Process RAW";
+      viewEl.innerHTML = `${header({ eyebrow: "System ViewSpec · Runtime Gateway", title: state.title, description: "Проверка одного наблюдения через весь owning-контур. Это инструмент диагностики, а не production ingestion." })}
+        <div class="notice">${icon("info")}<div><strong>Интерактивный макет.</strong> Запуск ниже покажет демонстрационный результат и не вызывает Runtime Gateway или LLM.</div></div>
+        <div class="process-layout">
+          <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Новый runtime run</h2><p class="panel-subtitle">POST /v1/process · один exact RAW</p></div>${statusBadge("neutral", "MP mode")}</div><div class="form-body">
+            <div class="field"><label class="field-label" for="rawInput">RAW-наблюдение <button class="panel-link" data-action="sample">Вставить пример</button></label><textarea class="raw-input" id="rawInput" placeholder="%ASA-6-106100: access-list…"></textarea></div>
+            <div class="field"><div class="field-label">Цель обработки <small>где остановить pipeline</small></div><div class="choice-grid" data-choice-group="target"><div class="choice selected" data-value="event"><span class="choice-check"></span><strong>Event</strong><small>Parser → Normalization → Taxonomy</small></div><div class="choice" data-value="normalized"><span class="choice-check"></span><strong>Normalized</strong><small>Остановиться после canonical fields</small></div></div></div>
+            <div class="field"><div class="field-label">Authoring <small>явный выбор side effects</small></div><div class="choice-grid" data-choice-group="authoring"><div class="choice selected" data-value="never"><span class="choice-check"></span><strong>Never</strong><small>Только active releases. Без LLM, cases и drafts.</small></div><div class="choice" data-value="auto"><span class="choice-check"></span><strong>Auto</strong><small>Owning-агенты могут исследовать и публиковать candidates.</small></div></div></div>
+            <div class="field"><label class="field-label" for="timezone">Context timezone <small>IANA timezone</small></label><select class="select" id="timezone"><option>UTC</option><option>Europe/Moscow</option><option>Europe/Berlin</option><option>America/New_York</option></select></div>
+            <div class="form-actions"><span class="form-note">Operational audit run создаётся в обоих режимах. Демо не отправляет данные.</span><button class="btn btn-primary" data-action="process-run">${icon("play", "icon-sm")} Запустить обработку</button></div>
+          </div></section>
+          <div>
+            <section class="panel" style="margin-bottom:15px"><div class="panel-header"><div><h2 class="panel-title">Owning pipeline</h2><p class="panel-subtitle">Каждая стадия завершается replay</p></div></div><div class="pipeline-preview">
+              <div class="pipe-step"><span class="pipe-icon">${icon("layers", "icon-sm")}</span><div><strong>Parser · R42</strong><small>Dispatch или gated research → captures + trace</small></div></div>
+              <div class="pipe-step"><span class="pipe-icon">${icon("database", "icon-sm")}</span><div><strong>Normalization · R18</strong><small>Canonical fields, transforms и lineage</small></div></div>
+              <div class="pipe-step"><span class="pipe-icon">${icon("grid", "icon-sm")}</span><div><strong>Taxonomy · R9</strong><small>MP event + validated XP artifact</small></div></div>
+            </div></section>
+            <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Политика запуска</h2></div></div><div class="config-list"><div class="config-row"><span>Timeout authoring</span><code>3600 s</code></div><div class="config-row"><span>LLM credentials у Gateway</span><code>нет</code></div><div class="config-row"><span>Blind retry</span><code>запрещён</code></div><div class="config-row"><span>MP external acceptance</span><code>not_run</code></div></div></section>
+          </div>
+        </div>`;
+      finishRender();
+    }
+
+    function renderTasks() {
+      state.title = "Agent Tasks";
+      viewEl.innerHTML = `${header({ eyebrow: "System ViewSpec · Durable tasks", title: state.title, description: "Делегированные owning-агентам операции и их фактические case, research, draft и release IDs." })}
+        <div class="metrics">
+          ${metric("Running", "2", '<span>Parser и Normalization</span>', "activity", "blue", [1,2,1,2,3,2,2])}
+          ${metric("Waiting upstream", "1", '<span>Exact revision сохранён</span>', "clock", "amber", [1,1,2,1,1,1,1])}
+          ${metric("Succeeded · 24ч", "14", '<span>Финальный replay подтверждён</span>', "check", "green", [2,3,4,4,6,9,14])}
+          ${metric("Blocked", "1", '<span>Без частичного success</span>', "alert", "red", [0,0,1,0,0,1,1])}
+        </div>
+        <div class="dashboard-grid"><section class="panel"><div class="panel-header"><div><h2 class="panel-title">Активные и недавние задачи</h2><p class="panel-subtitle">Transport status отделён от доменного verdict</p></div><button class="btn btn-sm" data-action="agent-parser">${icon("plus", "icon-sm")} Новая задача</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Task</th><th>Owning agent</th><th>Статус</th><th>Checkpoint</th><th>Связанные IDs</th><th>Время</th></tr></thead><tbody>
+            <tr data-task="parser"><td><span class="cell-main">Исправить cisco.asa.106100</span><span class="cell-sub mono">task_8a41f0</span></td><td>${stageName("parser")}</td><td>${statusBadge("running")}</td><td>validate candidate</td><td><span class="cell-code">case_83f1 · research 184</span></td><td>04:18</td></tr>
+            <tr data-task="normalization"><td><span class="cell-main">Capability backup.latency_ms</span><span class="cell-sub mono">task_c714bd</span></td><td>${stageName("normalization")}</td><td>${statusBadge("pending", "waiting parser")}</td><td>requirement revision 3</td><td><span class="cell-code">req_4bd9 · run 77ac</span></td><td>11:02</td></tr>
+            <tr data-task="parser"><td><span class="cell-main">Refresh parser pins</span><span class="cell-sub mono">task_091fc2</span></td><td>${stageName("normalization")}</td><td>${statusBadge("succeeded")}</td><td>replay 6 / 6</td><td><span class="cell-code">N18 · P42</span></td><td>28 мин</td></tr>
+            <tr data-task="taxonomy"><td><span class="cell-main">RuBackup MP mapping</span><span class="cell-sub mono">task_177ad0</span></td><td>${stageName("taxonomy")}</td><td>${statusBadge("succeeded")}</td><td>official replay 6 / 6</td><td><span class="cell-code">T9 · artifact 31</span></td><td>1 ч</td></tr>
+            <tr data-task="taxonomy"><td><span class="cell-main">Semantic discovery</span><span class="cell-sub mono">task_52e0b1</span></td><td>${stageName("taxonomy")}</td><td>${statusBadge("failed", "blocked")}</td><td>evidence not proven</td><td><span class="cell-code">run c82f10ad</span></td><td>1 ч</td></tr>
+          </tbody></table></div></section>
+          <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Гарантии исполнения</h2><p class="panel-subtitle">Что видит оператор</p></div>${icon("shield")}</div><div class="config-list"><div class="config-row"><span>Auto retry</span><code>выключен</code></div><div class="config-row"><span>Blind resume</span><code>запрещён</code></div><div class="config-row"><span>Candidate approval</span><code>exact draft hash</code></div><div class="config-row"><span>Cross-registry rollback</span><code>не обещается</code></div><div class="config-row"><span>Raw после завершения</span><code>не дублируется</code></div></div></section>
+        </div>`;
+      finishRender();
+    }
+
+    function renderSystem() {
+      state.title = "System";
+      const services = [["Runtime Gateway","gateway · :8880","activity"],["Parser Agent","native/mp · release 42","layers"],["Normalization","release 18 · pin 42","database"],["Taxonomy","MP 28.0 · release 9","grid"],["Logicore Export","source snapshot actual","download"]];
+      viewEl.innerHTML = `${header({ eyebrow: "System ViewSpec · Read-only config", title: state.title, description: "Состояние внутреннего контура, возможности активного режима и sanitized конфигурация." })}
+        <div class="dashboard-grid">
+          <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Services</h2><p class="panel-subtitle">5 из 5 ready · loopback environment</p></div>${statusBadge("succeeded", "healthy")}</div><div class="panel-body"><div class="service-grid">${services.map(([name,meta,ic]) => `<div class="panel service-card"><span class="service-icon">${icon(ic)}</span><div class="service-info"><strong>${name}</strong><small>${meta}</small></div><span class="health-dot"></span></div>`).join("")}</div></div></section>
+          <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Runtime capabilities</h2><p class="panel-subtitle">Фактические возможности MP mode</p></div>${statusBadge("neutral", "MP")}</div><div class="config-list"><div class="config-row"><span>Deterministic process</span><code style="color:var(--accent)">available</code></div><div class="config-row"><span>Authoring auto</span><code style="color:var(--accent)">available</code></div><div class="config-row"><span>Reverse requirements</span><code style="color:var(--accent)">available</code></div><div class="config-row"><span>MP XP artifacts</span><code style="color:var(--accent)">available</code></div><div class="config-row"><span>Factory research</span><code>not in MP mode</code></div><div class="config-row"><span>Production data plane</span><code style="color:var(--amber)">not claimed</code></div></div></section>
+        </div>
+        <div class="dashboard-grid"><section class="panel"><div class="panel-header"><div><h2 class="panel-title">Sanitized config</h2><p class="panel-subtitle">Без DSN, tokens, internal URLs и host paths</p></div>${icon("settings")}</div><div class="config-list"><div class="config-row"><span>taxonomy.mode</span><code>mp</code></div><div class="config-row"><span>taxonomy.reference</span><code>mp_siem_28.0</code></div><div class="config-row"><span>runtime.authoring_timeout</span><code>3600</code></div><div class="config-row"><span>runtime.default_authoring</span><code>auto</code></div><div class="config-row"><span>trace.retention</span><code>5 / status</code></div><div class="config-row"><span>bearer_token</span><code>••••••••</code></div></div></section>
+          <section class="panel"><div class="panel-header"><div><h2 class="panel-title">UI preferences</h2><p class="panel-subtitle">Только локальные настройки Workbench</p></div><button class="btn btn-sm" data-action="settings-save">Сохранить</button></div><div class="config-list"><div class="config-row"><span>Default target</span><code>event</code></div><div class="config-row"><span>Default authoring</span><code>never</code></div><div class="config-row"><span>Page size</span><code>50</code></div><div class="config-row"><span>Dashboard refresh</span><code>60 seconds</code></div><div class="config-row"><span>Density</span><code>comfortable</code></div><div class="config-row"><span>Actor</span><code>local-owner</code></div></div></section></div>`;
+      finishRender();
+    }
+
+    function renderQuality() {
+      state.title = "Качество parsers";
+      viewEl.innerHTML = `${header({ eyebrow: "Закреплённый ViewSpec", title: state.title, description: "Пользовательский дашборд evidence, releases и downstream stability.", saved: true, revision: 3 })}
+        <div class="metrics">${metric("Validated parsers", "23 / 24", '<span>1 требует review</span>', "check", "green", [15,16,17,18,20,22,23])}${metric("Positive evidence", "2 854", '<span class="trend-down">+184 за неделю</span>', "database", "blue", [5,7,8,10,11,13,15])}${metric("Negative assertions", "612", '<span>91,2% coverage</span>', "alert", "amber", [3,5,6,8,9,10,12])}${metric("Open findings", "4", '<span>2 confirmed · 2 suspected</span>', "message", "red", [7,5,6,4,5,3,4])}</div>
+        <div class="dashboard-grid"><section class="panel"><div class="panel-header"><div><h2 class="panel-title">Coverage по семействам</h2><p class="panel-subtitle">Evidence и replay из owning read models</p></div></div><div class="coverage">${coverageRow("cisco.asa · 11 parsers", "99,4%", 99.4, "")}${coverageRow("rubackup · 4 parsers", "97,8%", 97.8, "blue")}${coverageRow("nginx · 3 parsers", "96,1%", 96.1, "violet")}${coverageRow("syslog · 6 parsers", "89,7%", 89.7, "")}</div></section>${feedbackPanel()}</div>`;
+      finishRender();
+    }
+
+    function renderArtifacts() {
+      state.title = "MP Artifacts";
+      const artifacts = [
+        ["artifact_031", "rubackup.job.status", "T9", "official replay 6 / 6", "not_run"],
+        ["artifact_030", "cisco.asa.106100", "T9", "official replay 1752 / 1752", "not_run"],
+        ["artifact_029", "cisco.asa.302013", "T8", "official replay 420 / 420", "not_run"]
+      ];
+      viewEl.innerHTML = `${header({ eyebrow: "Закреплённый ViewSpec · MP only", title: state.title, description: "Durable XP artifacts с release lineage, official validation и честным external acceptance." })}
+        <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Validated XP packages</h2><p class="panel-subtitle">formula.xp · graph · validation.json · manifest</p></div><button class="btn btn-sm" data-action="logicore">${icon("download", "icon-sm")} Logicore YAML</button></div><div class="table-wrap"><table><thead><tr><th>Artifact</th><th>Parser</th><th>Release</th><th>Official validation</th><th>External acceptance</th><th></th></tr></thead><tbody>${artifacts.map(([id,parser,release,validation,acceptance]) => `<tr data-artifact="${id}"><td><span class="cell-main mono">${id}</span></td><td><span class="cell-code">${parser}</span></td><td><span class="cell-code">${release}</span></td><td>${statusBadge("succeeded", validation)}</td><td><span class="cell-code">${acceptance}</span></td><td><button class="btn btn-sm" data-download="${id}">${icon("download", "icon-sm")} ZIP</button></td></tr>`).join("")}</tbody></table></div></section>`;
+      finishRender();
+    }
+
+    function renderGeneration(query) {
+      mainEl.scrollTop = 0;
+      viewEl.innerHTML = `<div class="generation"><div><div class="generation-orb">${icon("spark", "icon-lg")}</div><h2>Создаю представление</h2><p>Подбираю typed queries и собираю ViewSpec</p><p class="generation-query">${esc(query)}</p></div></div>`;
+    }
+
+    function renderCustom(query) {
+      state.view = "custom";
+      state.title = "Представление по запросу";
+      viewEl.innerHTML = `${header({ eyebrow: "Сгенерированный ViewSpec · revision 1", title: state.title, description: `Запрос: ${query}`, saved: false, revision: 1 })}
+        <div class="notice">${icon("info")}<div><strong>Демонстрация генеративного сценария.</strong> В рабочей системе LLM вернёт ViewSpec по этой схеме, backend проверит его, а renderer покажет фактические данные.</div></div>
+        <div class="query-plan"><article class="panel query-card"><span class="query-number">01</span><strong>Интерпретация</strong><code>intent → internal.read</code><p>Запрос относится к внутреннему состоянию системы. Аналитика обработанных событий не используется.</p></article><article class="panel query-card"><span class="query-number">02</span><strong>Data bindings</strong><code>system.summary.v1<br>runtime.runs.v1</code><p>Только allowlisted queries с typed параметрами и sanitized результатами.</p></article><article class="panel query-card"><span class="query-number">03</span><strong>Actions</strong><code>view.save<br>runtime.process</code><p>Никакого произвольного JS: только разрешённые ActionSpecs и backend-проверка.</p></article></div>
+        <div class="metrics" style="margin-top:15px">${metric("Active parsers", "24", '<span>Parser release R42</span>', "layers", "green", [8,10,12,15,18,21,24])}${metric("Runs · 24ч", "146", '<span>128 succeeded · 18 failed</span>', "activity", "blue", [5,7,9,8,12,11,14])}${metric("Open feedback", "7", '<span>По трём owning-агентам</span>', "message", "amber", [2,3,3,4,5,4,7])}${metric("Services ready", "5 / 5", '<span>Local MP environment</span>', "check", "green", [5,5,5,5,5,5,5])}</div>
+        <section class="panel"><div class="panel-header"><div><h2 class="panel-title">Связанные failed runs</h2><p class="panel-subtitle">Пример блока, выбранного генератором</p></div></div>${runsTable(runs.slice(0,3))}</section>`;
+      finishRender();
+    }
+
+    function finishRender() {
+      viewEl.classList.remove("main-inner");
+      void viewEl.offsetWidth;
+      viewEl.classList.add("main-inner");
+      document.querySelectorAll(".nav-item[data-view]").forEach(btn => btn.classList.toggle("active", btn.dataset.view === state.view));
+      document.getElementById("promptContext").textContent = `в: ${state.title}`;
+      mainEl.scrollTop = 0;
+    }
+
+    function navigate(view) {
+      state.view = view;
+      closeOverlay();
+      ({ errors: renderErrors, parsers: renderParsers, runs: renderRuns, process: renderProcess, tasks: renderTasks, system: renderSystem, quality: renderQuality, artifacts: renderArtifacts }[view] || renderErrors)();
+    }
+
+    function submitPrompt() {
+      const query = promptEl.value.trim();
+      if (!query) { promptEl.focus(); return; }
+      promptEl.value = "";
+      const q = query.toLowerCase();
+      if (/сохрани|закрепи/.test(q)) { saveView(); return; }
+      renderGeneration(query);
+      setTimeout(() => {
+        if (/parser|парсер|атом|atom|component|компонент/.test(q)) navigate("parsers");
+        else if (/ошиб|failed|feedback/.test(q)) navigate("errors");
+        else if (/run|запуск|истор/.test(q)) navigate("runs");
+        else if (/system|систем|настрой|config|сервис/.test(q)) navigate("system");
+        else if (/task|задач|агент/.test(q)) navigate("tasks");
+        else if (/artifact|артефакт|xp|logicore/.test(q)) navigate("artifacts");
+        else if (/измени|добавь|сгруппир/.test(q) && state.view === "errors") { state.revision += 1; renderErrors(); toast("Новая revision создана", `Revision ${state.revision} готова к сохранению · данные не изменены`); }
+        else renderCustom(query);
+      }, 850);
+    }
+
+    function saveView() {
+      if (!state.customSaved && state.view === "custom") {
+        state.customSaved = true;
+        const section = document.getElementById("savedSection");
+        const btn = document.createElement("button");
+        btn.className = "nav-item";
+        btn.dataset.view = "custom";
+        btn.innerHTML = `${icon("grid")}<span class="nav-text">Представление по запросу</span>`;
+        btn.addEventListener("click", () => renderCustom("Сохранённое пользовательское представление"));
+        section.appendChild(btn);
+        if (!document.querySelector('[data-welcome-view="custom"]')) {
+          document.getElementById("welcomeShortcuts").insertAdjacentHTML("beforeend", `<button class="welcome-shortcut" data-welcome-view="custom"><span class="welcome-shortcut-icon">${icon("grid")}</span><span class="welcome-shortcut-text"><strong>Представление по запросу</strong><small>saved · revision 1</small></span>${icon("chevron")}</button>`);
+        }
+      }
+      toast("Представление сохранено", "ViewSpec и data bindings сохранены · refresh будет работать без LLM");
+    }
+
+    function refresh(button) {
+      if (button) { const svg = button.querySelector("svg"); if (svg) svg.classList.add("spin"); }
+      setTimeout(() => {
+        if (button) { const svg = button.querySelector("svg"); if (svg) svg.classList.remove("spin"); }
+        const meta = document.getElementById("refreshMeta");
+        if (meta) meta.textContent = "Обновлено только что";
+        toast("Данные обновлены", "0 вызовов LLM · выполнены только saved DataQueries");
+      }, 550);
+    }
+
+    function toast(title, message) {
+      const root = document.getElementById("toasts");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.innerHTML = `${icon("check")}<div><strong>${esc(title)}</strong><small>${esc(message)}</small></div>`;
+      root.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; el.style.transform = "translateY(5px)"; el.style.transition = ".2s"; setTimeout(() => el.remove(), 220); }, 3600);
+    }
+
+    function closeOverlay() { document.getElementById("overlayRoot").innerHTML = ""; }
+
+    function openRun(id) {
+      const run = runs.find(r => r.id === id) || runs[0];
+      const root = document.getElementById("overlayRoot");
+      root.innerHTML = `<div class="backdrop" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Детали runtime run">
+        <div class="drawer-header"><div><div class="eyebrow">${statusBadge(run.status)} <span style="margin-left:6px">RUNTIME RUN</span></div><h2 class="mono">${run.id}</h2><p class="view-description mono">${run.parser}</p></div><button class="btn btn-icon" data-close aria-label="Закрыть">${icon("x")}</button></div>
+        <div class="drawer-body">
+          <section class="drawer-section"><div class="detail-grid"><div class="detail"><small>СТАДИЯ ОШИБКИ</small><strong>${run.stage}</strong></div><div class="detail"><small>СОЗДАН</small><strong>${run.time}</strong></div><div class="detail"><small>RELEASES</small><strong>${run.release}</strong></div><div class="detail"><small>AUTHORING</small><strong>auto</strong></div></div></section>
+          <section class="drawer-section"><h3>Pipeline</h3><div class="run-pipeline"><div class="run-stage">${statusBadge(run.stage === "parser" ? "failed" : "succeeded")}<strong>Parser</strong><small>captures + trace</small></div><div class="run-stage">${statusBadge(run.stage === "normalization" ? "failed" : run.stage === "parser" ? "neutral" : "succeeded", run.stage === "parser" ? "not started" : undefined)}<strong>Normalization</strong><small>${run.stage === "parser" ? "not started" : "typed result"}</small></div><div class="run-stage">${statusBadge(run.stage === "taxonomy" ? "failed" : "neutral", run.stage === "taxonomy" ? "failed" : "not started")}<strong>Taxonomy</strong><small>${run.stage === "taxonomy" ? run.error : "no side effects"}</small></div></div></section>
+          <section class="drawer-section"><h3>Доменная ошибка</h3><div class="error-panel"><strong>${run.error}</strong><p>Доказанный результат отсутствует. Workbench не подставляет значения и не превращает failed research в успешный event.</p></div></section>
+          <section class="drawer-section"><h3>RAW evidence ${icon("copy", "icon-sm")}</h3><pre class="code-block">${esc(run.raw)}</pre></section>
+          <section class="drawer-section"><h3>Field lineage</h3><div class="lineage-row"><div class="lineage-cell"><small>CAPTURE</small><code>job.status</code></div><span class="lineage-arrow">→</span><div class="lineage-cell"><small>NORMALIZED</small><code>backup.status</code></div><span class="lineage-arrow">→</span><div class="lineage-cell"><small>TAXONOMY</small><code>status</code></div></div><div class="lineage-row"><div class="lineage-cell"><small>CAPTURE</small><code>job.duration</code></div><span class="lineage-arrow">→</span><div class="lineage-cell"><small>NORMALIZED</small><code>backup.latency_ms</code></div><span class="lineage-arrow">→</span><div class="lineage-cell"><small>TAXONOMY</small><code>unmapped</code></div></div></section>
+          <section class="drawer-section"><h3>Связанные данные</h3><div class="detail-grid"><div class="detail"><small>TRACES</small><strong>3 records</strong></div><div class="detail"><small>OPEN FEEDBACK</small><strong>1 record</strong></div><div class="detail"><small>ANALYSIS RUNS</small><strong>1 finding</strong></div><div class="detail"><small>RUNTIME ID</small><strong>${run.id}</strong></div></div></section>
+        </div>
+        <div class="drawer-actions"><button class="btn" data-action="evidence">${icon("code", "icon-sm")} Evidence JSON</button><button class="btn btn-primary" data-action="delegate" data-agent="${run.stage}">${icon("spark", "icon-sm")} Передать ${run.stage === "parser" ? "Parser" : run.stage === "normalization" ? "Normalization" : "Taxonomy"} Agent</button></div>
+      </aside>`;
+    }
+
+    function openParser(id) {
+      const p = parsers.find(item => item.id === id) || parsers[0];
+      document.getElementById("overlayRoot").innerHTML = `<div class="backdrop" data-close></div><aside class="drawer" role="dialog" aria-modal="true"><div class="drawer-header"><div><div class="eyebrow">PARSER DEFINITION · R${p.release}</div><h2 class="mono">${p.id}</h2><p class="view-description">${p.family} · active snapshot</p></div><button class="btn btn-icon" data-close>${icon("x")}</button></div><div class="drawer-body">
+        <section class="drawer-section"><div class="detail-grid"><div class="detail"><small>ATOMS</small><strong>${p.atoms}</strong></div><div class="detail"><small>COMPOSITES</small><strong>${p.composites}</strong></div><div class="detail"><small>EVIDENCE</small><strong>${p.evidence}</strong></div><div class="detail"><small>STATUS</small><strong>${p.status}</strong></div></div></section>
+        <section class="drawer-section"><h3>Output contract</h3><pre class="code-block">{\n  "parser_id": "${p.id}",\n  "record_schema": [\n    { "name": "timestamp", "type": "string", "required": true },\n    { "name": "event.action", "type": "string", "required": true },\n    { "name": "source.ip", "type": "ip", "required": false }\n  ],\n  "release": ${p.release}\n}</pre></section>
+        <section class="drawer-section"><h3>Components</h3><div class="config-list" style="padding:0"><div class="config-row"><span>composite.timestamp.iso8601</span><code>atom × 4</code></div><div class="config-row"><span>atom.network.ipv4</span><code>used by 18 parsers</code></div><div class="config-row"><span>literal.event.delimiter</span><code>stable identity</code></div></div></section>
+        <section class="drawer-section"><h3>Validation</h3><div class="error-panel" style="border-color:rgba(119,225,182,.16);background:var(--accent-dim)"><strong style="color:var(--accent)">release validation passed</strong><p style="color:#9bc8b7">Positive и negative evidence проверены. Downstream pins и exact replay доступны в связанных runs.</p></div></section>
+      </div><div class="drawer-actions"><button class="btn" data-action="parser-runs">${icon("activity", "icon-sm")} Runs parser</button><button class="btn btn-primary" data-action="delegate" data-agent="parser">${icon("spark", "icon-sm")} Задача Parser Agent</button></div></aside>`;
+    }
+
+    function openConfirmation(agent = "parser") {
+      const names = { parser: "Parser Agent", normalization: "Normalization Agent", taxonomy: "Taxonomy Agent" };
+      const name = names[agent] || "Owning Agent";
+      document.getElementById("overlayRoot").insertAdjacentHTML("beforeend", `<div class="backdrop" style="z-index:50"></div><section class="modal" role="dialog" aria-modal="true"><div class="modal-icon">${icon("bot")}</div><h2>Делегировать задачу ${name}?</h2><p>Агент исследует exact evidence, подготовит candidate и выполнит проверки через существующий owning-контур.</p><div class="modal-warning"><strong>Возможна публикация.</strong><br>Текущий observation research может завершиться новым active release. Подтверждение действует только для этой задачи.</div><div class="modal-actions"><button class="btn" data-close>Отмена</button><button class="btn btn-primary" data-action="confirm-task" data-agent="${agent}">${icon("play", "icon-sm")} Запустить задачу</button></div></section>`);
+    }
+
+    function processDemo() {
+      const raw = document.getElementById("rawInput");
+      if (!raw.value.trim()) { raw.focus(); toast("Нужен RAW", "Вставьте наблюдение или используйте демонстрационный пример"); return; }
+      const btn = document.querySelector('[data-action="process-run"]');
+      btn.disabled = true;
+      btn.innerHTML = `${icon("refresh", "icon-sm spin")} Выполняется…`;
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.innerHTML = `${icon("play", "icon-sm")} Запустить обработку`;
+        openRun(runs[0].id);
+        toast("Демонстрационный run", "Показан пример run detail · реальный Gateway не вызывался");
+      }, 900);
+    }
+
+    document.addEventListener("click", event => {
+      const welcomeView = event.target.closest("[data-welcome-view]");
+      if (welcomeView) { openWelcomeView(welcomeView.dataset.welcomeView); return; }
+      const nav = event.target.closest("[data-view]");
+      if (nav && nav.classList.contains("nav-item")) { navigate(nav.dataset.view); return; }
+      const go = event.target.closest("[data-go]");
+      if (go) { navigate(go.dataset.go); return; }
+      const run = event.target.closest("[data-run]");
+      if (run) { openRun(run.dataset.run); return; }
+      const parser = event.target.closest("[data-parser]");
+      if (parser) { openParser(parser.dataset.parser); return; }
+      const range = event.target.closest("[data-range]");
+      if (range) { state.range = range.dataset.range; renderErrors(); return; }
+      const runFilter = event.target.closest("[data-run-filter]");
+      if (runFilter) { state.runFilter = runFilter.dataset.runFilter; renderRuns(); return; }
+      const choice = event.target.closest(".choice");
+      if (choice) { choice.parentElement.querySelectorAll(".choice").forEach(el => el.classList.remove("selected")); choice.classList.add("selected"); return; }
+      if (event.target.closest("[data-close]")) { closeOverlay(); return; }
+      const actionEl = event.target.closest("[data-action]");
+      if (!actionEl) return;
+      const action = actionEl.dataset.action;
+      if (action === "refresh") refresh(actionEl);
+      else if (action === "edit") { promptEl.value = `Измени «${state.title}»: `; promptEl.focus(); }
+      else if (action === "save") saveView();
+      else if (action === "more") toast("Действия представления", "Закрепить · дублировать · удалить · история revisions");
+      else if (action === "sample") { document.getElementById("rawInput").value = runs[1].raw; }
+      else if (action === "process-run") processDemo();
+      else if (action === "delegate" || action === "agent-parser") openConfirmation(actionEl.dataset.agent || "parser");
+      else if (action === "confirm-task") { closeOverlay(); toast("Задача создана", `${actionEl.dataset.agent || "parser"} · task_demo_01 · status running`); }
+      else if (action === "evidence") toast("Evidence загружено", "Traces, feedback и analysis связаны по exact runtime_run_id");
+      else if (action === "parser-runs") { closeOverlay(); navigate("runs"); }
+      else if (action === "settings-save") toast("Настройки сохранены", "Изменены только локальные UI preferences");
+      else if (action === "logicore") toast("Logicore export", "В рабочей системе здесь скачивается normalization.yml");
+    });
+
+    document.addEventListener("click", event => {
+      const download = event.target.closest("[data-download]");
+      if (download) { event.stopPropagation(); toast("Подготовлен MP package", `${download.dataset.download} · formula + graph + validation + manifest`); }
+    });
+
+    document.querySelectorAll(".nav-item[data-view]").forEach(btn => btn.addEventListener("keydown", e => { if (e.key === "Enter") navigate(btn.dataset.view); }));
+    document.getElementById("newRequest").addEventListener("click", () => { promptEl.value = ""; promptEl.focus(); });
+    document.getElementById("sendPrompt").addEventListener("click", submitPrompt);
+    promptEl.addEventListener("keydown", e => { if (e.key === "Enter") submitPrompt(); });
+    document.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); (welcomeActive ? welcomeInput : promptEl).focus(); }
+      if (e.key === "Escape") closeOverlay();
+    });
+
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const welcomeInput = document.getElementById("welcomeInput");
+    const welcomePrompt = document.getElementById("welcomePrompt");
+    let welcomeActive = true;
+
+    function showWelcome() {
+      closeOverlay();
+      welcomeActive = true;
+      welcomeScreen.style.display = "grid";
+      welcomeScreen.classList.remove("leaving");
+      welcomeInput.value = "";
+      resizeAmbient();
+      requestAnimationFrame(() => welcomeInput.focus());
+    }
+
+    function hideWelcome(immediate = false) {
+      welcomeActive = false;
+      if (immediate) {
+        welcomeScreen.style.display = "none";
+        welcomeScreen.classList.remove("leaving");
+        return;
+      }
+      welcomeScreen.classList.add("leaving");
+      setTimeout(() => { if (!welcomeActive) welcomeScreen.style.display = "none"; }, 560);
+    }
+
+    function submitWelcome() {
+      const query = welcomeInput.value.trim();
+      if (!query) {
+        welcomePrompt.classList.remove("shake");
+        void welcomePrompt.offsetWidth;
+        welcomePrompt.classList.add("shake");
+        welcomeInput.focus();
+        return;
+      }
+      promptEl.value = query;
+      hideWelcome();
+      setTimeout(submitPrompt, 260);
+    }
+
+    function openWelcomeView(view) {
+      hideWelcome();
+      setTimeout(() => {
+        if (view === "custom") renderCustom("Сохранённое пользовательское представление");
+        else navigate(view);
+      }, 220);
+    }
+
+    document.getElementById("welcomeSend").addEventListener("click", submitWelcome);
+    welcomeInput.addEventListener("keydown", event => { if (event.key === "Enter") submitWelcome(); });
+    const homeButton = document.getElementById("homeButton");
+    homeButton.addEventListener("click", showWelcome);
+    homeButton.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") showWelcome(); });
+
+    const ambientCanvas = document.getElementById("ambientCanvas");
+    const ambientContext = ambientCanvas.getContext("2d");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ambientPointer = { x: 0, y: 0, active: false };
+    let ambientWidth = 0;
+    let ambientHeight = 0;
+    let ambientNodes = [];
+
+    function resizeAmbient() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      ambientWidth = window.innerWidth;
+      ambientHeight = window.innerHeight;
+      ambientCanvas.width = Math.round(ambientWidth * ratio);
+      ambientCanvas.height = Math.round(ambientHeight * ratio);
+      ambientCanvas.style.width = `${ambientWidth}px`;
+      ambientCanvas.style.height = `${ambientHeight}px`;
+      ambientContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const count = Math.max(24, Math.min(58, Math.round(ambientWidth * ambientHeight / 30000)));
+      ambientNodes = Array.from({ length: count }, (_, index) => ({
+        x: Math.random() * ambientWidth,
+        y: Math.random() * ambientHeight,
+        vx: (Math.random() - .5) * .12,
+        vy: (Math.random() - .5) * .12,
+        radius: 1 + Math.random() * 1.4,
+        color: index % 7 === 0 ? "134,173,255" : index % 11 === 0 ? "196,168,255" : "119,225,182"
+      }));
+      drawAmbient(false);
+    }
+
+    function drawAmbient(move = true) {
+      ambientContext.clearRect(0, 0, ambientWidth, ambientHeight);
+      for (const node of ambientNodes) {
+        if (move) {
+          node.x += node.vx;
+          node.y += node.vy;
+          if (node.x < -10) node.x = ambientWidth + 10;
+          if (node.x > ambientWidth + 10) node.x = -10;
+          if (node.y < -10) node.y = ambientHeight + 10;
+          if (node.y > ambientHeight + 10) node.y = -10;
+        }
+        if (ambientPointer.active) {
+          const dx = ambientPointer.x - node.x;
+          const dy = ambientPointer.y - node.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 190 && distance > 1) {
+            ambientContext.beginPath();
+            ambientContext.moveTo(node.x, node.y);
+            ambientContext.lineTo(ambientPointer.x, ambientPointer.y);
+            ambientContext.strokeStyle = `rgba(119,225,182,${(1 - distance / 190) * .12})`;
+            ambientContext.lineWidth = .7;
+            ambientContext.stroke();
+          }
+        }
+      }
+      for (let i = 0; i < ambientNodes.length; i++) {
+        const a = ambientNodes[i];
+        for (let j = i + 1; j < ambientNodes.length; j++) {
+          const b = ambientNodes[j];
+          const distance = Math.hypot(a.x - b.x, a.y - b.y);
+          if (distance < 145) {
+            ambientContext.beginPath();
+            ambientContext.moveTo(a.x, a.y);
+            ambientContext.lineTo(b.x, b.y);
+            ambientContext.strokeStyle = `rgba(119,190,179,${(1 - distance / 145) * .11})`;
+            ambientContext.lineWidth = .65;
+            ambientContext.stroke();
+          }
+        }
+      }
+      for (const node of ambientNodes) {
+        ambientContext.beginPath();
+        ambientContext.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+        ambientContext.fillStyle = `rgba(${node.color},.48)`;
+        ambientContext.fill();
+      }
+    }
+
+    function animateAmbient() {
+      if (welcomeActive && !document.hidden) drawAmbient(true);
+      requestAnimationFrame(animateAmbient);
+    }
+
+    window.addEventListener("resize", resizeAmbient);
+    welcomeScreen.addEventListener("pointermove", event => {
+      ambientPointer.x = event.clientX;
+      ambientPointer.y = event.clientY;
+      ambientPointer.active = true;
+    });
+    welcomeScreen.addEventListener("pointerleave", () => { ambientPointer.active = false; });
+    resizeAmbient();
+    if (!reducedMotion) requestAnimationFrame(animateAmbient);
+
+    const initialRoute = decodeURIComponent(location.hash.replace(/^#/, ""));
+    const initialViews = new Set(["errors", "parsers", "runs", "process", "tasks", "system", "quality", "artifacts"]);
+    if (initialRoute.startsWith("run/")) {
+      renderErrors();
+      openRun(initialRoute.slice(4));
+    } else if (initialViews.has(initialRoute)) {
+      navigate(initialRoute);
+    } else {
+      renderErrors();
+    }
+    if (initialRoute && initialRoute !== "welcome") hideWelcome(true);
+    else showWelcome();
+  </script>
+</body>
+</html>

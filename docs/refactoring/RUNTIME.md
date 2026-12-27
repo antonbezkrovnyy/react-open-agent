@@ -22,6 +22,21 @@ docker compose up -d --build --wait
 ```
 
 Выбранный `AGENT_ENV_FILE` подключается к Parser, Normalization и Taxonomy. Gateway LLM-ключи не получает.
+
+### Local development без повторных сборок и переиндексации
+
+После одной первоначальной сборки используйте `compose.local.yaml` как третий override:
+
+```powershell
+docker compose -f compose.yaml -f compose.mp.yaml -f compose.local.yaml up -d --wait parser normalization
+```
+
+`--build` здесь не нужен: Python sources монтируются read-only через `PYTHONPATH`, а изменения зависимостей
+по-прежнему требуют новой сборки. Перезапуск process для загрузки нового кода выполняется без rebuild.
+Общий `MP_SIEM_EMBEDDINGS_PATH` ведёт на host-mounted dump: векторы неизменных документов переиспользуются
+между процессами и projects, повторный embedding call выполняется только для query и changed documents.
+Dump атомарен и содержит model/content hashes/vectors, но не секреты или исходные тексты.
+
 При необходимости `PARSER_AGENT_ENV_FILE`, `NORMALIZATION_AGENT_ENV_FILE` и `TAXONOMY_AGENT_ENV_FILE`
 переопределяют общий файл только своего агента. Обычная provider policy для живого исследования: сначала
 `noreason`; если конкретный агент не справляется с model-side authoring, для него можно выбрать reasoning env,
@@ -241,12 +256,18 @@ $env:PARSER_TARGET_MODE="mp"
 $env:NORMALIZATION_MODE="mp"
 $env:TAXONOMY_MODE="mp"
 $env:TAXONOMY_TARGET_MODE="mp"
-docker compose up -d --build --wait
+$env:TAXONOMY_REFERENCE="mp_siem_28.0"
+$env:MP_SIEM_SDK_DIST_HOST_DIR="C:\path\to\directory\with\PTSIEMSDK_GUI.5.2.4.1483-28.0.tar.gz"
+docker compose -f compose.yaml -f compose.mp.yaml up -d --build --wait
 ```
 
-Official Linux-compatible SDK и KB передаются через read-only mounts `MP_SIEM_SDK_HOST_ROOT` и
-`MP_SIEM_DOCS_HOST_DIR`; `MP_SIEM_SDK_*` в `src/parser_agent/.env` должны указывать на пути внутри
-контейнеров. Без них MP authoring честно завершается `taxonomy_mp_validation_failed`, а не mapping-only success.
+`compose.mp.yaml` поднимает один `mp-siem-sdk` sidecar с одним active profile для всех трёх агентов.
+Официальный managed `rcc` работает на .NET 10 Linux с отключённым Windows ReadyToRun, официальный native
+`normalizer-cli.exe` — под Wine. Caller передаёт только profile и limits; SDK/taxonomy/KB paths принадлежат
+sidecar. Archive/component hashes доступны в его manifest, канонический XP сохраняется только Taxonomy.
+Внешние supporting files можно смонтировать через `MP_SIEM_SDK_HOST_ROOT`, документация монтируется через
+`MP_SIEM_DOCS_HOST_DIR`. Без доступного sidecar MP authoring завершается typed failure, без local fallback
+и mapping-only success. Wine compatibility не является MP import acceptance.
 
 После успешного research Taxonomy независимо повторяет `rcc + normalizer-cli`, атомарно сохраняет release и
 `taxonomy_mp_xp_artifacts` в общем PostgreSQL и возвращает `mp_artifact.artifact_id`. Deterministic `/v1/map`
