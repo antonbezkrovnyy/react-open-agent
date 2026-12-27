@@ -127,6 +127,8 @@ class Orchestrator:
         self.run_id = run_id
         self.progress = progress or ProgressReporter()
         self.budget = asyncio.Semaphore(settings.concurrency)
+        self._normalization_pool = asyncio.Semaphore(settings.normalization_workers)
+        self._taxonomy_pool = asyncio.Semaphore(settings.taxonomy_workers)
         self.tracker = ConcurrencyTracker()
         self._family_locks: dict[str, asyncio.Lock] = {}
         self._normalization_locks: dict[str, asyncio.Lock] = {}
@@ -333,17 +335,18 @@ class Orchestrator:
     ) -> None:
         lock = self._normalization_locks.setdefault(parser_id, asyncio.Lock())
         async with lock:
-            payload = {
-                "raw": raw,
-                "parser_id": parser_id,
-                "parser_release": parser_release,
-                "context": self.settings.context(),
-                "captures": captures,
-            }
-            research = await self._llm(self.normalization, "/v1/research", payload)
-            if not research.get("ok"):
-                raise StageError("normalization_research", str(research.get("error") or research.get("detail"))[:300])
-            outcome.llm_calls += 1
+            async with self._normalization_pool:
+                payload = {
+                    "raw": raw,
+                    "parser_id": parser_id,
+                    "parser_release": parser_release,
+                    "context": self.settings.context(),
+                    "captures": captures,
+                }
+                research = await self._llm(self.normalization, "/v1/research", payload)
+                if not research.get("ok"):
+                    raise StageError("normalization_research", str(research.get("error") or research.get("detail"))[:300])
+                outcome.llm_calls += 1
 
     async def _authoring_taxonomy(
         self, line: CorpusLine, parser_id: str, parsed: dict[str, Any], normalized: dict[str, Any],
@@ -351,7 +354,8 @@ class Orchestrator:
     ) -> None:
         lock = self._taxonomy_locks.setdefault(parser_id, asyncio.Lock())
         async with lock:
-            payload = {
+            async with self._taxonomy_pool:
+                payload = {
                 "normalization": _normalization_payload(normalized),
                 "parser_release": normalized.get("parser_release", 0),
                 "normalization_release": normalized.get("normalization_release", 0),
