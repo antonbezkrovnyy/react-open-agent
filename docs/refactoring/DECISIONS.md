@@ -750,3 +750,35 @@ tool calls не превышают 60/6.
   `materialize=auto` достраивает через тот же `apply_factory`; partial/corrupt никогда не `ready`.
 - Backend возвращает только полное `core + applied_modules + lineage + releases`, сначала доказав coverage всех projections.
   Frontend не получает Polaris/SeaweedFS/ClickHouse credentials или внутренние paths; partial event запрещён.
+
+## Программа 2026-12-27 (GOAL.md): решения по умолчанию автономного режима
+
+Владелец недоступен; решения приняты исполнителем по дефолтам `GOAL.md` и могут быть
+пересмотрены. Обоснование и декомпозиция — `PLAN-config-native-parallel.md`.
+
+- **D-P1. Канонический источник корпусов — `test_data/` в корне репо, коммитится в git.**
+  Дубликат `src/parser_agent/tests/data/artifact_cisco_firewall.log` (байт-идентичен,
+  SHA256 `d6fe775e…`) удалён после перевода потребителей (`cisco_registry.py`,
+  `test_release.py`, `test_mapping_evidence.py`, `DREAM.md` и tmp-скрипты) на корневой
+  путь. `test_data/` не редактируется; состав 10 файлов / 12352 строки зафиксирован аудитом.
+- **D-P2. Параллельный конвейер — отдельный runner-пакет `src/pipeline_runner` вне
+  gateway** (дефолт GOAL.md). Host-процесс: только публичные HTTP/CLI интерфейсы агентов,
+  без импорта их внутренностей и без собственных таблиц; resume-журнал — append-only файл.
+  Gateway остаётся HTTP-only runtime-фасадом и authoring-оркестратором по требованию.
+- **D-P3. Единый приоритет конфигурации: явный аргумент вызова → process env → env-файл →
+  code default.** Исторический parser-приоритет «файл проекта важнее shell» снят: все три
+  агента загружают Settings через общий `agent_core.settings`. Следствия: env-файл
+  добавляет значения, но не перекрывает process env (смоки обязаны исключать
+  ambient-конфликты — задача T1.8); `config_value`/`bind_external_adapters` для MP-имен
+  теперь env-first; `EMBED_BATCH_SIZE`/`EMBED_SEARCH_TIMEOUT_SECONDS` унифицированы вместо
+  `PARSER_EMBED_*`.
+- **D-P4. Осознанные швы режимов (не устранять молча):** MP-доменные типы как контрактные
+  данные в shared-слоях normalization (`engine/parser_contract.py`, `services/runtime_base.py`,
+  `workbench.py`, `publication.py`) и `taxonomy engine/mp/siem.py`; ветка legacy-идентичности
+  в `parser storage/ingestion.py` (миграция 0009, уходит в S13); fallback
+  `PARSER_SEMANTIC_MODE` → `NORMALIZATION_SEMANTIC_MODE`/`TAXONOMY_SEMANTIC_MODE`
+  (на нём завязаны check-скрипты и conftest). Полная карта — `DATA_CONTRACTS.md` (T2.5).
+- **D-P5. `MP_SIEM_SDK_PROFILE` в compose-оверлеях не унифицируется:** root-оверлей берёт
+  его из `TAXONOMY_REFERENCE` (один селектор reference на весь MP-контур), standalone
+  parser-оверлей — из собственной переменной. Поведение MP не меняется; расхождение
+  документировано в SETTINGS.md.

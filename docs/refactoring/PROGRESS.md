@@ -2,6 +2,101 @@
 
 Журнал выполненных шагов. Ведётся по мере реализации, чтобы не запутаться.
 
+## 2026-12-27
+
+### Новая программа GOAL.md: аудит и план
+
+- Программа `GOAL.md` (конфигурация в `agent_core`, разделение native/MP, параллельная
+  верификация 10 корпусов, параллельный runner, Temporal ADR) взята в работу в
+  автономном режиме. Выполнен обязательный read-only аудит — четыре независимых
+  субагента: (1) конфигурация всех агентов и ядра, (2) границы native/MP и гейты,
+  (3) инвентарь корпусов `test_data/`, (4) карта оркестрации/публичных интерфейсов.
+  Ключевые находки: полный typed Settings только у parser (4 механизма у соседей,
+  дублирование `make_model`/`embedding_client`/`semantic_mode`/`database_url`/`public_dict`,
+  мёртвые `Settings.positive_int` и записи `.env.example`); native-процесс Taxonomy
+  физически грузит `mp_siem_sdk` по module-level цепочкам (`agent/loop.py:29`,
+  `entrypoints/dream_runner.py:18`, `services/{dream,analysis}.py`); сканер границ не
+  видит транзитивные цепочки и режимные ветки; `test_data/` 12352 строки, ровно один
+  дубликат cisco-корпуса (байт-идентичен `src/parser_agent/tests/data/`, 4 tracked
+  потребителя); глобального лимитера LLM-конкурентности и 429-бэкоффа нет, прототипы
+  раннера — `run_full_mp_corpus.py` и `smoke_authoring_docker.py`.
+- План с декомпозицией задач T0–T6 (ID, критерии приёмки, статусы) —
+  `PLAN-config-native-parallel.md`; автономные решения D-P1…D-P5 — в `DECISIONS.md`.
+  Статус программы отражается в `index.md` по ходу работы.
+- План закрыт независимым ревью (15 замечаний: ленивые SDK-импорты в `services/mp/*`,
+  load-bearing fallback `PARSER_SEMANTIC_MODE`, аудит потребителей `*_ENV_FILE`, гейты
+  для runner-пакета, записи в DECISIONS.md и др.); v2 плана вносит все правки.
+
+### T1: унификация конфигурации в agent_core (код готов, гейты зелёные)
+
+- `agent_core.settings` — общий typed-механизм: `AgentSettingsBase`, `load_settings`
+  (приоритет D-P3: init > env > env-файл > default), `resolve_env_file`, fingerprint-кэш,
+  `require_postgres_url`, `public_settings_dict`, `settings_aliases`, `dotenv_values_cached`.
+  Пакету добавлен `py.typed`. agent_core: ruff чисто, **13 новых tests passed**, pyright
+  новых файлов 0 ошибок.
+- Parser переведён на общий механизм: приоритет «файл > env» заменён на единый
+  (D-P3), `Settings.positive_int` удалён вместе с test-пином, `config_value`/
+  `bind_external_adapters` — env-first, `EMBED_BATCH_SIZE`/`EMBED_SEARCH_TIMEOUT_SECONDS`
+  вместо `PARSER_EMBED_*`. Tests обновлены под новое правило; parser fast **211 passed**.
+- Normalization: единый typed `Settings` (`ApiSettings` удалён без compat), budgets/
+  semantic-mode/db-url типизированы, `os.getenv` из `storage/db.py`/`services/semantic.py`
+  убран, embedding_client соседей теперь уважает `EMBED_TIMEOUT_SECONDS`/`EMBED_MAX_RETRIES`.
+  Fallback `PARSER_SEMANTIC_MODE` сохранён (ревью №2). Fast **157 passed**, pyright 0.
+- Taxonomy: то же; бюджеты стали dotenv-чувствительными (снято противоречие 4.4);
+  `.env.example` (33 aliases) и `SETTINGS.md` созданы. Common fast **17 passed**, pyright 0.
+- Catalog-тесты полноты (`Settings.model_fields` ↔ `.env.example` ↔ `SETTINGS.md`) у всех
+  трёх агентов — зелёные. `SETTINGS.md` normalization/taxonomy — полные каталоги.
+- `src/pipeline_runner` — новый runner-пакет (T4.1, D-P2): config (`RUNNER_*`), HTTP-клиенты
+  с 429-бэкоффом, структурная группировка строк в семейства, оркестратор (бюджет-семафор
+  ≤12, per-family/per-parser_id локи, resume по append-only журналу, трекер конкурентности),
+  журнал, отчёты (replay-сравнение хэшей, zero-feedback, утилизация). **12 tests passed**,
+  pyright strict 0, ruff чисто; граница «только публичные HTTP» — AST-тест. Пакет добавлен
+  в `checks/check-fast.ps1`.
+- ADR по Temporal (T5.1) — `docs/refactoring/ADR-temporal.md`: рекомендация не переходить,
+  5 измеримых критериев пересмотра.
+
+### T2: физическое разделение native/MP (код готов, check-mp зелёный)
+
+- **Физическая независимость от MP SDK (T2.1):** module-level SDK-импорты стали ленивыми в
+  `services/mp/{runtime,cases,authoring,artifacts}.py` всех трёх агентов; MP-цепочки
+  taxonomy native-контуров (`agent/loop.py`, `entrypoints/dream_runner.py`,
+  `services/{dream,analysis}.py`) — ленивые/TYPE_CHECKING; `agent/mp_tools.py` остаются
+  module-level (MP-only модули, импортируются лениво и только в MP-режиме). Новый тест
+  `tests/test_native_sdk_independence.py` в каждом агенте: subprocess с meta_path-блокировкой
+  `mp_siem_sdk` импортирует все native-входы (api/cli/ingest/corpus/dream, agent loop,
+  authoring/dream/analysis/ingestion) — **у всех трёх агентов SDK не загружается**.
+  MP-тесты получают `pytest.importorskip("mp_siem_sdk")` (честный skip без пакета,
+  полный прогон в check-mp).
+- **Сканер границ расширен (T2.2):** `checks/check-mode-boundaries.py` теперь ловит
+  (а) импорты `<pkg>.domain.mp`/`<pkg>.engine.mp` вне mp-файлов (allowlist — осознанные
+  швы D-P4), (б) режимные ветки `== "mp"/"native"/"factory"` в нейтральных слоях
+  (allowlist: parser storage/ingestion legacy-идентичность, taxonomy storage/scope
+  scope-guard), (в) `_is_mp_file` проверяется до neutral-root exempt (storage/mp/ —
+  MP-локация). Self-test 8/8 негативных/позитивных кейсов; все три пакета зелёные.
+- **Гейты (T2.3):** `check-native.ps1` получил `Invoke-IndependenceStep` (subprocess-тест
+  SDK-независимости перед native-сьютами); `check-mp.ps1` — шаг
+  `checks/check-mp-no-native-corpus.py` (MP-сьюты не ссылаются на native-корпуса;
+  `test_mapping_evidence.py` переведён на литеральную RAW-evidence вместо чтения корпуса).
+  **check-mp зелёный полностью.**
+- **Физические перемещения (T2.4):** `taxonomy storage/mp_artifacts.py` →
+  `storage/mp/artifacts.py` (MP-локация; импортеры `services/mp/{artifacts,publication}.py`
+  обновлены, allowlist-запись снята); MP-маунты и `MP_SIEM_DOCS_DIR` убраны из базовых
+  compose (корневой + standalone parser) в `compose.mp.yaml` — native compose-проект
+  физических MP-материалов не содержит (проверено `docker compose config`); корневой
+  `AGENTS.md` описывает `storage/mp/` и новый контур проверок.
+- **Карта швов (T2.5):** `DATA_CONTRACTS.md` §9 — таблица осознанных швов с обоснованиями
+  и путями устранения (MP-доменные типы в shared-слоях, legacy-ветка parser storage,
+  scope-guard, `engine/mp/siem.py`, общие механизмы ядра).
+- Исправлен pre-existing падёж acceptance `test_react_response_is_submitted_and_saved`
+  (устаревшие patch-таргеты после переноса MP-тулов в `agent/mp_tools`); патчи MP-тестов
+  переведены на исходный модуль `mp_siem_sdk` (ленивый импорт резолвит в момент вызова).
+- Ещё один stale-тест найден check-native: `taxonomy test_analysis.py` патчил
+  `analysis_service.RuntimeMpTaxonomy` (после ленификации атрибута нет) — переведён на
+  исходный модуль `taxonomy_agent.services.mp.runtime`. Полный прогон гейтов после правок:
+  **check-mp зелёный; check-native зелёный (parser 3 + normalization 2 + independence
+  шаги + taxonomy 129 passed); check-db зелёный; check-acceptance 38 passed in 545.96s**
+  (полный Cisco acceptance воспроизводит принятое состояние: 11 parser IDs / 1752 строки).
+
 ## 2026-12-25
 
 ### S10: incremental trace isolation

@@ -4,6 +4,16 @@
 `DECISIONS.md` — решения владельца, `DATA_CONTRACTS.md` — действующие контракты,
 `PLAN-slices.md` — временная подробная спецификация незавершённых срезов.
 
+## Активная программа
+
+Постановка текущей программы — `GOAL.md` в корне репо: унификация конфигурации в
+`agent_core`, явное кодовое разделение native и MP, параллельная native-верификация
+всех 10 корпусов `test_data/`, рабочий параллельный конвейер (включая параллелизм
+внутри одного файла), Temporal ADR.
+
+План и декомпозиция — `PLAN-config-native-parallel.md` (по четырём read-only аудитам
+2026-12-27). Автономные решения по умолчанию — `DECISIONS.md` (D-P1…D-P5).
+
 ## Сделано
 
 | Срез | Результат и доказательство |
@@ -29,6 +39,7 @@ Native evidence (не удалять эти run-specific artifacts, они иг�
 
 | Срез | Фактическое состояние | Ближайший шаг |
 |---|---|---|
+| Программа GOAL.md | Read-only аудит (4 аудита) и план `PLAN-config-native-parallel.md` готовы; T1 (конфигурация) и T2 (режимы) в реализации. | T1.1–T1.7 конфигурация, T2.1–T2.6 границы режимов, затем runner и корпусы. |
 | S1 — безопасность/retention | Run-specific resources, infra markers и running-trace preservation реализованы. Остались Iceberg snapshot lifecycle/GC и точечная doc-проверка. | Задокументировать и проверить Iceberg lifecycle/GC, не смешивая routine checks с destructive cleanup. |
 | S12 — pyright strict | S11 завершён: common/Native/MP/reference/cross-agent suites разделены и зелёные. Сейчас `basic`, tests excluded. | Перевести все Python-пакеты на `strict` + tests, дочистить аннотации и включить в `just`/`check-fast`/CI. |
 | Документация | Активные документы сокращены до этого index, `DECISIONS.md`, `DATA_CONTRACTS.md`, `PROGRESS.md` и временного `PLAN-slices.md`. | Поддерживать index как единственный current-status; завершить S14 и удалить `PLAN-slices.md` из активного дерева. |
@@ -45,7 +56,7 @@ Native evidence (не удалять эти run-specific artifacts, они иг�
 
 | Что остановлено | Причина и где искать теперь |
 |---|---|
-| `GOAL.md` | Native goal завершён; результат и ссылки перенесены в этот index и `PROGRESS.md`. |
+| `docs/refactoring/GOAL.md` (старый) | Native goal завершён; результат и ссылки перенесены в этот index и `PROGRESS.md`. Актуальная программа — `GOAL.md` в корне репо. |
 | `NEXT.md` | Противоречивый дублирующий handoff; заменён этим index. |
 | `BASELINE.md` | Команда и ограничения перенесены в разделы «Сделано» и «Проверки». |
 | `PLAN-stabilization.md` | Его P0/P1 stabilization завершены последующим Native acceptance. |

@@ -372,3 +372,20 @@ Regressions закрепляют одну форму на всех границ�
 
 Если отличается только потребитель — нового класса нет. Если отличается trust/lifecycle — отдельная роль
 документируется в таблице выше. Любой новый cross-agent contract добавляется в эту карту в том же коммите.
+
+## 9. Осознанные швы Native/MP (D-P4, карта с обоснованиями)
+
+Сканер `checks/check-mode-boundaries.py` держит границы; записи ниже — легитимные
+исключения, каждое с обоснованием. Снятие записи = физическое устранение шва.
+
+| Шов | Где | Обоснование | Путь устранения |
+|---|---|---|---|
+| MP-доменные типы как контрактные данные | normalization `engine/parser_contract.py`, `services/runtime_base.py`, `workbench.py`, `publication.py`; parser `agent/loop.py`, `agent/prompts/__init__.py`; taxonomy `entrypoints/api.py` | Typed-формы обоих режимов описывают один контракт (parser snapshot/response); это данные, а не режимное ветвление | Выделить mode-neutral контрактные типы, если шов начнёт расширяться |
+| Режимная ветка в storage | parser `storage/ingestion.py` (`target_mode == "native"` legacy-идентичность) | Миграция 0009: dedup-идентичность legacy-строк; behavior-critical | S13 destructive cleanup |
+| Scope-guard в storage | taxonomy `storage/scope.py` (`require_registry_mode`) | Физический preflight «одна БД — один active registry» (`config_mode_mismatch`), не исполнение | Не устраняется — инвариант хранения |
+| MP-only модуль в engine | taxonomy `engine/mp/siem.py` | MP syntax contour (WP1) живёт под `engine/mp/` — физическая mp-локация | Не устраняется |
+| Общие механизмы agent_core | `llm`, `embedding`, `trajectory`, `requirements`, `exchange`, `limits`, `checkpoint`, `compaction`, `prompting`, `dream_trigger`, `settings` | Ядро не знает о режимах (grep: 0 упоминаний mp); оба режима потребляют одни механики | Не устраняется — по определению ядра |
+| Ленивые MP-сервисные импорты в composition roots | `agent/cli.py`, `entrypoints/{api,ingest}.py` и т.п. (allowlist сканера) | Композиционный корень обязан собирать оба режима; выбор — явный `runtime_class_for_mode`/ветка по mode-конфигу | Остаются, пока есть оба режима в одном пакете |
+
+Проверки швов: сканер (fast-гейт) + `tests/test_native_sdk_independence.py`
+(subprocess с заблокированным SDK) + шаги гейтов `check-native.ps1`/`check-mp.ps1`.
