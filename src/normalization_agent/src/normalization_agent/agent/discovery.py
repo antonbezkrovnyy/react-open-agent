@@ -14,7 +14,7 @@ from normalization_agent.domain.models.dream import DreamDiscoveryResponse
 from normalization_agent.domain.models.registry import NormalizationSnapshot
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.services.maintenance import semantic_candidates
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from agent_core.metrics import make_model_metrics, record_model_metrics
 from agent_core.prompting import unwrap_json_fence
 from agent_core.trajectory import TrajectoryRecorder

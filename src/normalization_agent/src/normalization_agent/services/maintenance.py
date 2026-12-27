@@ -17,7 +17,7 @@ from normalization_agent.domain.models.registry import (
     TransformNegativeExample,
 )
 from normalization_agent.engine.transforms import TRANSFORM_IMPLEMENTATIONS
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from parser_agent.domain import RegistrySnapshot
 from parser_agent.domain.models.contracts import parser_output_contract
 from parser_agent.domain.models.primitives import canonical_hash

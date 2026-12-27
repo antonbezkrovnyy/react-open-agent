@@ -249,7 +249,7 @@ def test_normalization_composition_domain_invariants(update, code):
 
 def test_official_composition_replay_preserves_parser_observation(monkeypatch):
     from types import SimpleNamespace
-    from normalization_agent.services import mp_runtime
+    from normalization_agent.services.mp import runtime as mp_runtime
 
     observed = SimpleNamespace(
         status="normalized",

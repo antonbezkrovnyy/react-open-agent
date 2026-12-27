@@ -3,7 +3,7 @@ from collections import Counter
 from normalization_agent.engine.normalize import expand_profile_rules, normalize
 from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.domain.models.registry import (
     FieldDefinition,
     LookupDefinition,

@@ -11,7 +11,7 @@ from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.entrypoints.lease_heartbeat import LeaseHeartbeat
 from normalization_agent.services import parser_registry
 from normalization_agent.services.authoring import AuthoringNormalization
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.services.publication import publish_draft as publish_controller
 from normalization_agent.services.runtime import RuntimeNormalization, get_ingestion, list_ingestion
 from normalization_agent.storage import ingestion as outbox

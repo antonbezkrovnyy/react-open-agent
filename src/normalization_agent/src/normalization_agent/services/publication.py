@@ -9,7 +9,7 @@ from normalization_agent.domain.models.mp_parser import MpParserSnapshot
 from normalization_agent.engine.parser_contract import parser_validation_report
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services import parser_registry
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.storage import drafts, releases
 from normalization_agent.storage.db import session_scope, utcnow
 from normalization_agent.storage.models import (

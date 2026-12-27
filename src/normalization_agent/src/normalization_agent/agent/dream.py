@@ -27,7 +27,7 @@ from normalization_agent.services.maintenance import (
     extract_shared_components,
     semantic_replay_equivalence,
 )
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.services.publication import publish_draft
 from normalization_agent.storage.drafts import save_draft
 from normalization_agent.storage.releases import load_active

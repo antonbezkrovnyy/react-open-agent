@@ -14,7 +14,7 @@ from normalization_agent.domain.models.registry import NormalizationContext, Nor
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services import parser_registry
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.storage import cases as case_repository
 from normalization_agent.storage.db import Session as SessionFactory
 from normalization_agent.storage.db import engine, session_scope

@@ -6,7 +6,7 @@ from normalization_agent.domain.models.mp_parser import MpParserSnapshot
 from normalization_agent.engine.parser_contract import snapshot_kwargs
 from normalization_agent.services import cases as case_service
 from normalization_agent.services import parser_registry
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.services import research as research_service
 from normalization_agent.services import transformations as requirement_service
 from normalization_agent.storage import dream_artifacts, dream_runs, ingestion, research as research_storage

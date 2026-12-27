@@ -32,8 +32,8 @@ from normalization_agent.domain.models.transformations import ExtractionRequest
 from normalization_agent.domain.models.tool_results import ToolResult
 from normalization_agent.engine.parser_contract import execute_parser_contract, snapshot_kwargs
 from normalization_agent.services import cases as case_service
-from normalization_agent.services import mp_cases
-from normalization_agent.services.parser_formulas import get_parser_formula
+from normalization_agent.services.mp import cases as mp_cases
+from normalization_agent.services.mp.parser_formulas import get_parser_formula
 from normalization_agent.storage.feedback import capability_problem
 from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search
 from normalization_agent.services.semantic import embedding_client, model_name, search_research as search_research_records

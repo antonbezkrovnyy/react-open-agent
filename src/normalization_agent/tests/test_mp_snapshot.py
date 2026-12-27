@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from normalization_agent.domain.models.registry import NormalizationSnapshot
-from normalization_agent.services.mp_snapshot import build_mp_parser_snapshot
+from normalization_agent.services.mp.snapshot import build_mp_parser_snapshot
 from tests.test_mp_parser_contract import OBSERVATION, RAW, profile
 
 pytestmark = pytest.mark.mp

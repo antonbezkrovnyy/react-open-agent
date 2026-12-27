@@ -25,7 +25,7 @@ from normalization_agent.domain.models.registry import NormalizationContext, Nor
 from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.domain.models.transformations import SemanticCapability
 from normalization_agent.agent.text import text_content
-from normalization_agent.services.mp_runtime import execute_mp_formula
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
 from agent_core.metrics import make_model_metrics, record_model_metrics

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from normalization_agent.domain.models.case import CaseForm
-from normalization_agent.services import mp_cases
+from normalization_agent.services.mp import cases as mp_cases
 
 
 def case() -> dict:

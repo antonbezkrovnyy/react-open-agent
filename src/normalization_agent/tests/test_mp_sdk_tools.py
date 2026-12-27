@@ -69,7 +69,7 @@ def test_mp_tools_validate_formula_and_search_official_reference(monkeypatch):
 
 def test_parser_formula_read_verifies_identity_and_bytes(monkeypatch):
     import hashlib
-    from normalization_agent.services import parser_formulas
+    from normalization_agent.services.mp import parser_formulas
 
     formula = "TEXT = 'Parser-owned'"
     formula_hash = hashlib.sha256(formula.encode("utf-8")).hexdigest()
