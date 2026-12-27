@@ -97,6 +97,24 @@
   шаги + taxonomy 129 passed); check-db зелёный; check-acceptance 38 passed in 545.96s**
   (полный Cisco acceptance воспроизводит принятое состояние: 11 parser IDs / 1752 строки).
 
+### T3.3/T4.2–T4.3: подготовка живого прогона (2026-12-28)
+
+- **Буквальный replay закрытого acceptance-состояния невозможен:** БД
+  `native_cisco_acceptance_*` существуют, но таблицы дропнуты диспозабельными фикстурами
+  (`parser_releases` отсутствует), `parser_test` пуст после рутинных прогонов —
+  проверено прямыми SQL-запросами. Решение D-P6 (DECISIONS.md): T3.3 = recreate+replay
+  через runner на отдельном compose-проекте `runner-cisco` (native parser + native
+  normalization + factory taxonomy, neuraldeep LLM), сравнение с числами закрытого
+  acceptance: 11 parser IDs / 1752 строки / 0 открытых фидбеков (release-номера на свежей
+  БД ожидаемо 1/1/1 против кумулятивных 1/12/55).
+- **Stage-пулы runner подключены (T4.2):** `normalization_workers`/`taxonomy_workers`
+  стали рабочими семафорами authoring-стадий (порядок: per-parser_id lock → stage pool —
+  исключает deadlock «держу pool, жду lock»). 15 tests passed, pyright strict 0.
+- **Схема многопроцессного бюджета T3.4:** файлы гоняются волнами по 3 concurrent
+  `pipeline-runner verify`-процесса с `RUNNER_CONCURRENCY=4` каждый → суммарный LLM-бюджет
+  ≤12 (бюджет-семафор per-process; сквозная утилизация меряется по агентским трассам в
+  T4.4). 429 → экспоненциальный backoff в `AgentClient` (не дожим).
+
 ## 2026-12-25
 
 ### S10: incremental trace isolation
