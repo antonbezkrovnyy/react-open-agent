@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 import pytest
 
 from parser_agent.config import Settings
-from parser_agent.domain import MpParserResponse, ParserResponse
+from parser_agent.domain.models import ParserResponse
+from parser_agent.domain.mp.response import MpParserResponse
 from parser_agent.entrypoints import api
 
 

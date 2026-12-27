@@ -9,7 +9,8 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .primitives import RegistryModel
-from .research import MpParserResponse, ParserResponse, ResearchReport
+from ..mp.response import MpParserResponse
+from .research import ParserResponse, ResearchReport
 
 
 class CaseForm(RegistryModel):

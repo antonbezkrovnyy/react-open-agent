@@ -4,7 +4,8 @@ import hashlib
 
 from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk, get_reference_search, mp_profile_from_env
 
-from parser_agent.domain.models import MpParserResponse, PARSER_OBSERVATION_FIELDS
+from parser_agent.domain.models import PARSER_OBSERVATION_FIELDS
+from parser_agent.domain.mp.response import MpParserResponse
 from parser_agent.services.mp import cases as mp_cases, runtime as mp_runtime
 from parser_agent.services.runtime import runtime as registry_runtime
 from parser_agent.services.semantic import embedding_client, model_name

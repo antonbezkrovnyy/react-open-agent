@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from parser_agent.domain import MpParserResponse
+from parser_agent.domain.mp.response import MpParserResponse
 
 pytestmark = pytest.mark.mp
 

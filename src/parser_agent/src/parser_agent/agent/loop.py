@@ -6,7 +6,8 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from pydantic import ValidationError
 
-from parser_agent.domain.models import MpParserResponse, ParserResponse
+from parser_agent.domain.models import ParserResponse
+from parser_agent.domain.mp.response import MpParserResponse
 from parser_agent.services import feedback
 from .tools import MUTATING_TOOLS, bind_observation_case
 from agent_core.limits import AgentLimits, AgentMetrics

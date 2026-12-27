@@ -35,7 +35,7 @@ def test_validation_error_details_are_json_safe():
 
 @pytest.mark.mp
 def test_parser_id_family_error_includes_valid_example():
-    from parser_agent.domain import MpParserResponse
+    from parser_agent.domain.mp.response import MpParserResponse
 
     with pytest.raises(ValidationError) as captured:
         MpParserResponse(

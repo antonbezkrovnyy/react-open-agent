@@ -5,7 +5,8 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from tests.examples.cisco_registry import publish_cisco
-from parser_agent.domain import MpParserResponse, ParserResponse
+from parser_agent.domain.models import ParserResponse
+from parser_agent.domain.mp.response import MpParserResponse
 
 
 @pytest.mark.native

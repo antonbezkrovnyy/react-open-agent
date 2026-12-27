@@ -187,7 +187,7 @@ def test_xp_only_submit_assembles_response_from_validated_case(monkeypatch):
 
 
 def test_mp_response_decision_invariants_use_catalogued_errors():
-    from parser_agent.domain import MpParserResponse
+    from parser_agent.domain.mp.response import MpParserResponse
 
     with pytest.raises(ValueError, match="accepted_mp_response_incomplete"):
         MpParserResponse(decision="new_formula", reason="missing proof")

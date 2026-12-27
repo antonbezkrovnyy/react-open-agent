@@ -79,7 +79,7 @@ def test_legacy_formula_without_profile_remains_valid() -> None:
 def test_retire_withdraws_submitted_revision_from_candidates(postgres_registry, monkeypatch: pytest.MonkeyPatch) -> None:
     import hashlib
 
-    from parser_agent.domain.models.research import MpParserResponse
+    from parser_agent.domain.mp.response import MpParserResponse
 
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
     started = postgres_registry.start_case("raw")

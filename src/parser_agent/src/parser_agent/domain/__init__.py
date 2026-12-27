@@ -22,8 +22,6 @@ from parser_agent.domain.models import (
     Literal,
     PatternLayer,
     make_layer,
-    MP_XP_FAMILY,
-    MpParserResponse,
     PARSER_OBSERVATION_FIELDS,
     ParserDefinition,
     ParserResponse,
@@ -70,7 +68,5 @@ __all__ = [
     "ParserDefinition",
     "RegistrySnapshot",
     "ParserResponse",
-    "MpParserResponse",
-    "MP_XP_FAMILY",
     "PARSER_OBSERVATION_FIELDS",
 ]

@@ -5,7 +5,8 @@ from importlib.resources import files
 # публичной точкой агента: cli/observation/тесты импортируют их отсюда.
 from agent_core.prompting import escape_log_markers, prompt_hash  # noqa: F401
 
-from parser_agent.domain.models import MpParserResponse, ParserResponse, TraceAnalysisReport
+from parser_agent.domain.models import ParserResponse, TraceAnalysisReport
+from parser_agent.domain.mp.response import MpParserResponse
 from parser_agent.agent.modes import TargetMode, validate_mp_arguments, validate_target_mode
 
 

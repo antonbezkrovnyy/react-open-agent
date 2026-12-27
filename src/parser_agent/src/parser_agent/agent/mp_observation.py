@@ -6,7 +6,7 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 
 from parser_agent.config import Settings
-from parser_agent.domain.models import MpParserResponse
+from parser_agent.domain.mp.response import MpParserResponse
 from parser_agent.services import feedback
 from parser_agent.services.runtime import runtime
 from parser_agent.services.observation_traces import durable_trajectory as TrajectoryRecorder
