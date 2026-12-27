@@ -114,8 +114,8 @@ ignored_imports = [
     "taxonomy_agent.services.runtime -> normalization_agent.services.runtime",
     "taxonomy_agent.services.factory -> normalization_agent.services.runtime",
     # Exact MP Parser observation/formula composition for MP map and research requests.
-    "taxonomy_agent.services.mp_normalization -> normalization_agent.services.mp_snapshot",
-    "taxonomy_agent.services.mp_normalization -> normalization_agent.services.runtime",
+    "taxonomy_agent.services.mp.normalization -> normalization_agent.services.mp.snapshot",
+    "taxonomy_agent.services.mp.normalization -> normalization_agent.services.runtime",
 ]
 
 [build-system]

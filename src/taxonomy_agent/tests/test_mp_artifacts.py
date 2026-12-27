@@ -17,7 +17,7 @@ from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 
 from taxonomy_agent.entrypoints.api import create_app
 from taxonomy_agent.services import publication
-from taxonomy_agent.services.mp_artifacts import (
+from taxonomy_agent.services.mp.artifacts import (
     _canonical_expected_event,
     artifact_package,
     get_mp_artifact,
@@ -100,8 +100,8 @@ def test_prepare_artifact_uses_independent_official_report(observation, monkeypa
             )
 
     sdk = Sdk()
-    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.get_mp_siem_sdk", lambda: sdk)
-    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.config_from_env", lambda: object())
+    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.get_mp_siem_sdk", lambda: sdk)
+    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.config_from_env", lambda: object())
     result = prepare_mp_artifact(
         observation,
         negative_evidence=["negative raw"],
@@ -176,7 +176,7 @@ def test_prepare_artifact_rejects_conflicting_parser_owned_mapping_output(observ
             called = True
             raise AssertionError("conflicting expected event must fail before SDK replay")
 
-    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.get_mp_siem_sdk", lambda: Sdk())
+    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.get_mp_siem_sdk", lambda: Sdk())
     result = prepare_mp_artifact(
         observation,
         negative_evidence=[],
@@ -195,13 +195,13 @@ def test_prepare_artifact_rejects_conflicting_parser_owned_mapping_output(observ
 
 
 def test_failed_official_validation_creates_no_artifact(observation, monkeypatch):
-    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.config_from_env", lambda: object())
+    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.config_from_env", lambda: object())
 
     class Sdk:
         def validate(self, formula, evidence, config):
             return MpValidationReport(ok=False, graph_ok=False, replay_ok=False)
 
-    monkeypatch.setattr("taxonomy_agent.services.mp_artifacts.get_mp_siem_sdk", lambda: Sdk())
+    monkeypatch.setattr("taxonomy_agent.services.mp.artifacts.get_mp_siem_sdk", lambda: Sdk())
     result = prepare_mp_artifact(
         observation,
         negative_evidence=[],
@@ -334,7 +334,7 @@ def test_unchanged_mapping_reuses_active_artifact(taxonomy_service, candidate, o
 
 def test_rebind_keeps_unchanged_parser_artifact_authoritative(taxonomy, definition, observation):
     from taxonomy_agent.storage.db import session_scope
-    from taxonomy_agent.services.mp_artifacts import get_mp_artifact_for_release
+    from taxonomy_agent.services.mp.artifacts import get_mp_artifact_for_release
 
     original = store_unchanged_mp_artifact(make_artifact(observation), taxonomy_release=1)
     changed_artifact = store_unchanged_mp_artifact(

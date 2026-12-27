@@ -15,7 +15,7 @@ from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.services import publication
 from taxonomy_agent.services.cases import TaxonomyCaseService
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
-from taxonomy_agent.services.mp_artifacts import (
+from taxonomy_agent.services.mp.artifacts import (
     get_mp_artifact,
     list_latest_mp_formulas,
     store_unchanged_mp_artifact,

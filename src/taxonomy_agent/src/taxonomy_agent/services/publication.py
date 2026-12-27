@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from taxonomy_agent.domain.models.mp_artifact import MpXpArtifact
 from taxonomy_agent.domain.models.taxonomy import TaxonomySnapshot
 from taxonomy_agent.engine.mapping import validate_mapping
-from taxonomy_agent.services.mp_artifacts import store_mp_artifact
+from taxonomy_agent.services.mp.artifacts import store_mp_artifact
 from taxonomy_agent.services.reference import load_taxonomy
 from taxonomy_agent.services.semantic import index_snapshot, model_name
 from taxonomy_agent.storage import drafts, releases

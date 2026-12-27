@@ -11,7 +11,7 @@ from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 from taxonomy_agent.services.authoring import AuthoringMpTaxonomy, AuthoringNativeTaxonomy
 from taxonomy_agent.services.factory import RuntimeNativeTaxonomy
 from taxonomy_agent.services.leases import LeaseHeartbeat
-from taxonomy_agent.services.mp_artifacts import prepare_mp_artifact, store_unchanged_mp_artifact
+from taxonomy_agent.services.mp.artifacts import prepare_mp_artifact, store_unchanged_mp_artifact
 from taxonomy_agent.services.runtime import RuntimeMpTaxonomy
 from taxonomy_agent.storage import ingestion as outbox
 from taxonomy_agent.storage.db import (

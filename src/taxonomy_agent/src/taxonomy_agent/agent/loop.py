@@ -26,7 +26,7 @@ from taxonomy_agent.agent.validation import completion_recovery, final_content, 
 from taxonomy_agent.domain.models.mapping import TaxonomyObservation
 from taxonomy_agent.domain.models.response import TaxonomyResponse
 from taxonomy_agent.services.cases import TaxonomyCaseService
-from taxonomy_agent.services.mp_artifacts import (
+from taxonomy_agent.services.mp.artifacts import (
     get_mp_artifact_for_release,
     prepare_mp_artifact,
     store_unchanged_mp_artifact,
