@@ -13,7 +13,7 @@ from agent_core.limits import AgentLimits, AgentMetrics, limits_stop
 from agent_core.loop import RunState, recover_partial_messages, scan_tool_messages
 from normalization_agent.agent.checkpoint import checkpoint_middleware
 from normalization_agent.agent.middleware import NormalizationMetricsMiddleware, handle_normalization_tool_errors
-from normalization_agent.agent.modes import TargetMode, validate_mp_arguments
+from normalization_agent.agent.modes import TargetMode, case_service_for, validate_mp_arguments
 from normalization_agent.agent.limits import agent_limits, compaction_settings
 from normalization_agent.agent.prompts import observation_prompt, system_prompt as build_system_prompt
 from normalization_agent.agent.session import NormalizationSession
@@ -25,7 +25,6 @@ from normalization_agent.domain.models.registry import NormalizationContext, Nor
 from normalization_agent.domain.models.response import NormalizationResponse
 from normalization_agent.domain.models.transformations import SemanticCapability
 from normalization_agent.agent.text import text_content
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.services.workbench import preview
 from normalization_agent.storage.feedback import resolve_recovered, runner_problem
 from agent_core.metrics import make_model_metrics, record_model_metrics
@@ -90,6 +89,14 @@ def run_suggest(
     required_capabilities: list[SemanticCapability] | None = None,
 ) -> dict:
     validate_mp_arguments(target_mode, mp_formula=mp_formula, mp_task=mp_task)
+    if target_mode == "mp":
+        from normalization_agent.services.mp.runtime import execute_mp_formula
+        formula_executor = execute_mp_formula
+    else:
+        # Native-процесс не исполняет MP-композиции вовсе: движок отвечает
+        # mp_formula_executor_required, если в данных появится MP-профиль.
+        formula_executor = None
+    case_service = case_service_for(target_mode)
     context = NormalizationContext.model_validate(context or {}).model_dump(mode="json")
     if parser_snapshot is None:
         from parser_agent.services.runtime import runtime as registry_storage
@@ -101,7 +108,6 @@ def run_suggest(
     if mp_formula is not None and case_id is None:
         raise ValueError("invalid_tool_arguments")
     if case_id is not None:
-        from normalization_agent.services import cases as case_service
         initial_case = case_service.get_case(case_id)
         if initial_case is None:
             raise ValueError("case_not_found")
@@ -132,8 +138,6 @@ def run_suggest(
             trajectory.record("trajectory_checkpoint", **payload)
 
     def _checkpoint_status(observed_case_id: str) -> dict:
-        from normalization_agent.services import cases as case_service
-
         status = case_service.case_status(observed_case_id, **snapshot_kwargs(parser_snapshot))
         workspace = status.get("workspace")
         if not status.get("ok") or workspace is None:
@@ -162,8 +166,6 @@ def run_suggest(
         """Accept only this run's successful submit with current validation and replay evidence."""
         if case_id is None or not run_state.submit_succeeded:
             return None
-        from normalization_agent.services import cases as case_service
-
         submitted_case = case_service.get_case(case_id)
         submitted_result = None if submitted_case is None else submitted_case["form"].get("submitted_result")
         candidate_hash = session.candidate().content_hash()
@@ -388,7 +390,6 @@ def run_suggest(
                 error_detail=f"{type(error).__name__}: {error}",
             ))]
             continue
-        from normalization_agent.services import cases as case_service
         if case_id is None:
             derived = case_service.derive_verdict(
                 {
@@ -531,7 +532,7 @@ def run_suggest(
     if preview_result is None:
         preview_result = preview(parser_snapshot, normalization_snapshot, session.work, parser_id, raw, context)
     candidate = session.candidate()
-    normalization_issues = validate_normalization(parser_snapshot, candidate, formula_executor=execute_mp_formula)
+    normalization_issues = validate_normalization(parser_snapshot, candidate, formula_executor=formula_executor)
     if validation_result is None:
         validation_result = session.last_full_validation or {
             "ok": False,
@@ -576,7 +577,6 @@ def run_suggest(
     observation = None
     if case_id is not None:
         # ритуал наблюдения кодом: приложить сохранённый черновик и собрать вердикт
-        from normalization_agent.services import cases as case_service
         if valid and draft_result is not None and draft_result.get("ok"):
             # Safety net не перезаписывает чужой draft и не выдаёт чужой submit за свой успех.
             case = case_service.get_case(case_id)

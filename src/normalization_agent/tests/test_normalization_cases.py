@@ -324,14 +324,17 @@ def test_cleanup_stale_cases_closes_forgotten_observations(published):
     assert get_case(fresh["case_id"])["status"] == "open"
 
 
+@pytest.mark.mp
 def test_mp_formula_profile_is_controller_owned(published, monkeypatch: pytest.MonkeyPatch) -> None:
+    from normalization_agent.services.mp import cases as mp_cases
+
     case = start_case("test.auth", RAW)
     monkeypatch.delenv("MP_SIEM_SDK_PROFILE", raising=False)
-    rejected = fill_form(case["case_id"], mp_formula="TEXT = 'raw'")
+    rejected = mp_cases.fill_form(case["case_id"], mp_formula="TEXT = 'raw'")
     assert rejected["error"] == "mp_sdk_config_invalid:MP_SIEM_SDK_PROFILE"
 
     monkeypatch.setenv("MP_SIEM_SDK_PROFILE", "mp_siem_28.0")
-    accepted = fill_form(case["case_id"], mp_formula="TEXT = 'raw'")
+    accepted = mp_cases.fill_form(case["case_id"], mp_formula="TEXT = 'raw'")
     assert accepted["ok"]
     stored = get_case(case["case_id"])
     assert stored["form"]["mp_profile"] == "mp_siem_28.0"

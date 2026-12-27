@@ -97,3 +97,18 @@ def case_argument_error(target_mode: TargetMode, arguments: dict) -> dict | None
         "message": f"target_mode={target_mode} forbids case arguments: {', '.join(present)}",
         "recovery": "Use only case artifacts enabled by the controller-selected target_mode.",
     }
+
+
+def case_service_for(target_mode: TargetMode):
+    """Mode-specific case orchestration with a uniform function surface.
+
+    Native returns `services.cases` (no MP executor: MP formulas are never
+    executed in a Native process); MP returns `services.mp.cases`, which
+    resolves profiles from the process env and replays compositions through
+    the official SDK before any verdict/result derivation.
+    """
+    if target_mode == "mp":
+        from normalization_agent.services.mp import cases as mp_cases
+        return mp_cases
+    from normalization_agent.services import cases as native_cases
+    return native_cases

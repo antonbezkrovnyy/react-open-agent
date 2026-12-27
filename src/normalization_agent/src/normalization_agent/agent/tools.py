@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from normalization_agent.agent.modes import (
     TargetMode,
     case_argument_error,
+    case_service_for,
     case_tool_schema,
     native_profile_tool_schema,
     validate_target_mode,
@@ -270,6 +271,10 @@ def build_tools(
     target_mode: TargetMode = "native",
 ) -> list:
     validate_target_mode(target_mode)
+    # Case-тулы работают через режим-специфичный сервис: MP резолвит профиль из
+    # окружения и переигрывает композиции официальным SDK перед каждым вердиктом.
+    # Модульный `case_service` ниже остаётся только у `_scoped_case` (mode-neutral get_case).
+    case_service = case_service_for(target_mode)
 
     def native_profile_guard(profile) -> dict | None:
         if target_mode == "mp":

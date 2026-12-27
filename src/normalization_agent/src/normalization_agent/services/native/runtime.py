@@ -18,12 +18,6 @@ from normalization_agent.domain.models.registry import NormalizationSnapshot
 from parser_agent.domain import RegistrySnapshot
 
 
-def _case_service():
-    from normalization_agent.services import cases as case_service
-
-    return case_service
-
-
 def _workbench_service():
     from normalization_agent.services import workbench
 
@@ -233,29 +227,35 @@ class RuntimeNormalization:
 
     # --- наблюдение (case-form): имена — зеркало runtime-фасада парсера ---
 
+    def _case_service(self):
+        """Mode seam: Native uses `services.cases`; MP runtime overrides with `services.mp.cases`."""
+        from normalization_agent.services import cases as case_service
+
+        return case_service
+
     def start_case(self, parser_id: str, raw: str, context: dict | None = None) -> dict:
-        return _case_service().start_case(parser_id, raw, context)
+        return self._case_service().start_case(parser_id, raw, context)
 
     def get_case(self, case_id: str) -> dict | None:
-        return _case_service().get_case(case_id)
+        return self._case_service().get_case(case_id)
 
     def fill_case(self, case_id: str, **slots) -> dict:
-        return _case_service().fill_form(case_id, **slots)
+        return self._case_service().fill_form(case_id, **slots)
 
     def attach_case_draft(self, case_id: str, draft_id: str) -> dict:
-        return _case_service().attach_draft(case_id, draft_id)
+        return self._case_service().attach_draft(case_id, draft_id)
 
     def case_status(self, case_id: str) -> dict:
-        return _case_service().case_status(case_id, **snapshot_kwargs(self.parser_snapshot))
+        return self._case_service().case_status(case_id, **snapshot_kwargs(self.parser_snapshot))
 
     def mark_case_submitted(self, case_id: str, result) -> dict:
-        return _case_service().mark_submitted(case_id, result)
+        return self._case_service().mark_submitted(case_id, result)
 
     def attach_case_research(self, case_id: str, research_id: int) -> dict:
-        return _case_service().attach_research(case_id, research_id)
+        return self._case_service().attach_research(case_id, research_id)
 
     def case_was_submitted(self, case_id: str, result) -> bool:
-        return _case_service().case_was_submitted(case_id, result)
+        return self._case_service().case_was_submitted(case_id, result)
 
     def research_detail(self, research_id: int) -> dict | None:
         return research_storage.get_research(research_id)

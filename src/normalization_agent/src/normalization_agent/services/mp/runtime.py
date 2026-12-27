@@ -90,3 +90,8 @@ class RuntimeMpNormalization(RuntimeNormalization):
     """MP runtime; every profile composition is proven through the official SDK."""
 
     formula_executor = staticmethod(execute_mp_formula)
+
+    def _case_service(self):
+        from normalization_agent.services.mp import cases as mp_cases
+
+        return mp_cases

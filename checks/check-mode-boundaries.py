@@ -32,6 +32,7 @@ MP_SERVICE_IMPORT_ALLOWLIST = {
     ("normalization_agent", "agent/discovery.py"),
     ("normalization_agent", "agent/dream.py"),
     ("normalization_agent", "agent/loop.py"),
+    ("normalization_agent", "agent/modes.py"),
     ("normalization_agent", "agent/tools.py"),
     ("normalization_agent", "entrypoints/api.py"),
     ("normalization_agent", "entrypoints/ingest.py"),

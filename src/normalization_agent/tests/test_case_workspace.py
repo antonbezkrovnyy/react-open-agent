@@ -33,7 +33,7 @@ def test_case_status_workspace_uses_attached_pending_draft(monkeypatch):
     monkeypatch.setattr(cases, "get_case", lambda _: case)
     monkeypatch.setattr(cases, "get_draft", lambda identifier: draft if identifier == draft["draft_id"] else None)
     monkeypatch.setattr(cases, "load_active", lambda: active)
-    monkeypatch.setattr(cases, "derive_verdict", lambda _: {
+    monkeypatch.setattr(cases, "derive_verdict", lambda *_args, **_kwargs: {
         "verdict": "extend", "parser_id": "test.auth", "normalize_errors": [],
     })
 
@@ -69,7 +69,7 @@ def test_case_status_workspace_distinguishes_published_draft_from_active(monkeyp
     monkeypatch.setattr(cases, "get_case", lambda _: case)
     monkeypatch.setattr(cases, "get_draft", lambda _: draft)
     monkeypatch.setattr(cases, "load_active", lambda: active)
-    monkeypatch.setattr(cases, "derive_verdict", lambda _: {
+    monkeypatch.setattr(cases, "derive_verdict", lambda *_args, **_kwargs: {
         "verdict": "reuse", "parser_id": "test.auth", "normalize_errors": [],
     })
 

@@ -1,11 +1,29 @@
-"""Bounded, controller-scoped MP formula candidate reuse from Normalization cases."""
+"""Bounded, controller-scoped MP formula candidate reuse from Normalization cases.
+
+This module is also the MP-mode case service surface: same function names as
+`services.cases`, but `fill_form` resolves the MP profile from the process env
+and every verdict/result derivation replays compositions through the official
+SDK executor. Native mode never imports this module.
+"""
 
 import hashlib
 
 from mp_siem_sdk import mp_profile_from_env
+from normalization_agent.domain.models.case import CaseResult
+from normalization_agent.services import cases as native_cases
 from normalization_agent.services import parser_registry
+from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.storage import cases as case_repository
 from normalization_agent.storage.db import Session, engine
+
+# Mode-neutral case operations re-exported unchanged for a uniform service surface.
+start_case = native_cases.start_case
+get_case = native_cases.get_case
+pending_draft = native_cases.pending_draft
+attach_draft = native_cases.attach_draft
+mark_submitted = native_cases.mark_submitted
+attach_research = native_cases.attach_research
+case_was_submitted = native_cases.case_was_submitted
 
 _SCAN_LIMIT = 100
 
@@ -84,3 +102,28 @@ def get_mp_case(case_id: str, parser_id: str = "", family: str = "") -> dict:
         }
     except ValueError as error:
         return {"ok": False, "error": str(error), "case_id": case_id}
+
+
+def fill_form(case_id: str, **slots) -> dict:
+    """Resolve the MP profile from the process env before storing the formula slot."""
+    if slots.get("mp_formula") is not None:
+        try:
+            slots["mp_profile"] = mp_profile_from_env()
+        except ValueError as error:
+            return {"ok": False, "error": str(error), "case_id": case_id}
+    return native_cases.fill_form(case_id, **slots)
+
+
+def derive_verdict(case: dict, **kwargs) -> dict:
+    """Verdict derivation with mandatory official replay of MP compositions."""
+    return native_cases.derive_verdict(case, formula_executor=execute_mp_formula, **kwargs)
+
+
+def build_result(case: dict, **kwargs) -> CaseResult:
+    """Case result with mandatory official replay of MP compositions."""
+    return native_cases.build_result(case, formula_executor=execute_mp_formula, **kwargs)
+
+
+def case_status(case_id: str, **kwargs) -> dict:
+    """Case status with mandatory official replay of MP compositions."""
+    return native_cases.case_status(case_id, formula_executor=execute_mp_formula, **kwargs)

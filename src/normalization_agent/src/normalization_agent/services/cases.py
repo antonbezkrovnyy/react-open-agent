@@ -8,13 +8,11 @@ reuse / extend / new_profile / blocked (зеркало парсерной case-f
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from mp_siem_sdk import mp_profile_from_env
 from normalization_agent.domain.models.case import CaseForm, CaseResult, FieldMetadata, ObservationCase
 from normalization_agent.domain.models.registry import NormalizationContext, NormalizationSnapshot
 from normalization_agent.engine.normalize import normalize
 from normalization_agent.engine.validate import validate_normalization
 from normalization_agent.services import parser_registry
-from normalization_agent.services.mp.runtime import execute_mp_formula
 from normalization_agent.storage import cases as case_repository
 from normalization_agent.storage.db import Session as SessionFactory
 from normalization_agent.storage.db import engine, session_scope
@@ -67,11 +65,17 @@ def fill_form(
     limitations: str | None = None,
     unused_capture_reasons: dict[str, str] | None = None,
     mp_formula: str | None = None,
+    mp_profile: str | None = None,
     parser_scope: str | None = None,
     expected_draft_id: str | None = None,
     check_draft_unchanged: bool = False,
 ) -> dict:
-    """Атомарно меняет слоты под row lock, не теряя параллельные обновления."""
+    """Атомарно меняет слоты под row lock, не теряя параллельные обновления.
+
+    `mp_formula`/`mp_profile` — слоты MP-наблюдения; режим-специфичный сервис
+    (`services.mp.cases`) сам резолвит профиль из окружения процесса. Базовый
+    сервис не знает про MP SDK.
+    """
     with session_scope() as session:
         case = case_repository.get_case(session, case_id, for_update=True)
         if case is None:
@@ -91,10 +95,6 @@ def fill_form(
             }
         if draft_id is not None and get_draft(draft_id) is None:
             return {"ok": False, "error": "normalization_draft_not_found", "draft_id": draft_id}
-        try:
-            mp_profile = mp_profile_from_env() if mp_formula is not None else None
-        except ValueError as error:
-            return {"ok": False, "error": str(error), "case_id": case_id}
         updates = {
             key: value
             for key, value in {
@@ -139,8 +139,13 @@ def derive_verdict(
     active: NormalizationSnapshot | None = None,
     base: NormalizationSnapshot | None = None,
     parser_snapshot: RegistrySnapshot | None = None,
+    formula_executor=None,
 ) -> dict:
-    """Вердикт из persisted draft либо явно переданного unsaved candidate, не из текста модели."""
+    """Вердикт из persisted draft либо явно переданного unsaved candidate, не из текста модели.
+
+    `formula_executor` — режим-специфичный исполнитель композиций профиля; Native
+    передаёт None (MP-формулы в Native-процессе не исполняются вовсе).
+    """
     active = load_active() if active is None else active
     snapshot = candidate if candidate is not None else active
     parser_snapshot = parser_registry.load_active() if parser_snapshot is None else parser_snapshot
@@ -150,10 +155,10 @@ def derive_verdict(
         case["parser_id"],
         case["raw"],
         case["context"],
-        formula_executor=execute_mp_formula,
+        formula_executor=formula_executor,
     )
     candidate_changed = candidate is not None and candidate.content_hash() != active.content_hash()
-    validation_issues = validate_normalization(parser_snapshot, snapshot, formula_executor=execute_mp_formula)
+    validation_issues = validate_normalization(parser_snapshot, snapshot, formula_executor=formula_executor)
     if validation_issues:
         verdict = "blocked"
     elif pending_draft(case) is not None or candidate_changed:
@@ -173,14 +178,20 @@ def derive_verdict(
     }
 
 
-def build_result(case: dict, *, candidate: NormalizationSnapshot | None = None, parser_snapshot=None) -> CaseResult:
+def build_result(
+    case: dict,
+    *,
+    candidate: NormalizationSnapshot | None = None,
+    parser_snapshot=None,
+    formula_executor=None,
+) -> CaseResult:
     """Итог из attached draft либо controller-only unsaved candidate, не из чужого active release."""
     draft = pending_draft(case)
     effective_candidate = draft["snapshot"] if draft is not None else candidate
     verdict = (
-        derive_verdict(case, candidate=effective_candidate)
+        derive_verdict(case, candidate=effective_candidate, formula_executor=formula_executor)
         if parser_snapshot is None
-        else derive_verdict(case, candidate=effective_candidate, parser_snapshot=parser_snapshot)
+        else derive_verdict(case, candidate=effective_candidate, parser_snapshot=parser_snapshot, formula_executor=formula_executor)
     )
     snapshot = effective_candidate if effective_candidate is not None else load_active()
     parser_snapshot = parser_registry.load_active() if parser_snapshot is None else parser_snapshot
@@ -190,7 +201,7 @@ def build_result(case: dict, *, candidate: NormalizationSnapshot | None = None, 
         case["parser_id"],
         case["raw"],
         case["context"],
-        formula_executor=execute_mp_formula,
+        formula_executor=formula_executor,
     )
     blocking = [
         item["id"] for item in list_feedback("open")
@@ -248,6 +259,7 @@ def workspace_summary(
     verdict: dict | None = None,
     outstanding: list[str] | None = None,
     parser_snapshot=None,
+    formula_executor=None,
 ) -> dict:
     """Персистентный workspace: active release либо фактически приложенный draft.
 
@@ -256,7 +268,9 @@ def workspace_summary(
     за состояние черновика и не придумывает новый verdict по неперсистентным данным.
     """
     verdict = verdict if verdict is not None else (
-        derive_verdict(case) if parser_snapshot is None else derive_verdict(case, parser_snapshot=parser_snapshot)
+        derive_verdict(case, formula_executor=formula_executor)
+        if parser_snapshot is None
+        else derive_verdict(case, parser_snapshot=parser_snapshot, formula_executor=formula_executor)
     )
     if outstanding is None:
         _, outstanding = _form_progress(case, form, verdict)
@@ -276,13 +290,17 @@ def workspace_summary(
     }
 
 
-def case_status(case_id: str, parser_snapshot=None) -> dict:
+def case_status(case_id: str, parser_snapshot=None, formula_executor=None) -> dict:
     """Заполненность формы и workspace только из персистентных фактов."""
     case = get_case(case_id)
     if case is None:
         return {"ok": False, "error": "case_not_found", "case_id": case_id}
     form = CaseForm.model_validate(case["form"])
-    verdict = derive_verdict(case) if parser_snapshot is None else derive_verdict(case, parser_snapshot=parser_snapshot)
+    verdict = (
+        derive_verdict(case, formula_executor=formula_executor)
+        if parser_snapshot is None
+        else derive_verdict(case, parser_snapshot=parser_snapshot, formula_executor=formula_executor)
+    )
     filled, outstanding = _form_progress(case, form, verdict)
     slot = outstanding[0] if outstanding else None
     if slot == "draft":
@@ -299,7 +317,7 @@ def case_status(case_id: str, parser_snapshot=None) -> dict:
         "filled": filled,
         "outstanding": outstanding,
         "next_action": next_action,
-        "workspace": workspace_summary(case, form, verdict, outstanding, parser_snapshot),
+        "workspace": workspace_summary(case, form, verdict, outstanding, parser_snapshot, formula_executor),
     }
 
 
