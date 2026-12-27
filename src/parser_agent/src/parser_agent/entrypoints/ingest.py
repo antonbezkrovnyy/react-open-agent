@@ -76,7 +76,7 @@ def process_pending(
                     with runtime.session_scope() as session:
                         outbox.mark_running(session, ingestion_id)
                     if selected_mode == "mp":
-                        from parser_agent.services import mp_runtime
+                        from parser_agent.services.mp import runtime as mp_runtime
 
                         selected = mp_runtime.execute_observation(raw)
                         if selected["status"] != "unknown" and not selected["ok"]:
@@ -174,3 +174,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

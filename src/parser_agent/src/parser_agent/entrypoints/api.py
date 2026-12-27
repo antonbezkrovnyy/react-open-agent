@@ -16,9 +16,10 @@ from parser_agent.agent.observation import run_observation
 from parser_agent.config import Settings
 from parser_agent.domain.models.requirements import ExtractionContract, ExtractionGolden, ExtractionRequirement
 from parser_agent.entrypoints import ingest, trace_analysis
-from parser_agent.services import mp_cases, mp_runtime, requirements as requirement_service
+from parser_agent.services.mp import cases as mp_cases, runtime as mp_runtime
+from parser_agent.services import requirements as requirement_service
 from parser_agent.services.authoring import authoring
-from parser_agent.services.mp_authoring import mp_authoring
+from parser_agent.services.mp.authoring import mp_authoring
 from parser_agent.services.runtime import runtime
 
 
@@ -509,3 +510,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

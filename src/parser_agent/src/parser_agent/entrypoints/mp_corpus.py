@@ -8,7 +8,8 @@ import re
 import time
 
 from parser_agent.config import Settings
-from parser_agent.services import feedback, mp_cases, mp_runtime
+from parser_agent.services import feedback
+from parser_agent.services.mp import cases as mp_cases, runtime as mp_runtime
 from parser_agent.services.runtime import runtime
 from parser_agent.agent.cli import make_agent
 from parser_agent.agent.metrics import make_model_metrics

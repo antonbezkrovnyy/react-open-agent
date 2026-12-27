@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from mp_siem_sdk import mp_profile_from_env
-from parser_agent.services import mp_runtime
+from parser_agent.services.mp import runtime as mp_runtime
 from parser_agent.services.runtime import RuntimeParser, runtime
 
 

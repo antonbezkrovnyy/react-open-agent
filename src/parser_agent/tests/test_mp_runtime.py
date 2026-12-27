@@ -3,7 +3,7 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from parser_agent.services import mp_runtime
+from parser_agent.services.mp import runtime as mp_runtime
 
 
 pytestmark = pytest.mark.mp
@@ -353,3 +353,4 @@ def test_replay_without_case_results_returns_process_error(monkeypatch: pytest.M
         "error": "mp_sdk_process_failed",
         "case_id": "case-1",
     }
+

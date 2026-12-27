@@ -17,7 +17,7 @@ from parser_agent.domain import (
     ResearchReport,
     explain_error,
 )
-from parser_agent.services import mp_cases, mp_runtime
+from parser_agent.services.mp import cases as mp_cases, runtime as mp_runtime
 from parser_agent.services.runtime import runtime
 from parser_agent.engine import (
     authoring_issues,
@@ -1124,3 +1124,4 @@ TOOL_ERROR_CODES = {
     "mp_reference_document_unavailable",
     "mp_reference_config_invalid",
 }
+

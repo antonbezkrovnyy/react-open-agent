@@ -61,7 +61,7 @@ def run_raw(agent, raw: str, target_mode: StandaloneTargetMode | None = None):
     """Execute the selected runtime without LLM when covered; otherwise research it."""
     selected_mode = standalone_target_mode(target_mode)
     if selected_mode == "mp":
-        from parser_agent.services import mp_runtime
+        from parser_agent.services.mp import runtime as mp_runtime
 
         direct = mp_runtime.execute_observation(raw)
         if direct["ok"]:
@@ -113,3 +113,4 @@ def main() -> None:
             break
         if raw:
             run_raw(agent, raw, selected_mode)
+

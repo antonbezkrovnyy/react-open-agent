@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from mp_siem_sdk import MpEvidenceCase, mp_profile_from_env
 from parser_agent.storage import cases as case_repository
 
-from .runtime import runtime
+from parser_agent.services.runtime import runtime
 
 _SCAN_LIMIT = 100
 _ACCEPTED_DECISIONS = {"reuse", "new_formula"}

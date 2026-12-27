@@ -4,7 +4,7 @@ import hashlib
 import pytest
 
 from parser_agent.domain import CaseForm
-from parser_agent.services import mp_cases
+from parser_agent.services.mp import cases as mp_cases
 
 
 pytestmark = pytest.mark.mp

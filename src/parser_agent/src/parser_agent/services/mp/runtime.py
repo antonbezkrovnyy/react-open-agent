@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from mp_siem_sdk import MpEvidenceCase, config_from_env, get_mp_siem_sdk
 from parser_agent.domain.models import PARSER_OBSERVATION_FIELDS
 
-from . import mp_cases
+from . import cases as mp_cases
 
 _BATCH_SIZE = 100
 
