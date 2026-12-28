@@ -216,6 +216,24 @@
 - **T4.3:** оба режима подтверждены — authoring на собственном compose-проекте
   (`runner-cisco`), replay против поднятого стека (replay-фаза verify).
 
+### Седьмой живой прогон cisco (run №7) — 8/12 семейст; factory_stale_draft определён
+
+- **8/12 семейст ok** — IPSSI-семейство закрылось (requirement-поток прошёл read-back
+  после retry). Откази: 2× `factory_stale_draft` (большие семьи 61e0feb0/0884dd1b),
+  2× `composite_mismatch` (строки 25/1756, перманентно).
+- **factory_stale_draft — factory-уровневый P3:** параллельные taxonomy research'ы
+  публикуют factory-релизы; каждый publish стейлит открытые factory-кейсы других семейст
+  (finalize → publish против изменившегося active). Большие семьи (766–1096 строк) чаще
+  попадают в гонку. **Митигация:** `RUNNER_TAXONOMY_WORKERS=1` (сериализация
+  taxonomy-авторинга в процессе; parser/normalization research остаются параллельными) —
+  запущен проход №8. Для волн T3.4 (3 процесса на один стек) гонка возможна между
+  процессами — поглощается family retry, документируется в T4.5.
+- **Фидбеки (триаж — T3.5):** taxonomy ×19 — доминируют семейства семантических
+  требований severity/domain (модель честно документирует каждый неразрешимый шаг:
+  module applicability между 106100/106023 парсерами, value_map domain binding,
+  naming conflict acl_name/policy_name) — это материал для отчёта о границах
+  текущей Factory-модели; normalization ×5, parser ×5.
+
 ### Четвёртый живой прогон cisco (run №4) — найден триггер taxonomy-авторинга
 
 - Прогон дошёл до taxonomy-стадии у всех семейств, но ВСЕ 12 упали на
