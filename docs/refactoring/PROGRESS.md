@@ -272,6 +272,19 @@
 - **Путь доводки — T3.5:** dream-прогоны (parser/normalization/taxonomy) — штатный
   механизм ремонта дрейфов; после них один финальный проход (ограниченный).
 
+### T3.5: request-поток taxonomy → normalization → parser — прошёл в живых прогонах
+
+- В БД runner-cisco зафиксированы реальные requirement-исполнения из authoring-циклов:
+  `normalization_transformation_requirements` — 8 записей (7 `succeeded`, 1 `failed` —
+  ips.ipssi read-back, разбор в фидбеке normalization id 10); semantic requirements
+  taxonomy → normalization создавались и исполнялись в тех же research-вызовах
+  (например `0db15dd3…` для acl_106100_denied_interval_host, `f1a6b435…`/`544779b6…`
+  для ips.ipssi.connection_event).
+- Chain evidence: succeeded-статус означает полное закрытие requirement (create →
+  execute → replay/read-back) внутри живого research; зависшие/pending отсутствуют.
+- Оставшиеся шаги T3.5: dream-прогоны с отчётами и триажем (parser-dream запущен),
+  сводка exchange/requirement записей с trace_id в отчёте.
+
 ### Четвёртый живой прогон cisco (run №4) — найден триггер taxonomy-авторинга
 
 - Прогон дошёл до taxonomy-стадии у всех семейств, но ВСЕ 12 упали на
