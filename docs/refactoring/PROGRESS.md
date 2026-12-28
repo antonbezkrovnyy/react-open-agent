@@ -296,6 +296,25 @@
   дефект рассинхрона исполнения (4 строки/4 семьи, точный repro записан),
   (б) event-слой требует квиесцентных маппингов. Итерации остановлены: 12 проходов.
 
+### T3.4: artifact_edr_av — blocked после двух попыток; стены задокументированы агентами
+
+- **Итог: 2/8 семейст, 92/2129 covered, 84 mapped** (attempt 1: concurrency 5, 35 LLM-вызовов,
+  avg 3.09/max 5, 3930s; attempt 2 — resume с ретраями). Файл = Trend Micro CEF — самый
+  тяжёлый формат корпуса.
+- **Стены (из фидбеков агентов, точные цитаты в БД):**
+  - 429 подтверждён текстом провайдера: «уже 12 запросов в работе при потолке 12
+    одновременных на аккаунт (общий на все ключи)» — совпадает с D-P7; бури возникли,
+    когда cisco-проход + волны + dreams шли одновременно (суммарно >12);
+  - `OpenAIInvalidRequestError: слишком длинный запрос (138–209k токенов при пределе
+    138336)` — тяжёлые CEF-research переполняют контекст (инструментальные схемы +
+    история) — агентская проблема управления контекстом на тяжёлых форматах;
+  - движок: «composite patterns cannot reference atoms defined in the same save_draft
+    call (unknown_dependency)», «raw static text '=' forbidden in tree DSL» — CEF-грамматика
+    требует multi-save флоу;
+  - codec/field: «cef codec captures TrendMicroDsTenant, validation reports
+    missing_required_fields:tenant» — рассинхрон имён codec↔контракт.
+- edr_av не циклится: 2 попытки исчерпаны,blocked; остальные 8 файлов гомогеннее.
+
 ### T3.5: request-поток taxonomy → normalization → parser — прошёл в живых прогонах
 
 - В БД runner-cisco зафиксированы реальные requirement-исполнения из authoring-циклов:
