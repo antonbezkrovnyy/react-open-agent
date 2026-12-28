@@ -228,7 +228,7 @@ class Orchestrator:
                 raise StageError("parser", f"unknown_without_authoring:{parsed.get('error')}")
             research = await self._llm(self.parser, "/v1/research", {"raw": representative})
             if not research.get("ok"):
-                raise StageError("parser_research", str(research.get("error") or research.get("detail"))[:300])
+                raise StageError("parser_research", str(research)[:300])
             outcome.llm_calls += 1
             parsed = await self._parse(representative)
             if parsed.get("dispatch_status") != "covered":
@@ -366,7 +366,7 @@ class Orchestrator:
                 }
                 research = await self._llm(self.normalization, "/v1/research", payload)
                 if not research.get("ok"):
-                    raise StageError("normalization_research", str(research.get("error") or research.get("detail"))[:300])
+                    raise StageError("normalization_research", str(research)[:300])
                 outcome.llm_calls += 1
 
     async def _authoring_taxonomy(
@@ -387,7 +387,7 @@ class Orchestrator:
             }
             research = await self._llm(self.taxonomy, "/v1/research", payload)
             if not research.get("ok"):
-                raise StageError("taxonomy_research", str(research.get("error") or research.get("detail"))[:300])
+                raise StageError("taxonomy_research", str(research)[:300])
             outcome.llm_calls += 1
 
     async def _llm(self, client: AgentClient, path: str, payload: dict[str, Any]) -> dict[str, Any]:
