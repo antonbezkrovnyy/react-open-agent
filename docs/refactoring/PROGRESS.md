@@ -285,6 +285,22 @@
 - Оставшиеся шаги T3.5: dream-прогоны с отчётами и триажем (parser-dream запущен),
   сводка exchange/requirement записей с trace_id в отчёте.
 
+### T3.5: parser-dream — ремонт выполнен, триаж отчёта
+
+- **Recovery:** 1772 наблюдения, 1768 покрыты без модели; 3 проблемные строки
+  (бывшие `composite_mismatch` и uncovered — obs 35/104/867) отresearch'ены новыми
+  парсерами (`cisco.asa.acl_106023_deny_nohost`, `cisco.asa.acl_106023_deny_icmp_nohost`,
+  `cisco.pix.acl_106023_deny_icmp`); 1 отказ (obs 201, `repeated_failed_tool_operation`).
+- **Feedback inbox: 0** — ящик parser пуст после dream (включая блокирующие
+  research_failed/stale_draft из живых прогонов).
+- **Компакция:** release 14 опубликован; слиты литералы COLON/TAG_COLON, DASH/HYPHEN;
+  equivalence ok (28 проверок), semantic index 604 записей.
+- **Localization: failed** — `ValidationError: translations.research:2:report.format_features.3.property_dup`
+  (модель вернула null вместо строки в списке переводов) — честная schema-ошибка модели,
+  шаг не критичен для парсинга; в триаж-отчёт.
+- **Verification: ok — 1772 covered, 0 unresolved.** Draft cleanup удалил 15 старых
+  черновиков. `applied_ok=false` в summary отражает локализацию, а не ремонт.
+
 ### Четвёртый живой прогон cisco (run №4) — найден триггер taxonomy-авторинга
 
 - Прогон дошёл до taxonomy-стадии у всех семейств, но ВСЕ 12 упали на
