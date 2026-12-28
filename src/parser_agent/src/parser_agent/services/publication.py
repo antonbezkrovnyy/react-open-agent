@@ -63,7 +63,14 @@ def rebase_draft(factory: SessionFactory, draft_id: str) -> dict:
     factory.ensure_schema()
     with factory.session() as session:
         current_version = releases.active_version(session)
-        base = releases.load_release(session, candidate["base_release"])
+        candidate_wins = candidate["base_release"] == 0
+        if candidate_wins:
+            # Draft saved against the empty registry: there is no base to diff
+            # against, so the candidate is the author's full intent — its
+            # components win, active-only components are preserved.
+            base = RegistrySnapshot(version=0, literals=[], atoms=[], composites=[], parsers=[], family_descriptions={})
+        else:
+            base = releases.load_release(session, candidate["base_release"])
         active = releases.load_active(session)
     if base is None:
         return {"ok": False, "error": "base_release_missing", "base_release": candidate["base_release"]}
@@ -76,27 +83,30 @@ def rebase_draft(factory: SessionFactory, draft_id: str) -> dict:
     conflicts: list[str] = []
     merged_lists: dict[str, list] = {}
     merged_descriptions = dict(active.family_descriptions)
-    for key, candidate_value in candidate["snapshot"].family_descriptions.items():
-        base_value = base.family_descriptions.get(key)
-        active_value = active.family_descriptions.get(key)
-        if base_value is not None and base_value == candidate_value:
-            continue
-        if active_value is not None and active_value != base_value and active_value != candidate_value:
-            conflicts.append(f"family_description:{key}")
-            continue
-        merged_descriptions[key] = candidate_value
-        applied.append(f"family_description:{key}")
+    if candidate_wins:
+        merged_descriptions.update(candidate["snapshot"].family_descriptions)
+    else:
+        for key, candidate_value in candidate["snapshot"].family_descriptions.items():
+            base_value = base.family_descriptions.get(key)
+            active_value = active.family_descriptions.get(key)
+            if base_value is not None and base_value == candidate_value:
+                continue
+            if active_value is not None and active_value != base_value and active_value != candidate_value:
+                conflicts.append(f"family_description:{key}")
+                continue
+            merged_descriptions[key] = candidate_value
+            applied.append(f"family_description:{key}")
     for kind in _COMPONENT_KINDS:
-        base_items = {_component_key(kind, item): item for item in getattr(base, kind)}
         active_items = {_component_key(kind, item): item for item in getattr(active, kind)}
         merged = list(getattr(active, kind))
         for item in _diff_against_base(base, candidate["snapshot"], kind):
             key = _component_key(kind, item)
             active_item = active_items.get(key)
-            base_item = base_items.get(key)
-            if active_item is not None and active_item != base_item and active_item != item:
-                conflicts.append(f"{kind}:{key}")
-                continue
+            if not candidate_wins:
+                base_item = {_component_key(kind, base_item): base_item for base_item in getattr(base, kind)}.get(key)
+                if active_item is not None and active_item != base_item and active_item != item:
+                    conflicts.append(f"{kind}:{key}")
+                    continue
             if active_item is not None:
                 merged = [item if _component_key(kind, existing) == key else existing for existing in merged]
             else:

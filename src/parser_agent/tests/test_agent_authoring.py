@@ -349,32 +349,55 @@ def test_rebase_publishes_stale_draft_after_concurrent_publication(postgres_regi
     first = postgres_registry.save_draft(snapshot)
     assert postgres_registry.publish_draft(first["draft_id"])["ok"] is True  # active = 1
 
-    stale_parser = next(item for item in snapshot.parsers if item.parser_id == "test.json_dag")
-    stale = postgres_registry.save_draft(snapshot.model_copy(update={
+    # Part 1: a draft pinned to the empty registry (base 0) predates every release.
+    # There is no base to diff against, so the candidate is the author's full
+    # intent: its components win, components published only by others survive.
+    early = postgres_registry.save_draft(snapshot.model_copy(update={
         "parsers": [
-            stale_parser.model_copy(update={"description": "Stale revision"})
+            item.model_copy(update={"description": "Early revision"})
             if item.parser_id == "test.json_dag" else item
             for item in snapshot.parsers
         ],
-    }), base_release=1)
-
-    competing_parser = next(item for item in snapshot.parsers if item.parser_id == "test.literal")
+    }), base_release=0)
     competing = postgres_registry.save_draft(snapshot.model_copy(update={
         "parsers": [
-            competing_parser.model_copy(update={"description": "Competing revision"})
+            item.model_copy(update={"description": "Competing revision"})
             if item.parser_id == "test.literal" else item
             for item in snapshot.parsers
         ],
-    }))
-    assert postgres_registry.publish_draft(competing["draft_id"])["ok"] is True  # active = 2
+    }), base_release=1)
+    assert postgres_registry.publish_draft(competing["draft_id"])["ok"] is True  # release 2
 
-    published = postgres_registry.publish_draft(stale["draft_id"])
+    published = postgres_registry.publish_draft(early["draft_id"])
     assert published["ok"] is True, published
     active = postgres_registry.load_active()
-    stale_revised = next(item for item in active.parsers if item.parser_id == "test.json_dag")
-    assert stale_revised.description == "Stale revision"
-    competing_revised = next(item for item in active.parsers if item.parser_id == "test.literal")
-    assert competing_revised.description == "Competing revision"
+    assert next(item for item in active.parsers if item.parser_id == "test.json_dag").description == "Early revision"
+    # The base-0 candidate carries its own copy of test.literal, which supersedes
+    # the concurrent description change to the same component.
+    original_literal = next(item for item in snapshot.parsers if item.parser_id == "test.literal")
+    assert next(item for item in active.parsers if item.parser_id == "test.literal").description == original_literal.description
+
+    # Part 2: a base>0 stale draft with an independent change merges strictly and
+    # keeps the concurrently published change to a different component. Both
+    # drafts are built on top of the current state, not on the original snapshot.
+    version = active.version
+    stale = postgres_registry.save_draft(active.model_copy(update={"version": 0, "parsers": [
+        item.model_copy(update={"description": "Stale revision"})
+        if item.parser_id == "test.literal" else item
+        for item in active.parsers
+    ]}), base_release=version)
+    competing2 = postgres_registry.save_draft(active.model_copy(update={"version": 0, "parsers": [
+        item.model_copy(update={"description": "Competing 2"})
+        if item.parser_id == "test.json_dag" else item
+        for item in active.parsers
+    ]}), base_release=version)
+    assert postgres_registry.publish_draft(competing2["draft_id"])["ok"] is True  # release 4
+
+    published2 = postgres_registry.publish_draft(stale["draft_id"])
+    assert published2["ok"] is True, published2
+    active = postgres_registry.load_active()
+    assert next(item for item in active.parsers if item.parser_id == "test.literal").description == "Stale revision"
+    assert next(item for item in active.parsers if item.parser_id == "test.json_dag").description == "Competing 2"
 
     # Explicit rebase on a draft pinned to the current active version is a no-op.
     current_draft = postgres_registry.save_draft(snapshot, base_release=active.version)
