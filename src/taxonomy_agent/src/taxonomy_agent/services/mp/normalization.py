@@ -3,7 +3,7 @@
 import httpx
 
 from normalization_agent.services.mp.snapshot import build_mp_parser_snapshot
-from normalization_agent.services.runtime import RuntimeNormalization
+from normalization_agent.services.runtime import runtime_class_for_mode
 
 from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
 
@@ -27,7 +27,7 @@ def build_mp_taxonomy_service(
     current_observation: dict | None = None,
 ) -> tuple[RuntimeMpTaxonomy | None, dict | None]:
     """Build the sole MP runtime used by map/research, preserving active Normalization release metadata."""
-    normalization = RuntimeNormalization()
+    normalization = runtime_class_for_mode("mp")()
     snapshot, error = build_mp_parser_snapshot(
         parser_url=parser_url,
         parser_id=parser_id,
@@ -45,4 +45,4 @@ def build_mp_taxonomy_service(
             "upstream": error,
         }
     assert snapshot is not None
-    return RuntimeMpTaxonomy(RuntimeNormalization(snapshot), taxonomy=taxonomy), None
+    return RuntimeMpTaxonomy(runtime_class_for_mode("mp")(snapshot), taxonomy=taxonomy), None

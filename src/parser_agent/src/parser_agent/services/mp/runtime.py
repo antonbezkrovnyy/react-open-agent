@@ -14,6 +14,7 @@ def _unknown(candidate_count: int) -> dict:
         "ok": False,
         "status": "unknown",
         "dispatch_status": "unknown",
+        "error": "no_parser_matched",
         "parser_id": None,
         "candidates": candidate_count,
     }
@@ -31,7 +32,7 @@ def _batches(indices: list[int], limit: int):
 
 def execute_observations(raws: Sequence[str], candidate: dict | None = None, formula_sha256: str | None = None) -> list[dict]:
     """Replay formula candidates in official batches while deriving each RAW verdict independently."""
-    raw_list = list(raws)
+    raw_list = [raw.rstrip("\r\n") for raw in raws]
     if not raw_list:
         return []
     if candidate is not None and formula_sha256 is not None:

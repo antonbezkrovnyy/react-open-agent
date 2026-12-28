@@ -1,0 +1,29 @@
+﻿---
+appendix: null
+rules:
+- name: "vendor.aaa.msg_from_master"
+  uuid: 9c4fdf8a2a45ba91f63adf1d1311a8a531635e273edbbce51a125a3fcca0ad38
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {WORDDASH} AAA: Msg from Master : Did password authentication for user {$user=STRING} ( {$ip=IPV4} )"
+    condition: null
+    body: |
+      ."msgid" = "vendor.aaa.msg_from_master";
+      ."id" = "vendor_aaa_msg_from_master_syslog_login";
+      ."event_src_vendor" = "aaa";
+      ."event_src_title" = "msg_from_master";
+      ."event_src_category" = "AAA";
+      ."action" = "login";
+      ."object" = "account";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Access";
+      ."category_high" = "Authentication";
+      ."category_low" = "Remote";
+      ."subject" = "account";
+      ."subject_account_name" = mp_string(."$user");
+      ."src_ip" = mp_ipaddr(."$ip")
+...
+
