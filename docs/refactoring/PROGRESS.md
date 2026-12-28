@@ -193,6 +193,29 @@
   требует declared domain; semantic projections регистрируются, но immutable observation
   кейса не даёт применить их в том же кейсе).
 
+### Шестой живой прогон cisco (run №6) — 7/12 семейст, 1864 строк замаплено
+
+- **7/12 семейст ok** (включая большое acl_106023_deny: 766 строк covered/1094 с повторами
+  попыток), 1864 line_result, 24 LLM-вызова, concurrency avg 1.27 / max 6 (4215s).
+  reference_time в контексте снял timestamp-отказы IPSSI-семейства (оно дошло до taxonomy).
+- **Остаточные отказы:** 2× `taxonomy_research:factory_stale_draft` (гонка публикации
+  factory-draft при живом normalization-релизе — транзиентное), 2×
+  `parser_context_not_proven:composite_mismatch` (строки 25/1756: captures парсера
+  перманентно разошлись с профилем после эволюции парсера — кандидат на dream-ремонт),
+  1× `taxonomy_research:requirement_readback_required` (IPSSI: proof требует lineage
+  от source_capture $.severity, модель выводила из $.pri — recovery-подсказка
+  расширена и попала в образы).
+- **Replay упал у всех семейст (`mapping_missing`)** — осцилляция дрейфа: последнее
+  requirement-исполнение перед replay снова опубликовало normalization-релизы, что
+  сделало свежие маппинги несоответствующими текущим профилям (factory_mapping_evidence_mismatch,
+  feedback 6). Сходимость требует квиесцентной БД + прохода без новых публикаций —
+  запущен проход №7.
+- **Учёт покрытий:** covered суммируется по попыткам семьи (retry обрабатывает строки
+  заново), поэтому covered > lines_total у повторявшихся семейст — это накопительный
+  счётчик, не двойной подсчёт уникальных строк.
+- **T4.3:** оба режима подтверждены — authoring на собственном compose-проекте
+  (`runner-cisco`), replay против поднятого стека (replay-фаза verify).
+
 ### Четвёртый живой прогон cisco (run №4) — найден триггер taxonomy-авторинга
 
 - Прогон дошёл до taxonomy-стадии у всех семейств, но ВСЕ 12 упали на
