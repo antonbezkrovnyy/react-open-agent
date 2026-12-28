@@ -339,3 +339,45 @@ def test_feedback_whitespace_is_rejected_before_storage():
 
     result = tools.feedback.func(action="report", category=" ", summary=" ")
     assert result["error"] == "category_and_summary_required"
+
+
+@pytest.mark.baseline
+def test_rebase_publishes_stale_draft_after_concurrent_publication(postgres_registry):
+    from parser_agent.agent import tools
+
+    snapshot = characterization_snapshot()
+    first = postgres_registry.save_draft(snapshot)
+    assert postgres_registry.publish_draft(first["draft_id"])["ok"] is True  # active = 1
+
+    stale_parser = next(item for item in snapshot.parsers if item.parser_id == "test.json_dag")
+    stale = postgres_registry.save_draft(snapshot.model_copy(update={
+        "parsers": [
+            stale_parser.model_copy(update={"description": "Stale revision"})
+            if item.parser_id == "test.json_dag" else item
+            for item in snapshot.parsers
+        ],
+    }), base_release=1)
+
+    competing_parser = next(item for item in snapshot.parsers if item.parser_id == "test.literal")
+    competing = postgres_registry.save_draft(snapshot.model_copy(update={
+        "parsers": [
+            competing_parser.model_copy(update={"description": "Competing revision"})
+            if item.parser_id == "test.literal" else item
+            for item in snapshot.parsers
+        ],
+    }))
+    assert postgres_registry.publish_draft(competing["draft_id"])["ok"] is True  # active = 2
+
+    published = postgres_registry.publish_draft(stale["draft_id"])
+    assert published["ok"] is True, published
+    active = postgres_registry.load_active()
+    stale_revised = next(item for item in active.parsers if item.parser_id == "test.json_dag")
+    assert stale_revised.description == "Stale revision"
+    competing_revised = next(item for item in active.parsers if item.parser_id == "test.literal")
+    assert competing_revised.description == "Competing revision"
+
+    # Explicit rebase on a draft pinned to the current active version is a no-op.
+    current_draft = postgres_registry.save_draft(snapshot, base_release=active.version)
+    assert postgres_registry.rebase_draft(current_draft["draft_id"])["status"] == "current"
+    tools_result = tools.rebase_draft.invoke({"draft_id": current_draft["draft_id"]})
+    assert tools_result["status"] == "current"

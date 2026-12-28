@@ -10,6 +10,7 @@ from parser_agent.engine import compact_snapshot, execute_observation, execute_p
 from parser_agent.engine.fields import field_type_error
 from parser_agent.services import exchange as exchange_service
 from parser_agent.services.publication import publish_draft as publish_release
+from parser_agent.services.publication import rebase_draft as rebase_release_draft
 from parser_agent.services.publication import with_evidence_history as merge_release_history
 from parser_agent.services.research import save_research as save_research_result
 from parser_agent.storage import (
@@ -213,6 +214,9 @@ class RuntimeParser:
 
     def publish_draft(self, draft_id: str) -> dict:
         return publish_release(self._factory(), draft_id, _index_snapshot)
+
+    def rebase_draft(self, draft_id: str) -> dict:
+        return rebase_release_draft(self._factory(), draft_id)
 
     def counts(self) -> dict:
         snapshot = self.load_active()

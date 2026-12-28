@@ -27,6 +27,110 @@ def with_evidence_history(factory: SessionFactory, snapshot: RegistrySnapshot) -
     return snapshot.model_copy(update={"parsers": parsers})
 
 
+_COMPONENT_KINDS = ("literals", "atoms", "composites", "parsers")
+
+
+def _component_key(kind: str, item) -> str:
+    return item.parser_id if kind == "parsers" else item.name
+
+
+def _diff_against_base(base: RegistrySnapshot, candidate: RegistrySnapshot, kind: str) -> list:
+    """Candidate components added or modified relative to the draft's own base release."""
+    base_items = {_component_key(kind, item): item for item in getattr(base, kind)}
+    changed = []
+    for item in getattr(candidate, kind):
+        base_item = base_items.get(_component_key(kind, item))
+        if base_item is None or base_item != item:
+            changed.append(item)
+    return changed
+
+
+def rebase_draft(factory: SessionFactory, draft_id: str) -> dict:
+    """Rebase a stale draft onto the current active release.
+
+    The candidate's own changes (components added or modified relative to the
+    draft's base release) are applied on top of the active snapshot. A component
+    modified independently by both lines is a ``rebase_conflict`` and must be
+    resolved by the authoring flow; clean rebases are saved as a new draft pinned
+    to the current active version.
+    """
+    with factory.session() as session:
+        candidate = drafts.get_draft(session, draft_id)
+    if candidate is None:
+        return {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
+    if candidate["status"] == "published":
+        return {"ok": False, "error": "published_draft_is_immutable", "draft_id": draft_id}
+    factory.ensure_schema()
+    with factory.session() as session:
+        current_version = releases.active_version(session)
+        base = releases.load_release(session, candidate["base_release"])
+        active = releases.load_active(session)
+    if base is None:
+        return {"ok": False, "error": "base_release_missing", "base_release": candidate["base_release"]}
+    if candidate["base_release"] == current_version:
+        return {"ok": True, "draft_id": draft_id, "status": "current", "base_release": current_version}
+    if active is None:
+        return {"ok": False, "error": "active_release_missing"}
+
+    applied: list[str] = []
+    conflicts: list[str] = []
+    merged_lists: dict[str, list] = {}
+    merged_descriptions = dict(active.family_descriptions)
+    for key, candidate_value in candidate["snapshot"].family_descriptions.items():
+        base_value = base.family_descriptions.get(key)
+        active_value = active.family_descriptions.get(key)
+        if base_value is not None and base_value == candidate_value:
+            continue
+        if active_value is not None and active_value != base_value and active_value != candidate_value:
+            conflicts.append(f"family_description:{key}")
+            continue
+        merged_descriptions[key] = candidate_value
+        applied.append(f"family_description:{key}")
+    for kind in _COMPONENT_KINDS:
+        base_items = {_component_key(kind, item): item for item in getattr(base, kind)}
+        active_items = {_component_key(kind, item): item for item in getattr(active, kind)}
+        merged = list(getattr(active, kind))
+        for item in _diff_against_base(base, candidate["snapshot"], kind):
+            key = _component_key(kind, item)
+            active_item = active_items.get(key)
+            base_item = base_items.get(key)
+            if active_item is not None and active_item != base_item and active_item != item:
+                conflicts.append(f"{kind}:{key}")
+                continue
+            if active_item is not None:
+                merged = [item if _component_key(kind, existing) == key else existing for existing in merged]
+            else:
+                merged.append(item)
+            applied.append(f"{kind}:{key}")
+        merged_lists[kind] = merged
+    if conflicts:
+        return {
+            "ok": False,
+            "error": "rebase_conflict",
+            "conflicts": conflicts,
+            "base_release": candidate["base_release"],
+            "active_release": current_version,
+        }
+    merged_snapshot = active.model_copy(update={
+        "version": 0,
+        "family_descriptions": merged_descriptions,
+        **merged_lists,
+    })
+    validation = validate_snapshot(merged_snapshot)
+    if not validation["ok"]:
+        return {"ok": False, "error": "registry_validation_failed", **validation}
+    with factory.session_scope() as session:
+        saved = drafts.save_draft(session, merged_snapshot, base_release=current_version)
+    return {
+        "ok": True,
+        "draft_id": saved["draft_id"],
+        "rebased_from": draft_id,
+        "base_release": current_version,
+        "applied": applied,
+        "status": saved["status"],
+    }
+
+
 def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: SemanticIndexer) -> dict:
     with factory.session() as session:
         candidate = drafts.get_draft(session, draft_id)
@@ -39,10 +143,14 @@ def publish_draft(factory: SessionFactory, draft_id: str, index_snapshot: Semant
     with factory.session() as session:
         current_version = releases.active_version(session)
     if candidate["base_release"] != current_version:
+        rebased = rebase_draft(factory, draft_id)
+        if rebased.get("ok") and rebased.get("draft_id") != draft_id:
+            return publish_draft(factory, rebased["draft_id"], index_snapshot)
         report = {
             "error": "stale_draft",
             "base_release": candidate["base_release"],
             "active_release": current_version,
+            "rebase": rebased,
         }
         with factory.session_scope() as session:
             drafts.update_draft(session, draft_id, "stale", report)

@@ -353,6 +353,10 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     # ── services/publication: гейт публикации ────────────────────────────────
     _spec("stale_draft", "У draft устаревший base_release — active release ушёл вперёд",
           "Пересоздай draft через save_draft без draft_id от текущего active release", llm=True),
+    _spec("rebase_conflict", "Rebase конфликтен: тот же компонент изменён и в draft, и в active release",
+          "Для перечисленных компонентов оставь версию active (не передавай их в save_draft) или перестрой свою правку поверх её", llm=True, dynamic=True),
+    _spec("base_release_missing", "Base release draft отсутствует в хранилище",
+          "Начни новый draft от текущего active release (save_draft без draft_id)", llm=True),
     _spec("registry_validation_failed", "Реестр не прошёл validate на publish — детали в issues",
           "Исправь issues из репорта и повтори validate_draft(scope='release')", llm=True),
     _spec("semantic_index_failed", "Семантический индекс упал — публикация откачена (rollback)",
