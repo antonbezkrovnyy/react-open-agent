@@ -270,9 +270,12 @@ class Orchestrator:
         for _ in range(3):
             normalized = await self._normalize(line.raw, parser_id, parser_release, captures)
             first = _first_error(normalized)
-            if first == "normalization_profile_not_found":
+            if first == "normalization_profile_not_found" or first.startswith("parser_context_not_proven"):
+                # Missing profile, or a profile whose evidence predates the parser's current
+                # behavior (composite_mismatch): re-author the profile against the current
+                # parser and retry. Bounded: one profile research per line.
                 if not authoring or researched:
-                    raise StageError("normalization", f"profile_missing:{parser_id}")
+                    raise StageError("normalization", f"profile_missing_or_stale:{parser_id}")
                 researched = True
                 await self._authoring_normalization(line.raw, parser_id, parser_release, captures, outcome)
                 continue
