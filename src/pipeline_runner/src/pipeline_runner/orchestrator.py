@@ -290,12 +290,34 @@ class Orchestrator:
         outcome.normalized += 1
 
         event = await self._map(corpus, line, parser_id, parsed, normalized)
-        first_map_error = _first_error(event)
-        if not event.get("ok") and any(first_map_error.startswith(code) for code in MAPPING_ERRORS):
-            if not authoring:
-                raise StageError("taxonomy", f"mapping_missing:{parser_id}")
-            await self._authoring_taxonomy(line, parser_id, parsed, normalized, outcome)
+        for _ in range(2):
+            if event.get("ok"):
+                break
+            first_map_error = _first_error(event)
+            if not first_map_error.startswith((
+                "parser_release_mismatch",
+                "normalization_release_mismatch",
+                "parser_context_not_proven",
+            )):
+                break
+            # Concurrent publishes moved releases/contracts under this line between
+            # normalize and map; re-prove captures at the current state and retry.
+            parsed = await self._parse(line.raw)
+            if parsed.get("dispatch_status") != "covered":
+                break
+            captures = parsed.get("captures") or {}
+            parser_release = int(parsed.get("parser_release", 0))
+            normalized = await self._normalize(line.raw, parser_id, parser_release, captures)
+            if not normalized.get("ok"):
+                break
             event = await self._map(corpus, line, parser_id, parsed, normalized)
+        if not event.get("ok"):
+            first_map_error = _first_error(event)
+            if any(first_map_error.startswith(code) for code in MAPPING_ERRORS):
+                if not authoring:
+                    raise StageError("taxonomy", f"mapping_missing:{parser_id}")
+                await self._authoring_taxonomy(line, parser_id, parsed, normalized, outcome)
+                event = await self._map(corpus, line, parser_id, parsed, normalized)
         if not event.get("ok"):
             raise StageError("taxonomy", f"{_first_error(event)}:{line.number}")
         outcome.mapped += 1
