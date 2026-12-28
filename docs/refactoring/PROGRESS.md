@@ -166,6 +166,33 @@
   refresh-parser-pins, затем re-parse/re-prove captures на текущем release; research
   профиля — не более одного на строку, family retry остаётся последним рубежом.
 
+### Пятый живой прогон cisco (run №5) — конвейер работает end-to-end
+
+- **5/12 семейст ok, 1291/1763 covered, 1282 normalized, 1264 mapped** — первый прогон,
+  где строки прошли все три стадии (authoring+replay в одном verify). LLM: 24 research
+  вызова, concurrency avg 3.32 / max 6 (2290s).
+- **Откази кластеризованы (не системные):**
+  - `taxonomy:normalization_release_mismatch:expected=22:actual=21` — гонка публикации
+    normalization-релиза между normalize и map (map ревалидирует оба релиза на вызове);
+  - `normalization:parser_context_not_proven:composite_mismatch` — парсер расширен
+    параллельным research между parse и normalize, captures разошлись;
+  - `normalization:event_timestamp_from_parts:timestamp_requires_reference_time` — IPSSI
+    строки без года: движок честно отказывается угадывать год; закрытый acceptance
+    решал это `reference_time` в контексте (`acceptance_empty_db_replay.py:344`);
+  - `taxonomy_research:None` — research-ответ без error/detail (диагностика расширена:
+    StageError теперь несёт весь ответ).
+- **Фиксы runner (коммиты выше):** map-stage re-proof (re-parse+re-normalize при
+  staleness-ошибках, до 2 попыток); полный ответ в StageError.
+- **Следующий проход:** `RUNNER_CONTEXT_JSON` с детерминированным
+  `reference_time=2023-02-23T12:47:35+03:00` (тот же, что в acceptance-манифесте) —
+  для строк с годом результат не меняется, year-less получают детерминированный год.
+- **Фидбеки после прогона (триаж — T3.5):** normalization ×2
+  (`requirement_readback_required` — модель полностью решила syslog.severity.canonical
+  в draft, но нет тула для ack requirement read-back — реальный гэп агента),
+  parser ×5 (deadline/submit/stale_draft), taxonomy ×8 (severity value_map: Factory
+  требует declared domain; semantic projections регистрируются, но immutable observation
+  кейса не даёт применить их в том же кейсе).
+
 ### Четвёртый живой прогон cisco (run №4) — найден триггер taxonomy-авторинга
 
 - Прогон дошёл до taxonomy-стадии у всех семейств, но ВСЕ 12 упали на
