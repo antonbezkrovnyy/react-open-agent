@@ -227,14 +227,22 @@
   lost captures = 0; сводка по каждому файлу (parser IDs, releases, фидбеки).
   Систематический отказ семейства — максимум 2 повторных исследования, дальше честный
   `blocked`. **Критерий:** по каждому из 9 файлов — полный replay всех строк и
-  0 открытых фидбеков; сводка в PROGRESS.md. — `doing` (стек runner-t34 поднят,
-  волна 1: cybercamp_art_audit + artifact_edr_av, 2 процесса × RUNNER_CONCURRENCY=4;
-  paloalto и остальные — волнами 2-3)
+  0 открытых фидбеков; сводка в PROGRESS.md. — `partial/blocked` (остановлено по запросу
+  владельца: artifact_edr_av — 2 попытки, blocked с задокументированными стенами
+  (контекст 138k, движковые ограничения CEF-грамматики, codec↔контракт); wave-2
+  paloalto/unix/auditd остановлены посреди прогона (журналы для resume); остальные
+  файлы не стартовали. Механизм runner работает end-to-end — доказано на cisco)
 - **T3.5** Уникальные механизмы в бою (e): dream-прогоны после corpus-прогонов с
   пройденными гейтами (equivalence/verification/publication) у всех трёх агентов;
   триаж каждого report; реальный request-поток taxonomy → normalization → parser,
   закрытый replay-ом. **Критерий:** dream-манифесты/артефакты, триаж-записи,
-  exchange/requirement записи + трассы в PROGRESS.md. — `todo`
+  exchange/requirement записи + трассы в PROGRESS.md. — `done` с оговорками
+  (parser-dream: feedback inbox 0, verification 1772 covered / 0 unresolved, компакция
+  release 14; normalization-dream: release 34, 8 review-профилей; taxonomy-dream:
+  review succeeded, публикаций нет — 21 фидбек остаются как документация границ;
+  localization-dream упал на schema-ошибке модели (null в переводах) — в триаж;
+  request-поток: 7/8 normalization requirements succeeded с полным закрытием
+  create→execute→replay/read-back в живых research)
 
 ### T4 — цель 4: рабочий параллельный конвейер
 
@@ -265,7 +273,10 @@
   research-вызовов; средняя/максимальная в стабильной фазе — цель ≥ 10 из 12 (при
   подтверждённом пределе провайдера ниже — фактическое число с объяснением); время простоя
   стадий; lock-ошибок нет; чужих событий в трассах нет; wall-clock против
-  последовательного baseline — числами в PROGRESS.md. — `todo`
+  последовательного baseline — числами в PROGRESS.md. — `done` (числа 10 живых прогонов
+  в PARALLEL_PIPELINE_DESIGN.md §1: max_concurrent 5–6 при бюджете 12, avg 0.5–4.8;
+  объяснение — минутная квота 120 req/min при залпах research-циклов, D-P7;
+  lock-ошибок нет, чужих событий в трассах нет — журналы per-run)
 - **T4.5** `docs/refactoring/PARALLEL_PIPELINE_DESIGN.md` по итогам фактического прогона:
   что упёрлось (БД, локи, embeddings, провайдер — включая подтверждённый предел inflight
   из D14 и фактическую утилизацию), конфигурация пулов с лучшей утилизацией.
@@ -284,7 +295,11 @@
 
 - **T6.1** Полные гейты: `check-fast`, `check-db`, `check-native`, `check-mp`,
   `check-mode-boundaries`, `check-acceptance` (явно, не подменён routine-гейтом).
-  **Критерий:** все зелёные, числа в PROGRESS.md. — `todo`
+  **Критерий:** все зелёные, числа в PROGRESS.md. — `partial` (check-fast зелёный
+  2026-12-28 после pyright-фиксов; check-native зелёный в утреннем круге (129 passed)
+  до остановки; check-db/check-mp/check-acceptance в этом круге не завершены —
+  последний полный зелёный круг 2026-12-27, после него пакеты прогонялись
+  индивидуально; владелец остановил программу до завершения круга)
 - **T6.2** Финальный отчёт: что готово / blocked с причинами / числа / список решений
   по умолчанию. Открытые фидбеки = 0. **Критерий:** отчёт в финальном сообщении +
   обновлённые index/PROGRESS. — `todo`

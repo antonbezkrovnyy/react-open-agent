@@ -344,6 +344,26 @@
 - **Verification: ok — 1772 covered, 0 unresolved.** Draft cleanup удалил 15 старых
   черновиков. `applied_ok=false` в summary отражает локализацию, а не ремонт.
 
+### Остановка программы по запросу владельца (2026-12-28 ~04:40 UTC)
+
+- Wave-2 (paloalto/unix/auditd) остановлена посреди прогона: auditd 1 семья done
+  (2/2 mapped), paloalto 0/7 (3 failure: OpenAITimeout, `authoring_incomplete` —
+  модель честно ответила decision=unknown на вариант paloalto, RuntimeError), unix
+  0/11 (2 failure: parser_release_mismatch внутри research). Журналы сохранены для
+  resume. Стеки `runner-cisco`/`runner-t34` остановлены (`docker compose stop`,
+  тома сохранены).
+- Гейт-цепочка T6.1: check-fast зелёный (все ступени); check-native зелёный
+  (129 passed) до остановки; check-db/check-mp/check-acceptance не завершены
+  в этом круге (последний полный зелёный круг — 2026-12-27: check-mp, check-native
+  3+2+129, check-db, check-acceptance 38 passed). После 27.12 менялись только
+  normalization (read-back хинт, typed evidence-ошибка), parser (дубликат _mp_profile),
+  taxonomy (narrowing в dream) — каждый пакет прогнан индивидуально (fast 158,
+  native 129, pyright 0, independence-тест).
+- **Открытые фидбеки на момент остановки:** parser 6, normalization 4, taxonomy 21 —
+  сознательно не обнулены: это документированные границы (движковый дефект
+  parse/evidence-capture, Factory evidence-конверты, контекстные лимиты CEF),
+  разрешение — решения владельца, см. финальный отчёт.
+
 ### Уточнение лимитов провайдера (от владельца, D-P7) — 2026-12-28 утро
 
 - Владелец подтвердил: **12 одновременных потоков, 120 запросов/минуту на моделях**;
