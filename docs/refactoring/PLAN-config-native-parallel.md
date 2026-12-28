@@ -216,10 +216,11 @@
   replay, сравнение с manifests закрытого acceptance. Запускается сразу после T3.1 —
   ранняя проверка перевода потребителей и источник базлайна для T3.2.
   **Критерий:** числа совпали с `index.md` (11 parser IDs / 1752 строки / release 1/12/55),
-  0 фидбеков. — `doing` (буквальный replay невозможен: БД закрытого acceptance диспозабельные
-  и пустые — tables dropped, проверено запросом; выполняется recreate+replay через runner на
-  отдельном compose-проекте `runner-cisco`, D-P6; сравнение по 11 parser IDs / 1752 строк /
-  0 фидбеков)
+  0 фидбеков. — `blocked` (12 живых проходов; parser-регрессия зелёная — check-acceptance
+  38 passed/1752 строк; авторинг через runner 8/12 семейст, 347 строк full-pipeline;
+  replay детерминирован 133/133 в квиесцентном состоянии; полный replay blocked:
+  движковый дефект «parse покрывает, evidence-capture нет» на 4 строках + event-слой
+  требует квиесцентных маппингов — детали и repro в PROGRESS)
 - **T3.4** Авторинг 9 семейств с нуля через runner (c/d): parser → normalization →
   taxonomy на отдельных compose-проектах/БД, параллельно по семействам/стадиям/батчам;
   deterministic replay всех строк каждого файла (второй проход authoring=never);

@@ -272,6 +272,30 @@
 - **Путь доводки — T3.5:** dream-прогоны (parser/normalization/taxonomy) — штатный
   механизм ремонта дрейфов; после них один финальный проход (ограниченный).
 
+### Финал T3.3 (проходы №10–№12): детерминированное ядро доказано, остаток — движковый дефект
+
+- **№10–№11:** 4 семьи падали на `parser_context_not_proven:composite_mismatch` на
+  строках 25/104/867/1756. Runner научился пере-авторить протухшие профили (как
+  profile_not_found) — и typed-ошибка вскрыла настоящий корень.
+- **№12 (диагноз точный):** `normalization_evidence_capture_failed:
+  parser_context_not_proven:composite_mismatch, captures={}` — `/v1/parse` покрывает
+  строку (execute_observation), а evidence-capture в research
+  (`execute_parser_contract`) на той же строке даёт composite_mismatch с пустыми
+  captures. **Рассинхрон двух путей исполнения парсера** — движковый дефект parser-агента
+  (вероятно связан с feedback 17: contract_source_mismatch на capture-полях).
+  Runner здесь ничего чинить не может — вердинки деривирует код агентов.
+- **Детерминизм доказан дважды:** в квиесцентном проходе №11 replay совпал
+  **полностью (133/133: parse_hash + normalized_hash + event_hash, mismatch 0)**;
+  в проходе №12 (после собственных публикаций pass'а) event_hash снова разошёлся —
+  replay-детерминизм держится тогда и только тогда, когда между authoring и replay
+  нет публикаций.
+- **Итог T3.3 (окончательный):** parser-регрессия детерминированная и зелёная
+  (check-acceptance 38 passed, 1752/1752, 11 parser IDs); авторинг через runner —
+  8/12 семейст, 347 строк full-pipeline в финальном проходе (пик 1864 line_result
+  в №6); полный детерминированный replay — blocked по двум причинам: (а) движковый
+  дефект рассинхрона исполнения (4 строки/4 семьи, точный repro записан),
+  (б) event-слой требует квиесцентных маппингов. Итерации остановлены: 12 проходов.
+
 ### T3.5: request-поток taxonomy → normalization → parser — прошёл в живых прогонах
 
 - В БД runner-cisco зафиксированы реальные requirement-исполнения из authoring-циклов:
