@@ -42,13 +42,29 @@ class RuntimeNativeTaxonomy:
         with Session(engine()) as session:
             require_registry_mode(session, "factory")
         self.normalization_service = normalization_service or RuntimeNormalization()
+        self._active_cache: tuple[int, FactorySnapshot | None] | None = None
 
     def load_active(self) -> FactorySnapshot | None:
-        """Load the exact active snapshot; an empty Factory database has no synthetic version zero."""
+        """Load the active snapshot through a version-checked cache.
+
+        Releases are immutable, so the expensive load and full payload validation
+        run only when the durable active version changes; the steady-state per-call
+        cost is one metadata row read, matching the snapshot caching of the
+        normalization service. A version check against durable metadata keeps the
+        cache correct for publications from any process or code path.
+        """
+        with Session(engine()) as session:
+            metadata = session.get(TaxonomyMetadataRecord, "factory_active_release")
+            version = 0 if metadata is None else int(metadata.value)
+        cached = self._active_cache
+        if cached is not None and cached[0] == version:
+            return cached[1]
         ensure_schema()
         with Session(engine()) as session:
             require_registry_mode(session, "factory")
-            return factory_storage.load_active(session)
+            snapshot = factory_storage.load_active(session)
+        self._active_cache = (version, snapshot)
+        return snapshot
 
     def load_release(self, version: int) -> FactorySnapshot | None:
         """Load an exact historical Factory release without a code-seeded baseline."""

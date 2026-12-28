@@ -58,6 +58,34 @@ def ready_case(factory, record, *, case_id="case-1", base=None, fill_reason=True
     return session, cases, validation, preview
 
 
+def test_load_active_caches_until_active_version_changes(normalization_service, observation):
+    """Releases are immutable: repeat loads reuse the cached snapshot; a new active version reloads."""
+    from taxonomy_agent.storage import factory as factory_storage
+    from taxonomy_agent.storage.db import session_scope
+    from taxonomy_agent.storage.models import TaxonomyMetadataRecord
+    from test_factory_control_plane import empty_genesis
+
+    factory = RuntimeNativeTaxonomy(normalization_service)
+    assert factory.load_active() is None
+
+    published = factory.publish_genesis(empty_genesis(observation))
+    assert published["ok"] is True, published
+    first = factory.load_active()
+    assert first is not None and first.version >= 1
+    assert factory.load_active() is first
+
+    # Another process publishes the next release directly through durable storage;
+    # the metadata version moves, so the next load must reload and observe it.
+    second = first.model_copy(update={"version": first.version + 1}).identified()
+    with session_scope() as session:
+        factory_storage.insert_release(session, second)
+        metadata = session.get(TaxonomyMetadataRecord, "factory_active_release", with_for_update=True)
+        metadata.value = str(second.version)
+        session.flush()
+    active = factory.load_active()
+    assert active is not None and active.version == second.version
+
+
 @pytest.mark.parametrize("blocked_response", [False, True])
 def test_response_verdict_mismatch_is_catalogued(normalization_service, blocked_response):
     factory = RuntimeNativeTaxonomy(normalization_service)
