@@ -274,6 +274,7 @@ def execute(
         snapshot = draft["snapshot"]
     else:
         snapshot = runtime.load_active()
+    raw = raw.rstrip("\r\n")
     if component_name is not None:
         return execute_component(snapshot, component_name, raw)
     if parser_id is None:
@@ -302,7 +303,11 @@ def _draft_base(draft_id: str | None, case_id: str | None):
         if draft is None:
             return None, None, {"ok": False, "error": "draft_not_found", "draft_id": draft_id}
         if draft["status"] == "published":
-            return None, None, {"ok": False, "error": "published_draft_is_immutable", "draft_id": draft_id}
+            if case_id is None:
+                return None, None, {"ok": False, "error": "published_draft_is_immutable", "draft_id": draft_id}
+            # The case's work is already in the active release: continue from it.
+            # A fresh save builds on active and reattaches the case to the new draft.
+            return runtime.load_active(), None, None
         return draft["snapshot"], draft, None
     return runtime.load_active(), None, None
 
@@ -435,14 +440,34 @@ def save_draft(
         base_release=draft["base_release"] if draft is not None else None,
     )
     if case_id is not None and saved.get("ok"):
+        if draft is not None:
+            expected_draft_id: str | None = draft["draft_id"]
+        else:
+            current_case = runtime.get_case(case_id)
+            expected_draft_id = current_case["form"].get("draft_id") if current_case is not None else None
         attached = runtime.attach_case_draft(
             case_id,
             saved["draft_id"],
-            expected_draft_id=draft["draft_id"] if draft is not None else None,
+            expected_draft_id=expected_draft_id,
             check_draft_unchanged=True,
         )
         saved = _attach_result(saved, attached)
     return _with_workspace(saved, case_id)
+
+
+@registry_tool()
+def rebase_draft(draft_id: str) -> dict:
+    """Пересобирает stale draft поверх текущего active release.
+
+    Изменения кандидата относительно его собственного base применяются поверх
+    active; компонент, изменённый и в draft, и в active независимо, даёт
+    rebase_conflict. Возвращает новый draft_id (content-hash) с актуальным
+    base_release — продолжай работу от него.
+
+    Args:
+        draft_id: stale draft для rebase.
+    """
+    return runtime.rebase_draft(draft_id)
 
 
 @registry_tool()
@@ -865,6 +890,8 @@ TOOL_ERROR_CODES = {
     "invalid_limit",
     "searxng_unavailable",
     "stale_draft",
+    "rebase_conflict",
+    "base_release_missing",
     "registry_validation_failed",
     "semantic_index_failed",
     "case_not_found",

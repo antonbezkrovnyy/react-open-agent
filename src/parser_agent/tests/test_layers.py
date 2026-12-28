@@ -265,3 +265,16 @@ def test_layers_survive_postgres_publication(postgres_registry):
     active = postgres_registry.load_active()
     assert len(active.parsers[0].layers) == 3
     assert dispatch(active, RAW)["status"] == "covered"
+
+
+def test_execute_parser_strips_trailing_crlf():
+    """Trailing CR/LF on a raw line must not break pattern fullmatch semantics."""
+    snapshot = dag_snapshot()
+    parser = snapshot.parsers[0]
+    plain = execute_parser(snapshot, parser, RAW)
+    with_crlf = execute_parser(snapshot, parser, RAW + "\r\n")
+    with_lf = execute_parser(snapshot, parser, RAW + "\n")
+    assert plain["ok"] is True
+    assert with_crlf["ok"] is True and with_crlf["captures"] == plain["captures"]
+    assert with_crlf["raw"] == RAW
+    assert with_lf["ok"] is True and with_lf["captures"] == plain["captures"]

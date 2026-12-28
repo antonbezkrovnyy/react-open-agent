@@ -66,6 +66,7 @@ def _record_schema_error(parser: ParserDefinition, captures: dict) -> str | None
 
 
 def execute_parser(snapshot: RegistrySnapshot, parser: ParserDefinition, raw: str) -> ExecutionResult:
+    raw = raw.rstrip("\r\n")
     max_raw_chars = Settings.from_env(require_database=False).max_raw_chars
     if len(raw) > max_raw_chars:
         return {
