@@ -87,11 +87,4 @@ class AuthoringMpParser:
         }
 
 
-def _mp_profile() -> str:
-    """Lazy MP profile resolution: native composition roots never load the SDK."""
-    from mp_siem_sdk import mp_profile_from_env
-
-    return mp_profile_from_env()
-
-
 mp_authoring = AuthoringMpParser(runtime)

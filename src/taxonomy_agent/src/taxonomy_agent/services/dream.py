@@ -87,6 +87,9 @@ def execute_dream(service: TaxonomyRuntime, *, apply: bool = False,
     if not stale:
         application = {"ok": True, "status": "unchanged", "version": report["release"], "refreshed_parsers": []}
     elif _is_mp_service(service):
+        from taxonomy_agent.services.mp.runtime import RuntimeMpTaxonomy
+
+        assert isinstance(service, RuntimeMpTaxonomy)
         application = service.refresh_normalization_release(lease_fence=lease_fence)
     else:
         application = {
