@@ -226,7 +226,9 @@
   lost captures = 0; сводка по каждому файлу (parser IDs, releases, фидбеки).
   Систематический отказ семейства — максимум 2 повторных исследования, дальше честный
   `blocked`. **Критерий:** по каждому из 9 файлов — полный replay всех строк и
-  0 открытых фидбеков; сводка в PROGRESS.md. — `todo`
+  0 открытых фидбеков; сводка в PROGRESS.md. — `doing` (стек runner-t34 поднят,
+  волна 1: cybercamp_art_audit + artifact_edr_av, 2 процесса × RUNNER_CONCURRENCY=4;
+  paloalto и остальные — волнами 2-3)
 - **T3.5** Уникальные механизмы в бою (e): dream-прогоны после corpus-прогонов с
   пройденными гейтами (equivalence/verification/publication) у всех трёх агентов;
   триаж каждого report; реальный request-поток taxonomy → normalization → parser,
