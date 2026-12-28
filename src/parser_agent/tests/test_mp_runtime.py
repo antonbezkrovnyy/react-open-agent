@@ -102,6 +102,7 @@ def test_zero_normalized_candidates_is_unknown(monkeypatch: pytest.MonkeyPatch) 
         "ok": False,
         "status": "unknown",
         "dispatch_status": "unknown",
+        "error": "no_parser_matched",
         "parser_id": None,
         "candidates": 2,
     }

@@ -375,6 +375,22 @@ class RuntimeMpTaxonomy:
             normalization_release=self.normalization_service.snapshot.version,
             field_metadata=self.normalization_service.snapshot.normalization_fields,
         )
+        composition = next(
+            (
+                profile
+                for profile in self.normalization_service.snapshot.normalization_profiles
+                if profile.parser_id == parser_id
+            ),
+            None,
+        )
+        composition = next(
+            (
+                profile
+                for profile in self.normalization_service.snapshot.normalization_profiles
+                if profile.parser_id == parser_id
+            ),
+            None,
+        )
         return {
             "ok": built.ok,
             "errors": built.errors,
@@ -388,6 +404,14 @@ class RuntimeMpTaxonomy:
                 "parser_release": self.normalization_service.parser_snapshot.version,
                 "normalization_release": self.normalization_service.snapshot.version,
             },
+            "normalization_composition": (
+                {
+                    "mp_formula": composition.mp_formula,
+                    "mp_capture_map": composition.mp_capture_map,
+                }
+                if composition is not None and composition.mp_formula
+                else None
+            ),
             "field_metadata": [
                 field.model_dump(mode="json")
                 for field in self.normalization_service.snapshot.normalization_fields

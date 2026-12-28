@@ -341,6 +341,10 @@ def _execute(
         response_data = candidate_response
         break
 
+    if trajectory is not None and final_state is not None:
+        for item in final_state.get("messages", []):
+            if isinstance(item, AIMessage):
+                trajectory.record_message("agent", item)
     if metrics["model_calls"] == 0 and final_state is not None:
         for item in final_state["messages"]:
             if isinstance(item, AIMessage):

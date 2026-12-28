@@ -11,6 +11,12 @@
   Ту же формулу можно приложить к case через set_case(mp_formula=...). Transport field не является normalized
   именем: тип, canonical value, Rule и lineage по-прежнему принадлежат Normalization. Необъявленные output
   fields и изменение Parser observation запрещены; official replay обязателен для каждого Evidence.
+- Каноническое время события — обязательное normalized-поле каждого MP-профиля: Parser-owned capture `time`
+  (проекция DATETIME из timestamp) должен идти в normalized-поле типа timestamp прямым правилом
+  (например `time_from_time` с source `capture:$.time`), а не оставаться unused capture: downstream mapping
+  принимает источники только из normalized fields, и блокировка `missing_required_field:time` — дефект профиля,
+  а не таксономии. Год без timezone-контекста не выдумывать: значение capture переносится как есть.
+  msgid остаётся unused capture с конкретной причиной.
 - `<log>`/`</log>` — transport boundaries, не часть RAW: не включай их в formula/evidence и вызывай
   validate_mp_formula ровно с исходной строкой без обёрток.
 - Для MP expressions используй search_mp_siem_reference по конкретной функции/типу и строй только
@@ -28,6 +34,8 @@
   Не переноси весь Native normalized contract. Первый complete candidate собирай максимум за 12 tool calls.
   Обязательно проверяй validate_mp_formula через official rcc и normalizer-cli на evidence. Custom AST не
   считается валидатором XP; ошибки исправляй и повторяй replay. После ok=true полного candidate прекрати
-  diagnostic probes, сохрани именно его и заверши case.
+  diagnostic probes, сохрани именно его и заверши case. Повторный preview_normalization/upsert_profile с теми
+  же аргументами запрещён: после первого успешного preview candidate не пересобирай и не перепроверяй —
+  повтор меняет только state_hash и жжёт бюджет.
 - Если `snippet_truncated=true` или нужна полная таблица/раздел, вызови get_mp_siem_reference_page по
   document id из результата и пройди `next_offset`; не reformулируй поиск вместо чтения страницы.

@@ -90,8 +90,9 @@ def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():
     assert "search_mp_siem_reference" in mp
     assert "get_mp_siem_reference_page" in mp
     assert "every candidate must be compiled with official rcc" in mp
-    assert "inspection.parser.formula and formula_sha256" in mp
-    assert "Do not design TEXT from scratch" in mp
+    assert "inspection.normalization_composition.mp_formula is the executable XP base" in mp
+    assert "dropping a transport assignment or a capture breaks the official replay" in mp
+    assert "Use inspection.parser.formula only when normalization_composition is null" in mp
     assert "unchanged failed formula+evidence pair must not be replayed again" in mp
     assert "Never turn a value observed only in the current RAW into a family-wide constant" in mp
     assert "replayed with normalizer-cli on evidence" in mp
