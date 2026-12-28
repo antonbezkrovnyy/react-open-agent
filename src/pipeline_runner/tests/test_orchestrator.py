@@ -119,6 +119,48 @@ async def test_family_pipeline_and_budget(tmp_path: Path):
     assert summary["concurrency"]["max_concurrent"] >= 2  # семейства реально перекрываются
 
 
+async def test_normalization_follows_line_coverer_not_representative(tmp_path: Path):
+    """A family may span lines that dispatch to sibling parsers (evolution splits shapes).
+
+    Each line must be normalized against its own coverer: proving the representative's
+    parser against a foreign raw is the composite_mismatch dead end that burned family
+    retries in the cisco run (families 6d6db662/61e0feb0/0884dd1b/cde7e5ef).
+    """
+    settings = make_settings(tmp_path, max_family_retries=0)
+    parser, normalization, taxonomy = make_clients()
+    file = write_corpus(tmp_path, families=1, lines_per_family=2)
+    corpus = load_corpus(file)
+    normalize_parsers: dict[int, str] = {}
+
+    async def parser_post(path, payload, *, research=False):
+        if path == "/v1/research":
+            return {"ok": True}
+        parser_id = "p.a" if str(payload.get("raw", "")).endswith("x=0") else "p.b"
+        return {"ok": True, "dispatch_status": "covered", "parser_id": parser_id, "parser_release": 1, "captures": {}}
+
+    async def norm_post(path, payload, *, research=False):
+        if path == "/v1/research":
+            return {"ok": True}
+        number = 1 if str(payload.get("raw", "")).endswith("x=0") else 2
+        normalize_parsers[number] = str(payload["parser_id"])
+        return {"ok": True, "parser_release": payload["parser_release"], "normalization_release": 1}
+
+    async def tax_post(path, payload, *, research=False):
+        if path == "/v1/research":
+            return {"ok": True}
+        return {"ok": True}
+
+    parser.post = parser_post  # type: ignore[method-assign]
+    normalization.post = norm_post  # type: ignore[method-assign]
+    taxonomy.post = tax_post  # type: ignore[method-assign]
+
+    orchestrator = Orchestrator(settings, parser, normalization, taxonomy, Journal(tmp_path / "j.jsonl"), "run-coverer")
+    summary = await orchestrator.run_corpus(corpus)
+
+    assert summary["families_ok"] == 1
+    assert normalize_parsers == {1: "p.a", 2: "p.b"}
+
+
 async def test_resume_skips_completed_families(tmp_path: Path):
     settings = make_settings(tmp_path)
     parser, normalization, taxonomy = make_clients()

@@ -264,6 +264,11 @@ class Orchestrator:
         outcome.covered += 1
         captures: dict[str, Any] = parsed.get("captures") or {}
         parser_release = int(parsed.get("parser_release", 0))
+        # A family groups structurally similar lines, but evolution may dispatch its
+        # lines to sibling parsers. Normalization and mapping must follow each line's
+        # own coverer: proving the representative's parser against a foreign raw is a
+        # guaranteed composite_mismatch dead end that burns family retries.
+        parser_id = str(parsed.get("parser_id") or parser_id)
 
         normalized: dict[str, Any] = {}
         researched = False
@@ -286,6 +291,7 @@ class Orchestrator:
                 parsed = await self._parse(line.raw)
                 captures = parsed.get("captures") or {}
                 parser_release = int(parsed.get("parser_release", 0))
+                parser_id = str(parsed.get("parser_id") or parser_id)
                 continue
             break
         if not normalized.get("ok"):
@@ -310,6 +316,7 @@ class Orchestrator:
                 break
             captures = parsed.get("captures") or {}
             parser_release = int(parsed.get("parser_release", 0))
+            parser_id = str(parsed.get("parser_id") or parser_id)
             normalized = await self._normalize(line.raw, parser_id, parser_release, captures)
             if not normalized.get("ok"):
                 break
@@ -411,6 +418,7 @@ class Orchestrator:
                     if parsed.get("dispatch_status") == "covered":
                         captures: dict[str, Any] = parsed.get("captures") or {}
                         parser_release = int(parsed.get("parser_release", 0))
+                        parser_id = str(parsed.get("parser_id") or parser_id)
                         normalized = await self._normalize(line.raw, parser_id, parser_release, captures)
                         if normalized.get("ok"):
                             payload = self._taxonomy_research_payload(line, parsed, normalized)
