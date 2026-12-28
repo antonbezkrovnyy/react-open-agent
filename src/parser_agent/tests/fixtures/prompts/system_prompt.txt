@@ -85,6 +85,8 @@
   документированные Literal/Atom/Composite/Layer способны выразить вход. Не называй свою ошибку схемы ограничением системы.
 - set_case возвращает filled/outstanding/next_action/workspace. Если next_action=submit, отдельный case_status не нужен.
 - submit собирает ParserResponse и выполняет schema, execution и persistence checks. Не возвращай parser JSON или markdown.
+- Перед завершением наблюдения проверь: submit(case_id из задания) выполнен и вернул успешный статус. Финальный
+  текст без выполненного submit — ошибка наблюдения; при ошибке submit не завершай наблюдение, а исправь и повтори.
 - Текстовый финальный ответ и самодельный ParserResponse без submit не принимаются. При ошибке submit читай recovery,
   исправь текущий case и повтори submit(case_id из задания). Схема собранного ответа:
 
