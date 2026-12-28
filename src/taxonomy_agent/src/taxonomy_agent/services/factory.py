@@ -26,12 +26,18 @@ from taxonomy_agent.engine.factory import (
 )
 from taxonomy_agent.engine.observation import build_observation
 from taxonomy_agent.storage import factory as factory_storage
-from taxonomy_agent.storage.db import engine, ensure_schema, session_scope, utcnow
+from taxonomy_agent.storage.db import database_url, engine, ensure_schema, session_scope, utcnow
 from taxonomy_agent.storage.models import TaxonomyFactoryDraftRecord, TaxonomyMetadataRecord
 from taxonomy_agent.storage.scope import require_registry_mode
 
 
 FACTORY_PUBLICATION_LOCK = threading.RLock()
+
+# Releases are immutable, so the active snapshot is cached process-wide keyed by
+# (database URL, active version): the API constructs the runtime service per request,
+# and the durable version check keeps the cache correct for publications from any
+# process or code path.
+_ACTIVE_SNAPSHOT_CACHE: dict[tuple[str, int], FactorySnapshot | None] = {}
 
 
 class RuntimeNativeTaxonomy:
@@ -42,28 +48,27 @@ class RuntimeNativeTaxonomy:
         with Session(engine()) as session:
             require_registry_mode(session, "factory")
         self.normalization_service = normalization_service or RuntimeNormalization()
-        self._active_cache: tuple[int, FactorySnapshot | None] | None = None
 
     def load_active(self) -> FactorySnapshot | None:
-        """Load the active snapshot through a version-checked cache.
+        """Load the active snapshot through the process-wide version-checked cache.
 
-        Releases are immutable, so the expensive load and full payload validation
-        run only when the durable active version changes; the steady-state per-call
-        cost is one metadata row read, matching the snapshot caching of the
-        normalization service. A version check against durable metadata keeps the
-        cache correct for publications from any process or code path.
+        Releases are immutable: the expensive load and full payload validation run
+        only when the durable active version changes; the steady-state per-call cost
+        is one metadata row read. The cache key includes the database URL, so
+        isolated test databases never observe each other's snapshots.
         """
+        url = database_url()
         with Session(engine()) as session:
             metadata = session.get(TaxonomyMetadataRecord, "factory_active_release")
             version = 0 if metadata is None else int(metadata.value)
-        cached = self._active_cache
-        if cached is not None and cached[0] == version:
-            return cached[1]
+        key = (url, version)
+        if key in _ACTIVE_SNAPSHOT_CACHE:
+            return _ACTIVE_SNAPSHOT_CACHE[key]
         ensure_schema()
         with Session(engine()) as session:
             require_registry_mode(session, "factory")
             snapshot = factory_storage.load_active(session)
-        self._active_cache = (version, snapshot)
+        _ACTIVE_SNAPSHOT_CACHE[key] = snapshot
         return snapshot
 
     def load_release(self, version: int) -> FactorySnapshot | None:

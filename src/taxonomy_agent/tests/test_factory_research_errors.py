@@ -74,6 +74,10 @@ def test_load_active_caches_until_active_version_changes(normalization_service, 
     assert first is not None and first.version >= 1
     assert factory.load_active() is first
 
+    # The API constructs the runtime service per request; the process-wide cache
+    # must serve a fresh instance from the same database without reloading.
+    assert RuntimeNativeTaxonomy(normalization_service).load_active() is first
+
     # Another process publishes the next release directly through durable storage;
     # the metadata version moves, so the next load must reload and observe it.
     second = first.model_copy(update={"version": first.version + 1}).identified()
