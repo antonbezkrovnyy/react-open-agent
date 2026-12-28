@@ -398,19 +398,36 @@ class Orchestrator:
         lock = self._taxonomy_locks.setdefault(parser_id, asyncio.Lock())
         async with lock:
             async with self._taxonomy_pool:
-                payload = {
-                "normalization": _normalization_payload(normalized),
-                "parser_release": normalized.get("parser_release", 0),
-                "normalization_release": normalized.get("normalization_release", 0),
-                "record_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"research|{line.raw}")),
-                "tenant_id": self.settings.tenant_id,
-                "received_timestamp": self._fixed_received,
-                "raw_reference": f"{line.family_id}#L{line.number}",
-            }
-            research = await self._llm(self.taxonomy, "/v1/research", payload)
-            if not research.get("ok"):
-                raise StageError("taxonomy_research", str(research)[:300])
-            outcome.llm_calls += 1
+                payload = self._taxonomy_research_payload(line, parsed, normalized)
+                research = await self._llm(self.taxonomy, "/v1/research", payload)
+                if not research.get("ok") and _first_error(research) == "taxonomy_authoring_failed":
+                    # build_input re-validates releases at research time; a concurrent publish
+                    # between this line's normalize and the research invalidates them. Re-prove
+                    # the line once and retry before failing the family.
+                    parsed = await self._parse(line.raw)
+                    if parsed.get("dispatch_status") == "covered":
+                        captures: dict[str, Any] = parsed.get("captures") or {}
+                        parser_release = int(parsed.get("parser_release", 0))
+                        normalized = await self._normalize(line.raw, parser_id, parser_release, captures)
+                        if normalized.get("ok"):
+                            payload = self._taxonomy_research_payload(line, parsed, normalized)
+                            research = await self._llm(self.taxonomy, "/v1/research", payload)
+                if not research.get("ok"):
+                    raise StageError("taxonomy_research", str(research)[:300])
+                outcome.llm_calls += 1
+
+    def _taxonomy_research_payload(
+        self, line: CorpusLine, parsed: dict[str, Any], normalized: dict[str, Any],
+    ) -> dict[str, Any]:
+        return {
+            "normalization": _normalization_payload(normalized),
+            "parser_release": normalized.get("parser_release", parsed.get("parser_release", 0)),
+            "normalization_release": normalized.get("normalization_release", 0),
+            "record_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"research|{line.raw}")),
+            "tenant_id": self.settings.tenant_id,
+            "received_timestamp": self._fixed_received,
+            "raw_reference": f"{line.family_id}#L{line.number}",
+        }
 
     async def _llm(self, client: AgentClient, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         async with self.budget:
