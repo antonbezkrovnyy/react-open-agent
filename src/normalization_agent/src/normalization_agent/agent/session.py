@@ -362,8 +362,10 @@ class NormalizationSession:
                     "error": "requirement_readback_required",
                     "missing_capabilities": missing,
                     "recovery": (
-                        "Resolve every missing capability with exact value, type, source lineage and declared "
-                        "allowed_values when present, then run validate_draft again."
+                        "Resolve every missing capability with exact value, type and declared allowed_values, "
+                        "deriving the field from the capability source_capture: the field's lineage "
+                        "source_values must contain that exact capture path (a lookup from a different "
+                        "capture does not satisfy the proof); then run validate_draft again."
                     ),
                     "issues": [
                         *result.get("issues", []),
