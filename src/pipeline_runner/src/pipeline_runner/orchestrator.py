@@ -471,7 +471,14 @@ def summary_uncovered(outcomes: list[FamilyOutcome]) -> bool:
 
 
 def _strip_volatile(payload: dict[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in payload.items() if key not in {"runtime_run_id", "trace", "parser_trace"}}
+    stripped = {key: value for key, value in payload.items() if key not in {"runtime_run_id", "trace", "parser_trace"}}
+    result = stripped.get("result")
+    if isinstance(result, dict) and "releases" in result:
+        # Build metadata (release numbers/hashes) moves with every publication; the
+        # replay acceptance compares the semantic event: core + applied_modules + lineage.
+        inner = cast("dict[str, Any]", result)
+        stripped["result"] = {key: value for key, value in inner.items() if key != "releases"}
+    return stripped
 
 
 def _first_error(payload: dict[str, Any]) -> str:

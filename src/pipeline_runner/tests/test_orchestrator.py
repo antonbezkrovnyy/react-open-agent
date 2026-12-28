@@ -208,6 +208,33 @@ async def test_family_failure_is_recorded_honestly(tmp_path: Path):
     assert any(event["event"] == "family_failed" for event in journal.events())
 
 
+async def test_strip_volatile_ignores_build_metadata():
+    """Event hashes compare semantics: release numbers move with every publication."""
+
+    from pipeline_runner.orchestrator import _strip_volatile
+
+    event = {
+        "ok": True,
+        "result": {
+            "core": {"event_type": ["network_flow_denied"]},
+            "applied_modules": [{"name": "origin_v1"}],
+            "lineage": [{"field": "core.record_id"}],
+            "releases": {"factory_release": 76, "normalization_release": 37},
+        },
+        "runtime_run_id": "run-x",
+    }
+    stripped = _strip_volatile(event)
+    assert stripped["result"] == {
+        "core": {"event_type": ["network_flow_denied"]},
+        "applied_modules": [{"name": "origin_v1"}],
+        "lineage": [{"field": "core.record_id"}],
+    }
+    assert "runtime_run_id" not in stripped
+    # Events without a releases block pass through unchanged.
+    bare = {"ok": True, "result": {"core": {}}}
+    assert _strip_volatile(bare) == bare
+
+
 async def test_concurrency_tracker_stats():
     tracker = ConcurrencyTracker()
     async with tracker.span():
