@@ -490,6 +490,8 @@ ERROR_CATALOG: dict[str, ErrorSpec] = {spec.code: spec for spec in [
     _spec("normalization_mp_profile_stale", "MP профиль закреплён за недоступной ревизией формулы Parser",
           "Опубликуй новый MP профиль по точной паре parser_id + formula_sha256 через research", llm=True),
     _spec("normalization_authoring_failed", "Normalization research завершился без принятого candidate"),
+    _spec("normalization_evidence_capture_failed", "Research не смог снять evidence: parser не покрыл RAW в текущем release",
+          "Проверь, что parser_id существует в active release и покрывает RAW; повтори research", llm=True),
     _spec("normalization_authoring_replay_failed", "Опубликованный normalization candidate не прошёл replay исходной RAW"),
     _spec("normalization_trace_invalid", "Trace JSONL повреждён и не может быть сохранён"),
     _spec("normalization_trace_missing", "Trace JSONL не содержит событий ожидаемого trace_id"),

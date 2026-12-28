@@ -491,8 +491,16 @@ def create_app(
                         target_mode=settings.mode,
                     )
 
+                ingest_result = service.ingest(request.parser_id, request.raw, request.context)
+                if not ingest_result.get("ok") or "evidence" not in ingest_result:
+                    persist_trace("failed", None, service.snapshot.version)
+                    return _with_run_id({
+                        "ok": False,
+                        "error": "normalization_evidence_capture_failed",
+                        "details": {key: value for key, value in ingest_result.items() if key != "evidence"},
+                    }, http_request)
                 result = AuthoringNormalization(service).research(
-                    service.ingest(request.parser_id, request.raw, request.context)["evidence"]["evidence_id"],
+                    ingest_result["evidence"]["evidence_id"],
                     "Research this parsed observation, create or extend its normalization profile using the existing "
                     "registry contracts, submit the case, and let the controller validate and publish the exact "
                     "candidate. Do not change parser definitions.",

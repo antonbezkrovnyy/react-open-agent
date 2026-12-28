@@ -373,6 +373,23 @@ def test_research_failure_and_replay_failure_are_explicit(monkeypatch):
     assert failed.json()["error"] == "normalization_authoring_replay_failed"
 
 
+def test_research_ingest_failure_is_a_typed_error():
+    service = FakeNormalizationService()
+
+    def failed_ingest(parser_id, raw, context):
+        return {"ok": False, "error": "parser_not_covered", "parser_id": parser_id}
+
+    service.ingest = failed_ingest
+    with TestClient(create_app(Settings(), normalization_service=service)) as client:
+        response = client.post("/v1/research", json={
+            "raw": "known",
+            "parser_id": "custom.event",
+            "parser_release": 7,
+        })
+    assert response.json()["error"] == "normalization_evidence_capture_failed"
+    assert response.json()["details"]["error"] == "parser_not_covered"
+
+
 def test_research_exception_is_a_typed_failure(monkeypatch):
     monkeypatch.setattr("normalization_agent.entrypoints.api.normalization_work", lambda snapshot, parser_id: {})
 
