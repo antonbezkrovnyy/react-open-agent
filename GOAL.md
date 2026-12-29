@@ -272,58 +272,93 @@ parser_id** (`profiles` ключуются по parser_id), так что суж
   `eurohim-1`) не имеет контейнера `mp-siem-sdk` — перед resume проверить, чем
   он валидирует формулы; вероятно, тот же класс отказа.
 
-### Осталось доделать (после живого прогона 28.12 вечер)
+### Осталось доделать (состояние на 29.12, ночь — live-прогон eurohim идёт)
 
-Выполнено в этом цикле: fix №1 (исходник + контейнер), fix №3, fix №4,
-промпт-фикс направления таксономии (точные карточки
-`get_taxonomy_field/values/categories` уже существовали — модель вела не туда),
-канонический `time` (дефект №8), вся цепочка до финального MP event, Logicore
-YAML/report (1/1 succeeded). Далее — по порядку:
+Сделано за ночь: коммиты `4c6e0bd` + `095a7a8` (push на медленном таргете —
+повторять), фидбеки закрыты (parser 0 open, taxonomy 0 open), образы агентов
+пересобраны из исходника (recreate больше не стирает фиксы), `TAXONOMY_TARGET_MODE=mp`
+в `compose.mp.yaml`, наблюдаемость таксономии (`tool_call` в JSONL-трассе),
+канонический `time` закреплён в `registry_mp.md` (+golden), анти-дубль
+`preview_normalization` в промпте (нормализация 12 мин → 6 мин), taxonomy XP
+строится от normalization composition (`inspect_normalization` отдаёт
+`normalization_composition`; первый живой успех — EeeLldpMulti, 13 полей).
+Живой прогон: full chains OK — EeeLldpMulti, generic.syslog.aaa (login),
+generic.syslog.aaa.logout; dispatch covered 158/272 и растёт.
 
-1. **Коммит исходников и гейты.** Незакоммичены 4 файла:
-   `taxonomy_agent/services/mp/normalization.py`,
-   `taxonomy_agent/agent/prompts/taxonomy_mp.md`,
-   `parser_agent/services/mp/runtime.py` (+ env-правки в `tmp/`). Перед
-   коммитом: pyright-фикс аннотации (`RuntimeMpTaxonomy.normalization_service`
-   → `NormalizationRuntimeBase`, сейчас туда передаётся MP-класс);
-   регенерация golden-промптов таксономии (`prompt_hash` изменился); прогон
-   `just test` (или `just check`) в taxonomy и parser + import-linter +
-   `check-mode-boundaries`. Live-smoke по ритуалу — сам прогон на стенде
-   является live-smoke цепочки, но скриптовые смоки затронутых агентов не гонялись.
-2. **Фидбеки — закрыть резолюциями.** Parser ids 1/6/7/8/9 (429, SDK-стенка,
-   CRLF-стена) + открытые фидбеки таксономии из research #3 (blocked) —
-   резолюции со ссылками на фиксы; после этого `open_feedback=0` на стенде.
-3. **Дефект №2 — SDK-образ.** Пересобрать `mp-siem-sdk` из текущего исходника
-   с vendor-dist (найти источник `PTSIEMSDK_GUI…tar.gz`; сейчас живёт патч-образ
-   `mp-siem-sdk:local-patched`). Adapter: пробрасывать тело ошибки SDK в
-   diagnostics (сегодня 422 теряется — модели нечем чинить).
-4. **Дефект №5 — compose.** `TAXONOMY_TARGET_MODE` наследуется от
-   `TAXONOMY_MODE` в root compose (сейчас crash-loop до ручной правки env).
+Дальше — по порядку:
+
+0. **Findings ночного прогона 29.12 (продуктные, не беговые).**
+   - **Парсеры с bare-токенами не конвертируются в chain.** Формулы без `$`-captures
+     (vlan.msgs `Port {NUMBER} link UP`, Port `link {$f5=WORD}`) дают минимальный
+     observation; taxonomy не может собрать capture-backed значения (interface,
+     datafield1) в XP → `mp_sdk_event_mismatch`, а минимальный маппинг сам модель
+     не строит. AAA-цепочки работали потому, что их формулы имели `$user/$ip`.
+     Правило max-captures в промпте добавлено, но старые парсеры не ревизируются
+     (они covered, построчный research их не трогает) — нужен канал requirements
+     (п.7) либо Dream-ревизия по покрытию.
+   - **MP transport-словарь не покрывает факты Port-семейства.** Нормализатор пробовал
+     assignments `boot/uptime/slot/port/link/event_host/syslog_pri` — RCC отвергает
+     (нет таких transport-полей в MP reference); uptime `82d11h54m18s` нечем
+     декомпозировать (нет registered transform). Capability feedback #57 filed.
+     Требуется: либо расширение transport-словаря, либо отнесение этих фактов к
+     taxonomy-owned datafield через composition — контракт надо зафиксировать.
+   - **Наблюдение про observation contract:** AAA-формулы с `{$user=WORDDASH}` отдают
+     captures нормализатору, Port-формулы с `{$f3=NUMBER}` — нет (модель нормализатора
+     увидела «only time and msgid»). Синтаксис одинаковый — надо установить, чем
+     объявляется capture в parser output contract (отдельная декларация vs вывод из
+     replay), и закрепить в контракте.
+   - **Пересечение опубликованных формул неразрешимо построчно** (см. п.7 решения
+     владельца): 138 строк ambiguous на двух парах (aaa.auth↔msg_from_master,
+     aaa↔aaa.login). Нужен registry hygiene путь (Dream/corpus disambiguation).
+   - **SDK sidecar деградирует под многочасовой нагрузкой** (компиляции →
+     `mp_sdk_timeout:remote` → `URLError`, все строки в dispatch `error`); рестарт
+     лечит. Патченный образ `mp-siem-sdk:local-patched` — найти и устранить утечку
+     при пересборке из исходника (п.3).
+1. **Дожать eurohim до 100% — ТОЧКА ВОЗОБНОВЛЕНИЯ (29.12 ~08:00, ноутбук выключался).**
+   Фаза драйвера завершена: 11 парсеров авторены, dispatch covered=119/272,
+   152 строки ambiguous (терминальные, два структурных пересечения — см. findings 0).
+   Фаза `tmp/complete_chain.py` шла: опубликованы normalization aaa.auth / ntp(SHTSIN) /
+   rstp (лимит 400 сработал), taxonomy vlan.msgs (3-я попытка) и eeelldp_single
+   (release 17); в таксономии оставались: hpe.comware.sysmib (2 попытки упали:
+   research_blocked, repeated_failed_tool_operation), vendor.dm.hwclock_time,
+   vendor.unknown.dm, generic.syslog.aaa.auth, vendor.unknown.ntp, vendor.unknown.rstp;
+   Port-нормализация исчерпана честно (MP transport-словарь, feedback #57).
+   **Resume**: поднять Docker Desktop → контейнеры mp-probe поднимутся сами
+   (restart: unless-stopped; проверит health 19700/19701/19702; если SDK компиляции
+   виснут — `docker restart mp-probe-mp-siem-sdk-1`, sidecar деградирует под
+   нагрузкой). Затем:
+   `Start-Process -FilePath src\parser_agent\.venv\Scripts\python.exe -ArgumentList "tmp\complete_chain.py" -WorkingDirectory (Get-Location).Path -RedirectStandardOutput tmp\eurohim_chain.log -RedirectStandardError tmp\eurohim_chain.err -WindowStyle Hidden`
+   — резюм из `tmp/eurohim_chain_state.json` (done-дайджесты скипаются, attempt-счётчики
+   сохранены). После опустошения очередей: `docker compose -p mp-probe --env-file
+   tmp\mp-probe.env -f compose.yaml -f compose.mp.yaml up -d --no-deps logicore-export`
+   (порт 19703) → `GET /v1/normalization.yml` + `/v1/results.json` — деливерабл.
+   Потом PROGRESS.md/index.md и финальная пересборка образов (п.8).
+2. **Logicore YAML** — поднять `logicore-export` в mp-probe (порт 19703),
+   забрать `GET /v1/normalization.yml` + `/v1/results.json`, отдать пользователю.
+3. **Push** — origin/main отстаёт на 2 коммита (медленный таргет, таймауты).
+4. **Дефект №2 — SDK-образ.** Пересобрать `mp-siem-sdk` из текущего исходника
+   с vendor-dist (сейчас живёт патч-образ `mp-siem-sdk:local-patched`). Adapter:
+   пробрасывать тело ошибки SDK в diagnostics (422 теряется — модели нечем чинить).
 5. **Дефект №6 — финализация после submit.** При бюджетном stop после submit
-   (research #2 нормализатора) draft остаётся неопубликованным; добавить
-   финализацию (publish + read-back replay) после submit даже при stop, либо
-   standalone controller publish endpoint.
-6. **Дефект №7 — бюджетная гигиена.** 10 дублей `preview_normalization` /
-   10 `upsert_profile` за прогон; ужесточить промпт и kill-guard-политику.
+   draft остаётся неопубликованным (наблюдалось на research #2); добавить
+   финализацию после submit даже при stop, либо standalone publish endpoint.
+6. **Дефект №7 — бюджетная гигиена.** Промпт-фикс анти-дубля добавлен; kill-guard
+   политику повторного preview/upsert — ужесточить кодом (stop_required).
 7. **MP requirement-канал (решение владельца, пункты 1–4 решения).**
    Реализовать: typed requirement нормализатор → парсер (RAW + значение +
    предлагаемый capture + потребитель, close-after-replay, `blocked` = стена);
    гейты нормализатора: composed TEXT ≡ parser TEXT байт-в-байт,
    `mp_capture_map keys ⊆ захваты TEXT`; промпт парсера — «максимум захватов»,
    ветка not-captured у нормализатора — только через requirement.
-8. **Канонический `time` — закрепить контрактом.** Сейчас добавлено
-   детерминированным действием; закрепить в промпте/гейте нормализатора:
-   парсерский `time` обязан становиться normalized-полем (timestamp), не
-   unused capture.
-9. **Наблюдаемость таксономии.** В JSONL-трассе таксономии нет событий
-   `tool_call` (у парсера есть) — добавить, иначе разбор прогонов вслепую.
+8. **Пересобрать образы агентов ещё раз после прогона** — docker-cp хотфиксы
+   промптов (registry_mp.md анти-дубль, taxonomy_mp.md composition) сделаны
+   после ночной сборки; финальная сборка должна снять расхождение.
+9. **Наблюдаемость таксономии — хвост.** Controller-side gate
+   (`mp_artifact_report.validation`) не пишется в трассу как событие — только
+   tool-сообщения модели; добавить запись вердикта контроллера.
 10. **`runner-mp` / eurohim.** Перед resume приёмки проверить, чем проект
     валидирует формулы: контейнера `mp-siem-sdk` в проекте нет — вероятно,
     тот же класс отказа, что на стенде.
-11. **Эфемерность хотфиксов.** Любой `--force-recreate` контейнеров стенда
-    стирает docker-cp патчи (нормализация/промпт/парсер). Пересобрать образы
-    агентов из исправленного исходника. Артефакты `tmp/logicore_*.{yml,json}`,
-    probe-скрипты и `tmp/mp-probe.env` — `git add -f` осознанно или переэкспорт.
-12. **Сводка.** Обновить `PROGRESS.md` и `docs/refactoring/index.md`:
-    MP-цепочка впервые пройдена end-to-end (parser → normalizer → taxonomy →
-    event → Logicore YAML), числа прогона, дефекты и фиксы.
+11. **Сводка.** Обновить `PROGRESS.md` и `docs/refactoring/index.md`:
+    MP-цепочка пройдена end-to-end на реальном корпусе, числа прогона,
+    дефекты и фиксы.
