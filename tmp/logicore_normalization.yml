@@ -1,8 +1,120 @@
-﻿---
+---
 appendix: null
 rules:
+- name: "edgecore.greenos.eeelldp_multi_neighbours"
+  uuid: 72c01fb29a30c4c5b7eef71e926f00ccea23efb956b157e5a520853c90ea0a6e
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> %NT_GREEN-W-EeeLldpMultiNeighbours: Multiple LLDP neighbours on port {$port=STRING} - EEE operational state is FALSE"
+    condition: null
+    body: |
+      ."msgid" = "edgecore.greenos.eeelldp_multi_neighbours";
+      ."time" = mp_datetime("2026-01-01T00:00:00Z");
+      ."id" = "edgecore_greenos_eeelldp_multineighbours_syslog_event";
+      ."event_src_vendor" = "edgecore";
+      ."event_src_title" = "greenos_eeelldp_multineighbours";
+      ."event_src_category" = "Switch";
+      ."action" = "detect";
+      ."object" = "interface";
+      ."status" = "success";
+      ."importance" = "medium";
+      ."category_generic" = "Monitoring";
+      ."category_high" = "Network Monitoring";
+      ."category_low" = "Interface State"
+- name: "edgecore.greenos.eeelldp_single_neighbour"
+  uuid: a923208e4dfd66296b59e747a1ceb6c778d8c2f26b7aa97a05c45b0137fa3f51
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> %NT_GREEN-W-EeeLldpSingleNeighbour: Single LLDP neighbour on port {$port=STRING} - EEE operational state can be TRUE"
+    condition: null
+    body: |
+      ."msgid" = "edgecore.greenos.eeelldp_single_neighbour";
+      ."time" = mp_datetime("2026-01-01T00:00:00Z");
+      ."id" = "edgecore_greenos_eeelldp_singleneighbour_syslog_event";
+      ."event_src_vendor" = "edgecore";
+      ."event_src_title" = "greenos_eeelldp_singleneighbour";
+      ."event_src_category" = "Switch";
+      ."action" = "detect";
+      ."object" = "interface";
+      ."status" = "success";
+      ."importance" = "medium";
+      ."category_generic" = "Monitoring";
+      ."category_high" = "Network Monitoring";
+      ."category_low" = "Interface State"
+- name: "generic.syslog.aaa"
+  uuid: 2a1aa99f2e351134b4c086b86eb5e97115302e9a1bfab66ce5636fdec56a0c94
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {$host=WORDDASH} AAA: Login passed for user {$user=WORDDASH} through ssh ({$ip=IPV4})"
+    condition: null
+    body: |
+      ."msgid" = "generic.syslog.aaa";
+      ."id" = "generic_syslog_aaa_syslog_login";
+      ."event_src_vendor" = "generic";
+      ."event_src_title" = "syslog_aaa";
+      ."event_src_category" = "AAA";
+      ."action" = "login";
+      ."object" = "account";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Access";
+      ."category_high" = "Authentication";
+      ."category_low" = "Remote";
+      ."subject" = "account";
+      ."subject_account_name" = mp_string(."$user");
+      ."src_ip" = mp_string(."$ip")
+- name: "generic.syslog.aaa.login"
+  uuid: 1c5c5ffd625023405281562e64c19e3aab8b4b132c1a350f80399b0dac6f1585
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {$ts=DATETIME_SYSLOG} {HOSTNAME} AAA: Login passed for user {subject.account.name=WORDDASH} through ssh ({src.ip=IPV4})"
+    condition: null
+    body: |
+      ."msgid" = "generic.syslog.aaa.login";
+      ."time" = mp_datetime(."$ts");
+      ."id" = "generic_syslog_aaa_login_syslog_login";
+      ."event_src_vendor" = "generic";
+      ."event_src_title" = "aaa_login";
+      ."event_src_category" = "AAA";
+      ."action" = "login";
+      ."object" = "account";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Access";
+      ."category_high" = "Authentication";
+      ."category_low" = "Remote";
+      ."subject" = "account"
+- name: "generic.syslog.aaa.logout"
+  uuid: 5329c1dddfff2705412bbb3a75c6a0763fb77295a96a23ae6ead97978e05ee44
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {WORDDASH} AAA: Non-administrative account ({WORDDASH}) logout from ssh ({IPV4})"
+    condition: null
+    body: |
+      ."msgid" = "generic.syslog.aaa.logout";
+      ."id" = "generic_syslog_aaa_logout_syslog_logout";
+      ."event_src_vendor" = "generic";
+      ."event_src_title" = "syslog";
+      ."event_src_category" = "AAA";
+      ."action" = "logout";
+      ."object" = "account";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Access";
+      ."category_high" = "Authentication";
+      ."category_low" = "Remote"
 - name: "vendor.aaa.msg_from_master"
-  uuid: 9c4fdf8a2a45ba91f63adf1d1311a8a531635e273edbbce51a125a3fcca0ad38
+  uuid: 1925d12d2578f5d9397765fffd32551818f7732fdd8f44a6cf628729b06f587e
   subformulas: null
   rule_info:
     grok:
@@ -24,6 +136,52 @@ rules:
       ."category_low" = "Remote";
       ."subject" = "account";
       ."subject_account_name" = mp_string(."$user");
-      ."src_ip" = mp_ipaddr(."$ip")
+      ."src_ip" = mp_string(."$ip")
+- name: "vendor.unknown.dm"
+  uuid: f1e33252f3da5086dad2208dc4ce691c32c1aa5a27e4b782e36375fad0b56766
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{$pri=NUMBER}> {$ts=DATETIME_SYSLOG} {$host=HOSTNAME} DM: Setting hwclock time to system time, and broadcasting time"
+    condition: null
+    body: |
+      ."msgid" = "vendor.unknown.dm";
+      ."time" = mp_datetime(."$ts");
+      ."id" = "vendor_unknown_dm_syslog_time_sync";
+      ."event_src_vendor" = "unknown";
+      ."event_src_title" = "dm";
+      ."event_src_category" = "Other";
+      ."action" = "sync";
+      ."object" = "system";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Configuration Management";
+      ."category_high" = "System Configuration Management";
+      ."category_low" = "OS Settings Modification";
+      ."subject" = "system";
+      ."subject_name" = mp_string(."$host");
+      ."object_name" = "hwclock";
+      ."datafield1" = "Setting hwclock time to system time, and broadcasting time"
+- name: "vendor.unknown.vlan_msgs"
+  uuid: 82ece79992d49a5a987906f608eefe1c24416f0548f469dbbf6d6ba32e7a9279
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {WORDDASH} vlan.msgs: Port {NUMBER} link UP at speed {NUMBER} {WORD} and full-duplex"
+    condition: null
+    body: |
+      ."msgid" = "vendor.unknown.vlan_msgs";
+      ."id" = "unknown_vlan_msgs_syslog_link_state";
+      ."event_src_vendor" = "unknown";
+      ."event_src_title" = "vlan_msgs";
+      ."event_src_category" = "Switch";
+      ."action" = "up";
+      ."object" = "interface";
+      ."status" = "success";
+      ."importance" = "low";
+      ."category_generic" = "Monitoring";
+      ."category_high" = "Network Monitoring";
+      ."category_low" = "Interface State"
 ...
-

@@ -21,6 +21,8 @@ services:
       additional_contexts:
         sdk-dist: ${MP_SIEM_SDK_DIST_HOST_DIR:-./src/parser_agent/docker/mp-sdk}
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MP_SIEM_SDK_PUBLISH_PORT:-19734}:8870"
     environment:
       MP_SIEM_SDK_PROFILE: ${TAXONOMY_REFERENCE:?Set TAXONOMY_REFERENCE=mp_siem_28.0 for MP}
       MP_SIEM_SDK_API_HOST: 0.0.0.0

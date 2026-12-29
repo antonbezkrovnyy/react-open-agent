@@ -93,6 +93,7 @@ def test_mp_prompts_preserve_taxonomy_selection_and_target_instructions():
     assert "inspection.normalization_composition.mp_formula is the executable XP base" in mp
     assert "dropping a transport assignment or a capture breaks the official replay" in mp
     assert "Use inspection.parser.formula only when normalization_composition is null" in mp
+    assert "add assignments for every mapping-required value" in mp
     assert "unchanged failed formula+evidence pair must not be replayed again" in mp
     assert "Never turn a value observed only in the current RAW into a family-wide constant" in mp
     assert "replayed with normalizer-cli on evidence" in mp

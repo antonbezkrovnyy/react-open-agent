@@ -1,0 +1,206 @@
+---
+appendix: null
+rules:
+- name: "edgecore.greenos.eeelldp_multi_neighbours"
+  uuid: 72c01fb29a30c4c5b7eef71e926f00ccea23efb956b157e5a520853c90ea0a6e
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> %NT_GREEN-W-EeeLldpMultiNeighbours: Multiple LLDP neighbours on port {$port=STRING} - EEE operational state is FALSE"
+    condition: null
+    body: |
+      ."msgid" = "edgecore.greenos.eeelldp_multi_neighbours";
+      ."time" = mp_datetime("2026-01-01T00:00:00Z");
+      ."id" = "edgecore_greenos_eeelldp_multineighbours_syslog_event";
+      ."event_src_vendor" = "edgecore";
+      ."event_src_title" = "greenos_eeelldp_multineighbours";
+      ."event_src_category" = "Switch";
+      ."action" = "detect";
+      ."object" = "interface";
+      ."status" = "success";
+      ."importance" = "medium";
+      ."category_generic" = "Monitoring";
+      ."category_high" = "Network Monitoring";
+      ."category_low" = "Interface State"
+- name: "edgecore.greenos.eeelldp_single_neighbour"
+  uuid: a923208e4dfd66296b59e747a1ceb6c778d8c2f26b7aa97a05c45b0137fa3f51
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> %NT_GREEN-W-EeeLldpSingleNeighbour: Single LLDP neighbour on port {$port=STRING} - EEE operational state can be TRUE"
+    condition: null
+    body: |
+      ."msgid" = "edgecore.greenos.eeelldp_single_neighbour";
+      ."time" = mp_datetime("2026-01-01T00:00:00Z");
+      ."id" = "edgecore_greenos_eeelldp_singleneighbour_syslog_event";
+      ."event_src_vendor" = "edgecore";
+      ."event_src_title" = "greenos_eeelldp_singleneighbour";
+      ."event_src_category" = "Switch";
+      ."action" = "detect";
+      ."object" = "interface";
+      ."status" = "success";
+      ."importance" = "medium";
+      ."category_generic" = "Monitoring";
+      ."category_high" = "Network Monitoring";
+      ."category_low" = "Interface State"
+- name: "generic.syslog.aaa"
+  uuid: 2a1aa99f2e351134b4c086b86eb5e97115302e9a1bfab66ce5636fdec56a0c94
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {$host=HOSTNAME} AAA: Login passed for user {$user=HOSTNAME} through ssh ({$ip=IPV4})"
+    condition: null
+    body: |
+      ."msgid" = "generic.syslog.aaa";
+      ."id" = "generic_syslog_aaa_syslog_login";
+      ."event_src_vendor" = "generic";
+      ."event_src_title" = "syslog_aaa";
+      ."event_src_category" = "AAA";
+      ."action" = "login";
+      ."object" = "account";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Access";
+      ."category_high" = "Authentication";
+      ."category_low" = "Remote";
+      ."subject" = "account";
+      ."subject_account_name" = mp_string(."$user");
+      ."src_ip" = mp_string(."$ip")
+- name: "generic.syslog.aaa.logout"
+  uuid: 5329c1dddfff2705412bbb3a75c6a0763fb77295a96a23ae6ead97978e05ee44
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {HOSTNAME} AAA: Non-administrative account ({HOSTNAME}) logout from ssh ({IPV4})"
+    condition: null
+    body: |
+      ."msgid" = "generic.syslog.aaa.logout";
+      ."id" = "generic_syslog_aaa_logout_syslog_logout";
+      ."event_src_vendor" = "generic";
+      ."event_src_title" = "syslog";
+      ."event_src_category" = "AAA";
+      ."action" = "logout";
+      ."object" = "account";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Access";
+      ."category_high" = "Authentication";
+      ."category_low" = "Remote"
+- name: "hpe.comware.sysmib"
+  uuid: 7e9472ff0ad280b9014fdb637ee4140dbd726bee0476207abf2e5a8d06647ea4
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG_HUAWEI} {STRING} %%{WORD}/{NUMBER}/CLKCHANGE(t): {REST}"
+    condition: null
+    body: |
+      ."msgid" = "hpe.comware.sysmib";
+      ."id" = "hpe_comware_syslog_sysmib_clockchange";
+      ."event_src_vendor" = "hpe";
+      ."event_src_title" = "comware";
+      ."event_src_category" = "Network device";
+      ."action" = "configure";
+      ."object" = "device";
+      ."status" = "success";
+      ."importance" = "medium";
+      ."category_generic" = "Configuration Management";
+      ."category_high" = "System Configuration Management";
+      ."category_low" = "OS Settings Modification"
+- name: "vendor.aaa.msg_from_master"
+  uuid: 3e1f9bcc92e11eb639e5d511603d6fbc35a6125a8643feeb6b4ebb1ea5b7db89
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {HOSTNAME} AAA: Msg from Master : Did password authentication for user {$user=STRING} ({$ip=IPV4})"
+    condition: null
+    body: |
+      ."msgid" = "vendor.aaa.msg_from_master";
+      ."id" = "vendor_aaa_msg_from_master_syslog_login";
+      ."event_src_vendor" = "aaa";
+      ."event_src_title" = "msg_from_master";
+      ."event_src_category" = "AAA";
+      ."action" = "login";
+      ."object" = "account";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Access";
+      ."category_high" = "Authentication";
+      ."category_low" = "Remote";
+      ."subject" = "account";
+      ."subject_account_name" = mp_string(."$user");
+      ."src_ip" = mp_string(."$ip")
+- name: "vendor.unknown.dm"
+  uuid: f1e33252f3da5086dad2208dc4ce691c32c1aa5a27e4b782e36375fad0b56766
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{$pri=NUMBER}> {$ts=DATETIME_SYSLOG} {$host=HOSTNAME} DM: Setting hwclock time to system time, and broadcasting time"
+    condition: null
+    body: |
+      ."msgid" = "vendor.unknown.dm";
+      ."time" = mp_datetime(."$ts");
+      ."id" = "vendor_unknown_dm_syslog_time_sync";
+      ."event_src_vendor" = "unknown";
+      ."event_src_title" = "dm";
+      ."event_src_category" = "Other";
+      ."action" = "sync";
+      ."object" = "system";
+      ."status" = "success";
+      ."importance" = "info";
+      ."category_generic" = "Configuration Management";
+      ."category_high" = "System Configuration Management";
+      ."category_low" = "OS Settings Modification";
+      ."subject" = "system";
+      ."subject_name" = mp_string(."$host");
+      ."object_name" = "hwclock";
+      ."datafield1" = "Setting hwclock time to system time, and broadcasting time"
+- name: "vendor.unknown.ntp"
+  uuid: 638e1850410c35929ba712ec39be0f308640977bd0fe0691fc7e8283d5f190c2
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{$pri=NUMBER}> {time=DATETIME_SYSLOG} {$host=HOSTNAME} ntp change time {$old_month=WORD}/{$old_day=NUMBER}/{$old_year=NUMBER} {$old_h=NUMBER}:{$old_m=NUMBER}:{$old_s=NUMBER} => {$new_month=WORD}/{$new_day=NUMBER}/{$new_year=NUMBER} {$new_h=NUMBER}:{$new_m=NUMBER}:{$new_s=NUMBER}"
+    condition: null
+    body: |
+      ."msgid" = "vendor.unknown.ntp";
+      ."id" = "mp_siem_unknown_ntp_syslog_time_change";
+      ."event_src_vendor" = "unknown";
+      ."event_src_title" = "ntp";
+      ."event_src_category" = "Network device";
+      ."action" = "modify";
+      ."object" = "system";
+      ."status" = "success";
+      ."importance" = "low";
+      ."category_generic" = "Configuration Management";
+      ."category_high" = "System Configuration Management";
+      ."category_low" = "OS Settings Modification"
+- name: "vendor.unknown.vlan_msgs"
+  uuid: 66e955a3a4fc5af939f3b2f5314afe345e990e59b01e11e5236b6332e3831d3d
+  subformulas: null
+  rule_info:
+    grok:
+      kind: TEXT
+      pattern: "<{NUMBER}> {time=DATETIME_SYSLOG} {HOSTNAME} vlan.msgs: Port {NUMBER} link UP at speed {NUMBER} {WORD} and full-duplex"
+    condition: null
+    body: |
+      ."msgid" = "vendor.unknown.vlan_msgs";
+      ."id" = "unknown_vlan_msgs_syslog_link_state";
+      ."event_src_vendor" = "unknown";
+      ."event_src_title" = "vlan_msgs";
+      ."event_src_category" = "Switch";
+      ."action" = "up";
+      ."object" = "interface";
+      ."status" = "success";
+      ."importance" = "low";
+      ."category_generic" = "Monitoring";
+      ."category_high" = "Network Monitoring";
+      ."category_low" = "Interface State"
+...
