@@ -272,7 +272,42 @@ parser_id** (`profiles` ключуются по parser_id), так что суж
   `eurohim-1`) не имеет контейнера `mp-siem-sdk` — перед resume проверить, чем
   он валидирует формулы; вероятно, тот же класс отказа.
 
-### Осталось доделать (состояние на 29.12, ночь — live-прогон eurohim идёт)
+### Вердикт владельца (29.12): taxonomy в MP-режиме работает плохо → один MP-агент
+
+Подтверждено живым прогоном: последние 4 формата — 12 research-попыток, 8 провалов
+(успех на 2-3-й попытке). Корень — не качество модели, а швы между тремя агентами:
+маппинг строился в отрыве от формулы, captures терялись между контурами, release-pins
+расползались. **Решение владельца: MP-авторинг — ОДИН агент.**
+
+- **mp_authoring**: одна bounded LLM-петля, один контекст на raw — модель видит
+  парсерский кандидат, normalized-кандидат и маппинг-кандидат одновременно и
+  итерирует до полного replay всей цепочки. Бюджет один на цепочку.
+- Три движка и три гейта остаются раздельными и детерминированными (rcc,
+  equivalence, mapping validation); вердикты деривирует код. Merge'уется только
+  авторинг-петля; реестры не сливаются, публикации через существующие пути одной
+  сессией (pins согласованы по построению).
+- **Поглощается и снимается**: requirement-канал (нормализатор→парсер) из решения
+  п.7, composition-прокидывание в taxonomy inspection, отдельные LLM-петли
+  `/v1/research` трёх агентов в MP-режиме.
+- **Быстрые фиксы, которые переезжают в контур как есть**: fast-fail
+  mapping↔formula (детерминированный diff до submit), профиль целевого рантайма
+  Logicore (белый список функций; живой кейс `mp_ipaddr`), recursion 400.
+- **Приёмка контура**: eurohim.log через mp_authoring → 12+ правил за один проход
+  без много-попыточного флэйлинга.
+
+### Итог прогона eurohim (закрыт 29.12 по решению владельца)
+
+Прогон завершён досрочно: финальный YAML доставлен и проверен владельцем в
+Logicore. Опубликовано 12 парсеров; финальный `tmp/logicore_final.yml` — 9 правил
+(дедуп: aaa.login/aaa.auth/hwclock_time покрыты обобщёнными правилами с захватами;
+WORDDASH→HOSTNAME — одно правило на оба стиля hostname; mp_ipaddr→mp_string под
+целевую сборку; без BOM). Паттерны подтверждены официальным компилятором SDK на
+dashed/dotted/underscore hostname. RSTP не доехал (2-3 попытки, validation wall),
+Port-семейство — честный терминал (MP transport-словарь, capability feedback #57).
+Не конвертированное и причины — в журнале `tmp/eurohim_mp_journal.jsonl` и
+`tmp/eurohim_chain_state.json`.
+
+### Осталось доделать (состояние на 29.12, утро)
 
 Сделано за ночь: коммиты `4c6e0bd` + `095a7a8` (push на медленном таргете —
 повторять), фидбеки закрыты (parser 0 open, taxonomy 0 open), образы агентов
@@ -314,51 +349,29 @@ generic.syslog.aaa.logout; dispatch covered 158/272 и растёт.
      `mp_sdk_timeout:remote` → `URLError`, все строки в dispatch `error`); рестарт
      лечит. Патченный образ `mp-siem-sdk:local-patched` — найти и устранить утечку
      при пересборке из исходника (п.3).
-1. **Дожать eurohim до 100% — ТОЧКА ВОЗОБНОВЛЕНИЯ (29.12 ~08:00, ноутбук выключался).**
-   Фаза драйвера завершена: 11 парсеров авторены, dispatch covered=119/272,
-   152 строки ambiguous (терминальные, два структурных пересечения — см. findings 0).
-   Фаза `tmp/complete_chain.py` шла: опубликованы normalization aaa.auth / ntp(SHTSIN) /
-   rstp (лимит 400 сработал), taxonomy vlan.msgs (3-я попытка) и eeelldp_single
-   (release 17); в таксономии оставались: hpe.comware.sysmib (2 попытки упали:
-   research_blocked, repeated_failed_tool_operation), vendor.dm.hwclock_time,
-   vendor.unknown.dm, generic.syslog.aaa.auth, vendor.unknown.ntp, vendor.unknown.rstp;
-   Port-нормализация исчерпана честно (MP transport-словарь, feedback #57).
-   **Resume**: поднять Docker Desktop → контейнеры mp-probe поднимутся сами
-   (restart: unless-stopped; проверит health 19700/19701/19702; если SDK компиляции
-   виснут — `docker restart mp-probe-mp-siem-sdk-1`, sidecar деградирует под
-   нагрузкой). Затем:
-   `Start-Process -FilePath src\parser_agent\.venv\Scripts\python.exe -ArgumentList "tmp\complete_chain.py" -WorkingDirectory (Get-Location).Path -RedirectStandardOutput tmp\eurohim_chain.log -RedirectStandardError tmp\eurohim_chain.err -WindowStyle Hidden`
-   — резюм из `tmp/eurohim_chain_state.json` (done-дайджесты скипаются, attempt-счётчики
-   сохранены). После опустошения очередей: `docker compose -p mp-probe --env-file
-   tmp\mp-probe.env -f compose.yaml -f compose.mp.yaml up -d --no-deps logicore-export`
-   (порт 19703) → `GET /v1/normalization.yml` + `/v1/results.json` — деливерабл.
-   Потом PROGRESS.md/index.md и финальная пересборка образов (п.8).
-2. **Logicore YAML** — поднять `logicore-export` в mp-probe (порт 19703),
-   забрать `GET /v1/normalization.yml` + `/v1/results.json`, отдать пользователю.
-3. **Push** — origin/main отстаёт на 2 коммита (медленный таргет, таймауты).
-4. **Дефект №2 — SDK-образ.** Пересобрать `mp-siem-sdk` из текущего исходника
+1. **mp_authoring — следующий milestone (решение владельца, см. вердикт выше).**
+   Один bounded LLM-loop над тремя движками; существующие MP-гейты — stage-контроллеры;
+   публикации через существующие пути одной сессией. Приёмка: eurohim.log →
+   12+ правил за один проход. Реализацию начать с контура: границы пакета,
+   инструменты петли (rcc/replay, equivalence, mapping validation как tools),
+   fast-fail mapping↔formula внутри петли, профиль целевого рантайма Logicore.
+2. **Дефект №2 — SDK-образ.** Пересобрать `mp-siem-sdk` из текущего исходника
    с vendor-dist (сейчас живёт патч-образ `mp-siem-sdk:local-patched`). Adapter:
    пробрасывать тело ошибки SDK в diagnostics (422 теряется — модели нечем чинить).
-5. **Дефект №6 — финализация после submit.** При бюджетном stop после submit
+3. **Дефект №6 — финализация после submit.** При бюджетном stop после submit
    draft остаётся неопубликованным (наблюдалось на research #2); добавить
    финализацию после submit даже при stop, либо standalone publish endpoint.
-6. **Дефект №7 — бюджетная гигиена.** Промпт-фикс анти-дубля добавлен; kill-guard
+4. **Дефект №7 — бюджетная гигиена.** Промпт-фикс анти-дубля добавлен; kill-guard
    политику повторного preview/upsert — ужесточить кодом (stop_required).
-7. **MP requirement-канал (решение владельца, пункты 1–4 решения).**
-   Реализовать: typed requirement нормализатор → парсер (RAW + значение +
-   предлагаемый capture + потребитель, close-after-replay, `blocked` = стена);
-   гейты нормализатора: composed TEXT ≡ parser TEXT байт-в-байт,
-   `mp_capture_map keys ⊆ захваты TEXT`; промпт парсера — «максимум захватов»,
-   ветка not-captured у нормализатора — только через requirement.
-8. **Пересобрать образы агентов ещё раз после прогона** — docker-cp хотфиксы
+5. **Пересобрать образы агентов ещё раз после прогона** — docker-cp хотфиксы
    промптов (registry_mp.md анти-дубль, taxonomy_mp.md composition) сделаны
    после ночной сборки; финальная сборка должна снять расхождение.
-9. **Наблюдаемость таксономии — хвост.** Controller-side gate
+6. **Наблюдаемость таксономии — хвост.** Controller-side gate
    (`mp_artifact_report.validation`) не пишется в трассу как событие — только
    tool-сообщения модели; добавить запись вердикта контроллера.
-10. **`runner-mp` / eurohim.** Перед resume приёмки проверить, чем проект
-    валидирует формулы: контейнера `mp-siem-sdk` в проекте нет — вероятно,
-    тот же класс отказа, что на стенде.
-11. **Сводка.** Обновить `PROGRESS.md` и `docs/refactoring/index.md`:
-    MP-цепочка пройдена end-to-end на реальном корпусе, числа прогона,
-    дефекты и фиксы.
+7. **`runner-mp` / eurohim.** Перед resume приёмки проверить, чем проект
+   валидирует формулы: контейнера `mp-siem-sdk` в проекте нет — вероятно,
+   тот же класс отказа, что на стенде.
+8. **Сводка.** Обновить `PROGRESS.md` и `docs/refactoring/index.md`:
+   MP-цепочка пройдена end-to-end на реальном корпусе (12 парсеров, финальный
+   YAML у владельца), дефекты, фиксы и решение «один MP-агент».
