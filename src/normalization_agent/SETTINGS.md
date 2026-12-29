@@ -66,7 +66,10 @@ TIMEOUT_SECONDS/MAX_RETRIES`, `EMBED_BATCH_SIZE`, `EMBED_SEARCH_TIMEOUT_SECONDS`
 
 ## Намеренно code-owned constants
 
-- `NORMALIZATION_AGENT_RECURSION_LIMIT = 200` (`agent/__init__.py`) — safety-инвариант цикла;
+- `NORMALIZATION_AGENT_RECURSION_LIMIT = 400` (`agent/__init__.py`) — safety-инвариант цикла; поднят с 200
+  по живому прогону MP-композиций (28-29.12): сложные профили сходились (validate ok=True) на ~200-м шаге
+  и гибли перед публикацией; parity с таксономией (400), время по-прежнему ограничено
+  `NORMALIZATION_AGENT_DEADLINE_SECONDS`;
 - закрытые статус-машины case/requirement/dream, каталоги кодов ошибок;
 - `GIT_COMMIT` — provenance fallback в dream_runner, не эксплуатационная настройка.
 
